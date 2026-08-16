@@ -1682,9 +1682,7 @@ class _HomePageState extends State<HomePage>
         _controller.cancelFindJump();
         _controller.scrollCtrl.handleUserScrollIntent();
       },
-      // main.dart already bakes chatFontScale into the app-wide
-      // TextScaler; passing it again would double-scale messages.
-      chatFontScale: 1.0,
+      chatFontScale: settings.chatFontScale,
       collapseThinking: settings.autoCollapseThinking,
       collapseThinkingSteps: settings.collapseThinkingSteps,
       showThinkingCards: settings.showThinkingCards,

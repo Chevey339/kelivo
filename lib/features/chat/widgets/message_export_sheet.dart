@@ -1186,6 +1186,7 @@ Future<_ExportedImageResult?> _renderAndSaveMessageImage(
   message = uiCaptures.messages.single;
   final theme = Theme.of(context);
   final cs = theme.colorScheme;
+  final settings = context.read<SettingsProvider>();
   final l10n = AppLocalizations.of(context)!;
   final chatService = context.read<ChatService>();
   final title =
@@ -1219,9 +1220,7 @@ Future<_ExportedImageResult?> _renderAndSaveMessageImage(
         message: message,
         title: title,
         cs: cs,
-        // main.dart already bakes chatFontScale into the app-wide
-        // TextScaler; passing it again would double-scale the export.
-        chatFontScale: 1.0,
+        chatFontScale: settings.chatFontScale,
         showThinkingAndToolCards: showThinkingAndToolCards,
         expandThinkingContent: expandThinkingContent,
         collapseThinkingSteps: collapseThinkingSteps,
@@ -1254,6 +1253,7 @@ Future<_ExportedImageResult?> _renderAndSaveChatImage(
   messages = uiCaptures.messages;
   final theme = Theme.of(context);
   final cs = theme.colorScheme;
+  final settings = context.read<SettingsProvider>();
   final l10n = AppLocalizations.of(context)!;
   // Pre-render all Mermaid and SVG diagrams found in selected messages
   try {
@@ -1287,9 +1287,7 @@ Future<_ExportedImageResult?> _renderAndSaveChatImage(
             ? conversation.title
             : l10n.messageExportSheetDefaultTitle,
         cs: cs,
-        // main.dart already bakes chatFontScale into the app-wide
-        // TextScaler; passing it again would double-scale the export.
-        chatFontScale: 1.0,
+        chatFontScale: settings.chatFontScale,
         messages: messages,
         timestamp: conversation.updatedAt,
         showThinkingAndToolCards: showThinkingAndToolCards,
