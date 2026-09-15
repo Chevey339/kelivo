@@ -15,6 +15,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../../utils/avatar_scale.dart';
 
 class AssistantSettingsPage extends StatelessWidget {
   const AssistantSettingsPage({super.key});
@@ -562,40 +563,43 @@ class _AssistantAvatar extends StatelessWidget {
           source: av,
           isNetwork: av.startsWith('http'),
           size: size,
-          fallback: _initial(cs),
+          fallback: _initial(context, cs),
         );
       } else {
-        return _emoji(cs, av);
+        return _emoji(context, cs, av);
       }
     }
-    return _initial(cs);
+    return _initial(context, cs);
   }
 
-  Widget _initial(ColorScheme cs) {
+  Widget _initial(BuildContext context, ColorScheme cs) {
     final letter = item.name.isNotEmpty ? item.name.characters.first : '?';
     return Container(
-      width: size,
-      height: size,
+      width: scaledAvatarSize(context, size),
+      height: scaledAvatarSize(context, size),
       decoration: BoxDecoration(
         color: cs.primary.withValues(alpha: 0.15),
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
-      child: Text(
-        letter,
-        style: TextStyle(
-          color: cs.primary,
-          fontWeight: AppFontWeights.emphasis,
-          fontSize: size * 0.42,
+      child: Transform.translate(
+        offset: Offset(0, avatarInitialNudgeY(context, size)),
+        child: Text(
+          letter,
+          style: TextStyle(
+            color: cs.primary,
+            fontWeight: AppFontWeights.emphasis,
+            fontSize: size * 0.42,
+          ),
         ),
       ),
     );
   }
 
-  Widget _emoji(ColorScheme cs, String emoji) {
+  Widget _emoji(BuildContext context, ColorScheme cs, String emoji) {
     return Container(
-      width: size,
-      height: size,
+      width: scaledAvatarSize(context, size),
+      height: scaledAvatarSize(context, size),
       decoration: BoxDecoration(
         color: cs.primary.withValues(alpha: 0.15),
         shape: BoxShape.circle,

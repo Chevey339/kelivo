@@ -63,6 +63,7 @@ import 'mobile_sidebar_search.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
+import '../../../utils/ui_scale.dart';
 
 class SideDrawer extends StatefulWidget {
   const SideDrawer({
@@ -392,7 +393,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: SizedBox(
-              height: 48,
+              height: scaledDim(context, 48),
               child: IosCardPress(
                 borderRadius: BorderRadius.circular(14),
                 baseColor: sheetTileColor(ctx),
@@ -2022,7 +2023,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: SizedBox(
-              height: 48,
+              height: scaledDim(context, 48),
               child: IosCardPress(
                 borderRadius: BorderRadius.circular(14),
                 baseColor: sheetTileColor(ctx),
@@ -3483,7 +3484,7 @@ class _DesktopSidebarTabsState extends State<_DesktopSidebarTabs> {
     final isDark = theme.brightness == Brightness.dark;
     final idx = widget.controller.index;
     return SizedBox(
-      height: 40,
+      height: scaledDim(context, 40),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: LayoutBuilder(

@@ -5419,6 +5419,7 @@ class _QueuedInputBanner extends StatelessWidget {
   }
 }
 
+// Internal data model for responsive overflow actions on desktop
 class _OverflowAction {
   final double width;
   final Widget Function() builder;

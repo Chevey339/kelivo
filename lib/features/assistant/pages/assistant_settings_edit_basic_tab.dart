@@ -499,7 +499,7 @@ class _BasicSettingsTabState extends State<_BasicSettingsTab> {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: SizedBox(
-              height: 48,
+              height: scaledDim(context, 48),
               child: IosCardPress(
                 borderRadius: BorderRadius.circular(14),
                 baseColor: sheetTileColor(ctx),
@@ -1169,9 +1169,9 @@ class _BackgroundPreviewState extends State<_BackgroundPreview> {
       );
     }
     return ConstrainedBox(
-      constraints: const BoxConstraints(
-        maxHeight: 280,
-        minHeight: 100,
+      constraints: BoxConstraints(
+        maxHeight: scaledDim(context, 280),
+        minHeight: scaledDim(context, 100),
         minWidth: double.infinity,
       ),
       child: FittedBox(
@@ -1331,7 +1331,7 @@ class _SliderTileNew extends StatelessWidget {
                       builder: (_, __) {
                         final range = (max - min).abs();
                         return SizedBox(
-                          height: 18,
+                          height: scaledDim(context, 18),
                           child: Stack(
                             fit: StackFit.expand,
                             children: stops.map((v) {
