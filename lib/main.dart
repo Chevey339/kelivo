@@ -1511,6 +1511,7 @@ class MyApp extends StatelessWidget {
                         ),
                       ),
                     ),
+                    ),
                   );
                   // Enforce app font as a default across the tree for Texts without explicit family
                   return AnnotatedRegion<SystemUiOverlayStyle>(

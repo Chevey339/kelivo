@@ -5724,5 +5724,7 @@
   "tokenUsageMultiRequest": "699b2a4cbe8d33e8f665f66f99c2f6e1204d54baf6755fe8fd641ac4afa42012",
   "tokenUsageShowWholeTurn": "75378bae429dc502881b747e6f67ea8611cd344f4697ba77a252c410b611445d",
   "tokenUsagePreviewMobile": "a7f65904b85ecd1714aa842a36ccfbb3b6778566aca909336c4d0c3d2035ebc1",
-  "tokenUsagePreviewDesktop": "7b60e36cdcb4936043af89c66b090b66cfd8ae2eb17a78d93ad906a62f208637"
+  "tokenUsagePreviewDesktop": "7b60e36cdcb4936043af89c66b090b66cfd8ae2eb17a78d93ad906a62f208637",
+  "displaySettingsPageUiFontSizeTitle": "23e40084e07e811cc077f2b68430f1cf7e0dd31d55b20a47b9325be36bc9ecb7",
+  "displaySettingsPageInputFontSizeTitle": "ae18520cdee7114c0f046e3b013e090f905b6bc0ecc020281be3ca763386ba4b"
 }

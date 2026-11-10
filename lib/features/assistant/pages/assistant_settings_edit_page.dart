@@ -190,7 +190,6 @@ List<_AssistantEditTabSpec> _visibleAssistantEditTabs(
   return visibleAssistantEditTabIds(
     savedOrder: settings.mobileAssistantEditTabOrder,
     hiddenIds: settings.hiddenMobileAssistantEditTabs,
-    protectedNewIds: const [],
   ).map((id) => byId[id]).nonNulls.toList();
 }
 

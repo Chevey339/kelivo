@@ -57,7 +57,7 @@ import '../features/home/controllers/chat_actions.dart' show ChatActions;
 import '../core/models/assistant.dart';
 import '../shared/widgets/avatar_image.dart';
 import '../utils/avatar_scale.dart';
-import 'dart:io' show Directory, File, Platform, Process, ProcessStartMode;
+import 'dart:io' show Directory, File, Platform;
 import '../utils/app_directories.dart';
 import 'add_provider_dialog.dart' show showDesktopAddProviderDialog;
 import 'import_provider_dialog.dart' show showDesktopImportProviderDialog;

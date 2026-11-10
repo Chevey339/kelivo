@@ -5724,5 +5724,7 @@
   "tokenUsageMultiRequest": "Ответы с несколькими запросами",
   "tokenUsageShowWholeTurn": "Показывать итог за весь ход",
   "tokenUsagePreviewMobile": "Тогда сервер сможет обнаружить дубликаты.",
-  "tokenUsagePreviewDesktop": "Вынесите его за пределы цикла, чтобы все три повтора использовали один и тот же ключ и сервер смог обнаружить дубликаты."
+  "tokenUsagePreviewDesktop": "Вынесите его за пределы цикла, чтобы все три повтора использовали один и тот же ключ и сервер смог обнаружить дубликаты.",
+  "displaySettingsPageUiFontSizeTitle": "Размер шрифта интерфейса",
+  "displaySettingsPageInputFontSizeTitle": "Размер шрифта поля ввода"
 }

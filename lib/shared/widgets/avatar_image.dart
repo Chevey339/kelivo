@@ -6,6 +6,7 @@ import '../../utils/avatar_cache.dart';
 import '../../utils/avatar_file_image.dart';
 import '../../utils/safe_resize_image.dart';
 import '../../utils/sandbox_path_resolver.dart';
+import '../../utils/avatar_scale.dart';
 
 /// A display-sized avatar with one path lookup per source/cache revision.
 class AvatarImage extends StatefulWidget {
@@ -79,8 +80,10 @@ class _AvatarImageState extends State<AvatarImage> {
       }
       final path = snapshot.data;
       if (path == null && !widget.isNetwork) return widget.fallback;
-      final pixels = (widget.size * MediaQuery.devicePixelRatioOf(context))
-          .ceil();
+      final pixels =
+          (scaledAvatarSize(context, widget.size) *
+                  MediaQuery.devicePixelRatioOf(context))
+              .ceil();
       final image = path == null
           // When the disk cache is unavailable all sizes share one URL fetch.
           ? SafeResizeImage.wrap(
@@ -100,8 +103,8 @@ class _AvatarImageState extends State<AvatarImage> {
       return ClipOval(
         child: Image(
           image: _image!,
-          width: widget.size,
-          height: widget.size,
+          width: scaledAvatarSize(context, widget.size),
+          height: scaledAvatarSize(context, widget.size),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => widget.fallback,
         ),

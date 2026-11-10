@@ -5724,5 +5724,7 @@
   "tokenUsageMultiRequest": "Birden fazla istek içeren yanıtlar",
   "tokenUsageShowWholeTurn": "Tüm tur toplamlarını göster",
   "tokenUsagePreviewMobile": "Sunucu böylece yinelenenleri algılayabilir.",
-  "tokenUsagePreviewDesktop": "Döngünün dışına taşıyın; böylece üç yeniden deneme de aynı anahtarı paylaşır ve sunucu yinelenenleri algılayabilir."
+  "tokenUsagePreviewDesktop": "Döngünün dışına taşıyın; böylece üç yeniden deneme de aynı anahtarı paylaşır ve sunucu yinelenenleri algılayabilir.",
+  "displaySettingsPageUiFontSizeTitle": "Arayüz Yazı Boyutu",
+  "displaySettingsPageInputFontSizeTitle": "Giriş Kutusu Yazı Boyutu"
 }
