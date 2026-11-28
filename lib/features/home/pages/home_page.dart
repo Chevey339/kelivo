@@ -1188,16 +1188,9 @@ class _HomePageState extends State<HomePage>
         temporaryConversationEnabled: _controller.isTemporaryConversation,
         onSelectModel: () =>
             showModelSelectSheet(context, controller: _controller),
-        globalSearchMode: _controller.isGlobalSearchMode,
-        globalSearchQuery: _controller.globalSearchQuery,
-        onGlobalSearchQueryChanged: _controller.setGlobalSearchQuery,
-        onEnterGlobalSearch: () =>
-            _controller.enterGlobalSearchMode(preserveQuery: false),
-        onExitGlobalSearch: () =>
-            _controller.exitGlobalSearchMode(clearQuery: true),
-        onOpenGlobalSearchResult: (convId, msgId, surfaceKey) async {
+        onOpenSearchResult: (convId, msgId, surfaceKey) async {
           _openChatSurface();
-          await _controller.openGlobalSearchResult(
+          await _controller.openSearchResult(
             conversationId: convId,
             messageId: msgId,
             surfaceKey: surfaceKey,
@@ -1338,12 +1331,9 @@ class _HomePageState extends State<HomePage>
       canToggleTemporaryConversation:
           _controller.canToggleTemporaryConversation,
       temporaryConversationEnabled: _controller.isTemporaryConversation,
-      globalSearchMode: _controller.isGlobalSearchMode,
-      globalSearchQuery: _controller.globalSearchQuery,
-      onGlobalSearchQueryChanged: _controller.setGlobalSearchQuery,
-      onOpenGlobalSearchResult: (convId, msgId, surfaceKey) {
+      onOpenSearchResult: (convId, msgId, surfaceKey) {
         _controller.closeCompactSidebar();
-        return _controller.openGlobalSearchResult(
+        return _controller.openSearchResult(
           conversationId: convId,
           messageId: msgId,
           surfaceKey: surfaceKey,

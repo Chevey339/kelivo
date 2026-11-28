@@ -3191,36 +3191,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sideDrawerDateFullPattern => 'yyyy年M月d日';
 
   @override
-  String get sideDrawerSearchHint => '搜索当前助手';
-
-  @override
   String get sideDrawerSearchAssistantsHint => '搜索助手';
-
-  @override
-  String get sideDrawerTopicSearchModeLabel => '话题模式';
-
-  @override
-  String get sideDrawerGlobalSearchModeLabel => '全局模式';
-
-  @override
-  String get sideDrawerSearchModeSwipeToTopicHint => '左/右滑搜索栏切换到话题搜索';
-
-  @override
-  String get sideDrawerSearchModeSwipeToGlobalHint => '左/右滑搜索栏切换到全局搜索';
-
-  @override
-  String get sideDrawerGlobalSearchHint => '搜索全部会话';
-
-  @override
-  String get sideDrawerGlobalSearchEmptyHint => '在标题和消息中全局搜索';
-
-  @override
-  String get sideDrawerGlobalSearchNoResults => '没有匹配的会话';
-
-  @override
-  String sideDrawerGlobalSearchResultCount(int count) {
-    return '共 $count 条结果';
-  }
 
   @override
   String sideDrawerUpdateTitle(String version) {
@@ -17965,6 +17936,98 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creationChatImageReady => '图像已生成';
+
+  @override
+  String get conversationSearchHint => '搜索话题和消息';
+
+  @override
+  String get conversationSearchCancel => '取消';
+
+  @override
+  String get conversationSearchScopeAll => '全部助手';
+
+  @override
+  String get conversationSearchRecentQueries => '最近搜索';
+
+  @override
+  String get conversationSearchClearRecent => '清除';
+
+  @override
+  String get conversationSearchRecentTopics => '最近话题';
+
+  @override
+  String get conversationSearchTopicsSection => '话题';
+
+  @override
+  String get conversationSearchMessagesSection => '消息';
+
+  @override
+  String conversationSearchShowAllTopics(int count) {
+    return '显示全部 $count 个话题';
+  }
+
+  @override
+  String conversationSearchMoreMatches(int count) {
+    return '另外 $count 处匹配';
+  }
+
+  @override
+  String get conversationSearchCollapse => '收起';
+
+  @override
+  String conversationSearchHiddenMatches(int count) {
+    return '还有 $count 处匹配未显示';
+  }
+
+  @override
+  String get conversationSearchRoleUser => '你：';
+
+  @override
+  String get conversationSearchRoleAssistant => '助手：';
+
+  @override
+  String get conversationSearchIndexingTitle => '正在为历史消息建立搜索索引';
+
+  @override
+  String get conversationSearchIndexingBody => '只需要做一次，可以继续输入或离开。已建好的部分先显示在下面。';
+
+  @override
+  String conversationSearchNoResultsTitle(String query) {
+    return '没有找到「$query」';
+  }
+
+  @override
+  String conversationSearchNoResultsInAssistant(String assistant) {
+    return '「$assistant」的话题标题和消息里都没有这个词。';
+  }
+
+  @override
+  String get conversationSearchNoResultsAnywhere => '所有话题标题和消息里都没有这个词。';
+
+  @override
+  String get conversationSearchSearchAll => '在全部助手中搜索';
+
+  @override
+  String conversationSearchTruncated(int count) {
+    return '只显示最近的 $count 条匹配消息，加几个关键词可以缩小范围。';
+  }
+
+  @override
+  String conversationSearchSummary(int topics, String messages) {
+    return '$topics 个话题 · $messages 条消息';
+  }
+
+  @override
+  String get conversationSearchKeySelect => '选择';
+
+  @override
+  String get conversationSearchKeyOpen => '打开';
+
+  @override
+  String get conversationSearchKeyScope => '切换范围';
+
+  @override
+  String get conversationSearchKeyClose => '关闭';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -21154,36 +21217,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get sideDrawerDateFullPattern => 'yyyy年M月d日';
 
   @override
-  String get sideDrawerSearchHint => '搜索当前助手';
-
-  @override
   String get sideDrawerSearchAssistantsHint => '搜索助手';
-
-  @override
-  String get sideDrawerTopicSearchModeLabel => '话题模式';
-
-  @override
-  String get sideDrawerGlobalSearchModeLabel => '全局模式';
-
-  @override
-  String get sideDrawerSearchModeSwipeToTopicHint => '左/右滑搜索栏切换到话题搜索';
-
-  @override
-  String get sideDrawerSearchModeSwipeToGlobalHint => '左/右滑搜索栏切换到全局搜索';
-
-  @override
-  String get sideDrawerGlobalSearchHint => '搜索全部会话';
-
-  @override
-  String get sideDrawerGlobalSearchEmptyHint => '在标题和消息中全局搜索';
-
-  @override
-  String get sideDrawerGlobalSearchNoResults => '没有匹配的会话';
-
-  @override
-  String sideDrawerGlobalSearchResultCount(int count) {
-    return '共 $count 条结果';
-  }
 
   @override
   String sideDrawerUpdateTitle(String version) {
@@ -35928,6 +35962,98 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get creationChatImageReady => '图像已生成';
+
+  @override
+  String get conversationSearchHint => '搜索话题和消息';
+
+  @override
+  String get conversationSearchCancel => '取消';
+
+  @override
+  String get conversationSearchScopeAll => '全部助手';
+
+  @override
+  String get conversationSearchRecentQueries => '最近搜索';
+
+  @override
+  String get conversationSearchClearRecent => '清除';
+
+  @override
+  String get conversationSearchRecentTopics => '最近话题';
+
+  @override
+  String get conversationSearchTopicsSection => '话题';
+
+  @override
+  String get conversationSearchMessagesSection => '消息';
+
+  @override
+  String conversationSearchShowAllTopics(int count) {
+    return '显示全部 $count 个话题';
+  }
+
+  @override
+  String conversationSearchMoreMatches(int count) {
+    return '另外 $count 处匹配';
+  }
+
+  @override
+  String get conversationSearchCollapse => '收起';
+
+  @override
+  String conversationSearchHiddenMatches(int count) {
+    return '还有 $count 处匹配未显示';
+  }
+
+  @override
+  String get conversationSearchRoleUser => '你：';
+
+  @override
+  String get conversationSearchRoleAssistant => '助手：';
+
+  @override
+  String get conversationSearchIndexingTitle => '正在为历史消息建立搜索索引';
+
+  @override
+  String get conversationSearchIndexingBody => '只需要做一次，可以继续输入或离开。已建好的部分先显示在下面。';
+
+  @override
+  String conversationSearchNoResultsTitle(String query) {
+    return '没有找到「$query」';
+  }
+
+  @override
+  String conversationSearchNoResultsInAssistant(String assistant) {
+    return '「$assistant」的话题标题和消息里都没有这个词。';
+  }
+
+  @override
+  String get conversationSearchNoResultsAnywhere => '所有话题标题和消息里都没有这个词。';
+
+  @override
+  String get conversationSearchSearchAll => '在全部助手中搜索';
+
+  @override
+  String conversationSearchTruncated(int count) {
+    return '只显示最近的 $count 条匹配消息，加几个关键词可以缩小范围。';
+  }
+
+  @override
+  String conversationSearchSummary(int topics, String messages) {
+    return '$topics 个话题 · $messages 条消息';
+  }
+
+  @override
+  String get conversationSearchKeySelect => '选择';
+
+  @override
+  String get conversationSearchKeyOpen => '打开';
+
+  @override
+  String get conversationSearchKeyScope => '切换范围';
+
+  @override
+  String get conversationSearchKeyClose => '关闭';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -39127,36 +39253,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get sideDrawerDateFullPattern => 'yyyy年M月d日';
 
   @override
-  String get sideDrawerSearchHint => '搜尋當前助理';
-
-  @override
   String get sideDrawerSearchAssistantsHint => '搜尋助理';
-
-  @override
-  String get sideDrawerTopicSearchModeLabel => '話題模式';
-
-  @override
-  String get sideDrawerGlobalSearchModeLabel => '全域模式';
-
-  @override
-  String get sideDrawerSearchModeSwipeToTopicHint => '左/右滑搜尋欄切換到話題搜尋';
-
-  @override
-  String get sideDrawerSearchModeSwipeToGlobalHint => '左/右滑搜尋欄切換到全域搜尋';
-
-  @override
-  String get sideDrawerGlobalSearchHint => '搜尋全部會話';
-
-  @override
-  String get sideDrawerGlobalSearchEmptyHint => '在標題與訊息中全域搜尋';
-
-  @override
-  String get sideDrawerGlobalSearchNoResults => '沒有匹配的會話';
-
-  @override
-  String sideDrawerGlobalSearchResultCount(int count) {
-    return '共 $count 筆結果';
-  }
 
   @override
   String sideDrawerUpdateTitle(String version) {
@@ -53954,4 +54051,96 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get creationChatImageReady => '圖像已建立';
+
+  @override
+  String get conversationSearchHint => '搜尋話題和訊息';
+
+  @override
+  String get conversationSearchCancel => '取消';
+
+  @override
+  String get conversationSearchScopeAll => '全部助手';
+
+  @override
+  String get conversationSearchRecentQueries => '最近搜尋';
+
+  @override
+  String get conversationSearchClearRecent => '清除';
+
+  @override
+  String get conversationSearchRecentTopics => '最近話題';
+
+  @override
+  String get conversationSearchTopicsSection => '話題';
+
+  @override
+  String get conversationSearchMessagesSection => '訊息';
+
+  @override
+  String conversationSearchShowAllTopics(int count) {
+    return '顯示全部 $count 個話題';
+  }
+
+  @override
+  String conversationSearchMoreMatches(int count) {
+    return '另外 $count 處符合';
+  }
+
+  @override
+  String get conversationSearchCollapse => '收合';
+
+  @override
+  String conversationSearchHiddenMatches(int count) {
+    return '還有 $count 處符合未顯示';
+  }
+
+  @override
+  String get conversationSearchRoleUser => '你：';
+
+  @override
+  String get conversationSearchRoleAssistant => '助手：';
+
+  @override
+  String get conversationSearchIndexingTitle => '正在為歷史訊息建立搜尋索引';
+
+  @override
+  String get conversationSearchIndexingBody => '只需要做一次，可以繼續輸入或離開。已建好的部分先顯示在下面。';
+
+  @override
+  String conversationSearchNoResultsTitle(String query) {
+    return '找不到「$query」';
+  }
+
+  @override
+  String conversationSearchNoResultsInAssistant(String assistant) {
+    return '「$assistant」的話題標題和訊息裡都沒有這個詞。';
+  }
+
+  @override
+  String get conversationSearchNoResultsAnywhere => '所有話題標題和訊息裡都沒有這個詞。';
+
+  @override
+  String get conversationSearchSearchAll => '在全部助手中搜尋';
+
+  @override
+  String conversationSearchTruncated(int count) {
+    return '只顯示最近的 $count 則符合訊息，加幾個關鍵字可以縮小範圍。';
+  }
+
+  @override
+  String conversationSearchSummary(int topics, String messages) {
+    return '$topics 個話題 · $messages 則訊息';
+  }
+
+  @override
+  String get conversationSearchKeySelect => '選擇';
+
+  @override
+  String get conversationSearchKeyOpen => '開啟';
+
+  @override
+  String get conversationSearchKeyScope => '切換範圍';
+
+  @override
+  String get conversationSearchKeyClose => '關閉';
 }

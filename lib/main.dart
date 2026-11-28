@@ -39,6 +39,7 @@ import 'core/providers/mcp_provider.dart';
 import 'core/providers/tts_provider.dart';
 import 'core/providers/asr_provider.dart';
 import 'core/providers/assistant_provider.dart';
+import 'features/search/controllers/conversation_search_controller.dart';
 import 'core/providers/tag_provider.dart';
 import 'core/providers/update_provider.dart';
 import 'core/providers/quick_phrase_provider.dart';
@@ -923,6 +924,13 @@ class MyApp extends StatelessWidget {
           create: (ctx) => AssistantProvider(
             preferences: businessPreferences,
             chatService: ctx.read<ChatService>(),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (ctx) => ConversationSearchController(
+            chatService: ctx.read<ChatService>(),
+            assistantProvider: ctx.read<AssistantProvider>(),
+            businessPreferences: businessPreferences,
           ),
         ),
         ChangeNotifierProvider(

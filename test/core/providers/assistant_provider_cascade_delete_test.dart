@@ -10,7 +10,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
-import 'package:Kelivo/features/search/services/global_session_search_service.dart';
+import '../../support/conversation_search_probe.dart';
 
 import '../../support/business_preferences_test_harness.dart';
 
@@ -257,10 +257,7 @@ void main() {
         );
 
         expect(
-          await GlobalSessionSearchService.search(
-            chatService: chatService,
-            query: 'unique-test-keyword-123',
-          ),
+          await probeConversationSearch(chatService, 'unique-test-keyword-123'),
           hasLength(1),
         );
 
@@ -269,16 +266,13 @@ void main() {
         expect(chatService.getConversation(deletedConversation.id), isNull);
         expect(chatService.getMessages(deletedConversation.id), isEmpty);
         expect(
-          await GlobalSessionSearchService.search(
-            chatService: chatService,
-            query: 'unique-test-keyword-123',
-          ),
+          await probeConversationSearch(chatService, 'unique-test-keyword-123'),
           isEmpty,
         );
         expect(
-          await GlobalSessionSearchService.search(
-            chatService: chatService,
-            query: 'keep-assistant-keyword-456',
+          await probeConversationSearch(
+            chatService,
+            'keep-assistant-keyword-456',
           ),
           hasLength(1),
         );
@@ -384,9 +378,9 @@ void main() {
 
         expect(chatService.getConversation(conversation.id), isNotNull);
         expect(
-          await GlobalSessionSearchService.search(
-            chatService: chatService,
-            query: 'last-assistant-keyword-789',
+          await probeConversationSearch(
+            chatService,
+            'last-assistant-keyword-789',
           ),
           hasLength(1),
         );

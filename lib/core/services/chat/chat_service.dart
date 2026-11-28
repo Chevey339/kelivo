@@ -35,6 +35,7 @@ import '../../database/business_data.dart';
 import '../../database/business_repository.dart';
 import '../../database/chat_database_gateway.dart';
 import '../../database/chat_database_repository.dart';
+import '../../database/message_search_index.dart';
 import '../backup/backup_cancel_token.dart';
 import '../backup/backup_isolate_runner.dart';
 import '../backup/backup_task_progress.dart';
@@ -1532,6 +1533,46 @@ class ChatService extends ChangeNotifier {
     return matches
         .where((match) => !_unpublishedForks.contains(match.conversationId))
         .toList();
+  }
+
+  /// Visible messages containing every one of [tokens], newest first.
+  ///
+  /// [assistantIds] keeps conversations owned by one of them or by nobody;
+  /// null searches every conversation.
+  Future<List<MessageSearchHit>> searchMessages({
+    required List<String> tokens,
+    Set<String>? assistantIds,
+    int limit = 2000,
+  }) async {
+    if (!_initialized) return const <MessageSearchHit>[];
+    return _repo.searchMessages(
+      tokens: tokens,
+      assistantIds: assistantIds,
+      excludedConversationIds: {
+        ..._unpublishedForks,
+        ..._temporaryConversationIds,
+        ..._discardedTemporaryConversationIds,
+      },
+      limit: limit,
+    );
+  }
+
+  Future<Map<String, MessageSearchSnippet>> loadSearchSnippets(
+    List<MessageSearchHit> hits,
+    List<String> tokens,
+  ) async {
+    if (!_initialized || hits.isEmpty) return const {};
+    return _repo.messageSearch.snippets(hits, tokens);
+  }
+
+  /// Text parts written since the search index last caught up.
+  Future<int> pendingSearchIndexParts() async =>
+      _initialized ? _repo.messageSearch.pendingCount() : 0;
+
+  Future<void> catchUpSearchIndex({
+    void Function(int remaining)? onProgress,
+  }) async {
+    if (_initialized) await _repo.messageSearch.catchUp(onProgress: onProgress);
   }
 
   Future<ChatStatsAggregate> loadStatsAggregate({

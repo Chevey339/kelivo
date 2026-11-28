@@ -43,9 +43,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
   final _visitedTabs = <DesktopTab>{DesktopTab.chat};
   bool _customizeSidebarOpen = false;
   bool _navigationOpen = false;
-  bool _globalSearchActive = false;
   StreamSubscription<HotkeyAction>? _hotkeySub;
-  StreamSubscription<ChatAction>? _chatActionSub;
   StreamSubscription<ChatNavigationAction>? _navigationSub;
   OpenCreationArtwork? _artworkRequest;
   StreamSubscription<DesktopSettingsNavigationTarget>? _settingsNavSub;
@@ -56,11 +54,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
     super.initState();
     _conversationOpenSub = NotificationService.conversationTaps.listen((_) {
       if (!mounted) return;
-      setState(() {
-        _activeTab = DesktopTab.chat;
-        _globalSearchActive = false;
-      });
-      ChatActionBus.instance.fire(ChatAction.exitGlobalSearch);
+      setState(() => _activeTab = DesktopTab.chat);
     });
     // 初始进入时如果就是聊天页，则聚焦聊天输入框
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -73,10 +67,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         case HotkeyAction.sidePanelNewWeb:
         case HotkeyAction.sidePanelFiles:
           if (mounted && _activeTab != DesktopTab.chat) {
-            setState(() {
-              _activeTab = DesktopTab.chat;
-              _globalSearchActive = false;
-            });
+            setState(() => _activeTab = DesktopTab.chat);
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) HotkeyEventBus.instance.fire(action);
             });
@@ -157,24 +148,6 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
       }
     });
 
-    _chatActionSub = ChatActionBus.instance.stream.listen((action) {
-      if (!mounted) return;
-      switch (action) {
-        case ChatAction.enterGlobalSearch:
-          setState(() {
-            _activeTab = DesktopTab.chat;
-            _globalSearchActive = true;
-          });
-          break;
-        case ChatAction.exitGlobalSearch:
-          setState(() {
-            _globalSearchActive = false;
-          });
-          break;
-        default:
-          break;
-      }
-    });
     _settingsNavSub = DesktopSettingsNavigationBus.instance.stream.listen((_) {
       if (mounted) _selectTab(DesktopTab.settings, dismissNavigation: false);
     });
@@ -190,21 +163,13 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
     });
   }
 
-  void _selectTab(
-    DesktopTab tab, {
-    bool search = false,
-    bool dismissNavigation = true,
-  }) {
+  void _selectTab(DesktopTab tab, {bool dismissNavigation = true}) {
     setState(() {
       _activeTab = tab;
-      _globalSearchActive = search;
       if (dismissNavigation) _navigationOpen = false;
       _visitedTabs.add(tab);
     });
-    ChatActionBus.instance.fire(
-      search ? ChatAction.enterGlobalSearch : ChatAction.exitGlobalSearch,
-    );
-    if (tab == DesktopTab.chat && !search) {
+    if (tab == DesktopTab.chat) {
       ChatActionBus.instance.fire(ChatAction.focusInput);
     }
   }
@@ -212,7 +177,10 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
   void _selectSidebarEntry(SidebarEntry entry) {
     switch (entry) {
       case SidebarEntry.search:
-        _selectTab(DesktopTab.chat, search: true);
+        _selectTab(DesktopTab.chat);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ChatActionBus.instance.fire(ChatAction.openSearch);
+        });
       case SidebarEntry.media:
         unawaited(context.read<SettingsProvider>().markMediaEntrySeen());
         _selectTab(DesktopTab.media);
@@ -373,7 +341,6 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
                         offstage: compact && !_navigationOpen,
                         child: DesktopNavRail(
                           activeTab: _activeTab,
-                          globalSearchActive: _globalSearchActive,
                           onTapChat: () => _selectTab(DesktopTab.chat),
                           onTapEntry: _selectSidebarEntry,
                           onTapSettings: () => _selectTab(DesktopTab.settings),
@@ -404,9 +371,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
     try {
       _hotkeySub?.cancel();
     } catch (_) {}
-    try {
-      _chatActionSub?.cancel();
-    } catch (_) {}
+    try {} catch (_) {}
     try {
       _settingsNavSub?.cancel();
     } catch (_) {}

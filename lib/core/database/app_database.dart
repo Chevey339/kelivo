@@ -1,5 +1,6 @@
 import '../models/message_part.dart';
 import '../models/media_creation.dart';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -9,6 +10,7 @@ import 'package:sqlite3/common.dart' show AllowedArgumentCount, CommonDatabase;
 import 'package:sqlite3/sqlite3.dart' as sqlite show Database;
 
 import '../../features/intelligent_ui/catalog/ui_budgets.dart';
+import '../../features/search/utils/searchable_text.dart';
 import '../../utils/app_directories.dart';
 import '../../utils/utf16_safe_cut.dart';
 import 'schema_versions.dart';
@@ -979,6 +981,7 @@ class AppDatabase extends _$AppDatabase {
             }
           },
         );
+        installSearchFunctions(database);
         database.execute('PRAGMA journal_mode = WAL;');
         database.execute('PRAGMA foreign_keys = ON;');
         database.execute('PRAGMA busy_timeout = $busyTimeoutMillis;');
@@ -988,6 +991,30 @@ class AppDatabase extends _$AppDatabase {
         );
         database.execute('PRAGMA journal_size_limit = $journalSizeLimitBytes;');
       },
+    );
+  }
+
+  /// Registers the functions the message search index runs on its worker.
+  ///
+  /// The index and its excerpts are derived there, so message bodies never
+  /// cross to the UI isolate for searching.
+  static void installSearchFunctions(CommonDatabase database) {
+    database.createFunction(
+      functionName: 'kelivo_search_text',
+      argumentCount: const AllowedArgumentCount(1),
+      deterministic: true,
+      directOnly: true,
+      function: (args) => searchIndexText(args.single as String? ?? ''),
+    );
+    database.createFunction(
+      functionName: 'kelivo_search_snippet',
+      argumentCount: const AllowedArgumentCount(2),
+      deterministic: true,
+      directOnly: true,
+      function: (args) => searchSnippet(
+        args[0] as String? ?? '',
+        (jsonDecode(args[1] as String) as List).cast<String>(),
+      ),
     );
   }
 

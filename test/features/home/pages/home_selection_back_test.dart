@@ -30,8 +30,10 @@ import 'package:Kelivo/features/home/widgets/chat_input_bar.dart';
 import 'package:Kelivo/features/home/widgets/chat_selection_app_bar.dart';
 import 'package:Kelivo/features/home/widgets/message_list_view.dart';
 import 'package:Kelivo/features/home/widgets/side_drawer.dart';
+import 'package:Kelivo/features/search/controllers/conversation_search_controller.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/interactive_drawer.dart';
+import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -215,6 +217,13 @@ void main() {
               ChangeNotifierProvider(create: (_) => UpdateProvider()),
               ChangeNotifierProvider(
                 create: (_) => McpProvider(preferences: harness.preferences),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => ConversationSearchController(
+                  chatService: chat,
+                  assistantProvider: assistants,
+                  businessPreferences: harness.preferences,
+                ),
               ),
               ChangeNotifierProvider(
                 create: (_) =>
@@ -413,31 +422,43 @@ void main() {
           HomeDesktopScaffold scaffold() => tester.widget<HomeDesktopScaffold>(
             find.byType(HomeDesktopScaffold),
           );
-          expect(scaffold().globalSearchMode, isTrue);
-          expect(scaffold().tabletSidebarOpen, isTrue);
           BuildContext sidebarContext() => tester.element(
             find.descendant(
               of: find.byKey(const ValueKey('desktop-chat-sidebar')),
               matching: find.byType(SideDrawer),
             ),
           );
-          expect(TickerMode.valuesOf(sidebarContext()).enabled, isTrue);
+          // Search opens as a panel over the chat and leaves the sidebar be.
           final searchField = find.byWidgetPredicate(
             (widget) =>
-                widget is TextField &&
-                widget.decoration?.hintText == l10n.sideDrawerGlobalSearchHint,
+                widget is CupertinoTextField &&
+                widget.placeholder == l10n.conversationSearchHint,
           );
           expect(searchField, findsOneWidget);
           await tester.enterText(searchField, 'retained search');
+          final search = tester
+              .element(searchField)
+              .read<ConversationSearchController>();
+          for (var i = 0; i < 100 && !search.settled; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            );
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+          expect(search.settled, isTrue);
           for (final width in [1100.0, 360.0]) {
             tester.view.physicalSize = Size(width, 640);
             await tester.pumpAndSettle();
-            expect(scaffold().tabletSidebarOpen, isTrue);
             expect(
-              tester.widget<TextField>(searchField).controller!.text,
+              tester.widget<CupertinoTextField>(searchField).controller!.text,
               'retained search',
             );
+            expect(tester.takeException(), isNull);
           }
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(searchField, findsNothing);
+          expect(search.hasQuery, isFalse);
           expect(settings.desktopSidebarOpen, wideSidebarPreference);
           await tester.tap(
             find.byKey(const ValueKey('desktop-navigation-menu')),

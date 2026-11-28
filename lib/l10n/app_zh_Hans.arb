@@ -1158,23 +1158,7 @@
   "sideDrawerDateYesterday": "昨天",
   "sideDrawerDateShortPattern": "M月d日",
   "sideDrawerDateFullPattern": "yyyy年M月d日",
-  "sideDrawerSearchHint": "搜索当前助手",
   "sideDrawerSearchAssistantsHint": "搜索助手",
-  "sideDrawerTopicSearchModeLabel": "话题模式",
-  "sideDrawerGlobalSearchModeLabel": "全局模式",
-  "sideDrawerSearchModeSwipeToTopicHint": "左/右滑搜索栏切换到话题搜索",
-  "sideDrawerSearchModeSwipeToGlobalHint": "左/右滑搜索栏切换到全局搜索",
-  "sideDrawerGlobalSearchHint": "搜索全部会话",
-  "sideDrawerGlobalSearchEmptyHint": "在标题和消息中全局搜索",
-  "sideDrawerGlobalSearchNoResults": "没有匹配的会话",
-  "sideDrawerGlobalSearchResultCount": "共 {count} 条结果",
-  "@sideDrawerGlobalSearchResultCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "sideDrawerUpdateTitle": "发现新版本：{version}",
   "sideDrawerUpdateTitleWithBuild": "发现新版本：{version} ({build})",
   "sideDrawerLinkCopied": "已复制下载链接",
@@ -6771,5 +6755,83 @@
   "creationFailureCategory": "{kind, select, network{网络连接} rateLimited{请求频率限制} server{供应商错误} rejected{请求被拒绝} login{需要登录} unavailable{模型或接口不可用} parameters{参数无效} referenceTooLarge{参考图过大} download{下载失败} paymentRequired{余额或额度不足} invalidResponse{响应无效} other{生成错误}}",
   "creationInterruptedHelp": "这个任务在应用关闭时还没有完成，提示词和参数都保留着。",
   "creationCancelledHelp": "提示词和参数都保留着，可以随时重新生成。",
-  "creationChatImageReady": "图像已生成"
+  "creationChatImageReady": "图像已生成",
+  "conversationSearchHint": "搜索话题和消息",
+  "conversationSearchCancel": "取消",
+  "conversationSearchScopeAll": "全部助手",
+  "conversationSearchRecentQueries": "最近搜索",
+  "conversationSearchClearRecent": "清除",
+  "conversationSearchRecentTopics": "最近话题",
+  "conversationSearchTopicsSection": "话题",
+  "conversationSearchMessagesSection": "消息",
+  "conversationSearchShowAllTopics": "显示全部 {count} 个话题",
+  "@conversationSearchShowAllTopics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationSearchMoreMatches": "另外 {count} 处匹配",
+  "@conversationSearchMoreMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationSearchCollapse": "收起",
+  "conversationSearchHiddenMatches": "还有 {count} 处匹配未显示",
+  "@conversationSearchHiddenMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationSearchRoleUser": "你：",
+  "conversationSearchRoleAssistant": "助手：",
+  "conversationSearchIndexingTitle": "正在为历史消息建立搜索索引",
+  "conversationSearchIndexingBody": "只需要做一次，可以继续输入或离开。已建好的部分先显示在下面。",
+  "conversationSearchNoResultsTitle": "没有找到「{query}」",
+  "@conversationSearchNoResultsTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationSearchNoResultsInAssistant": "「{assistant}」的话题标题和消息里都没有这个词。",
+  "@conversationSearchNoResultsInAssistant": {
+    "placeholders": {
+      "assistant": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationSearchNoResultsAnywhere": "所有话题标题和消息里都没有这个词。",
+  "conversationSearchSearchAll": "在全部助手中搜索",
+  "conversationSearchTruncated": "只显示最近的 {count} 条匹配消息，加几个关键词可以缩小范围。",
+  "@conversationSearchTruncated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationSearchSummary": "{topics} 个话题 · {messages} 条消息",
+  "@conversationSearchSummary": {
+    "placeholders": {
+      "topics": {
+        "type": "int"
+      },
+      "messages": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationSearchKeySelect": "选择",
+  "conversationSearchKeyOpen": "打开",
+  "conversationSearchKeyScope": "切换范围",
+  "conversationSearchKeyClose": "关闭"
 }

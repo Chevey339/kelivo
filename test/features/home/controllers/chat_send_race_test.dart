@@ -60,7 +60,7 @@ import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart'
 import 'package:Kelivo/features/home/services/chat_suggestion_service.dart';
 import 'package:Kelivo/features/home/utils/model_display_helper.dart';
 import 'package:Kelivo/features/home/widgets/chat_input_bar.dart';
-import 'package:Kelivo/features/search/services/global_session_search_service.dart';
+import '../../../support/conversation_search_probe.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 
@@ -2026,10 +2026,7 @@ void main() {
         content: 'preserved history',
       );
       expect(
-        await GlobalSessionSearchService.search(
-          chatService: service,
-          query: 'preserved history',
-        ),
+        await probeConversationSearch(service, 'preserved history'),
         hasLength(1),
       );
       await controller.initChat();

@@ -760,12 +760,23 @@
   "backupArchiveFileSizeLimit": "The backup file “{name}” exceeds the per-file limit of {limit}.",
   "@backupArchiveFileSizeLimit": {
     "description": "Backup export or restore error. {name} is a file path inside the ZIP and {limit} is the formatted maximum supported uncompressed size of one file.",
-    "placeholders": {"name": {"type": "String"}, "limit": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
   },
   "backupArchiveTotalSizeLimit": "The uncompressed backup exceeds the {limit} limit.",
   "@backupArchiveTotalSizeLimit": {
     "description": "Error when the combined file sizes in a backup ZIP exceed the supported uncompressed total. {limit} is the formatted maximum size.",
-    "placeholders": {"limit": {"type": "String"}}
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
   },
   "backupPageFilesLabel": "Files and Images",
   "backupPageSettingsSaveFailed": "Could not save the backup settings. Please try again.",
@@ -1669,24 +1680,7 @@
   "sideDrawerDateYesterday": "Yesterday",
   "sideDrawerDateShortPattern": "MMM d",
   "sideDrawerDateFullPattern": "MMM d, yyyy",
-  "sideDrawerSearchHint": "Search current assistant",
   "sideDrawerSearchAssistantsHint": "Search assistants",
-  "sideDrawerTopicSearchModeLabel": "Topic mode",
-  "sideDrawerGlobalSearchModeLabel": "Global mode",
-  "sideDrawerSearchModeSwipeToTopicHint": "Swipe the search bar for topic search",
-  "sideDrawerSearchModeSwipeToGlobalHint": "Swipe the search bar for global search",
-  "sideDrawerGlobalSearchHint": "Search all sessions",
-  "sideDrawerGlobalSearchEmptyHint": "Search across titles and messages",
-  "sideDrawerGlobalSearchNoResults": "No matching sessions",
-  "sideDrawerGlobalSearchResultCount": "{count} results",
-  "@sideDrawerGlobalSearchResultCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    },
-    "description": "Header above global search results showing the number of matches; {count} is the result count integer."
-  },
   "sideDrawerUpdateTitle": "New version: {version}",
   "@sideDrawerUpdateTitle": {
     "placeholders": {
@@ -11538,32 +11532,8 @@
   "@sideDrawerDateFullPattern": {
     "description": "Date format pattern for dates in other years in the sidebar; includes year."
   },
-  "@sideDrawerSearchHint": {
-    "description": "Placeholder text in the sidebar search field when searching within the current assistant."
-  },
   "@sideDrawerSearchAssistantsHint": {
     "description": "Placeholder text in the side drawer's search field when the search is scoped to assistants only; prompts the user to search assistants."
-  },
-  "@sideDrawerTopicSearchModeLabel": {
-    "description": "Label naming the 'topic mode' of the side drawer search, indicating search is limited to the current topic."
-  },
-  "@sideDrawerGlobalSearchModeLabel": {
-    "description": "Label naming the 'global mode' of the side drawer search, indicating search spans all sessions."
-  },
-  "@sideDrawerSearchModeSwipeToTopicHint": {
-    "description": "Hint shown when in global search mode telling the user to swipe the search bar to switch to topic search."
-  },
-  "@sideDrawerSearchModeSwipeToGlobalHint": {
-    "description": "Hint shown when in topic search mode telling the user to swipe the search bar to switch to global search."
-  },
-  "@sideDrawerGlobalSearchHint": {
-    "description": "Search field placeholder used when the side drawer is in global search mode, prompting a search across all sessions."
-  },
-  "@sideDrawerGlobalSearchEmptyHint": {
-    "description": "Empty-state text in the global search view explaining that titles and messages are searched."
-  },
-  "@sideDrawerGlobalSearchNoResults": {
-    "description": "Empty-state message shown when a global search returns no matching sessions."
   },
   "@sideDrawerLinkCopied": {
     "description": "Success snackbar shown after the user copies the update download link."
@@ -24115,7 +24085,11 @@
   "creationReferenceSlotsAvailable": "Choose up to {count} more",
   "@creationReferenceSlotsAvailable": {
     "description": "Hint in the recent images picker. count is the number of free reference slots in this draft.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "creationTapToSelect": "Tap an image to select it",
   "@creationTapToSelect": {
@@ -24698,5 +24672,147 @@
   "creationChatImageReady": "Image created",
   "@creationChatImageReady": {
     "description": "Status line above a chat image while the waiting game shows its completion banner before revealing the finished image."
+  },
+  "conversationSearchHint": "Search topics and messages",
+  "@conversationSearchHint": {
+    "description": "Placeholder of the search capsule in the sidebar and of the text field on the conversation search page and desktop search panel; the search covers topic titles and message text."
+  },
+  "conversationSearchCancel": "Cancel",
+  "@conversationSearchCancel": {
+    "description": "Text button beside the field on the mobile conversation search page; closes the page and discards the query."
+  },
+  "conversationSearchScopeAll": "All assistants",
+  "@conversationSearchScopeAll": {
+    "description": "Second option of the scope switch under the conversation search field; searches the topics of every assistant instead of only the current one. The first option shows the current assistant's name."
+  },
+  "conversationSearchRecentQueries": "Recent searches",
+  "@conversationSearchRecentQueries": {
+    "description": "Section header above the chips of recently used queries, shown on the conversation search surface before anything is typed."
+  },
+  "conversationSearchClearRecent": "Clear",
+  "@conversationSearchClearRecent": {
+    "description": "Action at the end of the 'Recent searches' header; deletes the remembered recent queries."
+  },
+  "conversationSearchRecentTopics": "Recent topics",
+  "@conversationSearchRecentTopics": {
+    "description": "Section header above the most recently updated topics (conversations), shown on the conversation search surface before anything is typed."
+  },
+  "conversationSearchTopicsSection": "Topics",
+  "@conversationSearchTopicsSection": {
+    "description": "Section header above search results whose topic (conversation) title matches the query; followed by the number of such topics."
+  },
+  "conversationSearchMessagesSection": "Messages",
+  "@conversationSearchMessagesSection": {
+    "description": "Section header above search results whose message text matches the query; followed by the number of matching messages."
+  },
+  "conversationSearchShowAllTopics": "Show all {count} topics",
+  "@conversationSearchShowAllTopics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Row under the first few title matches in conversation search; reveals the rest. {count} is the total number of topics whose title matches and is always greater than five."
+  },
+  "conversationSearchMoreMatches": "{count, plural, =1{1 more match} other{{count} more matches}}",
+  "@conversationSearchMoreMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Pill under a message search result that groups one topic; expands the other matching messages of that topic. {count} is how many further messages match, at least one."
+  },
+  "conversationSearchCollapse": "Collapse",
+  "@conversationSearchCollapse": {
+    "description": "Pill under an expanded message search result; hides the additional matching messages of that topic again."
+  },
+  "conversationSearchHiddenMatches": "{count, plural, =1{1 more match is not shown} other{{count} more matches are not shown}}",
+  "@conversationSearchHiddenMatches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Note under an expanded topic in conversation search when it has more matching messages than the list shows. {count} is the number left out."
+  },
+  "conversationSearchRoleUser": "You: ",
+  "@conversationSearchRoleUser": {
+    "description": "Prefix before a message excerpt in conversation search results when the user wrote the matching message; includes the trailing separator."
+  },
+  "conversationSearchRoleAssistant": "Assistant: ",
+  "@conversationSearchRoleAssistant": {
+    "description": "Prefix before a message excerpt in conversation search results when the assistant (the AI) wrote the matching message; includes the trailing separator."
+  },
+  "conversationSearchIndexingTitle": "Indexing your message history",
+  "@conversationSearchIndexingTitle": {
+    "description": "Title of the progress card in conversation search while the one-time full-text index of existing messages is being built; a percentage is shown beside it."
+  },
+  "conversationSearchIndexingBody": "This happens once. You can keep typing or leave; messages indexed so far appear below.",
+  "@conversationSearchIndexingBody": {
+    "description": "Body of the indexing progress card in conversation search; reassures that the build is a one-time task, can be left running, and that partial results are already listed."
+  },
+  "conversationSearchNoResultsTitle": "No results for “{query}”",
+  "@conversationSearchNoResultsTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    },
+    "description": "Title of the empty state in conversation search when neither a topic title nor a message matches. {query} is the text the user typed."
+  },
+  "conversationSearchNoResultsInAssistant": "No topic title or message of {assistant} contains it.",
+  "@conversationSearchNoResultsInAssistant": {
+    "placeholders": {
+      "assistant": {
+        "type": "String"
+      }
+    },
+    "description": "Explanation under the no-results title when the search was limited to the current assistant. {assistant} is that assistant's name; 'it' refers to the query."
+  },
+  "conversationSearchNoResultsAnywhere": "No topic title or message contains it.",
+  "@conversationSearchNoResultsAnywhere": {
+    "description": "Explanation under the no-results title when every assistant was searched; 'it' refers to the query."
+  },
+  "conversationSearchSearchAll": "Search all assistants",
+  "@conversationSearchSearchAll": {
+    "description": "Button in the no-results state of conversation search; widens the search from the current assistant to every assistant."
+  },
+  "conversationSearchTruncated": "Showing the {count} most recent matching messages. Add words to narrow the search.",
+  "@conversationSearchTruncated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Note at the end of conversation search results when more messages match than the list holds. {count} is the number of messages listed."
+  },
+  "conversationSearchSummary": "{topics, plural, =1{1 topic} other{{topics} topics}} · {messages} messages",
+  "@conversationSearchSummary": {
+    "placeholders": {
+      "topics": {
+        "type": "int"
+      },
+      "messages": {
+        "type": "String"
+      }
+    },
+    "description": "Footer of the desktop conversation search panel summarising the results. {topics} is the number of topics whose title matches; {messages} is the number of matching messages as text, with a plus sign when the list is cut off, e.g. '2000+'."
+  },
+  "conversationSearchKeySelect": "Select",
+  "@conversationSearchKeySelect": {
+    "description": "Keyboard hint in the footer of the desktop conversation search panel, shown after the up and down arrow keys: they move the selected result."
+  },
+  "conversationSearchKeyOpen": "Open",
+  "@conversationSearchKeyOpen": {
+    "description": "Keyboard hint in the footer of the desktop conversation search panel, shown after the Enter key: it opens the selected result."
+  },
+  "conversationSearchKeyScope": "Switch scope",
+  "@conversationSearchKeyScope": {
+    "description": "Keyboard hint in the footer of the desktop conversation search panel, shown after the Tab key: it switches between the current assistant and all assistants."
+  },
+  "conversationSearchKeyClose": "Close",
+  "@conversationSearchKeyClose": {
+    "description": "Keyboard hint in the footer of the desktop conversation search panel, shown after the Esc key: it closes the panel."
   }
 }

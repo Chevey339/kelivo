@@ -3258,36 +3258,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sideDrawerDateFullPattern => 'yyyy년 M월 d일';
 
   @override
-  String get sideDrawerSearchHint => '현재 어시스턴트 검색';
-
-  @override
   String get sideDrawerSearchAssistantsHint => '어시스턴트 검색';
-
-  @override
-  String get sideDrawerTopicSearchModeLabel => '토픽 모드';
-
-  @override
-  String get sideDrawerGlobalSearchModeLabel => '전체 모드';
-
-  @override
-  String get sideDrawerSearchModeSwipeToTopicHint => '검색창을 스와이프하여 토픽 검색';
-
-  @override
-  String get sideDrawerSearchModeSwipeToGlobalHint => '검색창을 스와이프하여 전체 검색';
-
-  @override
-  String get sideDrawerGlobalSearchHint => '모든 세션 검색';
-
-  @override
-  String get sideDrawerGlobalSearchEmptyHint => '제목과 메시지에서 전체 검색';
-
-  @override
-  String get sideDrawerGlobalSearchNoResults => '일치하는 세션 없음';
-
-  @override
-  String sideDrawerGlobalSearchResultCount(int count) {
-    return '결과 $count개';
-  }
 
   @override
   String sideDrawerUpdateTitle(String version) {
@@ -18465,4 +18436,113 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creationChatImageReady => '이미지가 생성되었습니다';
+
+  @override
+  String get conversationSearchHint => '주제 및 메시지 검색';
+
+  @override
+  String get conversationSearchCancel => '취소';
+
+  @override
+  String get conversationSearchScopeAll => '모든 어시스턴트';
+
+  @override
+  String get conversationSearchRecentQueries => '최근 검색';
+
+  @override
+  String get conversationSearchClearRecent => '지우기';
+
+  @override
+  String get conversationSearchRecentTopics => '최근 주제';
+
+  @override
+  String get conversationSearchTopicsSection => '주제';
+
+  @override
+  String get conversationSearchMessagesSection => '메시지';
+
+  @override
+  String conversationSearchShowAllTopics(int count) {
+    return '주제 $count개 모두 표시';
+  }
+
+  @override
+  String conversationSearchMoreMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '일치 항목 $count개 더 있음',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conversationSearchCollapse => '접기';
+
+  @override
+  String conversationSearchHiddenMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '일치 항목 $count개 더 표시되지 않음',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conversationSearchRoleUser => '나: ';
+
+  @override
+  String get conversationSearchRoleAssistant => '어시스턴트: ';
+
+  @override
+  String get conversationSearchIndexingTitle => '메시지 기록 색인 생성 중';
+
+  @override
+  String get conversationSearchIndexingBody =>
+      '한 번만 수행됩니다. 계속 입력하거나 나가셔도 됩니다. 지금까지 색인된 메시지는 아래에 표시됩니다.';
+
+  @override
+  String conversationSearchNoResultsTitle(String query) {
+    return '“$query”에 대한 결과 없음';
+  }
+
+  @override
+  String conversationSearchNoResultsInAssistant(String assistant) {
+    return '$assistant의 주제 제목과 메시지에 이 단어가 없습니다.';
+  }
+
+  @override
+  String get conversationSearchNoResultsAnywhere =>
+      '어떤 주제 제목이나 메시지에도 이 단어가 없습니다.';
+
+  @override
+  String get conversationSearchSearchAll => '모든 어시스턴트에서 검색';
+
+  @override
+  String conversationSearchTruncated(int count) {
+    return '최근 일치 메시지 $count개만 표시됩니다. 단어를 추가하여 검색 범위를 좁히세요.';
+  }
+
+  @override
+  String conversationSearchSummary(int topics, String messages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      topics,
+      locale: localeName,
+      other: '주제 $topics개',
+    );
+    return '$_temp0 · 메시지 $messages개';
+  }
+
+  @override
+  String get conversationSearchKeySelect => '선택';
+
+  @override
+  String get conversationSearchKeyOpen => '열기';
+
+  @override
+  String get conversationSearchKeyScope => '범위 전환';
+
+  @override
+  String get conversationSearchKeyClose => '닫기';
 }

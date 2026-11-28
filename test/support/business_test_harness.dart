@@ -21,7 +21,9 @@ final class BusinessTestHarness {
   }) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     SharedPreferences.setMockInitialValues(localInitial);
-    final database = AppDatabase(NativeDatabase.memory());
+    final database = AppDatabase(
+      NativeDatabase.memory(setup: AppDatabase.installSearchFunctions),
+    );
     final repository = BusinessRepository(database);
     await database.customSelect('SELECT 1;').getSingle();
     if (initial.isNotEmpty) {
@@ -61,6 +63,8 @@ BusinessPreferences createBusinessTestPreferences({
 }) {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   SharedPreferences.setMockInitialValues(localInitial);
-  final database = AppDatabase(NativeDatabase.memory());
+  final database = AppDatabase(
+    NativeDatabase.memory(setup: AppDatabase.installSearchFunctions),
+  );
   return BusinessPreferences(BusinessRepository(database));
 }

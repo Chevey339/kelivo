@@ -33,7 +33,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:animations/animations.dart';
-import '../../../utils/search_highlight.dart';
 import 'dart:ui' as ui;
 import '../../../shared/widgets/ios_checkbox.dart';
 import '../../../shared/widgets/ios_tactile.dart';
@@ -51,7 +50,7 @@ import '../../../desktop/hotkeys/sidebar_tab_bus.dart';
 import '../../../desktop/desktop_settings_navigation_bus.dart';
 import 'dart:async';
 import '../../chat/widgets/context_compression_status.dart';
-import '../../../features/search/services/global_session_search_service.dart';
+import '../../search/pages/conversation_search_page.dart';
 import '../controllers/chat_actions.dart';
 import '../utils/model_display_helper.dart';
 import 'assistant_avatar.dart';
@@ -82,12 +81,7 @@ class SideDrawer extends StatefulWidget {
     this.useDesktopTabs = false,
     this.desktopAssistantsOnly = false,
     this.desktopTopicsOnly = false,
-    this.globalSearchMode = false,
-    this.globalSearchQuery = '',
-    this.onGlobalSearchQueryChanged,
-    this.onEnterGlobalSearch,
-    this.onExitGlobalSearch,
-    this.onOpenGlobalSearchResult,
+    this.onOpenSearchResult,
   });
 
   final String userName;
@@ -107,18 +101,14 @@ class SideDrawer extends StatefulWidget {
   final bool desktopAssistantsOnly; // desktop-only: show only assistants list
   final bool desktopTopicsOnly; // desktop-only: show only topics list
 
-  // Global search mode
-  final bool globalSearchMode;
-  final String globalSearchQuery;
-  final ValueChanged<String>? onGlobalSearchQueryChanged;
-  final VoidCallback? onEnterGlobalSearch;
-  final VoidCallback? onExitGlobalSearch;
+  /// A conversation search result was chosen. [messageId] is empty when the
+  /// topic itself matched rather than one of its messages.
   final Future<void> Function(
     String conversationId,
     String messageId,
     String? surfaceKey,
   )?
-  onOpenGlobalSearchResult;
+  onOpenSearchResult;
 
   /// Number of times the conversation-list area has (re)built. The sidebar
   /// subscribes only to conversation-list semantics, so unrelated ChatService
@@ -180,25 +170,14 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   final _mobileBlockKeys = {
     for (final block in SidebarBlock.values) block: GlobalKey(),
   };
-  final FocusNode _mobileSearchFocusNode = FocusNode();
   TabController? _tabController; // desktop tabs
   StreamSubscription<int>? _tabBusSub;
 
-  // Global search state
-  List<GlobalSessionSearchResult> _globalSearchResults = const [];
-  String? _selectedResultConversationId;
-  String? _hoveredResultConversationId;
-  bool _globalSearchHasRun = false;
-  bool _globalSearchLoading = false;
-  int _globalSearchRequestId = 0;
-  String? _runningGlobalSearchQuery;
-
   // Flattened sidebar rows memoized by (conversationListRevision,
-  // initialized, query, assistantId, ordered assistant IDs) so theme/animation rebuilds skip the
+  // initialized, assistantId, ordered assistant IDs) so theme/animation rebuilds skip the
   // O(n) rebuild.
   int? _cachedSidebarRowsRevision;
   bool? _cachedSidebarRowsInitialized;
-  String? _cachedSidebarRowsQuery;
   String? _cachedSidebarRowsAssistantId;
   List<String>? _cachedSidebarRowsAssistantIds;
   List<_SidebarRow>? _cachedSidebarRows;
@@ -217,21 +196,8 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     _attachCloseTicker(widget.closePickerTicker);
     _searchController.addListener(() {
       final next = _searchController.text;
-      if (_query == next) return;
-      if (widget.globalSearchMode && (!_isDesktop || _globalSearchLoading)) {
-        _clearGlobalSearchState();
-      } else {
-        setState(() => _query = next);
-      }
-      if (widget.globalSearchMode) {
-        widget.onGlobalSearchQueryChanged?.call(next);
-      }
+      if (_query != next) setState(() => _query = next);
     });
-    // Sync initial globalSearchQuery text into the controller when entering global search
-    if (widget.globalSearchMode && widget.globalSearchQuery.isNotEmpty) {
-      _searchController.text = widget.globalSearchQuery;
-      _query = widget.globalSearchQuery;
-    }
     // Update check moved to app startup (main.dart)
     // Prepare desktop tabs controller (available when useDesktopTabs)
     _tabController = TabController(length: 2, vsync: this, initialIndex: 0);
@@ -1013,7 +979,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     _assistantPickerEntry?.remove();
     _assistantPickerEntry = null;
     _closeTicker?.removeListener(_handleCloseTick);
-    _mobileSearchFocusNode.dispose();
     _searchController.dispose();
     _listController.dispose();
     _tabController?.removeListener(_onDesktopTabChanged);
@@ -1057,301 +1022,15 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     if (oldWidget.closePickerTicker != widget.closePickerTicker) {
       _attachCloseTicker(widget.closePickerTicker);
     }
-    // Sync search text when global search query changes externally.
-    // Use copyWith to preserve the user's cursor position instead of
-    // resetting it to position 0 (which happens when assigning .text directly).
-    if (widget.globalSearchMode &&
-        widget.globalSearchQuery != _searchController.text) {
-      _searchController.value = _searchController.value.copyWith(
-        text: widget.globalSearchQuery,
-      );
-      _query = widget.globalSearchQuery;
-    }
-    // Reset results state when exiting global search mode
-    if (oldWidget.globalSearchMode && !widget.globalSearchMode) {
-      _clearGlobalSearchState(clearText: true);
-    }
   }
 
-  Future<void> _runGlobalSearch() async {
-    final query = _query.trim();
-    if (query.isEmpty) {
-      _clearGlobalSearchState(clearText: false);
-      return;
-    }
-    if (_globalSearchLoading && _runningGlobalSearchQuery == query) return;
-
-    final requestId = ++_globalSearchRequestId;
-    setState(() {
-      _globalSearchLoading = true;
-      _runningGlobalSearchQuery = query;
-      _globalSearchResults = const [];
-      _globalSearchHasRun = false;
-    });
-
-    final chatService = context.read<ChatService>();
-    try {
-      final results = await GlobalSessionSearchService.search(
-        chatService: chatService,
-        query: query,
-      );
-      if (!mounted ||
-          requestId != _globalSearchRequestId ||
-          query != _query.trim()) {
-        return;
-      }
-      setState(() {
-        _globalSearchResults = results;
-        _globalSearchHasRun = true;
-      });
-    } finally {
-      if (mounted && requestId == _globalSearchRequestId) {
-        setState(() {
-          _globalSearchLoading = false;
-          _runningGlobalSearchQuery = null;
-        });
-      }
-    }
-  }
-
-  void _submitMobileGlobalSearch() {
-    if (!widget.globalSearchMode) return;
-    widget.onGlobalSearchQueryChanged?.call(_searchController.text);
-    _runGlobalSearch();
-    FocusScope.of(context).unfocus();
-  }
-
-  void _clearGlobalSearchState({bool clearText = false}) {
-    _globalSearchRequestId++;
-    if (clearText && _searchController.text.isNotEmpty) {
-      _searchController.clear();
-    }
-    setState(() {
-      _query = clearText ? '' : _searchController.text;
-      _globalSearchResults = const [];
-      _globalSearchHasRun = false;
-      _globalSearchLoading = false;
-      _runningGlobalSearchQuery = null;
-      _selectedResultConversationId = null;
-      _hoveredResultConversationId = null;
-    });
-  }
-
-  void _toggleGlobalSearchMode() {
-    if (widget.globalSearchMode) {
-      _clearGlobalSearchState(clearText: true);
-      widget.onExitGlobalSearch?.call();
-      return;
-    }
-    _clearGlobalSearchState(clearText: true);
-    widget.onEnterGlobalSearch?.call();
-  }
-
-  String _mobileModeTip() {
-    final l10n = AppLocalizations.of(context)!;
-    return widget.globalSearchMode
-        ? l10n.sideDrawerSearchModeSwipeToTopicHint
-        : l10n.sideDrawerSearchModeSwipeToGlobalHint;
-  }
-
-  String _mobileSearchHint() {
-    final l10n = AppLocalizations.of(context)!;
-    return widget.globalSearchMode
-        ? l10n.sideDrawerGlobalSearchHint
-        : l10n.sideDrawerSearchHint;
-  }
-
-  Widget _buildGlobalSearchResultsList(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final textBase = cs.onSurface;
-    final tokens = _query
-        .trim()
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .where((e) => e.isNotEmpty)
-        .toList();
-    final highlightColor = context.appColors.searchHighlight;
-
-    if (_globalSearchLoading) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 28),
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
-          ),
-        ),
-      );
-    }
-
-    if (!_globalSearchHasRun) {
-      if (!_isDesktop) {
-        return const SizedBox.shrink();
-      }
-      // Pre-search: top-aligned hint
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-          child: Text(
-            l10n.sideDrawerGlobalSearchEmptyHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: textBase.withValues(alpha: 0.45),
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_globalSearchResults.isEmpty) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-          child: Text(
-            l10n.sideDrawerGlobalSearchNoResults,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: textBase.withValues(alpha: 0.45),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final resultCount = _globalSearchResults.length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Result count label
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-          child: Text(
-            l10n.sideDrawerGlobalSearchResultCount(resultCount),
-            style: TextStyle(
-              fontSize: 12,
-              color: textBase.withValues(alpha: 0.5),
-              fontWeight: AppFontWeights.medium,
-            ),
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
-            itemCount: resultCount,
-            itemBuilder: (context, index) {
-              final result = _globalSearchResults[index];
-              final isSelected =
-                  _selectedResultConversationId == result.conversationId;
-              final isHovered =
-                  _hoveredResultConversationId == result.conversationId;
-              final Color tileBg = isSelected
-                  ? cs.primary.withValues(alpha: 0.16)
-                  : (isHovered
-                        ? cs.primary.withValues(alpha: 0.10)
-                        : Colors.transparent);
-              final titleStyle = TextStyle(
-                fontSize: 14,
-                fontWeight: AppFontWeights.medium,
-                color: textBase,
-              );
-              final titleHighlight = TextStyle(
-                fontSize: 14,
-                fontWeight: AppFontWeights.medium,
-                color: textBase,
-                backgroundColor: highlightColor,
-              );
-              final snippetStyle = TextStyle(
-                fontSize: 12.5,
-                color: textBase.withValues(alpha: 0.65),
-                height: 1.4,
-              );
-              final snippetHighlight = TextStyle(
-                fontSize: 12.5,
-                color: textBase.withValues(alpha: 0.85),
-                height: 1.4,
-                backgroundColor: highlightColor,
-              );
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  onEnter: (_) => setState(
-                    () => _hoveredResultConversationId = result.conversationId,
-                  ),
-                  onExit: (_) {
-                    if (_hoveredResultConversationId == result.conversationId) {
-                      setState(() => _hoveredResultConversationId = null);
-                    }
-                  },
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () async {
-                      setState(
-                        () => _selectedResultConversationId =
-                            result.conversationId,
-                      );
-                      await widget.onOpenGlobalSearchResult?.call(
-                        result.conversationId,
-                        result.firstMatchedMessageId,
-                        result.matchedSurfaceKey,
-                      );
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 120),
-                      decoration: BoxDecoration(
-                        color: tileBg,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text.rich(
-                            TextSpan(
-                              children: highlightSearchText(
-                                result.conversationTitle,
-                                tokens,
-                                titleStyle,
-                                titleHighlight,
-                              ),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (result.snippet.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text.rich(
-                              TextSpan(
-                                children: highlightSearchText(
-                                  result.snippet,
-                                  tokens,
-                                  snippetStyle,
-                                  snippetHighlight,
-                                ),
-                              ),
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+  Future<void> _openSearch() async {
+    final target = await showConversationSearch(context);
+    if (!mounted || target == null) return;
+    await widget.onOpenSearchResult?.call(
+      target.conversationId,
+      target.messageId ?? '',
+      target.surfaceKey,
     );
   }
 
@@ -1409,7 +1088,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   List<_SidebarRow> _sidebarRowsFor({
     required int revision,
     required bool initialized,
-    required String query,
     required String? assistantId,
     required ChatService chatService,
   }) {
@@ -1418,7 +1096,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     if (_cachedSidebarRows != null &&
         _cachedSidebarRowsRevision == revision &&
         _cachedSidebarRowsInitialized == initialized &&
-        _cachedSidebarRowsQuery == query &&
         _cachedSidebarRowsAssistantId == assistantId &&
         listEquals(_cachedSidebarRowsAssistantIds, assistantIds)) {
       return _cachedSidebarRows!;
@@ -1428,12 +1105,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       chatService: chatService,
       assistantId: assistantId,
       assistants: assistants,
-      query: query,
     );
     _cachedSidebarRows = rows;
     _cachedSidebarRowsRevision = revision;
     _cachedSidebarRowsInitialized = initialized;
-    _cachedSidebarRowsQuery = query;
     _cachedSidebarRowsAssistantId = assistantId;
     _cachedSidebarRowsAssistantIds = assistantIds;
     return rows;
@@ -1443,9 +1118,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     required ChatService chatService,
     required String? assistantId,
     required AssistantProvider assistants,
-    required String query,
   }) {
-    final q = query.trim().toLowerCase();
     final pinned = <ChatItem>[];
     final rest = <ChatItem>[];
     final resolvedOwnerIds = <String, String?>{};
@@ -1461,7 +1134,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         continue;
       }
       final title = c.title;
-      if (q.isNotEmpty && !title.toLowerCase().contains(q)) continue;
       final item = ChatItem(
         id: c.id,
         title: title,
@@ -1527,7 +1199,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     Color textBase, {
     required bool topicsOnly,
   }) {
-    if (widget.globalSearchMode || topicsOnly) return const SizedBox.shrink();
+    if (topicsOnly) return const SizedBox.shrink();
     final reminder = context.watch<BackupReminderProvider>();
     final auto = context.watch<ExternalBackupAutoProvider?>();
     final autoEnabled = context.select<SettingsProvider, bool>(
@@ -1681,7 +1353,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       final selectionRows = _sidebarRowsFor(
         revision: chatServiceForSelection.conversationListRevision,
         initialized: chatServiceForSelection.initialized,
-        query: _query,
         assistantId: currentAssistantId,
         chatService: chatServiceForSelection,
       );
@@ -1714,7 +1385,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     final layout = settings.mobileSidebarLayout;
     final assistantBelow = layout.isBelowConversations(SidebarBlock.assistant);
     final showAssistant =
-        !widget.globalSearchMode &&
         !assistOnly &&
         !topicsOnly &&
         (_isDesktop ||
@@ -1773,7 +1443,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                         _sidebarRowsFor(
                           revision: service.conversationListRevision,
                           initialized: service.initialized,
-                          query: _query,
                           assistantId: currentAssistantId,
                           chatService: service,
                         ),
@@ -1796,13 +1465,8 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             )
           : MobileSidebarSearch(
               key: const ValueKey('sidebar-search-header'),
-              controller: _searchController,
-              focusNode: _mobileSearchFocusNode,
-              hint: _mobileSearchHint(),
-              swipeTip: _mobileModeTip(),
-              globalSearch: widget.globalSearchMode,
-              onToggleMode: _toggleGlobalSearchMode,
-              onSubmit: _submitMobileGlobalSearch,
+              hint: AppLocalizations.of(context)!.conversationSearchHint,
+              onTap: _openSearch,
               historyButton: showHistory
                   ? MobileSidebarEntryIcon(
                       entry: SidebarEntry.history,
@@ -1885,16 +1549,14 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                     children: [
                       banner,
                       search,
-                      if (!widget.globalSearchMode) ...[
-                        const SizedBox(height: 8),
-                        if (useTabs)
-                          _DesktopSidebarTabs(
-                            textColor: textBase,
-                            controller: _tabController!,
-                          )
-                        else if (assistant != null)
-                          assistant,
-                      ],
+                      const SizedBox(height: 8),
+                      if (useTabs)
+                        _DesktopSidebarTabs(
+                          textColor: textBase,
+                          controller: _tabController!,
+                        )
+                      else if (assistant != null)
+                        assistant,
                     ],
                   ),
                 ),
@@ -1914,7 +1576,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: search,
                 ),
-                if (!widget.globalSearchMode && !_selectionMode)
+                if (!_selectionMode)
                   SidebarBlock.entries: MobileSidebarEntries(
                     key: _mobileBlockKeys[SidebarBlock.entries],
                     onOpen: _openMobileEntry,
@@ -2010,7 +1672,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     required bool topicsOnly,
     required Set<String> loadingAssistantIds,
   }) {
-    if (widget.globalSearchMode) return _buildGlobalSearchResultsList(context);
     if (assistOnly) {
       return ListView(
         controller: _listController,
@@ -2041,11 +1702,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             .currentAssistantId;
         // Use last-activity time (updatedAt) for ordering and grouping.
         // Flattened + memoized by
-        // (revision, initialized, query, assistantId).
+        // (revision, initialized, assistantId).
         final rows = _sidebarRowsFor(
           revision: selection.revision,
           initialized: selection.initialized,
-          query: _query,
           assistantId: assistantId,
           chatService: chatService,
         );
@@ -2119,12 +1779,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   }) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final global = widget.globalSearchMode && widget.embedded;
-    final hint = global
-        ? l10n.sideDrawerGlobalSearchHint
-        : assistantSearch
-        ? l10n.sideDrawerSearchAssistantsHint
-        : l10n.sideDrawerSearchHint;
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide.none,
@@ -2145,74 +1799,82 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             ),
           )
         : null;
+    final icon = Icon(
+      Lucide.Search,
+      size: 16,
+      color: cs.onSurface.withValues(alpha: .6),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 240),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
-        child: TextField(
-          key: ValueKey(hint),
-          controller: _searchController,
-          onSubmitted: global ? (_) => _runGlobalSearch() : null,
-          decoration: InputDecoration(
-            hintText: hint,
-            filled: true,
-            fillColor: context.appColors.surfaceFill,
-            isDense: true,
-            isCollapsed: true,
-            prefixIcon: Padding(
-              padding: const EdgeInsets.only(left: 10, right: 4),
-              child: Icon(
-                Lucide.Search,
-                size: 16,
-                color: cs.onSurface.withValues(alpha: .6),
-              ),
-            ),
-            prefixIconConstraints: const BoxConstraints(),
-            suffixIcon: global
-                ? Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IosIconButton(
-                          size: 16,
-                          icon: Lucide.Search,
-                          padding: const EdgeInsets.all(4),
-                          onTap: _runGlobalSearch,
-                        ),
-                        if (history != null) history,
-                        IosIconButton(
-                          size: 16,
-                          icon: Lucide.X,
-                          padding: const EdgeInsets.all(4),
-                          onTap: () {
-                            _clearGlobalSearchState(clearText: true);
-                            widget.onExitGlobalSearch?.call();
-                          },
-                        ),
-                      ],
-                    ),
-                  )
-                : history == null
-                ? null
-                : Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: history,
+        // Assistant names are filtered in place; topics and messages are
+        // searched in their own panel.
+        child: assistantSearch
+            ? TextField(
+                key: const ValueKey('sidebar-assistant-filter'),
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: l10n.sideDrawerSearchAssistantsHint,
+                  filled: true,
+                  fillColor: context.appColors.surfaceFill,
+                  isDense: true,
+                  isCollapsed: true,
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.only(left: 10, right: 4),
+                    child: icon,
                   ),
-            suffixIconConstraints: const BoxConstraints(),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 11,
-            ),
-            border: border,
-            enabledBorder: border,
-            focusedBorder: border,
-          ),
-          textAlignVertical: TextAlignVertical.center,
-          style: TextStyle(color: cs.onSurface, fontSize: 14),
-        ),
+                  prefixIconConstraints: const BoxConstraints(),
+                  suffixIcon: history == null
+                      ? null
+                      : Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: history,
+                        ),
+                  suffixIconConstraints: const BoxConstraints(),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  border: border,
+                  enabledBorder: border,
+                  focusedBorder: border,
+                ),
+                textAlignVertical: TextAlignVertical.center,
+                style: TextStyle(color: cs.onSurface, fontSize: 14),
+              )
+            : IosCardPress(
+                key: const ValueKey('sidebar-search-entry'),
+                haptics: false,
+                focusable: true,
+                onTap: _openSearch,
+                baseColor: context.appColors.surfaceFill,
+                borderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.only(left: 10, right: 6),
+                child: SizedBox(
+                  height: 42,
+                  child: Row(
+                    children: [
+                      icon,
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          l10n.conversationSearchHint,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Theme.of(context).hintColor,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      ?history,
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }
@@ -2228,6 +1890,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           context,
         ).push<void>(MaterialPageRoute(builder: (_) => const TranslatePage()));
       case SidebarEntry.search:
+        unawaited(_openSearch());
       case SidebarEntry.storage:
         break;
     }
@@ -3366,7 +3029,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     // Light transition signature (cache plan measure 16): changes on the same
     // membership/order events as the previous id-join string without
     // allocating it.
-    var listSignature = _query.hashCode;
+    var listSignature = 0;
     for (final row in rows) {
       if (row is _SidebarTileRow) {
         listSignature = Object.hash(listSignature, row.chat.id);

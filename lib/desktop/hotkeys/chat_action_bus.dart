@@ -7,8 +7,7 @@ enum ChatAction {
   focusInput,
   openHistory,
   switchModel,
-  enterGlobalSearch,
-  exitGlobalSearch,
+  openSearch,
 }
 
 sealed class ChatNavigationAction {

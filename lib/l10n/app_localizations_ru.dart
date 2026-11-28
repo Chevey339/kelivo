@@ -3386,39 +3386,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sideDrawerDateFullPattern => 'd MMM yyyy';
 
   @override
-  String get sideDrawerSearchHint => 'Поиск по текущему ассистенту';
-
-  @override
   String get sideDrawerSearchAssistantsHint => 'Поиск ассистентов';
-
-  @override
-  String get sideDrawerTopicSearchModeLabel => 'Режим темы';
-
-  @override
-  String get sideDrawerGlobalSearchModeLabel => 'Глобальный режим';
-
-  @override
-  String get sideDrawerSearchModeSwipeToTopicHint =>
-      'Смахните строку поиска для поиска по теме';
-
-  @override
-  String get sideDrawerSearchModeSwipeToGlobalHint =>
-      'Смахните строку поиска для глобального поиска';
-
-  @override
-  String get sideDrawerGlobalSearchHint => 'Поиск по всем сессиям';
-
-  @override
-  String get sideDrawerGlobalSearchEmptyHint =>
-      'Поиск по заголовкам и сообщениям';
-
-  @override
-  String get sideDrawerGlobalSearchNoResults => 'Нет подходящих сессий';
-
-  @override
-  String sideDrawerGlobalSearchResultCount(int count) {
-    return 'Результатов: $count';
-  }
 
   @override
   String sideDrawerUpdateTitle(String version) {
@@ -19397,4 +19365,123 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creationChatImageReady => 'Изображение создано';
+
+  @override
+  String get conversationSearchHint => 'Поиск по темам и сообщениям';
+
+  @override
+  String get conversationSearchCancel => 'Отмена';
+
+  @override
+  String get conversationSearchScopeAll => 'Все ассистенты';
+
+  @override
+  String get conversationSearchRecentQueries => 'Недавние запросы';
+
+  @override
+  String get conversationSearchClearRecent => 'Очистить';
+
+  @override
+  String get conversationSearchRecentTopics => 'Недавние темы';
+
+  @override
+  String get conversationSearchTopicsSection => 'Темы';
+
+  @override
+  String get conversationSearchMessagesSection => 'Сообщения';
+
+  @override
+  String conversationSearchShowAllTopics(int count) {
+    return 'Показать все темы: $count';
+  }
+
+  @override
+  String conversationSearchMoreMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ещё $count совпадения',
+      many: 'ещё $count совпадений',
+      few: 'ещё $count совпадения',
+      one: 'ещё $count совпадение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conversationSearchCollapse => 'Свернуть';
+
+  @override
+  String conversationSearchHiddenMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ещё $count совпадения не показано',
+      many: 'ещё $count совпадений не показано',
+      few: 'ещё $count совпадения не показаны',
+      one: 'ещё $count совпадение не показано',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conversationSearchRoleUser => 'Вы: ';
+
+  @override
+  String get conversationSearchRoleAssistant => 'Ассистент: ';
+
+  @override
+  String get conversationSearchIndexingTitle =>
+      'Индексирование истории сообщений';
+
+  @override
+  String get conversationSearchIndexingBody =>
+      'Это выполняется один раз. Можно продолжать вводить текст или уйти; уже проиндексированные сообщения появятся ниже.';
+
+  @override
+  String conversationSearchNoResultsTitle(String query) {
+    return 'Ничего не найдено по запросу «$query»';
+  }
+
+  @override
+  String conversationSearchNoResultsInAssistant(String assistant) {
+    return 'Ни в одной теме и ни в одном сообщении ассистента $assistant этого нет.';
+  }
+
+  @override
+  String get conversationSearchNoResultsAnywhere =>
+      'Ни в одной теме и ни в одном сообщении этого нет.';
+
+  @override
+  String get conversationSearchSearchAll => 'Искать у всех ассистентов';
+
+  @override
+  String conversationSearchTruncated(int count) {
+    return 'Показаны последние совпадающие сообщения: $count. Добавьте слова, чтобы сузить поиск.';
+  }
+
+  @override
+  String conversationSearchSummary(int topics, String messages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      topics,
+      locale: localeName,
+      other: '$topics темы',
+      many: '$topics тем',
+      few: '$topics темы',
+      one: '$topics тема',
+    );
+    return '$_temp0 · сообщений: $messages';
+  }
+
+  @override
+  String get conversationSearchKeySelect => 'Выбрать';
+
+  @override
+  String get conversationSearchKeyOpen => 'Открыть';
+
+  @override
+  String get conversationSearchKeyScope => 'Сменить область';
+
+  @override
+  String get conversationSearchKeyClose => 'Закрыть';
 }

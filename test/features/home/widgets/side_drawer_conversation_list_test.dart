@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import "../../../support/business_test_harness.dart";
-import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/user_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
@@ -12,6 +11,9 @@ import 'package:Kelivo/core/providers/tag_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/features/home/widgets/side_drawer.dart';
+import 'package:Kelivo/features/search/controllers/conversation_search_controller.dart';
+import 'package:Kelivo/features/search/pages/conversation_search_page.dart';
+import 'package:Kelivo/features/search/widgets/conversation_search_list.dart';
 import 'package:Kelivo/features/home/widgets/conversation_title_builder.dart';
 import 'package:Kelivo/features/home/pages/home_mobile_layout.dart';
 import 'package:Kelivo/shared/animations/status_animation.dart';
@@ -23,6 +25,7 @@ import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 // ignore: depend_on_referenced_packages
@@ -121,24 +124,6 @@ class _TestChatService extends ChatService {
   }
 }
 
-class _DelayedSearchService extends _TestChatService {
-  final queries = <String, Completer<List<ConversationSearchMatch>>>{};
-
-  @override
-  Future<List<ConversationSearchMatch>> searchConversationMatches({
-    required List<String> tokens,
-    int limit = 200,
-    bool includeAllRevisions = false,
-    String? conversationId,
-    String? excludeConversationId,
-    String? assistantId,
-  }) {
-    final pending = Completer<List<ConversationSearchMatch>>();
-    queries[tokens.single] = pending;
-    return pending.future;
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -190,8 +175,6 @@ void main() {
     bool desktopTopicsOnly = true,
     bool desktopAssistantsOnly = false,
     bool useDesktopTabs = false,
-    bool globalSearchMode = false,
-    String globalSearchQuery = '',
     Locale locale = const Locale('en'),
     ValueNotifier<Locale>? localeListenable,
     ValueNotifier<Set<String>>? loadingConversationIds,
@@ -201,6 +184,7 @@ void main() {
     SettingsProvider? settingsProvider,
     FutureOr<void> Function(String id, {bool closeDrawer})?
     onSelectConversation,
+    Future<void> Function(String, String, String?)? onOpenSearchResult,
   }) async {
     tester.view.physicalSize = mobileDrawer == null
         ? const Size(1200, 900)
@@ -241,12 +225,7 @@ void main() {
                   onSelectModel: () {},
                   canToggleTemporaryConversation: false,
                   temporaryConversationEnabled: false,
-                  globalSearchMode: false,
-                  globalSearchQuery: '',
-                  onGlobalSearchQueryChanged: (_) {},
-                  onEnterGlobalSearch: () {},
-                  onExitGlobalSearch: () {},
-                  onOpenGlobalSearchResult: (_, _, _) async {},
+                  onOpenSearchResult: onOpenSearchResult ?? (_, _, _) async {},
                   body: const SizedBox.expand(),
                 ),
               )
@@ -259,10 +238,9 @@ void main() {
                   desktopAssistantsOnly: desktopAssistantsOnly,
                   useDesktopTabs: useDesktopTabs,
                   loadingConversationIds: loadingIds,
-                  globalSearchMode: globalSearchMode,
-                  globalSearchQuery: globalSearchQuery,
                   showBottomBar: false,
                   onSelectConversation: onSelectConversation,
+                  onOpenSearchResult: onOpenSearchResult,
                 ),
               ),
       );
@@ -302,6 +280,13 @@ void main() {
             create: (_) => TagProvider(preferences: tagPrefs),
           ),
           ChangeNotifierProvider(create: (_) => UpdateProvider()),
+          ChangeNotifierProvider(
+            create: (context) => ConversationSearchController(
+              chatService: context.read<ChatService>(),
+              assistantProvider: context.read<AssistantProvider>(),
+              businessPreferences: createBusinessTestPreferences(),
+            ),
+          ),
         ],
         child: localeListenable == null
             ? withLoadingIds(locale)
@@ -1317,64 +1302,102 @@ void main() {
     });
   });
 
-  testWidgets('editing a pending sidebar search dismisses its spinner', (
-    tester,
-  ) async {
-    final service = _DelayedSearchService();
-    services.add(service);
-    await tester.runAsync(() => service.init());
-    await pumpDrawer(
-      tester,
-      service,
-      desktopTopicsOnly: false,
-      globalSearchMode: true,
-    );
-    final field = find.byType(EditableText);
-    final spinner = find.byType(CircularProgressIndicator);
-    await tester.enterText(field, 'first');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pump();
-    expect(spinner, findsOneWidget);
-
-    await tester.enterText(field, 'second');
-    await tester.pump();
-    expect(spinner, findsNothing);
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pump();
-    service.queries['first']!.complete([]);
-    await tester.pump();
-    expect(spinner, findsOneWidget);
-    service.queries['second']!.complete([]);
-    await tester.pump();
-    expect(spinner, findsNothing);
-    final l10n = AppLocalizations.of(tester.element(field))!;
-    expect(find.text(l10n.sideDrawerGlobalSearchNoResults), findsOneWidget);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
-
-  testWidgets(
-    'global search mode uses its independent results path without errors',
-    (tester) async {
-      await asDesktop(() async {
-        final service = createService();
-        await tester.runAsync(() async {
-          await service.init();
-          await service.createConversation(title: 'Should Not Appear As Tile');
-        });
-        await pumpDrawer(
-          tester,
-          service,
-          desktopTopicsOnly: false,
-          globalSearchMode: true,
-        );
-        expect(tester.takeException(), isNull);
-        expect(find.byType(SideDrawer), findsOneWidget);
-        // Independent path: conversation tiles from the topics list are absent.
-        expect(find.byType(SideDrawer.debugChatTileType), findsNothing);
-        final l10n = AppLocalizations.of(
-          tester.element(find.byType(SideDrawer)),
-        )!;
-        expect(find.text(l10n.sideDrawerGlobalSearchEmptyHint), findsOneWidget);
+  testWidgets('the mobile sidebar capsule opens search and a chosen topic '
+      'closes the drawer', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      final service = createService();
+      late Conversation topic;
+      await tester.runAsync(() async {
+        await service.init();
+        topic = await service.createConversation(title: 'Quarterly budget');
       });
-    },
-  );
+      final drawer = InteractiveDrawerController();
+      addTearDown(drawer.dispose);
+      final opened = <(String, String, String?)>[];
+      await pumpDrawer(
+        tester,
+        service,
+        mobileDrawer: drawer,
+        onOpenSearchResult: (conversationId, messageId, surfaceKey) async =>
+            opened.add((conversationId, messageId, surfaceKey)),
+      );
+      await drawer.open();
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SideDrawer)),
+      )!;
+
+      // The capsule is an entry, not a field that filters the list in place.
+      expect(find.byType(EditableText), findsNothing);
+      await tester.tap(find.text(l10n.conversationSearchHint));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConversationSearchPage), findsOneWidget);
+
+      await tester.enterText(find.byType(EditableText), 'budget');
+      final search = tester
+          .element(find.byType(ConversationSearchList))
+          .read<ConversationSearchController>();
+      // Each database answer arrives in real time and resumes on a pump.
+      for (var i = 0; i < 100 && !search.settled; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(search.settled, isTrue);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ConversationSearchList),
+          matching: find.textContaining('Quarterly', findRichText: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConversationSearchPage), findsNothing);
+      expect(opened, [(topic.id, '', null)]);
+      expect(drawer.isOpen, isFalse);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('desktop keeps the assistant filter and turns the topic field '
+      'into a search entry', (tester) async {
+    await asDesktop(() async {
+      final service = createService();
+      await tester.runAsync(() => service.init());
+      await pumpDrawer(tester, service, desktopTopicsOnly: true);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SideDrawer)),
+      )!;
+      expect(
+        find.byKey(const ValueKey('sidebar-search-entry')),
+        findsOneWidget,
+      );
+      expect(find.byType(TextField), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('sidebar-search-entry')));
+      await tester.pumpAndSettle();
+      final panelField = find.byType(EditableText);
+      expect(panelField, findsOneWidget);
+      expect(find.text(l10n.conversationSearchKeyOpen), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(EditableText), findsNothing);
+
+      await pumpDrawer(
+        tester,
+        service,
+        desktopTopicsOnly: false,
+        desktopAssistantsOnly: true,
+      );
+      expect(find.byKey(const ValueKey('sidebar-search-entry')), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
+        l10n.sideDrawerSearchAssistantsHint,
+      );
+    });
+  });
 }

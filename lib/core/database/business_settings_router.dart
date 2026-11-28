@@ -37,6 +37,8 @@ final class BusinessKeyRegistry {
   static const creationTopicViewKey = 'creation_topic_view_v1';
   static const creationWaitGameKey = 'creation_wait_game_v1';
 
+  static const conversationSearchRecentKey = 'conversation_search_recent_v1';
+
   static const localOnlyKeys = <String>{
     'window_width_v1',
     'window_height_v1',
@@ -69,6 +71,7 @@ final class BusinessKeyRegistry {
   };
 
   static const preferenceKeys = <String>{
+    conversationSearchRecentKey,
     mobileSidebarStyleKey,
     mobileSidebarBlockOrderKey,
     mobileSidebarEntriesKey,

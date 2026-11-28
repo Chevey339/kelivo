@@ -3337,39 +3337,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sideDrawerDateFullPattern => 'MMM d, yyyy';
 
   @override
-  String get sideDrawerSearchHint => 'Search current assistant';
-
-  @override
   String get sideDrawerSearchAssistantsHint => 'Search assistants';
-
-  @override
-  String get sideDrawerTopicSearchModeLabel => 'Topic mode';
-
-  @override
-  String get sideDrawerGlobalSearchModeLabel => 'Global mode';
-
-  @override
-  String get sideDrawerSearchModeSwipeToTopicHint =>
-      'Swipe the search bar for topic search';
-
-  @override
-  String get sideDrawerSearchModeSwipeToGlobalHint =>
-      'Swipe the search bar for global search';
-
-  @override
-  String get sideDrawerGlobalSearchHint => 'Search all sessions';
-
-  @override
-  String get sideDrawerGlobalSearchEmptyHint =>
-      'Search across titles and messages';
-
-  @override
-  String get sideDrawerGlobalSearchNoResults => 'No matching sessions';
-
-  @override
-  String sideDrawerGlobalSearchResultCount(int count) {
-    return '$count results';
-  }
 
   @override
   String sideDrawerUpdateTitle(String version) {
@@ -19054,4 +19022,116 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creationChatImageReady => 'Image created';
+
+  @override
+  String get conversationSearchHint => 'Search topics and messages';
+
+  @override
+  String get conversationSearchCancel => 'Cancel';
+
+  @override
+  String get conversationSearchScopeAll => 'All assistants';
+
+  @override
+  String get conversationSearchRecentQueries => 'Recent searches';
+
+  @override
+  String get conversationSearchClearRecent => 'Clear';
+
+  @override
+  String get conversationSearchRecentTopics => 'Recent topics';
+
+  @override
+  String get conversationSearchTopicsSection => 'Topics';
+
+  @override
+  String get conversationSearchMessagesSection => 'Messages';
+
+  @override
+  String conversationSearchShowAllTopics(int count) {
+    return 'Show all $count topics';
+  }
+
+  @override
+  String conversationSearchMoreMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more matches',
+      one: '1 more match',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conversationSearchCollapse => 'Collapse';
+
+  @override
+  String conversationSearchHiddenMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more matches are not shown',
+      one: '1 more match is not shown',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conversationSearchRoleUser => 'You: ';
+
+  @override
+  String get conversationSearchRoleAssistant => 'Assistant: ';
+
+  @override
+  String get conversationSearchIndexingTitle => 'Indexing your message history';
+
+  @override
+  String get conversationSearchIndexingBody =>
+      'This happens once. You can keep typing or leave; messages indexed so far appear below.';
+
+  @override
+  String conversationSearchNoResultsTitle(String query) {
+    return 'No results for “$query”';
+  }
+
+  @override
+  String conversationSearchNoResultsInAssistant(String assistant) {
+    return 'No topic title or message of $assistant contains it.';
+  }
+
+  @override
+  String get conversationSearchNoResultsAnywhere =>
+      'No topic title or message contains it.';
+
+  @override
+  String get conversationSearchSearchAll => 'Search all assistants';
+
+  @override
+  String conversationSearchTruncated(int count) {
+    return 'Showing the $count most recent matching messages. Add words to narrow the search.';
+  }
+
+  @override
+  String conversationSearchSummary(int topics, String messages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      topics,
+      locale: localeName,
+      other: '$topics topics',
+      one: '1 topic',
+    );
+    return '$_temp0 · $messages messages';
+  }
+
+  @override
+  String get conversationSearchKeySelect => 'Select';
+
+  @override
+  String get conversationSearchKeyOpen => 'Open';
+
+  @override
+  String get conversationSearchKeyScope => 'Switch scope';
+
+  @override
+  String get conversationSearchKeyClose => 'Close';
 }

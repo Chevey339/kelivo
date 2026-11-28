@@ -81,3 +81,10 @@ flutter pub get                             # install dependencies
 flutter gen-l10n                            # regenerate l10n files
 dart run build_runner build                 # regenerate Drift code
 ```
+
+## Message search index
+
+`message_search_fts` is a derived index tokenized on the SQLite worker by
+`kelivo_search_text`. `AppDatabase.open` registers it; a test that searches an
+in-memory database must pass `setup: AppDatabase.installSearchFunctions` to
+`NativeDatabase.memory`, as `test/support/business_test_harness.dart` does.

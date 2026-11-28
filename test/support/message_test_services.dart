@@ -30,7 +30,9 @@ class MessageTestServices {
 
   static Future<MessageTestServices> open() async {
     SharedPreferences.setMockInitialValues({});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase(
+      NativeDatabase.memory(setup: AppDatabase.installSearchFunctions),
+    );
     final preferences = BusinessPreferences(BusinessRepository(db));
     await preferences.load();
     final services = MessageTestServices._(db, preferences);

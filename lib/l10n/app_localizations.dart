@@ -6058,65 +6058,11 @@ abstract class AppLocalizations {
   /// **'MMM d, yyyy'**
   String get sideDrawerDateFullPattern;
 
-  /// Placeholder text in the sidebar search field when searching within the current assistant.
-  ///
-  /// In en, this message translates to:
-  /// **'Search current assistant'**
-  String get sideDrawerSearchHint;
-
   /// Placeholder text in the side drawer's search field when the search is scoped to assistants only; prompts the user to search assistants.
   ///
   /// In en, this message translates to:
   /// **'Search assistants'**
   String get sideDrawerSearchAssistantsHint;
-
-  /// Label naming the 'topic mode' of the side drawer search, indicating search is limited to the current topic.
-  ///
-  /// In en, this message translates to:
-  /// **'Topic mode'**
-  String get sideDrawerTopicSearchModeLabel;
-
-  /// Label naming the 'global mode' of the side drawer search, indicating search spans all sessions.
-  ///
-  /// In en, this message translates to:
-  /// **'Global mode'**
-  String get sideDrawerGlobalSearchModeLabel;
-
-  /// Hint shown when in global search mode telling the user to swipe the search bar to switch to topic search.
-  ///
-  /// In en, this message translates to:
-  /// **'Swipe the search bar for topic search'**
-  String get sideDrawerSearchModeSwipeToTopicHint;
-
-  /// Hint shown when in topic search mode telling the user to swipe the search bar to switch to global search.
-  ///
-  /// In en, this message translates to:
-  /// **'Swipe the search bar for global search'**
-  String get sideDrawerSearchModeSwipeToGlobalHint;
-
-  /// Search field placeholder used when the side drawer is in global search mode, prompting a search across all sessions.
-  ///
-  /// In en, this message translates to:
-  /// **'Search all sessions'**
-  String get sideDrawerGlobalSearchHint;
-
-  /// Empty-state text in the global search view explaining that titles and messages are searched.
-  ///
-  /// In en, this message translates to:
-  /// **'Search across titles and messages'**
-  String get sideDrawerGlobalSearchEmptyHint;
-
-  /// Empty-state message shown when a global search returns no matching sessions.
-  ///
-  /// In en, this message translates to:
-  /// **'No matching sessions'**
-  String get sideDrawerGlobalSearchNoResults;
-
-  /// Header above global search results showing the number of matches; {count} is the result count integer.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} results'**
-  String sideDrawerGlobalSearchResultCount(int count);
 
   /// Title of the update notice in the side drawer showing the new version; {version} is the version string.
   ///
@@ -33221,6 +33167,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Image created'**
   String get creationChatImageReady;
+
+  /// Placeholder of the search capsule in the sidebar and of the text field on the conversation search page and desktop search panel; the search covers topic titles and message text.
+  ///
+  /// In en, this message translates to:
+  /// **'Search topics and messages'**
+  String get conversationSearchHint;
+
+  /// Text button beside the field on the mobile conversation search page; closes the page and discards the query.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get conversationSearchCancel;
+
+  /// Second option of the scope switch under the conversation search field; searches the topics of every assistant instead of only the current one. The first option shows the current assistant's name.
+  ///
+  /// In en, this message translates to:
+  /// **'All assistants'**
+  String get conversationSearchScopeAll;
+
+  /// Section header above the chips of recently used queries, shown on the conversation search surface before anything is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent searches'**
+  String get conversationSearchRecentQueries;
+
+  /// Action at the end of the 'Recent searches' header; deletes the remembered recent queries.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get conversationSearchClearRecent;
+
+  /// Section header above the most recently updated topics (conversations), shown on the conversation search surface before anything is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent topics'**
+  String get conversationSearchRecentTopics;
+
+  /// Section header above search results whose topic (conversation) title matches the query; followed by the number of such topics.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics'**
+  String get conversationSearchTopicsSection;
+
+  /// Section header above search results whose message text matches the query; followed by the number of matching messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get conversationSearchMessagesSection;
+
+  /// Row under the first few title matches in conversation search; reveals the rest. {count} is the total number of topics whose title matches and is always greater than five.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count} topics'**
+  String conversationSearchShowAllTopics(int count);
+
+  /// Pill under a message search result that groups one topic; expands the other matching messages of that topic. {count} is how many further messages match, at least one.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more match} other{{count} more matches}}'**
+  String conversationSearchMoreMatches(int count);
+
+  /// Pill under an expanded message search result; hides the additional matching messages of that topic again.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
+  String get conversationSearchCollapse;
+
+  /// Note under an expanded topic in conversation search when it has more matching messages than the list shows. {count} is the number left out.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more match is not shown} other{{count} more matches are not shown}}'**
+  String conversationSearchHiddenMatches(int count);
+
+  /// Prefix before a message excerpt in conversation search results when the user wrote the matching message; includes the trailing separator.
+  ///
+  /// In en, this message translates to:
+  /// **'You: '**
+  String get conversationSearchRoleUser;
+
+  /// Prefix before a message excerpt in conversation search results when the assistant (the AI) wrote the matching message; includes the trailing separator.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant: '**
+  String get conversationSearchRoleAssistant;
+
+  /// Title of the progress card in conversation search while the one-time full-text index of existing messages is being built; a percentage is shown beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexing your message history'**
+  String get conversationSearchIndexingTitle;
+
+  /// Body of the indexing progress card in conversation search; reassures that the build is a one-time task, can be left running, and that partial results are already listed.
+  ///
+  /// In en, this message translates to:
+  /// **'This happens once. You can keep typing or leave; messages indexed so far appear below.'**
+  String get conversationSearchIndexingBody;
+
+  /// Title of the empty state in conversation search when neither a topic title nor a message matches. {query} is the text the user typed.
+  ///
+  /// In en, this message translates to:
+  /// **'No results for “{query}”'**
+  String conversationSearchNoResultsTitle(String query);
+
+  /// Explanation under the no-results title when the search was limited to the current assistant. {assistant} is that assistant's name; 'it' refers to the query.
+  ///
+  /// In en, this message translates to:
+  /// **'No topic title or message of {assistant} contains it.'**
+  String conversationSearchNoResultsInAssistant(String assistant);
+
+  /// Explanation under the no-results title when every assistant was searched; 'it' refers to the query.
+  ///
+  /// In en, this message translates to:
+  /// **'No topic title or message contains it.'**
+  String get conversationSearchNoResultsAnywhere;
+
+  /// Button in the no-results state of conversation search; widens the search from the current assistant to every assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all assistants'**
+  String get conversationSearchSearchAll;
+
+  /// Note at the end of conversation search results when more messages match than the list holds. {count} is the number of messages listed.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the {count} most recent matching messages. Add words to narrow the search.'**
+  String conversationSearchTruncated(int count);
+
+  /// Footer of the desktop conversation search panel summarising the results. {topics} is the number of topics whose title matches; {messages} is the number of matching messages as text, with a plus sign when the list is cut off, e.g. '2000+'.
+  ///
+  /// In en, this message translates to:
+  /// **'{topics, plural, =1{1 topic} other{{topics} topics}} · {messages} messages'**
+  String conversationSearchSummary(int topics, String messages);
+
+  /// Keyboard hint in the footer of the desktop conversation search panel, shown after the up and down arrow keys: they move the selected result.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get conversationSearchKeySelect;
+
+  /// Keyboard hint in the footer of the desktop conversation search panel, shown after the Enter key: it opens the selected result.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get conversationSearchKeyOpen;
+
+  /// Keyboard hint in the footer of the desktop conversation search panel, shown after the Tab key: it switches between the current assistant and all assistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch scope'**
+  String get conversationSearchKeyScope;
+
+  /// Keyboard hint in the footer of the desktop conversation search panel, shown after the Esc key: it closes the panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get conversationSearchKeyClose;
 }
 
 class _AppLocalizationsDelegate

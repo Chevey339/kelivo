@@ -248,7 +248,9 @@ void main() {
   );
 
   test('persisted split card defaults enter the real search index', () async {
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase(
+      NativeDatabase.memory(setup: AppDatabase.installSearchFunctions),
+    );
     final repo = ChatDatabaseRepository(db);
     addTearDown(repo.close);
     await repo.ensureReady();

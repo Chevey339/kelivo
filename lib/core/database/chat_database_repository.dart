@@ -2,6 +2,7 @@ import 'package:Kelivo/utils/utf16_safe_cut.dart';
 import '../models/carried_original.dart';
 import '../models/attachment_retention.dart';
 import 'compression_repository.dart';
+import 'message_search_index.dart';
 import 'conversation_session_copy.dart';
 import 'extension_entity_store.dart';
 import '../models/compression_config.dart';
@@ -219,6 +220,7 @@ class ChatDatabaseRepository {
   late final compression = CompressionRepository(ExtensionEntityStore(_db));
   late final _timelineIndex = MessageTimelineIndex(_db);
   late final _contextIndex = ContextOperationIndex(_db);
+  late final messageSearch = MessageSearchIndex(_db);
   ({String id, String revision, List<ContextOperation> operations})?
   _contextOperationCache;
   final Zone _lifetimeZone = Zone.current;
@@ -248,7 +250,6 @@ class ChatDatabaseRepository {
   final File? _databaseFile;
   File? get databaseFile => _databaseFile;
   final ChatDatabaseObserver _observer;
-  bool _messageSearchFtsReady = false;
 
   static ChatDatabaseRepository open({
     File? file,
@@ -369,6 +370,9 @@ class ChatDatabaseRepository {
           database.execute(sql);
         }
         for (final sql in ContextOperationIndex.discardStatements) {
+          database.execute(sql);
+        }
+        for (final sql in MessageSearchIndex.discardStatements) {
           database.execute(sql);
         }
         // A newer index's WHERE clause may depend on a column we must drop.
@@ -924,6 +928,9 @@ class ChatDatabaseRepository {
           database.execute(sql);
         }
         for (final sql in ContextOperationIndex.discardStatements) {
+          database.execute(sql);
+        }
+        for (final sql in MessageSearchIndex.discardStatements) {
           database.execute(sql);
         }
         database.execute(
@@ -3970,38 +3977,14 @@ ORDER BY m.message_order DESC LIMIT 20
         .toSet()
         .toList();
     if (cleanTokens.isEmpty || limit <= 0) return const [];
-    await _ensureMessageSearchFts();
+    final tokenJson = MessageSearchIndex.tokenBindings(
+      cleanTokens,
+      prefix: false,
+    );
+    if (tokenJson == null) return const [];
+    await messageSearch.catchUp();
     await _genUiSearch.ensure();
-    final useSubstringFallback = cleanTokens.any(_requiresCjkFallback);
     Future<List<ConversationSearchMatch>> read() => _db.transaction(() async {
-      String escapeLike(String value) => value
-          .replaceAll(r'\', r'\\')
-          .replaceAll('%', r'\%')
-          .replaceAll('_', r'\_');
-      final tokenJson = jsonEncode([
-        for (final token in cleanTokens)
-          {
-            'pattern': '%${escapeLike(token)}%',
-            'fts': '"${token.replaceAll('"', '""')}"',
-          },
-      ]);
-      // Two fixed SELECTs, independent of token count. One UNION per token hits
-      // SQLite's compound SELECT ceiling for an otherwise valid long query.
-      final hits = useSubstringFallback
-          ? '''
-      SELECT t.token_index, p.revision_id FROM tokens t CROSS JOIN message_part_rows p
-      WHERE p.kind='text' AND LOWER(p.payload) LIKE t.pattern ESCAPE '\\'
-      UNION
-      SELECT t.token_index, s.revision_id FROM tokens t CROSS JOIN gen_ui_surface_state_rows s
-      WHERE LOWER(s.search_text) LIKE t.pattern ESCAPE '\\'
-    '''
-          : '''
-      SELECT t.token_index, f.revision_id FROM tokens t CROSS JOIN message_search_fts f
-      WHERE f.payload MATCH t.fts
-      UNION
-      SELECT t.token_index, s.revision_id FROM tokens t CROSS JOIN gen_ui_surface_search f
-      JOIN gen_ui_surface_state_rows s ON s.rowid=f.rowid WHERE f.search_text MATCH t.fts
-    ''';
       final scopeArgs = <Variable>[];
       var scopeSql = '';
       if (conversationId != null && conversationId.isNotEmpty) {
@@ -4037,10 +4020,10 @@ ORDER BY m.message_order DESC LIMIT 20
         FROM message_rows m LEFT JOIN selections s
           ON s.conversation_id=m.conversation_id AND s.group_id=COALESCE(m.group_id,m.id)
         GROUP BY m.conversation_id, COALESCE(m.group_id,m.id)
-      ), tokens AS (
-        SELECT CAST(key AS INTEGER) AS token_index, json_extract(value,'\$.pattern') AS pattern,
-          json_extract(value,'\$.fts') AS fts FROM json_each(?)
-      ), token_hits AS ($hits)
+      ), ${MessageSearchIndex.tokensCte}, token_hits AS (
+        SELECT h.token_index, h.revision_id FROM (${MessageSearchIndex.hitsSql}) h
+        JOIN message_rows hm ON hm.id = h.revision_id WHERE hm.is_streaming = 0
+      )
       SELECT c.id AS conversation_id, c.title AS conversation_title, c.updated_at,
         m.id AS message_id, m.role AS message_role, m.group_id, m.version,
         (SELECT GROUP_CONCAT(payload, '') FROM (
@@ -4239,9 +4222,33 @@ ORDER BY m.message_order DESC LIMIT 20
       }
       return matches;
     });
-    return useSubstringFallback
-        ? read()
-        : _genUiSearch.retryOnFtsCorruption(read);
+    return _genUiSearch.retryOnFtsCorruption(read);
+  }
+
+  /// Newest visible messages containing every one of [tokens].
+  ///
+  /// Searches whatever is indexed so far; call [MessageSearchIndex.catchUp]
+  /// on [messageSearch] to finish indexing.
+  Future<List<MessageSearchHit>> searchMessages({
+    required List<String> tokens,
+    Set<String>? assistantIds,
+    Set<String> excludedConversationIds = const {},
+    int limit = 2000,
+  }) async {
+    await messageSearch.ensureInstalled();
+    await _genUiSearch.ensure();
+    return _observer.measure(
+      ChatDatabaseOperation.querySearch,
+      () => _genUiSearch.retryOnFtsCorruption(
+        () => messageSearch.search(
+          tokens: tokens,
+          assistantIds: assistantIds,
+          excludedConversationIds: excludedConversationIds,
+          limit: limit,
+        ),
+      ),
+      resultCount: (rows) => rows.length,
+    );
   }
 
   Future<Map<String, UiSearchText>> _searchTextForCandidates(
@@ -4987,188 +4994,6 @@ ORDER BY m.message_order DESC LIMIT 20
       );
       return true;
     });
-  }
-
-  bool _requiresCjkFallback(String token) {
-    return RegExp(
-      r'[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]',
-    ).hasMatch(token);
-  }
-
-  Future<void> _ensureMessageSearchFts() async {
-    if (_messageSearchFtsReady) return;
-    final existing = await _db
-        .customSelect(
-          "SELECT sql FROM sqlite_master "
-          "WHERE type = 'table' AND name = 'message_search_fts';",
-        )
-        .getSingleOrNull();
-    final existingSql = existing?.readNullable<String>('sql') ?? '';
-    final externalContent =
-        existingSql.contains("content='message_part_rows'") &&
-        existingSql.contains("content_rowid='part_id'");
-    if (existing != null && !externalContent) {
-      await _db.transaction(() async {
-        await _db.customStatement(
-          'DROP TRIGGER IF EXISTS message_search_fts_insert;',
-        );
-        await _db.customStatement(
-          'DROP TRIGGER IF EXISTS message_search_fts_delete;',
-        );
-        await _db.customStatement(
-          'DROP TRIGGER IF EXISTS message_search_fts_update;',
-        );
-        await _db.customStatement(
-          'DROP TRIGGER IF EXISTS message_search_fts_finalize;',
-        );
-        await _db.customStatement(
-          'DROP TRIGGER IF EXISTS message_search_fts_unindex;',
-        );
-        await _db.customStatement(
-          'DROP TRIGGER IF EXISTS message_search_fts_message_delete;',
-        );
-        await _db.customStatement('DROP TABLE message_search_fts;');
-      });
-    }
-    final needsRebuild = existing == null || !externalContent;
-    await _db.customStatement('''
-      CREATE VIRTUAL TABLE IF NOT EXISTS message_search_fts USING fts5(
-        revision_id UNINDEXED,
-        conversation_id UNINDEXED,
-        payload,
-        content='message_part_rows',
-        content_rowid='part_id',
-        tokenize = 'unicode61 remove_diacritics 2'
-      );
-    ''');
-    // Index only finalized text parts. Positive EXISTS (not NOT EXISTS) so a
-    // deferred part insert that races ahead of its message_rows parent stays
-    // out of the index until a later finalize/rebuild path can see is_streaming=0.
-    await _db.customStatement('''
-      CREATE TRIGGER IF NOT EXISTS message_search_fts_insert
-      AFTER INSERT ON message_part_rows
-      WHEN new.kind = 'text'
-       AND EXISTS (
-         SELECT 1 FROM message_rows m
-         WHERE m.id = new.revision_id AND m.is_streaming = 0
-       )
-      BEGIN
-        INSERT INTO message_search_fts(
-          rowid, revision_id, conversation_id, payload
-        ) VALUES (
-          new.part_id, new.revision_id, new.conversation_id, new.payload
-        );
-      END;
-    ''');
-    // Symmetric with insert: only reverse-delete postings that were indexed.
-    // During ON DELETE CASCADE the parent message_rows row is already gone, so
-    // this WHEN fails — message_search_fts_message_delete covers that path.
-    await _db.customStatement('''
-      CREATE TRIGGER IF NOT EXISTS message_search_fts_delete
-      AFTER DELETE ON message_part_rows
-      WHEN old.kind = 'text'
-       AND EXISTS (
-         SELECT 1 FROM message_rows m
-         WHERE m.id = old.revision_id AND m.is_streaming = 0
-       )
-      BEGIN
-        INSERT INTO message_search_fts(
-          message_search_fts, rowid, revision_id, conversation_id, payload
-        ) VALUES (
-          'delete', old.part_id, old.revision_id, old.conversation_id,
-          old.payload
-        );
-      END;
-    ''');
-    // Payload updates include streaming checkpoints and sandbox path rewrites.
-    await _db.customStatement('''
-      CREATE TRIGGER IF NOT EXISTS message_search_fts_update
-      AFTER UPDATE OF payload, conversation_id, kind ON message_part_rows
-      WHEN (old.kind = 'text' OR new.kind = 'text')
-       AND EXISTS (
-         SELECT 1 FROM message_rows m
-         WHERE m.id = new.revision_id AND m.is_streaming = 0
-       )
-      BEGIN
-        INSERT INTO message_search_fts(
-          message_search_fts, rowid, revision_id, conversation_id, payload
-        )
-        SELECT
-          'delete', old.part_id, old.revision_id, old.conversation_id,
-          old.payload
-        WHERE old.kind = 'text';
-        INSERT INTO message_search_fts(
-          rowid, revision_id, conversation_id, payload
-        )
-        SELECT
-          new.part_id, new.revision_id, new.conversation_id, new.payload
-        WHERE new.kind = 'text';
-      END;
-    ''');
-    // Streaming checkpoints defer FTS; when is_streaming flips to 0, index the
-    // text parts present at that moment. The subsequent part rewrite (if any)
-    // then updates changed parts under the finalized gate.
-    await _db.customStatement('''
-      CREATE TRIGGER IF NOT EXISTS message_search_fts_finalize
-      AFTER UPDATE OF is_streaming ON message_rows
-      WHEN old.is_streaming <> 0 AND new.is_streaming = 0
-      BEGIN
-        INSERT INTO message_search_fts(
-          rowid, revision_id, conversation_id, payload
-        )
-        SELECT
-          p.part_id, p.revision_id, p.conversation_id, p.payload
-        FROM message_part_rows p
-        WHERE p.revision_id = new.id AND p.kind = 'text';
-      END;
-    ''');
-    // Symmetric with finalize: reopening a finished revision (0→1) must drop
-    // its postings before streaming checkpoints rewrite parts under the
-    // is_streaming≠0 gate that would otherwise leave orphan FTS rows.
-    await _db.customStatement('''
-      CREATE TRIGGER IF NOT EXISTS message_search_fts_unindex
-      AFTER UPDATE OF is_streaming ON message_rows
-      WHEN old.is_streaming = 0 AND new.is_streaming <> 0
-      BEGIN
-        INSERT INTO message_search_fts(
-          message_search_fts, rowid, revision_id, conversation_id, payload
-        )
-        SELECT
-          'delete', p.part_id, p.revision_id, p.conversation_id, p.payload
-        FROM message_part_rows p
-        WHERE p.revision_id = new.id AND p.kind = 'text';
-      END;
-    ''');
-    // Cascade deletes remove parts after the parent row is invisible to the
-    // part DELETE trigger's EXISTS gate. Clean FTS here first, and only for
-    // revisions that were eligible to be indexed (is_streaming = 0).
-    await _db.customStatement('''
-      CREATE TRIGGER IF NOT EXISTS message_search_fts_message_delete
-      BEFORE DELETE ON message_rows
-      WHEN old.is_streaming = 0
-      BEGIN
-        INSERT INTO message_search_fts(
-          message_search_fts, rowid, revision_id, conversation_id, payload
-        )
-        SELECT
-          'delete', p.part_id, p.revision_id, p.conversation_id, p.payload
-        FROM message_part_rows p
-        WHERE p.revision_id = old.id AND p.kind = 'text';
-      END;
-    ''');
-    if (needsRebuild) {
-      await _db.customStatement('''
-        INSERT INTO message_search_fts(
-          rowid, revision_id, conversation_id, payload
-        )
-        SELECT
-          p.part_id, p.revision_id, p.conversation_id, p.payload
-        FROM message_part_rows p
-        INNER JOIN message_rows m ON m.id = p.revision_id
-        WHERE p.kind = 'text' AND m.is_streaming = 0;
-      ''');
-    }
-    _messageSearchFtsReady = true;
   }
 
   Future<void> _invalidateEmptyAcknowledgement() async {
@@ -8513,8 +8338,6 @@ ORDER BY m.message_order DESC LIMIT 20
           updates: {_db.generationRunRows},
         );
       }
-      // Clearing is_streaming fires message_search_fts_finalize, which indexes
-      // the checkpointed text parts left by the abandoned stream.
       final recovered = await _db.customWriteReturning(
         'UPDATE message_rows SET is_streaming = 0, updated_at = ? '
         'WHERE is_streaming = 1 RETURNING id',

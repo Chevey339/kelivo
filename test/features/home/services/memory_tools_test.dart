@@ -64,7 +64,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     database = AppDatabase(
       NativeDatabase.memory(
-        setup: (raw) => raw.execute('PRAGMA foreign_keys = ON;'),
+        setup: (raw) {
+          raw.execute('PRAGMA foreign_keys = ON;');
+          AppDatabase.installSearchFunctions(raw);
+        },
       ),
     );
     final businessRepository = BusinessRepository(database);

@@ -3364,38 +3364,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get sideDrawerDateFullPattern => 'd MMM yyyy';
 
   @override
-  String get sideDrawerSearchHint => 'Mevcut asistanda ara';
-
-  @override
   String get sideDrawerSearchAssistantsHint => 'Asistan ara';
-
-  @override
-  String get sideDrawerTopicSearchModeLabel => 'Konu modu';
-
-  @override
-  String get sideDrawerGlobalSearchModeLabel => 'Genel mod';
-
-  @override
-  String get sideDrawerSearchModeSwipeToTopicHint =>
-      'Konu araması için arama çubuğunu kaydırın';
-
-  @override
-  String get sideDrawerSearchModeSwipeToGlobalHint =>
-      'Genel arama için arama çubuğunu kaydırın';
-
-  @override
-  String get sideDrawerGlobalSearchHint => 'Tüm oturumlarda ara';
-
-  @override
-  String get sideDrawerGlobalSearchEmptyHint => 'Başlıklarda ve mesajlarda ara';
-
-  @override
-  String get sideDrawerGlobalSearchNoResults => 'Eşleşen oturum yok';
-
-  @override
-  String sideDrawerGlobalSearchResultCount(int count) {
-    return '$count sonuç';
-  }
 
   @override
   String sideDrawerUpdateTitle(String version) {
@@ -19162,4 +19131,116 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationChatImageReady => 'Görsel oluşturuldu';
+
+  @override
+  String get conversationSearchHint => 'Konuları ve mesajları ara';
+
+  @override
+  String get conversationSearchCancel => 'İptal';
+
+  @override
+  String get conversationSearchScopeAll => 'Tüm asistanlar';
+
+  @override
+  String get conversationSearchRecentQueries => 'Son aramalar';
+
+  @override
+  String get conversationSearchClearRecent => 'Temizle';
+
+  @override
+  String get conversationSearchRecentTopics => 'Son konular';
+
+  @override
+  String get conversationSearchTopicsSection => 'Konular';
+
+  @override
+  String get conversationSearchMessagesSection => 'Mesajlar';
+
+  @override
+  String conversationSearchShowAllTopics(int count) {
+    return 'Tüm $count konuyu göster';
+  }
+
+  @override
+  String conversationSearchMoreMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eşleşme daha',
+      one: '1 eşleşme daha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conversationSearchCollapse => 'Daralt';
+
+  @override
+  String conversationSearchHiddenMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eşleşme daha gösterilmiyor',
+      one: '1 eşleşme daha gösterilmiyor',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conversationSearchRoleUser => 'Sen: ';
+
+  @override
+  String get conversationSearchRoleAssistant => 'Asistan: ';
+
+  @override
+  String get conversationSearchIndexingTitle => 'Mesaj geçmişin dizinleniyor';
+
+  @override
+  String get conversationSearchIndexingBody =>
+      'Bu yalnızca bir kez yapılır. Yazmaya devam edebilir veya ayrılabilirsin; şimdiye kadar dizinlenen mesajlar aşağıda görünür.';
+
+  @override
+  String conversationSearchNoResultsTitle(String query) {
+    return '“$query” için sonuç yok';
+  }
+
+  @override
+  String conversationSearchNoResultsInAssistant(String assistant) {
+    return '$assistant asistanının hiçbir konu başlığında veya mesajında bu ifade geçmiyor.';
+  }
+
+  @override
+  String get conversationSearchNoResultsAnywhere =>
+      'Hiçbir konu başlığında veya mesajda bu ifade geçmiyor.';
+
+  @override
+  String get conversationSearchSearchAll => 'Tüm asistanlarda ara';
+
+  @override
+  String conversationSearchTruncated(int count) {
+    return 'En son eşleşen $count mesaj gösteriliyor. Aramayı daraltmak için kelime ekle.';
+  }
+
+  @override
+  String conversationSearchSummary(int topics, String messages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      topics,
+      locale: localeName,
+      other: '$topics konu',
+      one: '1 konu',
+    );
+    return '$_temp0 · $messages mesaj';
+  }
+
+  @override
+  String get conversationSearchKeySelect => 'Seç';
+
+  @override
+  String get conversationSearchKeyOpen => 'Aç';
+
+  @override
+  String get conversationSearchKeyScope => 'Kapsamı değiştir';
+
+  @override
+  String get conversationSearchKeyClose => 'Kapat';
 }

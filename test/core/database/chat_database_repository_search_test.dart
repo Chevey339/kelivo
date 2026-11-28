@@ -149,55 +149,54 @@ void main() {
     );
   });
 
-  test(
-    'FTS uses message part rows as external content instead of copying bodies',
-    () async {
-      final root = await Directory.systemTemp.createTemp('chat_search_fts_');
-      final file = File('${root.path}/search.sqlite');
-      final repository = ChatDatabaseRepository.open(file: file);
-      final conversation = Conversation(
-        id: 'conversation-1',
-        title: 'Search',
-        createdAt: DateTime.utc(2026, 7, 12),
-        updatedAt: DateTime.utc(2026, 7, 12),
-        messageIds: const ['revision-1'],
-      );
-      final message = ChatMessage(
-        id: 'revision-1',
-        role: 'user',
-        content: 'body stored only in message part rows',
-        timestamp: DateTime.utc(2026, 7, 12),
-        conversationId: conversation.id,
-      );
-      await repository.putMigrationBatch(
-        conversations: [conversation],
-        messages: [(message: message, messageOrder: 0)],
-        toolEventsByMessageId: const {},
-        geminiSignaturesByMessageId: const {},
-      );
-      expect(
-        await repository.searchConversationMatches(tokens: const ['stored']),
-        isNotEmpty,
-      );
-      await repository.close();
+  test('FTS index is contentless instead of copying message bodies', () async {
+    final root = await Directory.systemTemp.createTemp('chat_search_fts_');
+    final file = File('${root.path}/search.sqlite');
+    final repository = ChatDatabaseRepository.open(file: file);
+    final conversation = Conversation(
+      id: 'conversation-1',
+      title: 'Search',
+      createdAt: DateTime.utc(2026, 7, 12),
+      updatedAt: DateTime.utc(2026, 7, 12),
+      messageIds: const ['revision-1'],
+    );
+    final message = ChatMessage(
+      id: 'revision-1',
+      role: 'user',
+      content: 'body stored only in message part rows',
+      timestamp: DateTime.utc(2026, 7, 12),
+      conversationId: conversation.id,
+    );
+    await repository.putMigrationBatch(
+      conversations: [conversation],
+      messages: [(message: message, messageOrder: 0)],
+      toolEventsByMessageId: const {},
+      geminiSignaturesByMessageId: const {},
+    );
+    expect(
+      await repository.searchConversationMatches(tokens: const ['stored']),
+      isNotEmpty,
+    );
+    await repository.close();
 
-      final database = sqlite.sqlite3.open(file.path);
-      try {
-        final sql = database
-            .select(
-              "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'message_search_fts';",
-            )
-            .single['sql']
-            .toString();
-        expect(sql, contains("content='message_part_rows'"));
-        expect(sql, contains("content_rowid='part_id'"));
-        expect(sql, isNot(contains("content='message_rows'")));
-      } finally {
-        database.close();
-        await root.delete(recursive: true);
-      }
-    },
-  );
+    final database = sqlite.sqlite3.open(file.path);
+    try {
+      final sql = database
+          .select(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'message_search_fts';",
+          )
+          .single['sql']
+          .toString();
+      expect(sql, contains("content=''"));
+      expect(
+        database.select('SELECT body FROM message_search_fts').single['body'],
+        isNull,
+      );
+    } finally {
+      database.close();
+      await root.delete(recursive: true);
+    }
+  });
 
   test('streaming messages stay out of FTS until finalized', () async {
     final root = await Directory.systemTemp.createTemp('chat_search_stream_');
