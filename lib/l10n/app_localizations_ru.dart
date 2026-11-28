@@ -6015,6 +6015,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get displaySettingsPageLongPasteAsFileThresholdUnit => 'символов';
 
   @override
+  String get textAttachmentReadLimitTitle =>
+      'Лимит чтения текстовых вложений (МиБ)';
+
+  @override
+  String get textAttachmentReadLimitHint =>
+      'Введите положительное целое число. Для файлов большего размера отправляется только начало.';
+
+  @override
   String get displaySettingsPageSendShortcutTitle =>
       'Сочетание клавиш для отправки';
 

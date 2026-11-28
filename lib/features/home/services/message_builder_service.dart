@@ -1134,6 +1134,7 @@ class MessageBuilderService {
         AppLocalizations.supportedLocales,
       ),
     );
+    final textLimitBytes = settings.textAttachmentLimitBytes;
     final bool ocrActive =
         settings.ocrEnabled &&
         settings.ocrModelProvider != null &&
@@ -1526,7 +1527,7 @@ class MessageBuilderService {
         if (previewOnly) continue;
         final DocumentText result;
         try {
-          result = await documentCache.read(d);
+          result = await documentCache.read(d, textLimitBytes: textLimitBytes);
         } on AttachmentReadError catch (error) {
           if (error.problem != AttachmentProblem.missing || i == lastUserIdx) {
             rethrow;

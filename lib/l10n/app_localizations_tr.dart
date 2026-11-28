@@ -5977,6 +5977,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get displaySettingsPageLongPasteAsFileThresholdUnit => 'karakter';
 
   @override
+  String get textAttachmentReadLimitTitle => 'Metin eki okuma sınırı (MiB)';
+
+  @override
+  String get textAttachmentReadLimitHint =>
+      'Pozitif bir tam sayı girin. Daha büyük dosyalarda yalnızca başlangıç kısmı gönderilir.';
+
+  @override
   String get displaySettingsPageSendShortcutTitle => 'Gönderme Kısayolu';
 
   @override

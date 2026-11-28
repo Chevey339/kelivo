@@ -16,6 +16,7 @@ class TextInputDialog extends StatefulWidget {
     this.initialValue = '',
     this.invalidMessage,
     this.cancelLabel,
+    this.keyboardType,
   });
   final String title;
   final String hint;
@@ -23,6 +24,7 @@ class TextInputDialog extends StatefulWidget {
   final String initialValue;
   final String? invalidMessage;
   final String? cancelLabel;
+  final TextInputType? keyboardType;
   final bool Function(String) valid;
 
   @override
@@ -72,6 +74,7 @@ class _TextInputDialogState extends State<TextInputDialog> {
                   controller: controller,
                   hintText: widget.hint,
                   autofocus: true,
+                  keyboardType: widget.keyboardType,
                   inlineLabel: false,
                   outerPadding: EdgeInsets.zero,
                   onChanged: (_) => setState(() {}),

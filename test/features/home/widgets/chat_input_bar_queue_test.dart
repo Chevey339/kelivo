@@ -472,6 +472,7 @@ void main() {
         workspaceFiles: true,
         nativePdf: false,
         sandboxData: false,
+        textLimitBytes: regularDocumentRoute.textLimitBytes,
       ));
       expect(_sendEnabled(tester), isTrue);
       expect(find.text('无法识别编码'), findsNothing);
@@ -485,11 +486,23 @@ void main() {
       expect(_sendEnabled(tester), isFalse);
       file.writeAsStringSync('a' * 100001);
       media.restoreInput(ChatInputData(text: '', documents: [attachment]));
+      await _waitForAttachment(tester, () => _sendEnabled(tester));
+      expect(find.text('将只发送开头'), findsNothing);
+      await mount((
+        workspaceBound: false,
+        workspaceFiles: false,
+        nativePdf: false,
+        sandboxData: false,
+        textLimitBytes: 1024,
+      ));
       await _waitForAttachment(
         tester,
         () => find.text('将只发送开头').evaluate().isNotEmpty,
       );
       expect(_sendEnabled(tester), isTrue);
+      await mount(regularDocumentRoute);
+      await _waitForAttachment(tester, () => _sendEnabled(tester));
+      expect(find.text('将只发送开头'), findsNothing);
       file.deleteSync();
       await tapSendButton(tester);
       expect(sends, 0);

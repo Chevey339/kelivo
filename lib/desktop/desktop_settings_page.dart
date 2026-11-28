@@ -75,6 +75,7 @@ import '../features/settings/pages/settings_search_page.dart';
 import '../features/settings/search/settings_search_index.dart';
 import '../features/settings/widgets/settings_search_entry.dart';
 import '../features/settings/widgets/settings_search_target.dart';
+import '../features/settings/widgets/text_attachment_limit_row.dart';
 import '../shared/widgets/snackbar.dart';
 import 'setting/default_model_pane.dart';
 import 'setting/search_services_pane.dart';

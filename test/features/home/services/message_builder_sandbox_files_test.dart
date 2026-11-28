@@ -16,6 +16,7 @@ import 'package:Kelivo/core/models/assistant.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/core/models/text_attachment_limit.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/workspace/workspace_session_sync.dart';
@@ -255,36 +256,48 @@ void main() {
     },
   );
 
-  test(
-    'regular chat sends decoded historical text and a localized notice after the truncated file only',
-    () async {
-      final s = await setUpService();
-      await s.settings.setAppLocale(const Locale('zh'));
-      notes.writeAsBytesSync([0xd6, 0xd0, 0xce, 0xc4]);
-      csv.writeAsStringSync('😀' * 100000 + '不应发送');
-      final api = s.service.buildApiMessages(
-        messages: [s.m],
-        versionSelections: const {},
-        currentConversation: Conversation(title: 'test'),
-      );
-      await s.service.processUserMessagesForApi(
-        api,
-        s.settings,
-        null,
-        sourceMessages: [s.m],
-      );
-      final content = api.single['content'] as String;
-      expect(content, contains('中文'));
-      expect(content, isNot(contains('不应发送')));
-      expect(
-        content,
-        contains(
-          '</content>\n文件过大，只读取了前 100000 字，建议拆分后再发送\n\n## user sent a file: notes.txt',
-        ),
-      );
-      expect('建议拆分'.allMatches(content), hasLength(1));
-    },
-  );
+  for (final extension in ['txt', 'md']) {
+    test(
+      'regular chat includes the full long .$extension attachment',
+      () async {
+        final s = await setUpService();
+        await s.settings.setAppLocale(const Locale('zh'));
+        notes.writeAsBytesSync([0xd6, 0xd0, 0xce, 0xc4]);
+        final text = '😀' * 100000 + '最后一条消息';
+        final file = File('${tempDir.path}/history.$extension')
+          ..writeAsStringSync(text);
+        final message = s.m.copyWith(
+          parts: [
+            ...s.m.parts,
+            FilePart(
+              uri: file.path,
+              name: 'history.$extension',
+              mime: 'text/plain',
+            ),
+          ],
+        );
+        final api = s.service.buildApiMessages(
+          messages: [message],
+          versionSelections: const {},
+          currentConversation: Conversation(title: 'test'),
+        );
+        await s.service.processUserMessagesForApi(
+          api,
+          s.settings,
+          null,
+          sourceMessages: [message],
+        );
+        final content = api.single['content'] as String;
+        expect(
+          content.contains(text),
+          isTrue,
+          reason: 'The request must include the end of the file.',
+        );
+        expect(content, contains('中文'));
+        expect(content.contains('建议拆分'), isFalse);
+      },
+    );
+  }
 
   test(
     'missing historical files do not block a later turn, but an unreadable current attachment is reported',
@@ -374,7 +387,10 @@ void main() {
     () async {
       final s = await setUpService();
       await s.settings.setAppLocale(const Locale('en'));
-      notes.writeAsStringSync('\n' * 100001);
+      await s.settings.setTextAttachmentLimitMiB(1);
+      notes.writeAsStringSync(
+        '\n' * TextAttachmentLimit.bytesPerMiB + 'omitted tail',
+      );
       final api = s.service.buildApiMessages(
         messages: [s.m],
         versionSelections: const {},
@@ -387,7 +403,13 @@ void main() {
         sourceMessages: [s.m],
       );
       final prompt = api.single['content'] as String;
-      expect(prompt, contains('only the first 100000 characters were read'));
+      expect(
+        prompt,
+        contains(
+          'only the first ${TextAttachmentLimit.bytesPerMiB} characters were read',
+        ),
+      );
+      expect(prompt, isNot(contains('omitted tail')));
       expect(prompt.length, lessThan(1000));
     },
   );

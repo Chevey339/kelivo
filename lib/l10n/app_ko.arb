@@ -1756,6 +1756,8 @@
   "displaySettingsPageLongPasteAsFileTitle": "긴 텍스트를 파일로 붙여넣기",
   "displaySettingsPageLongPasteAsFileThresholdTitle": "변환 임계값",
   "displaySettingsPageLongPasteAsFileThresholdUnit": "자",
+  "textAttachmentReadLimitTitle": "텍스트 첨부 파일 읽기 제한 (MiB)",
+  "textAttachmentReadLimitHint": "양의 정수를 입력하세요. 더 큰 파일은 시작 부분만 전송됩니다.",
   "displaySettingsPageSendShortcutTitle": "전송 단축키",
   "displaySettingsPageSendShortcutEnter": "Enter",
   "displaySettingsPageSendShortcutCtrlEnter": "Ctrl/Cmd + Enter",

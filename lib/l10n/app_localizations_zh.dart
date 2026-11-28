@@ -5660,6 +5660,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get displaySettingsPageLongPasteAsFileThresholdUnit => '字符';
 
   @override
+  String get textAttachmentReadLimitTitle => '纯文本附件读取上限（MiB）';
+
+  @override
+  String get textAttachmentReadLimitHint => '请输入正整数。文件超过此大小时，只发送开头的内容。';
+
+  @override
   String get displaySettingsPageSendShortcutTitle => '发送快捷键';
 
   @override
@@ -23615,6 +23621,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get displaySettingsPageLongPasteAsFileThresholdUnit => '字符';
+
+  @override
+  String get textAttachmentReadLimitTitle => '纯文本附件读取上限（MiB）';
+
+  @override
+  String get textAttachmentReadLimitHint => '请输入正整数。文件超过此大小时，只发送开头的内容。';
 
   @override
   String get displaySettingsPageSendShortcutTitle => '发送快捷键';
@@ -41586,6 +41598,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get displaySettingsPageLongPasteAsFileThresholdUnit => '字元';
+
+  @override
+  String get textAttachmentReadLimitTitle => '文字附件讀取上限（MiB）';
+
+  @override
+  String get textAttachmentReadLimitHint => '請輸入正整數。檔案超過此大小時，只會傳送開頭的內容。';
 
   @override
   String get displaySettingsPageSendShortcutTitle => '發送快捷鍵';

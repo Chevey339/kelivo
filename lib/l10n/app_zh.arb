@@ -2056,6 +2056,8 @@
   "displaySettingsPageLongPasteAsFileTitle": "超长粘贴转为文件",
   "displaySettingsPageLongPasteAsFileThresholdTitle": "转换阈值",
   "displaySettingsPageLongPasteAsFileThresholdUnit": "字符",
+  "textAttachmentReadLimitTitle": "纯文本附件读取上限（MiB）",
+  "textAttachmentReadLimitHint": "请输入正整数。文件超过此大小时，只发送开头的内容。",
   "displaySettingsPageSendShortcutTitle": "发送快捷键",
   "displaySettingsPageSendShortcutEnter": "Enter",
   "displaySettingsPageSendShortcutCtrlEnter": "Ctrl/Cmd + Enter",

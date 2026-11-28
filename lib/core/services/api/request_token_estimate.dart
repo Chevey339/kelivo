@@ -1,7 +1,13 @@
 import 'dart:convert';
+import 'dart:isolate';
 import '../../providers/settings_provider.dart';
 import '../../utils/token_estimator.dart';
 import 'request_history_context.dart';
+
+Future<int> estimateRequestInputAsync(
+  Map<String, dynamic> body,
+  ProviderKind kind,
+) => Isolate.run(() => estimateRequestInput(body, kind));
 
 /// Counts the actual wire projection, including tools, but never tokenizes
 /// base64 image bytes as text. Call after the existing image planner.

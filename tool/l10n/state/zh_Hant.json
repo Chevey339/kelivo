@@ -1756,6 +1756,8 @@
   "displaySettingsPageLongPasteAsFileTitle": "25f896dded6453766c50dfb9cedb7e26e84b56c067395977bf961f11f2b21e51",
   "displaySettingsPageLongPasteAsFileThresholdTitle": "2cab2ba9be825aa1b8741f2dca6399da08b58a60d8fc2d0f865022f7d8272f51",
   "displaySettingsPageLongPasteAsFileThresholdUnit": "e18a77ff569d42bdfd1bbc698783e3fb906cbe8f1438325a729c5bb90fb6bd40",
+  "textAttachmentReadLimitTitle": "46da7ed372d65eff9e00e83ae230cd64069ece1bc93cd6f36da897a1ea5fbdfd",
+  "textAttachmentReadLimitHint": "5d6c32bce720db115cd117226288ac703dc2eec552b5ceea0f08c7ce2aa8d390",
   "displaySettingsPageSendShortcutTitle": "1453fe724dc9e2a509d4da8f801b94e445a429ff5fe4718fbfbefa95ac552b97",
   "displaySettingsPageSendShortcutEnter": "ff307388f166f1be8bcb6346b2d7524615729a85f90ea55153d7b239732ddf4c",
   "displaySettingsPageSendShortcutCtrlEnter": "bacd2624e9b25117d35c1877c1586bb6f749536dec7f096c7e5fffba8c0f3e81",

@@ -8,9 +8,6 @@ import '../../../utils/unicode_sanitizer.dart';
 import '../../../utils/utf16_safe_cut.dart';
 import 'chinese_text_frequency.dart';
 
-const kMaxDocumentExtractBytes = 16 * 1024 * 1024;
-const kMaxAttachmentTextCharacters = 100000;
-
 class DocumentText {
   const DocumentText(this.text, {this.truncated = false, this.count = 0});
   final String text;
@@ -64,26 +61,19 @@ DocumentText decodeTextFile(
   final le = starts(const [0xff, 0xfe]);
   if (le || starts(const [0xfe, 0xff])) {
     final data = ByteData.sublistView(bytes, 2);
-    final length = data.lengthInBytes ~/ 2;
-    // Two units per rune suffice to find the prompt limit plus one lookahead.
-    final units = Uint16List(
-      math.min(length, 2 * kMaxAttachmentTextCharacters + 2),
-    );
+    final units = Uint16List(data.lengthInBytes ~/ 2);
     for (var i = 0; i < units.length; i++) {
       units[i] = data.getUint16(i * 2, le ? Endian.little : Endian.big);
     }
     var end = units.length;
-    final cut = byteLimit || length > end;
-    if (cut &&
+    if (byteLimit &&
         end > 0 &&
         units[end - 1] >= 0xd800 &&
         units[end - 1] <= 0xdbff) {
       end--;
     }
-    return _bounded(
-      UnicodeSanitizer.sanitize(String.fromCharCodes(units, 0, end)),
-      cut,
-    );
+    final text = UnicodeSanitizer.sanitize(String.fromCharCodes(units, 0, end));
+    return DocumentText(text, truncated: byteLimit, count: text.runes.length);
   }
   if (!utf8Bom && bytes.isNotEmpty) {
     final n = math.min(bytes.length, 8192);
@@ -107,7 +97,8 @@ DocumentText decodeTextFile(
     );
     sink.add(bytes);
     if (!byteLimit) sink.close();
-    return _bounded(buffer.toString(), byteLimit);
+    final text = buffer.toString();
+    return DocumentText(text, truncated: byteLimit, count: text.runes.length);
   } on FormatException {
     if (utf8Bom) throw encodingError;
   }
@@ -123,21 +114,6 @@ DocumentText decodeTextFile(
   if (tw == null) return gb.output;
   if (gb.roundTrip != tw.roundTrip) return gb.roundTrip ? gb.output : tw.output;
   return tw.penalty < gb.penalty ? tw.output : gb.output;
-}
-
-DocumentText _bounded(String text, bool cut) {
-  final runes = text.runes.iterator;
-  var count = 0;
-  var end = 0;
-  while (count < kMaxAttachmentTextCharacters && runes.moveNext()) {
-    end += runes.current > 0xffff ? 2 : 1;
-    count++;
-  }
-  return DocumentText(
-    truncateHeadUtf16Safe(text, end),
-    truncated: cut || end < text.length,
-    count: count,
-  );
 }
 
 // Unigram frequency alone cannot distinguish common characters in nonsense
@@ -209,7 +185,7 @@ _Candidate? _candidate(Uint8List bytes, Encoding codec, bool cut) {
     return null;
   }
   return (
-    output: _bounded(text, cut),
+    output: DocumentText(text, truncated: cut, count: n),
     roundTrip: _roundTrips(codec, text, bytes, byteEnd),
     penalty: (replacement * 100 + private * 20 + controls * 50 - prose) / n,
   );
@@ -218,7 +194,7 @@ _Candidate? _candidate(Uint8List bytes, Encoding codec, bool cut) {
 bool _roundTrips(Encoding codec, String text, Uint8List bytes, int end) {
   var offset = 0;
   // The package's encoders return growable integer lists. Encode in chunks
-  // rather than allocating a second 16 MiB file as boxed integers.
+  // rather than allocating a second copy of the file as boxed integers.
   try {
     for (var start = 0; start < text.length;) {
       final stop = utf16SafeHeadEnd(text, math.min(start + 8192, text.length));

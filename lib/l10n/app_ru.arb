@@ -1756,6 +1756,8 @@
   "displaySettingsPageLongPasteAsFileTitle": "Вставлять длинный текст как файл",
   "displaySettingsPageLongPasteAsFileThresholdTitle": "Порог преобразования",
   "displaySettingsPageLongPasteAsFileThresholdUnit": "символов",
+  "textAttachmentReadLimitTitle": "Лимит чтения текстовых вложений (МиБ)",
+  "textAttachmentReadLimitHint": "Введите положительное целое число. Для файлов большего размера отправляется только начало.",
   "displaySettingsPageSendShortcutTitle": "Сочетание клавиш для отправки",
   "displaySettingsPageSendShortcutEnter": "Enter",
   "displaySettingsPageSendShortcutCtrlEnter": "Ctrl/Cmd + Enter",

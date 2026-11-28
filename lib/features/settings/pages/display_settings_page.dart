@@ -1,4 +1,5 @@
 import '../widgets/settings_search_target.dart';
+import '../widgets/text_attachment_limit_row.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'mobile_background_settings_page.dart';
 import 'sidebar_settings_page.dart';
@@ -2111,6 +2112,8 @@ class BehaviorStartupSettingsPage extends StatelessWidget {
                 _iosDivider(context),
                 const _LongPasteAsFileThresholdRow(),
               ],
+              _iosDivider(context),
+              const TextAttachmentLimitRow(),
             ],
           ),
         ],

@@ -1756,6 +1756,8 @@
   "displaySettingsPageLongPasteAsFileTitle": "Uzun metni dosya olarak yapıştır",
   "displaySettingsPageLongPasteAsFileThresholdTitle": "Dönüştürme eşiği",
   "displaySettingsPageLongPasteAsFileThresholdUnit": "karakter",
+  "textAttachmentReadLimitTitle": "Metin eki okuma sınırı (MiB)",
+  "textAttachmentReadLimitHint": "Pozitif bir tam sayı girin. Daha büyük dosyalarda yalnızca başlangıç kısmı gönderilir.",
   "displaySettingsPageSendShortcutTitle": "Gönderme Kısayolu",
   "displaySettingsPageSendShortcutEnter": "Enter",
   "displaySettingsPageSendShortcutCtrlEnter": "Ctrl/Cmd + Enter",

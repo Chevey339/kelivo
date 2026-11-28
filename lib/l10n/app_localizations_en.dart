@@ -5923,6 +5923,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySettingsPageLongPasteAsFileThresholdUnit => 'characters';
 
   @override
+  String get textAttachmentReadLimitTitle => 'Text attachment read limit (MiB)';
+
+  @override
+  String get textAttachmentReadLimitHint =>
+      'Enter a positive whole number. For larger files, only the beginning is sent.';
+
+  @override
   String get displaySettingsPageSendShortcutTitle => 'Send Shortcut';
 
   @override

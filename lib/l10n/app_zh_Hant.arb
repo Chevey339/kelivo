@@ -1756,6 +1756,8 @@
   "displaySettingsPageLongPasteAsFileTitle": "超長貼上轉為檔案",
   "displaySettingsPageLongPasteAsFileThresholdTitle": "轉換閾值",
   "displaySettingsPageLongPasteAsFileThresholdUnit": "字元",
+  "textAttachmentReadLimitTitle": "文字附件讀取上限（MiB）",
+  "textAttachmentReadLimitHint": "請輸入正整數。檔案超過此大小時，只會傳送開頭的內容。",
   "displaySettingsPageSendShortcutTitle": "發送快捷鍵",
   "displaySettingsPageSendShortcutEnter": "Enter",
   "displaySettingsPageSendShortcutCtrlEnter": "Ctrl/Cmd + Enter",

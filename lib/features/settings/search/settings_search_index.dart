@@ -862,6 +862,12 @@ class SettingsSearchIndex {
       (l) => l.displaySettingsPageLongPasteAsFileTitle,
       keywords: 'paste clipboard threshold 粘贴 貼上 长文本 长文',
     );
+    add(
+      'textAttachmentReadLimitTitle',
+      SettingsSearchDestination.behavior,
+      (l) => l.textAttachmentReadLimitTitle,
+      keywords: 'txt md markdown attachment file size limit 文本 附件 大小 上限',
+    );
     if (!desktop) {
       add(
         'displaySettingsPageHapticsGlobalTitle',

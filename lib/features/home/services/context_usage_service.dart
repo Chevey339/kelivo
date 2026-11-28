@@ -85,6 +85,7 @@ ContextUsageConfiguration contextUsageConfiguration({
     ProviderConfig.classify(providerKey, explicitType: config.providerType),
     ModelSpecResolver.instance.spec(config, modelId),
     jsonEncode(config.requestBudgetForModel(modelId).toJson()),
+    settings.textAttachmentLimitBytes,
     jsonEncode(assistant?.toJson()),
     settings.legacyMemoryMode,
     settings.memoryInjectionMaxItems,

@@ -2949,6 +2949,14 @@
   "displaySettingsPageLongPasteAsFileTitle": "Paste long text as file",
   "displaySettingsPageLongPasteAsFileThresholdTitle": "Conversion threshold",
   "displaySettingsPageLongPasteAsFileThresholdUnit": "characters",
+  "textAttachmentReadLimitTitle": "Text attachment read limit (MiB)",
+  "@textAttachmentReadLimitTitle": {
+    "description": "Behavior settings row and edit dialog title on mobile and desktop. The user sets how many mebibytes of each plain-text attachment Kelivo reads into a chat message."
+  },
+  "textAttachmentReadLimitHint": "Enter a positive whole number. For larger files, only the beginning is sent.",
+  "@textAttachmentReadLimitHint": {
+    "description": "Help for the per-file plain-text read limit in behavior settings. The value is a positive whole number of MiB. Text beyond that file size is omitted from the message."
+  },
   "displaySettingsPageSendShortcutTitle": "Send Shortcut",
   "displaySettingsPageSendShortcutEnter": "Enter",
   "displaySettingsPageSendShortcutCtrlEnter": "Ctrl/Cmd + Enter",

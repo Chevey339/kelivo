@@ -1,9 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show compute;
 
 import '../../../utils/app_directories.dart';
 import 'context_log_models.dart';
+
+typedef _PreparedLog = ({
+  List<Map<String, dynamic>> messages,
+  DateTime timestamp,
+  String conversationId,
+  String assistantName,
+  String provider,
+  String model,
+});
 
 class ContextLogger {
   ContextLogger._();
@@ -16,23 +26,15 @@ class ContextLogger {
   static bool _writeErrorReported = false;
 
   static Future<void> setEnabled(bool v) async {
-    if (_enabled == v) return;
-    if (!v) {
-      // Drain writes queued while still enabled before flipping the flag;
-      // the write callback no-ops once `_enabled` is false.
-      await _writeQueue;
-      try {
-        await _sink?.flush();
-      } catch (_) {}
-      try {
-        await _sink?.close();
-      } catch (_) {}
-      _sink = null;
-      _sinkDate = null;
-    } else {
-      _writeErrorReported = false;
+    if (_enabled != v) {
+      _enabled = v;
+      if (v) {
+        _writeErrorReported = false;
+      } else {
+        _writeQueue = _writeQueue.then((_) => _closeSink());
+      }
     }
-    _enabled = v;
+    if (!v) await _writeQueue;
   }
 
   static IOSink? _sink;
@@ -44,11 +46,7 @@ class ContextLogger {
   static String _formatDate(DateTime dt) =>
       '${dt.year}-${_two(dt.month)}-${_two(dt.day)}';
 
-  static Future<IOSink> _ensureSink() async {
-    final now = DateTime.now();
-    final today = _dayOf(now);
-    if (_sink != null && _sinkDate == today) return _sink!;
-
+  static Future<void> _closeSink() async {
     try {
       await _sink?.flush();
     } catch (_) {}
@@ -56,6 +54,13 @@ class ContextLogger {
       await _sink?.close();
     } catch (_) {}
     _sink = null;
+    _sinkDate = null;
+  }
+
+  static Future<IOSink> _ensureSink() async {
+    final today = _dayOf(DateTime.now());
+    if (_sink != null && _sinkDate == today) return _sink!;
+    await _closeSink();
     _sinkDate = today;
 
     final dir = await AppDirectories.getContentDirectory();
@@ -118,34 +123,28 @@ class ContextLogger {
     );
   }
 
-  static void logSnapshot(ContextLogSnapshot snapshot) {
-    if (!_enabled) return;
-    final line = '${jsonEncode(snapshot.toJson())}\n';
-    _writeQueue = _writeQueue.then((_) async {
-      if (!_enabled) return;
-      try {
-        final sink = await _ensureSink();
-        sink.write(line);
-        await sink.flush();
-      } catch (_) {
-        try {
-          await _sink?.flush();
-        } catch (_) {}
-        try {
-          await _sink?.close();
-        } catch (_) {}
-        _sink = null;
-        _sinkDate = null;
-        if (!_writeErrorReported) {
-          _writeErrorReported = true;
-          try {
-            stderr.writeln(
-              '[ContextLogger] write failed; further write errors will be suppressed.',
-            );
-          } catch (_) {}
-        }
-      }
-    });
+  static List<int> _encodePrepared(_PreparedLog input) =>
+      JsonUtf8Encoder().convert(
+        buildSnapshot(
+          apiMessages: input.messages,
+          conversationId: input.conversationId,
+          assistantName: input.assistantName,
+          provider: input.provider,
+          model: input.model,
+          timestamp: input.timestamp,
+        ).toJson(),
+      );
+
+  // Only copy mutable containers. Attachment strings can be shared even when
+  // the provider subsequently modifies its message maps or removes the tags.
+  static Object? _copyValue(Object? value) {
+    if (value is List) return [for (final item in value) _copyValue(item)];
+    if (value is Map) {
+      return {
+        for (final entry in value.entries) entry.key: _copyValue(entry.value),
+      };
+    }
+    return value;
   }
 
   static void logPrepared({
@@ -156,14 +155,43 @@ class ContextLogger {
     required String model,
   }) {
     if (!_enabled) return;
-    logSnapshot(
-      buildSnapshot(
-        apiMessages: apiMessages,
-        conversationId: conversationId,
-        assistantName: assistantName,
-        provider: provider,
-        model: model,
-      ),
+    final input = (
+      messages: [
+        for (final message in apiMessages)
+          <String, dynamic>{
+            for (final key in const [
+              'role',
+              'content',
+              'tool_calls',
+              kelivoContextSegmentsKey,
+            ])
+              if (message.containsKey(key)) key: _copyValue(message[key]),
+          },
+      ],
+      conversationId: conversationId,
+      assistantName: assistantName,
+      provider: provider,
+      model: model,
+      timestamp: DateTime.now(),
     );
+    _writeQueue = _writeQueue.then((_) async {
+      try {
+        final bytes = await compute(_encodePrepared, input);
+        final sink = await _ensureSink();
+        sink.add(bytes);
+        sink.add(const [10]);
+        await sink.flush();
+      } catch (_) {
+        await _closeSink();
+        if (!_writeErrorReported) {
+          _writeErrorReported = true;
+          try {
+            stderr.writeln(
+              '[ContextLogger] write failed; further write errors will be suppressed.',
+            );
+          } catch (_) {}
+        }
+      }
+    });
   }
 }

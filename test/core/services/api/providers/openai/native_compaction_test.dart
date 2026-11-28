@@ -326,7 +326,7 @@ void main() {
 
   test(
     'opaque token measurement tracks plain deltas and rejects changed windows',
-    () {
+    () async {
       Map<String, dynamic> body(String cipher, String text) => {
         'input': [
           {'type': 'compaction', 'id': 'cmp', 'encrypted_content': cipher},
@@ -339,22 +339,22 @@ void main() {
         'connection/model',
         const TokenUsage(promptTokens: 1200),
       )!;
-      expect(anchor.estimate(first, 'connection/model'), 1200);
+      expect(await anchor.estimate(first, 'connection/model'), 1200);
       expect(
-        anchor.estimate(
+        await anchor.estimate(
           body('a very long encrypted value', 'more words ' * 100),
           'connection/model',
         ),
         greaterThan(1200),
       );
       expect(
-        anchor.estimate(
+        await anchor.estimate(
           body('another opaque window', 'hello'),
           'connection/model',
         ),
         isNull,
       );
-      expect(anchor.estimate(first, 'other connection/model'), isNull);
+      expect(await anchor.estimate(first, 'other connection/model'), isNull);
       expect(
         NativeCompactionUsage.record(
           {'input': 'custom input'},

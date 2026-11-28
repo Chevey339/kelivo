@@ -1308,8 +1308,11 @@ class _ChatInputBarState extends State<ChatInputBar>
         try {
           final result = await (widget.mediaController ?? _ownedNativeMedia)
               .documentCache
-              .read(check.file);
-          if (result.truncated) count = result.count;
+              .preview(
+                check.file,
+                textLimitBytes: widget.documentRoute.textLimitBytes,
+              );
+          count = result.truncatedCount;
         } on AttachmentReadError catch (e) {
           error = e;
         }

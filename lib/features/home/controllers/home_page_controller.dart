@@ -1663,9 +1663,19 @@ class HomePageController extends ChangeNotifier {
       return _sendComposerMessage(input);
     }
     try {
+      final textLimitBytes = _context
+          .read<SettingsProvider>()
+          .textAttachmentLimitBytes;
       final prepared = await drafts.prepareSubmissionInput(
         input,
-        onDocumentCopied: _mediaController.documentCache.reusePublishedCopy,
+        onDocumentCopied: (doc, source, beforeCopy, destination) =>
+            _mediaController.documentCache.reusePublishedCopy(
+              doc,
+              source,
+              beforeCopy,
+              destination,
+              textLimitBytes: textLimitBytes,
+            ),
       );
       final result = await _sendComposerMessage(prepared);
       if (result == ChatInputSubmissionResult.queued) return result;

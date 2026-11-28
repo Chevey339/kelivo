@@ -10657,6 +10657,18 @@ abstract class AppLocalizations {
   /// **'characters'**
   String get displaySettingsPageLongPasteAsFileThresholdUnit;
 
+  /// Behavior settings row and edit dialog title on mobile and desktop. The user sets how many mebibytes of each plain-text attachment Kelivo reads into a chat message.
+  ///
+  /// In en, this message translates to:
+  /// **'Text attachment read limit (MiB)'**
+  String get textAttachmentReadLimitTitle;
+
+  /// Help for the per-file plain-text read limit in behavior settings. The value is a positive whole number of MiB. Text beyond that file size is omitted from the message.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive whole number. For larger files, only the beginning is sent.'**
+  String get textAttachmentReadLimitHint;
+
   /// Desktop label for choosing the keyboard shortcut that sends a message.
   ///
   /// In en, this message translates to:

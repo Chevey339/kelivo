@@ -9,6 +9,7 @@ import 'package:xml/xml.dart';
 import 'package:path/path.dart' as p;
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import '../../models/chat_input_data.dart';
+import '../../models/text_attachment_limit.dart';
 import '../../utils/multimodal_input_utils.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../utils/unicode_sanitizer.dart';
@@ -18,34 +19,40 @@ import 'text_file_decoder.dart';
 export 'text_file_decoder.dart'
     show AttachmentProblem, AttachmentReadError, DocumentText;
 
-typedef _Input = ({String path, String name, String mime});
+const _maxStructuredDocumentBytes = 16 * 1024 * 1024;
+const _docx =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+String _baseMime(String mime) => mime.split(';').first.trim().toLowerCase();
+
+bool _isStructured(String mime) =>
+    mime == 'application/pdf' || mime == _docx || mime == 'application/msword';
+
+typedef _Input = ({String path, String name, String mime, int textLimitBytes});
 
 class DocumentTextExtractor {
   static Future<DocumentText> extractResolved({
     required String path,
     required String mime,
     String? name,
+    int textLimitBytes = TextAttachmentLimit.defaultBytes,
   }) => compute(_extractTask, (
     path: path,
     mime: mime,
     name: name ?? p.basename(path),
+    textLimitBytes: textLimitBytes,
   ));
 
   static DocumentText _extractTask(_Input input) {
-    const docx =
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    final mime = input.mime.split(';').first.trim().toLowerCase();
-    final structured =
-        mime == 'application/pdf' ||
-        mime == docx ||
-        mime == 'application/msword';
+    final mime = _baseMime(input.mime);
+    final structured = _isStructured(mime);
     try {
       final file = File(input.path).openSync();
       late Uint8List bytes;
       late int size;
       try {
         size = file.lengthSync();
-        if (structured && size > kMaxDocumentExtractBytes) {
+        if (structured && size > _maxStructuredDocumentBytes) {
           throw AttachmentReadError(AttachmentProblem.tooLarge, input.name);
         }
         if (mime == 'application/msword') {
@@ -53,7 +60,9 @@ class DocumentTextExtractor {
               '[[DOC format (.doc) not supported for text extraction]]';
           return DocumentText(text, count: text.length);
         }
-        bytes = file.readSync(math.min(size, kMaxDocumentExtractBytes));
+        bytes = file.readSync(
+          structured ? size : math.min(size, input.textLimitBytes),
+        );
       } finally {
         file.closeSync();
       }
@@ -61,7 +70,7 @@ class DocumentTextExtractor {
         return decodeTextFile(
           bytes,
           name: input.name,
-          byteLimit: size > kMaxDocumentExtractBytes,
+          byteLimit: size > input.textLimitBytes,
         );
       }
       final String text;
@@ -117,24 +126,60 @@ class DocumentTextExtractor {
   }
 }
 
-typedef _Version = ({String path, String mime, DateTime modified, int size});
+typedef _Version = ({
+  String path,
+  String mime,
+  DateTime modified,
+  int size,
+  int readBytes,
+});
 
-/// Shared by the composer, its send guard and prompt builder. Stat even on a
-/// cache hit: a restored draft or a replaced/deleted file must be rechecked.
-/// Cache the complete result (including truncation), never a localized notice.
+class DocumentTextPreview {
+  DocumentTextPreview._(DocumentText result)
+    : truncatedCount = result.truncated ? result.count : null;
+
+  final int? truncatedCount;
+}
+
+/// Preflights need only the truncation status. Keep it when a decoded body
+/// exceeds the text cache budget. Stat each file before reusing either result.
 class DocumentExtractionCache {
+  static const _maxEntries = 32;
+
   DocumentExtractionCache({int maxBytes = 8 * 1024 * 1024})
     : _completed = ByteLruCache(
         maxBytes: maxBytes,
-        maxEntries: 32,
+        maxEntries: _maxEntries,
         sizeOf: (_, value) => value.text.length * 2,
       );
 
   final _pending = <_Version, Future<DocumentText>>{};
   final ByteLruCache<_Version, DocumentText> _completed;
+  final _previews = <_Version, DocumentTextPreview>{};
 
-  _Version _version(File file, String mime, FileStat stat) =>
-      (path: file.path, mime: mime, modified: stat.modified, size: stat.size);
+  _Version _version(
+    File file,
+    String mime,
+    FileStat stat,
+    int textLimitBytes,
+  ) => (
+    path: file.path,
+    mime: mime,
+    modified: stat.modified,
+    size: stat.size,
+    readBytes: _isStructured(mime)
+        ? stat.size
+        : math.min(stat.size, textLimitBytes),
+  );
+
+  DocumentTextPreview _rememberPreview(
+    _Version key,
+    DocumentTextPreview preview,
+  ) {
+    _previews[key] = preview;
+    if (_previews.length > _maxEntries) _previews.remove(_previews.keys.first);
+    return preview;
+  }
 
   /// Publication copies a private draft to a new path. Transfer the verified
   /// result only when its actual source is unchanged across the copy.
@@ -142,22 +187,26 @@ class DocumentExtractionCache {
     DocumentAttachment doc,
     File source,
     FileStat beforeCopy,
-    File destination,
-  ) async {
-    final mime = resolveDocumentAttachmentMime(doc);
-    final sourceVersion = _version(source, mime, beforeCopy);
+    File destination, {
+    int textLimitBytes = TextAttachmentLimit.defaultBytes,
+  }) async {
+    final mime = _baseMime(resolveDocumentAttachmentMime(doc));
+    final sourceVersion = _version(source, mime, beforeCopy, textLimitBytes);
     final completed = _completed.get(sourceVersion);
+    final preview = _previews[sourceVersion];
     final pending = _pending[sourceVersion];
-    if (completed == null && pending == null) return;
+    if (preview == null && completed == null && pending == null) return;
     try {
-      final cached = completed ?? await pending!;
+      final cached = completed ?? await pending;
       final after = await source.stat();
       final published = await destination.stat();
       if (after.type == FileSystemEntityType.file &&
-          _version(source, mime, after) == sourceVersion &&
+          _version(source, mime, after, textLimitBytes) == sourceVersion &&
           published.type == FileSystemEntityType.file &&
           published.size == beforeCopy.size) {
-        _completed.put(_version(destination, mime, published), cached);
+        final key = _version(destination, mime, published, textLimitBytes);
+        if (cached != null) _completed.put(key, cached);
+        _rememberPreview(key, preview ?? DocumentTextPreview._(cached!));
       }
     } on AttachmentReadError {
       // Never copy failures: the published file gets its own preflight.
@@ -166,12 +215,15 @@ class DocumentExtractionCache {
     }
   }
 
-  Future<DocumentText> read(DocumentAttachment file) async {
+  Future<_Version> _currentVersion(
+    DocumentAttachment file,
+    int textLimitBytes,
+  ) async {
     final path = SandboxPathResolver.resolveForIo(file.path);
     if (path == null) {
       throw AttachmentReadError(AttachmentProblem.missing, file.fileName);
     }
-    final mime = resolveDocumentAttachmentMime(file);
+    final mime = _baseMime(resolveDocumentAttachmentMime(file));
     final source = File(path);
     final FileStat stat;
     try {
@@ -182,19 +234,49 @@ class DocumentExtractionCache {
     if (stat.type != FileSystemEntityType.file) {
       throw AttachmentReadError(AttachmentProblem.missing, file.fileName);
     }
-    final key = _version(source, mime, stat);
+    return _version(source, mime, stat, textLimitBytes);
+  }
+
+  Future<DocumentTextPreview> preview(
+    DocumentAttachment file, {
+    int textLimitBytes = TextAttachmentLimit.defaultBytes,
+  }) async {
+    final key = await _currentVersion(file, textLimitBytes);
+    final cached = _previews[key];
+    if (cached != null) return cached;
+    final result = await _read(key, file.fileName, textLimitBytes);
+    return _rememberPreview(key, DocumentTextPreview._(result));
+  }
+
+  Future<DocumentText> read(
+    DocumentAttachment file, {
+    int textLimitBytes = TextAttachmentLimit.defaultBytes,
+  }) async {
+    final key = await _currentVersion(file, textLimitBytes);
+    return _read(key, file.fileName, textLimitBytes);
+  }
+
+  Future<DocumentText> _read(
+    _Version key,
+    String name,
+    int textLimitBytes,
+  ) async {
     final completed = _completed.get(key);
     if (completed != null) return completed;
     final result = _pending.putIfAbsent(
       key,
-      () => DocumentTextExtractor.extractResolved(path: path, mime: mime),
+      () => DocumentTextExtractor.extractResolved(
+        path: key.path,
+        mime: key.mime,
+        textLimitBytes: textLimitBytes,
+      ),
     );
     try {
       final completed = await result;
       if (identical(_pending[key], result)) _completed.put(key, completed);
       return completed;
     } on AttachmentReadError catch (e) {
-      throw AttachmentReadError(e.problem, file.fileName);
+      throw AttachmentReadError(e.problem, name);
     } finally {
       if (identical(_pending[key], result)) _pending.remove(key);
     }

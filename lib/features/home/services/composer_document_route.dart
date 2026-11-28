@@ -5,6 +5,7 @@ import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_input_data.dart';
 import '../../../core/models/conversation.dart';
 import '../../../core/models/conversation_mcp_settings.dart';
+import '../../../core/models/text_attachment_limit.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/models/workspace_binding.dart';
 import '../../../core/providers/assistant_provider.dart';
@@ -23,12 +24,14 @@ typedef ComposerDocumentRoute = ({
   bool workspaceFiles,
   bool nativePdf,
   bool sandboxData,
+  int textLimitBytes,
 });
 const regularDocumentRoute = (
   workspaceBound: false,
   workspaceFiles: false,
   nativePdf: false,
   sandboxData: false,
+  textLimitBytes: TextAttachmentLimit.defaultBytes,
 );
 
 /// Timeline notifications should not rebuild the composer on each token.
@@ -104,6 +107,7 @@ ComposerDocumentRoute resolveComposerDocumentRoute(
             workspace.isToolEnabled('shell')),
     nativePdf: spec?.supportsPdfInput == true,
     sandboxData: sandbox,
+    textLimitBytes: settings.textAttachmentLimitBytes,
   );
 }
 
@@ -115,7 +119,7 @@ extension ComposerDocumentRouting on ComposerDocumentRoute {
     for (final file in documents) {
       if (!needsLocalText(file)) continue;
       try {
-        await cache.read(file);
+        await cache.preview(file, textLimitBytes: textLimitBytes);
       } on AttachmentReadError catch (error) {
         if (workspaceBound &&
             !workspaceFiles &&

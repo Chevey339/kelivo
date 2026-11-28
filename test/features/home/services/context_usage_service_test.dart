@@ -277,6 +277,47 @@ void main() {
   );
 
   test(
+    'changing the text attachment limit rejects usage from the earlier request',
+    () async {
+      final chat = await createChat();
+      final providers = await createProviders();
+      final conversation = await chat.createDraftConversation(
+        title: 'Attachment',
+      );
+      final usage = createUsage(
+        chat: chat,
+        settings: providers.settings,
+        assistants: providers.assistants,
+      );
+      usage.setActiveConversation(conversation.id);
+      final configuration = requestConfiguration(providers);
+      Future<void> respond() => usage.recordUsage(
+        requestRevision: chat.contextRevision(conversation.id),
+        requestConfiguration: configuration,
+        conversationId: conversation.id,
+        providerKey: 'TestProvider',
+        modelId: 'window-model',
+        assistantId: null,
+        usage: const TokenUsage(promptTokens: 100, completionTokens: 1),
+        assistantMessage: ChatMessage(
+          role: 'assistant',
+          content: 'x',
+          conversationId: conversation.id,
+        ),
+      );
+      await respond();
+      expect(usage.current!.state, ContextUsageState.exact);
+      await providers.settings.setTextAttachmentLimitMiB(64);
+      expect(usage.current!.state, isNot(ContextUsageState.exact));
+      await respond();
+      await waitUntil(
+        () => usage.current?.state == ContextUsageState.estimated,
+      );
+      expect(usage.current!.calibrated, isFalse);
+    },
+  );
+
+  test(
     'native partial estimates stay separate from measured request input',
     () async {
       final chat = await createChat();

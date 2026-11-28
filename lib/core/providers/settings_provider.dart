@@ -4,6 +4,7 @@ import '../services/media/modelscope_models.dart';
 import '../models/image_upload_quality.dart';
 export '../models/image_upload_quality.dart';
 import '../models/attachment_retention.dart';
+import '../models/text_attachment_limit.dart';
 import '../models/native_compaction.dart';
 import '../../l10n/app_language.dart';
 import '../models/compression_config.dart';
@@ -312,6 +313,8 @@ class SettingsProvider extends ChangeNotifier {
       'display_long_paste_as_file_v1';
   static const String _displayLongPasteAsFileThresholdKey =
       'display_long_paste_as_file_threshold_v1';
+  static const String _textAttachmentLimitMiBKey =
+      'display_text_attachment_limit_mib_v1';
   static const String _desktopSendShortcutKey = 'desktop_send_shortcut_v1';
   static const String _displayDesktopFullWidthChatKey =
       'display_desktop_full_width_chat_v1';
@@ -1256,6 +1259,11 @@ class SettingsProvider extends ChangeNotifier {
       _enterToSendOnMobile = enterToSendPref;
     }
     _longPasteAsFile = prefs.getBool(_displayLongPasteAsFileKey) ?? true;
+    final limitMiB = prefs.get(_textAttachmentLimitMiBKey);
+    _textAttachmentLimitMiB =
+        limitMiB is int && TextAttachmentLimit.isValidMiB(limitMiB)
+        ? limitMiB
+        : TextAttachmentLimit.defaultMiB;
     _longPasteAsFileThreshold =
         (prefs.getInt(_displayLongPasteAsFileThresholdKey) ??
                 defaultLongPasteAsFileThreshold)
@@ -5693,6 +5701,20 @@ Requirements:
     await prefs.setInt(_displayLongPasteAsFileThresholdKey, next);
   }
 
+  int _textAttachmentLimitMiB = TextAttachmentLimit.defaultMiB;
+  int get textAttachmentLimitMiB => _textAttachmentLimitMiB;
+  int get textAttachmentLimitBytes =>
+      _textAttachmentLimitMiB * TextAttachmentLimit.bytesPerMiB;
+  Future<void> setTextAttachmentLimitMiB(int value) async {
+    if (!TextAttachmentLimit.isValidMiB(value) ||
+        value == _textAttachmentLimitMiB) {
+      return;
+    }
+    _textAttachmentLimitMiB = value;
+    notifyListeners();
+    await _preferences.setInt(_textAttachmentLimitMiBKey, value);
+  }
+
   // Desktop: send shortcut (Enter or Ctrl/Cmd+Enter)
   DesktopSendShortcut _desktopSendShortcut = DesktopSendShortcut.enter;
   DesktopSendShortcut get desktopSendShortcut => _desktopSendShortcut;
@@ -6865,6 +6887,7 @@ Requirements:
     copy._newChatAfterDelete = _newChatAfterDelete;
     copy._longPasteAsFile = _longPasteAsFile;
     copy._longPasteAsFileThreshold = _longPasteAsFileThreshold;
+    copy._textAttachmentLimitMiB = _textAttachmentLimitMiB;
     copy._mobileBackground = _mobileBackground;
     copy._desktopSendShortcut = _desktopSendShortcut;
     copy._desktopMessageNavButtonsMode = _desktopMessageNavButtonsMode;

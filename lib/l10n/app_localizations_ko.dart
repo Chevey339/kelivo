@@ -5766,6 +5766,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get displaySettingsPageLongPasteAsFileThresholdUnit => '자';
 
   @override
+  String get textAttachmentReadLimitTitle => '텍스트 첨부 파일 읽기 제한 (MiB)';
+
+  @override
+  String get textAttachmentReadLimitHint =>
+      '양의 정수를 입력하세요. 더 큰 파일은 시작 부분만 전송됩니다.';
+
+  @override
   String get displaySettingsPageSendShortcutTitle => '전송 단축키';
 
   @override

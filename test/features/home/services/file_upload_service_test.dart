@@ -1,4 +1,5 @@
 import 'package:Kelivo/core/models/chat_input_data.dart';
+import 'package:Kelivo/core/models/text_attachment_limit.dart';
 import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
 import 'package:Kelivo/features/home/services/file_upload_service.dart';
 import 'package:Kelivo/features/home/services/composer_document_route.dart';
@@ -111,6 +112,7 @@ void main() {
         workspaceFiles: false,
         nativePdf: true,
         sandboxData: true,
+        textLimitBytes: TextAttachmentLimit.defaultBytes,
       );
       expect(hosted.needsLocalText(file('report.pdf')), isFalse);
       expect(hosted.needsLocalText(file('data.xlsx')), isFalse);
@@ -120,6 +122,7 @@ void main() {
         workspaceFiles: true,
         nativePdf: false,
         sandboxData: false,
+        textLimitBytes: TextAttachmentLimit.defaultBytes,
       );
       expect(workspace.needsLocalText(file('app.apk')), isFalse);
     },

@@ -172,6 +172,8 @@ class _DisplaySettingsBody extends StatelessWidget {
                   _SendShortcutRow(),
                   _RowDivider(),
                   _LongPasteAsFileSection(),
+                  _RowDivider(),
+                  TextAttachmentLimitRow(),
                 ],
               ),
               const SizedBox(height: 16),
