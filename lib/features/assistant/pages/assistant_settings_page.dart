@@ -115,6 +115,7 @@ class _AssistantCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final promptPreview = item.systemPromptPreview;
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -172,9 +173,9 @@ class _AssistantCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            (item.systemPrompt.trim().isEmpty
+                            (promptPreview.isEmpty
                                 ? l10n.assistantSettingsNoPromptPlaceholder
-                                : item.systemPrompt),
+                                : promptPreview),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:re_editor/re_editor.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +34,32 @@ import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/section_card.dart';
+import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:Kelivo/features/assistant/widgets/system_prompt_editor.dart';
+
+class _PromptPicker extends FilePicker {
+  _PromptPicker(this.file);
+  PlatformFile file;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    expect(withData, isFalse);
+    return FilePickerResult([file]);
+  }
+}
 
 class _FakeTtsProvider extends ChangeNotifier implements TtsProvider {
   @override
@@ -226,6 +257,162 @@ void main() {
     );
     await icons.load();
   });
+
+  testWidgets(
+    'imports a paged prompt, edits it inline and preserves expanded save and cancel',
+    (tester) async {
+      final source = '${'规则🙂 abc\r\n' * 2600}END';
+      final picker = _PromptPicker(
+        PlatformFile(
+          name: 'prompt.md',
+          size: 0,
+          readStream: Stream.value(utf8.encode(source)),
+        ),
+      );
+      FilePicker? previous;
+      try {
+        previous = FilePicker.platform;
+      } catch (_) {}
+      FilePicker.platform = picker;
+      addTearDown(() {
+        if (previous != null) FilePicker.platform = previous;
+      });
+      final bundle = await _createAssistantProvider(
+        tester,
+        systemPrompt: 'old',
+      );
+      final provider = bundle.assistantProvider;
+      _setLargeSurface(tester);
+      await tester.pumpWidget(
+        _buildHarness(
+          assistantProvider: provider,
+          chatService: bundle.chatService,
+          memoryV2: bundle.memoryV2,
+          pipeline: bundle.pipeline,
+          child: const AssistantSettingsEditPage(assistantId: _assistantId),
+        ),
+      );
+      await _openPromptsTab(tester);
+      await tester.pumpAndSettle();
+      Future<void> finishTransition() async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+      }
+
+      expect(_systemPromptField(), findsOneWidget);
+      await tester.ensureVisible(find.text('Import file'));
+      await tester.tap(find.text('Import file'));
+      await finishTransition();
+      String prompt() => provider.getById(_assistantId)!.systemPrompt;
+      CodeLineEditingController lines() => tester
+          .widgetList<CodeEditor>(find.byType(CodeEditor))
+          .last
+          .controller!;
+      expect(prompt() == source, isTrue);
+      expect(_systemPromptField(), findsNothing);
+      expect(lines().text, endsWith('END'));
+      expect(lines().text.length, lessThan(source.length));
+
+      // Insert via the normal variable chip at the end of the imported file.
+      await tester.tap(find.text('{cur_date}').first);
+      await tester.pump(const Duration(milliseconds: 400));
+      await finishTransition();
+      final inline = '$source{cur_date}';
+      expect(prompt() == inline, isTrue);
+      expect(find.textContaining(_warningEn), findsOneWidget);
+
+      Future<void> expand() async {
+        await tester.tap(
+          find.byWidgetPredicate(
+            (w) => w is IosIconButton && w.icon == Lucide.Maximize2,
+          ),
+        );
+        await finishTransition();
+      }
+
+      void insertAtStart(String text) {
+        final editor = lines();
+        editor.selection = const CodeLineSelection.collapsed(
+          index: 0,
+          offset: 0,
+        );
+        editor.replaceSelection(text);
+      }
+
+      await expand();
+      insertAtStart('discard ');
+      await tester.tap(find.byTooltip('Clear').last);
+      await tester.pump();
+      Future<void> dragSheet() async {
+        final sheet = tester.getRect(find.byType(BottomSheet));
+        await tester.dragFrom(
+          sheet.topCenter + const Offset(0, 4),
+          Offset(0, sheet.height * 0.8),
+        );
+        await finishTransition();
+      }
+
+      if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+        await dragSheet();
+      } else {
+        await tester.tap(find.text('Close').last);
+        await finishTransition();
+      }
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(prompt() == inline, isTrue);
+      await expand();
+      insertAtStart('saved ');
+      final entered = Completer<void>(), release = Completer<void>();
+      final held = provider.preferences.runExclusiveMutation(() async {
+        entered.complete();
+        await release.future;
+      });
+      await entered.future;
+      await tester.tap(find.text('Save').last);
+      await finishTransition();
+      final expanded = find.byWidgetPredicate(
+        (w) => w is SystemPromptEditor && w.expanded,
+      );
+      expect(tester.widget<SystemPromptEditor>(expanded).readOnly, isTrue);
+      expect(prompt() == inline, isTrue);
+      if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+        await dragSheet();
+        expect(expanded, findsOneWidget);
+      }
+      release.complete();
+      await held;
+      await finishTransition();
+      expect(expanded, findsNothing);
+      expect(prompt() == 'saved $inline', isTrue);
+
+      picker.file = PlatformFile(
+        name: 'disguised.txt',
+        size: 12,
+        readStream: Stream.value(utf8.encode('%PDF-1.7\nPDF body')),
+      );
+      await tester.tap(find.text('Import file'));
+      await finishTransition();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await finishTransition();
+      expect(
+        AppSnackBarManager().activeToasts.first.notification.message,
+        contains('disguised.txt'),
+      );
+      expect(prompt() == 'saved $inline', isTrue);
+      final saved = Assistant.decodeList(
+        provider.preferences.getString('assistants_v1')!,
+      ).single;
+      expect(saved.systemPrompt == prompt(), isTrue);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
 
   testWidgets(
     'conversation prompt switches persist independently on the assistant',

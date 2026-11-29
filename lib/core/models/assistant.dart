@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../utils/utf16_safe_cut.dart';
 import 'assistant_regex.dart';
 import 'health_data_type.dart';
 import 'memory_entry.dart';
@@ -50,6 +51,17 @@ class Assistant {
   final ReasoningRequest? reasoning; // null = no assistant default
   final int? maxTokens; // null = unlimited
   final String systemPrompt;
+
+  /// In-process revision carried by settings dialogs that edit a snapshot.
+  /// It has no meaning across app launches and is not serialized.
+  final int systemPromptRevision;
+
+  /// Short excerpts used by the assistant cards and the settings outline.
+  String get systemPromptPreview {
+    final preview = truncateHeadUtf16Safe(systemPrompt, 256).trim();
+    return systemPrompt.length > 256 ? '$preview…' : preview;
+  }
+
   final bool allowConversationSystemPrompt;
   final bool allowConversationPromptInjection;
   final String messageTemplate; // e.g. "{{ message }}"
@@ -117,6 +129,7 @@ class Assistant {
     this.reasoning,
     this.maxTokens,
     this.systemPrompt = '',
+    this.systemPromptRevision = 0,
     this.allowConversationSystemPrompt = false,
     this.allowConversationPromptInjection = false,
     this.messageTemplate = '{{ message }}',
@@ -168,6 +181,7 @@ class Assistant {
     ReasoningRequest? reasoning,
     int? maxTokens,
     String? systemPrompt,
+    int? systemPromptRevision,
     bool? allowConversationSystemPrompt,
     bool? allowConversationPromptInjection,
     String? messageTemplate,
@@ -228,6 +242,7 @@ class Assistant {
       reasoning: clearReasoning ? null : (reasoning ?? this.reasoning),
       maxTokens: clearMaxTokens ? null : (maxTokens ?? this.maxTokens),
       systemPrompt: systemPrompt ?? this.systemPrompt,
+      systemPromptRevision: systemPromptRevision ?? this.systemPromptRevision,
       allowConversationSystemPrompt:
           allowConversationSystemPrompt ?? this.allowConversationSystemPrompt,
       allowConversationPromptInjection:

@@ -1,3 +1,15 @@
+/// Routing large settings through JSON can take multiple frames on mobile.
+const businessJsonWorkerThreshold = 128 * 1024;
+
+bool needsBusinessJsonWorker(Iterable<int> lengths) {
+  var total = 0;
+  for (final length in lengths) {
+    total += length;
+    if (total >= businessJsonWorkerThreshold) return true;
+  }
+  return false;
+}
+
 typedef BusinessEntityRowIds = Map<String, List<String>>;
 
 typedef BusinessSettingsExport = ({

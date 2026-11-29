@@ -37,6 +37,44 @@ void main() {
   }
 
   test(
+    'creating an assistant while a large saved prompt loads retains both',
+    () async {
+      final source = 'content' * 25000;
+      await provider.updateAssistant(
+        provider.getById('a')!.copyWith(systemPrompt: source),
+      );
+      final reopening = AssistantProvider(preferences: harness.preferences);
+      addTearDown(reopening.dispose);
+      final added = await reopening.addAssistant(name: 'During load');
+      expect(reopening.getById('a')!.systemPrompt == source, isTrue);
+      final persisted = Assistant.decodeList(
+        harness.preferences.getString('assistants_v1')!,
+      );
+      expect(persisted.map((a) => a.id), ['a', 'b', added]);
+    },
+  );
+
+  test(
+    'finishing a settings chooser opened before a prompt save retains the durable prompt',
+    () async {
+      final beforeChooser = provider.getById('a')!;
+      await provider.setSystemPrompt('a', 'new instructions');
+      await provider.updateAssistant(
+        beforeChooser.copyWith(name: 'Chooser result'),
+      );
+      expect(provider.getById('a')!.systemPrompt, 'new instructions');
+      expect(provider.getById('a')!.name, 'Chooser result');
+      await expectDurableState();
+      // A complete update originating from the current snapshot can still edit the prompt.
+      await provider.updateAssistant(
+        provider.getById('a')!.copyWith(systemPrompt: 'intentional'),
+      );
+      expect(provider.getById('a')!.systemPrompt, 'intentional');
+      await expectDurableState();
+    },
+  );
+
+  test(
     'consecutive reread edits preserve both fields before persistence finishes',
     () async {
       final search = provider.updateAssistant(

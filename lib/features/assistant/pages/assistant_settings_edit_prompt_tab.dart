@@ -1,7 +1,7 @@
 part of 'assistant_settings_edit_page.dart';
 
 class _PromptTab extends StatefulWidget {
-  const _PromptTab({required this.assistantId});
+  _PromptTab({required this.assistantId}) : super(key: ValueKey(assistantId));
   final String assistantId;
 
   @override
@@ -9,7 +9,10 @@ class _PromptTab extends StatefulWidget {
 }
 
 class _PromptTabState extends State<_PromptTab> {
-  late final TextEditingController _sysCtrl;
+  late final AssistantPromptEditSession _session;
+  SystemPromptDraft get _prompt => _session.draft;
+  late final AssistantProvider _assistants;
+  bool _importing = false;
   late final TextEditingController _tmplCtrl;
   late final FocusNode _sysFocus;
   late final FocusNode _tmplFocus;
@@ -21,9 +24,9 @@ class _PromptTabState extends State<_PromptTab> {
   @override
   void initState() {
     super.initState();
-    final ap = context.read<AssistantProvider>();
-    final a = ap.getById(widget.assistantId)!;
-    _sysCtrl = TextEditingController(text: a.systemPrompt);
+    _assistants = context.read<AssistantProvider>();
+    final a = _assistants.getById(widget.assistantId)!;
+    _session = AssistantPromptEditSession.open(_assistants, a.id);
     _tmplCtrl = TextEditingController(text: a.messageTemplate);
     _sysFocus = FocusNode(debugLabel: 'systemPromptFocus');
     _tmplFocus = FocusNode(debugLabel: 'messageTemplateFocus');
@@ -31,19 +34,8 @@ class _PromptTabState extends State<_PromptTab> {
   }
 
   @override
-  void didUpdateWidget(covariant _PromptTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.assistantId != widget.assistantId) {
-      final ap = context.read<AssistantProvider>();
-      final a = ap.getById(widget.assistantId)!;
-      _sysCtrl.text = a.systemPrompt;
-      _tmplCtrl.text = a.messageTemplate;
-    }
-  }
-
-  @override
   void dispose() {
-    _sysCtrl.dispose();
+    _session.close();
     _tmplCtrl.dispose();
     _sysFocus.dispose();
     _tmplFocus.dispose();
@@ -68,42 +60,34 @@ class _PromptTabState extends State<_PromptTab> {
     );
   }
 
+  void _showSaveError() {
+    if (mounted) {
+      showAppSnackBar(
+        context,
+        message: AppLocalizations.of(
+          context,
+        )!.modelDetailSheetSaveFailedMessage,
+        type: NotificationType.error,
+      );
+    }
+  }
+
+  void _onPromptEdited() => _session.edited(_showSaveError);
+
   Future<void> _importSystemPrompt() async {
+    if (_importing) return;
     final l10n = AppLocalizations.of(context)!;
+    final revision = _session.revision;
+    setState(() => _importing = true);
     try {
       final res = await FilePicker.platform.pickFiles(
-        allowMultiple: false,
-        withData: true,
-        type: FileType.custom,
-        allowedExtensions: const [
-          'txt',
-          'md',
-          'json',
-          'js',
-          'html',
-          'xml',
-          'py',
-          'java',
-          'kt',
-          'dart',
-          'ts',
-          'tsx',
-          'markdown',
-          'mdx',
-          'yml',
-          'yaml',
-        ],
+        withData: false,
+        withReadStream: kIsWeb,
       );
-      if (res == null || res.files.isEmpty) return;
-      final picked = res.files.first;
-      String? content;
-      if (picked.bytes != null && picked.bytes!.isNotEmpty) {
-        content = utf8.decode(picked.bytes!, allowMalformed: true);
-      } else if (!kIsWeb && picked.path != null && picked.path!.isNotEmpty) {
-        content = await File(picked.path!).readAsString();
-      }
-      if (!mounted) return;
-      if (content == null || content.trim().isEmpty) {
+      if (!mounted || res == null || res.files.isEmpty) return;
+      final content = await readSystemPromptFile(res.files.single);
+      if (!mounted || revision != _session.revision) return;
+      if (content == null) {
         showAppSnackBar(
           context,
           message: l10n.assistantEditSystemPromptImportEmpty,
@@ -111,63 +95,68 @@ class _PromptTabState extends State<_PromptTab> {
         );
         return;
       }
-      _sysCtrl.text = content;
-      _sysCtrl.selection = TextSelection.collapsed(
-        offset: _sysCtrl.text.length,
-      );
-      final ap = context.read<AssistantProvider>();
-      final a = ap.getById(widget.assistantId);
-      if (a != null) {
-        await ap.updateAssistant(a.copyWith(systemPrompt: _sysCtrl.text));
-      }
-      if (!mounted) return;
+      final saving = _session.replace(content);
+      final importedRevision = _session.revision;
+      await saving;
+      if (!mounted || _session.revision != importedRevision) return;
       showAppSnackBar(
         context,
         message: l10n.assistantEditSystemPromptImportSuccess,
         type: NotificationType.success,
       );
-      Future.microtask(() => _sysFocus.requestFocus());
-    } catch (_) {
+      _sysFocus.requestFocus();
+    } catch (e) {
       if (!mounted) return;
       showAppSnackBar(
         context,
-        message: l10n.assistantEditSystemPromptImportFailed,
+        message: e is AttachmentReadError
+            ? (e.problem == AttachmentProblem.notText
+                  ? l10n.attachmentNotText(e.name)
+                  : l10n.attachmentEncodingUnrecognizedShort)
+            : l10n.assistantEditSystemPromptImportFailed,
         type: NotificationType.error,
       );
+    } finally {
+      if (mounted) setState(() => _importing = false);
     }
   }
 
-  Future<void> _applySystemPromptChange(String value) async {
-    final ap = context.read<AssistantProvider>();
-    final a = ap.getById(widget.assistantId);
-    if (a == null) return;
-    _sysCtrl.text = value;
-    _sysCtrl.selection = TextSelection.collapsed(offset: _sysCtrl.text.length);
-    await ap.updateAssistant(a.copyWith(systemPrompt: value));
-    if (mounted) setState(() {});
-  }
-
-  Future<String?> _showSystemPromptMobileSheet(String initial) {
-    return showModalBottomSheet<String>(
+  Future<void> _showSystemPromptMobileSheet(
+    String initial,
+    Future<void> Function(SystemPromptDraft) save,
+  ) {
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: false,
       backgroundColor: context.overlaySurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (_) => _SystemPromptMobileSheet(initial: initial),
+      builder: (_) => _ExpandedSystemPromptEditor(
+        initial: initial,
+        save: save,
+        desktop: false,
+      ),
     );
   }
 
-  Future<String?> _showSystemPromptDesktopDialog(String initial) {
-    return showGeneralDialog<String>(
+  Future<void> _showSystemPromptDesktopDialog(
+    String initial,
+    Future<void> Function(SystemPromptDraft) save,
+  ) {
+    return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'system-prompt-editor',
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.12),
       pageBuilder: (ctx, _, __) {
-        return _SystemPromptDesktopDialog(initial: initial);
+        return _ExpandedSystemPromptEditor(
+          initial: initial,
+          save: save,
+          desktop: true,
+        );
       },
       transitionBuilder: (ctx, anim, _, child) {
         final curved = CurvedAnimation(
@@ -193,19 +182,37 @@ class _PromptTabState extends State<_PromptTab> {
         platform == TargetPlatform.macOS ||
         platform == TargetPlatform.linux ||
         platform == TargetPlatform.windows;
-    final initial = _sysCtrl.text;
-    final String? next = isDesktop
-        ? await _showSystemPromptDesktopDialog(initial)
-        : await _showSystemPromptMobileSheet(initial);
-    if (!mounted || next == null || next == _sysCtrl.text) return;
-    await _applySystemPromptChange(next);
+    final revision = _session.revision;
+    final initial = await _prompt.snapshot();
+    if (!mounted || revision != _session.revision) return;
+    var expectedRevision = revision;
+    Future<void> save(SystemPromptDraft working) async {
+      if (!mounted || _session.revision != expectedRevision) {
+        throw StateError(
+          'The prompt changed while the expanded editor was open',
+        );
+      }
+      final saving = _session.saveReplacement(working.snapshot());
+      expectedRevision = _session.revision;
+      await saving;
+      if (_session.revision != expectedRevision) {
+        throw StateError('The prompt changed before the save completed');
+      }
+    }
+
+    if (isDesktop) {
+      await _showSystemPromptDesktopDialog(initial, save);
+    } else {
+      await _showSystemPromptMobileSheet(initial, save);
+    }
   }
 
-  Future<void> _onAppendCurrentTimeChanged(Assistant a, bool enabled) async {
+  Future<void> _onAppendCurrentTimeChanged(bool enabled) async {
     if (enabled) {
-      final hits = MemoryPrompts.detectTimeVariablesInSystemPrompt(
-        _sysCtrl.text,
+      final hits = await AssistantPromptEditSession.detectTimeVariables(
+        await _prompt.snapshot(),
       );
+      if (!mounted) return;
       if (hits.isNotEmpty) {
         final keep = await _showTimeVarEnableDialog(context, hits);
         if (!mounted) return;
@@ -217,9 +224,12 @@ class _PromptTabState extends State<_PromptTab> {
         }
       }
     }
-    await context.read<AssistantProvider>().updateAssistant(
-      a.copyWith(appendCurrentTimeToUserMessage: enabled),
-    );
+    final current = _assistants.getById(widget.assistantId);
+    if (current != null) {
+      await _assistants.updateAssistant(
+        current.copyWith(appendCurrentTimeToUserMessage: enabled),
+      );
+    }
   }
 
   Future<bool?> _showTimeVarEnableDialog(
@@ -281,9 +291,6 @@ class _PromptTabState extends State<_PromptTab> {
     final cs = Theme.of(context).colorScheme;
     final ap = context.watch<AssistantProvider>();
     final a = ap.getById(widget.assistantId)!;
-    final timeVarsInPrompt = MemoryPrompts.detectTimeVariablesInSystemPrompt(
-      _sysCtrl.text,
-    );
 
     // Sample preview for message template
     final now = DateTime.now();
@@ -331,34 +338,34 @@ class _PromptTabState extends State<_PromptTab> {
                   padding: const EdgeInsets.all(8),
                   minSize: 38,
                   color: cs.primary,
+                  enabled: !_importing,
                   onTap: _openSystemPromptEditor,
                   semanticLabel: l10n.assistantEditSystemPromptTitle,
                 ),
                 const SizedBox(width: 4),
-                _IosButton(
-                  label: l10n.assistantEditSystemPromptImportButton,
-                  icon: Icons.file_open,
-                  dense: true,
-                  neutral: false,
-                  onTap: _importSystemPrompt,
-                ),
+                if (_importing)
+                  const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else
+                  _IosButton(
+                    label: l10n.assistantEditSystemPromptImportButton,
+                    icon: Lucide.FolderOpen,
+                    dense: true,
+                    neutral: false,
+                    onTap: _importSystemPrompt,
+                  ),
               ],
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: _sysCtrl,
+            SystemPromptEditor(
+              draft: _prompt,
               focusNode: _sysFocus,
-              onChanged: (v) {
-                setState(() {});
-                context.read<AssistantProvider>().updateAssistant(
-                  a.copyWith(systemPrompt: v),
-                );
-              },
-              // minLines: 1,
-              maxLines: 8,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.newline,
-              enableInteractiveSelection: true,
+              onChanged: _onPromptEdited,
               decoration: InputDecoration(
                 hintText: l10n.assistantEditSystemPromptHint,
                 border: OutlineInputBorder(
@@ -410,11 +417,8 @@ class _PromptTabState extends State<_PromptTab> {
               },
               cacheWarningTooltip: l10n.assistantEditPromptTimeVarWarning,
               onTapVar: (v) {
-                _insertAtCursor(_sysCtrl, v);
-                setState(() {});
-                context.read<AssistantProvider>().updateAssistant(
-                  a.copyWith(systemPrompt: _sysCtrl.text),
-                );
+                _prompt.insert(v);
+                _onPromptEdited();
                 // Restore focus to the input to keep cursor active
                 Future.microtask(() => _sysFocus.requestFocus());
               },
@@ -423,39 +427,48 @@ class _PromptTabState extends State<_PromptTab> {
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
-              child: timeVarsInPrompt.isEmpty
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Material(
-                        color: cs.errorContainer.withValues(alpha: 0.30),
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Lucide.TriangleAlert,
-                                size: 18,
-                                color: cs.error,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  l10n.assistantEditPromptTimeVarWarning,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.35,
-                                    color: cs.onSurface.withValues(alpha: 0.8),
+              child: ValueListenableBuilder<Future<List<String>>>(
+                valueListenable: _session.timeVariables,
+                builder: (context, variables, _) => FutureBuilder<List<String>>(
+                  future: variables,
+                  builder: (context, snapshot) =>
+                      (snapshot.data?.isEmpty ?? true)
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Material(
+                            color: cs.errorContainer.withValues(alpha: 0.30),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Lucide.TriangleAlert,
+                                    size: 18,
+                                    color: cs.error,
                                   ),
-                                ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.assistantEditPromptTimeVarWarning,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1.35,
+                                        color: cs.onSurface.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                ),
+              ),
             ),
           ],
         ),
@@ -466,7 +479,7 @@ class _PromptTabState extends State<_PromptTab> {
       children: [
         _AppendCurrentTimeRow(
           value: a.appendCurrentTimeToUserMessage,
-          onChanged: (enabled) => _onAppendCurrentTimeChanged(a, enabled),
+          onChanged: _onAppendCurrentTimeChanged,
           onInfoTap: () => _showAppendCurrentTimeInfoDialog(context, a),
         ),
         if (a.appendCurrentTimeToUserMessage) ...[
@@ -1229,19 +1242,46 @@ class _HoverTextButtonState extends State<_HoverTextButton> {
   }
 }
 
-class _SystemPromptMobileSheet extends StatefulWidget {
-  const _SystemPromptMobileSheet({required this.initial});
+class _ExpandedSystemPromptEditor extends StatefulWidget {
+  const _ExpandedSystemPromptEditor({
+    required this.initial,
+    required this.save,
+    required this.desktop,
+  });
   final String initial;
-
+  final Future<void> Function(SystemPromptDraft) save;
+  final bool desktop;
   @override
-  State<_SystemPromptMobileSheet> createState() =>
-      _SystemPromptMobileSheetState();
+  State<_ExpandedSystemPromptEditor> createState() =>
+      _ExpandedSystemPromptEditorState();
 }
 
-class _SystemPromptMobileSheetState extends State<_SystemPromptMobileSheet> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initial,
-  );
+class _ExpandedSystemPromptEditorState
+    extends State<_ExpandedSystemPromptEditor> {
+  late final _controller = SystemPromptDraft(widget.initial);
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    FocusManager.instance.primaryFocus?.unfocus();
+    try {
+      await widget.save(_controller);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showAppSnackBar(
+        context,
+        message: AppLocalizations.of(
+          context,
+        )!.modelDetailSheetSaveFailedMessage,
+        type: NotificationType.error,
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -1250,7 +1290,40 @@ class _SystemPromptMobileSheetState extends State<_SystemPromptMobileSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: GestureDetector(
+      // The sheet's outer drag dismisses its route directly. Own the drag
+      // only while saving, when back and the editor controls are also locked.
+      onVerticalDragStart: _saving && !widget.desktop ? (_) {} : null,
+      behavior: HitTestBehavior.opaque,
+      child: AbsorbPointer(
+        absorbing: _saving,
+        child: widget.desktop ? _desktop(context) : _mobile(context),
+      ),
+    ),
+  );
+
+  Widget _saveButton(BuildContext context) {
+    if (_saving) {
+      return const Padding(
+        padding: EdgeInsets.all(8),
+        child: SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    return _HoverTextButton(
+      label: AppLocalizations.of(context)!.assistantEditEmojiDialogSave,
+      color: Theme.of(context).colorScheme.primary,
+      onTap: _save,
+      dense: true,
+      enableHover: widget.desktop,
+    );
+  }
+
+  Widget _mobile(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final bottom = MediaQuery.of(context).viewInsets.bottom;
@@ -1271,13 +1344,7 @@ class _SystemPromptMobileSheetState extends State<_SystemPromptMobileSheet> {
                   enableHover: false,
                 ),
                 const Spacer(),
-                _HoverTextButton(
-                  label: l10n.assistantEditEmojiDialogSave,
-                  color: cs.primary,
-                  onTap: () => Navigator.of(context).pop(_controller.text),
-                  dense: true,
-                  enableHover: false,
-                ),
+                _saveButton(context),
               ],
             ),
             const SizedBox(height: 10),
@@ -1290,14 +1357,10 @@ class _SystemPromptMobileSheetState extends State<_SystemPromptMobileSheet> {
                     color: cs.outlineVariant.withValues(alpha: 0.2),
                   ),
                 ),
-                child: TextField(
-                  controller: _controller,
-                  autofocus: true,
-                  expands: true,
-                  maxLines: null,
-                  minLines: null,
-                  keyboardType: TextInputType.multiline,
-                  textAlignVertical: TextAlignVertical.top,
+                child: SystemPromptEditor(
+                  draft: _controller,
+                  readOnly: _saving,
+                  expanded: true,
                   decoration: InputDecoration(
                     hintText: l10n.assistantEditSystemPromptHint,
                     border: InputBorder.none,
@@ -1311,31 +1374,8 @@ class _SystemPromptMobileSheetState extends State<_SystemPromptMobileSheet> {
       ),
     );
   }
-}
 
-class _SystemPromptDesktopDialog extends StatefulWidget {
-  const _SystemPromptDesktopDialog({required this.initial});
-  final String initial;
-
-  @override
-  State<_SystemPromptDesktopDialog> createState() =>
-      _SystemPromptDesktopDialogState();
-}
-
-class _SystemPromptDesktopDialogState
-    extends State<_SystemPromptDesktopDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initial,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _desktop(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1402,14 +1442,10 @@ class _SystemPromptDesktopDialogState
                             color: cs.outlineVariant.withValues(alpha: 0.2),
                           ),
                         ),
-                        child: TextField(
-                          controller: _controller,
-                          autofocus: true,
-                          expands: true,
-                          maxLines: null,
-                          minLines: null,
-                          keyboardType: TextInputType.multiline,
-                          textAlignVertical: TextAlignVertical.top,
+                        child: SystemPromptEditor(
+                          draft: _controller,
+                          readOnly: _saving,
+                          expanded: true,
                           decoration: InputDecoration(
                             hintText: l10n.assistantEditSystemPromptHint,
                             border: InputBorder.none,
@@ -1428,13 +1464,7 @@ class _SystemPromptDesktopDialogState
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: _HoverTextButton(
-                        label: l10n.assistantEditEmojiDialogSave,
-                        color: cs.primary,
-                        onTap: () =>
-                            Navigator.of(context).pop(_controller.text),
-                        dense: true,
-                      ),
+                      child: _saveButton(context),
                     ),
                   ),
                 ],

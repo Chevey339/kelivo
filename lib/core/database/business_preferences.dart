@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
+
 import 'business_data.dart';
 import 'business_repository.dart';
 import 'business_settings_router.dart';
@@ -10,6 +12,9 @@ typedef _SyntheticEntityIdentity = ({
   bool hadPayloadId,
   Object? payloadId,
 });
+
+typedef _EntityIdentities =
+    Map<BusinessEntityKind, Map<String, _SyntheticEntityIdentity>>;
 
 /// An in-memory key-value view over business data in SQLite.
 ///
@@ -23,8 +28,7 @@ final class BusinessPreferences {
 
   final BusinessRepository _repository;
   Map<String, Object> _values = <String, Object>{};
-  final Map<BusinessEntityKind, Map<String, _SyntheticEntityIdentity>>
-  _syntheticIdentities = {};
+  final _EntityIdentities _syntheticIdentities = {};
   Future<void>? _loadFuture;
   Future<void> _writeTail = Future<void>.value();
   Future<void>? _mutationTail;
@@ -48,7 +52,7 @@ final class BusinessPreferences {
   Future<void> _loadFromRepository() async {
     try {
       final snapshot = await _repository.readSnapshot();
-      _applyRuntimeSnapshot(snapshot);
+      await _applyRuntimeSnapshot(snapshot);
       _isLoaded = true;
     } finally {
       _loadFuture = null;
@@ -148,9 +152,9 @@ final class BusinessPreferences {
       final kind = _entityKindForKey(key);
       if (kind != null) {
         final next = Map<String, Object>.from(_values)..remove(key);
-        final routed = BusinessSettingsRouter.normalizeAndRoute(next);
+        final routed = await _routeUpdate(next, const {});
         await _repository.synchronizeEntities(kind, routed.entities[kind]!);
-        _applyRuntimeEntity(kind, routed);
+        await _applyRuntimeSnapshot(routed, only: {kind});
       } else {
         _validatePreferenceKey(key);
         await _repository.removePreference(key);
@@ -180,33 +184,14 @@ final class BusinessPreferences {
           kinds.add(kind);
         }
       }
-      final next = {..._values, ...updates};
-      final normalized = kinds.isEmpty
+      final routed = kinds.isEmpty
           ? null
-          : BusinessSettingsRouter.normalizeAndRoute(next);
-      final entities = <BusinessEntityKind, List<BusinessEntityValue>>{
-        for (final kind in kinds)
-          kind: kind == BusinessEntityKind.provider
-              ? normalized!.entities[kind]!
-              : _restoreSyntheticIdentities(
-                  kind,
-                  next[kind.sourceKey]!,
-                  normalized!.entities[kind]!,
-                ),
-      };
+          : await _routeUpdate({..._values, ...updates}, kinds);
       await _repository.writeBatch(
-        entities: entities,
+        entities: {for (final kind in kinds) kind: routed!.entities[kind]!},
         preferences: preferenceUpdates,
       );
-      if (normalized != null) {
-        final routed = BusinessSnapshot(
-          entities: {...normalized.entities, ...entities},
-          preferences: normalized.preferences,
-        );
-        for (final kind in kinds) {
-          _applyRuntimeEntity(kind, routed);
-        }
-      }
+      if (routed != null) await _applyRuntimeSnapshot(routed, only: kinds);
       _values.addAll(preferenceUpdates);
       return true;
     });
@@ -235,30 +220,90 @@ final class BusinessPreferences {
     return null;
   }
 
-  void _applyRuntimeSnapshot(BusinessSnapshot snapshot) {
-    final runtime = BusinessSettingsRouter.exportRuntimeSnapshot(snapshot);
-    _values = Map<String, Object>.from(runtime);
-    _syntheticIdentities.clear();
-    for (final kind in BusinessEntityKind.values) {
-      _rememberSyntheticIdentities(kind, snapshot, runtime[kind.sourceKey]);
-    }
+  // Keep SQLite writes serialized here. Only the pure JSON work crosses
+  // isolates, and readers see the new cache only after the commit succeeds.
+  Future<BusinessSnapshot> _routeUpdate(
+    Map<String, Object> next,
+    Set<BusinessEntityKind> kinds,
+  ) async {
+    final request = (next, kinds, _syntheticIdentities);
+    final assistants = next[BusinessEntityKind.assistant.sourceKey];
+    return assistants is String &&
+            assistants.length >= businessJsonWorkerThreshold
+        ? compute(_route, request)
+        : _route(request);
   }
 
-  void _applyRuntimeEntity(BusinessEntityKind kind, BusinessSnapshot routed) {
-    final runtime = BusinessSettingsRouter.exportRuntimeSnapshot(routed);
-    _values[kind.sourceKey] = runtime[kind.sourceKey]!;
-    if (kind == BusinessEntityKind.provider) {
-      _values[_providersOrderKey] = runtime[_providersOrderKey]!;
-    }
-    _rememberSyntheticIdentities(kind, routed, runtime[kind.sourceKey]);
+  static BusinessSnapshot _route(
+    (Map<String, Object>, Set<BusinessEntityKind>, _EntityIdentities) request,
+  ) {
+    final (next, kinds, identities) = request;
+    final normalized = BusinessSettingsRouter.normalizeAndRoute(next);
+    if (identities.isEmpty) return normalized;
+    return BusinessSnapshot(
+      entities: {
+        ...normalized.entities,
+        for (final kind in kinds)
+          if (identities.containsKey(kind))
+            kind: _restoreSyntheticIdentities(
+              identities[kind],
+              next[kind.sourceKey]!,
+              normalized.entities[kind]!,
+            ),
+      },
+      preferences: normalized.preferences,
+    );
   }
 
-  List<BusinessEntityValue> _restoreSyntheticIdentities(
-    BusinessEntityKind kind,
+  Future<void> _applyRuntimeSnapshot(
+    BusinessSnapshot snapshot, {
+    Set<BusinessEntityKind>? only,
+  }) async {
+    final kinds = only ?? BusinessEntityKind.values.toSet();
+    final request = (snapshot, kinds);
+    final large = needsBusinessJsonWorker(
+      snapshot.entities[BusinessEntityKind.assistant]!.map(
+        (row) => row.payload.length,
+      ),
+    );
+    final (values, identities) = large
+        ? await compute(_projectRuntime, request)
+        : _projectRuntime(request);
+    if (only == null) {
+      _values = values;
+    } else {
+      for (final kind in kinds) {
+        _values[kind.sourceKey] = values[kind.sourceKey]!;
+        if (kind == BusinessEntityKind.provider) {
+          _values[_providersOrderKey] = values[_providersOrderKey]!;
+        }
+      }
+    }
+    _syntheticIdentities.removeWhere((kind, _) => kinds.contains(kind));
+    _syntheticIdentities.addAll(identities);
+  }
+
+  static (Map<String, Object>, _EntityIdentities) _projectRuntime(
+    (BusinessSnapshot, Set<BusinessEntityKind>) request,
+  ) {
+    final (snapshot, kinds) = request;
+    final values = BusinessSettingsRouter.exportRuntimeSnapshot(snapshot);
+    return (
+      values,
+      {
+        for (final kind in kinds)
+          if (_readSyntheticIdentities(kind, snapshot, values[kind.sourceKey])
+              case final ids?)
+            kind: ids,
+      },
+    );
+  }
+
+  static List<BusinessEntityValue> _restoreSyntheticIdentities(
+    Map<String, _SyntheticEntityIdentity>? identities,
     Object value,
     List<BusinessEntityValue> rows,
   ) {
-    final identities = _syntheticIdentities[kind];
     if (identities == null || identities.isEmpty || value is! String) {
       return rows;
     }
@@ -287,21 +332,19 @@ final class BusinessPreferences {
     ];
   }
 
-  void _rememberSyntheticIdentities(
+  static Map<String, _SyntheticEntityIdentity>? _readSyntheticIdentities(
     BusinessEntityKind kind,
     BusinessSnapshot snapshot,
     Object? runtimeValue,
   ) {
     if (kind == BusinessEntityKind.provider || runtimeValue is! String) {
-      _syntheticIdentities.remove(kind);
-      return;
+      return null;
     }
     final rows = List<BusinessEntityValue>.of(snapshot.entities[kind]!)
       ..sort(_compareRows);
     final runtimeItems = jsonDecode(runtimeValue);
     if (runtimeItems is! List || runtimeItems.length != rows.length) {
-      _syntheticIdentities.remove(kind);
-      return;
+      return null;
     }
     final identities = <String, _SyntheticEntityIdentity>{};
     for (var index = 0; index < rows.length; index++) {
@@ -318,11 +361,7 @@ final class BusinessPreferences {
         payloadId: rawId,
       );
     }
-    if (identities.isEmpty) {
-      _syntheticIdentities.remove(kind);
-    } else {
-      _syntheticIdentities[kind] = identities;
-    }
+    return identities.isEmpty ? null : identities;
   }
 
   static String _identityToken(Object? value) => jsonEncode(value);

@@ -540,6 +540,7 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
   bool _hover = false;
   @override
   Widget build(BuildContext context) {
+    final promptPreview = widget.item.systemPromptPreview;
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final baseBg = context.appColors.surfaceCard;
@@ -631,11 +632,11 @@ class _DesktopAssistantCardState extends State<_DesktopAssistantCard> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        (widget.item.systemPrompt.trim().isEmpty
+                        (promptPreview.isEmpty
                             ? AppLocalizations.of(
                                 context,
                               )!.assistantSettingsNoPromptPlaceholder
-                            : widget.item.systemPrompt),
+                            : promptPreview),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

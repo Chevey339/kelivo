@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import '../../utils/sandbox_path_resolver.dart';
 import '../database/business_preferences.dart';
+import '../database/business_data.dart'
+    show businessJsonWorkerThreshold, needsBusinessJsonWorker;
 import '../models/assistant.dart';
 import '../models/assistant_copy_options.dart';
 import '../models/assistant_regex.dart';
@@ -52,9 +54,12 @@ class AssistantProvider extends ChangeNotifier {
     }
     final raw = preferences.getString(_assistantsKey);
     if (raw != null && raw.isNotEmpty) {
+      final decoded = raw.length >= businessJsonWorkerThreshold
+          ? await compute(_decodeAssistants, raw)
+          : _decodeAssistants(raw);
       _assistants
         ..clear()
-        ..addAll(_decodeAssistants(raw));
+        ..addAll(decoded);
       // Fix any sandboxed local paths (avatars/backgrounds) imported from other platforms
       bool changed = false;
       for (int i = 0; i < _assistants.length; i++) {
@@ -123,7 +128,7 @@ class AssistantProvider extends ChangeNotifier {
     }
   }
 
-  List<Assistant> _decodeAssistants(String raw) {
+  static List<Assistant> _decodeAssistants(String raw) {
     // A decode failure is not an empty installation: ensureDefaults would
     // replace all saved assistant IDs if we swallowed it and returned [].
     final decoded = jsonDecode(raw) as List<dynamic>;
@@ -285,10 +290,15 @@ class AssistantProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
+  static Future<String> _encodeAssistants(List<Assistant> assistants) async =>
+      needsBusinessJsonWorker(assistants.map((a) => a.systemPrompt.length))
+      ? compute(Assistant.encodeList, List<Assistant>.of(assistants))
+      : Assistant.encodeList(assistants);
+
   Future<void> _persist() => preferences.runExclusiveMutation(() async {
     await preferences.setString(
       _assistantsKey,
-      Assistant.encodeList(_assistants),
+      await _encodeAssistants(_assistants),
     );
     await _ensureOrphanedAssistant();
   });
@@ -346,6 +356,7 @@ class AssistantProvider extends ChangeNotifier {
       topP: null,
       limitContextMessages: false,
     );
+    if (!_isLoaded) await loaded;
     _assistants.add(a);
     await _persist();
     notifyListeners();
@@ -440,7 +451,7 @@ class AssistantProvider extends ChangeNotifier {
           preferences,
         ).relatedUpdates(sourceId: id, targetId: newId, options: options);
         await preferences.setMany({
-          _assistantsKey: Assistant.encodeList(assistants),
+          _assistantsKey: await _encodeAssistants(assistants),
           ...updates,
         });
         committed = true;
@@ -482,7 +493,38 @@ class AssistantProvider extends ChangeNotifier {
     );
   }
 
+  /// Publish a prompt only after its write succeeds. Other settings may change
+  /// while the worker is encoding the list; merge into the live assistant so
+  /// their queued writes observe both edits.
+  Future<void> setSystemPrompt(String id, String text) async {
+    if (!_isLoaded) await loaded;
+    await preferences.runExclusiveMutation(() async {
+      final index = _assistants.indexWhere((a) => a.id == id);
+      if (index < 0) return;
+      final original = _assistants[index];
+      final toSave = List<Assistant>.of(_assistants)
+        ..[index] = original.copyWith(systemPrompt: text);
+      await preferences.setString(
+        _assistantsKey,
+        await _encodeAssistants(toSave),
+      );
+
+      final currentIndex = _assistants.indexWhere((a) => a.id == id);
+      if (currentIndex < 0) return;
+      final current = _assistants[currentIndex];
+      if (current.systemPromptRevision == original.systemPromptRevision &&
+          current.systemPrompt != text) {
+        _assistants[currentIndex] = current.copyWith(
+          systemPrompt: text,
+          systemPromptRevision: current.systemPromptRevision + 1,
+        );
+        notifyListeners();
+      }
+    });
+  }
+
   Future<void> updateAssistant(Assistant updated) async {
+    if (!_isLoaded) await loaded;
     final idx = _assistants.indexWhere((a) => a.id == updated.id);
     if (idx == -1) return;
 
@@ -554,12 +596,29 @@ class AssistantProvider extends ChangeNotifier {
       // On any failure, fall back to the provided value unchanged.
     }
 
-    _assistants[idx] = next;
+    // A chooser or an asset copy can complete after a prompt edit (or after
+    // reordering assistants). Apply settings to the original ID and preserve
+    // a prompt newer than the snapshot the caller was editing.
+    final currentIndex = _assistants.indexWhere((a) => a.id == updated.id);
+    if (currentIndex < 0) return;
+    final current = _assistants[currentIndex];
+    if (next.systemPromptRevision != current.systemPromptRevision) {
+      next = next.copyWith(
+        systemPrompt: current.systemPrompt,
+        systemPromptRevision: current.systemPromptRevision,
+      );
+    } else if (next.systemPrompt != current.systemPrompt) {
+      next = next.copyWith(
+        systemPromptRevision: current.systemPromptRevision + 1,
+      );
+    }
+    _assistants[currentIndex] = next;
     await _persist();
     notifyListeners();
   }
 
   Future<void> setSearchEnabledForCurrentAssistant(bool enabled) async {
+    if (!_isLoaded) await loaded;
     final a = currentAssistant;
     if (a == null || a.searchEnabled == enabled) return;
     await updateAssistant(a.copyWith(searchEnabled: enabled));
@@ -583,6 +642,7 @@ class AssistantProvider extends ChangeNotifier {
   }
 
   Future<bool> deleteAssistant(String id) async {
+    if (!_isLoaded) await loaded;
     final idx = _assistants.indexWhere((a) => a.id == id);
     if (idx == -1) return false;
     // Do not allow deleting the last remaining assistant
@@ -608,6 +668,7 @@ class AssistantProvider extends ChangeNotifier {
   }
 
   Future<void> reorderAssistants(int oldIndex, int newIndex) async {
+    if (!_isLoaded) await loaded;
     if (oldIndex == newIndex) return;
     if (oldIndex < 0 || oldIndex >= _assistants.length) return;
     if (newIndex < 0 || newIndex >= _assistants.length) return;
@@ -629,6 +690,7 @@ class AssistantProvider extends ChangeNotifier {
     required int oldIndex,
     required int newIndex,
   }) async {
+    if (!_isLoaded) await loaded;
     if (oldIndex == newIndex) return;
     if (subsetIds.isEmpty) return;
 
