@@ -415,7 +415,8 @@ class _HomePageState extends State<HomePage>
     onOpen: _openConversationFind,
     child: Focus(
       focusNode: _chatFocus,
-      autofocus: true,
+      // Capturing the covered chat's theme reattaches this focus node.
+      autofocus: ModalRoute.isCurrentOf(context) ?? true,
       skipTraversal: true,
       child: body,
     ),

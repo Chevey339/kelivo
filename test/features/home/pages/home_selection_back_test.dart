@@ -333,6 +333,25 @@ void main() {
               .controller!;
           await drawer.open();
           await tester.pumpAndSettle();
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(HomePage)),
+          )!;
+          await tester.tap(find.text(l10n.conversationSearchHint));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          final keyboard = tester.testTextInput;
+          expect(keyboard.isVisible, isTrue);
+          final afterOpen = keyboard.log.length;
+          await tester.pumpAndSettle();
+          final field = tester.widget<EditableText>(find.byType(EditableText));
+          expect(field.focusNode.hasPrimaryFocus, isTrue);
+          expect(keyboard.isVisible, isTrue);
+          expect(
+            keyboard.log.skip(afterOpen).map((call) => call.method),
+            isNot(contains('TextInput.hide')),
+          );
+          await tester.tap(find.text(l10n.conversationSearchCancel));
+          await tester.pumpAndSettle();
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(drawer.isClosed, isTrue);
