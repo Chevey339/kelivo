@@ -14,7 +14,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     ModelCatalogService.instance.debugSetData(
       ModelCatalogData(
-        schemaVersion: 1,
+        schemaVersion: kModelCatalogSchemaVersion,
         generatedAt: DateTime.utc(2026),
         providers: const {},
       ),

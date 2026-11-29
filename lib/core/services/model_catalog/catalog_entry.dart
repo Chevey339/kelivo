@@ -21,6 +21,7 @@
 /// - `name` → [CatalogModel.name]
 /// - `family` → [CatalogModel.family]
 /// - `status` → [CatalogModel.status]
+/// - `canon` → [CatalogModel.canonical]
 /// - `tool` → [CatalogModel.toolCall]
 /// - `rsn` → [CatalogModel.reasoning]
 /// - `so` → [CatalogModel.structuredOutput]
@@ -38,6 +39,17 @@
 /// - `values` → [CatalogReasoningOption.values]
 /// - `min` / `max` → [CatalogReasoningOption.min] / [CatalogReasoningOption.max]
 library;
+
+const int kModelCatalogSchemaVersion = 2;
+
+bool sellsOwnModel(String providerId, String? canonical) {
+  final slash = canonical?.indexOf('/') ?? -1;
+  if (slash <= 0) return false;
+  final lab = canonical!.substring(0, slash).toLowerCase();
+  final provider = providerId.toLowerCase();
+  return (provider == lab || provider.startsWith('$lab-')) &&
+      !provider.contains('-plan');
+}
 
 class ModelCatalogData {
   const ModelCatalogData({
@@ -62,7 +74,7 @@ class ModelCatalogData {
 
   factory ModelCatalogData.fromJson(Map<String, dynamic> json) {
     final version = json['schemaVersion'];
-    if (version != 1) {
+    if (version != kModelCatalogSchemaVersion) {
       throw FormatException('unsupported schemaVersion: $version');
     }
     final providersRaw = json['providers'];
@@ -91,7 +103,7 @@ class ModelCatalogData {
     }
 
     return ModelCatalogData(
-      schemaVersion: 1,
+      schemaVersion: kModelCatalogSchemaVersion,
       generatedAt: _readGeneratedAt(json['generatedAt']),
       providers: providers,
     );
@@ -203,6 +215,7 @@ class CatalogModel {
     required this.name,
     this.family,
     this.status,
+    this.canonical,
     this.toolCall = false,
     this.reasoning = false,
     this.structuredOutput = false,
@@ -226,6 +239,7 @@ class CatalogModel {
   final String name;
   final String? family;
   final String? status;
+  final String? canonical;
   final bool toolCall;
   final bool reasoning;
   final bool structuredOutput;
@@ -250,6 +264,7 @@ class CatalogModel {
       'name': name,
       if (family != null) 'family': family,
       if (status != null) 'status': status,
+      if (canonical != null) 'canon': canonical,
       if (toolCall) 'tool': true,
       if (reasoning) 'rsn': true,
       if (structuredOutput) 'so': true,
@@ -297,6 +312,7 @@ class CatalogModel {
       name: _readNonEmptyString(json['name']) ?? '',
       family: _readNonEmptyString(json['family']),
       status: _readNonEmptyString(json['status']),
+      canonical: _readNonEmptyString(json['canon']),
       toolCall: _readBool(json['tool'], fallback: false),
       reasoning: _readBool(json['rsn'], fallback: false),
       structuredOutput: _readBool(json['so'], fallback: false),

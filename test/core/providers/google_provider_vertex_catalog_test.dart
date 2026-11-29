@@ -136,7 +136,7 @@ Future<List<String>> _listIds({
 
 ModelCatalogData _vertexAnthropicCatalog(List<String> modelIds) {
   return ModelCatalogData(
-    schemaVersion: 1,
+    schemaVersion: kModelCatalogSchemaVersion,
     generatedAt: DateTime.utc(2026, 9, 15),
     providers: {
       'google-vertex-anthropic': CatalogProvider(

@@ -46,7 +46,7 @@ void main() {
     final catalog = service()
       ..debugSetData(
         ModelCatalogData(
-          schemaVersion: 1,
+          schemaVersion: kModelCatalogSchemaVersion,
           generatedAt: DateTime.utc(2026, 9, 16),
           providers: {
             'openai': CatalogProvider(

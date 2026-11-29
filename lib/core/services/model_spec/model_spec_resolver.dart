@@ -305,7 +305,12 @@ class ModelSpecResolver {
     );
     final pricing = _pick<ModelPricing>(
       vendor: upstreamMetadata?.pricing ?? keyMetadata?.pricing,
-      catalog: _catalogPricing(match),
+      catalog:
+          _catalogPricing(match) ??
+          _listPricing(_catalog.listPrice(upstreamId)) ??
+          (upstreamId != modelKey
+              ? _listPricing(_catalog.listPrice(modelKey))
+              : null),
       field: ModelSpecField.pricing,
       sources: sources,
     );
@@ -922,10 +927,12 @@ class ModelSpecResolver {
     return null;
   }
 
-  static ModelPricing? _catalogPricing(CatalogMatch? match) {
-    if (match == null || match.inferred) return null;
-    final model = match.model;
-    if (model.costInput == null && model.costOutput == null) {
+  static ModelPricing? _catalogPricing(CatalogMatch? match) =>
+      match == null || match.inferred ? null : _listPricing(match.model);
+
+  static ModelPricing? _listPricing(CatalogModel? model) {
+    if (model == null ||
+        (model.costInput == null && model.costOutput == null)) {
       return null;
     }
     return ModelPricing(

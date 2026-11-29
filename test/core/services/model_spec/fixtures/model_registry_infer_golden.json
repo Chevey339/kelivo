@@ -91,6 +91,19 @@
       "reasoning"
     ]
   },
+  "MiniMax-M3.1-Flash": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "acme/laguna-8b": {
     "type": "chat",
     "input": [
@@ -135,6 +148,26 @@
     "abilities": []
   },
   "aion-labs/aion-3.0-mini": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "aion-labs/aion-3.5": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "aion-labs/aion-3.5-mini": {
     "type": "chat",
     "input": [
       "text"
@@ -214,20 +247,6 @@
     ],
     "abilities": []
   },
-  "anthropic/claude-3-haiku": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "anthropic/claude-fable-5": {
     "type": "chat",
     "input": [
@@ -256,6 +275,20 @@
       "reasoning"
     ]
   },
+  "anthropic/claude-fable-5.2": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "anthropic/claude-haiku-4.5": {
     "type": "chat",
     "input": [
@@ -270,7 +303,7 @@
       "reasoning"
     ]
   },
-  "anthropic/claude-opus-4": {
+  "anthropic/claude-haiku-5.5": {
     "type": "chat",
     "input": [
       "text",
@@ -368,7 +401,7 @@
       "reasoning"
     ]
   },
-  "anthropic/claude-sonnet-4": {
+  "anthropic/claude-opus-5.5": {
     "type": "chat",
     "input": [
       "text",
@@ -424,7 +457,21 @@
       "reasoning"
     ]
   },
-  "arcee-ai/trinity-large-thinking": {
+  "anthropic/claude-sonnet-5.5": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "baidu/ernie-5.5-flash-preview:free": {
     "type": "chat",
     "input": [
       "text"
@@ -434,27 +481,7 @@
     ],
     "abilities": []
   },
-  "baidu/ernie-4.5-vl-424b-a47b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "bytedance-seed/seed-1.6": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "bytedance-seed/seed-1.6-flash": {
+  "baidu/ernie-light-dt-1.0-intl": {
     "type": "chat",
     "input": [
       "text"
@@ -465,16 +492,6 @@
     "abilities": []
   },
   "bytedance-seed/seed-2-1-turbo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "bytedance-seed/seed-2.0-code": {
     "type": "chat",
     "input": [
       "text"
@@ -623,6 +640,34 @@
       "reasoning"
     ]
   },
+  "claude-fable-5-2": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "claude-fable-5-2@default": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "claude-fable-5@default": {
     "type": "chat",
     "input": [
@@ -666,6 +711,34 @@
     ]
   },
   "claude-haiku-4-5@20251001": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "claude-haiku-5-5": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "claude-haiku-5-5@default": {
     "type": "chat",
     "input": [
       "text",
@@ -875,6 +948,34 @@
       "reasoning"
     ]
   },
+  "claude-opus-5-5": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "claude-opus-5-5@default": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "claude-opus-5@default": {
     "type": "chat",
     "input": [
@@ -1001,6 +1102,34 @@
       "reasoning"
     ]
   },
+  "claude-sonnet-5-5": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "claude-sonnet-5-5@default": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "claude-sonnet-5@default": {
     "type": "chat",
     "input": [
@@ -1014,6 +1143,26 @@
       "tool",
       "reasoning"
     ]
+  },
+  "codestral-2": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "codestral-2508": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
   },
   "codestral-latest": {
     "type": "chat",
@@ -1045,6 +1194,16 @@
     ],
     "abilities": []
   },
+  "cohere/command-a-plus": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "cohere/command-r-08-2024": {
     "type": "chat",
     "input": [
@@ -1066,16 +1225,6 @@
     "abilities": []
   },
   "cohere/command-r7b-12-2024": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "cohere/north-mini-code:free": {
     "type": "chat",
     "input": [
       "text"
@@ -1126,20 +1275,7 @@
     ],
     "abilities": []
   },
-  "deepseek-ai/deepseek-v3.1-maas": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "deepseek-ai/deepseek-v3.2-maas": {
+  "deepseek-ai/deepseek-v4.1-flash-1017-maas": {
     "type": "chat",
     "input": [
       "text"
@@ -1205,6 +1341,58 @@
     ]
   },
   "deepseek-v3.2": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "deepseek-v4-1-flash-1017": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "deepseek-v4-1-flash-260910": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "deepseek-v4-1-flash-261017": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "deepseek-v4-1-flash-economy-261017": {
     "type": "chat",
     "input": [
       "text"
@@ -1349,33 +1537,7 @@
       "reasoning"
     ]
   },
-  "deepseek/deepseek-r1": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "deepseek/deepseek-r1-0528": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "deepseek/deepseek-r1-distill-llama-70b": {
     "type": "chat",
     "input": [
       "text"
@@ -1508,137 +1670,10 @@
       "reasoning"
     ]
   },
-  "devstral-2512": {
+  "deepseek/deepseek-v4.1-flash-1017": {
     "type": "chat",
     "input": [
       "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "devstral-latest": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "devstral-medium-2507": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "devstral-medium-latest": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "devstral-small-2505": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "devstral-small-2507": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "dots-studio/dots-3-note-preview:free": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "doubao-seed-1-6-251015": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "doubao-seed-1-6-flash-250828": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "doubao-seed-1-6-vision-250815": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "doubao-seed-1-8-251228": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "doubao-seed-2-0-code-preview-260215": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
     ],
     "output": [
       "text"
@@ -1690,7 +1725,35 @@
       "reasoning"
     ]
   },
+  "doubao-seed-2-1-lite-260915": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "doubao-seed-2-1-pro-260628": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "doubao-seed-2-1-pro-260915": {
     "type": "chat",
     "input": [
       "text",
@@ -1784,19 +1847,35 @@
       "reasoning"
     ]
   },
-  "gemini-2.5-computer-use-preview-10-2025": {
+  "doubao-seed-translation-250915": {
     "type": "chat",
     "input": [
-      "text",
-      "image"
+      "text"
     ],
     "output": [
       "text"
     ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
+    "abilities": []
+  },
+  "elorian/glimpse": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "fireworks/ember-1": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
   },
   "gemini-2.5-flash": {
     "type": "chat",
@@ -2016,20 +2095,6 @@
       "reasoning"
     ]
   },
-  "gemini-3.1-flash-lite-preview": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "gemini-3.1-flash-live-preview": {
     "type": "chat",
     "input": [
@@ -2198,6 +2263,48 @@
       "reasoning"
     ]
   },
+  "gemini-4-carbon": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gemini-4-hydrogen": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gemini-4-neon": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "gemini-embedding-001": {
     "type": "embedding",
     "input": [
@@ -2245,17 +2352,18 @@
       "tool"
     ]
   },
-  "gemini-omni-flash-preview": {
+  "gemini-nano-banana-2.1": {
     "type": "chat",
     "input": [
       "text",
       "image"
     ],
     "output": [
-      "text"
+      "text",
+      "image"
     ],
     "abilities": [
-      "tool"
+      "reasoning"
     ]
   },
   "gemini-pro-latest": {
@@ -2386,6 +2494,19 @@
       "reasoning"
     ]
   },
+  "glm-4.6v-flash": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "glm-4.7": {
     "type": "chat",
     "input": [
@@ -2438,7 +2559,33 @@
       "reasoning"
     ]
   },
+  "glm-5-2": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "glm-5-2-260617": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "glm-5-3-flash-260828": {
     "type": "chat",
     "input": [
       "text"
@@ -2495,6 +2642,45 @@
     "input": [
       "text",
       "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "glm-5.3-flashx": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "glm-5.3-flashx-legal": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "glm-5.3-prime": {
+    "type": "chat",
+    "input": [
+      "text"
     ],
     "output": [
       "text"
@@ -2795,6 +2981,96 @@
       "reasoning"
     ]
   },
+  "google/gemini-4-argon": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "google/gemini-4-carbon": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "google/gemini-4-hydrogen": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "google/gemini-4-neon": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "google/gemini-nano-banana-2.1": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text",
+      "image"
+    ],
+    "abilities": [
+      "reasoning"
+    ]
+  },
+  "google/gemini-omni-1.1-flash": {
+    "type": "video",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "video"
+    ],
+    "abilities": []
+  },
+  "google/gemini-omni-1.2-flash": {
+    "type": "video",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "video"
+    ],
+    "abilities": []
+  },
   "google/gemma-2-27b-it": {
     "type": "chat",
     "input": [
@@ -2836,6 +3112,18 @@
     "abilities": []
   },
   "google/gemma-4-26b-a4b-it": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "reasoning"
+    ]
+  },
+  "google/gemma-4-26b-a4b-it-maas": {
     "type": "chat",
     "input": [
       "text"
@@ -2915,36 +3203,6 @@
     ],
     "abilities": []
   },
-  "gpt-3.5-turbo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "gpt-4": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "gpt-4-turbo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "gpt-4.1": {
     "type": "chat",
     "input": [
@@ -2971,33 +3229,7 @@
       "tool"
     ]
   },
-  "gpt-4.1-nano": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool"
-    ]
-  },
   "gpt-4o": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool"
-    ]
-  },
-  "gpt-4o-2024-05-13": {
     "type": "chat",
     "input": [
       "text",
@@ -3283,20 +3515,6 @@
       "reasoning"
     ]
   },
-  "gpt-5.3-codex-spark": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "gpt-5.3-pro": {
     "type": "chat",
     "input": [
@@ -3479,6 +3697,166 @@
       "reasoning"
     ]
   },
+  "gpt-6-astra-healthcare": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6-luna": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6-sol": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6.1-sol": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6.1-sol-healthcare": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6.1-terra": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6.2-astra": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6.2-astra-healthcare": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6.2-sol": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-6.2-sol-healthcare": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "gpt-daybreak-blue-latest": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "gpt-daybreak-red-latest": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "gpt-image-1": {
     "type": "image",
     "input": [
@@ -3535,16 +3913,6 @@
       "tool",
       "reasoning"
     ]
-  },
-  "gpt-realtime-2.1": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
   },
   "grok-4.20-0309-non-reasoning": {
     "type": "chat",
@@ -3630,39 +3998,21 @@
       "reasoning"
     ]
   },
-  "grok-build-0.1": {
+  "grok-4.7": {
     "type": "chat",
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "output": [
       "text"
     ],
-    "abilities": []
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
   },
   "grok-imagine-image": {
-    "type": "image",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "image"
-    ],
-    "abilities": []
-  },
-  "grok-imagine-image-2.0": {
-    "type": "image",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "image"
-    ],
-    "abilities": []
-  },
-  "grok-imagine-image-quality": {
     "type": "image",
     "input": [
       "text",
@@ -3693,17 +4043,17 @@
     ],
     "abilities": []
   },
-  "gryphe/mythomax-l2-13b": {
-    "type": "chat",
+  "grok-imagine-video-1.5-lite": {
+    "type": "video",
     "input": [
       "text"
     ],
     "output": [
-      "text"
+      "video"
     ],
     "abilities": []
   },
-  "ibm-granite/granite-4.0-h-micro": {
+  "gryphe/mythomax-l2-13b": {
     "type": "chat",
     "input": [
       "text"
@@ -3723,57 +4073,7 @@
     ],
     "abilities": []
   },
-  "inception/mercury-2": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "inception/mercury-2.5": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "inclusionai/ling-3.0-flash": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "inclusionai/ling-3.0-flash-fin": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "inclusionai/ling-3.0-flash-fin:free": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "inclusionai/ling-3.0-flash-sante:free": {
     "type": "chat",
     "input": [
       "text"
@@ -3793,7 +4093,37 @@
     ],
     "abilities": []
   },
-  "inclusionai/ling-3.0-flash-vl:free": {
+  "inclusionai/ling-3.0-tiny": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "inclusionai/ling-3.1-flash": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "inclusionai/ling-3.2-flash": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "inclusionai/lingsante-3.1-air-vl": {
     "type": "chat",
     "input": [
       "text"
@@ -4034,27 +4364,63 @@
       "reasoning"
     ]
   },
-  "kwaipilot/kat-coder-pro-v2": {
+  "kimi-k3-1-pro-261024": {
     "type": "chat",
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "output": [
       "text"
     ],
-    "abilities": []
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
   },
-  "kwaipilot/kat-coder-pro-v2.5": {
+  "kimi-k3.1-pro": {
     "type": "chat",
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "output": [
       "text"
     ],
-    "abilities": []
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
   },
-  "labs-devstral-small-2512": {
+  "kimi-k3.1-pro-highspeed": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "kimi-k3.1-pro-prime": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "kt/midm-k-3.0-pro": {
     "type": "chat",
     "input": [
       "text"
@@ -4077,7 +4443,27 @@
       "reasoning"
     ]
   },
-  "liquid/lfm-2.5-2.6b:free": {
+  "liquid/lfm-2.5-24b-a2b": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "liquid/lfm-3-1.7b": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "liquid/lfm-3-1.7b:free": {
     "type": "chat",
     "input": [
       "text"
@@ -4117,27 +4503,7 @@
     ],
     "abilities": []
   },
-  "magistral-small": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "mancer/weaver": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "meituan/longcat-2.0": {
     "type": "chat",
     "input": [
       "text"
@@ -4158,16 +4524,6 @@
     "abilities": []
   },
   "meta-llama/llama-3.1-8b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "meta-llama/llama-3.2-1b-instruct": {
     "type": "chat",
     "input": [
       "text"
@@ -4227,7 +4583,7 @@
     ],
     "abilities": []
   },
-  "meta/llama-3.3-70b-instruct-maas": {
+  "meta/llama-4-maverick-17b-128e-instruct-maas": {
     "type": "chat",
     "input": [
       "text"
@@ -4237,7 +4593,17 @@
     ],
     "abilities": []
   },
-  "meta/llama-4-maverick-17b-128e-instruct-maas": {
+  "meta/llama-4-scout-17b-16e-instruct-maas": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "meta/muse-ember": {
     "type": "chat",
     "input": [
       "text"
@@ -4327,7 +4693,7 @@
       "reasoning"
     ]
   },
-  "microsoft/phi-4": {
+  "meta/muse-spark-open": {
     "type": "chat",
     "input": [
       "text"
@@ -4337,7 +4703,17 @@
     ],
     "abilities": []
   },
-  "microsoft/wizardlm-2-8x22b": {
+  "meta/muse-wonder": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "microsoft/phi-4": {
     "type": "chat",
     "input": [
       "text"
@@ -4373,6 +4749,46 @@
       "reasoning"
     ]
   },
+  "mindlab/macaron-v1-tall": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "mindlab/macaron-v1.1-coding-venti": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "mindlab/macaron-v1.1-venti": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "mindlab/macaron-v1.1-venti-pro": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "minimax-m2": {
     "type": "chat",
     "input": [
@@ -4404,65 +4820,6 @@
     "input": [
       "text",
       "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "minimax/minimax-01": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "minimax/minimax-m1": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "minimax/minimax-m2": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "minimax/minimax-m2-her": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "minimax/minimax-m2.1": {
-    "type": "chat",
-    "input": [
-      "text"
     ],
     "output": [
       "text"
@@ -4512,7 +4869,60 @@
       "reasoning"
     ]
   },
+  "minimax/minimax-m3.1-flash": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "ministral-14b-2512": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "ministral-14b-latest": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "ministral-3b-2512": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "ministral-3b-latest": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "ministral-8b-2512": {
     "type": "chat",
     "input": [
       "text"
@@ -4542,7 +4952,7 @@
     ],
     "abilities": []
   },
-  "mistral-large-2411": {
+  "mistral-large-2512": {
     "type": "chat",
     "input": [
       "text"
@@ -4552,7 +4962,7 @@
     ],
     "abilities": []
   },
-  "mistral-large-2512": {
+  "mistral-large-4": {
     "type": "chat",
     "input": [
       "text"
@@ -4572,27 +4982,17 @@
     ],
     "abilities": []
   },
-  "mistral-medium-2505": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "mistral-medium-2508": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "mistral-medium-2604": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "mistral-medium-3": {
     "type": "chat",
     "input": [
       "text"
@@ -4612,17 +5012,7 @@
     ],
     "abilities": []
   },
-  "mistral-nemo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "mistral-small-2506": {
+  "mistral-small-2503": {
     "type": "chat",
     "input": [
       "text"
@@ -4732,7 +5122,7 @@
     ],
     "abilities": []
   },
-  "mistralai/mistral-medium-3": {
+  "mistralai/mistral-large-4-0": {
     "type": "chat",
     "input": [
       "text"
@@ -4743,16 +5133,6 @@
     "abilities": []
   },
   "mistralai/mistral-medium-3-5": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "mistralai/mistral-medium-3.1": {
     "type": "chat",
     "input": [
       "text"
@@ -4832,7 +5212,37 @@
     ],
     "abilities": []
   },
+  "mistralai/pixtral-large-2502": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "mistralai/voxtral-small-24b-2507": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "moondream/moondream3-preview": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "moondream/moondream3.1-9b-a2b": {
     "type": "chat",
     "input": [
       "text"
@@ -4856,46 +5266,7 @@
       "reasoning"
     ]
   },
-  "moonshotai/kimi-k2": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "moonshotai/kimi-k2-0905": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "moonshotai/kimi-k2-thinking": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "moonshotai/kimi-k2-thinking-maas": {
     "type": "chat",
     "input": [
       "text"
@@ -4978,6 +5349,20 @@
       "reasoning"
     ]
   },
+  "moonshotai/kimi-k3.1-pro": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "morph/morph-v3-fast": {
     "type": "chat",
     "input": [
@@ -4989,6 +5374,16 @@
     "abilities": []
   },
   "morph/morph-v3-large": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "motif-technologies/motif-3": {
     "type": "chat",
     "input": [
       "text"
@@ -5064,7 +5459,7 @@
     ],
     "abilities": []
   },
-  "nex-agi/nex-n2.5-mini:free": {
+  "nex-agi/nex-n2.5-mini": {
     "type": "chat",
     "input": [
       "text"
@@ -5074,7 +5469,7 @@
     ],
     "abilities": []
   },
-  "nex-agi/nex-n2.5-pro:free": {
+  "nex-agi/nex-n2.5-pro": {
     "type": "chat",
     "input": [
       "text"
@@ -5084,17 +5479,7 @@
     ],
     "abilities": []
   },
-  "nousresearch/hermes-3-llama-3.1-405b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "nousresearch/hermes-3-llama-3.1-70b": {
+  "nex-agi/nex-n2.6": {
     "type": "chat",
     "input": [
       "text"
@@ -5144,16 +5529,6 @@
     ],
     "abilities": []
   },
-  "nvidia/nemotron-3-super-120b-a12b:free": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "nvidia/nemotron-3-ultra-550b-a55b": {
     "type": "chat",
     "input": [
@@ -5184,16 +5559,6 @@
     ],
     "abilities": []
   },
-  "nvidia/nemotron-3.5-content-safety:free": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "nvidia/nemotron-3.5-lightning": {
     "type": "chat",
     "input": [
@@ -5205,6 +5570,26 @@
     "abilities": []
   },
   "nvidia/nemotron-3.5-lightning:free": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "nvidia/nemotron-3.5-super-vl": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "nvidia/nemotron-3.5-super-vl:free": {
     "type": "chat",
     "input": [
       "text"
@@ -5229,20 +5614,6 @@
     ]
   },
   "o1-preview": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "o1-pro": {
     "type": "chat",
     "input": [
       "text",
@@ -5312,56 +5683,6 @@
       "reasoning"
     ]
   },
-  "open-mistral-7b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "open-mistral-nemo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "open-mixtral-8x22b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "open-mixtral-8x7b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "openai/gpt-3.5-turbo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "openai/gpt-3.5-turbo-0613": {
     "type": "chat",
     "input": [
@@ -5382,27 +5703,7 @@
     ],
     "abilities": []
   },
-  "openai/gpt-3.5-turbo-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "openai/gpt-4": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "openai/gpt-4-turbo": {
     "type": "chat",
     "input": [
       "text"
@@ -5679,20 +5980,6 @@
       "reasoning"
     ]
   },
-  "openai/gpt-5.2-chat": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "openai/gpt-5.2-codex": {
     "type": "chat",
     "input": [
@@ -5943,6 +6230,174 @@
       "reasoning"
     ]
   },
+  "openai/gpt-6-luna": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6-luna-pro": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6-sol": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6-sol-pro": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6.1-sol": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6.1-sol-pro": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6.1-terra": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6.1-terra-pro": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6.2-astra": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6.2-astra-pro": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6.2-sol": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "openai/gpt-6.2-sol-pro": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "openai/gpt-audio": {
     "type": "chat",
     "input": [
@@ -6012,51 +6467,10 @@
       "reasoning"
     ]
   },
-  "openai/gpt-oss-20b-maas": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "openai/gpt-oss-safeguard-20b": {
     "type": "chat",
     "input": [
       "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "openai/o1": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "openai/o1-pro": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
     ],
     "output": [
       "text"
@@ -6080,63 +6494,7 @@
       "reasoning"
     ]
   },
-  "openai/o3-mini": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "openai/o3-mini-high": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "openai/o3-pro": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "openai/o4-mini": {
-    "type": "chat",
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "openai/o4-mini-high": {
     "type": "chat",
     "input": [
       "text",
@@ -6200,7 +6558,37 @@
     ],
     "abilities": []
   },
+  "particle-ai/particle-1": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "particle-ai/particle-1:free": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "perceptron/perceptron-mk1": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "perceptron/perceptron-mk1.5": {
     "type": "chat",
     "input": [
       "text"
@@ -6260,7 +6648,7 @@
     ],
     "abilities": []
   },
-  "pixtral-12b": {
+  "prism-ml/ternary-bonsai-2-27b": {
     "type": "chat",
     "input": [
       "text"
@@ -6270,69 +6658,7 @@
     ],
     "abilities": []
   },
-  "pixtral-large-latest": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "poolside/laguna-s-2.1": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "poolside/laguna-s-2.1:free": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "poolside/laguna-xs-2.1": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "poolside/laguna-xs-2.1:free": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qvq-max": {
+  "prism-ml/ternary-bonsai-2-9b": {
     "type": "chat",
     "input": [
       "text"
@@ -6372,36 +6698,6 @@
     ],
     "abilities": []
   },
-  "qwen-mt-turbo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen-omni-turbo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen-omni-turbo-realtime": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "qwen-plus": {
     "type": "chat",
     "input": [
@@ -6422,26 +6718,6 @@
     ],
     "abilities": []
   },
-  "qwen-turbo": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen-vl-max": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "qwen-vl-ocr": {
     "type": "chat",
     "input": [
@@ -6452,27 +6728,7 @@
     ],
     "abilities": []
   },
-  "qwen-vl-plus": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
   "qwen/qwen-2.5-72b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen/qwen-2.5-7b-instruct": {
     "type": "chat",
     "input": [
       "text"
@@ -6493,16 +6749,6 @@
     "abilities": []
   },
   "qwen/qwen-plus": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen/qwen-plus-2025-07-28": {
     "type": "chat",
     "input": [
       "text"
@@ -6535,46 +6781,7 @@
       "reasoning"
     ]
   },
-  "qwen/qwen3-235b-a22b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen/qwen3-235b-a22b-2507": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen/qwen3-235b-a22b-instruct-2507-maas": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen/qwen3-235b-a22b-thinking-2507": {
     "type": "chat",
     "input": [
       "text"
@@ -6613,33 +6820,7 @@
       "reasoning"
     ]
   },
-  "qwen/qwen3-30b-a3b-thinking-2507": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen/qwen3-32b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen/qwen3-8b": {
     "type": "chat",
     "input": [
       "text"
@@ -6704,59 +6885,7 @@
       "reasoning"
     ]
   },
-  "qwen/qwen3-coder-plus": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen/qwen3-max": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen/qwen3-max-thinking": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen/qwen3-next-80b-a3b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen/qwen3-next-80b-a3b-thinking": {
     "type": "chat",
     "input": [
       "text"
@@ -6782,19 +6911,6 @@
       "reasoning"
     ]
   },
-  "qwen/qwen3-vl-235b-a22b-thinking": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen/qwen3-vl-30b-a3b-instruct": {
     "type": "chat",
     "input": [
@@ -6808,46 +6924,7 @@
       "reasoning"
     ]
   },
-  "qwen/qwen3-vl-30b-a3b-thinking": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen/qwen3-vl-32b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen/qwen3-vl-8b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen/qwen3-vl-8b-thinking": {
     "type": "chat",
     "input": [
       "text"
@@ -7011,19 +7088,6 @@
       "reasoning"
     ]
   },
-  "qwen/qwen3.6-max-preview": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen/qwen3.6-plus": {
     "type": "chat",
     "input": [
@@ -7133,77 +7197,21 @@
       "reasoning"
     ]
   },
-  "qwen2-5-14b-instruct": {
+  "qwen/qwen3.8-max-prime": {
     "type": "chat",
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "output": [
       "text"
     ],
-    "abilities": []
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
   },
-  "qwen2-5-32b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen2-5-72b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen2-5-7b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen2-5-omni-7b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen2-5-vl-72b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen2-5-vl-7b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "qwen3-14b": {
+  "qwen/qwen3.8-omni-flash": {
     "type": "chat",
     "input": [
       "text"
@@ -7216,7 +7224,7 @@
       "reasoning"
     ]
   },
-  "qwen3-235b-a22b": {
+  "qwen/qwen4-max": {
     "type": "chat",
     "input": [
       "text"
@@ -7224,64 +7232,9 @@
     "output": [
       "text"
     ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen3-32b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen3-8b": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
+    "abilities": []
   },
   "qwen3-asr-flash": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen3-coder-30b-a3b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen3-coder-480b-a35b-instruct": {
     "type": "chat",
     "input": [
       "text"
@@ -7307,19 +7260,6 @@
       "reasoning"
     ]
   },
-  "qwen3-coder-plus": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen3-embedding-8b": {
     "type": "embedding",
     "input": [
@@ -7330,46 +7270,7 @@
     ],
     "abilities": []
   },
-  "qwen3-livetranslate-flash-realtime": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen3-max": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen3-next-80b-a3b-instruct": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen3-next-80b-a3b-thinking": {
     "type": "chat",
     "input": [
       "text"
@@ -7395,33 +7296,7 @@
       "reasoning"
     ]
   },
-  "qwen3-omni-flash-realtime": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
   "qwen3-thinking": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen3-vl-235b-a22b": {
     "type": "chat",
     "input": [
       "text"
@@ -7516,6 +7391,20 @@
       "reasoning"
     ]
   },
+  "qwen3.5-flash": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "qwen3.5-plus": {
     "type": "chat",
     "input": [
@@ -7557,19 +7446,6 @@
     ]
   },
   "qwen3.6-flash": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
-  },
-  "qwen3.6-max-preview": {
     "type": "chat",
     "input": [
       "text"
@@ -7744,6 +7620,29 @@
       "reasoning"
     ]
   },
+  "qwen3.8-omni-flash": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "qwen4-max": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "qwq-32b": {
     "type": "chat",
     "input": [
@@ -7754,7 +7653,27 @@
     ],
     "abilities": []
   },
-  "qwq-plus": {
+  "radixark/daisyrose-27b": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "recursive/flint-v1.0:free": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "reflection/beam-1.0-501b-a23b": {
     "type": "chat",
     "input": [
       "text"
@@ -7795,6 +7714,16 @@
     "abilities": []
   },
   "relace/relace-search": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "ricursiveai/ripple-65b-preview": {
     "type": "chat",
     "input": [
       "text"
@@ -7872,19 +7801,25 @@
       "reasoning"
     ]
   },
-  "sao10k/l3.3-euryale-70b": {
+  "scaledown/extract": {
     "type": "chat",
     "input": [
-      "text",
-      "image"
+      "text"
     ],
     "output": [
       "text"
     ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
+    "abilities": []
+  },
+  "scaledown/summarize": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
   },
   "sensenova-6.7-flash-lite": {
     "type": "chat",
@@ -7909,17 +7844,7 @@
     ],
     "abilities": []
   },
-  "step-1-32k": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
-  },
-  "step-2-16k": {
+  "step-1o-turbo-vision": {
     "type": "chat",
     "input": [
       "text"
@@ -7985,6 +7910,16 @@
       "reasoning"
     ]
   },
+  "step-5-preview": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "step-tts-2": {
     "type": "chat",
     "input": [
@@ -8005,7 +7940,7 @@
     ],
     "abilities": []
   },
-  "stepaudio-2.5-tts": {
+  "stepaudio-2.5-chat": {
     "type": "chat",
     "input": [
       "text"
@@ -8015,19 +7950,15 @@
     ],
     "abilities": []
   },
-  "stepfun/step-3.5-flash": {
+  "stepaudio-2.5-tts": {
     "type": "chat",
     "input": [
-      "text",
-      "image"
+      "text"
     ],
     "output": [
       "text"
     ],
-    "abilities": [
-      "tool",
-      "reasoning"
-    ]
+    "abilities": []
   },
   "stepfun/step-3.7-flash": {
     "type": "chat",
@@ -8043,7 +7974,7 @@
       "reasoning"
     ]
   },
-  "tencent/hunyuan-a13b-instruct": {
+  "stepfun/step-5-preview": {
     "type": "chat",
     "input": [
       "text"
@@ -8093,7 +8024,17 @@
     ],
     "abilities": []
   },
-  "tencent/hy3-preview": {
+  "tencent/hy4": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "tencent/hy4-flash": {
     "type": "chat",
     "input": [
       "text"
@@ -8183,6 +8124,26 @@
     ],
     "abilities": []
   },
+  "thinkingmachines/inkling-2-mini": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "thinkingmachines/inkling-2-small": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
   "thinkingmachines/inkling-small": {
     "type": "chat",
     "input": [
@@ -8193,7 +8154,7 @@
     ],
     "abilities": []
   },
-  "thinkingmachines/inkling-small:free": {
+  "tngtech/deepseek-r1t2-chimera": {
     "type": "chat",
     "input": [
       "text"
@@ -8201,17 +8162,10 @@
     "output": [
       "text"
     ],
-    "abilities": []
-  },
-  "thinkingmachines/inkling:free": {
-    "type": "chat",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "text"
-    ],
-    "abilities": []
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
   },
   "undi95/remm-slerp-l2-13b": {
     "type": "chat",
@@ -8223,7 +8177,27 @@
     ],
     "abilities": []
   },
-  "upstage/solar-pro-3": {
+  "upstage/solar-mini-4-5": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "upstage/solar-mini4": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "upstage/solar-pro-4-contributor": {
     "type": "chat",
     "input": [
       "text"
@@ -8247,36 +8221,6 @@
       "reasoning"
     ]
   },
-  "veo-3.1-fast-generate-preview": {
-    "type": "video",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "video"
-    ],
-    "abilities": []
-  },
-  "veo-3.1-generate-preview": {
-    "type": "video",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "video"
-    ],
-    "abilities": []
-  },
-  "veo-3.1-lite-generate-preview": {
-    "type": "video",
-    "input": [
-      "text"
-    ],
-    "output": [
-      "video"
-    ],
-    "abilities": []
-  },
   "voxtral-mini-latest": {
     "type": "chat",
     "input": [
@@ -8288,6 +8232,16 @@
     "abilities": []
   },
   "voxtral-mini-tts-latest": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": []
+  },
+  "voxtral-small-2507": {
     "type": "chat",
     "input": [
       "text"
@@ -8401,15 +8355,19 @@
       "reasoning"
     ]
   },
-  "x-ai/grok-build-0.1": {
+  "x-ai/grok-4.7": {
     "type": "chat",
     "input": [
-      "text"
+      "text",
+      "image"
     ],
     "output": [
       "text"
     ],
-    "abilities": []
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
   },
   "xai/grok-4.1-fast-non-reasoning": {
     "type": "chat",
@@ -8495,6 +8453,20 @@
       "reasoning"
     ]
   },
+  "xai/grok-4.7": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "xiaomi/mimo-v2.5": {
     "type": "chat",
     "input": [
@@ -8509,10 +8481,53 @@
       "reasoning"
     ]
   },
-  "xiaomi/mimo-v2.5-pro": {
+  "xiaomi/mimo-v2.6-flash": {
     "type": "chat",
     "input": [
+      "text",
+      "image"
+    ],
+    "output": [
       "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "xiaomi/mimo-v2.6-flash-mopd": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "xiaomi/mimo-v2.6-pro": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "xiaomi/mimo-v2.6-pro-ultraspeed": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
     ],
     "output": [
       "text"
@@ -8692,6 +8707,45 @@
       "reasoning"
     ]
   },
+  "z-ai/glm-5.3-flashx": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "z-ai/glm-5.3-flashx-legal": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "z-ai/glm-5.3-prime": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "z-ai/glm-5v-turbo": {
     "type": "chat",
     "input": [
@@ -8718,7 +8772,7 @@
       "reasoning"
     ]
   },
-  "zai-org/glm-4.7-maas": {
+  "zai-glm-5-3": {
     "type": "chat",
     "input": [
       "text"
@@ -8731,7 +8785,20 @@
       "reasoning"
     ]
   },
-  "zai-org/glm-5-maas": {
+  "zai-glm-5-3-flash": {
+    "type": "chat",
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "zai-org/glm-5.2-maas": {
     "type": "chat",
     "input": [
       "text"

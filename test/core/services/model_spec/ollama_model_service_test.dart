@@ -39,7 +39,7 @@ ModelSpecResolver _resolver(OllamaModelService service) => ModelSpecResolver(
   catalog: ModelCatalogService()
     ..debugSetData(
       ModelCatalogData(
-        schemaVersion: 1,
+        schemaVersion: kModelCatalogSchemaVersion,
         generatedAt: DateTime(2026),
         providers: const {},
       ),

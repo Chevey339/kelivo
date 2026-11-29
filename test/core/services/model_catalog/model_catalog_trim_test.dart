@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:Kelivo/core/services/model_catalog/catalog_entry.dart';
 import 'package:Kelivo/core/services/model_catalog/model_catalog_trim.dart';
 
 void main() {
@@ -23,7 +24,7 @@ void main() {
     final trimmed = trimmedFixture();
     final providers = trimmed['providers'] as Map<String, dynamic>;
 
-    expect(trimmed['schemaVersion'], 1);
+    expect(trimmed['schemaVersion'], kModelCatalogSchemaVersion);
     expect(trimmed['generatedAt'], '2026-09-15T12:00:00.000Z');
     expect(providers.keys, ['openai', 'deepseek', 'acme']);
     expect(providers.containsKey('broken'), isFalse);
@@ -83,6 +84,19 @@ void main() {
     ]);
   });
 
+  test('keeps canonical ids only where a provider sells its own models', () {
+    final providers = trimmedFixture()['providers'] as Map<String, dynamic>;
+    Map model(String provider, String id) =>
+        ((providers[provider] as Map)['models'] as Map)[id] as Map;
+
+    expect(model('deepseek', 'deepseek-chat')['canon'], 'deepseek/deepseek-v3');
+    expect(model('acme', 'acme-1').containsKey('canon'), isFalse);
+    expect(sellsOwnModel('alibaba-cn', 'alibaba/qwen-plus'), isTrue);
+    expect(sellsOwnModel('alibaba', 'deepseek/deepseek-v3'), isFalse);
+    expect(sellsOwnModel('alibaba-coding-plan', 'alibaba/qwen-plus'), isFalse);
+    expect(sellsOwnModel('alibaba', 'qwen-plus'), isFalse);
+  });
+
   test('parseTrimmedCatalog round-trips trim output', () {
     final trimmed = trimmedFixture();
     final parsed = parseTrimmedCatalog(trimmed);
@@ -131,13 +145,15 @@ void main() {
     );
     expect(
       () => parseTrimmedCatalog(<String, dynamic>{
-        'schemaVersion': 2,
+        'schemaVersion': 1,
         'providers': <String, dynamic>{},
       }),
       throwsA(isA<FormatException>()),
     );
     expect(
-      () => parseTrimmedCatalog(<String, dynamic>{'schemaVersion': 1}),
+      () => parseTrimmedCatalog(<String, dynamic>{
+        'schemaVersion': kModelCatalogSchemaVersion,
+      }),
       throwsA(isA<FormatException>()),
     );
   });
@@ -152,7 +168,7 @@ void main() {
     for (final provider in catalog.providers.values) {
       models += provider.models.length;
     }
-    expect(catalog.schemaVersion, 1);
+    expect(catalog.schemaVersion, kModelCatalogSchemaVersion);
     expect(catalog.providers.length, greaterThan(100));
     expect(models, greaterThan(5000));
     expect(
@@ -232,6 +248,7 @@ const String _rawFixtureJson = r'''
       "deepseek-chat": {
         "id": "deepseek-chat",
         "name": "DeepSeek Chat",
+        "canonical_model_id": "deepseek/deepseek-v3",
         "reasoning": false,
         "tool_call": true,
         "temperature": false,
@@ -249,6 +266,7 @@ const String _rawFixtureJson = r'''
       "acme-1": {
         "id": "acme-1",
         "name": "Acme One",
+        "canonical_model_id": "deepseek/deepseek-v3",
         "reasoning": false,
         "tool_call": true,
         "structured_output": false,

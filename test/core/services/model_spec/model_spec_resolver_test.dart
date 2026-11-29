@@ -43,6 +43,78 @@ void main() {
   });
 
   group('ModelSpecResolver', () {
+    test('a model no provider catalog prices takes its list price', () {
+      CatalogModel priced(String id, double input, {String? canonical}) =>
+          CatalogModel(
+            id: id,
+            name: id,
+            canonical: canonical,
+            costInput: input,
+            costOutput: input * 4,
+            costCacheRead: input / 10,
+          );
+      catalog.debugSetData(
+        ModelCatalogData(
+          schemaVersion: kModelCatalogSchemaVersion,
+          generatedAt: DateTime.utc(2026, 1, 1),
+          providers: {
+            'deepseek': CatalogProvider(
+              id: 'deepseek',
+              name: 'DeepSeek',
+              api: 'https://api.deepseek.com',
+              models: {
+                'deepseek-flash': priced(
+                  'deepseek-flash',
+                  0.15,
+                  canonical: 'deepseek/deepseek-v4.1-flash-1017',
+                ),
+              },
+            ),
+            'reseller': CatalogProvider(
+              id: 'reseller',
+              name: 'Reseller',
+              api: 'https://api.reseller.example/v1',
+              models: {
+                'deepseek-v4.1-flash-1017': priced(
+                  'deepseek-v4.1-flash-1017',
+                  0.3,
+                ),
+              },
+            ),
+          },
+        ),
+      );
+
+      for (final baseUrl in [
+        'https://proxy.example.com/v1',
+        'https://api.deepseek.com',
+      ]) {
+        final resolved = resolver.resolve(
+          _cfg(id: 'p', kind: ProviderKind.openai, baseUrl: baseUrl),
+          'deepseek-v4.1-flash-1017',
+        );
+        expect(resolved.spec.pricing?.input, 0.15, reason: baseUrl);
+        expect(resolved.spec.pricing?.output, 0.6, reason: baseUrl);
+        expect(resolved.spec.pricing?.cacheRead, 0.015, reason: baseUrl);
+        expect(resolved.sources[ModelSpecField.pricing], SpecSource.catalog);
+      }
+
+      final reseller = _cfg(
+        id: 'reseller',
+        kind: ProviderKind.openai,
+        baseUrl: 'https://api.reseller.example/v1',
+      );
+      expect(
+        resolver
+            .resolve(reseller, 'deepseek-v4.1-flash-1017')
+            .spec
+            .pricing
+            ?.input,
+        0.3,
+      );
+      expect(resolver.resolve(reseller, 'unknown-model').spec.pricing, isNull);
+    });
+
     test(
       'list metadata, window hints and model edits resolve by field',
       () async {
@@ -309,7 +381,7 @@ void main() {
           () {
             catalog.debugSetData(
               ModelCatalogData(
-                schemaVersion: 1,
+                schemaVersion: kModelCatalogSchemaVersion,
                 generatedAt: DateTime.utc(2026, 9, 15),
                 providers: {
                   'abacus': _provider(
@@ -446,7 +518,7 @@ void main() {
         ];
         catalog.debugSetData(
           ModelCatalogData(
-            schemaVersion: 1,
+            schemaVersion: kModelCatalogSchemaVersion,
             generatedAt: DateTime.utc(2026, 10, 26),
             providers: {
               'anthropic': _provider(
@@ -1122,7 +1194,7 @@ CatalogProvider _provider(
 
 ModelCatalogData _catalogData() {
   return ModelCatalogData(
-    schemaVersion: 1,
+    schemaVersion: kModelCatalogSchemaVersion,
     generatedAt: DateTime.utc(2026, 9, 15),
     providers: <String, CatalogProvider>{
       'openai': _provider(

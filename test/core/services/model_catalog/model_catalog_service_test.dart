@@ -369,7 +369,7 @@ void main() {
 
       svc.debugSetData(
         ModelCatalogData(
-          schemaVersion: 1,
+          schemaVersion: kModelCatalogSchemaVersion,
           generatedAt: DateTime.utc(2026, 2, 1),
           providers: {
             'deepseek': _provider(
@@ -392,6 +392,148 @@ void main() {
       expect(svc.lookup(_cfg(), 'gpt-4o'), isNull);
       await svc.ensureLoaded();
       expect(svc.isLoaded, isTrue);
+    });
+  });
+
+  group('listPrice', () {
+    CatalogModel priced(String id, double input, {String? canonical}) =>
+        CatalogModel(
+          id: id,
+          name: id,
+          canonical: canonical,
+          costInput: input,
+          costOutput: input * 4,
+        );
+
+    ModelCatalogService priceService() => service()
+      ..debugSetData(
+        ModelCatalogData(
+          schemaVersion: kModelCatalogSchemaVersion,
+          generatedAt: DateTime.utc(2026, 1, 1),
+          providers: <String, CatalogProvider>{
+            'alibaba-cn': _provider(
+              'alibaba-cn',
+              models: [
+                priced('qwen-plus', 0.3, canonical: 'alibaba/qwen-plus'),
+                priced(
+                  'deepseek-v4.1-flash',
+                  0.9,
+                  canonical: 'deepseek/deepseek-v4.1-flash',
+                ),
+                priced('deepseek-v3', 0.7, canonical: 'deepseek/deepseek-v3'),
+              ],
+            ),
+            'alibaba': _provider(
+              'alibaba',
+              models: [
+                priced('qwen-plus', 0.4, canonical: 'alibaba/qwen-plus'),
+              ],
+            ),
+            'deepseek': _provider(
+              'deepseek',
+              models: [
+                priced(
+                  'deepseek-flash',
+                  0.15,
+                  canonical: 'deepseek/deepseek-v4.1-flash-1017',
+                ),
+                priced(
+                  'deepseek-v4-flash',
+                  0.15,
+                  canonical: 'deepseek/deepseek-v4.1-flash-1017',
+                ),
+              ],
+            ),
+            'moonshotai': _provider(
+              'moonshotai',
+              models: [
+                priced(
+                  'kimi-k3.1-pro',
+                  2,
+                  canonical: 'moonshotai/kimi-k3.1-pro',
+                ),
+                priced(
+                  'kimi-k3.1-pro-highspeed',
+                  4,
+                  canonical: 'moonshotai/kimi-k3.1-pro',
+                ),
+                priced('k3', 3, canonical: 'moonshotai/kimi-k3'),
+                priced('k3-turbo', 6, canonical: 'moonshotai/kimi-k3'),
+              ],
+            ),
+            'deepseek-coding-plan': _provider(
+              'deepseek-coding-plan',
+              models: [
+                CatalogModel(
+                  id: 'deepseek-pro',
+                  name: 'deepseek-pro',
+                  canonical: 'deepseek/deepseek-pro',
+                  costInput: 0,
+                  costOutput: 0,
+                ),
+              ],
+            ),
+            for (final (relay, price) in [
+              ('relay-a', 0.1),
+              ('relay-b', 0.1),
+              ('relay-c', 0.1),
+              ('relay-d', 0.12),
+            ])
+              relay: _provider(
+                relay,
+                models: [
+                  priced('openai/gpt-4.1-nano', price),
+                  priced('deepseek-v4.1-flash', price * 3),
+                  priced('llama-open', relay == 'relay-a' ? 0.5 : price),
+                  if (relay.compareTo('relay-b') <= 0) priced('rare-model', 1),
+                ],
+              ),
+            'relay-e': _provider('relay-e', models: [priced('llama-open', 9)]),
+            'relay-f': _provider('relay-f', models: [priced('llama-open', 8)]),
+          },
+        ),
+      );
+
+    test('prices a model at the lab that makes it', () {
+      final svc = priceService();
+      for (final id in [
+        'deepseek-v4.1-flash-1017',
+        'deepseek-v4.1-flash',
+        'DeepSeek/DeepSeek-V4.1-Flash',
+        'deepseek-v4-1-flash-20261017',
+        '[特价] deepseek-v4.1-flash',
+        'deepseek-v4.1-flash-thinking',
+        'deepseek-flash',
+      ]) {
+        expect(svc.listPrice(id)?.costInput, 0.15, reason: id);
+      }
+      expect(svc.listPrice('qwen-plus')?.costInput, 0.4);
+      expect(svc.listPrice('kimi-k3.1-pro')?.costInput, 2);
+      expect(svc.listPrice('kimi-k3.1-pro-highspeed')?.costInput, 4);
+    });
+
+    test('falls back to the price most providers agree on', () {
+      final svc = priceService();
+      expect(svc.listPrice('gpt-4.1-nano')?.costInput, 0.1);
+      expect(svc.listPrice('relay/gpt-4.1-nano-high')?.costInput, 0.1);
+    });
+
+    test('leaves a model unpriced without a reliable price', () {
+      final svc = priceService();
+      for (final id in [
+        'deepseek-v3',
+        'deepseek-pro',
+        'kimi-k3',
+        'llama-open',
+        'rare-model',
+        'gpt-4.1-nano-max',
+        'deepseek-v4.1-flash-2610',
+        'auto',
+        'unknown',
+        '',
+      ]) {
+        expect(svc.listPrice(id), isNull, reason: id);
+      }
     });
   });
 
@@ -424,7 +566,7 @@ void main() {
       expect(await cache.exists(), isTrue);
       final cached =
           jsonDecode(await cache.readAsString()) as Map<String, dynamic>;
-      expect(cached['schemaVersion'], 1);
+      expect(cached['schemaVersion'], kModelCatalogSchemaVersion);
       expect((cached['providers'] as Map)['acme'], isNotNull);
     });
 
@@ -497,7 +639,7 @@ void main() {
       );
       svc.debugSetData(
         ModelCatalogData(
-          schemaVersion: 1,
+          schemaVersion: kModelCatalogSchemaVersion,
           generatedAt: DateTime.utc(2026, 1, 1),
           providers: {
             'google-vertex-anthropic': _provider(
@@ -600,7 +742,7 @@ CatalogProvider _provider(
 
 ModelCatalogData _matchingCatalog({DateTime? generatedAt}) {
   return ModelCatalogData(
-    schemaVersion: 1,
+    schemaVersion: kModelCatalogSchemaVersion,
     generatedAt: generatedAt ?? DateTime.utc(2026, 1, 1),
     providers: <String, CatalogProvider>{
       'openai': _provider(

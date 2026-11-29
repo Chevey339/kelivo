@@ -407,6 +407,24 @@ class ModelCatalogService extends ChangeNotifier {
     );
   }
 
+  CatalogModel? listPrice(String modelId) {
+    if (_data == null) {
+      unawaited(ensureLoaded());
+      return null;
+    }
+    final prices = _ensureIndex().listPrices;
+    var id = _bareCatalogModelId(modelId);
+    while (id.isNotEmpty) {
+      final folded = _foldCatalogModelId(id);
+      if (_catalogRouteNames.contains(folded)) return null;
+      final model =
+          prices[folded] ?? prices[folded.replaceFirst(_requestVariant, '')];
+      if (model != null) return model;
+      id = _windowMarker(id)?.id ?? _stripChannelTag(id) ?? '';
+    }
+    return null;
+  }
+
   @visibleForTesting
   void debugSetData(ModelCatalogData data, {bool bundled = false}) {
     _replaceData(data, bundled: bundled);
@@ -629,6 +647,85 @@ class _CatalogIndex {
       normalizedByProvider[provider.id] = normalized;
       foldedByProvider[provider.id] = folded;
     }
+    _indexListPrices();
+  }
+
+  void _indexListPrices() {
+    final labs = <(int, CatalogProvider)>[];
+    for (final provider in providers.values) {
+      final own = provider.models.values.where(
+        (model) => sellsOwnModel(provider.id, model.canonical),
+      );
+      if (own.isEmpty) continue;
+      final prefix = '${provider.id.toLowerCase()}/';
+      final regional = own.every(
+        (model) => !model.canonical!.toLowerCase().startsWith(prefix),
+      );
+      labs.add((regional ? 1 : 0, provider));
+    }
+    labs.sort((a, b) {
+      final byRegion = a.$1.compareTo(b.$1);
+      return byRegion != 0 ? byRegion : a.$2.id.compareTo(b.$2.id);
+    });
+
+    final renamed = <String, CatalogModel>{};
+    for (final (_, provider) in labs) {
+      final aliases = <String, CatalogModel?>{};
+      for (final model in provider.models.values) {
+        if (!_hasPrice(model)) continue;
+        final canonical = model.canonical;
+        if (canonical != null && !sellsOwnModel(provider.id, canonical)) {
+          continue;
+        }
+        listPrices.putIfAbsent(
+          _foldCatalogModelId(_bareCatalogModelId(model.id)),
+          () => model,
+        );
+        if (canonical == null) continue;
+        final name = _foldCatalogModelId(_bareCatalogModelId(canonical));
+        for (final alias in {name, name.replaceFirst(_releaseDate, '')}) {
+          if (!aliases.containsKey(alias)) {
+            aliases[alias] = model;
+          } else if (aliases[alias] case final seen?
+              when !_samePrice(seen, model)) {
+            aliases[alias] = null;
+          }
+        }
+      }
+      for (final entry in aliases.entries) {
+        if (entry.value case final model?) {
+          renamed.putIfAbsent(entry.key, () => model);
+        }
+      }
+    }
+    for (final entry in renamed.entries) {
+      listPrices.putIfAbsent(entry.key, () => entry.value);
+    }
+
+    final offers = <String, Map<(double?, double?), (int, CatalogModel)>>{};
+    for (final provider in foldedByProvider.entries) {
+      if (provider.key.contains('-plan')) continue;
+      for (final entry in provider.value.entries) {
+        final model = entry.value;
+        if (listPrices.containsKey(entry.key) || !_hasPrice(model)) continue;
+        offers
+            .putIfAbsent(entry.key, () => {})
+            .update(
+              (model.costInput, model.costOutput),
+              (offer) => (offer.$1 + 1, offer.$2),
+              ifAbsent: () => (1, model),
+            );
+      }
+    }
+    for (final entry in offers.entries) {
+      var total = 0;
+      var top = entry.value.values.first;
+      for (final offer in entry.value.values) {
+        total += offer.$1;
+        if (offer.$1 > top.$1) top = offer;
+      }
+      if (top.$1 >= 3 && top.$1 * 2 > total) listPrices[entry.key] = top.$2;
+    }
   }
 
   final int version;
@@ -646,7 +743,17 @@ class _CatalogIndex {
       <String, List<_IndexedModel>>{};
   final Map<String, List<_IndexedModel>> globalByFolded =
       <String, List<_IndexedModel>>{};
+  final Map<String, CatalogModel> listPrices = <String, CatalogModel>{};
 }
+
+bool _hasPrice(CatalogModel model) =>
+    (model.costInput ?? 0) > 0 || (model.costOutput ?? 0) > 0;
+
+bool _samePrice(CatalogModel a, CatalogModel b) =>
+    a.costInput == b.costInput &&
+    a.costOutput == b.costOutput &&
+    a.costCacheRead == b.costCacheRead &&
+    a.costCacheWrite == b.costCacheWrite;
 
 class _RemoteCatalogResult {
   const _RemoteCatalogResult({required this.json, required this.data});
@@ -776,6 +883,11 @@ final _edgeDashes = RegExp(r'^-+|-+$');
 final _versionSeparator = RegExp(r'(?<=\d)[.p](?=\d)');
 final _snapshotSuffix = RegExp(
   r'[-@](?:20\d{6}|(?:2[3-9]|3\d)(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))$',
+);
+
+final _releaseDate = RegExp(r'-(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$');
+final _requestVariant = RegExp(
+  r'-(?:thinking|nothinking|minimal|low|medium|high|xhigh|latest)$',
 );
 
 String _foldCatalogModelId(String bareId) => normalizeCatalogModelId(bareId)
