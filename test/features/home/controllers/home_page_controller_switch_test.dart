@@ -46,6 +46,7 @@ class _ControlledChatService extends ChatService {
       temporary.contains(id) || super.isTemporaryConversation(id);
   int messageBodyReads = 0;
   int checkpointWrites = 0;
+  Future<void>? checkpointHold;
   ComposerDraftStore? controlledDrafts;
 
   @override
@@ -169,6 +170,7 @@ class _ControlledChatService extends ChatService {
     int? checkpointSeq,
   }) async {
     checkpointWrites++;
+    await checkpointHold;
   }
 
   @override
@@ -326,9 +328,6 @@ void main() {
 
   /// Drives a switch to [id] to completion: resolves the pending window
   /// fetch and pumps through fade-out, commit, settle, and fade-in.
-  ///
-  /// Desktop flushes progress before issuing the fetch, so the page request
-  /// may not exist on the first microtask; wait until it appears.
   Future<void> switchAndSettle(
     WidgetTester tester,
     HomePageController controller,
@@ -1274,33 +1273,38 @@ void main() {
       });
     });
 
-    testWidgets('real switch flushes the previous conversation exactly once', (
-      tester,
-    ) async {
-      await runAsMobile(() async {
-        final service = _ControlledChatService({
-          'conv-a': [
-            _message('conv-a', 0),
-            ChatMessage(
-              id: 'conv-a-streaming',
-              role: 'assistant',
-              content: 'streaming reply',
-              conversationId: 'conv-a',
-              isStreaming: true,
-            ),
-          ],
-          'conv-b': [_message('conv-b', 0)],
-        });
-        final controller = await pumpHarness(tester, service);
-        await switchAndSettle(tester, controller, service, 'conv-a');
-        expect(service.checkpointWrites, 0);
-
-        await switchAndSettle(tester, controller, service, 'conv-b');
-
-        expect(controller.currentConversation?.id, 'conv-b');
-        expect(service.checkpointWrites, 1);
+    for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
+      testWidgets('$platform opens the target while the old reply is saving', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = platform;
+        final releaseWrite = Completer<void>();
+        try {
+          final service = _ControlledChatService({
+            'conv-a': [_message('conv-a', 1).copyWith(isStreaming: true)],
+            'conv-b': [_message('conv-b', 0)],
+          })..checkpointHold = releaseWrite.future;
+          final controller = await pumpHarness(tester, service);
+          await switchAndSettle(tester, controller, service, 'conv-a');
+          final switching = controller.switchConversationAnimated('conv-b');
+          await tester.pump();
+          final request = service.pageRequests.last;
+          expect(request.conversationId, 'conv-b');
+          service.completePage(
+            request,
+            service.messagesOf('conv-b'),
+            startIndex: 0,
+          );
+          await tester.pumpAndSettle();
+          expect(controller.currentConversation?.id, 'conv-b');
+          expect(service.checkpointWrites, 1);
+          await switching;
+        } finally {
+          releaseWrite.complete();
+          debugDefaultTargetPlatformOverride = null;
+        }
       });
-    });
+    }
 
     testWidgets('tap A then B then A during fetch discards B and stays on A', (
       tester,

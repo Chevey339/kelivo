@@ -3625,15 +3625,25 @@ class ChatActions {
   // Flush Progress (for switching conversations)
   // ============================================================================
 
+  void saveProgressOnNavigation(Conversation? conversation) {
+    if (conversation == null) return;
+    final active = _activeAssistantMessages[conversation.id];
+    // The live writer checkpoints every delta and survives navigation.
+    // An extra write here could hold up reads for the user's next switch.
+    if (active != null && _checkpointWriters.containsKey(active.id)) return;
+    flushConversationProgress(conversation).ignore();
+  }
+
   /// Persist latest in-flight assistant message content and reasoning.
   Future<void> flushConversationProgress(Conversation? conversation) async {
     final cid = conversation?.id;
-    if (cid == null || isStopping(cid) || _messages.isEmpty) return;
+    final window = _messages;
+    if (cid == null || isStopping(cid) || window.isEmpty) return;
 
     // Find the latest streaming assistant message in the current conversation
     ChatMessage? streaming;
-    for (var i = _messages.length - 1; i >= 0; i--) {
-      final m = _messages[i];
+    for (var i = window.length - 1; i >= 0; i--) {
+      final m = window[i];
       if (m.role == 'assistant' && m.isStreaming && m.conversationId == cid) {
         streaming = m;
         break;
@@ -3676,7 +3686,14 @@ class ChatActions {
       writer.add(() => _createStreamingCheckpoint(snapshot));
       await writer.barrier();
     }
-    // Ensure any inline data URLs get converted even if the user navigates away mid-stream
-    onScheduleImageSanitize?.call(streaming.id, latestContent, immediate: true);
+    // A background navigation save can finish after this window is gone.
+    // Restoring the window and finalizing the reply both sanitize inline images.
+    if (contextProvider.mounted && identical(_messages, window)) {
+      onScheduleImageSanitize?.call(
+        streaming.id,
+        latestContent,
+        immediate: true,
+      );
+    }
   }
 }

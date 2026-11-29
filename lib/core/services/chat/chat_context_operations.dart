@@ -195,13 +195,21 @@ extension ChatContextOperations on ChatService {
       return operations;
     }
     final revision = contextRevision(id);
-    final operations = await _repo.readContextOperations(id);
-    final boundary = await _repo.contextBoundaryIndex(id, operations);
+    final result = await _timelineRepository.readTimelineContext(
+      id,
+      refresh: refresh,
+    );
+    if (getConversation(id) == null) return [];
+    final operations = result.operations;
     if (revision != contextRevision(id)) {
       return loadContextOperations(id, refresh: true);
     }
     _contextOperations[id] = operations;
-    _contextStartIndices[id] = boundary;
+    _contextStartIndices[id] = result.boundary;
+    if (result.pendingConversion) {
+      _contextStateVersions.remove(id);
+      return operations;
+    }
     _contextStateVersions[id] = contextRevision(id);
     final conversation = _conversationsCache[id];
     if (conversation != null) conversation.truncateIndex = -1;

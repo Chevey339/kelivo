@@ -2047,15 +2047,12 @@ class HomePageController extends ChangeNotifier {
     if (_composerDrafts == null) _exitUserMessageEdit(clearDraft: true);
 
     if (!isDesktopPlatform) {
-      // Fetch-then-commit: fade-out, progress flush, and the DB fetch run
-      // concurrently, but the fetched window is committed only after the
-      // fade-out completes so no new data flashes while opacity is not 0.
+      // Load the target during the fade-out, then install it while hidden.
       final fadeFuture = _reverseConvoFade();
-      final flushFuture = _flushProgressSilently();
       try {
         final prepared = await _viewModel.prepareConversationSwitch(id);
         if (serial != _switchSerial) return;
-        await Future.wait([fadeFuture, flushFuture]);
+        await fadeFuture;
         final committed = await _viewModel.commitConversationSwitch(
           prepared,
           isCurrent: () => serial == _switchSerial,
@@ -2090,7 +2087,6 @@ class HomePageController extends ChangeNotifier {
     } else {
       // Desktop uses the same prepare/commit atomicity as mobile, without
       // fade: current conversation/selection stay unchanged until commit.
-      await _flushProgressSilently();
       try {
         _convoFadeController.stop();
         _convoFadeController.value = 1.0;
@@ -2123,12 +2119,6 @@ class HomePageController extends ChangeNotifier {
   Future<void> _forwardConvoFade() async {
     try {
       await _convoFadeController.forward().orCancel;
-    } catch (_) {}
-  }
-
-  Future<void> _flushProgressSilently() async {
-    try {
-      await _viewModel.flushCurrentConversationProgress();
     } catch (_) {}
   }
 

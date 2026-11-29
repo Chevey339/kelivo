@@ -1233,6 +1233,9 @@ class HomeViewModel extends ChangeNotifier {
 
   void _commitConversationSwitch(PreparedConversationSwitch prepared) {
     final id = prepared.conversation.id;
+    // Capture the outgoing reply while its window is still installed. The
+    // target is ready to show even if the checkpoint writer is busy.
+    _chatActions.saveProgressOnNavigation(currentConversation);
     _chatService.setCurrentConversation(id);
     _syncContextUsageConversation(id);
     _chatController.commitConversationWindow(

@@ -42,13 +42,17 @@ final class MessageTimelineIndex {
     'DROP TABLE IF EXISTS timeline_state',
   ];
 
-  Future<void> ensureConversation(String id) async {
+  Future<void> ensureInstalled() {
     // Drift binds a transaction to its zone. Sharing a pending installation
     // with a different zone can make the transaction wait for itself.
     final scope = Zone.current;
-    await (_pendingInstallations[scope] ??= _ensureInstalled().whenComplete(() {
+    return _pendingInstallations[scope] ??= _ensureInstalled().whenComplete(() {
       _pendingInstallations.remove(scope);
-    }));
+    });
+  }
+
+  Future<void> ensureConversation(String id) async {
+    await ensureInstalled();
     final state = await database
         .customSelect(
           'SELECT ready FROM timeline_state WHERE conversation_id = ?',
@@ -125,6 +129,37 @@ FROM conversation_rows c,json_each(c.version_selections_json) j WHERE c.id = ?
         )
         .getSingleOrNull();
     if (ready == null) await install(database);
+  }
+
+  /// Restores omit the derived index. Until it has been rebuilt, group only
+  /// the requested conversation's headers without acquiring a write lock.
+  Future<String> readSource(String id) async {
+    final table = await database
+        .customSelect(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='timeline_state'",
+        )
+        .getSingleOrNull();
+    if (table != null) {
+      final ready = await database
+          .customSelect(
+            'SELECT ready FROM timeline_state WHERE conversation_id=?',
+            variables: [Variable<String>(id)],
+          )
+          .getSingleOrNull();
+      if (ready?.read<int>('ready') == 1) return '';
+    }
+    return '''
+WITH timeline_group_rows AS (
+  SELECT conversation_id, COALESCE(group_id,id) AS group_id,
+         MIN(message_order) AS anchor_order, COUNT(*) AS version_count
+  FROM message_rows WHERE conversation_id=?1 GROUP BY COALESCE(group_id,id)
+), timeline_state AS (
+  SELECT ?1 AS conversation_id, COUNT(*) AS group_count FROM timeline_group_rows
+), timeline_selection_rows AS (
+  SELECT c.id AS conversation_id,j.key AS group_id,CAST(j.value AS INTEGER) AS version
+  FROM conversation_rows c,json_each(c.version_selections_json) j WHERE c.id=?1
+)
+''';
   }
 
   /// The selected candidate if it still exists, otherwise the latest candidate.

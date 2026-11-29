@@ -5,9 +5,12 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart';
 import 'package:drift/native.dart';
 import 'package:sqlite3/common.dart' show AllowedArgumentCount, CommonDatabase;
-import 'package:sqlite3/sqlite3.dart' as sqlite show Database;
+import 'package:sqlite3/sqlite3.dart'
+    as sqlite
+    show Database, OpenMode, sqlite3;
 
 import '../../features/intelligent_ui/catalog/ui_budgets.dart';
 import '../../features/search/utils/searchable_text.dart';
@@ -1296,4 +1299,22 @@ FROM probe;
   static const usageSpeedKnownSql =
       "(status = 'ok' AND source = 'live' AND output_tokens > 0 "
       'AND duration_ms - COALESCE(ttft_ms, 0) > 0)';
+}
+
+/// Displays committed history on its own WAL connection and worker while the
+/// primary worker is waiting for a write lock.
+final class TimelineReadDatabase extends AppDatabase {
+  TimelineReadDatabase(String path)
+    : super(
+        DatabaseConnection.delayed(
+          DriftIsolate.spawn(
+            () => LazyDatabase(
+              () async => NativeDatabase.opened(
+                sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly),
+                enableMigrations: false,
+              ),
+            ),
+          ).then((worker) => worker.connect(singleClientMode: true)),
+        ),
+      );
 }

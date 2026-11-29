@@ -1,5 +1,11 @@
 part of 'chat_database_repository.dart';
 
+typedef TimelineContext = ({
+  List<ContextOperation> operations,
+  int boundary,
+  bool pendingConversion,
+});
+
 extension ChatContextRepository on ChatDatabaseRepository {
   Future<ContextMutationState> readContextMutationState(String id) =>
       _db.transaction(() async {
@@ -274,35 +280,27 @@ WHERE e.kind=? AND e.id=? AND json_extract(j.value,'$.id')=? LIMIT 1''',
   Future<int> contextBoundaryIndex(
     String id,
     List<ContextOperation> operations,
-  ) => _db.transaction(() async {
+  ) async {
     final boundary = operations
         .where((op) => !op.revoked && (op.isClear || op.isFixedStart))
         .lastOrNull;
     if (boundary == null) return -1;
-    await _timelineIndex.ensureConversation(id);
-    final anchor = await _db
+    final source = await _timelineIndex.readSource(id);
+    final row = await _db
         .customSelect(
-          'SELECT anchor_order FROM timeline_group_rows WHERE conversation_id=? AND group_id=?',
+          '${source}SELECT (SELECT COUNT(*) FROM timeline_group_rows g '
+          'WHERE g.conversation_id=a.conversation_id '
+          'AND (g.anchor_order,g.group_id)<=(a.anchor_order,a.group_id)) AS n '
+          'FROM timeline_group_rows a WHERE a.conversation_id=?1 AND a.group_id=?',
           variables: [
             Variable<String>(id),
             Variable<String>(boundary.anchorGroupId),
           ],
         )
         .getSingleOrNull();
-    if (anchor == null) throw StateError('context_boundary_missing');
-    final count = await _db
-        .customSelect(
-          'SELECT COUNT(*) AS n FROM timeline_group_rows WHERE conversation_id=? '
-          'AND (anchor_order,group_id)<=(?,?)',
-          variables: [
-            Variable<String>(id),
-            Variable<int>(anchor.read<int>('anchor_order')),
-            Variable<String>(boundary.anchorGroupId),
-          ],
-        )
-        .getSingle();
-    return count.read<int>('n') - (boundary.isFixedStart ? 1 : 0);
-  });
+    if (row == null) throw StateError('context_boundary_missing');
+    return row.read<int>('n') - (boundary.isFixedStart ? 1 : 0);
+  }
 
   Future<void> saveCompressionTask(
     String conversationId,
@@ -367,6 +365,7 @@ WHERE e.kind=? AND e.id=? AND json_extract(j.value,'$.id')=? LIMIT 1''',
       if (operations.isNotEmpty) throw StateError('context_boundary_conflict');
       operations.add(
         _legacyClearOperation(
+          id,
           legacyTruncateIndex,
           groups.keys.toList(),
           legacyUpdatedAt,
@@ -401,6 +400,7 @@ WHERE e.kind=? AND e.id=? AND json_extract(j.value,'$.id')=? LIMIT 1''',
   }
 
   ContextOperation _legacyClearOperation(
+    String conversationId,
     int boundary,
     List<String> groups,
     DateTime createdAt,
@@ -409,7 +409,11 @@ WHERE e.kind=? AND e.id=? AND json_extract(j.value,'$.id')=? LIMIT 1''',
       throw StateError('context_boundary_missing');
     }
     return ContextOperation(
-      id: const Uuid().v4(),
+      // A displayed legacy clear keeps its identity when a later write saves it.
+      id: const Uuid().v5(
+        Namespace.url.value,
+        'kelivo:legacy-clear:$conversationId',
+      ),
       kind: ContextOperationKind.clear,
       anchorGroupId: groups[boundary - 1],
       appliedAfterGroupId: groups[boundary - 1],
@@ -417,6 +421,70 @@ WHERE e.kind=? AND e.id=? AND json_extract(j.value,'$.id')=? LIMIT 1''',
       dependencies: const [],
       createdAt: createdAt,
       convertedFromLegacyClear: true,
+    );
+  }
+
+  /// A read-only projection leaves the legacy cutoff in place until the
+  /// ordinary context writer can save the operation and clear it atomically.
+  Future<TimelineContext> readTimelineContext(
+    String id, {
+    bool refresh = false,
+  }) async {
+    if (_readOnly || !refresh) {
+      final saved = await _readSnapshot(() => _readSavedTimelineContext(id));
+      if (saved != null) return saved;
+    }
+    return _db.transaction(() async {
+      final operations = await readContextOperations(id);
+      return (
+        operations: operations,
+        boundary: await contextBoundaryIndex(id, operations),
+        pendingConversion: false,
+      );
+    });
+  }
+
+  Future<TimelineContext?> _readSavedTimelineContext(String id) async {
+    final row = await _db
+        .customSelect(
+          'SELECT c.truncate_index,c.updated_at,e.payload FROM conversation_rows c '
+          'LEFT JOIN extension_entity_rows e ON e.kind=? AND e.id=c.id WHERE c.id=?',
+          variables: [
+            Variable<String>(ContextOperation.entityKind),
+            Variable<String>(id),
+          ],
+        )
+        .getSingleOrNull();
+    final index = row?.read<int>('truncate_index') ?? -1;
+    if (index >= 0 && !_readOnly) return null;
+    final payload = row?.readNullable<String>('payload');
+    final operations = payload == null
+        ? <ContextOperation>[]
+        : await _decodeContextOperations(payload);
+    if (index > 0) {
+      if (operations.isNotEmpty) throw StateError('context_boundary_conflict');
+      final groups = await _db
+          .customSelect(
+            'SELECT COALESCE(group_id,id) AS gid FROM message_rows WHERE conversation_id=? '
+            'GROUP BY COALESCE(group_id,id) ORDER BY MIN(message_order),gid LIMIT ?',
+            variables: [Variable<String>(id), Variable<int>(index)],
+          )
+          .get();
+      operations.add(
+        _legacyClearOperation(
+          id,
+          index,
+          groups.map((g) => g.read<String>('gid')).toList(),
+          const MicrosecondDateTimeConverter().fromSql(
+            row!.read<int>('updated_at'),
+          ),
+        ),
+      );
+    }
+    return (
+      operations: List<ContextOperation>.unmodifiable(operations),
+      boundary: await contextBoundaryIndex(id, operations),
+      pendingConversion: index >= 0,
     );
   }
 
@@ -454,6 +522,7 @@ WHERE e.kind=? AND e.id=? AND json_extract(j.value,'$.id')=? LIMIT 1''',
             final selected = await _contextMetadata(conversationId);
             operations.add(
               _legacyClearOperation(
+                conversationId,
                 index,
                 selected.map((m) => m.groupId).toList(),
                 conversation.updatedAt,
