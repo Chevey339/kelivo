@@ -1363,22 +1363,36 @@ void main() {
     }
   });
 
-  testWidgets('desktop keeps the assistant filter and turns the topic field '
-      'into a search entry', (tester) async {
+  testWidgets('desktop search keeps its height when switching between the '
+      'assistant filter and the topic search entry', (tester) async {
     await asDesktop(() async {
       final service = createService();
       await tester.runAsync(() => service.init());
-      await pumpDrawer(tester, service, desktopTopicsOnly: true);
+      await pumpDrawer(
+        tester,
+        service,
+        desktopTopicsOnly: false,
+        useDesktopTabs: true,
+      );
       final l10n = AppLocalizations.of(
         tester.element(find.byType(SideDrawer)),
       )!;
-      expect(
-        find.byKey(const ValueKey('sidebar-search-entry')),
-        findsOneWidget,
+      final assistantFilter = find.byKey(
+        const ValueKey('sidebar-assistant-filter'),
       );
+      final topicEntry = find.byKey(const ValueKey('sidebar-search-entry'));
+      final tabs = find.byKey(const ValueKey('desktopSidebarTabsSurface'));
+      final assistantHeight = tester.getSize(assistantFilter).height;
+      final tabTop = tester.getTopLeft(tabs).dy;
+
+      await tester.tap(find.text(l10n.desktopSidebarTabTopics));
+      await tester.pump();
+      expect(tester.getTopLeft(tabs).dy, tabTop);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(topicEntry).height, assistantHeight);
       expect(find.byType(TextField), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('sidebar-search-entry')));
+      await tester.tap(topicEntry);
       await tester.pumpAndSettle();
       final panelField = find.byType(EditableText);
       expect(panelField, findsOneWidget);
@@ -1387,15 +1401,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(EditableText), findsNothing);
 
-      await pumpDrawer(
-        tester,
-        service,
-        desktopTopicsOnly: false,
-        desktopAssistantsOnly: true,
-      );
-      expect(find.byKey(const ValueKey('sidebar-search-entry')), findsNothing);
+      await tester.tap(find.text(l10n.desktopSidebarTabAssistants));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(tabs).dy, tabTop);
+      expect(topicEntry, findsNothing);
       expect(
-        tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
+        tester.widget<TextField>(assistantFilter).decoration?.hintText,
         l10n.sideDrawerSearchAssistantsHint,
       );
     });

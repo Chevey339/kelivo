@@ -1799,10 +1799,27 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             ),
           )
         : null;
-    final icon = Icon(
-      Lucide.Search,
-      size: 16,
-      color: cs.onSurface.withValues(alpha: .6),
+    final style = TextStyle(color: cs.onSurface, fontSize: 14);
+    final decoration = InputDecoration(
+      isDense: true,
+      isCollapsed: true,
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 10, right: 4),
+        child: Icon(
+          Lucide.Search,
+          size: 16,
+          color: cs.onSurface.withValues(alpha: .6),
+        ),
+      ),
+      prefixIconConstraints: const BoxConstraints(),
+      suffixIcon: history == null
+          ? null
+          : Padding(padding: const EdgeInsets.only(right: 6), child: history),
+      suffixIconConstraints: const BoxConstraints(),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -1816,34 +1833,13 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             ? TextField(
                 key: const ValueKey('sidebar-assistant-filter'),
                 controller: _searchController,
-                decoration: InputDecoration(
+                decoration: decoration.copyWith(
                   hintText: l10n.sideDrawerSearchAssistantsHint,
                   filled: true,
                   fillColor: context.appColors.surfaceFill,
-                  isDense: true,
-                  isCollapsed: true,
-                  prefixIcon: Padding(
-                    padding: const EdgeInsets.only(left: 10, right: 4),
-                    child: icon,
-                  ),
-                  prefixIconConstraints: const BoxConstraints(),
-                  suffixIcon: history == null
-                      ? null
-                      : Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: history,
-                        ),
-                  suffixIconConstraints: const BoxConstraints(),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
-                  ),
-                  border: border,
-                  enabledBorder: border,
-                  focusedBorder: border,
                 ),
                 textAlignVertical: TextAlignVertical.center,
-                style: TextStyle(color: cs.onSurface, fontSize: 14),
+                style: style,
               )
             : IosCardPress(
                 key: const ValueKey('sidebar-search-entry'),
@@ -1851,28 +1847,17 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 focusable: true,
                 onTap: _openSearch,
                 baseColor: context.appColors.surfaceFill,
-                borderRadius: BorderRadius.circular(14),
-                padding: const EdgeInsets.only(left: 10, right: 6),
-                child: SizedBox(
-                  height: 42,
-                  child: Row(
-                    children: [
-                      icon,
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          l10n.conversationSearchHint,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Theme.of(context).hintColor,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      ?history,
-                    ],
+                borderRadius: border.borderRadius,
+                child: InputDecorator(
+                  decoration: decoration.copyWith(
+                    hintText: l10n.conversationSearchHint,
+                    hintMaxLines: 1,
+                    hintStyle: TextStyle(color: Theme.of(context).hintColor),
+                    filled: false,
                   ),
+                  baseStyle: style,
+                  textAlignVertical: TextAlignVertical.center,
+                  isEmpty: true,
                 ),
               ),
       ),
