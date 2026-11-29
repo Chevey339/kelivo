@@ -1,10 +1,12 @@
-import '../../../core/utils/model_cost.dart';
+import '../../../core/database/usage_ledger_repository.dart';
+import '../../../core/models/usage_event.dart';
 
 enum StatsDateRangePreset {
-  allTime,
+  today,
+  last7Days,
   last30Days,
-  previousMonth,
-  previousQuarter,
+  thisMonth,
+  allTime,
   custom,
 }
 
@@ -16,65 +18,48 @@ class StatsDateRange {
   });
 
   final StatsDateRangePreset preset;
+
+  /// Calendar days, both inclusive. Null on both for all time.
   final DateTime? start;
   final DateTime? end;
 
   bool get isAllTime => preset == StatsDateRangePreset.allTime;
 
-  factory StatsDateRange.allTime(DateTime now) {
-    return const StatsDateRange._(
-      preset: StatsDateRangePreset.allTime,
-      start: null,
-      end: null,
-    );
-  }
-
-  factory StatsDateRange.last30Days(DateTime now) {
-    final end = StatsDateRange.normalizeDate(now);
-    return StatsDateRange._(
-      preset: StatsDateRangePreset.last30Days,
-      start: StatsDateRange.addCalendarDays(end, -29),
-      end: end,
-    );
-  }
-
-  factory StatsDateRange.previousMonth(DateTime now) {
-    final monthStart = DateTime(now.year, now.month);
-    final previousMonthEnd = StatsDateRange.addCalendarDays(monthStart, -1);
-    return StatsDateRange._(
-      preset: StatsDateRangePreset.previousMonth,
-      start: DateTime(previousMonthEnd.year, previousMonthEnd.month),
-      end: DateTime(
-        previousMonthEnd.year,
-        previousMonthEnd.month,
-        previousMonthEnd.day,
+  factory StatsDateRange.of(StatsDateRangePreset preset, DateTime now) {
+    final today = normalizeDate(now);
+    return switch (preset) {
+      StatsDateRangePreset.today => StatsDateRange._(
+        preset: preset,
+        start: today,
+        end: today,
       ),
-    );
-  }
-
-  factory StatsDateRange.previousQuarter(DateTime now) {
-    final currentQuarterStartMonth = ((now.month - 1) ~/ 3) * 3 + 1;
-    final currentQuarterStart = DateTime(now.year, currentQuarterStartMonth);
-    final previousQuarterEnd = StatsDateRange.addCalendarDays(
-      currentQuarterStart,
-      -1,
-    );
-    final previousQuarterStartMonth =
-        ((previousQuarterEnd.month - 1) ~/ 3) * 3 + 1;
-    return StatsDateRange._(
-      preset: StatsDateRangePreset.previousQuarter,
-      start: DateTime(previousQuarterEnd.year, previousQuarterStartMonth),
-      end: DateTime(
-        previousQuarterEnd.year,
-        previousQuarterEnd.month,
-        previousQuarterEnd.day,
+      StatsDateRangePreset.last7Days => StatsDateRange._(
+        preset: preset,
+        start: addCalendarDays(today, -6),
+        end: today,
       ),
-    );
+      StatsDateRangePreset.last30Days => StatsDateRange._(
+        preset: preset,
+        start: addCalendarDays(today, -29),
+        end: today,
+      ),
+      StatsDateRangePreset.thisMonth => StatsDateRange._(
+        preset: preset,
+        start: DateTime(today.year, today.month),
+        end: today,
+      ),
+      StatsDateRangePreset.allTime ||
+      StatsDateRangePreset.custom => const StatsDateRange._(
+        preset: StatsDateRangePreset.allTime,
+        start: null,
+        end: null,
+      ),
+    };
   }
 
   factory StatsDateRange.custom(DateTime start, DateTime end) {
-    final normalizedStart = StatsDateRange.normalizeDate(start);
-    final normalizedEnd = StatsDateRange.normalizeDate(end);
+    final normalizedStart = normalizeDate(start);
+    final normalizedEnd = normalizeDate(end);
     if (normalizedEnd.isBefore(normalizedStart)) {
       throw ArgumentError.value(end, 'end', 'End date must not precede start');
     }
@@ -85,61 +70,194 @@ class StatsDateRange {
     );
   }
 
-  static DateTime normalizeDate(DateTime value) {
-    return DateTime(value.year, value.month, value.day);
-  }
-
-  static DateTime addCalendarDays(DateTime value, int days) {
-    return DateTime(value.year, value.month, value.day + days);
-  }
-
-  bool contains(DateTime value) {
-    if (isAllTime) return true;
-    final date = normalizeDate(value);
+  /// The range of the same length that ends the day before this one starts.
+  ({DateTime start, DateTime end})? get previous {
     final rangeStart = start;
     final rangeEnd = end;
-    if (rangeStart != null && date.isBefore(rangeStart)) return false;
-    if (rangeEnd != null && date.isAfter(rangeEnd)) return false;
-    return true;
+    if (rangeStart == null || rangeEnd == null) return null;
+    final days = dayCount(rangeStart, rangeEnd);
+    return (
+      start: addCalendarDays(rangeStart, -days),
+      end: addCalendarDays(rangeStart, -1),
+    );
+  }
+
+  static int dayCount(DateTime start, DateTime end) =>
+      DateTime.utc(
+        end.year,
+        end.month,
+        end.day,
+      ).difference(DateTime.utc(start.year, start.month, start.day)).inDays +
+      1;
+
+  static DateTime normalizeDate(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  static DateTime addCalendarDays(DateTime value, int days) =>
+      DateTime(value.year, value.month, value.day + days);
+}
+
+/// What the cost, trend and share views are split by.
+enum StatsDimension { provider, model, purpose, assistant }
+
+enum StatsMetric { cost, tokens, requests }
+
+enum StatsHeatMetric { messages, tokens, cost }
+
+class StatsTotals {
+  const StatsTotals({
+    this.costMicros = 0,
+    this.previousCostMicros,
+    this.requests = 0,
+    this.inputTokens = 0,
+    this.outputTokens = 0,
+    this.cacheReadTokens = 0,
+    this.cacheWriteTokens = 0,
+    this.reasoningTokens = 0,
+    this.unpricedModels = 0,
+    this.unpricedTokens = 0,
+    this.otherCurrencyRequests = 0,
+  });
+
+  /// In the display currency. Requests without a price, or priced in another
+  /// currency, are not part of it.
+  final int costMicros;
+  final int? previousCostMicros;
+  final int requests;
+  final int inputTokens;
+  final int outputTokens;
+  final int cacheReadTokens;
+  final int cacheWriteTokens;
+  final int reasoningTokens;
+  final int unpricedModels;
+  final int unpricedTokens;
+  final int otherCurrencyRequests;
+
+  int get tokens => inputTokens + outputTokens;
+  int get uncachedInputTokens {
+    final rest = inputTokens - cacheReadTokens - cacheWriteTokens;
+    return rest > 0 ? rest : 0;
+  }
+
+  double? get cacheHitRate =>
+      inputTokens > 0 ? cacheReadTokens / inputTokens : null;
+
+  /// Change against the previous period, or null when it has nothing to
+  /// compare with.
+  double? get costChange {
+    final previous = previousCostMicros;
+    if (previous == null || previous <= 0) return null;
+    return (costMicros - previous) / previous;
   }
 }
 
-class StatsSummary {
-  const StatsSummary({
-    required this.totalConversations,
-    required this.totalMessages,
-    required this.inputTokens,
-    required this.outputTokens,
-    required this.cachedTokens,
-    required this.launchCount,
-    this.costByCurrency = const {},
-    this.modelsWithoutPricing = 0,
+/// One slice of a [StatsBreakdown]: a provider, model, purpose or assistant.
+class StatsSeries {
+  const StatsSeries({
+    required this.id,
+    required this.total,
+    required this.buckets,
   });
 
-  final int totalConversations;
-  final int totalMessages;
-  final int inputTokens;
-  final int outputTokens;
-  final int cachedTokens;
-  final int launchCount;
-  final Map<String, double> costByCurrency;
-  final int modelsWithoutPricing;
+  static const restId = '\u0000rest';
+
+  final String id;
+  final num total;
+  final List<num> buckets;
+
+  bool get isRest => id == restId;
 }
 
-class StatsRankItem {
-  const StatsRankItem({
+class StatsBreakdown {
+  const StatsBreakdown({
+    required this.buckets,
+    required this.series,
+    required this.total,
+  });
+
+  final List<StatsBucket> buckets;
+
+  /// Largest first; anything past the limit is folded into one rest series.
+  final List<StatsSeries> series;
+  final num total;
+
+  num bucketTotal(int index) =>
+      series.fold<num>(0, (sum, item) => sum + item.buckets[index]);
+}
+
+/// A bar of the trend: a day, or a month once the range is long.
+class StatsBucket {
+  const StatsBucket({required this.start, required this.monthly});
+
+  final DateTime start;
+  final bool monthly;
+}
+
+class StatsModelRow {
+  const StatsModelRow({
+    required this.providerId,
+    required this.modelId,
+    required this.requests,
+    required this.estimated,
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.cacheReadTokens,
+    required this.costMicros,
+    required this.unpricedRequests,
+    required this.tokensPerSecond,
+  });
+
+  final String providerId;
+  final String modelId;
+  final int requests;
+
+  /// Some of the counts were estimated locally.
+  final bool estimated;
+  final int inputTokens;
+  final int outputTokens;
+  final int cacheReadTokens;
+  final int costMicros;
+  final int unpricedRequests;
+  final double? tokensPerSecond;
+
+  /// Some of its requests finished without a price and are not in the cost.
+  bool get unpriced => unpricedRequests > 0;
+  double? get cacheHitRate =>
+      cacheReadTokens > 0 ? cacheReadTokens / inputTokens : null;
+}
+
+class StatsPurposeRow {
+  const StatsPurposeRow({
+    required this.purpose,
+    required this.requests,
+    required this.tokens,
+    required this.costMicros,
+  });
+
+  final UsagePurpose purpose;
+  final int requests;
+  final int tokens;
+  final int costMicros;
+}
+
+class StatsConversationRow {
+  const StatsConversationRow({
     required this.id,
-    required this.label,
-    required this.value,
-    this.providerId,
-    this.cost,
+    required this.title,
+    required this.requests,
+    required this.tokens,
+    required this.costMicros,
+    required this.purposes,
   });
 
   final String id;
-  final String label;
-  final int value;
-  final String? providerId;
-  final ModelCost? cost;
+
+  /// Null once the conversation has been deleted.
+  final String? title;
+  final int requests;
+  final int tokens;
+  final int costMicros;
+  final List<StatsPurposeRow> purposes;
 }
 
 class StatsHeatmapDay {
@@ -149,64 +267,49 @@ class StatsHeatmapDay {
   final int count;
 }
 
-class StatsTokenBucket {
-  const StatsTokenBucket({
-    this.inputTokens = 0,
-    this.outputTokens = 0,
-    this.cachedTokens = 0,
-    this.uncategorizedTokens = 0,
-    this.activityCount = 0,
+class StatsHeatSeries {
+  const StatsHeatSeries({
+    required this.days,
+    required this.activeDays,
+    required this.longestStreak,
   });
 
-  final int inputTokens;
-  final int outputTokens;
-  final int cachedTokens;
-  final int uncategorizedTokens;
-  final int activityCount;
-
-  int get totalTokens => inputTokens + outputTokens + uncategorizedTokens;
-  int get chartWeight => totalTokens > 0 ? totalTokens : activityCount;
-
-  StatsTokenBucket add({
-    int inputTokens = 0,
-    int outputTokens = 0,
-    int cachedTokens = 0,
-    int uncategorizedTokens = 0,
-    int activityCount = 0,
-  }) {
-    return StatsTokenBucket(
-      inputTokens: this.inputTokens + inputTokens,
-      outputTokens: this.outputTokens + outputTokens,
-      cachedTokens: this.cachedTokens + cachedTokens,
-      uncategorizedTokens: this.uncategorizedTokens + uncategorizedTokens,
-      activityCount: this.activityCount + activityCount,
-    );
-  }
-}
-
-class StatsTrendDay {
-  const StatsTrendDay({required this.date, required this.providerTokens});
-
-  final DateTime date;
-  final Map<String, StatsTokenBucket> providerTokens;
+  final List<StatsHeatmapDay> days;
+  final int activeDays;
+  final int longestStreak;
 }
 
 class StatsSnapshot {
   const StatsSnapshot({
     required this.range,
-    required this.summary,
-    required this.heatmap,
-    required this.trend,
-    required this.modelRank,
-    required this.assistantRank,
-    required this.topicRank,
+    required this.currency,
+    required this.totals,
+    required this.days,
+    required this.buckets,
+    required this.models,
+    required this.purposes,
+    required this.conversations,
+    required this.heat,
+    this.modelActivity = const [],
+    this.assistantActivity = const [],
+    this.topicActivity = const [],
   });
 
   final StatsDateRange range;
-  final StatsSummary summary;
-  final List<StatsHeatmapDay> heatmap;
-  final List<StatsTrendDay> trend;
-  final List<StatsRankItem> modelRank;
-  final List<StatsRankItem> assistantRank;
-  final List<StatsRankItem> topicRank;
+  final String currency;
+  final StatsTotals totals;
+  final List<UsageDayTotal> days;
+  final List<StatsBucket> buckets;
+  final List<StatsModelRow> models;
+  final List<StatsPurposeRow> purposes;
+  final List<StatsConversationRow> conversations;
+  final List<UsageHeatDay> heat;
+
+  /// What the chat history holds in the range: messages per model,
+  /// conversations per assistant, messages per conversation.
+  final List<UsageActivityRank> modelActivity;
+  final List<UsageActivityRank> assistantActivity;
+  final List<UsageActivityRank> topicActivity;
+
+  bool get isEmpty => totals.requests == 0;
 }

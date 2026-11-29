@@ -139,7 +139,10 @@ class OAuthAccountCard extends StatelessWidget {
               ))
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
-                  child: _UsageBar(window: window, showDetails: showDetails),
+                  child: OAuthUsageBar(
+                    window: window,
+                    showDetails: showDetails,
+                  ),
                 ),
             ],
             if (usage?.allowed == false || usage?.limitReached == true)
@@ -216,8 +219,12 @@ class OAuthAccountCard extends StatelessWidget {
   }
 }
 
-class _UsageBar extends StatelessWidget {
-  const _UsageBar({required this.window, required this.showDetails});
+class OAuthUsageBar extends StatelessWidget {
+  const OAuthUsageBar({
+    super.key,
+    required this.window,
+    required this.showDetails,
+  });
   final ProviderUsageWindow window;
   final bool showDetails;
 

@@ -43,11 +43,11 @@ void main() {
       );
     });
 
-    test('bills cache reads at cacheRead or input fallback', () {
+    test('bills cache reads at cacheRead or a tenth of the input', () {
       const usage = TokenUsage(promptTokens: 2000000, cachedTokens: 500000);
       expect(
         estimateModelCost(usage, const ModelPricing(input: 1, output: 2)),
-        const ModelCost(amount: 2, currency: 'USD'),
+        const ModelCost(amount: 1.55, currency: 'USD'),
       );
       expect(
         estimateModelCost(
@@ -58,7 +58,7 @@ void main() {
       );
     });
 
-    test('bills cache writes at cacheWrite or input fallback', () {
+    test('bills cache writes at cacheWrite, input, or 1.25x for Claude', () {
       const usage = TokenUsage(
         promptTokens: 1000000,
         cacheWriteTokens: 1000000,
@@ -66,6 +66,14 @@ void main() {
       expect(
         estimateModelCost(usage, const ModelPricing(input: 2, output: 5)),
         const ModelCost(amount: 2, currency: 'USD'),
+      );
+      expect(
+        estimateModelCost(
+          usage,
+          const ModelPricing(input: 2, output: 5),
+          claude: true,
+        ),
+        const ModelCost(amount: 2.5, currency: 'USD'),
       );
       expect(
         estimateModelCost(
@@ -131,5 +139,61 @@ void main() {
         );
       });
     }
+  });
+
+  group('resolveUsagePrice', () {
+    const pricing = ModelPricing(input: 2, output: 10);
+
+    test('applies the provider rate and converts to the display currency', () {
+      final price = resolveUsagePrice(
+        pricing,
+        priceRate: 0.5,
+        currency: const UsageCurrency(display: 'CNY', cnyPerUsd: 7),
+      )!;
+      expect(price.currency, 'CNY');
+      expect(price.input, 7);
+      expect(price.output, 35);
+    });
+
+    test('a top-up rate replaces the exchange rate', () {
+      final price = resolveUsagePrice(
+        pricing,
+        priceRate: 0.6,
+        topUpRate: 0.5,
+        topUpCurrency: 'CNY',
+        currency: const UsageCurrency(display: 'CNY', cnyPerUsd: 7),
+      )!;
+      expect(price.currency, 'CNY');
+      expect(price.input, closeTo(0.6, 1e-12));
+    });
+
+    test('a top-up rate keeps the currency it was paid in', () {
+      final converted = resolveUsagePrice(
+        pricing,
+        topUpRate: 0.5,
+        topUpCurrency: 'CNY',
+        currency: const UsageCurrency(display: 'USD', cnyPerUsd: 7),
+      )!;
+      expect(converted.currency, 'USD');
+      expect(converted.input, closeTo(1 / 7, 1e-12));
+
+      final unconverted = resolveUsagePrice(
+        pricing,
+        topUpRate: 0.5,
+        topUpCurrency: 'CNY',
+        currency: const UsageCurrency(display: 'USD'),
+      )!;
+      expect(unconverted.currency, 'CNY');
+      expect(unconverted.input, 1);
+    });
+
+    test('without a rate the list currency is kept', () {
+      final price = resolveUsagePrice(
+        pricing,
+        currency: const UsageCurrency(display: 'CNY'),
+      )!;
+      expect(price.currency, 'USD');
+      expect(price.input, 2);
+    });
   });
 }

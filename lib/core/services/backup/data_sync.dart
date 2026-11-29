@@ -4103,6 +4103,10 @@ class DataSync {
                 );
               }
             }
+            // The merged replies bring their usage into the statistics.
+            await (await chatService.usageLedger()).backfillFromMessages(
+              mergedConvIds,
+            );
             // §6.7: restored history must not re-trigger background extraction,
             // and injection hashes must clear so the next request self-heals.
             await businessRepository.applyPostMergeMemoryConversationState(

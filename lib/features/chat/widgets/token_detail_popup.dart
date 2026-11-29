@@ -201,6 +201,8 @@ class TokenDetailPopup extends StatelessWidget {
       return null;
     }
     final settings = context.read<SettingsProvider>();
+    final config = settings.getProviderConfig(providerKey);
+    // The same price the statistics charge this message at.
     return estimateModelCost(
       TokenUsage(
         promptTokens: promptTokens ?? 0,
@@ -208,9 +210,12 @@ class TokenDetailPopup extends StatelessWidget {
         cachedTokens: cachedTokens ?? 0,
         cacheWriteTokens: cacheWriteTokens ?? 0,
       ),
-      ModelSpecResolver.instance
-          .spec(settings.getProviderConfig(providerKey), modelKey)
-          .pricing,
+      ModelSpecResolver.instance.spec(config, modelKey).pricing,
+      claude: config.kind == ProviderKind.claude,
+      priceRate: config.priceRate,
+      topUpRate: config.topUpRate,
+      topUpCurrency: config.topUpCurrency,
+      currency: settings.usageCurrency,
     );
   }
 

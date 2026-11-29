@@ -40,6 +40,7 @@ import '../../../shared/widgets/ios_checkbox.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import 'multi_key_manager_page.dart';
 import 'provider_balance_page.dart';
+import '../widgets/provider_pricing_form.dart';
 import 'provider_custom_request_page.dart';
 import 'provider_network_page.dart';
 import '../widgets/request_budget_settings.dart';
@@ -1108,6 +1109,12 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
             ),
           ],
         ],
+        const SizedBox(height: 12),
+        // Pricing only feeds the statistics, so it sits below the fields a
+        // provider needs in order to work.
+        SectionCard(
+          children: [ProviderPricingRow(providerKey: widget.keyName)],
+        ),
         const SizedBox(height: 12),
         if (widget.keyName.toLowerCase() == 'siliconflow') ...[
           const SizedBox(height: 6),

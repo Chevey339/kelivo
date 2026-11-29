@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
@@ -146,6 +147,7 @@ class OcrService {
     String out = '';
     try {
       final result = await ChatApiService.generateMessage(
+        attribution: const UsageAttribution(UsagePurpose.ocr),
         conversationId: requestId,
         config: cfg,
         modelId: model,

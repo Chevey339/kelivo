@@ -1,3 +1,4 @@
+import '../core/models/usage_event.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -129,6 +130,7 @@ class _DesktopTranslatePageState extends State<DesktopTranslatePage> {
 
     try {
       final stream = ChatApiService.sendMessageStream(
+        attribution: const UsageAttribution(UsagePurpose.translate),
         config: cfg,
         modelId: modelId,
         messages: [

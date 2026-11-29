@@ -1,3 +1,4 @@
+import '../models/usage_event.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -170,6 +171,13 @@ class ScheduledTaskTextExecutor implements ScheduledTaskPreparation {
     cancellation.check();
     final config = settings.getProviderConfig(model.providerKey);
     final response = await ChatApiService.generateMessage(
+      attribution: UsageAttribution(
+        UsagePurpose.scheduled,
+        conversationId: conversation?.id,
+        assistantId: assistant.id,
+        // The published reply, so an import does not count it again.
+        messageId: '${run.id}:result',
+      ),
       config: config,
       modelId: model.modelId,
       messages: messages,

@@ -406,13 +406,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statsPageRangeAllTime => '전체 기간';
 
   @override
-  String get statsPageRangeLast30Days => '최근 30일';
-
-  @override
-  String get statsPageRangePreviousMonth => '지난달';
-
-  @override
-  String get statsPageRangePreviousQuarter => '지난 분기';
+  String get statsPageRangeLast30Days => '30일';
 
   @override
   String get statsPageRangeCustom => '사용자 지정';
@@ -427,76 +421,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statsPageHeatmapMore => '많음';
 
   @override
-  String get statsPageSummaryTitle => '개요';
-
-  @override
-  String get statsPageTotalConversations => '총 대화 수';
-
-  @override
-  String get statsPageTotalMessages => '총 메시지 수';
-
-  @override
-  String get statsPageInputTokens => '입력 토큰';
-
-  @override
-  String get statsPageOutputTokens => '출력 토큰';
-
-  @override
-  String get statsPageCachedTokens => '캐시된 토큰';
-
-  @override
-  String get statsPageLaunchCount => '앱 실행 횟수';
-
-  @override
-  String statsPageCost(String currency) {
-    return '비용 ($currency)';
-  }
-
-  @override
-  String statsPageModelsWithoutPricing(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count개 모델 가격 정보 없음',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get statsPageUsageTrendTitle => '사용량 추이';
-
-  @override
-  String get statsPageModelUsageTitle => '모델 사용률';
-
-  @override
-  String get statsPageAssistantUsageTitle => '어시스턴트 사용률';
-
-  @override
-  String get statsPageTopicVolumeTitle => '토픽 내용량';
-
-  @override
   String get statsPageModelColumn => '모델';
 
   @override
   String get statsPageAssistantColumn => '어시스턴트';
 
   @override
-  String get statsPageTopicColumn => '토픽';
-
-  @override
-  String get statsPageMessagesColumn => '메시지 수';
-
-  @override
-  String get statsPageTopicsColumn => '토픽 수';
-
-  @override
-  String get statsPageEmptyTitle => '아직 통계가 없습니다';
-
-  @override
-  String get statsPageShowAllTooltip => '전체 보기';
-
-  @override
-  String get statsPageClose => '닫기';
+  String get statsPageEmptyTitle => '사용 기록 없음';
 
   @override
   String get statsPageUnknownProvider => '알 수 없는 공급자';
@@ -16616,6 +16547,334 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get themePaletteCustom => '사용자 지정';
+
+  @override
+  String get statsPageClose => '닫기';
+
+  @override
+  String get statsPageRangeToday => '오늘';
+
+  @override
+  String get statsPageRangeLast7Days => '7일';
+
+  @override
+  String get statsPageRangeThisMonth => '이번 달';
+
+  @override
+  String get statsPageTabOverview => '개요';
+
+  @override
+  String get statsPageTabRequests => '요청 내역';
+
+  @override
+  String get statsPageHeatMessages => '메시지';
+
+  @override
+  String get statsPageMetricTokens => '토큰';
+
+  @override
+  String get statsPageMetricCost => '비용';
+
+  @override
+  String get statsPageMetricRequests => '요청 수';
+
+  @override
+  String statsPageHeatmapSummary(int active, int streak) {
+    return '지난 1년 · 활동 $active일 · 최장 연속 $streak일';
+  }
+
+  @override
+  String get statsPageCostTitle => '지출';
+
+  @override
+  String statsPageCostChange(String change) {
+    return '이전 기간 대비 $change';
+  }
+
+  @override
+  String statsPageRequestCount(String count) {
+    return '요청 $count회';
+  }
+
+  @override
+  String statsPageRequestTimes(String count) {
+    return '$count회';
+  }
+
+  @override
+  String statsPageTokenCount(String count) {
+    return '토큰 $count개';
+  }
+
+  @override
+  String statsPageCacheHit(String rate) {
+    return '캐시 적중 $rate';
+  }
+
+  @override
+  String get statsPageByProvider => '공급자별';
+
+  @override
+  String get statsPageByModel => '모델별';
+
+  @override
+  String get statsPageByPurpose => '용도별';
+
+  @override
+  String get statsPageByAssistant => '어시스턴트별';
+
+  @override
+  String get statsPageDimensionProvider => '공급자';
+
+  @override
+  String get statsPageOther => '기타';
+
+  @override
+  String get statsPageTrendTitle => '추세';
+
+  @override
+  String get statsPageCompositionTitle => '토큰 구성';
+
+  @override
+  String get statsPageUncachedInput => '캐시 미적용 입력';
+
+  @override
+  String get statsPageCacheRead => '캐시 읽기';
+
+  @override
+  String get statsPageCacheWrite => '캐시 쓰기';
+
+  @override
+  String get statsPageOutput => '출력';
+
+  @override
+  String get statsPageReasoning => '그중 추론';
+
+  @override
+  String get statsPageCacheHint =>
+      '캐시 읽기는 캐시 가격으로 청구되므로 적중률이 높을수록 같은 입력이 더 저렴해집니다.';
+
+  @override
+  String get statsPagePurposeTitle => '용도';
+
+  @override
+  String get statsPagePurposeHint => '채팅 외 요청도 여기에 포함됩니다';
+
+  @override
+  String get statsPagePurposeChat => '채팅';
+
+  @override
+  String get statsPagePurposeToolRound => '도구 후속 라운드';
+
+  @override
+  String get statsPagePurposeTitleGeneration => '제목 생성';
+
+  @override
+  String get statsPagePurposeSummary => '요약';
+
+  @override
+  String get statsPagePurposeTranslate => '번역';
+
+  @override
+  String get statsPagePurposeOcr => 'OCR';
+
+  @override
+  String get statsPagePurposeSuggestion => '추천 질문';
+
+  @override
+  String get statsPagePurposeMemory => '메모리';
+
+  @override
+  String get statsPagePurposeCompression => '컨텍스트 압축';
+
+  @override
+  String get statsPagePurposeScheduled => '예약 작업';
+
+  @override
+  String get statsPagePurposeMedia => '창작';
+
+  @override
+  String get statsPageModelTitle => '모델';
+
+  @override
+  String get statsPageRequestsColumn => '요청';
+
+  @override
+  String get statsPageInputColumn => '입력';
+
+  @override
+  String get statsPageOutputColumn => '출력';
+
+  @override
+  String get statsPageCacheHitColumn => '캐시 적중';
+
+  @override
+  String get statsPageSpeedColumn => '평균 속도';
+
+  @override
+  String get statsPageCostColumn => '비용';
+
+  @override
+  String get statsPageTimeColumn => '시간';
+
+  @override
+  String get statsPageDurationColumn => '소요 시간';
+
+  @override
+  String statsPageSpeedValue(String speed) {
+    return '$speed tok/s';
+  }
+
+  @override
+  String get statsPageEstimatedHint => '≈는 공급자가 사용량을 보고하지 않아 로컬에서 추정했음을 의미합니다.';
+
+  @override
+  String get statsPageUnpriced => '가격 미설정';
+
+  @override
+  String get statsPageSetPrice => '가격 설정';
+
+  @override
+  String get statsPageShowMore => '더 보기';
+
+  @override
+  String get statsPageShowLess => '접기';
+
+  @override
+  String get statsPageConversationTitle => '대화 순위';
+
+  @override
+  String get statsPageModelUsageTitle => '모델 사용량';
+
+  @override
+  String get statsPageAssistantUsageTitle => '어시스턴트 사용량';
+
+  @override
+  String get statsPageTopicVolumeTitle => '토픽 내용량';
+
+  @override
+  String get statsPageTopicColumn => '토픽';
+
+  @override
+  String get statsPageMessagesColumn => '메시지 수';
+
+  @override
+  String get statsPageTopicsColumn => '토픽 수';
+
+  @override
+  String get statsPageShowAll => '전체 보기';
+
+  @override
+  String get statsPageRankEmpty => '아직 없음';
+
+  @override
+  String get statsPageDeletedConversation => '삭제된 대화';
+
+  @override
+  String get statsPageDeletedAssistant => '삭제된 어시스턴트';
+
+  @override
+  String get statsPageQuotaTitle => '구독 할당량';
+
+  @override
+  String get statsPageEmptyBody =>
+      '다음 메시지부터 사용량이 기록됩니다. 대화를 삭제해도 이미 발생한 사용량은 지워지지 않습니다.';
+
+  @override
+  String statsPageUnpricedNotice(int count, String tokens) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '모델 $count개에 가격이 없어',
+      one: '모델 1개에 가격이 없어',
+    );
+    return '$_temp0 $tokens 토큰이 비용에 포함되지 않았습니다.';
+  }
+
+  @override
+  String statsPageOtherCurrencyNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 요청이',
+      one: '1개 요청이',
+    );
+    return '$_temp0 다른 통화로 책정되어 포함되지 않았습니다. 환율을 설정하면 포함됩니다.';
+  }
+
+  @override
+  String get statsPageFootnote =>
+      '비용은 설정한 가격, 배율, 환율을 기준으로 로컬에서 추정됩니다. 공급자의 청구서가 기준입니다.';
+
+  @override
+  String get statsPageReprice => '현재 가격으로 다시 계산';
+
+  @override
+  String get statsPageRepriceBody =>
+      '선택한 기간의 비용을 현재 모델 가격, 공급자 배율, 환율로 다시 계산합니다. 모델 가격이 더 이상 없는 요청은 기존 비용을 유지합니다.';
+
+  @override
+  String get statsPageCurrencyTitle => '표시 통화';
+
+  @override
+  String get statsPageCurrencyRateLabel => '환율';
+
+  @override
+  String get statsPageCurrencyRateHint =>
+      '다른 통화로 표시된 모델 가격을 환산하는 데 사용됩니다. 비워 두면 환산하지 않습니다.';
+
+  @override
+  String get statsPageRequestStopped => '중지됨';
+
+  @override
+  String get statsPageRequestFailed => '실패';
+
+  @override
+  String get statsPageRequestBackfilled => '기록';
+
+  @override
+  String providerPricingTitle(String name) {
+    return '가격 책정 · $name';
+  }
+
+  @override
+  String get providerPricingEntry => '가격 책정';
+
+  @override
+  String get providerPricingRateLabel => '가격 배율';
+
+  @override
+  String get providerPricingRateSuffix => '× 모델 표시 가격';
+
+  @override
+  String get providerPricingRateHint =>
+      '이 공급자가 모델의 정가 대비 청구하는 비율입니다. 1은 정가를 의미합니다.';
+
+  @override
+  String get providerPricingTopUpLabel => '충전 환율';
+
+  @override
+  String get providerPricingTopUpSuffix => '= 1 크레딧';
+
+  @override
+  String get providerPricingTopUpHint =>
+      '이 공급자의 크레딧 1단위에 실제로 지불한 금액입니다. 비워 두면 정가 통화로 표시됩니다.';
+
+  @override
+  String get providerPricingExampleTitle => '백만 토큰당 \$1.00로 표시된 모델의 실제 비용';
+
+  @override
+  String get providerPricingExampleList => '정가 기준';
+
+  @override
+  String providerPricingExampleRate(String rate) {
+    return '× 가격 배율 $rate';
+  }
+
+  @override
+  String providerPricingExampleTopUp(String rate) {
+    return '× 충전 환율 $rate';
+  }
 
   @override
   String get compressionNativeImported => '서버 측 압축 결과 불러옴';

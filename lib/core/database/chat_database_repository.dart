@@ -56,6 +56,7 @@ import '../models/memory_entry.dart';
 import '../models/user_profile_field.dart';
 import 'app_database.dart';
 import 'media_repository.dart';
+import 'usage_ledger_repository.dart';
 import 'empty_database_recovery_guard.dart';
 import 'empty_database_permission.dart';
 import 'message_timeline_index.dart';
@@ -217,6 +218,7 @@ class ChatDatabaseRepository {
 
   final AppDatabase _db;
   late final MediaRepository mediaRepository = MediaRepository(_db);
+  late final UsageLedgerRepository usageLedger = UsageLedgerRepository(_db);
   late final compression = CompressionRepository(ExtensionEntityStore(_db));
   late final _timelineIndex = MessageTimelineIndex(_db);
   late final _contextIndex = ContextOperationIndex(_db);
@@ -1333,6 +1335,47 @@ class ChatDatabaseRepository {
       'state_json',
       'search_text',
       'updated_at',
+    ],
+    'usage_event_rows': [
+      'id',
+      'timestamp',
+      'local_day',
+      'purpose',
+      'provider_id',
+      'model_id',
+      'assistant_id',
+      'conversation_id',
+      'message_id',
+      'input_tokens',
+      'output_tokens',
+      'cache_read_tokens',
+      'cache_write_tokens',
+      'reasoning_tokens',
+      'estimated',
+      'status',
+      'duration_ms',
+      'ttft_ms',
+      'cost_micros',
+      'currency',
+      'source',
+    ],
+    'usage_day_rows': [
+      'local_day',
+      'provider_id',
+      'model_id',
+      'purpose',
+      'assistant_id',
+      'currency',
+      'requests',
+      'estimated_requests',
+      'input_tokens',
+      'output_tokens',
+      'cache_read_tokens',
+      'cache_write_tokens',
+      'reasoning_tokens',
+      'cost_micros',
+      'speed_tokens',
+      'speed_ms',
     ],
   };
 
@@ -4272,184 +4315,6 @@ ORDER BY m.message_order DESC LIMIT 20
     return result;
   }
 
-  Future<ChatStatsAggregate> queryStatsAggregate({
-    required DateTime? rangeStart,
-    required DateTime? rangeEndExclusive,
-    required DateTime heatmapStart,
-    required DateTime trendStart,
-    required DateTime trendEndExclusive,
-  }) async {
-    final start = rangeStart?.microsecondsSinceEpoch;
-    final end = rangeEndExclusive?.microsecondsSinceEpoch;
-    final rangeClause = <String>[
-      if (start != null) 'm.timestamp >= ?',
-      if (end != null) 'm.timestamp < ?',
-    ].join(' AND ');
-    final rangeWhere = rangeClause.isEmpty ? '' : 'AND $rangeClause';
-    final rangeVariables = <Variable>[
-      if (start != null) Variable<int>(start),
-      if (end != null) Variable<int>(end),
-    ];
-    final conversationRangeClause = <String>[
-      if (start != null) 'c.created_at >= ?',
-      if (end != null) 'c.created_at < ?',
-    ].join(' AND ');
-
-    final summary = await _db
-        .customSelect(
-          '''
-      SELECT
-        (SELECT COUNT(*) FROM conversation_rows c
-          ${conversationRangeClause.isEmpty ? '' : 'WHERE $conversationRangeClause'}) AS conversations,
-        COUNT(*) AS messages,
-        COALESCE(SUM(prompt_tokens), 0) AS input_tokens,
-        COALESCE(SUM(completion_tokens), 0) AS output_tokens,
-        COALESCE(SUM(cached_tokens), 0) AS cached_tokens
-      FROM message_rows m WHERE 1 = 1 $rangeWhere;
-    ''',
-          variables: [...rangeVariables, ...rangeVariables],
-        )
-        .getSingle();
-
-    final heatmapRows = await _db
-        .customSelect(
-          '''
-      SELECT strftime('%Y-%m-%d', m.timestamp / 1000000.0,
-          'unixepoch', 'localtime') AS day,
-        COUNT(*) AS message_count
-      FROM message_rows m
-      WHERE m.timestamp >= ?
-      GROUP BY day ORDER BY day;
-    ''',
-          variables: [Variable<int>(heatmapStart.microsecondsSinceEpoch)],
-        )
-        .get();
-
-    final trendRows = await _db
-        .customSelect(
-          '''
-      SELECT strftime('%Y-%m-%d', m.timestamp / 1000000.0,
-          'unixepoch', 'localtime') AS day,
-        COALESCE(NULLIF(TRIM(m.provider_id), ''), '_unknown') AS provider_id,
-        COUNT(*) AS activity_count,
-        COALESCE(SUM(m.prompt_tokens), 0) AS input_tokens,
-        COALESCE(SUM(m.completion_tokens), 0) AS output_tokens,
-        COALESCE(SUM(m.cached_tokens), 0) AS cached_tokens,
-        COALESCE(SUM(MAX(COALESCE(m.total_tokens, 0)
-          - COALESCE(m.prompt_tokens, 0)
-          - COALESCE(m.completion_tokens, 0), 0)), 0) AS uncategorized_tokens
-      FROM message_rows m
-      WHERE m.timestamp >= ? AND m.timestamp < ?
-        AND (NULLIF(TRIM(m.provider_id), '') IS NOT NULL
-          OR COALESCE(m.prompt_tokens, 0) != 0
-          OR COALESCE(m.completion_tokens, 0) != 0
-          OR COALESCE(m.cached_tokens, 0) != 0
-          OR COALESCE(m.total_tokens, 0) != 0)
-      GROUP BY day, provider_id ORDER BY day, provider_id;
-    ''',
-          variables: [
-            Variable<int>(trendStart.microsecondsSinceEpoch),
-            Variable<int>(trendEndExclusive.microsecondsSinceEpoch),
-          ],
-        )
-        .get();
-
-    final modelRows = await _db.customSelect('''
-      SELECT m.model_id AS id, NULLIF(TRIM(m.provider_id), '') AS provider_id,
-        CASE WHEN MIN(m.provider_id) = MAX(m.provider_id)
-          THEN MIN(m.provider_id) END AS original_provider_id,
-        COUNT(*) AS item_count,
-        COALESCE(SUM(m.prompt_tokens), 0) AS input_tokens,
-        COALESCE(SUM(m.completion_tokens), 0) AS output_tokens,
-        COALESCE(SUM(m.cached_tokens), 0) AS cached_tokens,
-        COALESCE(SUM(CAST(json_extract(m.extras_json, '\$."tokens.cacheWrite"')
-          AS INTEGER)), 0) AS cache_write_tokens
-      FROM message_rows m
-      WHERE NULLIF(TRIM(m.model_id), '') IS NOT NULL $rangeWhere
-      GROUP BY m.model_id, NULLIF(TRIM(m.provider_id), '')
-      ORDER BY item_count DESC, id, provider_id;
-    ''', variables: rangeVariables).get();
-    final topicRows = await _db.customSelect('''
-      SELECT c.id AS id, c.title AS label, COUNT(*) AS item_count
-      FROM message_rows m
-      JOIN conversation_rows c ON c.id = m.conversation_id
-      WHERE 1 = 1 $rangeWhere
-      GROUP BY c.id, c.title ORDER BY item_count DESC, c.id;
-    ''', variables: rangeVariables).get();
-    final conversationRange = <String>[
-      if (start != null) 'created_at >= ?',
-      if (end != null) 'created_at < ?',
-    ].join(' AND ');
-    final assistantRows = await _db.customSelect('''
-      SELECT COALESCE(NULLIF(TRIM(assistant_id), ''), '_default') AS id,
-        COUNT(*) AS item_count
-      FROM conversation_rows
-      ${conversationRange.isEmpty ? '' : 'WHERE $conversationRange'}
-      GROUP BY id ORDER BY item_count DESC, id;
-    ''', variables: rangeVariables).get();
-
-    return ChatStatsAggregate(
-      conversations: summary.read<int>('conversations'),
-      totals: ChatStatsTotals(
-        messages: summary.read<int>('messages'),
-        inputTokens: summary.read<int>('input_tokens'),
-        outputTokens: summary.read<int>('output_tokens'),
-        cachedTokens: summary.read<int>('cached_tokens'),
-      ),
-      heatmap: [
-        for (final row in heatmapRows)
-          ChatStatsDayCount(
-            day: DateTime.parse(row.read<String>('day')),
-            count: row.read<int>('message_count'),
-          ),
-      ],
-      trend: [
-        for (final row in trendRows)
-          ChatStatsTrendBucket(
-            day: DateTime.parse(row.read<String>('day')),
-            providerId: row.read<String>('provider_id'),
-            activityCount: row.read<int>('activity_count'),
-            inputTokens: row.read<int>('input_tokens'),
-            outputTokens: row.read<int>('output_tokens'),
-            cachedTokens: row.read<int>('cached_tokens'),
-            uncategorizedTokens: row.read<int>('uncategorized_tokens'),
-          ),
-      ],
-      models: [
-        for (final row in modelRows)
-          ChatStatsRank(
-            id: row.read<String>('id'),
-            label: row.read<String>('id'),
-            count: row.read<int>('item_count'),
-            providerId: row.readNullable<String>('provider_id'),
-            originalProviderId: row.readNullable<String>(
-              'original_provider_id',
-            ),
-            inputTokens: row.read<int>('input_tokens'),
-            outputTokens: row.read<int>('output_tokens'),
-            cachedTokens: row.read<int>('cached_tokens'),
-            cacheWriteTokens: row.read<int>('cache_write_tokens'),
-          ),
-      ],
-      assistants: [
-        for (final row in assistantRows)
-          ChatStatsRank(
-            id: row.read<String>('id'),
-            label: row.read<String>('id'),
-            count: row.read<int>('item_count'),
-          ),
-      ],
-      topics: [
-        for (final row in topicRows)
-          ChatStatsRank(
-            id: row.read<String>('id'),
-            label: row.read<String>('label'),
-            count: row.read<int>('item_count'),
-          ),
-      ],
-    );
-  }
-
   Future<void> registerAsset({
     required String id,
     required String contentHash,
@@ -6363,6 +6228,9 @@ ORDER BY m.message_order DESC LIMIT 20
         }
       }
 
+      await usageLedger.backfillFromMessages(
+        conversations.map((conversation) => conversation.id),
+      );
       await businessRepository.transformSnapshot(
         transformBusiness,
         writeReceipt: true,
@@ -6384,6 +6252,9 @@ ORDER BY m.message_order DESC LIMIT 20
         messages: messages,
         toolEventsByMessageId: toolEventsByMessageId,
         geminiSignaturesByMessageId: geminiSignaturesByMessageId,
+      );
+      await usageLedger.backfillFromMessages(
+        conversations.map((conversation) => conversation.id),
       );
       await _writeMigrationCompleteReceipt();
       await _acknowledgeIntentionalEmptyState();
@@ -6537,6 +6408,9 @@ ORDER BY m.message_order DESC LIMIT 20
         if (foreignKeyFailures.isNotEmpty) {
           throw StateError('foreign_key_check');
         }
+        // The source's own ledger has no identity to merge by; the imported
+        // messages carry the usage that can be told apart.
+        await usageLedger.backfillFromMessages(importedIds);
         final creationSources = await _db
             .customSelect(
               'SELECT DISTINCT message_id FROM merge_source.generation_batch_rows WHERE message_id IS NOT NULL',
@@ -8353,7 +8227,10 @@ ORDER BY m.message_order DESC LIMIT 20
   }
 
   Future<void> markMigrationComplete() async {
-    await _writeMigrationCompleteReceipt();
+    await _writeTransaction(() async {
+      await usageLedger.backfillFromMessages();
+      await _writeMigrationCompleteReceipt();
+    });
   }
 
   Future<void> _writeMigrationCompleteReceipt() async {
@@ -9773,88 +9650,6 @@ class ConversationSearchMatch {
   final String? groupId;
   final int? version;
   final int? maxVersion;
-}
-
-final class ChatStatsTotals {
-  const ChatStatsTotals({
-    required this.messages,
-    required this.inputTokens,
-    required this.outputTokens,
-    required this.cachedTokens,
-  });
-
-  final int messages;
-  final int inputTokens;
-  final int outputTokens;
-  final int cachedTokens;
-}
-
-final class ChatStatsDayCount {
-  const ChatStatsDayCount({required this.day, required this.count});
-  final DateTime day;
-  final int count;
-}
-
-final class ChatStatsTrendBucket {
-  const ChatStatsTrendBucket({
-    required this.day,
-    required this.providerId,
-    required this.activityCount,
-    required this.inputTokens,
-    required this.outputTokens,
-    required this.cachedTokens,
-    required this.uncategorizedTokens,
-  });
-  final DateTime day;
-  final String providerId;
-  final int activityCount;
-  final int inputTokens;
-  final int outputTokens;
-  final int cachedTokens;
-  final int uncategorizedTokens;
-}
-
-final class ChatStatsRank {
-  const ChatStatsRank({
-    required this.id,
-    required this.label,
-    required this.count,
-    this.providerId,
-    this.originalProviderId,
-    this.inputTokens = 0,
-    this.outputTokens = 0,
-    this.cachedTokens = 0,
-    this.cacheWriteTokens = 0,
-  });
-  final String id;
-  final String label;
-  final int count;
-  final String? providerId;
-  // The original key is known only if the model group has one provider ID.
-  final String? originalProviderId;
-  final int inputTokens;
-  final int outputTokens;
-  final int cachedTokens;
-  final int cacheWriteTokens;
-}
-
-final class ChatStatsAggregate {
-  const ChatStatsAggregate({
-    required this.conversations,
-    required this.totals,
-    required this.heatmap,
-    required this.trend,
-    required this.models,
-    required this.assistants,
-    required this.topics,
-  });
-  final int conversations;
-  final ChatStatsTotals totals;
-  final List<ChatStatsDayCount> heatmap;
-  final List<ChatStatsTrendBucket> trend;
-  final List<ChatStatsRank> models;
-  final List<ChatStatsRank> assistants;
-  final List<ChatStatsRank> topics;
 }
 
 List<String> assetLocalPaths(String extrasJson) {

@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import '../services/composer_document_route.dart';
 import '../../../core/services/chat/document_text_extractor.dart';
 import '../../../core/models/carried_original.dart';
@@ -2923,6 +2924,12 @@ class ChatActions {
       }
       final stream = ChatApiService.sendMessageStream(
         historyContext: historyContext,
+        attribution: UsageAttribution(
+          ctx.scheduled ? UsagePurpose.scheduled : UsagePurpose.chat,
+          conversationId: conversationId,
+          assistantId: assistant?.id,
+          messageId: state.messageId,
+        ),
         imageContext: ctx.imageContext,
         config: ctx.config,
         modelId: ctx.modelId,

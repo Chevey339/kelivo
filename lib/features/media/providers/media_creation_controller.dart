@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -949,6 +950,7 @@ class MediaCreationController extends ChangeNotifier {
     var origin = GenerationTitleSource.prompt;
     try {
       final result = await ChatApiService.generateText(
+        attribution: const UsageAttribution(UsagePurpose.media),
         config: source.config,
         modelId: source.model,
         prompt:

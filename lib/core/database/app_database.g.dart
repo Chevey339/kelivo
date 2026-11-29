@@ -15069,6 +15069,2093 @@ class GenerationItemRowsCompanion extends UpdateCompanion<GenerationItemRow> {
   }
 }
 
+class $UsageEventRowsTable extends UsageEventRows
+    with TableInfo<$UsageEventRowsTable, UsageEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UsageEventRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> timestamp =
+      GeneratedColumn<int>(
+        'timestamp',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($UsageEventRowsTable.$convertertimestamp);
+  static const VerificationMeta _localDayMeta = const VerificationMeta(
+    'localDay',
+  );
+  @override
+  late final GeneratedColumn<int> localDay = GeneratedColumn<int>(
+    'local_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _purposeMeta = const VerificationMeta(
+    'purpose',
+  );
+  @override
+  late final GeneratedColumn<String> purpose = GeneratedColumn<String>(
+    'purpose',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerIdMeta = const VerificationMeta(
+    'providerId',
+  );
+  @override
+  late final GeneratedColumn<String> providerId = GeneratedColumn<String>(
+    'provider_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modelIdMeta = const VerificationMeta(
+    'modelId',
+  );
+  @override
+  late final GeneratedColumn<String> modelId = GeneratedColumn<String>(
+    'model_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _assistantIdMeta = const VerificationMeta(
+    'assistantId',
+  );
+  @override
+  late final GeneratedColumn<String> assistantId = GeneratedColumn<String>(
+    'assistant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<String> conversationId = GeneratedColumn<String>(
+    'conversation_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _messageIdMeta = const VerificationMeta(
+    'messageId',
+  );
+  @override
+  late final GeneratedColumn<String> messageId = GeneratedColumn<String>(
+    'message_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _inputTokensMeta = const VerificationMeta(
+    'inputTokens',
+  );
+  @override
+  late final GeneratedColumn<int> inputTokens = GeneratedColumn<int>(
+    'input_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _outputTokensMeta = const VerificationMeta(
+    'outputTokens',
+  );
+  @override
+  late final GeneratedColumn<int> outputTokens = GeneratedColumn<int>(
+    'output_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _cacheReadTokensMeta = const VerificationMeta(
+    'cacheReadTokens',
+  );
+  @override
+  late final GeneratedColumn<int> cacheReadTokens = GeneratedColumn<int>(
+    'cache_read_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _cacheWriteTokensMeta = const VerificationMeta(
+    'cacheWriteTokens',
+  );
+  @override
+  late final GeneratedColumn<int> cacheWriteTokens = GeneratedColumn<int>(
+    'cache_write_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _reasoningTokensMeta = const VerificationMeta(
+    'reasoningTokens',
+  );
+  @override
+  late final GeneratedColumn<int> reasoningTokens = GeneratedColumn<int>(
+    'reasoning_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _estimatedMeta = const VerificationMeta(
+    'estimated',
+  );
+  @override
+  late final GeneratedColumn<bool> estimated = GeneratedColumn<bool>(
+    'estimated',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("estimated" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ok'),
+  );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ttftMsMeta = const VerificationMeta('ttftMs');
+  @override
+  late final GeneratedColumn<int> ttftMs = GeneratedColumn<int>(
+    'ttft_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _costMicrosMeta = const VerificationMeta(
+    'costMicros',
+  );
+  @override
+  late final GeneratedColumn<int> costMicros = GeneratedColumn<int>(
+    'cost_micros',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('live'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    timestamp,
+    localDay,
+    purpose,
+    providerId,
+    modelId,
+    assistantId,
+    conversationId,
+    messageId,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    reasoningTokens,
+    estimated,
+    status,
+    durationMs,
+    ttftMs,
+    costMicros,
+    currency,
+    source,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'usage_event_rows';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UsageEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('local_day')) {
+      context.handle(
+        _localDayMeta,
+        localDay.isAcceptableOrUnknown(data['local_day']!, _localDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localDayMeta);
+    }
+    if (data.containsKey('purpose')) {
+      context.handle(
+        _purposeMeta,
+        purpose.isAcceptableOrUnknown(data['purpose']!, _purposeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_purposeMeta);
+    }
+    if (data.containsKey('provider_id')) {
+      context.handle(
+        _providerIdMeta,
+        providerId.isAcceptableOrUnknown(data['provider_id']!, _providerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerIdMeta);
+    }
+    if (data.containsKey('model_id')) {
+      context.handle(
+        _modelIdMeta,
+        modelId.isAcceptableOrUnknown(data['model_id']!, _modelIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelIdMeta);
+    }
+    if (data.containsKey('assistant_id')) {
+      context.handle(
+        _assistantIdMeta,
+        assistantId.isAcceptableOrUnknown(
+          data['assistant_id']!,
+          _assistantIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('message_id')) {
+      context.handle(
+        _messageIdMeta,
+        messageId.isAcceptableOrUnknown(data['message_id']!, _messageIdMeta),
+      );
+    }
+    if (data.containsKey('input_tokens')) {
+      context.handle(
+        _inputTokensMeta,
+        inputTokens.isAcceptableOrUnknown(
+          data['input_tokens']!,
+          _inputTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('output_tokens')) {
+      context.handle(
+        _outputTokensMeta,
+        outputTokens.isAcceptableOrUnknown(
+          data['output_tokens']!,
+          _outputTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cache_read_tokens')) {
+      context.handle(
+        _cacheReadTokensMeta,
+        cacheReadTokens.isAcceptableOrUnknown(
+          data['cache_read_tokens']!,
+          _cacheReadTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cache_write_tokens')) {
+      context.handle(
+        _cacheWriteTokensMeta,
+        cacheWriteTokens.isAcceptableOrUnknown(
+          data['cache_write_tokens']!,
+          _cacheWriteTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reasoning_tokens')) {
+      context.handle(
+        _reasoningTokensMeta,
+        reasoningTokens.isAcceptableOrUnknown(
+          data['reasoning_tokens']!,
+          _reasoningTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('estimated')) {
+      context.handle(
+        _estimatedMeta,
+        estimated.isAcceptableOrUnknown(data['estimated']!, _estimatedMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
+    }
+    if (data.containsKey('ttft_ms')) {
+      context.handle(
+        _ttftMsMeta,
+        ttftMs.isAcceptableOrUnknown(data['ttft_ms']!, _ttftMsMeta),
+      );
+    }
+    if (data.containsKey('cost_micros')) {
+      context.handle(
+        _costMicrosMeta,
+        costMicros.isAcceptableOrUnknown(data['cost_micros']!, _costMicrosMeta),
+      );
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  UsageEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UsageEventRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      timestamp: $UsageEventRowsTable.$convertertimestamp.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}timestamp'],
+        )!,
+      ),
+      localDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}local_day'],
+      )!,
+      purpose: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}purpose'],
+      )!,
+      providerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_id'],
+      )!,
+      modelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model_id'],
+      )!,
+      assistantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assistant_id'],
+      )!,
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversation_id'],
+      ),
+      messageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message_id'],
+      ),
+      inputTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}input_tokens'],
+      )!,
+      outputTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}output_tokens'],
+      )!,
+      cacheReadTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cache_read_tokens'],
+      )!,
+      cacheWriteTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cache_write_tokens'],
+      )!,
+      reasoningTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reasoning_tokens'],
+      )!,
+      estimated: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}estimated'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
+      ),
+      ttftMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ttft_ms'],
+      ),
+      costMicros: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cost_micros'],
+      ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+    );
+  }
+
+  @override
+  $UsageEventRowsTable createAlias(String alias) {
+    return $UsageEventRowsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $convertertimestamp =
+      const MicrosecondDateTimeConverter();
+}
+
+class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
+  final int id;
+  final DateTime timestamp;
+  final int localDay;
+  final String purpose;
+  final String providerId;
+  final String modelId;
+  final String assistantId;
+  final String? conversationId;
+  final String? messageId;
+  final int inputTokens;
+  final int outputTokens;
+  final int cacheReadTokens;
+  final int cacheWriteTokens;
+  final int reasoningTokens;
+  final bool estimated;
+  final String status;
+  final int? durationMs;
+  final int? ttftMs;
+  final int? costMicros;
+  final String? currency;
+  final String source;
+  const UsageEventRow({
+    required this.id,
+    required this.timestamp,
+    required this.localDay,
+    required this.purpose,
+    required this.providerId,
+    required this.modelId,
+    required this.assistantId,
+    this.conversationId,
+    this.messageId,
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.cacheReadTokens,
+    required this.cacheWriteTokens,
+    required this.reasoningTokens,
+    required this.estimated,
+    required this.status,
+    this.durationMs,
+    this.ttftMs,
+    this.costMicros,
+    this.currency,
+    required this.source,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    {
+      map['timestamp'] = Variable<int>(
+        $UsageEventRowsTable.$convertertimestamp.toSql(timestamp),
+      );
+    }
+    map['local_day'] = Variable<int>(localDay);
+    map['purpose'] = Variable<String>(purpose);
+    map['provider_id'] = Variable<String>(providerId);
+    map['model_id'] = Variable<String>(modelId);
+    map['assistant_id'] = Variable<String>(assistantId);
+    if (!nullToAbsent || conversationId != null) {
+      map['conversation_id'] = Variable<String>(conversationId);
+    }
+    if (!nullToAbsent || messageId != null) {
+      map['message_id'] = Variable<String>(messageId);
+    }
+    map['input_tokens'] = Variable<int>(inputTokens);
+    map['output_tokens'] = Variable<int>(outputTokens);
+    map['cache_read_tokens'] = Variable<int>(cacheReadTokens);
+    map['cache_write_tokens'] = Variable<int>(cacheWriteTokens);
+    map['reasoning_tokens'] = Variable<int>(reasoningTokens);
+    map['estimated'] = Variable<bool>(estimated);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || durationMs != null) {
+      map['duration_ms'] = Variable<int>(durationMs);
+    }
+    if (!nullToAbsent || ttftMs != null) {
+      map['ttft_ms'] = Variable<int>(ttftMs);
+    }
+    if (!nullToAbsent || costMicros != null) {
+      map['cost_micros'] = Variable<int>(costMicros);
+    }
+    if (!nullToAbsent || currency != null) {
+      map['currency'] = Variable<String>(currency);
+    }
+    map['source'] = Variable<String>(source);
+    return map;
+  }
+
+  UsageEventRowsCompanion toCompanion(bool nullToAbsent) {
+    return UsageEventRowsCompanion(
+      id: Value(id),
+      timestamp: Value(timestamp),
+      localDay: Value(localDay),
+      purpose: Value(purpose),
+      providerId: Value(providerId),
+      modelId: Value(modelId),
+      assistantId: Value(assistantId),
+      conversationId: conversationId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(conversationId),
+      messageId: messageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(messageId),
+      inputTokens: Value(inputTokens),
+      outputTokens: Value(outputTokens),
+      cacheReadTokens: Value(cacheReadTokens),
+      cacheWriteTokens: Value(cacheWriteTokens),
+      reasoningTokens: Value(reasoningTokens),
+      estimated: Value(estimated),
+      status: Value(status),
+      durationMs: durationMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(durationMs),
+      ttftMs: ttftMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ttftMs),
+      costMicros: costMicros == null && nullToAbsent
+          ? const Value.absent()
+          : Value(costMicros),
+      currency: currency == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currency),
+      source: Value(source),
+    );
+  }
+
+  factory UsageEventRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UsageEventRow(
+      id: serializer.fromJson<int>(json['id']),
+      timestamp: serializer.fromJson<DateTime>(json['timestamp']),
+      localDay: serializer.fromJson<int>(json['localDay']),
+      purpose: serializer.fromJson<String>(json['purpose']),
+      providerId: serializer.fromJson<String>(json['providerId']),
+      modelId: serializer.fromJson<String>(json['modelId']),
+      assistantId: serializer.fromJson<String>(json['assistantId']),
+      conversationId: serializer.fromJson<String?>(json['conversationId']),
+      messageId: serializer.fromJson<String?>(json['messageId']),
+      inputTokens: serializer.fromJson<int>(json['inputTokens']),
+      outputTokens: serializer.fromJson<int>(json['outputTokens']),
+      cacheReadTokens: serializer.fromJson<int>(json['cacheReadTokens']),
+      cacheWriteTokens: serializer.fromJson<int>(json['cacheWriteTokens']),
+      reasoningTokens: serializer.fromJson<int>(json['reasoningTokens']),
+      estimated: serializer.fromJson<bool>(json['estimated']),
+      status: serializer.fromJson<String>(json['status']),
+      durationMs: serializer.fromJson<int?>(json['durationMs']),
+      ttftMs: serializer.fromJson<int?>(json['ttftMs']),
+      costMicros: serializer.fromJson<int?>(json['costMicros']),
+      currency: serializer.fromJson<String?>(json['currency']),
+      source: serializer.fromJson<String>(json['source']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'timestamp': serializer.toJson<DateTime>(timestamp),
+      'localDay': serializer.toJson<int>(localDay),
+      'purpose': serializer.toJson<String>(purpose),
+      'providerId': serializer.toJson<String>(providerId),
+      'modelId': serializer.toJson<String>(modelId),
+      'assistantId': serializer.toJson<String>(assistantId),
+      'conversationId': serializer.toJson<String?>(conversationId),
+      'messageId': serializer.toJson<String?>(messageId),
+      'inputTokens': serializer.toJson<int>(inputTokens),
+      'outputTokens': serializer.toJson<int>(outputTokens),
+      'cacheReadTokens': serializer.toJson<int>(cacheReadTokens),
+      'cacheWriteTokens': serializer.toJson<int>(cacheWriteTokens),
+      'reasoningTokens': serializer.toJson<int>(reasoningTokens),
+      'estimated': serializer.toJson<bool>(estimated),
+      'status': serializer.toJson<String>(status),
+      'durationMs': serializer.toJson<int?>(durationMs),
+      'ttftMs': serializer.toJson<int?>(ttftMs),
+      'costMicros': serializer.toJson<int?>(costMicros),
+      'currency': serializer.toJson<String?>(currency),
+      'source': serializer.toJson<String>(source),
+    };
+  }
+
+  UsageEventRow copyWith({
+    int? id,
+    DateTime? timestamp,
+    int? localDay,
+    String? purpose,
+    String? providerId,
+    String? modelId,
+    String? assistantId,
+    Value<String?> conversationId = const Value.absent(),
+    Value<String?> messageId = const Value.absent(),
+    int? inputTokens,
+    int? outputTokens,
+    int? cacheReadTokens,
+    int? cacheWriteTokens,
+    int? reasoningTokens,
+    bool? estimated,
+    String? status,
+    Value<int?> durationMs = const Value.absent(),
+    Value<int?> ttftMs = const Value.absent(),
+    Value<int?> costMicros = const Value.absent(),
+    Value<String?> currency = const Value.absent(),
+    String? source,
+  }) => UsageEventRow(
+    id: id ?? this.id,
+    timestamp: timestamp ?? this.timestamp,
+    localDay: localDay ?? this.localDay,
+    purpose: purpose ?? this.purpose,
+    providerId: providerId ?? this.providerId,
+    modelId: modelId ?? this.modelId,
+    assistantId: assistantId ?? this.assistantId,
+    conversationId: conversationId.present
+        ? conversationId.value
+        : this.conversationId,
+    messageId: messageId.present ? messageId.value : this.messageId,
+    inputTokens: inputTokens ?? this.inputTokens,
+    outputTokens: outputTokens ?? this.outputTokens,
+    cacheReadTokens: cacheReadTokens ?? this.cacheReadTokens,
+    cacheWriteTokens: cacheWriteTokens ?? this.cacheWriteTokens,
+    reasoningTokens: reasoningTokens ?? this.reasoningTokens,
+    estimated: estimated ?? this.estimated,
+    status: status ?? this.status,
+    durationMs: durationMs.present ? durationMs.value : this.durationMs,
+    ttftMs: ttftMs.present ? ttftMs.value : this.ttftMs,
+    costMicros: costMicros.present ? costMicros.value : this.costMicros,
+    currency: currency.present ? currency.value : this.currency,
+    source: source ?? this.source,
+  );
+  UsageEventRow copyWithCompanion(UsageEventRowsCompanion data) {
+    return UsageEventRow(
+      id: data.id.present ? data.id.value : this.id,
+      timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
+      localDay: data.localDay.present ? data.localDay.value : this.localDay,
+      purpose: data.purpose.present ? data.purpose.value : this.purpose,
+      providerId: data.providerId.present
+          ? data.providerId.value
+          : this.providerId,
+      modelId: data.modelId.present ? data.modelId.value : this.modelId,
+      assistantId: data.assistantId.present
+          ? data.assistantId.value
+          : this.assistantId,
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      messageId: data.messageId.present ? data.messageId.value : this.messageId,
+      inputTokens: data.inputTokens.present
+          ? data.inputTokens.value
+          : this.inputTokens,
+      outputTokens: data.outputTokens.present
+          ? data.outputTokens.value
+          : this.outputTokens,
+      cacheReadTokens: data.cacheReadTokens.present
+          ? data.cacheReadTokens.value
+          : this.cacheReadTokens,
+      cacheWriteTokens: data.cacheWriteTokens.present
+          ? data.cacheWriteTokens.value
+          : this.cacheWriteTokens,
+      reasoningTokens: data.reasoningTokens.present
+          ? data.reasoningTokens.value
+          : this.reasoningTokens,
+      estimated: data.estimated.present ? data.estimated.value : this.estimated,
+      status: data.status.present ? data.status.value : this.status,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
+      ttftMs: data.ttftMs.present ? data.ttftMs.value : this.ttftMs,
+      costMicros: data.costMicros.present
+          ? data.costMicros.value
+          : this.costMicros,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      source: data.source.present ? data.source.value : this.source,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageEventRow(')
+          ..write('id: $id, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('localDay: $localDay, ')
+          ..write('purpose: $purpose, ')
+          ..write('providerId: $providerId, ')
+          ..write('modelId: $modelId, ')
+          ..write('assistantId: $assistantId, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('messageId: $messageId, ')
+          ..write('inputTokens: $inputTokens, ')
+          ..write('outputTokens: $outputTokens, ')
+          ..write('cacheReadTokens: $cacheReadTokens, ')
+          ..write('cacheWriteTokens: $cacheWriteTokens, ')
+          ..write('reasoningTokens: $reasoningTokens, ')
+          ..write('estimated: $estimated, ')
+          ..write('status: $status, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('ttftMs: $ttftMs, ')
+          ..write('costMicros: $costMicros, ')
+          ..write('currency: $currency, ')
+          ..write('source: $source')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    timestamp,
+    localDay,
+    purpose,
+    providerId,
+    modelId,
+    assistantId,
+    conversationId,
+    messageId,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    reasoningTokens,
+    estimated,
+    status,
+    durationMs,
+    ttftMs,
+    costMicros,
+    currency,
+    source,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UsageEventRow &&
+          other.id == this.id &&
+          other.timestamp == this.timestamp &&
+          other.localDay == this.localDay &&
+          other.purpose == this.purpose &&
+          other.providerId == this.providerId &&
+          other.modelId == this.modelId &&
+          other.assistantId == this.assistantId &&
+          other.conversationId == this.conversationId &&
+          other.messageId == this.messageId &&
+          other.inputTokens == this.inputTokens &&
+          other.outputTokens == this.outputTokens &&
+          other.cacheReadTokens == this.cacheReadTokens &&
+          other.cacheWriteTokens == this.cacheWriteTokens &&
+          other.reasoningTokens == this.reasoningTokens &&
+          other.estimated == this.estimated &&
+          other.status == this.status &&
+          other.durationMs == this.durationMs &&
+          other.ttftMs == this.ttftMs &&
+          other.costMicros == this.costMicros &&
+          other.currency == this.currency &&
+          other.source == this.source);
+}
+
+class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
+  final Value<int> id;
+  final Value<DateTime> timestamp;
+  final Value<int> localDay;
+  final Value<String> purpose;
+  final Value<String> providerId;
+  final Value<String> modelId;
+  final Value<String> assistantId;
+  final Value<String?> conversationId;
+  final Value<String?> messageId;
+  final Value<int> inputTokens;
+  final Value<int> outputTokens;
+  final Value<int> cacheReadTokens;
+  final Value<int> cacheWriteTokens;
+  final Value<int> reasoningTokens;
+  final Value<bool> estimated;
+  final Value<String> status;
+  final Value<int?> durationMs;
+  final Value<int?> ttftMs;
+  final Value<int?> costMicros;
+  final Value<String?> currency;
+  final Value<String> source;
+  const UsageEventRowsCompanion({
+    this.id = const Value.absent(),
+    this.timestamp = const Value.absent(),
+    this.localDay = const Value.absent(),
+    this.purpose = const Value.absent(),
+    this.providerId = const Value.absent(),
+    this.modelId = const Value.absent(),
+    this.assistantId = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.messageId = const Value.absent(),
+    this.inputTokens = const Value.absent(),
+    this.outputTokens = const Value.absent(),
+    this.cacheReadTokens = const Value.absent(),
+    this.cacheWriteTokens = const Value.absent(),
+    this.reasoningTokens = const Value.absent(),
+    this.estimated = const Value.absent(),
+    this.status = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.ttftMs = const Value.absent(),
+    this.costMicros = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.source = const Value.absent(),
+  });
+  UsageEventRowsCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime timestamp,
+    required int localDay,
+    required String purpose,
+    required String providerId,
+    required String modelId,
+    this.assistantId = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.messageId = const Value.absent(),
+    this.inputTokens = const Value.absent(),
+    this.outputTokens = const Value.absent(),
+    this.cacheReadTokens = const Value.absent(),
+    this.cacheWriteTokens = const Value.absent(),
+    this.reasoningTokens = const Value.absent(),
+    this.estimated = const Value.absent(),
+    this.status = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.ttftMs = const Value.absent(),
+    this.costMicros = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.source = const Value.absent(),
+  }) : timestamp = Value(timestamp),
+       localDay = Value(localDay),
+       purpose = Value(purpose),
+       providerId = Value(providerId),
+       modelId = Value(modelId);
+  static Insertable<UsageEventRow> custom({
+    Expression<int>? id,
+    Expression<int>? timestamp,
+    Expression<int>? localDay,
+    Expression<String>? purpose,
+    Expression<String>? providerId,
+    Expression<String>? modelId,
+    Expression<String>? assistantId,
+    Expression<String>? conversationId,
+    Expression<String>? messageId,
+    Expression<int>? inputTokens,
+    Expression<int>? outputTokens,
+    Expression<int>? cacheReadTokens,
+    Expression<int>? cacheWriteTokens,
+    Expression<int>? reasoningTokens,
+    Expression<bool>? estimated,
+    Expression<String>? status,
+    Expression<int>? durationMs,
+    Expression<int>? ttftMs,
+    Expression<int>? costMicros,
+    Expression<String>? currency,
+    Expression<String>? source,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (timestamp != null) 'timestamp': timestamp,
+      if (localDay != null) 'local_day': localDay,
+      if (purpose != null) 'purpose': purpose,
+      if (providerId != null) 'provider_id': providerId,
+      if (modelId != null) 'model_id': modelId,
+      if (assistantId != null) 'assistant_id': assistantId,
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (messageId != null) 'message_id': messageId,
+      if (inputTokens != null) 'input_tokens': inputTokens,
+      if (outputTokens != null) 'output_tokens': outputTokens,
+      if (cacheReadTokens != null) 'cache_read_tokens': cacheReadTokens,
+      if (cacheWriteTokens != null) 'cache_write_tokens': cacheWriteTokens,
+      if (reasoningTokens != null) 'reasoning_tokens': reasoningTokens,
+      if (estimated != null) 'estimated': estimated,
+      if (status != null) 'status': status,
+      if (durationMs != null) 'duration_ms': durationMs,
+      if (ttftMs != null) 'ttft_ms': ttftMs,
+      if (costMicros != null) 'cost_micros': costMicros,
+      if (currency != null) 'currency': currency,
+      if (source != null) 'source': source,
+    });
+  }
+
+  UsageEventRowsCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? timestamp,
+    Value<int>? localDay,
+    Value<String>? purpose,
+    Value<String>? providerId,
+    Value<String>? modelId,
+    Value<String>? assistantId,
+    Value<String?>? conversationId,
+    Value<String?>? messageId,
+    Value<int>? inputTokens,
+    Value<int>? outputTokens,
+    Value<int>? cacheReadTokens,
+    Value<int>? cacheWriteTokens,
+    Value<int>? reasoningTokens,
+    Value<bool>? estimated,
+    Value<String>? status,
+    Value<int?>? durationMs,
+    Value<int?>? ttftMs,
+    Value<int?>? costMicros,
+    Value<String?>? currency,
+    Value<String>? source,
+  }) {
+    return UsageEventRowsCompanion(
+      id: id ?? this.id,
+      timestamp: timestamp ?? this.timestamp,
+      localDay: localDay ?? this.localDay,
+      purpose: purpose ?? this.purpose,
+      providerId: providerId ?? this.providerId,
+      modelId: modelId ?? this.modelId,
+      assistantId: assistantId ?? this.assistantId,
+      conversationId: conversationId ?? this.conversationId,
+      messageId: messageId ?? this.messageId,
+      inputTokens: inputTokens ?? this.inputTokens,
+      outputTokens: outputTokens ?? this.outputTokens,
+      cacheReadTokens: cacheReadTokens ?? this.cacheReadTokens,
+      cacheWriteTokens: cacheWriteTokens ?? this.cacheWriteTokens,
+      reasoningTokens: reasoningTokens ?? this.reasoningTokens,
+      estimated: estimated ?? this.estimated,
+      status: status ?? this.status,
+      durationMs: durationMs ?? this.durationMs,
+      ttftMs: ttftMs ?? this.ttftMs,
+      costMicros: costMicros ?? this.costMicros,
+      currency: currency ?? this.currency,
+      source: source ?? this.source,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (timestamp.present) {
+      map['timestamp'] = Variable<int>(
+        $UsageEventRowsTable.$convertertimestamp.toSql(timestamp.value),
+      );
+    }
+    if (localDay.present) {
+      map['local_day'] = Variable<int>(localDay.value);
+    }
+    if (purpose.present) {
+      map['purpose'] = Variable<String>(purpose.value);
+    }
+    if (providerId.present) {
+      map['provider_id'] = Variable<String>(providerId.value);
+    }
+    if (modelId.present) {
+      map['model_id'] = Variable<String>(modelId.value);
+    }
+    if (assistantId.present) {
+      map['assistant_id'] = Variable<String>(assistantId.value);
+    }
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (messageId.present) {
+      map['message_id'] = Variable<String>(messageId.value);
+    }
+    if (inputTokens.present) {
+      map['input_tokens'] = Variable<int>(inputTokens.value);
+    }
+    if (outputTokens.present) {
+      map['output_tokens'] = Variable<int>(outputTokens.value);
+    }
+    if (cacheReadTokens.present) {
+      map['cache_read_tokens'] = Variable<int>(cacheReadTokens.value);
+    }
+    if (cacheWriteTokens.present) {
+      map['cache_write_tokens'] = Variable<int>(cacheWriteTokens.value);
+    }
+    if (reasoningTokens.present) {
+      map['reasoning_tokens'] = Variable<int>(reasoningTokens.value);
+    }
+    if (estimated.present) {
+      map['estimated'] = Variable<bool>(estimated.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    if (ttftMs.present) {
+      map['ttft_ms'] = Variable<int>(ttftMs.value);
+    }
+    if (costMicros.present) {
+      map['cost_micros'] = Variable<int>(costMicros.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageEventRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('localDay: $localDay, ')
+          ..write('purpose: $purpose, ')
+          ..write('providerId: $providerId, ')
+          ..write('modelId: $modelId, ')
+          ..write('assistantId: $assistantId, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('messageId: $messageId, ')
+          ..write('inputTokens: $inputTokens, ')
+          ..write('outputTokens: $outputTokens, ')
+          ..write('cacheReadTokens: $cacheReadTokens, ')
+          ..write('cacheWriteTokens: $cacheWriteTokens, ')
+          ..write('reasoningTokens: $reasoningTokens, ')
+          ..write('estimated: $estimated, ')
+          ..write('status: $status, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('ttftMs: $ttftMs, ')
+          ..write('costMicros: $costMicros, ')
+          ..write('currency: $currency, ')
+          ..write('source: $source')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $UsageDayRowsTable extends UsageDayRows
+    with TableInfo<$UsageDayRowsTable, UsageDayRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UsageDayRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _localDayMeta = const VerificationMeta(
+    'localDay',
+  );
+  @override
+  late final GeneratedColumn<int> localDay = GeneratedColumn<int>(
+    'local_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerIdMeta = const VerificationMeta(
+    'providerId',
+  );
+  @override
+  late final GeneratedColumn<String> providerId = GeneratedColumn<String>(
+    'provider_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modelIdMeta = const VerificationMeta(
+    'modelId',
+  );
+  @override
+  late final GeneratedColumn<String> modelId = GeneratedColumn<String>(
+    'model_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _purposeMeta = const VerificationMeta(
+    'purpose',
+  );
+  @override
+  late final GeneratedColumn<String> purpose = GeneratedColumn<String>(
+    'purpose',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _assistantIdMeta = const VerificationMeta(
+    'assistantId',
+  );
+  @override
+  late final GeneratedColumn<String> assistantId = GeneratedColumn<String>(
+    'assistant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _requestsMeta = const VerificationMeta(
+    'requests',
+  );
+  @override
+  late final GeneratedColumn<int> requests = GeneratedColumn<int>(
+    'requests',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _estimatedRequestsMeta = const VerificationMeta(
+    'estimatedRequests',
+  );
+  @override
+  late final GeneratedColumn<int> estimatedRequests = GeneratedColumn<int>(
+    'estimated_requests',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _inputTokensMeta = const VerificationMeta(
+    'inputTokens',
+  );
+  @override
+  late final GeneratedColumn<int> inputTokens = GeneratedColumn<int>(
+    'input_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _outputTokensMeta = const VerificationMeta(
+    'outputTokens',
+  );
+  @override
+  late final GeneratedColumn<int> outputTokens = GeneratedColumn<int>(
+    'output_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _cacheReadTokensMeta = const VerificationMeta(
+    'cacheReadTokens',
+  );
+  @override
+  late final GeneratedColumn<int> cacheReadTokens = GeneratedColumn<int>(
+    'cache_read_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _cacheWriteTokensMeta = const VerificationMeta(
+    'cacheWriteTokens',
+  );
+  @override
+  late final GeneratedColumn<int> cacheWriteTokens = GeneratedColumn<int>(
+    'cache_write_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _reasoningTokensMeta = const VerificationMeta(
+    'reasoningTokens',
+  );
+  @override
+  late final GeneratedColumn<int> reasoningTokens = GeneratedColumn<int>(
+    'reasoning_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _costMicrosMeta = const VerificationMeta(
+    'costMicros',
+  );
+  @override
+  late final GeneratedColumn<int> costMicros = GeneratedColumn<int>(
+    'cost_micros',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _speedTokensMeta = const VerificationMeta(
+    'speedTokens',
+  );
+  @override
+  late final GeneratedColumn<int> speedTokens = GeneratedColumn<int>(
+    'speed_tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _speedMsMeta = const VerificationMeta(
+    'speedMs',
+  );
+  @override
+  late final GeneratedColumn<int> speedMs = GeneratedColumn<int>(
+    'speed_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    localDay,
+    providerId,
+    modelId,
+    purpose,
+    assistantId,
+    currency,
+    requests,
+    estimatedRequests,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    reasoningTokens,
+    costMicros,
+    speedTokens,
+    speedMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'usage_day_rows';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UsageDayRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('local_day')) {
+      context.handle(
+        _localDayMeta,
+        localDay.isAcceptableOrUnknown(data['local_day']!, _localDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localDayMeta);
+    }
+    if (data.containsKey('provider_id')) {
+      context.handle(
+        _providerIdMeta,
+        providerId.isAcceptableOrUnknown(data['provider_id']!, _providerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerIdMeta);
+    }
+    if (data.containsKey('model_id')) {
+      context.handle(
+        _modelIdMeta,
+        modelId.isAcceptableOrUnknown(data['model_id']!, _modelIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelIdMeta);
+    }
+    if (data.containsKey('purpose')) {
+      context.handle(
+        _purposeMeta,
+        purpose.isAcceptableOrUnknown(data['purpose']!, _purposeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_purposeMeta);
+    }
+    if (data.containsKey('assistant_id')) {
+      context.handle(
+        _assistantIdMeta,
+        assistantId.isAcceptableOrUnknown(
+          data['assistant_id']!,
+          _assistantIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_assistantIdMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('requests')) {
+      context.handle(
+        _requestsMeta,
+        requests.isAcceptableOrUnknown(data['requests']!, _requestsMeta),
+      );
+    }
+    if (data.containsKey('estimated_requests')) {
+      context.handle(
+        _estimatedRequestsMeta,
+        estimatedRequests.isAcceptableOrUnknown(
+          data['estimated_requests']!,
+          _estimatedRequestsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('input_tokens')) {
+      context.handle(
+        _inputTokensMeta,
+        inputTokens.isAcceptableOrUnknown(
+          data['input_tokens']!,
+          _inputTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('output_tokens')) {
+      context.handle(
+        _outputTokensMeta,
+        outputTokens.isAcceptableOrUnknown(
+          data['output_tokens']!,
+          _outputTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cache_read_tokens')) {
+      context.handle(
+        _cacheReadTokensMeta,
+        cacheReadTokens.isAcceptableOrUnknown(
+          data['cache_read_tokens']!,
+          _cacheReadTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cache_write_tokens')) {
+      context.handle(
+        _cacheWriteTokensMeta,
+        cacheWriteTokens.isAcceptableOrUnknown(
+          data['cache_write_tokens']!,
+          _cacheWriteTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reasoning_tokens')) {
+      context.handle(
+        _reasoningTokensMeta,
+        reasoningTokens.isAcceptableOrUnknown(
+          data['reasoning_tokens']!,
+          _reasoningTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cost_micros')) {
+      context.handle(
+        _costMicrosMeta,
+        costMicros.isAcceptableOrUnknown(data['cost_micros']!, _costMicrosMeta),
+      );
+    }
+    if (data.containsKey('speed_tokens')) {
+      context.handle(
+        _speedTokensMeta,
+        speedTokens.isAcceptableOrUnknown(
+          data['speed_tokens']!,
+          _speedTokensMeta,
+        ),
+      );
+    }
+    if (data.containsKey('speed_ms')) {
+      context.handle(
+        _speedMsMeta,
+        speedMs.isAcceptableOrUnknown(data['speed_ms']!, _speedMsMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {
+    localDay,
+    providerId,
+    modelId,
+    purpose,
+    assistantId,
+    currency,
+  };
+  @override
+  UsageDayRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UsageDayRow(
+      localDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}local_day'],
+      )!,
+      providerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_id'],
+      )!,
+      modelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model_id'],
+      )!,
+      purpose: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}purpose'],
+      )!,
+      assistantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assistant_id'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      requests: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}requests'],
+      )!,
+      estimatedRequests: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}estimated_requests'],
+      )!,
+      inputTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}input_tokens'],
+      )!,
+      outputTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}output_tokens'],
+      )!,
+      cacheReadTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cache_read_tokens'],
+      )!,
+      cacheWriteTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cache_write_tokens'],
+      )!,
+      reasoningTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reasoning_tokens'],
+      )!,
+      costMicros: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cost_micros'],
+      )!,
+      speedTokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}speed_tokens'],
+      )!,
+      speedMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}speed_ms'],
+      )!,
+    );
+  }
+
+  @override
+  $UsageDayRowsTable createAlias(String alias) {
+    return $UsageDayRowsTable(attachedDatabase, alias);
+  }
+}
+
+class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
+  final int localDay;
+  final String providerId;
+  final String modelId;
+  final String purpose;
+  final String assistantId;
+  final String currency;
+  final int requests;
+  final int estimatedRequests;
+  final int inputTokens;
+  final int outputTokens;
+  final int cacheReadTokens;
+  final int cacheWriteTokens;
+  final int reasoningTokens;
+  final int costMicros;
+  final int speedTokens;
+  final int speedMs;
+  const UsageDayRow({
+    required this.localDay,
+    required this.providerId,
+    required this.modelId,
+    required this.purpose,
+    required this.assistantId,
+    required this.currency,
+    required this.requests,
+    required this.estimatedRequests,
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.cacheReadTokens,
+    required this.cacheWriteTokens,
+    required this.reasoningTokens,
+    required this.costMicros,
+    required this.speedTokens,
+    required this.speedMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['local_day'] = Variable<int>(localDay);
+    map['provider_id'] = Variable<String>(providerId);
+    map['model_id'] = Variable<String>(modelId);
+    map['purpose'] = Variable<String>(purpose);
+    map['assistant_id'] = Variable<String>(assistantId);
+    map['currency'] = Variable<String>(currency);
+    map['requests'] = Variable<int>(requests);
+    map['estimated_requests'] = Variable<int>(estimatedRequests);
+    map['input_tokens'] = Variable<int>(inputTokens);
+    map['output_tokens'] = Variable<int>(outputTokens);
+    map['cache_read_tokens'] = Variable<int>(cacheReadTokens);
+    map['cache_write_tokens'] = Variable<int>(cacheWriteTokens);
+    map['reasoning_tokens'] = Variable<int>(reasoningTokens);
+    map['cost_micros'] = Variable<int>(costMicros);
+    map['speed_tokens'] = Variable<int>(speedTokens);
+    map['speed_ms'] = Variable<int>(speedMs);
+    return map;
+  }
+
+  UsageDayRowsCompanion toCompanion(bool nullToAbsent) {
+    return UsageDayRowsCompanion(
+      localDay: Value(localDay),
+      providerId: Value(providerId),
+      modelId: Value(modelId),
+      purpose: Value(purpose),
+      assistantId: Value(assistantId),
+      currency: Value(currency),
+      requests: Value(requests),
+      estimatedRequests: Value(estimatedRequests),
+      inputTokens: Value(inputTokens),
+      outputTokens: Value(outputTokens),
+      cacheReadTokens: Value(cacheReadTokens),
+      cacheWriteTokens: Value(cacheWriteTokens),
+      reasoningTokens: Value(reasoningTokens),
+      costMicros: Value(costMicros),
+      speedTokens: Value(speedTokens),
+      speedMs: Value(speedMs),
+    );
+  }
+
+  factory UsageDayRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UsageDayRow(
+      localDay: serializer.fromJson<int>(json['localDay']),
+      providerId: serializer.fromJson<String>(json['providerId']),
+      modelId: serializer.fromJson<String>(json['modelId']),
+      purpose: serializer.fromJson<String>(json['purpose']),
+      assistantId: serializer.fromJson<String>(json['assistantId']),
+      currency: serializer.fromJson<String>(json['currency']),
+      requests: serializer.fromJson<int>(json['requests']),
+      estimatedRequests: serializer.fromJson<int>(json['estimatedRequests']),
+      inputTokens: serializer.fromJson<int>(json['inputTokens']),
+      outputTokens: serializer.fromJson<int>(json['outputTokens']),
+      cacheReadTokens: serializer.fromJson<int>(json['cacheReadTokens']),
+      cacheWriteTokens: serializer.fromJson<int>(json['cacheWriteTokens']),
+      reasoningTokens: serializer.fromJson<int>(json['reasoningTokens']),
+      costMicros: serializer.fromJson<int>(json['costMicros']),
+      speedTokens: serializer.fromJson<int>(json['speedTokens']),
+      speedMs: serializer.fromJson<int>(json['speedMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'localDay': serializer.toJson<int>(localDay),
+      'providerId': serializer.toJson<String>(providerId),
+      'modelId': serializer.toJson<String>(modelId),
+      'purpose': serializer.toJson<String>(purpose),
+      'assistantId': serializer.toJson<String>(assistantId),
+      'currency': serializer.toJson<String>(currency),
+      'requests': serializer.toJson<int>(requests),
+      'estimatedRequests': serializer.toJson<int>(estimatedRequests),
+      'inputTokens': serializer.toJson<int>(inputTokens),
+      'outputTokens': serializer.toJson<int>(outputTokens),
+      'cacheReadTokens': serializer.toJson<int>(cacheReadTokens),
+      'cacheWriteTokens': serializer.toJson<int>(cacheWriteTokens),
+      'reasoningTokens': serializer.toJson<int>(reasoningTokens),
+      'costMicros': serializer.toJson<int>(costMicros),
+      'speedTokens': serializer.toJson<int>(speedTokens),
+      'speedMs': serializer.toJson<int>(speedMs),
+    };
+  }
+
+  UsageDayRow copyWith({
+    int? localDay,
+    String? providerId,
+    String? modelId,
+    String? purpose,
+    String? assistantId,
+    String? currency,
+    int? requests,
+    int? estimatedRequests,
+    int? inputTokens,
+    int? outputTokens,
+    int? cacheReadTokens,
+    int? cacheWriteTokens,
+    int? reasoningTokens,
+    int? costMicros,
+    int? speedTokens,
+    int? speedMs,
+  }) => UsageDayRow(
+    localDay: localDay ?? this.localDay,
+    providerId: providerId ?? this.providerId,
+    modelId: modelId ?? this.modelId,
+    purpose: purpose ?? this.purpose,
+    assistantId: assistantId ?? this.assistantId,
+    currency: currency ?? this.currency,
+    requests: requests ?? this.requests,
+    estimatedRequests: estimatedRequests ?? this.estimatedRequests,
+    inputTokens: inputTokens ?? this.inputTokens,
+    outputTokens: outputTokens ?? this.outputTokens,
+    cacheReadTokens: cacheReadTokens ?? this.cacheReadTokens,
+    cacheWriteTokens: cacheWriteTokens ?? this.cacheWriteTokens,
+    reasoningTokens: reasoningTokens ?? this.reasoningTokens,
+    costMicros: costMicros ?? this.costMicros,
+    speedTokens: speedTokens ?? this.speedTokens,
+    speedMs: speedMs ?? this.speedMs,
+  );
+  UsageDayRow copyWithCompanion(UsageDayRowsCompanion data) {
+    return UsageDayRow(
+      localDay: data.localDay.present ? data.localDay.value : this.localDay,
+      providerId: data.providerId.present
+          ? data.providerId.value
+          : this.providerId,
+      modelId: data.modelId.present ? data.modelId.value : this.modelId,
+      purpose: data.purpose.present ? data.purpose.value : this.purpose,
+      assistantId: data.assistantId.present
+          ? data.assistantId.value
+          : this.assistantId,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      requests: data.requests.present ? data.requests.value : this.requests,
+      estimatedRequests: data.estimatedRequests.present
+          ? data.estimatedRequests.value
+          : this.estimatedRequests,
+      inputTokens: data.inputTokens.present
+          ? data.inputTokens.value
+          : this.inputTokens,
+      outputTokens: data.outputTokens.present
+          ? data.outputTokens.value
+          : this.outputTokens,
+      cacheReadTokens: data.cacheReadTokens.present
+          ? data.cacheReadTokens.value
+          : this.cacheReadTokens,
+      cacheWriteTokens: data.cacheWriteTokens.present
+          ? data.cacheWriteTokens.value
+          : this.cacheWriteTokens,
+      reasoningTokens: data.reasoningTokens.present
+          ? data.reasoningTokens.value
+          : this.reasoningTokens,
+      costMicros: data.costMicros.present
+          ? data.costMicros.value
+          : this.costMicros,
+      speedTokens: data.speedTokens.present
+          ? data.speedTokens.value
+          : this.speedTokens,
+      speedMs: data.speedMs.present ? data.speedMs.value : this.speedMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageDayRow(')
+          ..write('localDay: $localDay, ')
+          ..write('providerId: $providerId, ')
+          ..write('modelId: $modelId, ')
+          ..write('purpose: $purpose, ')
+          ..write('assistantId: $assistantId, ')
+          ..write('currency: $currency, ')
+          ..write('requests: $requests, ')
+          ..write('estimatedRequests: $estimatedRequests, ')
+          ..write('inputTokens: $inputTokens, ')
+          ..write('outputTokens: $outputTokens, ')
+          ..write('cacheReadTokens: $cacheReadTokens, ')
+          ..write('cacheWriteTokens: $cacheWriteTokens, ')
+          ..write('reasoningTokens: $reasoningTokens, ')
+          ..write('costMicros: $costMicros, ')
+          ..write('speedTokens: $speedTokens, ')
+          ..write('speedMs: $speedMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    localDay,
+    providerId,
+    modelId,
+    purpose,
+    assistantId,
+    currency,
+    requests,
+    estimatedRequests,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    reasoningTokens,
+    costMicros,
+    speedTokens,
+    speedMs,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UsageDayRow &&
+          other.localDay == this.localDay &&
+          other.providerId == this.providerId &&
+          other.modelId == this.modelId &&
+          other.purpose == this.purpose &&
+          other.assistantId == this.assistantId &&
+          other.currency == this.currency &&
+          other.requests == this.requests &&
+          other.estimatedRequests == this.estimatedRequests &&
+          other.inputTokens == this.inputTokens &&
+          other.outputTokens == this.outputTokens &&
+          other.cacheReadTokens == this.cacheReadTokens &&
+          other.cacheWriteTokens == this.cacheWriteTokens &&
+          other.reasoningTokens == this.reasoningTokens &&
+          other.costMicros == this.costMicros &&
+          other.speedTokens == this.speedTokens &&
+          other.speedMs == this.speedMs);
+}
+
+class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
+  final Value<int> localDay;
+  final Value<String> providerId;
+  final Value<String> modelId;
+  final Value<String> purpose;
+  final Value<String> assistantId;
+  final Value<String> currency;
+  final Value<int> requests;
+  final Value<int> estimatedRequests;
+  final Value<int> inputTokens;
+  final Value<int> outputTokens;
+  final Value<int> cacheReadTokens;
+  final Value<int> cacheWriteTokens;
+  final Value<int> reasoningTokens;
+  final Value<int> costMicros;
+  final Value<int> speedTokens;
+  final Value<int> speedMs;
+  final Value<int> rowid;
+  const UsageDayRowsCompanion({
+    this.localDay = const Value.absent(),
+    this.providerId = const Value.absent(),
+    this.modelId = const Value.absent(),
+    this.purpose = const Value.absent(),
+    this.assistantId = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.requests = const Value.absent(),
+    this.estimatedRequests = const Value.absent(),
+    this.inputTokens = const Value.absent(),
+    this.outputTokens = const Value.absent(),
+    this.cacheReadTokens = const Value.absent(),
+    this.cacheWriteTokens = const Value.absent(),
+    this.reasoningTokens = const Value.absent(),
+    this.costMicros = const Value.absent(),
+    this.speedTokens = const Value.absent(),
+    this.speedMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UsageDayRowsCompanion.insert({
+    required int localDay,
+    required String providerId,
+    required String modelId,
+    required String purpose,
+    required String assistantId,
+    required String currency,
+    this.requests = const Value.absent(),
+    this.estimatedRequests = const Value.absent(),
+    this.inputTokens = const Value.absent(),
+    this.outputTokens = const Value.absent(),
+    this.cacheReadTokens = const Value.absent(),
+    this.cacheWriteTokens = const Value.absent(),
+    this.reasoningTokens = const Value.absent(),
+    this.costMicros = const Value.absent(),
+    this.speedTokens = const Value.absent(),
+    this.speedMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : localDay = Value(localDay),
+       providerId = Value(providerId),
+       modelId = Value(modelId),
+       purpose = Value(purpose),
+       assistantId = Value(assistantId),
+       currency = Value(currency);
+  static Insertable<UsageDayRow> custom({
+    Expression<int>? localDay,
+    Expression<String>? providerId,
+    Expression<String>? modelId,
+    Expression<String>? purpose,
+    Expression<String>? assistantId,
+    Expression<String>? currency,
+    Expression<int>? requests,
+    Expression<int>? estimatedRequests,
+    Expression<int>? inputTokens,
+    Expression<int>? outputTokens,
+    Expression<int>? cacheReadTokens,
+    Expression<int>? cacheWriteTokens,
+    Expression<int>? reasoningTokens,
+    Expression<int>? costMicros,
+    Expression<int>? speedTokens,
+    Expression<int>? speedMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (localDay != null) 'local_day': localDay,
+      if (providerId != null) 'provider_id': providerId,
+      if (modelId != null) 'model_id': modelId,
+      if (purpose != null) 'purpose': purpose,
+      if (assistantId != null) 'assistant_id': assistantId,
+      if (currency != null) 'currency': currency,
+      if (requests != null) 'requests': requests,
+      if (estimatedRequests != null) 'estimated_requests': estimatedRequests,
+      if (inputTokens != null) 'input_tokens': inputTokens,
+      if (outputTokens != null) 'output_tokens': outputTokens,
+      if (cacheReadTokens != null) 'cache_read_tokens': cacheReadTokens,
+      if (cacheWriteTokens != null) 'cache_write_tokens': cacheWriteTokens,
+      if (reasoningTokens != null) 'reasoning_tokens': reasoningTokens,
+      if (costMicros != null) 'cost_micros': costMicros,
+      if (speedTokens != null) 'speed_tokens': speedTokens,
+      if (speedMs != null) 'speed_ms': speedMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UsageDayRowsCompanion copyWith({
+    Value<int>? localDay,
+    Value<String>? providerId,
+    Value<String>? modelId,
+    Value<String>? purpose,
+    Value<String>? assistantId,
+    Value<String>? currency,
+    Value<int>? requests,
+    Value<int>? estimatedRequests,
+    Value<int>? inputTokens,
+    Value<int>? outputTokens,
+    Value<int>? cacheReadTokens,
+    Value<int>? cacheWriteTokens,
+    Value<int>? reasoningTokens,
+    Value<int>? costMicros,
+    Value<int>? speedTokens,
+    Value<int>? speedMs,
+    Value<int>? rowid,
+  }) {
+    return UsageDayRowsCompanion(
+      localDay: localDay ?? this.localDay,
+      providerId: providerId ?? this.providerId,
+      modelId: modelId ?? this.modelId,
+      purpose: purpose ?? this.purpose,
+      assistantId: assistantId ?? this.assistantId,
+      currency: currency ?? this.currency,
+      requests: requests ?? this.requests,
+      estimatedRequests: estimatedRequests ?? this.estimatedRequests,
+      inputTokens: inputTokens ?? this.inputTokens,
+      outputTokens: outputTokens ?? this.outputTokens,
+      cacheReadTokens: cacheReadTokens ?? this.cacheReadTokens,
+      cacheWriteTokens: cacheWriteTokens ?? this.cacheWriteTokens,
+      reasoningTokens: reasoningTokens ?? this.reasoningTokens,
+      costMicros: costMicros ?? this.costMicros,
+      speedTokens: speedTokens ?? this.speedTokens,
+      speedMs: speedMs ?? this.speedMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (localDay.present) {
+      map['local_day'] = Variable<int>(localDay.value);
+    }
+    if (providerId.present) {
+      map['provider_id'] = Variable<String>(providerId.value);
+    }
+    if (modelId.present) {
+      map['model_id'] = Variable<String>(modelId.value);
+    }
+    if (purpose.present) {
+      map['purpose'] = Variable<String>(purpose.value);
+    }
+    if (assistantId.present) {
+      map['assistant_id'] = Variable<String>(assistantId.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (requests.present) {
+      map['requests'] = Variable<int>(requests.value);
+    }
+    if (estimatedRequests.present) {
+      map['estimated_requests'] = Variable<int>(estimatedRequests.value);
+    }
+    if (inputTokens.present) {
+      map['input_tokens'] = Variable<int>(inputTokens.value);
+    }
+    if (outputTokens.present) {
+      map['output_tokens'] = Variable<int>(outputTokens.value);
+    }
+    if (cacheReadTokens.present) {
+      map['cache_read_tokens'] = Variable<int>(cacheReadTokens.value);
+    }
+    if (cacheWriteTokens.present) {
+      map['cache_write_tokens'] = Variable<int>(cacheWriteTokens.value);
+    }
+    if (reasoningTokens.present) {
+      map['reasoning_tokens'] = Variable<int>(reasoningTokens.value);
+    }
+    if (costMicros.present) {
+      map['cost_micros'] = Variable<int>(costMicros.value);
+    }
+    if (speedTokens.present) {
+      map['speed_tokens'] = Variable<int>(speedTokens.value);
+    }
+    if (speedMs.present) {
+      map['speed_ms'] = Variable<int>(speedMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageDayRowsCompanion(')
+          ..write('localDay: $localDay, ')
+          ..write('providerId: $providerId, ')
+          ..write('modelId: $modelId, ')
+          ..write('purpose: $purpose, ')
+          ..write('assistantId: $assistantId, ')
+          ..write('currency: $currency, ')
+          ..write('requests: $requests, ')
+          ..write('estimatedRequests: $estimatedRequests, ')
+          ..write('inputTokens: $inputTokens, ')
+          ..write('outputTokens: $outputTokens, ')
+          ..write('cacheReadTokens: $cacheReadTokens, ')
+          ..write('cacheWriteTokens: $cacheWriteTokens, ')
+          ..write('reasoningTokens: $reasoningTokens, ')
+          ..write('costMicros: $costMicros, ')
+          ..write('speedTokens: $speedTokens, ')
+          ..write('speedMs: $speedMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -15146,6 +17233,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $GenerationBatchRowsTable(this);
   late final $GenerationItemRowsTable generationItemRows =
       $GenerationItemRowsTable(this);
+  late final $UsageEventRowsTable usageEventRows = $UsageEventRowsTable(this);
+  late final $UsageDayRowsTable usageDayRows = $UsageDayRowsTable(this);
   late final Index idxConversationsUpdatedAt = Index(
     'idx_conversations_updated_at',
     'CREATE INDEX idx_conversations_updated_at ON conversation_rows (updated_at DESC, id ASC)',
@@ -15161,6 +17250,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxMessagesConversationTimestamp = Index(
     'idx_messages_conversation_timestamp',
     'CREATE INDEX idx_messages_conversation_timestamp ON message_rows (conversation_id, timestamp, id)',
+  );
+  late final Index idxMessagesTimestamp = Index(
+    'idx_messages_timestamp',
+    'CREATE INDEX idx_messages_timestamp ON message_rows (timestamp)',
   );
   late final Index idxMessagesGroup = Index(
     'idx_messages_group',
@@ -15246,6 +17339,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_generation_items_mode_created',
     'CREATE INDEX idx_generation_items_mode_created ON generation_item_rows (mode, created_at)',
   );
+  late final Index idxUsageEventsDay = Index(
+    'idx_usage_events_day',
+    'CREATE INDEX idx_usage_events_day ON usage_event_rows (local_day)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -15288,10 +17385,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     generationTopicRows,
     generationBatchRows,
     generationItemRows,
+    usageEventRows,
+    usageDayRows,
     idxConversationsUpdatedAt,
     idxConversationsAssistant,
     idxMessagesConversationOrder,
     idxMessagesConversationTimestamp,
+    idxMessagesTimestamp,
     idxMessagesGroup,
     idxMessageRowsStreaming,
     idxMessagePartsRevisionOrdinal,
@@ -15313,6 +17413,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxGenerationItemsBatchOrdinal,
     idxGenerationItemsFavorite,
     idxGenerationItemsModeCreated,
+    idxUsageEventsDay,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -25990,6 +28091,974 @@ typedef $$GenerationItemRowsTableProcessedTableManager =
       GenerationItemRow,
       PrefetchHooks Function({bool batchId})
     >;
+typedef $$UsageEventRowsTableCreateCompanionBuilder =
+    UsageEventRowsCompanion Function({
+      Value<int> id,
+      required DateTime timestamp,
+      required int localDay,
+      required String purpose,
+      required String providerId,
+      required String modelId,
+      Value<String> assistantId,
+      Value<String?> conversationId,
+      Value<String?> messageId,
+      Value<int> inputTokens,
+      Value<int> outputTokens,
+      Value<int> cacheReadTokens,
+      Value<int> cacheWriteTokens,
+      Value<int> reasoningTokens,
+      Value<bool> estimated,
+      Value<String> status,
+      Value<int?> durationMs,
+      Value<int?> ttftMs,
+      Value<int?> costMicros,
+      Value<String?> currency,
+      Value<String> source,
+    });
+typedef $$UsageEventRowsTableUpdateCompanionBuilder =
+    UsageEventRowsCompanion Function({
+      Value<int> id,
+      Value<DateTime> timestamp,
+      Value<int> localDay,
+      Value<String> purpose,
+      Value<String> providerId,
+      Value<String> modelId,
+      Value<String> assistantId,
+      Value<String?> conversationId,
+      Value<String?> messageId,
+      Value<int> inputTokens,
+      Value<int> outputTokens,
+      Value<int> cacheReadTokens,
+      Value<int> cacheWriteTokens,
+      Value<int> reasoningTokens,
+      Value<bool> estimated,
+      Value<String> status,
+      Value<int?> durationMs,
+      Value<int?> ttftMs,
+      Value<int?> costMicros,
+      Value<String?> currency,
+      Value<String> source,
+    });
+
+class $$UsageEventRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $UsageEventRowsTable> {
+  $$UsageEventRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get timestamp =>
+      $composableBuilder(
+        column: $table.timestamp,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get localDay => $composableBuilder(
+    column: $table.localDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get purpose => $composableBuilder(
+    column: $table.purpose,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get modelId => $composableBuilder(
+    column: $table.modelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assistantId => $composableBuilder(
+    column: $table.assistantId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cacheReadTokens => $composableBuilder(
+    column: $table.cacheReadTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cacheWriteTokens => $composableBuilder(
+    column: $table.cacheWriteTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reasoningTokens => $composableBuilder(
+    column: $table.reasoningTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get estimated => $composableBuilder(
+    column: $table.estimated,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ttftMs => $composableBuilder(
+    column: $table.ttftMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get costMicros => $composableBuilder(
+    column: $table.costMicros,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UsageEventRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $UsageEventRowsTable> {
+  $$UsageEventRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timestamp => $composableBuilder(
+    column: $table.timestamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get localDay => $composableBuilder(
+    column: $table.localDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get purpose => $composableBuilder(
+    column: $table.purpose,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get modelId => $composableBuilder(
+    column: $table.modelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assistantId => $composableBuilder(
+    column: $table.assistantId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cacheReadTokens => $composableBuilder(
+    column: $table.cacheReadTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cacheWriteTokens => $composableBuilder(
+    column: $table.cacheWriteTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reasoningTokens => $composableBuilder(
+    column: $table.reasoningTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get estimated => $composableBuilder(
+    column: $table.estimated,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ttftMs => $composableBuilder(
+    column: $table.ttftMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get costMicros => $composableBuilder(
+    column: $table.costMicros,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UsageEventRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $UsageEventRowsTable> {
+  $$UsageEventRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get timestamp =>
+      $composableBuilder(column: $table.timestamp, builder: (column) => column);
+
+  GeneratedColumn<int> get localDay =>
+      $composableBuilder(column: $table.localDay, builder: (column) => column);
+
+  GeneratedColumn<String> get purpose =>
+      $composableBuilder(column: $table.purpose, builder: (column) => column);
+
+  GeneratedColumn<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get modelId =>
+      $composableBuilder(column: $table.modelId, builder: (column) => column);
+
+  GeneratedColumn<String> get assistantId => $composableBuilder(
+    column: $table.assistantId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get messageId =>
+      $composableBuilder(column: $table.messageId, builder: (column) => column);
+
+  GeneratedColumn<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get cacheReadTokens => $composableBuilder(
+    column: $table.cacheReadTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get cacheWriteTokens => $composableBuilder(
+    column: $table.cacheWriteTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reasoningTokens => $composableBuilder(
+    column: $table.reasoningTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get estimated =>
+      $composableBuilder(column: $table.estimated, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get ttftMs =>
+      $composableBuilder(column: $table.ttftMs, builder: (column) => column);
+
+  GeneratedColumn<int> get costMicros => $composableBuilder(
+    column: $table.costMicros,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+}
+
+class $$UsageEventRowsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $UsageEventRowsTable,
+          UsageEventRow,
+          $$UsageEventRowsTableFilterComposer,
+          $$UsageEventRowsTableOrderingComposer,
+          $$UsageEventRowsTableAnnotationComposer,
+          $$UsageEventRowsTableCreateCompanionBuilder,
+          $$UsageEventRowsTableUpdateCompanionBuilder,
+          (
+            UsageEventRow,
+            BaseReferences<_$AppDatabase, $UsageEventRowsTable, UsageEventRow>,
+          ),
+          UsageEventRow,
+          PrefetchHooks Function()
+        > {
+  $$UsageEventRowsTableTableManager(
+    _$AppDatabase db,
+    $UsageEventRowsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UsageEventRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UsageEventRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UsageEventRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> timestamp = const Value.absent(),
+                Value<int> localDay = const Value.absent(),
+                Value<String> purpose = const Value.absent(),
+                Value<String> providerId = const Value.absent(),
+                Value<String> modelId = const Value.absent(),
+                Value<String> assistantId = const Value.absent(),
+                Value<String?> conversationId = const Value.absent(),
+                Value<String?> messageId = const Value.absent(),
+                Value<int> inputTokens = const Value.absent(),
+                Value<int> outputTokens = const Value.absent(),
+                Value<int> cacheReadTokens = const Value.absent(),
+                Value<int> cacheWriteTokens = const Value.absent(),
+                Value<int> reasoningTokens = const Value.absent(),
+                Value<bool> estimated = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int?> durationMs = const Value.absent(),
+                Value<int?> ttftMs = const Value.absent(),
+                Value<int?> costMicros = const Value.absent(),
+                Value<String?> currency = const Value.absent(),
+                Value<String> source = const Value.absent(),
+              }) => UsageEventRowsCompanion(
+                id: id,
+                timestamp: timestamp,
+                localDay: localDay,
+                purpose: purpose,
+                providerId: providerId,
+                modelId: modelId,
+                assistantId: assistantId,
+                conversationId: conversationId,
+                messageId: messageId,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                cacheReadTokens: cacheReadTokens,
+                cacheWriteTokens: cacheWriteTokens,
+                reasoningTokens: reasoningTokens,
+                estimated: estimated,
+                status: status,
+                durationMs: durationMs,
+                ttftMs: ttftMs,
+                costMicros: costMicros,
+                currency: currency,
+                source: source,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime timestamp,
+                required int localDay,
+                required String purpose,
+                required String providerId,
+                required String modelId,
+                Value<String> assistantId = const Value.absent(),
+                Value<String?> conversationId = const Value.absent(),
+                Value<String?> messageId = const Value.absent(),
+                Value<int> inputTokens = const Value.absent(),
+                Value<int> outputTokens = const Value.absent(),
+                Value<int> cacheReadTokens = const Value.absent(),
+                Value<int> cacheWriteTokens = const Value.absent(),
+                Value<int> reasoningTokens = const Value.absent(),
+                Value<bool> estimated = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int?> durationMs = const Value.absent(),
+                Value<int?> ttftMs = const Value.absent(),
+                Value<int?> costMicros = const Value.absent(),
+                Value<String?> currency = const Value.absent(),
+                Value<String> source = const Value.absent(),
+              }) => UsageEventRowsCompanion.insert(
+                id: id,
+                timestamp: timestamp,
+                localDay: localDay,
+                purpose: purpose,
+                providerId: providerId,
+                modelId: modelId,
+                assistantId: assistantId,
+                conversationId: conversationId,
+                messageId: messageId,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                cacheReadTokens: cacheReadTokens,
+                cacheWriteTokens: cacheWriteTokens,
+                reasoningTokens: reasoningTokens,
+                estimated: estimated,
+                status: status,
+                durationMs: durationMs,
+                ttftMs: ttftMs,
+                costMicros: costMicros,
+                currency: currency,
+                source: source,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$UsageEventRowsTable, UsageEventRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $UsageEventRowsTable,
+                    UsageEventRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UsageEventRowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $UsageEventRowsTable,
+      UsageEventRow,
+      $$UsageEventRowsTableFilterComposer,
+      $$UsageEventRowsTableOrderingComposer,
+      $$UsageEventRowsTableAnnotationComposer,
+      $$UsageEventRowsTableCreateCompanionBuilder,
+      $$UsageEventRowsTableUpdateCompanionBuilder,
+      (
+        UsageEventRow,
+        BaseReferences<_$AppDatabase, $UsageEventRowsTable, UsageEventRow>,
+      ),
+      UsageEventRow,
+      PrefetchHooks Function()
+    >;
+typedef $$UsageDayRowsTableCreateCompanionBuilder =
+    UsageDayRowsCompanion Function({
+      required int localDay,
+      required String providerId,
+      required String modelId,
+      required String purpose,
+      required String assistantId,
+      required String currency,
+      Value<int> requests,
+      Value<int> estimatedRequests,
+      Value<int> inputTokens,
+      Value<int> outputTokens,
+      Value<int> cacheReadTokens,
+      Value<int> cacheWriteTokens,
+      Value<int> reasoningTokens,
+      Value<int> costMicros,
+      Value<int> speedTokens,
+      Value<int> speedMs,
+      Value<int> rowid,
+    });
+typedef $$UsageDayRowsTableUpdateCompanionBuilder =
+    UsageDayRowsCompanion Function({
+      Value<int> localDay,
+      Value<String> providerId,
+      Value<String> modelId,
+      Value<String> purpose,
+      Value<String> assistantId,
+      Value<String> currency,
+      Value<int> requests,
+      Value<int> estimatedRequests,
+      Value<int> inputTokens,
+      Value<int> outputTokens,
+      Value<int> cacheReadTokens,
+      Value<int> cacheWriteTokens,
+      Value<int> reasoningTokens,
+      Value<int> costMicros,
+      Value<int> speedTokens,
+      Value<int> speedMs,
+      Value<int> rowid,
+    });
+
+class $$UsageDayRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $UsageDayRowsTable> {
+  $$UsageDayRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get localDay => $composableBuilder(
+    column: $table.localDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get modelId => $composableBuilder(
+    column: $table.modelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get purpose => $composableBuilder(
+    column: $table.purpose,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assistantId => $composableBuilder(
+    column: $table.assistantId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get requests => $composableBuilder(
+    column: $table.requests,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get estimatedRequests => $composableBuilder(
+    column: $table.estimatedRequests,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cacheReadTokens => $composableBuilder(
+    column: $table.cacheReadTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cacheWriteTokens => $composableBuilder(
+    column: $table.cacheWriteTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reasoningTokens => $composableBuilder(
+    column: $table.reasoningTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get costMicros => $composableBuilder(
+    column: $table.costMicros,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get speedTokens => $composableBuilder(
+    column: $table.speedTokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get speedMs => $composableBuilder(
+    column: $table.speedMs,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UsageDayRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $UsageDayRowsTable> {
+  $$UsageDayRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get localDay => $composableBuilder(
+    column: $table.localDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get modelId => $composableBuilder(
+    column: $table.modelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get purpose => $composableBuilder(
+    column: $table.purpose,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assistantId => $composableBuilder(
+    column: $table.assistantId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get requests => $composableBuilder(
+    column: $table.requests,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get estimatedRequests => $composableBuilder(
+    column: $table.estimatedRequests,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cacheReadTokens => $composableBuilder(
+    column: $table.cacheReadTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cacheWriteTokens => $composableBuilder(
+    column: $table.cacheWriteTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reasoningTokens => $composableBuilder(
+    column: $table.reasoningTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get costMicros => $composableBuilder(
+    column: $table.costMicros,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get speedTokens => $composableBuilder(
+    column: $table.speedTokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get speedMs => $composableBuilder(
+    column: $table.speedMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UsageDayRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $UsageDayRowsTable> {
+  $$UsageDayRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get localDay =>
+      $composableBuilder(column: $table.localDay, builder: (column) => column);
+
+  GeneratedColumn<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get modelId =>
+      $composableBuilder(column: $table.modelId, builder: (column) => column);
+
+  GeneratedColumn<String> get purpose =>
+      $composableBuilder(column: $table.purpose, builder: (column) => column);
+
+  GeneratedColumn<String> get assistantId => $composableBuilder(
+    column: $table.assistantId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<int> get requests =>
+      $composableBuilder(column: $table.requests, builder: (column) => column);
+
+  GeneratedColumn<int> get estimatedRequests => $composableBuilder(
+    column: $table.estimatedRequests,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get inputTokens => $composableBuilder(
+    column: $table.inputTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get outputTokens => $composableBuilder(
+    column: $table.outputTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get cacheReadTokens => $composableBuilder(
+    column: $table.cacheReadTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get cacheWriteTokens => $composableBuilder(
+    column: $table.cacheWriteTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reasoningTokens => $composableBuilder(
+    column: $table.reasoningTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get costMicros => $composableBuilder(
+    column: $table.costMicros,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get speedTokens => $composableBuilder(
+    column: $table.speedTokens,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get speedMs =>
+      $composableBuilder(column: $table.speedMs, builder: (column) => column);
+}
+
+class $$UsageDayRowsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $UsageDayRowsTable,
+          UsageDayRow,
+          $$UsageDayRowsTableFilterComposer,
+          $$UsageDayRowsTableOrderingComposer,
+          $$UsageDayRowsTableAnnotationComposer,
+          $$UsageDayRowsTableCreateCompanionBuilder,
+          $$UsageDayRowsTableUpdateCompanionBuilder,
+          (
+            UsageDayRow,
+            BaseReferences<_$AppDatabase, $UsageDayRowsTable, UsageDayRow>,
+          ),
+          UsageDayRow,
+          PrefetchHooks Function()
+        > {
+  $$UsageDayRowsTableTableManager(_$AppDatabase db, $UsageDayRowsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UsageDayRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UsageDayRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UsageDayRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> localDay = const Value.absent(),
+                Value<String> providerId = const Value.absent(),
+                Value<String> modelId = const Value.absent(),
+                Value<String> purpose = const Value.absent(),
+                Value<String> assistantId = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<int> requests = const Value.absent(),
+                Value<int> estimatedRequests = const Value.absent(),
+                Value<int> inputTokens = const Value.absent(),
+                Value<int> outputTokens = const Value.absent(),
+                Value<int> cacheReadTokens = const Value.absent(),
+                Value<int> cacheWriteTokens = const Value.absent(),
+                Value<int> reasoningTokens = const Value.absent(),
+                Value<int> costMicros = const Value.absent(),
+                Value<int> speedTokens = const Value.absent(),
+                Value<int> speedMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UsageDayRowsCompanion(
+                localDay: localDay,
+                providerId: providerId,
+                modelId: modelId,
+                purpose: purpose,
+                assistantId: assistantId,
+                currency: currency,
+                requests: requests,
+                estimatedRequests: estimatedRequests,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                cacheReadTokens: cacheReadTokens,
+                cacheWriteTokens: cacheWriteTokens,
+                reasoningTokens: reasoningTokens,
+                costMicros: costMicros,
+                speedTokens: speedTokens,
+                speedMs: speedMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int localDay,
+                required String providerId,
+                required String modelId,
+                required String purpose,
+                required String assistantId,
+                required String currency,
+                Value<int> requests = const Value.absent(),
+                Value<int> estimatedRequests = const Value.absent(),
+                Value<int> inputTokens = const Value.absent(),
+                Value<int> outputTokens = const Value.absent(),
+                Value<int> cacheReadTokens = const Value.absent(),
+                Value<int> cacheWriteTokens = const Value.absent(),
+                Value<int> reasoningTokens = const Value.absent(),
+                Value<int> costMicros = const Value.absent(),
+                Value<int> speedTokens = const Value.absent(),
+                Value<int> speedMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UsageDayRowsCompanion.insert(
+                localDay: localDay,
+                providerId: providerId,
+                modelId: modelId,
+                purpose: purpose,
+                assistantId: assistantId,
+                currency: currency,
+                requests: requests,
+                estimatedRequests: estimatedRequests,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                cacheReadTokens: cacheReadTokens,
+                cacheWriteTokens: cacheWriteTokens,
+                reasoningTokens: reasoningTokens,
+                costMicros: costMicros,
+                speedTokens: speedTokens,
+                speedMs: speedMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$UsageDayRowsTable, UsageDayRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $UsageDayRowsTable,
+                    UsageDayRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UsageDayRowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $UsageDayRowsTable,
+      UsageDayRow,
+      $$UsageDayRowsTableFilterComposer,
+      $$UsageDayRowsTableOrderingComposer,
+      $$UsageDayRowsTableAnnotationComposer,
+      $$UsageDayRowsTableCreateCompanionBuilder,
+      $$UsageDayRowsTableUpdateCompanionBuilder,
+      (
+        UsageDayRow,
+        BaseReferences<_$AppDatabase, $UsageDayRowsTable, UsageDayRow>,
+      ),
+      UsageDayRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -26071,4 +29140,8 @@ class $AppDatabaseManager {
       $$GenerationBatchRowsTableTableManager(_db, _db.generationBatchRows);
   $$GenerationItemRowsTableTableManager get generationItemRows =>
       $$GenerationItemRowsTableTableManager(_db, _db.generationItemRows);
+  $$UsageEventRowsTableTableManager get usageEventRows =>
+      $$UsageEventRowsTableTableManager(_db, _db.usageEventRows);
+  $$UsageDayRowsTableTableManager get usageDayRows =>
+      $$UsageDayRowsTableTableManager(_db, _db.usageDayRows);
 }

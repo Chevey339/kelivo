@@ -27,3 +27,6 @@ void checkRequestTimeout(CancelToken token) {
   final reason = token.cancelError?.error;
   if (reason is RequestTimeoutException) throw reason;
 }
+
+bool isRequestTimeout(CancelToken token) =>
+    token.cancelError?.error is RequestTimeoutException;

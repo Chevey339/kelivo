@@ -5729,6 +5729,51 @@ void main() {
       },
     );
 
+    test('a legacy merge restore brings the usage of its replies', () async {
+      final chatsFile = File('${root.path}/usage_chats.json');
+      await chatsFile.writeAsString(
+        jsonEncode({
+          'conversations': [
+            Conversation(
+              id: 'legacy-usage',
+              title: 'Legacy',
+              messageIds: const ['legacy-reply'],
+            ).toJson(),
+          ],
+          'messages': [
+            ChatMessage(
+              id: 'legacy-reply',
+              role: 'assistant',
+              content: 'hi',
+              conversationId: 'legacy-usage',
+              providerId: 'p',
+              modelId: 'm',
+              totalTokens: 120,
+            ).toJson(),
+          ],
+        }),
+      );
+      final zipFile = File('${root.path}/legacy_usage_restore.zip');
+      final encoder = ZipFileEncoder();
+      encoder.create(zipFile.path);
+      encoder.addFileSync(validSettingsFile, 'settings.json');
+      encoder.addFileSync(chatsFile, 'chats.json');
+      encoder.closeSync();
+      final chatService = ChatService();
+      await chatService.init();
+      addTearDown(chatService.close);
+
+      await DataSync(
+        businessRepository: businessRepository,
+        chatService: chatService,
+      ).restoreFromLocalFile(zipFile, _withoutAssets, mode: RestoreMode.merge);
+
+      final ledger = await chatService.usageLedger();
+      final requests = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(requests.single.inputTokens, 120);
+      expect(requests.single.backfilled, isTrue);
+    });
+
     test(
       'reports an invalid settings backup instead of returning success',
       () async {

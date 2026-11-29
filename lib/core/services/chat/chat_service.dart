@@ -35,6 +35,7 @@ import '../../database/business_data.dart';
 import '../../database/business_repository.dart';
 import '../../database/chat_database_gateway.dart';
 import '../../database/chat_database_repository.dart';
+import '../../database/usage_ledger_repository.dart';
 import '../../database/message_search_index.dart';
 import '../backup/backup_cancel_token.dart';
 import '../backup/backup_isolate_runner.dart';
@@ -378,9 +379,6 @@ class ChatService extends ChangeNotifier {
     if (_initialized) return _repo;
     return _existingRepository;
   }
-
-  int _statisticsRevision = 0;
-  int get statisticsRevision => _statisticsRevision;
 
   // Bumped only when sidebar list semantics change (conversation add/remove,
   // rename, pin, ordering via updatedAt, assistant/MCP association). Message
@@ -1575,21 +1573,10 @@ class ChatService extends ChangeNotifier {
     if (_initialized) await _repo.messageSearch.catchUp(onProgress: onProgress);
   }
 
-  Future<ChatStatsAggregate> loadStatsAggregate({
-    required DateTime? rangeStart,
-    required DateTime? rangeEndExclusive,
-    required DateTime heatmapStart,
-    required DateTime trendStart,
-    required DateTime trendEndExclusive,
-  }) async {
+  /// The usage ledger behind the statistics page.
+  Future<UsageLedgerRepository> usageLedger() async {
     if (!_initialized) await init();
-    return _repo.queryStatsAggregate(
-      rangeStart: rangeStart,
-      rangeEndExclusive: rangeEndExclusive,
-      heatmapStart: heatmapStart,
-      trendStart: trendStart,
-      trendEndExclusive: trendEndExclusive,
-    );
+    return _repo.usageLedger;
   }
 
   List<ChatMessage> getMessages(String conversationId) {
@@ -4379,7 +4366,6 @@ class ChatService extends ChangeNotifier {
         await _synchronizePersistedMessageAssetsBestEffort(message.id);
       }
       _bumpCompressionHistoryRevision(message.conversationId);
-      _statisticsRevision++;
       notifyListeners();
       await _collectDueAssetsAfterGeneration();
       return null;
@@ -4409,7 +4395,6 @@ class ChatService extends ChangeNotifier {
     }
     _cachePersistedCheckpoint(message, toolEvents);
     _bumpCompressionHistoryRevision(message.conversationId);
-    _statisticsRevision++;
     notifyListeners();
     await _collectDueAssetsAfterGeneration();
     return run;

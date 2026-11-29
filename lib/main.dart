@@ -3,6 +3,7 @@ import 'core/services/media/media_generation_runner.dart';
 import 'features/media/providers/media_creation_controller.dart';
 import 'features/side_panel/desktop_side_panel_controller.dart';
 import 'core/services/scheduled_tasks_service.dart';
+import 'core/services/usage/usage_recorder.dart';
 import 'core/services/auth/provider_oauth_service.dart';
 import 'package:Kelivo/core/services/sandbox/workspace_channel.dart';
 import 'package:Kelivo/core/providers/external_mounts_provider.dart';
@@ -539,6 +540,9 @@ Future<void> main(List<String> arguments) async {
         final chatService = ChatService(
           existingRepository: processDatabaseLease.chatRepository,
         );
+        UsageRecorder.instance
+          ..isTemporaryConversation = chatService.isTemporaryConversation
+          ..attach(processDatabaseLease.chatRepository.usageLedger);
         final mediaRunner = MediaGenerationRunner(
           repository: processDatabaseLease.mediaRepository,
           files: const MediaFileStore(),
@@ -815,6 +819,7 @@ void _installExitFlush(
           mediaRunner.shutdown(),
         ]);
       } finally {
+        await UsageRecorder.instance.detach();
         await chatService.close();
       }
     },

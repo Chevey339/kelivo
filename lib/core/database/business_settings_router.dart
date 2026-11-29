@@ -660,6 +660,7 @@ final class BusinessSettingsRouter {
             'balanceMethod',
             'balanceBody',
             'claudePromptCachingTtl',
+            'topUpCurrency',
           },
           booleans: const {
             'enabled',
@@ -673,6 +674,7 @@ final class BusinessSettingsRouter {
             'balanceRefreshOnReply',
             'claudePromptCachingEnabled',
           },
+          numbers: const {'priceRate', 'topUpRate'},
           lists: const {'models', 'apiKeys', 'customHeaders', 'customBody'},
           objectLists: const {'balanceHeaders'},
           maps: const {

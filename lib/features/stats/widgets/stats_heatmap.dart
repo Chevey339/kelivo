@@ -16,6 +16,7 @@ const double _heatMonthLabelHeight = 12;
 const double _heatMonthLabelGap = 4;
 const double _heatWeekdayLabelWidth = 18;
 const double _heatLegendMinWidth = 170;
+const double _heatMaxScale = 1.4;
 
 class StatsHeatmap extends StatefulWidget {
   const StatsHeatmap({super.key, required this.days});
@@ -62,111 +63,103 @@ class _StatsHeatmapState extends State<StatsHeatmap> {
     final contentWidth = _heatmapContentWidth(weeks);
     final localeName = Localizations.localeOf(context).toLanguageTag();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final grid = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _WeekdayLabels(localeName: localeName),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  _scheduleScrollToLatest();
-                  return ScrollConfiguration(
-                    behavior: ScrollConfiguration.of(context).copyWith(
-                      dragDevices: {
-                        PointerDeviceKind.touch,
-                        PointerDeviceKind.mouse,
-                        PointerDeviceKind.trackpad,
-                        PointerDeviceKind.stylus,
-                      },
-                    ),
-                    child: SingleChildScrollView(
-                      controller: _scrollController,
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        width: contentWidth,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (var i = 0; i < weeks.length; i++) ...[
-                                  _MonthLabel(
-                                    week: weeks[i],
-                                    localeName: localeName,
-                                  ),
-                                  if (i < weeks.length - 1)
-                                    const SizedBox(width: _heatWeekGap),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: _heatMonthLabelGap),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (var i = 0; i < weeks.length; i++) ...[
-                                  Column(
-                                    children: [
-                                      for (final day in weeks[i])
-                                        _HeatCellSlot(
-                                          day: day,
-                                          level: _level(
-                                            day.count,
-                                            q1: q1,
-                                            q2: q2,
-                                            q3: q3,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  if (i < weeks.length - 1)
-                                    const SizedBox(width: _heatWeekGap),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
+            for (var i = 0; i < weeks.length; i++) ...[
+              _MonthLabel(week: weeks[i], localeName: localeName),
+              if (i < weeks.length - 1) const SizedBox(width: _heatWeekGap),
+            ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: _heatMonthLabelGap),
         Row(
-          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(width: _heatWeekdayLabelWidth),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return Align(
-                    alignment: Alignment.centerLeft,
-                    child: SizedBox(
-                      width: math.min(
-                        math.max(contentWidth, _heatLegendMinWidth),
-                        constraints.maxWidth,
-                      ),
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: _HeatmapLegend(
-                          style: _legendStyle(context),
-                          l10n: l10n,
-                        ),
-                      ),
+            for (var i = 0; i < weeks.length; i++) ...[
+              Column(
+                children: [
+                  for (final day in weeks[i])
+                    _HeatCellSlot(
+                      day: day,
+                      level: _level(day.count, q1: q1, q2: q2, q3: q3),
                     ),
-                  );
-                },
+                ],
               ),
-            ),
+              if (i < weeks.length - 1) const SizedBox(width: _heatWeekGap),
+            ],
           ],
         ),
       ],
+    );
+    final naturalWidth = _heatWeekdayLabelWidth + contentWidth;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // A year that fits is enlarged to fill a wide card; one that does
+        // not scrolls, starting at the latest week.
+        final fits = contentWidth > 0 && constraints.maxWidth >= naturalWidth;
+        final width = fits
+            ? math.min(constraints.maxWidth, naturalWidth * _heatMaxScale)
+            : constraints.maxWidth;
+        if (!fits) _scheduleScrollToLatest();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: width,
+              child: fits
+                  ? FittedBox(
+                      fit: BoxFit.fitWidth,
+                      alignment: Alignment.topLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _WeekdayLabels(localeName: localeName),
+                          SizedBox(width: contentWidth, child: grid),
+                        ],
+                      ),
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _WeekdayLabels(localeName: localeName),
+                        Expanded(
+                          child: ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context).copyWith(
+                              dragDevices: {
+                                PointerDeviceKind.touch,
+                                PointerDeviceKind.mouse,
+                                PointerDeviceKind.trackpad,
+                                PointerDeviceKind.stylus,
+                              },
+                            ),
+                            child: SingleChildScrollView(
+                              controller: _scrollController,
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(width: contentWidth, child: grid),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            const SizedBox(height: 10),
+            // The legend ends where the grid does.
+            SizedBox(
+              width: math.max(width, _heatLegendMinWidth),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _HeatmapLegend(style: _legendStyle(context), l10n: l10n),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

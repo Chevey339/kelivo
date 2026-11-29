@@ -1,3 +1,4 @@
+import '../../models/usage_event.dart';
 import 'dart:async';
 import 'dart:collection';
 
@@ -140,6 +141,10 @@ class MemoryPipelineService {
     ReasoningRequest reasoning = ReasoningRequest.auto,
   }) {
     return ChatApiService.generateText(
+      attribution: UsageAttribution(
+        UsagePurpose.memory,
+        conversationId: conversationId,
+      ),
       conversationId: conversationId,
       config: config,
       modelId: modelId,

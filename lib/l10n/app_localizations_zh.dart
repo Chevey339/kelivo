@@ -397,13 +397,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statsPageRangeAllTime => '全部';
 
   @override
-  String get statsPageRangeLast30Days => '最近 30 天';
-
-  @override
-  String get statsPageRangePreviousMonth => '上个月';
-
-  @override
-  String get statsPageRangePreviousQuarter => '上个季度';
+  String get statsPageRangeLast30Days => '30 天';
 
   @override
   String get statsPageRangeCustom => '自定义';
@@ -418,71 +412,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statsPageHeatmapMore => '多';
 
   @override
-  String get statsPageSummaryTitle => '总览';
-
-  @override
-  String get statsPageTotalConversations => '总对话数';
-
-  @override
-  String get statsPageTotalMessages => '总消息数';
-
-  @override
-  String get statsPageInputTokens => '输入 Tokens';
-
-  @override
-  String get statsPageOutputTokens => '输出 Tokens';
-
-  @override
-  String get statsPageCachedTokens => '缓存 Tokens';
-
-  @override
-  String get statsPageLaunchCount => '应用启动次数';
-
-  @override
-  String statsPageCost(String currency) {
-    return '费用 ($currency)';
-  }
-
-  @override
-  String statsPageModelsWithoutPricing(int count) {
-    return '$count 个模型无定价';
-  }
-
-  @override
-  String get statsPageUsageTrendTitle => '用量趋势';
-
-  @override
-  String get statsPageModelUsageTitle => '模型使用率';
-
-  @override
-  String get statsPageAssistantUsageTitle => '助手使用率';
-
-  @override
-  String get statsPageTopicVolumeTitle => '话题内容量';
-
-  @override
   String get statsPageModelColumn => '模型';
 
   @override
   String get statsPageAssistantColumn => '助手';
 
   @override
-  String get statsPageTopicColumn => '话题';
-
-  @override
-  String get statsPageMessagesColumn => '消息数';
-
-  @override
-  String get statsPageTopicsColumn => '话题数';
-
-  @override
-  String get statsPageEmptyTitle => '暂无统计数据';
-
-  @override
-  String get statsPageShowAllTooltip => '查看全部';
-
-  @override
-  String get statsPageClose => '关闭';
+  String get statsPageEmptyTitle => '还没有用量记录';
 
   @override
   String get statsPageUnknownProvider => '未知供应商';
@@ -16221,6 +16157,316 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themePaletteCustom => '自定义';
+
+  @override
+  String get statsPageClose => '关闭';
+
+  @override
+  String get statsPageRangeToday => '今天';
+
+  @override
+  String get statsPageRangeLast7Days => '7 天';
+
+  @override
+  String get statsPageRangeThisMonth => '本月';
+
+  @override
+  String get statsPageTabOverview => '概览';
+
+  @override
+  String get statsPageTabRequests => '请求明细';
+
+  @override
+  String get statsPageHeatMessages => '消息';
+
+  @override
+  String get statsPageMetricTokens => 'Token';
+
+  @override
+  String get statsPageMetricCost => '费用';
+
+  @override
+  String get statsPageMetricRequests => '请求数';
+
+  @override
+  String statsPageHeatmapSummary(int active, int streak) {
+    return '过去一年 · 活跃 $active 天 · 最长连续 $streak 天';
+  }
+
+  @override
+  String get statsPageCostTitle => '本期花费';
+
+  @override
+  String statsPageCostChange(String change) {
+    return '较上期 $change';
+  }
+
+  @override
+  String statsPageRequestCount(String count) {
+    return '$count 次请求';
+  }
+
+  @override
+  String statsPageRequestTimes(String count) {
+    return '$count 次';
+  }
+
+  @override
+  String statsPageTokenCount(String count) {
+    return '$count tokens';
+  }
+
+  @override
+  String statsPageCacheHit(String rate) {
+    return '缓存命中 $rate';
+  }
+
+  @override
+  String get statsPageByProvider => '按供应商';
+
+  @override
+  String get statsPageByModel => '按模型';
+
+  @override
+  String get statsPageByPurpose => '按用途';
+
+  @override
+  String get statsPageByAssistant => '按助手';
+
+  @override
+  String get statsPageDimensionProvider => '供应商';
+
+  @override
+  String get statsPageOther => '其他';
+
+  @override
+  String get statsPageTrendTitle => '趋势';
+
+  @override
+  String get statsPageCompositionTitle => 'Token 构成';
+
+  @override
+  String get statsPageUncachedInput => '未命中缓存的输入';
+
+  @override
+  String get statsPageCacheRead => '缓存读取';
+
+  @override
+  String get statsPageCacheWrite => '缓存写入';
+
+  @override
+  String get statsPageOutput => '输出';
+
+  @override
+  String get statsPageReasoning => '其中推理';
+
+  @override
+  String get statsPageCacheHint => '缓存读取按缓存价计费，命中越高，同样的输入越便宜。';
+
+  @override
+  String get statsPagePurposeTitle => '用途';
+
+  @override
+  String get statsPagePurposeHint => '聊天之外的请求也在这里';
+
+  @override
+  String get statsPagePurposeChat => '聊天';
+
+  @override
+  String get statsPagePurposeToolRound => '工具续轮';
+
+  @override
+  String get statsPagePurposeTitleGeneration => '标题生成';
+
+  @override
+  String get statsPagePurposeSummary => '摘要';
+
+  @override
+  String get statsPagePurposeTranslate => '翻译';
+
+  @override
+  String get statsPagePurposeOcr => 'OCR';
+
+  @override
+  String get statsPagePurposeSuggestion => '对话建议';
+
+  @override
+  String get statsPagePurposeMemory => '记忆';
+
+  @override
+  String get statsPagePurposeCompression => '上下文压缩';
+
+  @override
+  String get statsPagePurposeScheduled => '定时任务';
+
+  @override
+  String get statsPagePurposeMedia => '创作';
+
+  @override
+  String get statsPageModelTitle => '模型';
+
+  @override
+  String get statsPageRequestsColumn => '请求';
+
+  @override
+  String get statsPageInputColumn => '输入';
+
+  @override
+  String get statsPageOutputColumn => '输出';
+
+  @override
+  String get statsPageCacheHitColumn => '缓存命中';
+
+  @override
+  String get statsPageSpeedColumn => '平均速度';
+
+  @override
+  String get statsPageCostColumn => '费用';
+
+  @override
+  String get statsPageTimeColumn => '时间';
+
+  @override
+  String get statsPageDurationColumn => '耗时';
+
+  @override
+  String statsPageSpeedValue(String speed) {
+    return '$speed tok/s';
+  }
+
+  @override
+  String get statsPageEstimatedHint => '≈ 表示供应商没有回报用量，由本地估算。';
+
+  @override
+  String get statsPageUnpriced => '未定价';
+
+  @override
+  String get statsPageSetPrice => '设置价格';
+
+  @override
+  String get statsPageShowMore => '显示更多';
+
+  @override
+  String get statsPageShowLess => '收起';
+
+  @override
+  String get statsPageConversationTitle => '会话排行';
+
+  @override
+  String get statsPageModelUsageTitle => '模型使用率';
+
+  @override
+  String get statsPageAssistantUsageTitle => '助手使用率';
+
+  @override
+  String get statsPageTopicVolumeTitle => '话题内容量';
+
+  @override
+  String get statsPageTopicColumn => '话题';
+
+  @override
+  String get statsPageMessagesColumn => '消息数';
+
+  @override
+  String get statsPageTopicsColumn => '话题数';
+
+  @override
+  String get statsPageShowAll => '查看全部';
+
+  @override
+  String get statsPageRankEmpty => '暂无数据';
+
+  @override
+  String get statsPageDeletedConversation => '已删除的会话';
+
+  @override
+  String get statsPageDeletedAssistant => '已删除的助手';
+
+  @override
+  String get statsPageQuotaTitle => '订阅额度';
+
+  @override
+  String get statsPageEmptyBody => '发出下一条消息后，这里开始记账。删除会话不会抹掉已经产生的用量。';
+
+  @override
+  String statsPageUnpricedNotice(int count, String tokens) {
+    return '$count 个模型没有价格，$tokens tokens 未计入花费。';
+  }
+
+  @override
+  String statsPageOtherCurrencyNotice(int count) {
+    return '$count 次请求按其他币种计价，未计入花费。设置汇率后即可计入。';
+  }
+
+  @override
+  String get statsPageFootnote => '费用按你设置的价格、倍率与汇率在本地估算，以供应商账单为准。';
+
+  @override
+  String get statsPageReprice => '按当前价格重算';
+
+  @override
+  String get statsPageRepriceBody =>
+      '将用当前的模型价格、供应商倍率和汇率重新计算所选时间段内的费用。模型已没有价格的请求保留原费用。';
+
+  @override
+  String get statsPageCurrencyTitle => '显示币种';
+
+  @override
+  String get statsPageCurrencyRateLabel => '汇率';
+
+  @override
+  String get statsPageCurrencyRateHint => '用于换算以另一种币种标价的模型。留空则不换算。';
+
+  @override
+  String get statsPageRequestStopped => '已停止';
+
+  @override
+  String get statsPageRequestFailed => '失败';
+
+  @override
+  String get statsPageRequestBackfilled => '历史';
+
+  @override
+  String providerPricingTitle(String name) {
+    return '计价 · $name';
+  }
+
+  @override
+  String get providerPricingEntry => '计价';
+
+  @override
+  String get providerPricingRateLabel => '价格倍率';
+
+  @override
+  String get providerPricingRateSuffix => '× 模型标价';
+
+  @override
+  String get providerPricingRateHint => '该供应商相对模型标价的计费系数，1 表示按标价。';
+
+  @override
+  String get providerPricingTopUpLabel => '充值汇率';
+
+  @override
+  String get providerPricingTopUpSuffix => '= 1 站内额度';
+
+  @override
+  String get providerPricingTopUpHint => '1 单位站内额度实际花了你多少钱。留空则按标价币种显示。';
+
+  @override
+  String get providerPricingExampleTitle => '标价 \$1.00 / 百万 tokens 的模型，实际按';
+
+  @override
+  String get providerPricingExampleList => '按标价';
+
+  @override
+  String providerPricingExampleRate(String rate) {
+    return '× 价格倍率 $rate';
+  }
+
+  @override
+  String providerPricingExampleTopUp(String rate) {
+    return '× 充值汇率 $rate';
+  }
 
   @override
   String get compressionNativeImported => '已载入服务端压缩结果';
@@ -18423,13 +18669,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get statsPageRangeAllTime => '全部';
 
   @override
-  String get statsPageRangeLast30Days => '最近 30 天';
-
-  @override
-  String get statsPageRangePreviousMonth => '上个月';
-
-  @override
-  String get statsPageRangePreviousQuarter => '上个季度';
+  String get statsPageRangeLast30Days => '30 天';
 
   @override
   String get statsPageRangeCustom => '自定义';
@@ -18444,71 +18684,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get statsPageHeatmapMore => '多';
 
   @override
-  String get statsPageSummaryTitle => '总览';
-
-  @override
-  String get statsPageTotalConversations => '总对话数';
-
-  @override
-  String get statsPageTotalMessages => '总消息数';
-
-  @override
-  String get statsPageInputTokens => '输入 Tokens';
-
-  @override
-  String get statsPageOutputTokens => '输出 Tokens';
-
-  @override
-  String get statsPageCachedTokens => '缓存 Tokens';
-
-  @override
-  String get statsPageLaunchCount => '应用启动次数';
-
-  @override
-  String statsPageCost(String currency) {
-    return '费用 ($currency)';
-  }
-
-  @override
-  String statsPageModelsWithoutPricing(int count) {
-    return '$count 个模型无定价';
-  }
-
-  @override
-  String get statsPageUsageTrendTitle => '用量趋势';
-
-  @override
-  String get statsPageModelUsageTitle => '模型使用率';
-
-  @override
-  String get statsPageAssistantUsageTitle => '助手使用率';
-
-  @override
-  String get statsPageTopicVolumeTitle => '话题内容量';
-
-  @override
   String get statsPageModelColumn => '模型';
 
   @override
   String get statsPageAssistantColumn => '助手';
 
   @override
-  String get statsPageTopicColumn => '话题';
-
-  @override
-  String get statsPageMessagesColumn => '消息数';
-
-  @override
-  String get statsPageTopicsColumn => '话题数';
-
-  @override
-  String get statsPageEmptyTitle => '暂无统计数据';
-
-  @override
-  String get statsPageShowAllTooltip => '查看全部';
-
-  @override
-  String get statsPageClose => '关闭';
+  String get statsPageEmptyTitle => '还没有用量记录';
 
   @override
   String get statsPageUnknownProvider => '未知供应商';
@@ -34249,6 +34431,316 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get themePaletteCustom => '自定义';
 
   @override
+  String get statsPageClose => '关闭';
+
+  @override
+  String get statsPageRangeToday => '今天';
+
+  @override
+  String get statsPageRangeLast7Days => '7 天';
+
+  @override
+  String get statsPageRangeThisMonth => '本月';
+
+  @override
+  String get statsPageTabOverview => '概览';
+
+  @override
+  String get statsPageTabRequests => '请求明细';
+
+  @override
+  String get statsPageHeatMessages => '消息';
+
+  @override
+  String get statsPageMetricTokens => 'Token';
+
+  @override
+  String get statsPageMetricCost => '费用';
+
+  @override
+  String get statsPageMetricRequests => '请求数';
+
+  @override
+  String statsPageHeatmapSummary(int active, int streak) {
+    return '过去一年 · 活跃 $active 天 · 最长连续 $streak 天';
+  }
+
+  @override
+  String get statsPageCostTitle => '本期花费';
+
+  @override
+  String statsPageCostChange(String change) {
+    return '较上期 $change';
+  }
+
+  @override
+  String statsPageRequestCount(String count) {
+    return '$count 次请求';
+  }
+
+  @override
+  String statsPageRequestTimes(String count) {
+    return '$count 次';
+  }
+
+  @override
+  String statsPageTokenCount(String count) {
+    return '$count tokens';
+  }
+
+  @override
+  String statsPageCacheHit(String rate) {
+    return '缓存命中 $rate';
+  }
+
+  @override
+  String get statsPageByProvider => '按供应商';
+
+  @override
+  String get statsPageByModel => '按模型';
+
+  @override
+  String get statsPageByPurpose => '按用途';
+
+  @override
+  String get statsPageByAssistant => '按助手';
+
+  @override
+  String get statsPageDimensionProvider => '供应商';
+
+  @override
+  String get statsPageOther => '其他';
+
+  @override
+  String get statsPageTrendTitle => '趋势';
+
+  @override
+  String get statsPageCompositionTitle => 'Token 构成';
+
+  @override
+  String get statsPageUncachedInput => '未命中缓存的输入';
+
+  @override
+  String get statsPageCacheRead => '缓存读取';
+
+  @override
+  String get statsPageCacheWrite => '缓存写入';
+
+  @override
+  String get statsPageOutput => '输出';
+
+  @override
+  String get statsPageReasoning => '其中推理';
+
+  @override
+  String get statsPageCacheHint => '缓存读取按缓存价计费，命中越高，同样的输入越便宜。';
+
+  @override
+  String get statsPagePurposeTitle => '用途';
+
+  @override
+  String get statsPagePurposeHint => '聊天之外的请求也在这里';
+
+  @override
+  String get statsPagePurposeChat => '聊天';
+
+  @override
+  String get statsPagePurposeToolRound => '工具续轮';
+
+  @override
+  String get statsPagePurposeTitleGeneration => '标题生成';
+
+  @override
+  String get statsPagePurposeSummary => '摘要';
+
+  @override
+  String get statsPagePurposeTranslate => '翻译';
+
+  @override
+  String get statsPagePurposeOcr => 'OCR';
+
+  @override
+  String get statsPagePurposeSuggestion => '对话建议';
+
+  @override
+  String get statsPagePurposeMemory => '记忆';
+
+  @override
+  String get statsPagePurposeCompression => '上下文压缩';
+
+  @override
+  String get statsPagePurposeScheduled => '定时任务';
+
+  @override
+  String get statsPagePurposeMedia => '创作';
+
+  @override
+  String get statsPageModelTitle => '模型';
+
+  @override
+  String get statsPageRequestsColumn => '请求';
+
+  @override
+  String get statsPageInputColumn => '输入';
+
+  @override
+  String get statsPageOutputColumn => '输出';
+
+  @override
+  String get statsPageCacheHitColumn => '缓存命中';
+
+  @override
+  String get statsPageSpeedColumn => '平均速度';
+
+  @override
+  String get statsPageCostColumn => '费用';
+
+  @override
+  String get statsPageTimeColumn => '时间';
+
+  @override
+  String get statsPageDurationColumn => '耗时';
+
+  @override
+  String statsPageSpeedValue(String speed) {
+    return '$speed tok/s';
+  }
+
+  @override
+  String get statsPageEstimatedHint => '≈ 表示供应商没有回报用量，由本地估算。';
+
+  @override
+  String get statsPageUnpriced => '未定价';
+
+  @override
+  String get statsPageSetPrice => '设置价格';
+
+  @override
+  String get statsPageShowMore => '显示更多';
+
+  @override
+  String get statsPageShowLess => '收起';
+
+  @override
+  String get statsPageConversationTitle => '会话排行';
+
+  @override
+  String get statsPageModelUsageTitle => '模型使用率';
+
+  @override
+  String get statsPageAssistantUsageTitle => '助手使用率';
+
+  @override
+  String get statsPageTopicVolumeTitle => '话题内容量';
+
+  @override
+  String get statsPageTopicColumn => '话题';
+
+  @override
+  String get statsPageMessagesColumn => '消息数';
+
+  @override
+  String get statsPageTopicsColumn => '话题数';
+
+  @override
+  String get statsPageShowAll => '查看全部';
+
+  @override
+  String get statsPageRankEmpty => '暂无数据';
+
+  @override
+  String get statsPageDeletedConversation => '已删除的会话';
+
+  @override
+  String get statsPageDeletedAssistant => '已删除的助手';
+
+  @override
+  String get statsPageQuotaTitle => '订阅额度';
+
+  @override
+  String get statsPageEmptyBody => '发出下一条消息后，这里开始记账。删除会话不会抹掉已经产生的用量。';
+
+  @override
+  String statsPageUnpricedNotice(int count, String tokens) {
+    return '$count 个模型没有价格，$tokens tokens 未计入花费。';
+  }
+
+  @override
+  String statsPageOtherCurrencyNotice(int count) {
+    return '$count 次请求按其他币种计价，未计入花费。设置汇率后即可计入。';
+  }
+
+  @override
+  String get statsPageFootnote => '费用按你设置的价格、倍率与汇率在本地估算，以供应商账单为准。';
+
+  @override
+  String get statsPageReprice => '按当前价格重算';
+
+  @override
+  String get statsPageRepriceBody =>
+      '将用当前的模型价格、供应商倍率和汇率重新计算所选时间段内的费用。模型已没有价格的请求保留原费用。';
+
+  @override
+  String get statsPageCurrencyTitle => '显示币种';
+
+  @override
+  String get statsPageCurrencyRateLabel => '汇率';
+
+  @override
+  String get statsPageCurrencyRateHint => '用于换算以另一种币种标价的模型。留空则不换算。';
+
+  @override
+  String get statsPageRequestStopped => '已停止';
+
+  @override
+  String get statsPageRequestFailed => '失败';
+
+  @override
+  String get statsPageRequestBackfilled => '历史';
+
+  @override
+  String providerPricingTitle(String name) {
+    return '计价 · $name';
+  }
+
+  @override
+  String get providerPricingEntry => '计价';
+
+  @override
+  String get providerPricingRateLabel => '价格倍率';
+
+  @override
+  String get providerPricingRateSuffix => '× 模型标价';
+
+  @override
+  String get providerPricingRateHint => '该供应商相对模型标价的计费系数，1 表示按标价。';
+
+  @override
+  String get providerPricingTopUpLabel => '充值汇率';
+
+  @override
+  String get providerPricingTopUpSuffix => '= 1 站内额度';
+
+  @override
+  String get providerPricingTopUpHint => '1 单位站内额度实际花了你多少钱。留空则按标价币种显示。';
+
+  @override
+  String get providerPricingExampleTitle => '标价 \$1.00 / 百万 tokens 的模型，实际按';
+
+  @override
+  String get providerPricingExampleList => '按标价';
+
+  @override
+  String providerPricingExampleRate(String rate) {
+    return '× 价格倍率 $rate';
+  }
+
+  @override
+  String providerPricingExampleTopUp(String rate) {
+    return '× 充值汇率 $rate';
+  }
+
+  @override
   String get compressionNativeImported => '已载入服务端压缩结果';
 
   @override
@@ -36449,13 +36941,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get statsPageRangeAllTime => '全部';
 
   @override
-  String get statsPageRangeLast30Days => '最近 30 天';
-
-  @override
-  String get statsPageRangePreviousMonth => '上個月';
-
-  @override
-  String get statsPageRangePreviousQuarter => '上個季度';
+  String get statsPageRangeLast30Days => '30 天';
 
   @override
   String get statsPageRangeCustom => '自訂';
@@ -36470,71 +36956,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get statsPageHeatmapMore => '多';
 
   @override
-  String get statsPageSummaryTitle => '總覽';
-
-  @override
-  String get statsPageTotalConversations => '總對話數';
-
-  @override
-  String get statsPageTotalMessages => '總消息數';
-
-  @override
-  String get statsPageInputTokens => '輸入 Tokens';
-
-  @override
-  String get statsPageOutputTokens => '輸出 Tokens';
-
-  @override
-  String get statsPageCachedTokens => '快取 Tokens';
-
-  @override
-  String get statsPageLaunchCount => '應用啟動次數';
-
-  @override
-  String statsPageCost(String currency) {
-    return '費用 ($currency)';
-  }
-
-  @override
-  String statsPageModelsWithoutPricing(int count) {
-    return '$count 個模型無定價';
-  }
-
-  @override
-  String get statsPageUsageTrendTitle => '用量趨勢';
-
-  @override
-  String get statsPageModelUsageTitle => '模型使用率';
-
-  @override
-  String get statsPageAssistantUsageTitle => '助手使用率';
-
-  @override
-  String get statsPageTopicVolumeTitle => '話題內容量';
-
-  @override
   String get statsPageModelColumn => '模型';
 
   @override
   String get statsPageAssistantColumn => '助手';
 
   @override
-  String get statsPageTopicColumn => '話題';
-
-  @override
-  String get statsPageMessagesColumn => '消息數';
-
-  @override
-  String get statsPageTopicsColumn => '話題數';
-
-  @override
-  String get statsPageEmptyTitle => '暫無統計資料';
-
-  @override
-  String get statsPageShowAllTooltip => '查看全部';
-
-  @override
-  String get statsPageClose => '關閉';
+  String get statsPageEmptyTitle => '還沒有用量記錄';
 
   @override
   String get statsPageUnknownProvider => '未知供應商';
@@ -52295,6 +52723,322 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get themePaletteCustom => '自訂';
+
+  @override
+  String get statsPageClose => '關閉';
+
+  @override
+  String get statsPageRangeToday => '今天';
+
+  @override
+  String get statsPageRangeLast7Days => '7 天';
+
+  @override
+  String get statsPageRangeThisMonth => '本月';
+
+  @override
+  String get statsPageTabOverview => '概覽';
+
+  @override
+  String get statsPageTabRequests => '請求明細';
+
+  @override
+  String get statsPageHeatMessages => '訊息';
+
+  @override
+  String get statsPageMetricTokens => 'Token';
+
+  @override
+  String get statsPageMetricCost => '費用';
+
+  @override
+  String get statsPageMetricRequests => '請求數';
+
+  @override
+  String statsPageHeatmapSummary(int active, int streak) {
+    return '過去一年 · 活躍 $active 天 · 最長連續 $streak 天';
+  }
+
+  @override
+  String get statsPageCostTitle => '本期花費';
+
+  @override
+  String statsPageCostChange(String change) {
+    return '較上期 $change';
+  }
+
+  @override
+  String statsPageRequestCount(String count) {
+    return '$count 次請求';
+  }
+
+  @override
+  String statsPageRequestTimes(String count) {
+    return '$count 次';
+  }
+
+  @override
+  String statsPageTokenCount(String count) {
+    return '$count tokens';
+  }
+
+  @override
+  String statsPageCacheHit(String rate) {
+    return '快取命中 $rate';
+  }
+
+  @override
+  String get statsPageByProvider => '按供應商';
+
+  @override
+  String get statsPageByModel => '按模型';
+
+  @override
+  String get statsPageByPurpose => '按用途';
+
+  @override
+  String get statsPageByAssistant => '按助手';
+
+  @override
+  String get statsPageDimensionProvider => '供應商';
+
+  @override
+  String get statsPageOther => '其他';
+
+  @override
+  String get statsPageTrendTitle => '趨勢';
+
+  @override
+  String get statsPageCompositionTitle => 'Token 構成';
+
+  @override
+  String get statsPageUncachedInput => '未命中快取的輸入';
+
+  @override
+  String get statsPageCacheRead => '快取讀取';
+
+  @override
+  String get statsPageCacheWrite => '快取寫入';
+
+  @override
+  String get statsPageOutput => '輸出';
+
+  @override
+  String get statsPageReasoning => '其中推理';
+
+  @override
+  String get statsPageCacheHint => '快取讀取按快取價計費，命中越高，同樣的輸入越便宜。';
+
+  @override
+  String get statsPagePurposeTitle => '用途';
+
+  @override
+  String get statsPagePurposeHint => '聊天之外的請求也在這裡';
+
+  @override
+  String get statsPagePurposeChat => '聊天';
+
+  @override
+  String get statsPagePurposeToolRound => '工具續輪';
+
+  @override
+  String get statsPagePurposeTitleGeneration => '標題生成';
+
+  @override
+  String get statsPagePurposeSummary => '摘要';
+
+  @override
+  String get statsPagePurposeTranslate => '翻譯';
+
+  @override
+  String get statsPagePurposeOcr => 'OCR';
+
+  @override
+  String get statsPagePurposeSuggestion => '對話建議';
+
+  @override
+  String get statsPagePurposeMemory => '記憶';
+
+  @override
+  String get statsPagePurposeCompression => '上下文壓縮';
+
+  @override
+  String get statsPagePurposeScheduled => '定時任務';
+
+  @override
+  String get statsPagePurposeMedia => '創作';
+
+  @override
+  String get statsPageModelTitle => '模型';
+
+  @override
+  String get statsPageRequestsColumn => '請求';
+
+  @override
+  String get statsPageInputColumn => '輸入';
+
+  @override
+  String get statsPageOutputColumn => '輸出';
+
+  @override
+  String get statsPageCacheHitColumn => '快取命中';
+
+  @override
+  String get statsPageSpeedColumn => '平均速度';
+
+  @override
+  String get statsPageCostColumn => '費用';
+
+  @override
+  String get statsPageTimeColumn => '時間';
+
+  @override
+  String get statsPageDurationColumn => '耗時';
+
+  @override
+  String statsPageSpeedValue(String speed) {
+    return '$speed tok/s';
+  }
+
+  @override
+  String get statsPageEstimatedHint => '≈ 表示供應商沒有回報用量，由本地估算。';
+
+  @override
+  String get statsPageUnpriced => '未定價';
+
+  @override
+  String get statsPageSetPrice => '設定價格';
+
+  @override
+  String get statsPageShowMore => '顯示更多';
+
+  @override
+  String get statsPageShowLess => '收起';
+
+  @override
+  String get statsPageConversationTitle => '會話排行';
+
+  @override
+  String get statsPageModelUsageTitle => '模型使用率';
+
+  @override
+  String get statsPageAssistantUsageTitle => '助手使用率';
+
+  @override
+  String get statsPageTopicVolumeTitle => '話題內容量';
+
+  @override
+  String get statsPageTopicColumn => '話題';
+
+  @override
+  String get statsPageMessagesColumn => '訊息數';
+
+  @override
+  String get statsPageTopicsColumn => '話題數';
+
+  @override
+  String get statsPageShowAll => '查看全部';
+
+  @override
+  String get statsPageRankEmpty => '暫無資料';
+
+  @override
+  String get statsPageDeletedConversation => '已刪除的會話';
+
+  @override
+  String get statsPageDeletedAssistant => '已刪除的助手';
+
+  @override
+  String get statsPageQuotaTitle => '訂閱額度';
+
+  @override
+  String get statsPageEmptyBody => '發出下一則訊息後，這裡開始記帳。刪除會話不會抹掉已經產生的用量。';
+
+  @override
+  String statsPageUnpricedNotice(int count, String tokens) {
+    return '$count 個模型沒有價格，$tokens tokens 未計入花費。';
+  }
+
+  @override
+  String statsPageOtherCurrencyNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '有 $count 次請求以其他幣種計價，未計入。',
+      one: '有 1 次請求以其他幣種計價，未計入。',
+    );
+    return '$_temp0設定匯率後即可計入。';
+  }
+
+  @override
+  String get statsPageFootnote => '費用按你設定的價格、倍率與匯率在本地估算，以供應商帳單為準。';
+
+  @override
+  String get statsPageReprice => '按目前價格重算';
+
+  @override
+  String get statsPageRepriceBody =>
+      '將用目前的模型價格、供應商倍率和匯率重新計算所選時間段內的費用。模型已沒有價格的請求保留原費用。';
+
+  @override
+  String get statsPageCurrencyTitle => '顯示幣種';
+
+  @override
+  String get statsPageCurrencyRateLabel => '匯率';
+
+  @override
+  String get statsPageCurrencyRateHint => '用於換算以另一種幣種標價的模型。留空則不換算。';
+
+  @override
+  String get statsPageRequestStopped => '已停止';
+
+  @override
+  String get statsPageRequestFailed => '失敗';
+
+  @override
+  String get statsPageRequestBackfilled => '歷史';
+
+  @override
+  String providerPricingTitle(String name) {
+    return '計價 · $name';
+  }
+
+  @override
+  String get providerPricingEntry => '計價';
+
+  @override
+  String get providerPricingRateLabel => '價格倍率';
+
+  @override
+  String get providerPricingRateSuffix => '× 模型標價';
+
+  @override
+  String get providerPricingRateHint => '此供應商相對於模型標價的計費係數，1 表示按標價。';
+
+  @override
+  String get providerPricingTopUpLabel => '儲值匯率';
+
+  @override
+  String get providerPricingTopUpSuffix => '= 1 站內額度';
+
+  @override
+  String get providerPricingTopUpHint => '1 單位站內額度實際花費你多少錢。留空則按標價幣別顯示。';
+
+  @override
+  String get providerPricingExampleTitle => '標價 \$1.00 / 百萬 tokens 的模型，實際按';
+
+  @override
+  String get providerPricingExampleList => '按標價';
+
+  @override
+  String providerPricingExampleRate(String rate) {
+    return '× 價格倍率 $rate';
+  }
+
+  @override
+  String providerPricingExampleTopUp(String rate) {
+    return '× 儲值匯率 $rate';
+  }
 
   @override
   String get compressionNativeImported => '已載入服務端壓縮結果';

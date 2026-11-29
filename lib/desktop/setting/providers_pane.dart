@@ -2363,6 +2363,20 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                       )!.providerDetailPageEditTooltip,
                       onTap: () => _showProviderSettingsDialog(context),
                     ),
+                    const SizedBox(width: 4),
+                    IosIconButton(
+                      icon: lucide.Lucide.Coins,
+                      size: 18,
+                      minSize: 28,
+                      padding: const EdgeInsets.all(5),
+                      tooltip: AppLocalizations.of(
+                        context,
+                      )!.providerPricingEntry,
+                      onTap: () => showProviderPricing(
+                        context,
+                        providerKey: widget.providerKey,
+                      ),
+                    ),
                     if (cfg.balanceEnabled == true) ...[
                       const SizedBox(width: 8),
                       ConstrainedBox(

@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -55,6 +56,11 @@ Future<void> showSelectionTranslationPanel(
         throw StateError(labels.homePagePleaseSetupTranslateModel);
       }
       final stream = ChatApiService.sendMessageStream(
+        attribution: UsageAttribution(
+          UsagePurpose.translate,
+          conversationId: message.conversationId,
+          messageId: message.id,
+        ),
         conversationId: message.conversationId,
         config: settings.getProviderConfig(providerKey),
         modelId: model,

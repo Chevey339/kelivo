@@ -429,13 +429,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get statsPageRangeAllTime => 'За всё время';
 
   @override
-  String get statsPageRangeLast30Days => 'Последние 30 дней';
-
-  @override
-  String get statsPageRangePreviousMonth => 'Прошлый месяц';
-
-  @override
-  String get statsPageRangePreviousQuarter => 'Прошлый квартал';
+  String get statsPageRangeLast30Days => '30 дней';
 
   @override
   String get statsPageRangeCustom => 'Свой период';
@@ -450,79 +444,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get statsPageHeatmapMore => 'Больше';
 
   @override
-  String get statsPageSummaryTitle => 'Обзор';
-
-  @override
-  String get statsPageTotalConversations => 'Всего чатов';
-
-  @override
-  String get statsPageTotalMessages => 'Всего сообщений';
-
-  @override
-  String get statsPageInputTokens => 'Входные токены';
-
-  @override
-  String get statsPageOutputTokens => 'Выходные токены';
-
-  @override
-  String get statsPageCachedTokens => 'Кэшированные токены';
-
-  @override
-  String get statsPageLaunchCount => 'Запуски приложения';
-
-  @override
-  String statsPageCost(String currency) {
-    return 'Стоимость ($currency)';
-  }
-
-  @override
-  String statsPageModelsWithoutPricing(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count модели без цены',
-      many: '$count моделей без цены',
-      few: '$count модели без цены',
-      one: '$count модель без цены',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get statsPageUsageTrendTitle => 'Динамика использования';
-
-  @override
-  String get statsPageModelUsageTitle => 'Использование моделей';
-
-  @override
-  String get statsPageAssistantUsageTitle => 'Использование ассистентов';
-
-  @override
-  String get statsPageTopicVolumeTitle => 'Объём по темам';
-
-  @override
   String get statsPageModelColumn => 'Модель';
 
   @override
   String get statsPageAssistantColumn => 'Ассистент';
 
   @override
-  String get statsPageTopicColumn => 'Тема';
-
-  @override
-  String get statsPageMessagesColumn => 'Сообщения';
-
-  @override
-  String get statsPageTopicsColumn => 'Темы';
-
-  @override
-  String get statsPageEmptyTitle => 'Статистики пока нет';
-
-  @override
-  String get statsPageShowAllTooltip => 'Показать все';
-
-  @override
-  String get statsPageClose => 'Закрыть';
+  String get statsPageEmptyTitle => 'Нет записей об использовании';
 
   @override
   String get statsPageUnknownProvider => 'Неизвестный провайдер';
@@ -17433,6 +17361,337 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get themePaletteCustom => 'Пользовательская';
+
+  @override
+  String get statsPageClose => 'Закрыть';
+
+  @override
+  String get statsPageRangeToday => 'Сегодня';
+
+  @override
+  String get statsPageRangeLast7Days => '7 дней';
+
+  @override
+  String get statsPageRangeThisMonth => 'Этот месяц';
+
+  @override
+  String get statsPageTabOverview => 'Обзор';
+
+  @override
+  String get statsPageTabRequests => 'Запросы';
+
+  @override
+  String get statsPageHeatMessages => 'Сообщения';
+
+  @override
+  String get statsPageMetricTokens => 'Токены';
+
+  @override
+  String get statsPageMetricCost => 'Стоимость';
+
+  @override
+  String get statsPageMetricRequests => 'Запросы';
+
+  @override
+  String statsPageHeatmapSummary(int active, int streak) {
+    return 'За год · активных дней: $active · самая длинная серия: $streak дн.';
+  }
+
+  @override
+  String get statsPageCostTitle => 'Потрачено';
+
+  @override
+  String statsPageCostChange(String change) {
+    return '$change к прошлому периоду';
+  }
+
+  @override
+  String statsPageRequestCount(String count) {
+    return 'Запросов: $count';
+  }
+
+  @override
+  String statsPageRequestTimes(String count) {
+    return '$count×';
+  }
+
+  @override
+  String statsPageTokenCount(String count) {
+    return 'Токенов: $count';
+  }
+
+  @override
+  String statsPageCacheHit(String rate) {
+    return 'Попадание в кэш $rate';
+  }
+
+  @override
+  String get statsPageByProvider => 'По провайдерам';
+
+  @override
+  String get statsPageByModel => 'По моделям';
+
+  @override
+  String get statsPageByPurpose => 'По назначению';
+
+  @override
+  String get statsPageByAssistant => 'По ассистентам';
+
+  @override
+  String get statsPageDimensionProvider => 'Провайдер';
+
+  @override
+  String get statsPageOther => 'Другое';
+
+  @override
+  String get statsPageTrendTitle => 'Динамика';
+
+  @override
+  String get statsPageCompositionTitle => 'Состав токенов';
+
+  @override
+  String get statsPageUncachedInput => 'Вход без кэша';
+
+  @override
+  String get statsPageCacheRead => 'Чтение кэша';
+
+  @override
+  String get statsPageCacheWrite => 'Запись кэша';
+
+  @override
+  String get statsPageOutput => 'Выход';
+
+  @override
+  String get statsPageReasoning => 'Из них рассуждения';
+
+  @override
+  String get statsPageCacheHint =>
+      'Чтение кэша тарифицируется по цене кэша, поэтому чем выше доля попаданий, тем дешевле тот же вход.';
+
+  @override
+  String get statsPagePurposeTitle => 'Назначение';
+
+  @override
+  String get statsPagePurposeHint =>
+      'Запросы помимо чата тоже учитываются здесь';
+
+  @override
+  String get statsPagePurposeChat => 'Чат';
+
+  @override
+  String get statsPagePurposeToolRound => 'Раунды инструментов';
+
+  @override
+  String get statsPagePurposeTitleGeneration => 'Заголовки';
+
+  @override
+  String get statsPagePurposeSummary => 'Сводки';
+
+  @override
+  String get statsPagePurposeTranslate => 'Перевод';
+
+  @override
+  String get statsPagePurposeOcr => 'OCR';
+
+  @override
+  String get statsPagePurposeSuggestion => 'Подсказки';
+
+  @override
+  String get statsPagePurposeMemory => 'Память';
+
+  @override
+  String get statsPagePurposeCompression => 'Сжатие контекста';
+
+  @override
+  String get statsPagePurposeScheduled => 'Запланированные задачи';
+
+  @override
+  String get statsPagePurposeMedia => 'Создание';
+
+  @override
+  String get statsPageModelTitle => 'Модели';
+
+  @override
+  String get statsPageRequestsColumn => 'Запросы';
+
+  @override
+  String get statsPageInputColumn => 'Ввод';
+
+  @override
+  String get statsPageOutputColumn => 'Вывод';
+
+  @override
+  String get statsPageCacheHitColumn => 'Попадание в кэш';
+
+  @override
+  String get statsPageSpeedColumn => 'Скорость';
+
+  @override
+  String get statsPageCostColumn => 'Стоимость';
+
+  @override
+  String get statsPageTimeColumn => 'Время';
+
+  @override
+  String get statsPageDurationColumn => 'Длительность';
+
+  @override
+  String statsPageSpeedValue(String speed) {
+    return '$speed ток/с';
+  }
+
+  @override
+  String get statsPageEstimatedHint =>
+      '≈ отмечает расход, который провайдер не сообщил; он оценён локально.';
+
+  @override
+  String get statsPageUnpriced => 'Без цены';
+
+  @override
+  String get statsPageSetPrice => 'Задать цену';
+
+  @override
+  String get statsPageShowMore => 'Показать больше';
+
+  @override
+  String get statsPageShowLess => 'Свернуть';
+
+  @override
+  String get statsPageConversationTitle => 'Топ чатов';
+
+  @override
+  String get statsPageModelUsageTitle => 'Использование моделей';
+
+  @override
+  String get statsPageAssistantUsageTitle => 'Использование ассистентов';
+
+  @override
+  String get statsPageTopicVolumeTitle => 'Объём чатов';
+
+  @override
+  String get statsPageTopicColumn => 'Чат';
+
+  @override
+  String get statsPageMessagesColumn => 'Сообщения';
+
+  @override
+  String get statsPageTopicsColumn => 'Чаты';
+
+  @override
+  String get statsPageShowAll => 'Показать все';
+
+  @override
+  String get statsPageRankEmpty => 'Пока пусто';
+
+  @override
+  String get statsPageDeletedConversation => 'Удалённый чат';
+
+  @override
+  String get statsPageDeletedAssistant => 'Удалённый ассистент';
+
+  @override
+  String get statsPageQuotaTitle => 'Квота подписки';
+
+  @override
+  String get statsPageEmptyBody =>
+      'Учёт начнётся с вашего следующего сообщения. Удаление чата не стирает уже израсходованный объём.';
+
+  @override
+  String statsPageUnpricedNotice(int count, String tokens) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'У $count моделей нет цены',
+      one: 'У 1 модели нет цены',
+    );
+    return '$_temp0; $tokens токенов не включены в стоимость.';
+  }
+
+  @override
+  String statsPageOtherCurrencyNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count запросов',
+      one: '1 запрос',
+    );
+    return '$_temp0 оценены в другой валюте и не учтены. Укажите курс обмена, чтобы включить их.';
+  }
+
+  @override
+  String get statsPageFootnote =>
+      'Стоимость оценивается локально по вашим ценам, коэффициентам и курсу. Счёт провайдера является определяющим.';
+
+  @override
+  String get statsPageReprice => 'Пересчитать по текущим ценам';
+
+  @override
+  String get statsPageRepriceBody =>
+      'Стоимость за выбранный период будет пересчитана по текущим ценам моделей, коэффициентам провайдеров и курсу. Запросы, у моделей которых больше нет цены, сохранят свою стоимость.';
+
+  @override
+  String get statsPageCurrencyTitle => 'Валюта отображения';
+
+  @override
+  String get statsPageCurrencyRateLabel => 'Курс';
+
+  @override
+  String get statsPageCurrencyRateHint =>
+      'Используется для конвертации цен, указанных в другой валюте. Оставьте пустым, чтобы не конвертировать.';
+
+  @override
+  String get statsPageRequestStopped => 'Остановлен';
+
+  @override
+  String get statsPageRequestFailed => 'Ошибка';
+
+  @override
+  String get statsPageRequestBackfilled => 'История';
+
+  @override
+  String providerPricingTitle(String name) {
+    return 'Цены · $name';
+  }
+
+  @override
+  String get providerPricingEntry => 'Цены';
+
+  @override
+  String get providerPricingRateLabel => 'Коэффициент цены';
+
+  @override
+  String get providerPricingRateSuffix => '× цена по прайсу';
+
+  @override
+  String get providerPricingRateHint =>
+      'Коэффициент оплаты этого провайдера относительно прайс-листа модели. 1 означает цену по прайс-листу.';
+
+  @override
+  String get providerPricingTopUpLabel => 'Курс пополнения';
+
+  @override
+  String get providerPricingTopUpSuffix => '= 1 кредит';
+
+  @override
+  String get providerPricingTopUpHint =>
+      'Сколько вам стоила одна единица кредита этого провайдера. Оставьте пустым, чтобы использовать валюту прайс-листа.';
+
+  @override
+  String get providerPricingExampleTitle =>
+      'Модель с ценой \$1.00 за миллион токенов стоит';
+
+  @override
+  String get providerPricingExampleList => 'По прайс-листу';
+
+  @override
+  String providerPricingExampleRate(String rate) {
+    return '× ценовой коэффициент $rate';
+  }
+
+  @override
+  String providerPricingExampleTopUp(String rate) {
+    return '× курс пополнения $rate';
+  }
 
   @override
   String get compressionNativeImported =>

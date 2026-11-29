@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
@@ -997,6 +998,11 @@ class ToolHandlerService {
           ? (assistant.reasoning ?? ReasoningRequest.auto)
           : ReasoningRequest.off;
       memoryLlmCall = (prompt) => ChatApiService.generateText(
+        attribution: UsageAttribution(
+          UsagePurpose.memory,
+          conversationId: conversationId,
+          assistantId: assistant.id,
+        ),
         conversationId: conversationId,
         config: cfg,
         modelId: mdlId,

@@ -1,0 +1,489 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
+
+import 'package:Kelivo/core/database/app_database.dart';
+import 'package:Kelivo/core/database/chat_database_repository.dart';
+import 'package:Kelivo/core/database/usage_ledger_repository.dart';
+import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/models/conversation.dart';
+import 'package:Kelivo/core/models/token_usage.dart';
+import 'package:Kelivo/core/models/usage_event.dart';
+import 'package:Kelivo/core/utils/model_cost.dart';
+
+void main() {
+  late Directory root;
+  late File file;
+  late ChatDatabaseRepository repository;
+  late UsageLedgerRepository ledger;
+  final day = DateTime(2026, 7, 12, 10);
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('usage_ledger_');
+    file = File('${root.path}/usage.sqlite');
+    repository = ChatDatabaseRepository.open(file: file);
+    ledger = repository.usageLedger;
+  });
+  tearDown(() async {
+    await repository.close();
+    await root.delete(recursive: true);
+  });
+
+  UsageEvent event({
+    UsagePurpose purpose = UsagePurpose.chat,
+    String model = 'm1',
+    DateTime? at,
+    int input = 1000,
+    int output = 100,
+    int cached = 0,
+    int? cost = 500,
+    String? conversationId = 'c1',
+  }) => UsageEvent(
+    timestamp: at ?? day,
+    purpose: purpose,
+    providerId: 'p1',
+    modelId: model,
+    usage: TokenUsage(
+      promptTokens: input,
+      completionTokens: output,
+      cachedTokens: cached,
+    ),
+    conversationId: conversationId,
+    durationMs: 3000,
+    ttftMs: 1000,
+    costMicros: cost,
+    currency: cost == null ? null : 'USD',
+  );
+
+  Future<void> put(
+    List<Conversation> conversations,
+    List<ChatMessage> messages,
+  ) => repository.putMigrationBatch(
+    conversations: conversations,
+    messages: [
+      for (final (index, message) in messages.indexed)
+        (message: message, messageOrder: index),
+    ],
+    toolEventsByMessageId: const {},
+    geminiSignaturesByMessageId: const {},
+  );
+
+  Future<UsageStats> stats({
+    int? start,
+    int? end,
+    int? previousStart,
+    int? previousEnd,
+    UsageCurrency currency = const UsageCurrency(),
+  }) => ledger.queryStats(
+    dayStart: start,
+    dayEnd: end,
+    previousDayStart: previousStart,
+    previousDayEnd: previousEnd,
+    heatmapStart: DateTime(2026),
+    currency: currency,
+  );
+
+  test(
+    'day totals equal the requests, including ones without a chat',
+    () async {
+      await ledger.insertAll([
+        event(),
+        event(purpose: UsagePurpose.title, input: 50, output: 5, cost: 10),
+        event(at: day.add(const Duration(days: 1)), cost: null),
+      ]);
+
+      final all = await stats();
+      expect(all.days, hasLength(3));
+      final chat = all.days.firstWhere(
+        (row) => row.purpose == UsagePurpose.chat && row.currency == 'USD',
+      );
+      expect(chat.requests, 1);
+      expect(chat.inputTokens, 1000);
+      expect(chat.costMicros, 500);
+      expect(chat.speedTokens, 100);
+      expect(chat.speedMs, 2000);
+      expect(all.days.where((row) => row.currency.isEmpty).single.requests, 1);
+
+      final firstDay = await stats(start: 20260712, end: 20260712);
+      expect(firstDay.days.map((row) => row.purpose).toSet(), {
+        UsagePurpose.chat,
+        UsagePurpose.title,
+      });
+    },
+  );
+
+  test('usage survives deleting its conversation', () async {
+    await put(
+      [Conversation(id: 'c1', title: 'Topic', createdAt: day, updatedAt: day)],
+      [
+        ChatMessage(
+          id: 'm',
+          role: 'assistant',
+          content: 'hi',
+          timestamp: day,
+          conversationId: 'c1',
+        ),
+      ],
+    );
+    await ledger.insertAll([event()]);
+    expect((await stats()).conversations.single.title, 'Topic');
+
+    await repository.deleteConversation('c1');
+
+    final after = await stats();
+    expect(after.days.single.costMicros, 500);
+    expect(after.conversations.single.title, isNull);
+  });
+
+  test('stored costs follow the display currency once a rate is set', () async {
+    await ledger.insertAll([
+      event(),
+      UsageEvent(
+        timestamp: day,
+        purpose: UsagePurpose.chat,
+        providerId: 'gone',
+        modelId: 'm9',
+        usage: const TokenUsage(promptTokens: 10, completionTokens: 1),
+        conversationId: 'c1',
+        costMicros: 700,
+        currency: 'CNY',
+      ),
+    ]);
+
+    final unconverted = await stats();
+    expect(unconverted.conversations.single.costMicros, 500);
+
+    final usd = await stats(
+      start: 20260713,
+      previousStart: 20260712,
+      previousEnd: 20260712,
+      currency: const UsageCurrency(cnyPerUsd: 7),
+    );
+    expect(usd.previousCostMicros, 600);
+    expect(usd.heatmap.single.costMicros, 600);
+    final cny = await stats(
+      currency: const UsageCurrency(display: 'CNY', cnyPerUsd: 7),
+    );
+    expect(cny.conversations.single.costMicros, 4200);
+    // Day rows stay as charged; the page converts them.
+    expect(
+      cny.days.map((row) => row.currency),
+      unorderedEquals(['USD', 'CNY']),
+    );
+  });
+
+  test('repricing rewrites costs and rebuilds the day totals', () async {
+    await ledger.insertAll([
+      event(cached: 400, cost: null),
+      event(model: 'm2', cost: 7),
+    ]);
+    const price = UsagePrice(
+      input: 2,
+      output: 10,
+      cacheRead: 0.2,
+      cacheWrite: 2,
+      currency: 'CNY',
+    );
+
+    await ledger.reprice(
+      dayStart: null,
+      dayEnd: null,
+      priceOf: (provider, model) => model == 'm1' ? price : null,
+    );
+
+    final days = (await stats()).days;
+    final repriced = days.firstWhere((row) => row.modelId == 'm1');
+    expect(repriced.currency, 'CNY');
+    expect(
+      repriced.costMicros,
+      price
+          .micros(
+            const TokenUsage(
+              promptTokens: 1000,
+              completionTokens: 100,
+              cachedTokens: 400,
+            ),
+          )
+          .round(),
+    );
+    // A model without a price keeps what it was charged.
+    expect(days.firstWhere((row) => row.modelId == 'm2').costMicros, 7);
+    final requests = await ledger.queryRequests(dayStart: null, dayEnd: null);
+    expect(requests.map((row) => row.modelId), ['m2', 'm1']);
+  });
+
+  test('the upgrade backfill seeds the ledger from messages', () async {
+    await put(
+      [
+        Conversation(
+          id: 'c1',
+          title: 'Topic',
+          createdAt: day,
+          updatedAt: day,
+          assistantId: 'a1',
+        ),
+      ],
+      [
+        ChatMessage(
+          id: 'u',
+          role: 'user',
+          content: 'q',
+          timestamp: day,
+          conversationId: 'c1',
+        ),
+        ChatMessage(
+          id: 'a',
+          role: 'assistant',
+          content: 'a',
+          timestamp: day,
+          conversationId: 'c1',
+          providerId: 'p1',
+          modelId: 'm1',
+          promptTokens: 300,
+          completionTokens: 30,
+          cachedTokens: 100,
+          totalTokens: 330,
+        ),
+        ChatMessage(
+          id: 'b',
+          role: 'assistant',
+          content: 'b',
+          timestamp: day,
+          conversationId: 'c1',
+          providerId: 'p1',
+          modelId: 'm1',
+          totalTokens: 50,
+        ),
+        // The send path of an unreported request stored zeros beside a total.
+        ChatMessage(
+          id: 'c',
+          role: 'assistant',
+          content: 'c',
+          timestamp: day,
+          conversationId: 'c1',
+          providerId: 'p1',
+          modelId: 'm1',
+          promptTokens: 0,
+          completionTokens: 0,
+          totalTokens: 110,
+        ),
+      ],
+    );
+    await repository.close();
+    final raw = sqlite.sqlite3.open(file.path);
+    raw.execute(AppDatabase.usageLedgerBackfillSql());
+    raw.execute(AppDatabase.usageDayRebuildSql());
+    raw.close();
+    repository = ChatDatabaseRepository.open(file: file);
+    ledger = repository.usageLedger;
+
+    final requests = await ledger.queryRequests(dayStart: null, dayEnd: null);
+    expect(requests, hasLength(3));
+    expect(requests.every((row) => row.backfilled), isTrue);
+    final split = requests.singleWhere((row) => !row.estimated);
+    expect(split.inputTokens, 300);
+    expect(split.outputTokens, 30);
+    expect(split.cacheReadTokens, 100);
+    expect(
+      requests.where((row) => row.estimated).map((row) => row.inputTokens),
+      unorderedEquals([50, 110]),
+    );
+    final days = (await stats()).days;
+    expect(days.single.requests, 3);
+    expect(days.single.assistantId, 'a1');
+    expect(days.single.inputTokens, 460);
+
+    var priced = 0;
+    UsagePrice? priceOf(String provider, String model) {
+      priced++;
+      return const UsagePrice(
+        input: 1,
+        output: 1,
+        cacheRead: 1,
+        cacheWrite: 1,
+        currency: 'USD',
+      );
+    }
+
+    await ledger.priceBackfillOnce(priceOf);
+    await ledger.priceBackfillOnce(priceOf);
+    expect(priced, 1);
+    expect((await stats()).days.single.costMicros, 490);
+  });
+
+  ChatMessage reply(String id, {String conversationId = 'c1'}) => ChatMessage(
+    id: id,
+    role: 'assistant',
+    content: id,
+    timestamp: day,
+    conversationId: conversationId,
+    providerId: 'p1',
+    modelId: 'm1',
+    promptTokens: 200,
+    completionTokens: 20,
+  );
+
+  test('an import seeds only the messages the ledger has not seen', () async {
+    await ledger.insertAll([
+      UsageEvent(
+        timestamp: day,
+        purpose: UsagePurpose.chat,
+        providerId: 'p1',
+        modelId: 'm1',
+        usage: const TokenUsage(promptTokens: 200, completionTokens: 20),
+        conversationId: 'c1',
+        messageId: 'a',
+      ),
+    ]);
+    await put(
+      [Conversation(id: 'c1', title: 'Topic', createdAt: day, updatedAt: day)],
+      [reply('a'), reply('b')],
+    );
+    await repository.markMigrationComplete();
+    await repository.markMigrationComplete();
+
+    final requests = await ledger.queryRequests(dayStart: null, dayEnd: null);
+    expect(requests.map((row) => row.backfilled), [true, false]);
+    expect((await stats()).days.single.requests, 2);
+
+    // Only the seeded request takes today's price.
+    await ledger.priceBackfillOnce(
+      (provider, model) => const UsagePrice(
+        input: 1,
+        output: 1,
+        cacheRead: 1,
+        cacheWrite: 1,
+        currency: 'USD',
+      ),
+    );
+    final priced = await ledger.queryRequests(dayStart: null, dayEnd: null);
+    expect(priced.map((row) => row.costMicros), [220, null]);
+  });
+
+  test('merging a backup brings the usage of its conversations', () async {
+    // A local copy of a reply made no request; the import must not add one.
+    await put(
+      [Conversation(id: 'c1', title: 'Copy', createdAt: day, updatedAt: day)],
+      [reply('a')],
+    );
+    final sourceFile = File('${root.path}/source.sqlite');
+    final source = ChatDatabaseRepository.open(file: sourceFile);
+    await source.putMigrationBatch(
+      conversations: [
+        Conversation(
+          id: 'c2',
+          title: 'Other',
+          createdAt: day,
+          updatedAt: day,
+          messageIds: const ['x'],
+        ),
+      ],
+      messages: [(message: reply('x', conversationId: 'c2'), messageOrder: 0)],
+      toolEventsByMessageId: const {},
+      geminiSignaturesByMessageId: const {},
+    );
+    await source.close();
+
+    final report = await repository.mergeBackupSnapshot(sourceFile);
+
+    expect(report.importedConversations, 1);
+    final days = (await stats()).days;
+    expect(days.single.requests, 1);
+    expect(days.single.inputTokens, 200);
+    final request = (await ledger.queryRequests(
+      dayStart: null,
+      dayEnd: null,
+    )).single;
+    expect(request.conversationTitle, 'Other');
+  });
+
+  test('the history rankings count messages and conversations', () async {
+    await put(
+      [
+        Conversation(
+          id: 'c1',
+          title: 'Busy',
+          createdAt: day,
+          updatedAt: day,
+          assistantId: 'a1',
+        ),
+        Conversation(id: 'c2', title: 'Quiet', createdAt: day, updatedAt: day),
+        Conversation(
+          id: 'old',
+          title: 'Old',
+          createdAt: DateTime(2026, 7, 1),
+          updatedAt: DateTime(2026, 7, 1),
+          assistantId: 'a1',
+        ),
+      ],
+      [reply('a'), reply('b'), reply('x', conversationId: 'c2')],
+    );
+
+    final all = await stats();
+    expect(all.modelActivity.single.id, 'm1');
+    expect(all.modelActivity.single.providerId, 'p1');
+    expect(all.modelActivity.single.count, 3);
+    expect(all.topicActivity.map((row) => (row.title, row.count)), [
+      ('Busy', 2),
+      ('Quiet', 1),
+    ]);
+    expect(all.assistantActivity.map((row) => (row.id, row.count)), [
+      ('a1', 2),
+      ('', 1),
+    ]);
+
+    final thatDay = await stats(start: 20260712, end: 20260712);
+    expect(thatDay.modelActivity.single.count, 3);
+    expect(thatDay.assistantActivity.map((row) => row.count), [1, 1]);
+    final before = await stats(start: 20260701, end: 20260711);
+    expect(before.modelActivity, isEmpty);
+    expect(before.assistantActivity.single.id, 'a1');
+  });
+
+  test('requests page newest day first, even when seeded later', () async {
+    final later = day.add(const Duration(days: 1));
+    await ledger.insertAll([event(at: later), event(at: later, model: 'm2')]);
+    await put(
+      [Conversation(id: 'c1', title: 'Old', createdAt: day, updatedAt: day)],
+      [reply('a')],
+    );
+    await ledger.backfillFromMessages(['c1']);
+
+    final first = await ledger.queryRequests(
+      dayStart: null,
+      dayEnd: null,
+      limit: 2,
+    );
+    expect(first.map((row) => row.modelId), ['m2', 'm1']);
+    expect(first.every((row) => !row.backfilled), isTrue);
+    final rest = await ledger.queryRequests(
+      dayStart: null,
+      dayEnd: null,
+      after: first.last,
+      limit: 2,
+    );
+    expect(rest.single.backfilled, isTrue);
+  });
+
+  test('setting one model\'s price leaves the others unpriced', () async {
+    await ledger.insertAll([event(cost: null), event(model: 'm2', cost: null)]);
+
+    await ledger.reprice(
+      dayStart: null,
+      dayEnd: null,
+      onlyMissing: true,
+      model: ('p1', 'm1'),
+      priceOf: (provider, model) => const UsagePrice(
+        input: 1,
+        output: 1,
+        cacheRead: 1,
+        cacheWrite: 1,
+        currency: 'USD',
+      ),
+    );
+
+    final requests = await ledger.queryRequests(dayStart: null, dayEnd: null);
+    expect(requests.map((row) => row.costMicros), [null, 1100]);
+  });
+}

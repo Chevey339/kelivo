@@ -211,50 +211,14 @@
   "settingsPageShare": "Share",
   "statsPageTitle": "Statistics",
   "statsPageRangeAllTime": "All Time",
-  "statsPageRangeLast30Days": "Last 30 Days",
-  "statsPageRangePreviousMonth": "Last Month",
-  "statsPageRangePreviousQuarter": "Last Quarter",
+  "statsPageRangeLast30Days": "30 Days",
   "statsPageRangeCustom": "Custom",
   "statsPageHeatmapTitle": "Chat Heatmap",
   "statsPageHeatmapLess": "Less",
   "statsPageHeatmapMore": "More",
-  "statsPageSummaryTitle": "Overview",
-  "statsPageTotalConversations": "Total Conversations",
-  "statsPageTotalMessages": "Total Messages",
-  "statsPageInputTokens": "Input Tokens",
-  "statsPageOutputTokens": "Output Tokens",
-  "statsPageCachedTokens": "Cached Tokens",
-  "statsPageLaunchCount": "App Launches",
-  "statsPageCost": "Cost ({currency})",
-  "@statsPageCost": {
-    "placeholders": {
-      "currency": {
-        "type": "String"
-      }
-    },
-    "description": "Metric label in the statistics overview showing total cost; {currency} is the currency code inserted into the label."
-  },
-  "statsPageModelsWithoutPricing": "{count, plural, one{{count} model without pricing} other{{count} models without pricing}}",
-  "@statsPageModelsWithoutPricing": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    },
-    "description": "Warning text under the cost metric noting how many models lack pricing data; {count} is the model count with plural forms."
-  },
-  "statsPageUsageTrendTitle": "Usage Trend",
-  "statsPageModelUsageTitle": "Model Usage",
-  "statsPageAssistantUsageTitle": "Assistant Usage",
-  "statsPageTopicVolumeTitle": "Topic Volume",
   "statsPageModelColumn": "Model",
   "statsPageAssistantColumn": "Assistant",
-  "statsPageTopicColumn": "Topic",
-  "statsPageMessagesColumn": "Messages",
-  "statsPageTopicsColumn": "Topics",
-  "statsPageEmptyTitle": "No statistics yet",
-  "statsPageShowAllTooltip": "Show all",
-  "statsPageClose": "Close",
+  "statsPageEmptyTitle": "No usage recorded",
   "statsPageUnknownProvider": "Unknown Provider",
   "statsPageUnknownAssistant": "Default Assistant",
   "statsPageUnknownModel": "Unknown Model",
@@ -9162,12 +9126,6 @@
   "@statsPageRangeLast30Days": {
     "description": "Date-range preset option in statistics covering the last 30 days."
   },
-  "@statsPageRangePreviousMonth": {
-    "description": "Date-range preset option in statistics covering the previous calendar month."
-  },
-  "@statsPageRangePreviousQuarter": {
-    "description": "Date-range preset option in statistics covering the previous calendar quarter."
-  },
   "@statsPageRangeCustom": {
     "description": "Date-range preset option in statistics that lets the user pick a custom start/end range."
   },
@@ -9180,60 +9138,16 @@
   "@statsPageHeatmapMore": {
     "description": "Right label of the heatmap legend indicating high activity."
   },
-  "@statsPageSummaryTitle": {
-    "description": "Section card title for the overview metric grid in the statistics page."
-  },
-  "@statsPageTotalConversations": {
-    "description": "Metric label in the statistics overview showing the total number of conversations."
-  },
-  "@statsPageTotalMessages": {
-    "description": "Metric label in the statistics overview showing the total number of messages."
-  },
-  "@statsPageInputTokens": {
-    "description": "Metric label in the statistics overview showing total input tokens consumed."
-  },
-  "@statsPageOutputTokens": {
-    "description": "Metric label in the statistics overview showing total output tokens generated."
-  },
-  "@statsPageCachedTokens": {
-    "description": "Metric label in the statistics overview showing total cached tokens."
-  },
-  "@statsPageLaunchCount": {
-    "description": "Metric label in the statistics overview showing how many times the app was launched."
-  },
-  "@statsPageUsageTrendTitle": {
-    "description": "Section card title for the usage trend chart in the statistics page."
-  },
-  "@statsPageModelUsageTitle": {
-    "description": "Rank section title listing usage per model in the statistics page."
-  },
-  "@statsPageAssistantUsageTitle": {
-    "description": "Rank section title listing usage per assistant in the statistics page."
-  },
-  "@statsPageTopicVolumeTitle": {
-    "description": "Rank section title listing message volume per topic in the statistics page."
-  },
   "@statsPageModelColumn": {
     "description": "Column header meaning 'Model' in stats rank sections; also used as a key label in the log viewer."
   },
   "@statsPageAssistantColumn": {
     "description": "Column header meaning 'Assistant' in stats rank sections; also used as a key label in the log viewer."
   },
-  "@statsPageTopicColumn": {
-    "description": "Column header meaning 'Topic' in the topic-volume rank section."
-  },
-  "@statsPageMessagesColumn": {
-    "description": "Column header meaning 'Messages' (message count) in stats rank sections."
-  },
-  "@statsPageTopicsColumn": {
-    "description": "Column header meaning 'Topics' (topic count) in the assistant-usage rank section."
-  },
   "@statsPageEmptyTitle": {
     "description": "Placeholder text shown in a stats rank section when there is no data."
   },
-  "@statsPageShowAllTooltip": {
-    "description": "Tooltip on the expand icon in a stats rank section, meaning view the full list."
-  },
+  "statsPageClose": "Close",
   "@statsPageClose": {
     "description": "Generic 'Close' button label used in dialogs such as compression controls and context operation actions."
   },
@@ -9263,6 +9177,448 @@
   },
   "@statsPageCustomRangeApply": {
     "description": "Apply button text confirming the selected custom date range on the stats page; also reused as the apply button in the Google Fonts picker."
+  },
+  "statsPageRangeToday": "Today",
+  "@statsPageRangeToday": {
+    "description": "Date range option on the statistics page: today only."
+  },
+  "statsPageRangeLast7Days": "7 Days",
+  "@statsPageRangeLast7Days": {
+    "description": "Date range option on the statistics page: the last seven days including today."
+  },
+  "statsPageRangeThisMonth": "This Month",
+  "@statsPageRangeThisMonth": {
+    "description": "Date range option on the statistics page: the current calendar month so far."
+  },
+  "statsPageTabOverview": "Overview",
+  "@statsPageTabOverview": {
+    "description": "Tab on the statistics page showing the summary cards and charts."
+  },
+  "statsPageTabRequests": "Requests",
+  "@statsPageTabRequests": {
+    "description": "Tab on the statistics page listing every recorded model request."
+  },
+  "statsPageHeatMessages": "Messages",
+  "@statsPageHeatMessages": {
+    "description": "Heatmap metric option on the statistics page: number of chat messages per day."
+  },
+  "statsPageMetricTokens": "Tokens",
+  "@statsPageMetricTokens": {
+    "description": "Metric option on the statistics page: token count."
+  },
+  "statsPageMetricCost": "Cost",
+  "@statsPageMetricCost": {
+    "description": "Metric option on the statistics page: money spent."
+  },
+  "statsPageMetricRequests": "Requests",
+  "@statsPageMetricRequests": {
+    "description": "Metric option on the statistics page: number of model requests."
+  },
+  "statsPageHeatmapSummary": "Past year · {active} active days · longest streak {streak} days",
+  "@statsPageHeatmapSummary": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "streak": {
+        "type": "int"
+      }
+    },
+    "description": "Line under the statistics heatmap; {active} is the number of days with activity in the past year and {streak} the longest run of consecutive active days."
+  },
+  "statsPageCostTitle": "Spent",
+  "@statsPageCostTitle": {
+    "description": "Caption above the total cost on the statistics page, for the selected date range."
+  },
+  "statsPageCostChange": "{change} vs. previous period",
+  "@statsPageCostChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      }
+    },
+    "description": "Badge next to the total cost on the statistics page; {change} is a signed percentage such as +12.4% compared with the preceding period of equal length."
+  },
+  "statsPageRequestCount": "{count} requests",
+  "@statsPageRequestCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    },
+    "description": "Statistics page summary; {count} is an already formatted number of model requests."
+  },
+  "statsPageRequestTimes": "{count}×",
+  "@statsPageRequestTimes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    },
+    "description": "Compact request count in statistics tables; {count} is an already formatted number of model requests."
+  },
+  "statsPageTokenCount": "{count} tokens",
+  "@statsPageTokenCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    },
+    "description": "Statistics page summary; {count} is an already formatted token amount such as 34.4M."
+  },
+  "statsPageCacheHit": "Cache hit {rate}",
+  "@statsPageCacheHit": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    },
+    "description": "Statistics page summary; {rate} is the percentage of input tokens read from the prompt cache."
+  },
+  "statsPageByProvider": "By Provider",
+  "@statsPageByProvider": {
+    "description": "Option on the statistics page that splits the cost by provider."
+  },
+  "statsPageByModel": "By Model",
+  "@statsPageByModel": {
+    "description": "Option on the statistics page that splits the cost by model."
+  },
+  "statsPageByPurpose": "By Purpose",
+  "@statsPageByPurpose": {
+    "description": "Option on the statistics page that splits the cost by what the request was for."
+  },
+  "statsPageByAssistant": "By Assistant",
+  "@statsPageByAssistant": {
+    "description": "Option on the statistics page that splits the cost by assistant."
+  },
+  "statsPageDimensionProvider": "Provider",
+  "@statsPageDimensionProvider": {
+    "description": "Short label for the provider split option on a narrow statistics page."
+  },
+  "statsPageOther": "Other",
+  "@statsPageOther": {
+    "description": "Statistics page label for the remaining smaller items grouped together, and for requests with no specific purpose."
+  },
+  "statsPageTrendTitle": "Trend",
+  "@statsPageTrendTitle": {
+    "description": "Title of the statistics card with the bar chart of usage over time."
+  },
+  "statsPageCompositionTitle": "Token Breakdown",
+  "@statsPageCompositionTitle": {
+    "description": "Title of the statistics card that splits tokens into uncached input, cache reads, cache writes and output."
+  },
+  "statsPageUncachedInput": "Uncached input",
+  "@statsPageUncachedInput": {
+    "description": "Row in the token breakdown card: input tokens that were not served from the prompt cache."
+  },
+  "statsPageCacheRead": "Cache read",
+  "@statsPageCacheRead": {
+    "description": "Row and column label on the statistics page: input tokens read from the prompt cache."
+  },
+  "statsPageCacheWrite": "Cache write",
+  "@statsPageCacheWrite": {
+    "description": "Row in the token breakdown card: input tokens written to the prompt cache."
+  },
+  "statsPageOutput": "Output",
+  "@statsPageOutput": {
+    "description": "Row in the token breakdown card: output tokens."
+  },
+  "statsPageReasoning": "Of which reasoning",
+  "@statsPageReasoning": {
+    "description": "Row in the token breakdown card: the part of the output tokens spent on reasoning."
+  },
+  "statsPageCacheHint": "Cache reads are billed at the cache price, so a higher hit rate makes the same input cheaper.",
+  "@statsPageCacheHint": {
+    "description": "Explanation under the token breakdown card on the statistics page."
+  },
+  "statsPagePurposeTitle": "Purpose",
+  "@statsPagePurposeTitle": {
+    "description": "Title of the statistics card and column that show what requests were made for."
+  },
+  "statsPagePurposeHint": "Requests besides chat are counted here too",
+  "@statsPagePurposeHint": {
+    "description": "Note on the purpose card of the statistics page: background requests such as titles and translation are included."
+  },
+  "statsPagePurposeChat": "Chat",
+  "@statsPagePurposeChat": {
+    "description": "Request purpose on the statistics page: the first model request of a chat reply."
+  },
+  "statsPagePurposeToolRound": "Tool rounds",
+  "@statsPagePurposeToolRound": {
+    "description": "Request purpose on the statistics page: follow-up model requests made after tool calls within one reply."
+  },
+  "statsPagePurposeTitleGeneration": "Titles",
+  "@statsPagePurposeTitleGeneration": {
+    "description": "Request purpose on the statistics page: generating conversation titles."
+  },
+  "statsPagePurposeSummary": "Summaries",
+  "@statsPagePurposeSummary": {
+    "description": "Request purpose on the statistics page: summarizing a conversation."
+  },
+  "statsPagePurposeTranslate": "Translation",
+  "@statsPagePurposeTranslate": {
+    "description": "Request purpose on the statistics page: translating text."
+  },
+  "statsPagePurposeOcr": "OCR",
+  "@statsPagePurposeOcr": {
+    "description": "Request purpose on the statistics page: reading text from images."
+  },
+  "statsPagePurposeSuggestion": "Suggestions",
+  "@statsPagePurposeSuggestion": {
+    "description": "Request purpose on the statistics page: generating suggested follow-up questions."
+  },
+  "statsPagePurposeMemory": "Memory",
+  "@statsPagePurposeMemory": {
+    "description": "Request purpose on the statistics page: maintaining assistant memory."
+  },
+  "statsPagePurposeCompression": "Context compression",
+  "@statsPagePurposeCompression": {
+    "description": "Request purpose on the statistics page: compressing conversation context."
+  },
+  "statsPagePurposeScheduled": "Scheduled tasks",
+  "@statsPagePurposeScheduled": {
+    "description": "Request purpose on the statistics page: scheduled tasks."
+  },
+  "statsPagePurposeMedia": "Creation",
+  "@statsPagePurposeMedia": {
+    "description": "Request purpose on the statistics page: text requests made by the media creation workspace, such as prompt enhancement."
+  },
+  "statsPageModelTitle": "Models",
+  "@statsPageModelTitle": {
+    "description": "Title of the statistics card listing usage per model."
+  },
+  "statsPageRequestsColumn": "Requests",
+  "@statsPageRequestsColumn": {
+    "description": "Column header in statistics tables: number of model requests."
+  },
+  "statsPageInputColumn": "Input",
+  "@statsPageInputColumn": {
+    "description": "Column header in statistics tables: input tokens."
+  },
+  "statsPageOutputColumn": "Output",
+  "@statsPageOutputColumn": {
+    "description": "Column header in statistics tables: output tokens."
+  },
+  "statsPageCacheHitColumn": "Cache hit",
+  "@statsPageCacheHitColumn": {
+    "description": "Column header in the statistics model table: share of input tokens read from the cache."
+  },
+  "statsPageSpeedColumn": "Speed",
+  "@statsPageSpeedColumn": {
+    "description": "Column header in statistics tables: output speed in tokens per second."
+  },
+  "statsPageCostColumn": "Cost",
+  "@statsPageCostColumn": {
+    "description": "Column header in statistics tables: money spent."
+  },
+  "statsPageTimeColumn": "Time",
+  "@statsPageTimeColumn": {
+    "description": "Column header in the statistics request list: when the request was made."
+  },
+  "statsPageDurationColumn": "Duration",
+  "@statsPageDurationColumn": {
+    "description": "Column header in the statistics request list: how long the request took."
+  },
+  "statsPageSpeedValue": "{speed} tok/s",
+  "@statsPageSpeedValue": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    },
+    "description": "Output speed in statistics tables; {speed} is tokens per second as a whole number."
+  },
+  "statsPageEstimatedHint": "≈ marks usage the provider did not report; it was estimated locally.",
+  "@statsPageEstimatedHint": {
+    "description": "Footnote on the statistics model card explaining the ≈ prefix on token counts."
+  },
+  "statsPageUnpriced": "No price",
+  "@statsPageUnpriced": {
+    "description": "Badge on the statistics page for a model or request that has no price configured, so its cost is unknown."
+  },
+  "statsPageSetPrice": "Set price",
+  "@statsPageSetPrice": {
+    "description": "Action on the statistics model card that opens the model settings to enter a price."
+  },
+  "statsPageShowMore": "Show more",
+  "@statsPageShowMore": {
+    "description": "Action on a statistics card that expands a truncated list."
+  },
+  "statsPageShowLess": "Show less",
+  "@statsPageShowLess": {
+    "description": "Action on a statistics card that collapses an expanded list."
+  },
+  "statsPageConversationTitle": "Top Conversations",
+  "@statsPageConversationTitle": {
+    "description": "Title of the statistics card ranking conversations by cost."
+  },
+  "statsPageModelUsageTitle": "Model Usage",
+  "@statsPageModelUsageTitle": {
+    "description": "Title of a ranking card at the bottom of the statistics page: models ordered by how many chat messages they wrote in the date range."
+  },
+  "statsPageAssistantUsageTitle": "Assistant Usage",
+  "@statsPageAssistantUsageTitle": {
+    "description": "Title of a ranking card at the bottom of the statistics page: assistants ordered by how many conversations (topics) they have in the date range."
+  },
+  "statsPageTopicVolumeTitle": "Topic Volume",
+  "@statsPageTopicVolumeTitle": {
+    "description": "Title of a ranking card at the bottom of the statistics page: conversations (topics) ordered by how many messages they hold in the date range."
+  },
+  "statsPageTopicColumn": "Topic",
+  "@statsPageTopicColumn": {
+    "description": "Left column header of the topic-volume ranking card on the statistics page; a topic is a conversation."
+  },
+  "statsPageMessagesColumn": "Messages",
+  "@statsPageMessagesColumn": {
+    "description": "Right column header of the model-usage and topic-volume ranking cards on the statistics page: the number of chat messages."
+  },
+  "statsPageTopicsColumn": "Topics",
+  "@statsPageTopicsColumn": {
+    "description": "Right column header of the assistant-usage ranking card on the statistics page: the number of conversations (topics)."
+  },
+  "statsPageShowAll": "Show all",
+  "@statsPageShowAll": {
+    "description": "Action on a statistics ranking card that opens the full list in a dialog or a new page."
+  },
+  "statsPageRankEmpty": "Nothing yet",
+  "@statsPageRankEmpty": {
+    "description": "Placeholder inside a statistics ranking card that has no rows for the date range."
+  },
+  "statsPageDeletedConversation": "Deleted conversation",
+  "@statsPageDeletedConversation": {
+    "description": "Statistics page label for usage whose conversation has since been deleted."
+  },
+  "statsPageDeletedAssistant": "Deleted assistant",
+  "@statsPageDeletedAssistant": {
+    "description": "Statistics page label for usage whose assistant has since been deleted."
+  },
+  "statsPageQuotaTitle": "Subscription Quota",
+  "@statsPageQuotaTitle": {
+    "description": "Title of the statistics card showing remaining usage windows of signed-in subscription accounts."
+  },
+  "statsPageEmptyBody": "Usage is recorded from your next message on. Deleting a conversation does not erase what it already used.",
+  "@statsPageEmptyBody": {
+    "description": "Body of the empty state on the statistics page when the selected range has no recorded requests."
+  },
+  "statsPageUnpricedNotice": "{count, plural, =1{1 model has no price} other{{count} models have no price}}; {tokens} tokens are not included in the cost.",
+  "@statsPageUnpricedNotice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    },
+    "description": "Warning on the statistics cost card; {count} is the number of models without a configured price and {tokens} the formatted token amount they used."
+  },
+  "statsPageOtherCurrencyNotice": "{count, plural, =1{1 request is} other{{count} requests are}} priced in another currency and not included. Set an exchange rate to include them.",
+  "@statsPageOtherCurrencyNotice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Notice on the statistics cost card; {count} is the number of requests whose stored cost is in a currency other than the display currency and cannot be converted because no exchange rate is set. Setting the rate in the display currency form includes them."
+  },
+  "statsPageFootnote": "Costs are estimated locally from your prices, rates and exchange rate. Your provider's bill is authoritative.",
+  "@statsPageFootnote": {
+    "description": "Footnote at the bottom of the statistics page."
+  },
+  "statsPageReprice": "Recalculate at current prices",
+  "@statsPageReprice": {
+    "description": "Action at the bottom of the statistics page, and the title of its confirmation, that recomputes stored costs."
+  },
+  "statsPageRepriceBody": "Costs in the selected date range will be recalculated with today's model prices, provider rates and exchange rate. Requests whose model no longer has a price keep their cost.",
+  "@statsPageRepriceBody": {
+    "description": "Confirmation text before recomputing stored costs on the statistics page."
+  },
+  "statsPageCurrencyTitle": "Display currency",
+  "@statsPageCurrencyTitle": {
+    "description": "Action at the bottom of the statistics page and title of the form that chooses the currency costs are shown in."
+  },
+  "statsPageCurrencyRateLabel": "Exchange rate",
+  "@statsPageCurrencyRateLabel": {
+    "description": "Field in the display currency form: how many Chinese yuan one US dollar is worth."
+  },
+  "statsPageCurrencyRateHint": "Used to convert prices listed in the other currency. Leave empty to keep them unconverted.",
+  "@statsPageCurrencyRateHint": {
+    "description": "Hint under the exchange rate field in the display currency form."
+  },
+  "statsPageRequestStopped": "Stopped",
+  "@statsPageRequestStopped": {
+    "description": "Badge in the statistics request list for a request the user stopped."
+  },
+  "statsPageRequestFailed": "Failed",
+  "@statsPageRequestFailed": {
+    "description": "Badge in the statistics request list for a request that ended with an error."
+  },
+  "statsPageRequestBackfilled": "History",
+  "@statsPageRequestBackfilled": {
+    "description": "Badge in the statistics request list for an entry imported from a message that predates usage recording."
+  },
+  "providerPricingTitle": "Pricing · {name}",
+  "@providerPricingTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    },
+    "description": "Title of the provider pricing form; {name} is the provider name."
+  },
+  "providerPricingEntry": "Pricing",
+  "@providerPricingEntry": {
+    "description": "Row and tooltip in provider settings that opens the pricing form (price rate and top-up rate)."
+  },
+  "providerPricingRateLabel": "Price rate",
+  "@providerPricingRateLabel": {
+    "description": "Field in the provider pricing form: the multiplier this provider applies to model list prices."
+  },
+  "providerPricingRateSuffix": "× list price",
+  "@providerPricingRateSuffix": {
+    "description": "Suffix after the price rate field in the provider pricing form."
+  },
+  "providerPricingRateHint": "What this provider bills relative to the model's list price. 1 means the list price.",
+  "@providerPricingRateHint": {
+    "description": "Hint under the price rate field in the provider pricing form."
+  },
+  "providerPricingTopUpLabel": "Top-up rate",
+  "@providerPricingTopUpLabel": {
+    "description": "Field in the provider pricing form: what one unit of the provider's credit cost the user in the display currency."
+  },
+  "providerPricingTopUpSuffix": "= 1 credit",
+  "@providerPricingTopUpSuffix": {
+    "description": "Suffix after the top-up rate field in the provider pricing form; the field holds the price paid for one unit of provider credit."
+  },
+  "providerPricingTopUpHint": "What one unit of this provider's credit cost you. Leave empty to use the list currency.",
+  "@providerPricingTopUpHint": {
+    "description": "Hint under the top-up rate field in the provider pricing form."
+  },
+  "providerPricingExampleTitle": "A model listed at $1.00 per million tokens costs",
+  "@providerPricingExampleTitle": {
+    "description": "Heading of the worked example in the provider pricing form."
+  },
+  "providerPricingExampleList": "List price",
+  "@providerPricingExampleList": {
+    "description": "Line in the provider pricing example: the unmodified list price."
+  },
+  "providerPricingExampleRate": "× price rate {rate}",
+  "@providerPricingExampleRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    },
+    "description": "Line in the provider pricing example; {rate} is the entered price rate."
+  },
+  "providerPricingExampleTopUp": "× top-up rate {rate}",
+  "@providerPricingExampleTopUp": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    },
+    "description": "Line in the provider pricing example; {rate} is the entered top-up rate."
   },
   "@sponsorPageMethodsSectionTitle": {
     "description": "Section header on the sponsor page listing sponsorship methods (e.g. Afdian, WeChat); also used as a card title in the desktop about pane."

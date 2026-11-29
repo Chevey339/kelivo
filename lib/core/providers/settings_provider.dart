@@ -72,6 +72,8 @@ import '../models/translation_language.dart';
 import '../services/app_exit_flush.dart';
 import '../services/linux_window_service.dart';
 import '../services/provider_balance_refresh.dart';
+import '../services/usage/usage_recorder.dart';
+import '../utils/model_cost.dart';
 import '../../desktop/desktop_startup_service.dart';
 
 // Desktop: topic list position
@@ -229,6 +231,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _displayShowTokenStatsKey = 'display_show_token_stats_v1';
   static const String _displayShowTotalTokensKey =
       'display_show_total_tokens_v1';
+  static const String _usageCurrencyKey = 'usage_display_currency_v1';
+  static const String _usageCnyPerUsdKey = 'usage_cny_per_usd_v1';
   static const String _displayShowUserNameTimestampKey =
       'display_show_user_name_timestamp_v1';
   static const String _displayShowUserNameKey = 'display_show_user_name_v1';
@@ -1124,6 +1128,14 @@ class SettingsProvider extends ChangeNotifier {
         prefs.getBool(_displayShowModelNameTimestampKey) ?? true;
     _showTokenStats = prefs.getBool(_displayShowTokenStatsKey) ?? true;
     _showTotalTokens = prefs.getBool(_displayShowTotalTokensKey) ?? false;
+    final usageCurrency = prefs.getString(_usageCurrencyKey);
+    _usageCurrency = UsageCurrency(
+      display: UsageCurrency.supported.contains(usageCurrency)
+          ? usageCurrency!
+          : 'USD',
+      cnyPerUsd: prefs.getDouble(_usageCnyPerUsdKey),
+    );
+    UsageRecorder.instance.currency = _usageCurrency;
     _showUserNameTimestamp =
         prefs.getBool(_displayShowUserNameTimestampKey) ?? true;
     // new split settings: default to the legacy combined setting value for backward compat
@@ -5402,6 +5414,22 @@ Requirements:
     await _preferences.setBool(_displayShowTotalTokensKey, v);
   }
 
+  // Statistics: the currency costs are shown in, and its exchange rate.
+  UsageCurrency _usageCurrency = const UsageCurrency();
+  UsageCurrency get usageCurrency => _usageCurrency;
+  Future<void> setUsageCurrency(UsageCurrency value) async {
+    _usageCurrency = value;
+    UsageRecorder.instance.currency = value;
+    notifyListeners();
+    await _preferences.setString(_usageCurrencyKey, value.display);
+    final rate = value.cnyPerUsd;
+    if (rate == null) {
+      await _preferences.remove(_usageCnyPerUsdKey);
+    } else {
+      await _preferences.setDouble(_usageCnyPerUsdKey, rate);
+    }
+  }
+
   // Display: show thinking-process cards in chat (default on)
   bool _showThinkingCards = true;
   bool get showThinkingCards => _showThinkingCards;
@@ -6832,6 +6860,7 @@ Requirements:
     copy._showUserTimestamp = _showUserTimestamp;
     copy._showModelName = _showModelName;
     copy._showModelTimestamp = _showModelTimestamp;
+    copy._usageCurrency = _usageCurrency;
     copy._showThinkingCards = _showThinkingCards;
     copy._showToolCards = _showToolCards;
     copy._inlineChatImages = _inlineChatImages;
@@ -7162,6 +7191,7 @@ class ProviderConfig {
   final DateTime? oauthModelsSyncedAt;
   final String? oauthModelsClientVersion;
   bool get isOAuth => oauthProvider != null;
+  ProviderKind get kind => classify(id, explicitType: providerType);
   bool get isFal => id == 'fal' || usesOfficialFalQueue;
 
   // Shared configurations receive a new provider ID when imported.
@@ -7184,6 +7214,11 @@ class ProviderConfig {
   final String? chatPath; // openai only
   final bool? useResponseApi; // openai only
   final bool promptCacheKeyEnabled; // openai only
+  // Statistics: what this provider bills against the model's list price, and
+  // what one unit of its credit cost, in the currency it was paid in.
+  final double priceRate;
+  final double? topUpRate;
+  final String? topUpCurrency;
   final bool? vertexAI; // google only
   final String? location; // google vertex ai only
   final String? projectId; // google vertex ai only
@@ -7318,6 +7353,9 @@ class ProviderConfig {
     this.chatPath,
     this.useResponseApi,
     this.promptCacheKeyEnabled = false,
+    this.priceRate = 1,
+    this.topUpRate,
+    this.topUpCurrency,
     this.vertexAI,
     this.location,
     this.projectId,
@@ -7381,6 +7419,9 @@ class ProviderConfig {
     String? chatPath,
     bool? useResponseApi,
     bool? promptCacheKeyEnabled,
+    double? priceRate,
+    Object? topUpRate = _sentinel,
+    Object? topUpCurrency = _sentinel,
     bool? vertexAI,
     String? location,
     String? projectId,
@@ -7433,6 +7474,13 @@ class ProviderConfig {
     chatPath: chatPath ?? this.chatPath,
     useResponseApi: useResponseApi ?? this.useResponseApi,
     promptCacheKeyEnabled: promptCacheKeyEnabled ?? this.promptCacheKeyEnabled,
+    priceRate: priceRate ?? this.priceRate,
+    topUpRate: identical(topUpRate, _sentinel)
+        ? this.topUpRate
+        : topUpRate as double?,
+    topUpCurrency: identical(topUpCurrency, _sentinel)
+        ? this.topUpCurrency
+        : topUpCurrency as String?,
     vertexAI: vertexAI ?? this.vertexAI,
     location: location ?? this.location,
     projectId: projectId ?? this.projectId,
@@ -7497,6 +7545,9 @@ class ProviderConfig {
     'chatPath': chatPath,
     'useResponseApi': useResponseApi,
     'promptCacheKeyEnabled': promptCacheKeyEnabled,
+    if (priceRate != 1) 'priceRate': priceRate,
+    if (topUpRate != null) 'topUpRate': topUpRate,
+    if (topUpCurrency != null) 'topUpCurrency': topUpCurrency,
     'vertexAI': vertexAI,
     'location': location,
     'projectId': projectId,
@@ -7564,6 +7615,9 @@ class ProviderConfig {
     chatPath: json['chatPath'] as String?,
     useResponseApi: json['useResponseApi'] as bool?,
     promptCacheKeyEnabled: json['promptCacheKeyEnabled'] as bool? ?? false,
+    priceRate: (json['priceRate'] as num?)?.toDouble() ?? 1,
+    topUpRate: (json['topUpRate'] as num?)?.toDouble(),
+    topUpCurrency: json['topUpCurrency'] as String?,
     vertexAI: json['vertexAI'] as bool?,
     location: json['location'] as String?,
     projectId: json['projectId'] as String?,

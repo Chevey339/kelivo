@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
@@ -153,6 +154,12 @@ class TranslationService {
       final provider = settings.getProviderConfig(translateProvider);
 
       final translationStream = ChatApiService.sendMessageStream(
+        attribution: UsageAttribution(
+          UsagePurpose.translate,
+          conversationId: message.conversationId,
+          assistantId: assistant?.id,
+          messageId: message.id,
+        ),
         conversationId: message.conversationId,
         config: provider,
         modelId: translateModelId,

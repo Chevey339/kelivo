@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import '../../../core/providers/external_backup_auto_provider.dart';
 import '../../../core/services/backup/backup_folder_access.dart';
 import '../../../core/services/backup/backup_secure_password_store.dart';
@@ -921,6 +922,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           .replaceAll('{locale}', locale)
           .replaceAll('{content}', content);
       final title = (await ChatApiService.generateText(
+        attribution: UsageAttribution(
+          UsagePurpose.title,
+          conversationId: conversationId,
+        ),
         conversationId: conversationId,
         config: cfg,
         modelId: mdlId,

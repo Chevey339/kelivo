@@ -829,20 +829,8 @@ abstract class AppLocalizations {
   /// Date-range preset option in statistics covering the last 30 days.
   ///
   /// In en, this message translates to:
-  /// **'Last 30 Days'**
+  /// **'30 Days'**
   String get statsPageRangeLast30Days;
-
-  /// Date-range preset option in statistics covering the previous calendar month.
-  ///
-  /// In en, this message translates to:
-  /// **'Last Month'**
-  String get statsPageRangePreviousMonth;
-
-  /// Date-range preset option in statistics covering the previous calendar quarter.
-  ///
-  /// In en, this message translates to:
-  /// **'Last Quarter'**
-  String get statsPageRangePreviousQuarter;
 
   /// Date-range preset option in statistics that lets the user pick a custom start/end range.
   ///
@@ -868,84 +856,6 @@ abstract class AppLocalizations {
   /// **'More'**
   String get statsPageHeatmapMore;
 
-  /// Section card title for the overview metric grid in the statistics page.
-  ///
-  /// In en, this message translates to:
-  /// **'Overview'**
-  String get statsPageSummaryTitle;
-
-  /// Metric label in the statistics overview showing the total number of conversations.
-  ///
-  /// In en, this message translates to:
-  /// **'Total Conversations'**
-  String get statsPageTotalConversations;
-
-  /// Metric label in the statistics overview showing the total number of messages.
-  ///
-  /// In en, this message translates to:
-  /// **'Total Messages'**
-  String get statsPageTotalMessages;
-
-  /// Metric label in the statistics overview showing total input tokens consumed.
-  ///
-  /// In en, this message translates to:
-  /// **'Input Tokens'**
-  String get statsPageInputTokens;
-
-  /// Metric label in the statistics overview showing total output tokens generated.
-  ///
-  /// In en, this message translates to:
-  /// **'Output Tokens'**
-  String get statsPageOutputTokens;
-
-  /// Metric label in the statistics overview showing total cached tokens.
-  ///
-  /// In en, this message translates to:
-  /// **'Cached Tokens'**
-  String get statsPageCachedTokens;
-
-  /// Metric label in the statistics overview showing how many times the app was launched.
-  ///
-  /// In en, this message translates to:
-  /// **'App Launches'**
-  String get statsPageLaunchCount;
-
-  /// Metric label in the statistics overview showing total cost; {currency} is the currency code inserted into the label.
-  ///
-  /// In en, this message translates to:
-  /// **'Cost ({currency})'**
-  String statsPageCost(String currency);
-
-  /// Warning text under the cost metric noting how many models lack pricing data; {count} is the model count with plural forms.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} model without pricing} other{{count} models without pricing}}'**
-  String statsPageModelsWithoutPricing(int count);
-
-  /// Section card title for the usage trend chart in the statistics page.
-  ///
-  /// In en, this message translates to:
-  /// **'Usage Trend'**
-  String get statsPageUsageTrendTitle;
-
-  /// Rank section title listing usage per model in the statistics page.
-  ///
-  /// In en, this message translates to:
-  /// **'Model Usage'**
-  String get statsPageModelUsageTitle;
-
-  /// Rank section title listing usage per assistant in the statistics page.
-  ///
-  /// In en, this message translates to:
-  /// **'Assistant Usage'**
-  String get statsPageAssistantUsageTitle;
-
-  /// Rank section title listing message volume per topic in the statistics page.
-  ///
-  /// In en, this message translates to:
-  /// **'Topic Volume'**
-  String get statsPageTopicVolumeTitle;
-
   /// Column header meaning 'Model' in stats rank sections; also used as a key label in the log viewer.
   ///
   /// In en, this message translates to:
@@ -958,41 +868,11 @@ abstract class AppLocalizations {
   /// **'Assistant'**
   String get statsPageAssistantColumn;
 
-  /// Column header meaning 'Topic' in the topic-volume rank section.
-  ///
-  /// In en, this message translates to:
-  /// **'Topic'**
-  String get statsPageTopicColumn;
-
-  /// Column header meaning 'Messages' (message count) in stats rank sections.
-  ///
-  /// In en, this message translates to:
-  /// **'Messages'**
-  String get statsPageMessagesColumn;
-
-  /// Column header meaning 'Topics' (topic count) in the assistant-usage rank section.
-  ///
-  /// In en, this message translates to:
-  /// **'Topics'**
-  String get statsPageTopicsColumn;
-
   /// Placeholder text shown in a stats rank section when there is no data.
   ///
   /// In en, this message translates to:
-  /// **'No statistics yet'**
+  /// **'No usage recorded'**
   String get statsPageEmptyTitle;
-
-  /// Tooltip on the expand icon in a stats rank section, meaning view the full list.
-  ///
-  /// In en, this message translates to:
-  /// **'Show all'**
-  String get statsPageShowAllTooltip;
-
-  /// Generic 'Close' button label used in dialogs such as compression controls and context operation actions.
-  ///
-  /// In en, this message translates to:
-  /// **'Close'**
-  String get statsPageClose;
 
   /// Fallback label in statistics for a provider that cannot be resolved to a known name.
   ///
@@ -30035,6 +29915,576 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom'**
   String get themePaletteCustom;
+
+  /// Generic 'Close' button label used in dialogs such as compression controls and context operation actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get statsPageClose;
+
+  /// Date range option on the statistics page: today only.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get statsPageRangeToday;
+
+  /// Date range option on the statistics page: the last seven days including today.
+  ///
+  /// In en, this message translates to:
+  /// **'7 Days'**
+  String get statsPageRangeLast7Days;
+
+  /// Date range option on the statistics page: the current calendar month so far.
+  ///
+  /// In en, this message translates to:
+  /// **'This Month'**
+  String get statsPageRangeThisMonth;
+
+  /// Tab on the statistics page showing the summary cards and charts.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get statsPageTabOverview;
+
+  /// Tab on the statistics page listing every recorded model request.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get statsPageTabRequests;
+
+  /// Heatmap metric option on the statistics page: number of chat messages per day.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get statsPageHeatMessages;
+
+  /// Metric option on the statistics page: token count.
+  ///
+  /// In en, this message translates to:
+  /// **'Tokens'**
+  String get statsPageMetricTokens;
+
+  /// Metric option on the statistics page: money spent.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost'**
+  String get statsPageMetricCost;
+
+  /// Metric option on the statistics page: number of model requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get statsPageMetricRequests;
+
+  /// Line under the statistics heatmap; {active} is the number of days with activity in the past year and {streak} the longest run of consecutive active days.
+  ///
+  /// In en, this message translates to:
+  /// **'Past year · {active} active days · longest streak {streak} days'**
+  String statsPageHeatmapSummary(int active, int streak);
+
+  /// Caption above the total cost on the statistics page, for the selected date range.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent'**
+  String get statsPageCostTitle;
+
+  /// Badge next to the total cost on the statistics page; {change} is a signed percentage such as +12.4% compared with the preceding period of equal length.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} vs. previous period'**
+  String statsPageCostChange(String change);
+
+  /// Statistics page summary; {count} is an already formatted number of model requests.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} requests'**
+  String statsPageRequestCount(String count);
+
+  /// Compact request count in statistics tables; {count} is an already formatted number of model requests.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}×'**
+  String statsPageRequestTimes(String count);
+
+  /// Statistics page summary; {count} is an already formatted token amount such as 34.4M.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tokens'**
+  String statsPageTokenCount(String count);
+
+  /// Statistics page summary; {rate} is the percentage of input tokens read from the prompt cache.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache hit {rate}'**
+  String statsPageCacheHit(String rate);
+
+  /// Option on the statistics page that splits the cost by provider.
+  ///
+  /// In en, this message translates to:
+  /// **'By Provider'**
+  String get statsPageByProvider;
+
+  /// Option on the statistics page that splits the cost by model.
+  ///
+  /// In en, this message translates to:
+  /// **'By Model'**
+  String get statsPageByModel;
+
+  /// Option on the statistics page that splits the cost by what the request was for.
+  ///
+  /// In en, this message translates to:
+  /// **'By Purpose'**
+  String get statsPageByPurpose;
+
+  /// Option on the statistics page that splits the cost by assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'By Assistant'**
+  String get statsPageByAssistant;
+
+  /// Short label for the provider split option on a narrow statistics page.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider'**
+  String get statsPageDimensionProvider;
+
+  /// Statistics page label for the remaining smaller items grouped together, and for requests with no specific purpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get statsPageOther;
+
+  /// Title of the statistics card with the bar chart of usage over time.
+  ///
+  /// In en, this message translates to:
+  /// **'Trend'**
+  String get statsPageTrendTitle;
+
+  /// Title of the statistics card that splits tokens into uncached input, cache reads, cache writes and output.
+  ///
+  /// In en, this message translates to:
+  /// **'Token Breakdown'**
+  String get statsPageCompositionTitle;
+
+  /// Row in the token breakdown card: input tokens that were not served from the prompt cache.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncached input'**
+  String get statsPageUncachedInput;
+
+  /// Row and column label on the statistics page: input tokens read from the prompt cache.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache read'**
+  String get statsPageCacheRead;
+
+  /// Row in the token breakdown card: input tokens written to the prompt cache.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache write'**
+  String get statsPageCacheWrite;
+
+  /// Row in the token breakdown card: output tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Output'**
+  String get statsPageOutput;
+
+  /// Row in the token breakdown card: the part of the output tokens spent on reasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Of which reasoning'**
+  String get statsPageReasoning;
+
+  /// Explanation under the token breakdown card on the statistics page.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache reads are billed at the cache price, so a higher hit rate makes the same input cheaper.'**
+  String get statsPageCacheHint;
+
+  /// Title of the statistics card and column that show what requests were made for.
+  ///
+  /// In en, this message translates to:
+  /// **'Purpose'**
+  String get statsPagePurposeTitle;
+
+  /// Note on the purpose card of the statistics page: background requests such as titles and translation are included.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests besides chat are counted here too'**
+  String get statsPagePurposeHint;
+
+  /// Request purpose on the statistics page: the first model request of a chat reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get statsPagePurposeChat;
+
+  /// Request purpose on the statistics page: follow-up model requests made after tool calls within one reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool rounds'**
+  String get statsPagePurposeToolRound;
+
+  /// Request purpose on the statistics page: generating conversation titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Titles'**
+  String get statsPagePurposeTitleGeneration;
+
+  /// Request purpose on the statistics page: summarizing a conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Summaries'**
+  String get statsPagePurposeSummary;
+
+  /// Request purpose on the statistics page: translating text.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation'**
+  String get statsPagePurposeTranslate;
+
+  /// Request purpose on the statistics page: reading text from images.
+  ///
+  /// In en, this message translates to:
+  /// **'OCR'**
+  String get statsPagePurposeOcr;
+
+  /// Request purpose on the statistics page: generating suggested follow-up questions.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions'**
+  String get statsPagePurposeSuggestion;
+
+  /// Request purpose on the statistics page: maintaining assistant memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get statsPagePurposeMemory;
+
+  /// Request purpose on the statistics page: compressing conversation context.
+  ///
+  /// In en, this message translates to:
+  /// **'Context compression'**
+  String get statsPagePurposeCompression;
+
+  /// Request purpose on the statistics page: scheduled tasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled tasks'**
+  String get statsPagePurposeScheduled;
+
+  /// Request purpose on the statistics page: text requests made by the media creation workspace, such as prompt enhancement.
+  ///
+  /// In en, this message translates to:
+  /// **'Creation'**
+  String get statsPagePurposeMedia;
+
+  /// Title of the statistics card listing usage per model.
+  ///
+  /// In en, this message translates to:
+  /// **'Models'**
+  String get statsPageModelTitle;
+
+  /// Column header in statistics tables: number of model requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get statsPageRequestsColumn;
+
+  /// Column header in statistics tables: input tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get statsPageInputColumn;
+
+  /// Column header in statistics tables: output tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Output'**
+  String get statsPageOutputColumn;
+
+  /// Column header in the statistics model table: share of input tokens read from the cache.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache hit'**
+  String get statsPageCacheHitColumn;
+
+  /// Column header in statistics tables: output speed in tokens per second.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get statsPageSpeedColumn;
+
+  /// Column header in statistics tables: money spent.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost'**
+  String get statsPageCostColumn;
+
+  /// Column header in the statistics request list: when the request was made.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get statsPageTimeColumn;
+
+  /// Column header in the statistics request list: how long the request took.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get statsPageDurationColumn;
+
+  /// Output speed in statistics tables; {speed} is tokens per second as a whole number.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed} tok/s'**
+  String statsPageSpeedValue(String speed);
+
+  /// Footnote on the statistics model card explaining the ≈ prefix on token counts.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ marks usage the provider did not report; it was estimated locally.'**
+  String get statsPageEstimatedHint;
+
+  /// Badge on the statistics page for a model or request that has no price configured, so its cost is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No price'**
+  String get statsPageUnpriced;
+
+  /// Action on the statistics model card that opens the model settings to enter a price.
+  ///
+  /// In en, this message translates to:
+  /// **'Set price'**
+  String get statsPageSetPrice;
+
+  /// Action on a statistics card that expands a truncated list.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get statsPageShowMore;
+
+  /// Action on a statistics card that collapses an expanded list.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get statsPageShowLess;
+
+  /// Title of the statistics card ranking conversations by cost.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Conversations'**
+  String get statsPageConversationTitle;
+
+  /// Title of a ranking card at the bottom of the statistics page: models ordered by how many chat messages they wrote in the date range.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Usage'**
+  String get statsPageModelUsageTitle;
+
+  /// Title of a ranking card at the bottom of the statistics page: assistants ordered by how many conversations (topics) they have in the date range.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant Usage'**
+  String get statsPageAssistantUsageTitle;
+
+  /// Title of a ranking card at the bottom of the statistics page: conversations (topics) ordered by how many messages they hold in the date range.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic Volume'**
+  String get statsPageTopicVolumeTitle;
+
+  /// Left column header of the topic-volume ranking card on the statistics page; a topic is a conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic'**
+  String get statsPageTopicColumn;
+
+  /// Right column header of the model-usage and topic-volume ranking cards on the statistics page: the number of chat messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get statsPageMessagesColumn;
+
+  /// Right column header of the assistant-usage ranking card on the statistics page: the number of conversations (topics).
+  ///
+  /// In en, this message translates to:
+  /// **'Topics'**
+  String get statsPageTopicsColumn;
+
+  /// Action on a statistics ranking card that opens the full list in a dialog or a new page.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get statsPageShowAll;
+
+  /// Placeholder inside a statistics ranking card that has no rows for the date range.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet'**
+  String get statsPageRankEmpty;
+
+  /// Statistics page label for usage whose conversation has since been deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted conversation'**
+  String get statsPageDeletedConversation;
+
+  /// Statistics page label for usage whose assistant has since been deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted assistant'**
+  String get statsPageDeletedAssistant;
+
+  /// Title of the statistics card showing remaining usage windows of signed-in subscription accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription Quota'**
+  String get statsPageQuotaTitle;
+
+  /// Body of the empty state on the statistics page when the selected range has no recorded requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage is recorded from your next message on. Deleting a conversation does not erase what it already used.'**
+  String get statsPageEmptyBody;
+
+  /// Warning on the statistics cost card; {count} is the number of models without a configured price and {tokens} the formatted token amount they used.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 model has no price} other{{count} models have no price}}; {tokens} tokens are not included in the cost.'**
+  String statsPageUnpricedNotice(int count, String tokens);
+
+  /// Notice on the statistics cost card; {count} is the number of requests whose stored cost is in a currency other than the display currency and cannot be converted because no exchange rate is set. Setting the rate in the display currency form includes them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 request is} other{{count} requests are}} priced in another currency and not included. Set an exchange rate to include them.'**
+  String statsPageOtherCurrencyNotice(int count);
+
+  /// Footnote at the bottom of the statistics page.
+  ///
+  /// In en, this message translates to:
+  /// **'Costs are estimated locally from your prices, rates and exchange rate. Your provider\'s bill is authoritative.'**
+  String get statsPageFootnote;
+
+  /// Action at the bottom of the statistics page, and the title of its confirmation, that recomputes stored costs.
+  ///
+  /// In en, this message translates to:
+  /// **'Recalculate at current prices'**
+  String get statsPageReprice;
+
+  /// Confirmation text before recomputing stored costs on the statistics page.
+  ///
+  /// In en, this message translates to:
+  /// **'Costs in the selected date range will be recalculated with today\'s model prices, provider rates and exchange rate. Requests whose model no longer has a price keep their cost.'**
+  String get statsPageRepriceBody;
+
+  /// Action at the bottom of the statistics page and title of the form that chooses the currency costs are shown in.
+  ///
+  /// In en, this message translates to:
+  /// **'Display currency'**
+  String get statsPageCurrencyTitle;
+
+  /// Field in the display currency form: how many Chinese yuan one US dollar is worth.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange rate'**
+  String get statsPageCurrencyRateLabel;
+
+  /// Hint under the exchange rate field in the display currency form.
+  ///
+  /// In en, this message translates to:
+  /// **'Used to convert prices listed in the other currency. Leave empty to keep them unconverted.'**
+  String get statsPageCurrencyRateHint;
+
+  /// Badge in the statistics request list for a request the user stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get statsPageRequestStopped;
+
+  /// Badge in the statistics request list for a request that ended with an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get statsPageRequestFailed;
+
+  /// Badge in the statistics request list for an entry imported from a message that predates usage recording.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get statsPageRequestBackfilled;
+
+  /// Title of the provider pricing form; {name} is the provider name.
+  ///
+  /// In en, this message translates to:
+  /// **'Pricing · {name}'**
+  String providerPricingTitle(String name);
+
+  /// Row and tooltip in provider settings that opens the pricing form (price rate and top-up rate).
+  ///
+  /// In en, this message translates to:
+  /// **'Pricing'**
+  String get providerPricingEntry;
+
+  /// Field in the provider pricing form: the multiplier this provider applies to model list prices.
+  ///
+  /// In en, this message translates to:
+  /// **'Price rate'**
+  String get providerPricingRateLabel;
+
+  /// Suffix after the price rate field in the provider pricing form.
+  ///
+  /// In en, this message translates to:
+  /// **'× list price'**
+  String get providerPricingRateSuffix;
+
+  /// Hint under the price rate field in the provider pricing form.
+  ///
+  /// In en, this message translates to:
+  /// **'What this provider bills relative to the model\'s list price. 1 means the list price.'**
+  String get providerPricingRateHint;
+
+  /// Field in the provider pricing form: what one unit of the provider's credit cost the user in the display currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Top-up rate'**
+  String get providerPricingTopUpLabel;
+
+  /// Suffix after the top-up rate field in the provider pricing form; the field holds the price paid for one unit of provider credit.
+  ///
+  /// In en, this message translates to:
+  /// **'= 1 credit'**
+  String get providerPricingTopUpSuffix;
+
+  /// Hint under the top-up rate field in the provider pricing form.
+  ///
+  /// In en, this message translates to:
+  /// **'What one unit of this provider\'s credit cost you. Leave empty to use the list currency.'**
+  String get providerPricingTopUpHint;
+
+  /// Heading of the worked example in the provider pricing form.
+  ///
+  /// In en, this message translates to:
+  /// **'A model listed at \$1.00 per million tokens costs'**
+  String get providerPricingExampleTitle;
+
+  /// Line in the provider pricing example: the unmodified list price.
+  ///
+  /// In en, this message translates to:
+  /// **'List price'**
+  String get providerPricingExampleList;
+
+  /// Line in the provider pricing example; {rate} is the entered price rate.
+  ///
+  /// In en, this message translates to:
+  /// **'× price rate {rate}'**
+  String providerPricingExampleRate(String rate);
+
+  /// Line in the provider pricing example; {rate} is the entered top-up rate.
+  ///
+  /// In en, this message translates to:
+  /// **'× top-up rate {rate}'**
+  String providerPricingExampleTopUp(String rate);
 
   /// Title for an imported native compaction at the start of a new chat, shown in the timeline, context operation list and details. It is opaque context carried over from another chat, not a locally undoable compression. No placeholders.
   ///

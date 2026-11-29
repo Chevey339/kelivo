@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import 'dart:convert';
 
 import '../../../core/models/chat_message.dart';
@@ -198,6 +199,10 @@ The suggestions array must contain 0 to 3 distinct, concise strings, each at mos
       (match) => match.group(1) == 'content' ? content : locale,
     );
     final result = await ChatApiService.generateMessage(
+      attribution: UsageAttribution(
+        UsagePurpose.suggestion,
+        conversationId: conversationId,
+      ),
       conversationId: conversationId,
       config: settings.getProviderConfig(providerKey),
       modelId: modelId,

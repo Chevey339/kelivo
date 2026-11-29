@@ -5,6 +5,37 @@ import 'package:flutter/services.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 
+/// A unit or symbol beside a field's value, such as `$` or `× list price`.
+/// Pass it as [IosFormTextField.prefix] or [IosFormTextField.suffix]; a
+/// suffix also takes [constraints] so its text keeps to one line.
+class IosFormAffix extends StatelessWidget {
+  const IosFormAffix(this.text, {super.key});
+
+  static const constraints = BoxConstraints(minHeight: 36);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      widthFactor: 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          text,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 14,
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.62),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class IosFormTextField extends StatelessWidget {
   const IosFormTextField({
     super.key,

@@ -1,3 +1,4 @@
+import '../../models/usage_event.dart';
 import 'package:diffutil_dart/diffutil.dart';
 import 'package:flutter/foundation.dart';
 
@@ -21,6 +22,7 @@ abstract final class CreationPromptEnhancer {
         ? template.replaceAll('{prompt}', original)
         : '$template\n\n$original';
     final result = await ChatApiService.generateMessage(
+      attribution: const UsageAttribution(UsagePurpose.media),
       config: provider,
       modelId: model.id,
       messages: [

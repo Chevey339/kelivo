@@ -420,13 +420,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statsPageRangeAllTime => 'Tüm Zamanlar';
 
   @override
-  String get statsPageRangeLast30Days => 'Son 30 Gün';
-
-  @override
-  String get statsPageRangePreviousMonth => 'Geçen Ay';
-
-  @override
-  String get statsPageRangePreviousQuarter => 'Geçen Çeyrek';
+  String get statsPageRangeLast30Days => '30 Gün';
 
   @override
   String get statsPageRangeCustom => 'Özel';
@@ -441,77 +435,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statsPageHeatmapMore => 'Çok';
 
   @override
-  String get statsPageSummaryTitle => 'Genel Bakış';
-
-  @override
-  String get statsPageTotalConversations => 'Toplam Sohbet';
-
-  @override
-  String get statsPageTotalMessages => 'Toplam Mesaj';
-
-  @override
-  String get statsPageInputTokens => 'Giriş Tokenları';
-
-  @override
-  String get statsPageOutputTokens => 'Çıkış Tokenları';
-
-  @override
-  String get statsPageCachedTokens => 'Önbellek Tokenları';
-
-  @override
-  String get statsPageLaunchCount => 'Uygulama Başlatmaları';
-
-  @override
-  String statsPageCost(String currency) {
-    return 'Maliyet ($currency)';
-  }
-
-  @override
-  String statsPageModelsWithoutPricing(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count model fiyatlandırmasız',
-      one: '$count model fiyatlandırmasız',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get statsPageUsageTrendTitle => 'Kullanım Eğilimi';
-
-  @override
-  String get statsPageModelUsageTitle => 'Model Kullanımı';
-
-  @override
-  String get statsPageAssistantUsageTitle => 'Asistan Kullanımı';
-
-  @override
-  String get statsPageTopicVolumeTitle => 'Konu Hacmi';
-
-  @override
   String get statsPageModelColumn => 'Model';
 
   @override
   String get statsPageAssistantColumn => 'Asistan';
 
   @override
-  String get statsPageTopicColumn => 'Konu';
-
-  @override
-  String get statsPageMessagesColumn => 'Mesajlar';
-
-  @override
-  String get statsPageTopicsColumn => 'Konular';
-
-  @override
-  String get statsPageEmptyTitle => 'Henüz istatistik yok';
-
-  @override
-  String get statsPageShowAllTooltip => 'Tümünü göster';
-
-  @override
-  String get statsPageClose => 'Kapat';
+  String get statsPageEmptyTitle => 'Kayıtlı kullanım yok';
 
   @override
   String get statsPageUnknownProvider => 'Bilinmeyen Sağlayıcı';
@@ -17245,6 +17175,337 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get themePaletteCustom => 'Özel';
+
+  @override
+  String get statsPageClose => 'Kapat';
+
+  @override
+  String get statsPageRangeToday => 'Bugün';
+
+  @override
+  String get statsPageRangeLast7Days => '7 Gün';
+
+  @override
+  String get statsPageRangeThisMonth => 'Bu Ay';
+
+  @override
+  String get statsPageTabOverview => 'Genel Bakış';
+
+  @override
+  String get statsPageTabRequests => 'İstekler';
+
+  @override
+  String get statsPageHeatMessages => 'Mesajlar';
+
+  @override
+  String get statsPageMetricTokens => 'Token';
+
+  @override
+  String get statsPageMetricCost => 'Maliyet';
+
+  @override
+  String get statsPageMetricRequests => 'İstekler';
+
+  @override
+  String statsPageHeatmapSummary(int active, int streak) {
+    return 'Son bir yıl · $active aktif gün · en uzun seri $streak gün';
+  }
+
+  @override
+  String get statsPageCostTitle => 'Harcanan';
+
+  @override
+  String statsPageCostChange(String change) {
+    return 'Önceki döneme göre $change';
+  }
+
+  @override
+  String statsPageRequestCount(String count) {
+    return '$count istek';
+  }
+
+  @override
+  String statsPageRequestTimes(String count) {
+    return '$count×';
+  }
+
+  @override
+  String statsPageTokenCount(String count) {
+    return '$count token';
+  }
+
+  @override
+  String statsPageCacheHit(String rate) {
+    return 'Önbellek isabeti $rate';
+  }
+
+  @override
+  String get statsPageByProvider => 'Sağlayıcıya Göre';
+
+  @override
+  String get statsPageByModel => 'Modele Göre';
+
+  @override
+  String get statsPageByPurpose => 'Amaca Göre';
+
+  @override
+  String get statsPageByAssistant => 'Asistana Göre';
+
+  @override
+  String get statsPageDimensionProvider => 'Sağlayıcı';
+
+  @override
+  String get statsPageOther => 'Diğer';
+
+  @override
+  String get statsPageTrendTitle => 'Eğilim';
+
+  @override
+  String get statsPageCompositionTitle => 'Token Dağılımı';
+
+  @override
+  String get statsPageUncachedInput => 'Önbelleksiz giriş';
+
+  @override
+  String get statsPageCacheRead => 'Önbellek okuma';
+
+  @override
+  String get statsPageCacheWrite => 'Önbellek yazma';
+
+  @override
+  String get statsPageOutput => 'Çıkış';
+
+  @override
+  String get statsPageReasoning => 'Bunun içinde akıl yürütme';
+
+  @override
+  String get statsPageCacheHint =>
+      'Önbellek okumaları önbellek fiyatından ücretlendirilir; isabet oranı yükseldikçe aynı giriş daha ucuza gelir.';
+
+  @override
+  String get statsPagePurposeTitle => 'Amaç';
+
+  @override
+  String get statsPagePurposeHint =>
+      'Sohbet dışındaki istekler de burada sayılır';
+
+  @override
+  String get statsPagePurposeChat => 'Sohbet';
+
+  @override
+  String get statsPagePurposeToolRound => 'Araç turları';
+
+  @override
+  String get statsPagePurposeTitleGeneration => 'Başlıklar';
+
+  @override
+  String get statsPagePurposeSummary => 'Özetler';
+
+  @override
+  String get statsPagePurposeTranslate => 'Çeviri';
+
+  @override
+  String get statsPagePurposeOcr => 'OCR';
+
+  @override
+  String get statsPagePurposeSuggestion => 'Öneriler';
+
+  @override
+  String get statsPagePurposeMemory => 'Bellek';
+
+  @override
+  String get statsPagePurposeCompression => 'Bağlam sıkıştırma';
+
+  @override
+  String get statsPagePurposeScheduled => 'Zamanlanmış görevler';
+
+  @override
+  String get statsPagePurposeMedia => 'Oluşturma';
+
+  @override
+  String get statsPageModelTitle => 'Modeller';
+
+  @override
+  String get statsPageRequestsColumn => 'İstekler';
+
+  @override
+  String get statsPageInputColumn => 'Girdi';
+
+  @override
+  String get statsPageOutputColumn => 'Çıktı';
+
+  @override
+  String get statsPageCacheHitColumn => 'Önbellek isabeti';
+
+  @override
+  String get statsPageSpeedColumn => 'Hız';
+
+  @override
+  String get statsPageCostColumn => 'Maliyet';
+
+  @override
+  String get statsPageTimeColumn => 'Zaman';
+
+  @override
+  String get statsPageDurationColumn => 'Süre';
+
+  @override
+  String statsPageSpeedValue(String speed) {
+    return '$speed tok/s';
+  }
+
+  @override
+  String get statsPageEstimatedHint =>
+      '≈, sağlayıcının bildirmediği ve yerel olarak tahmin edilen kullanımı gösterir.';
+
+  @override
+  String get statsPageUnpriced => 'Fiyat yok';
+
+  @override
+  String get statsPageSetPrice => 'Fiyat belirle';
+
+  @override
+  String get statsPageShowMore => 'Daha fazla göster';
+
+  @override
+  String get statsPageShowLess => 'Daha az göster';
+
+  @override
+  String get statsPageConversationTitle => 'En Çok Maliyetli Sohbetler';
+
+  @override
+  String get statsPageModelUsageTitle => 'Model Kullanımı';
+
+  @override
+  String get statsPageAssistantUsageTitle => 'Asistan Kullanımı';
+
+  @override
+  String get statsPageTopicVolumeTitle => 'Konu Hacmi';
+
+  @override
+  String get statsPageTopicColumn => 'Konu';
+
+  @override
+  String get statsPageMessagesColumn => 'Mesajlar';
+
+  @override
+  String get statsPageTopicsColumn => 'Konular';
+
+  @override
+  String get statsPageShowAll => 'Tümünü göster';
+
+  @override
+  String get statsPageRankEmpty => 'Henüz bir şey yok';
+
+  @override
+  String get statsPageDeletedConversation => 'Silinmiş sohbet';
+
+  @override
+  String get statsPageDeletedAssistant => 'Silinmiş asistan';
+
+  @override
+  String get statsPageQuotaTitle => 'Abonelik Kotası';
+
+  @override
+  String get statsPageEmptyBody =>
+      'Kullanım bir sonraki mesajınızdan itibaren kaydedilir. Bir sohbeti silmek, onun zaten kullandığı miktarı silmez.';
+
+  @override
+  String statsPageUnpricedNotice(int count, String tokens) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count modelin fiyatı yok',
+      one: '1 modelin fiyatı yok',
+    );
+    return '$_temp0; $tokens token maliyete dahil edilmedi.';
+  }
+
+  @override
+  String statsPageOtherCurrencyNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count istek',
+      one: '1 istek',
+    );
+    return '$_temp0 başka bir para biriminde fiyatlandırılmış ve dahil edilmemiştir. Dahil etmek için bir döviz kuru ayarlayın.';
+  }
+
+  @override
+  String get statsPageFootnote =>
+      'Maliyetler, fiyatlarınız, oranlarınız ve döviz kurunuz kullanılarak yerel olarak tahmin edilir. Sağlayıcınızın faturası esas alınır.';
+
+  @override
+  String get statsPageReprice => 'Güncel fiyatlarla yeniden hesapla';
+
+  @override
+  String get statsPageRepriceBody =>
+      'Seçilen tarih aralığındaki maliyetler, günümüz model fiyatları, sağlayıcı oranları ve döviz kuru ile yeniden hesaplanacak. Modeli artık fiyatı olmayan istekler maliyetlerini korur.';
+
+  @override
+  String get statsPageCurrencyTitle => 'Görüntüleme para birimi';
+
+  @override
+  String get statsPageCurrencyRateLabel => 'Döviz kuru';
+
+  @override
+  String get statsPageCurrencyRateHint =>
+      'Diğer para biriminde listelenen fiyatları dönüştürmek için kullanılır. Dönüştürülmeden bırakmak için boş bırakın.';
+
+  @override
+  String get statsPageRequestStopped => 'Durduruldu';
+
+  @override
+  String get statsPageRequestFailed => 'Başarısız';
+
+  @override
+  String get statsPageRequestBackfilled => 'Geçmiş';
+
+  @override
+  String providerPricingTitle(String name) {
+    return 'Fiyatlandırma · $name';
+  }
+
+  @override
+  String get providerPricingEntry => 'Fiyatlandırma';
+
+  @override
+  String get providerPricingRateLabel => 'Fiyat oranı';
+
+  @override
+  String get providerPricingRateSuffix => '× liste fiyatı';
+
+  @override
+  String get providerPricingRateHint =>
+      'Bu sağlayıcının modelin liste fiyatına göre faturalandırdığı oran. 1, liste fiyatı anlamına gelir.';
+
+  @override
+  String get providerPricingTopUpLabel => 'Kredi yükleme oranı';
+
+  @override
+  String get providerPricingTopUpSuffix => '= 1 kredi';
+
+  @override
+  String get providerPricingTopUpHint =>
+      'Bu sağlayıcının bir birim kredisinin size maliyeti. Liste para birimini kullanmak için boş bırakın.';
+
+  @override
+  String get providerPricingExampleTitle =>
+      'Milyon token başına \$1.00 liste fiyatlı bir modelin maliyeti';
+
+  @override
+  String get providerPricingExampleList => 'Liste fiyatı';
+
+  @override
+  String providerPricingExampleRate(String rate) {
+    return '× fiyat oranı $rate';
+  }
+
+  @override
+  String providerPricingExampleTopUp(String rate) {
+    return '× kredi yükleme oranı $rate';
+  }
 
   @override
   String get compressionNativeImported => 'Sunucu tarafı sıkıştırma yüklendi';

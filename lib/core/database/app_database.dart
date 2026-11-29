@@ -18,6 +18,7 @@ import 'gen_ui_derived_schema.dart';
 
 part 'app_database.g.dart';
 part 'generation_tables.dart';
+part 'usage_tables.dart';
 
 typedef SqliteExecutionIsolateProbeResult = ({
   int samples,
@@ -99,6 +100,8 @@ class ConversationRows extends Table {
   name: 'idx_messages_conversation_timestamp',
   columns: {#conversationId, #timestamp, #id},
 )
+// Day-bucketed statistics read message times without the row payload.
+@TableIndex(name: 'idx_messages_timestamp', columns: {#timestamp})
 @TableIndex(
   name: 'idx_messages_group',
   columns: {#conversationId, #groupId, #version, #id},
@@ -819,6 +822,8 @@ class GenUiSurfaceStateRows extends Table {
     GenerationTopicRows,
     GenerationBatchRows,
     GenerationItemRows,
+    UsageEventRows,
+    UsageDayRows,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -847,14 +852,15 @@ class AppDatabase extends _$AppDatabase {
   // extension_entity_rows) so later features can ship without further
   // migrations. Schema 5 adds isolated GenUI state and its derived search index;
   // schema 4 was never published. Schema 6 adds media creation records.
-  // Schema 7 indexes generation runs by target revision. Every version outside
+  // Schema 7 indexes generation runs by target revision. Schema 8 adds the
+  // usage ledger and a message time index. Every version outside
   // [publishedSchemaVersions] belongs to an unpublished or future format and
   // is rejected.
-  static const currentSchemaVersion = 7;
+  static const currentSchemaVersion = 8;
 
   /// Every schema that has ever shipped. A file at any of these can be
   /// upgraded by `SchemaMigrations`; anything else is rejected outright.
-  static const publishedSchemaVersions = <int>{1, 2, 3, 5, 6, 7};
+  static const publishedSchemaVersions = <int>{1, 2, 3, 5, 6, 7, 8};
 
   /// Whether a live application connection may use a file as-is: either freshly
   /// created (0) or already at the current schema.
@@ -1212,5 +1218,82 @@ FROM probe;
       // different same-name definition from a forward-compatible backup.
       await _recreateDerivedObjects(m, [schema.idxTimelineGenerationTarget]);
     },
+    from7To8: (m, schema) async {
+      await m.createTable(schema.usageEventRows);
+      await m.createTable(schema.usageDayRows);
+      await _recreateDerivedObjects(m, [
+        schema.idxUsageEventsDay,
+        schema.idxMessagesTimestamp,
+      ]);
+      await customStatement(usageLedgerBackfillSql());
+      await customStatement(usageDayRebuildSql());
+    },
   );
+
+  /// Gives the ledger the messages it has no request for: those written
+  /// before it existed, and those an import brought in. Requests that never
+  /// became a message (titles, translation, compression) left no trace and
+  /// cannot be recovered. Costs stay null until the backfill is priced.
+  /// [scope] narrows the messages with further `AND` conditions on `m`.
+  static String usageLedgerBackfillSql([String scope = '']) =>
+      '''
+    INSERT INTO usage_event_rows (timestamp, local_day, purpose, provider_id,
+      model_id, assistant_id, conversation_id, message_id, input_tokens,
+      output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
+      estimated, duration_ms, source)
+    SELECT m.timestamp,
+      CAST(strftime('%Y%m%d', m.timestamp / 1000000.0, 'unixepoch',
+        'localtime') AS INTEGER),
+      'chat',
+      COALESCE(NULLIF(TRIM(m.provider_id), ''), ''),
+      COALESCE(NULLIF(TRIM(m.model_id), ''), ''),
+      COALESCE(NULLIF(TRIM(c.assistant_id), ''), ''),
+      m.conversation_id, m.id,
+      -- A message that kept only a total has no split; count it as input.
+      CASE WHEN COALESCE(m.prompt_tokens, 0) > 0 THEN m.prompt_tokens
+        ELSE MAX(COALESCE(m.total_tokens, 0)
+          - COALESCE(m.completion_tokens, 0), 0) END,
+      COALESCE(m.completion_tokens, 0),
+      COALESCE(m.cached_tokens, 0),
+      COALESCE(CAST(json_extract(m.extras_json, '\$."tokens.cacheWrite"')
+        AS INTEGER), 0),
+      COALESCE(CAST(json_extract(m.extras_json, '\$."tokens.reasoning"')
+        AS INTEGER), 0),
+      COALESCE(m.prompt_tokens, 0) = 0
+        AND COALESCE(m.total_tokens, 0) > COALESCE(m.completion_tokens, 0),
+      m.duration_ms, 'backfill'
+    FROM message_rows m
+    JOIN conversation_rows c ON c.id = m.conversation_id
+    WHERE COALESCE(m.prompt_tokens, 0) + COALESCE(m.completion_tokens, 0)
+      + COALESCE(m.total_tokens, 0) > 0
+      AND m.id NOT IN (SELECT message_id FROM usage_event_rows
+        WHERE message_id IS NOT NULL)
+      $scope
+    ORDER BY m.timestamp;
+  ''';
+
+  /// Derives day rows from the requests matching [where]. Callers delete the
+  /// same day rows first.
+  static String usageDayRebuildSql([String where = '']) =>
+      '''
+    INSERT INTO usage_day_rows (local_day, provider_id, model_id, purpose,
+      assistant_id, currency, requests, estimated_requests, input_tokens,
+      output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
+      cost_micros, speed_tokens, speed_ms)
+    SELECT local_day, provider_id, model_id, purpose, assistant_id,
+      COALESCE(currency, ''), COUNT(*), SUM(estimated), SUM(input_tokens),
+      SUM(output_tokens), SUM(cache_read_tokens), SUM(cache_write_tokens),
+      SUM(reasoning_tokens), SUM(COALESCE(cost_micros, 0)),
+      SUM(CASE WHEN $usageSpeedKnownSql THEN output_tokens ELSE 0 END),
+      SUM(CASE WHEN $usageSpeedKnownSql
+        THEN duration_ms - COALESCE(ttft_ms, 0) ELSE 0 END)
+    FROM usage_event_rows $where
+    GROUP BY local_day, provider_id, model_id, purpose, assistant_id,
+      COALESCE(currency, '');
+  ''';
+
+  /// A request tells a speed only when it streamed output over measured time.
+  static const usageSpeedKnownSql =
+      "(status = 'ok' AND source = 'live' AND output_tokens > 0 "
+      'AND duration_ms - COALESCE(ttft_ms, 0) > 0)';
 }

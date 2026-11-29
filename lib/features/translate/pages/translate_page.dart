@@ -1,3 +1,4 @@
+import '../../../core/models/usage_event.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -131,6 +132,7 @@ class _TranslatePageState extends State<TranslatePage> {
 
     try {
       final stream = ChatApiService.sendMessageStream(
+        attribution: const UsageAttribution(UsagePurpose.translate),
         config: cfg,
         modelId: mid,
         messages: [

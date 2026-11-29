@@ -417,13 +417,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsPageRangeAllTime => 'All Time';
 
   @override
-  String get statsPageRangeLast30Days => 'Last 30 Days';
-
-  @override
-  String get statsPageRangePreviousMonth => 'Last Month';
-
-  @override
-  String get statsPageRangePreviousQuarter => 'Last Quarter';
+  String get statsPageRangeLast30Days => '30 Days';
 
   @override
   String get statsPageRangeCustom => 'Custom';
@@ -438,77 +432,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsPageHeatmapMore => 'More';
 
   @override
-  String get statsPageSummaryTitle => 'Overview';
-
-  @override
-  String get statsPageTotalConversations => 'Total Conversations';
-
-  @override
-  String get statsPageTotalMessages => 'Total Messages';
-
-  @override
-  String get statsPageInputTokens => 'Input Tokens';
-
-  @override
-  String get statsPageOutputTokens => 'Output Tokens';
-
-  @override
-  String get statsPageCachedTokens => 'Cached Tokens';
-
-  @override
-  String get statsPageLaunchCount => 'App Launches';
-
-  @override
-  String statsPageCost(String currency) {
-    return 'Cost ($currency)';
-  }
-
-  @override
-  String statsPageModelsWithoutPricing(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count models without pricing',
-      one: '$count model without pricing',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get statsPageUsageTrendTitle => 'Usage Trend';
-
-  @override
-  String get statsPageModelUsageTitle => 'Model Usage';
-
-  @override
-  String get statsPageAssistantUsageTitle => 'Assistant Usage';
-
-  @override
-  String get statsPageTopicVolumeTitle => 'Topic Volume';
-
-  @override
   String get statsPageModelColumn => 'Model';
 
   @override
   String get statsPageAssistantColumn => 'Assistant';
 
   @override
-  String get statsPageTopicColumn => 'Topic';
-
-  @override
-  String get statsPageMessagesColumn => 'Messages';
-
-  @override
-  String get statsPageTopicsColumn => 'Topics';
-
-  @override
-  String get statsPageEmptyTitle => 'No statistics yet';
-
-  @override
-  String get statsPageShowAllTooltip => 'Show all';
-
-  @override
-  String get statsPageClose => 'Close';
+  String get statsPageEmptyTitle => 'No usage recorded';
 
   @override
   String get statsPageUnknownProvider => 'Unknown Provider';
@@ -17139,6 +17069,337 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themePaletteCustom => 'Custom';
+
+  @override
+  String get statsPageClose => 'Close';
+
+  @override
+  String get statsPageRangeToday => 'Today';
+
+  @override
+  String get statsPageRangeLast7Days => '7 Days';
+
+  @override
+  String get statsPageRangeThisMonth => 'This Month';
+
+  @override
+  String get statsPageTabOverview => 'Overview';
+
+  @override
+  String get statsPageTabRequests => 'Requests';
+
+  @override
+  String get statsPageHeatMessages => 'Messages';
+
+  @override
+  String get statsPageMetricTokens => 'Tokens';
+
+  @override
+  String get statsPageMetricCost => 'Cost';
+
+  @override
+  String get statsPageMetricRequests => 'Requests';
+
+  @override
+  String statsPageHeatmapSummary(int active, int streak) {
+    return 'Past year · $active active days · longest streak $streak days';
+  }
+
+  @override
+  String get statsPageCostTitle => 'Spent';
+
+  @override
+  String statsPageCostChange(String change) {
+    return '$change vs. previous period';
+  }
+
+  @override
+  String statsPageRequestCount(String count) {
+    return '$count requests';
+  }
+
+  @override
+  String statsPageRequestTimes(String count) {
+    return '$count×';
+  }
+
+  @override
+  String statsPageTokenCount(String count) {
+    return '$count tokens';
+  }
+
+  @override
+  String statsPageCacheHit(String rate) {
+    return 'Cache hit $rate';
+  }
+
+  @override
+  String get statsPageByProvider => 'By Provider';
+
+  @override
+  String get statsPageByModel => 'By Model';
+
+  @override
+  String get statsPageByPurpose => 'By Purpose';
+
+  @override
+  String get statsPageByAssistant => 'By Assistant';
+
+  @override
+  String get statsPageDimensionProvider => 'Provider';
+
+  @override
+  String get statsPageOther => 'Other';
+
+  @override
+  String get statsPageTrendTitle => 'Trend';
+
+  @override
+  String get statsPageCompositionTitle => 'Token Breakdown';
+
+  @override
+  String get statsPageUncachedInput => 'Uncached input';
+
+  @override
+  String get statsPageCacheRead => 'Cache read';
+
+  @override
+  String get statsPageCacheWrite => 'Cache write';
+
+  @override
+  String get statsPageOutput => 'Output';
+
+  @override
+  String get statsPageReasoning => 'Of which reasoning';
+
+  @override
+  String get statsPageCacheHint =>
+      'Cache reads are billed at the cache price, so a higher hit rate makes the same input cheaper.';
+
+  @override
+  String get statsPagePurposeTitle => 'Purpose';
+
+  @override
+  String get statsPagePurposeHint =>
+      'Requests besides chat are counted here too';
+
+  @override
+  String get statsPagePurposeChat => 'Chat';
+
+  @override
+  String get statsPagePurposeToolRound => 'Tool rounds';
+
+  @override
+  String get statsPagePurposeTitleGeneration => 'Titles';
+
+  @override
+  String get statsPagePurposeSummary => 'Summaries';
+
+  @override
+  String get statsPagePurposeTranslate => 'Translation';
+
+  @override
+  String get statsPagePurposeOcr => 'OCR';
+
+  @override
+  String get statsPagePurposeSuggestion => 'Suggestions';
+
+  @override
+  String get statsPagePurposeMemory => 'Memory';
+
+  @override
+  String get statsPagePurposeCompression => 'Context compression';
+
+  @override
+  String get statsPagePurposeScheduled => 'Scheduled tasks';
+
+  @override
+  String get statsPagePurposeMedia => 'Creation';
+
+  @override
+  String get statsPageModelTitle => 'Models';
+
+  @override
+  String get statsPageRequestsColumn => 'Requests';
+
+  @override
+  String get statsPageInputColumn => 'Input';
+
+  @override
+  String get statsPageOutputColumn => 'Output';
+
+  @override
+  String get statsPageCacheHitColumn => 'Cache hit';
+
+  @override
+  String get statsPageSpeedColumn => 'Speed';
+
+  @override
+  String get statsPageCostColumn => 'Cost';
+
+  @override
+  String get statsPageTimeColumn => 'Time';
+
+  @override
+  String get statsPageDurationColumn => 'Duration';
+
+  @override
+  String statsPageSpeedValue(String speed) {
+    return '$speed tok/s';
+  }
+
+  @override
+  String get statsPageEstimatedHint =>
+      '≈ marks usage the provider did not report; it was estimated locally.';
+
+  @override
+  String get statsPageUnpriced => 'No price';
+
+  @override
+  String get statsPageSetPrice => 'Set price';
+
+  @override
+  String get statsPageShowMore => 'Show more';
+
+  @override
+  String get statsPageShowLess => 'Show less';
+
+  @override
+  String get statsPageConversationTitle => 'Top Conversations';
+
+  @override
+  String get statsPageModelUsageTitle => 'Model Usage';
+
+  @override
+  String get statsPageAssistantUsageTitle => 'Assistant Usage';
+
+  @override
+  String get statsPageTopicVolumeTitle => 'Topic Volume';
+
+  @override
+  String get statsPageTopicColumn => 'Topic';
+
+  @override
+  String get statsPageMessagesColumn => 'Messages';
+
+  @override
+  String get statsPageTopicsColumn => 'Topics';
+
+  @override
+  String get statsPageShowAll => 'Show all';
+
+  @override
+  String get statsPageRankEmpty => 'Nothing yet';
+
+  @override
+  String get statsPageDeletedConversation => 'Deleted conversation';
+
+  @override
+  String get statsPageDeletedAssistant => 'Deleted assistant';
+
+  @override
+  String get statsPageQuotaTitle => 'Subscription Quota';
+
+  @override
+  String get statsPageEmptyBody =>
+      'Usage is recorded from your next message on. Deleting a conversation does not erase what it already used.';
+
+  @override
+  String statsPageUnpricedNotice(int count, String tokens) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models have no price',
+      one: '1 model has no price',
+    );
+    return '$_temp0; $tokens tokens are not included in the cost.';
+  }
+
+  @override
+  String statsPageOtherCurrencyNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count requests are',
+      one: '1 request is',
+    );
+    return '$_temp0 priced in another currency and not included. Set an exchange rate to include them.';
+  }
+
+  @override
+  String get statsPageFootnote =>
+      'Costs are estimated locally from your prices, rates and exchange rate. Your provider\'s bill is authoritative.';
+
+  @override
+  String get statsPageReprice => 'Recalculate at current prices';
+
+  @override
+  String get statsPageRepriceBody =>
+      'Costs in the selected date range will be recalculated with today\'s model prices, provider rates and exchange rate. Requests whose model no longer has a price keep their cost.';
+
+  @override
+  String get statsPageCurrencyTitle => 'Display currency';
+
+  @override
+  String get statsPageCurrencyRateLabel => 'Exchange rate';
+
+  @override
+  String get statsPageCurrencyRateHint =>
+      'Used to convert prices listed in the other currency. Leave empty to keep them unconverted.';
+
+  @override
+  String get statsPageRequestStopped => 'Stopped';
+
+  @override
+  String get statsPageRequestFailed => 'Failed';
+
+  @override
+  String get statsPageRequestBackfilled => 'History';
+
+  @override
+  String providerPricingTitle(String name) {
+    return 'Pricing · $name';
+  }
+
+  @override
+  String get providerPricingEntry => 'Pricing';
+
+  @override
+  String get providerPricingRateLabel => 'Price rate';
+
+  @override
+  String get providerPricingRateSuffix => '× list price';
+
+  @override
+  String get providerPricingRateHint =>
+      'What this provider bills relative to the model\'s list price. 1 means the list price.';
+
+  @override
+  String get providerPricingTopUpLabel => 'Top-up rate';
+
+  @override
+  String get providerPricingTopUpSuffix => '= 1 credit';
+
+  @override
+  String get providerPricingTopUpHint =>
+      'What one unit of this provider\'s credit cost you. Leave empty to use the list currency.';
+
+  @override
+  String get providerPricingExampleTitle =>
+      'A model listed at \$1.00 per million tokens costs';
+
+  @override
+  String get providerPricingExampleList => 'List price';
+
+  @override
+  String providerPricingExampleRate(String rate) {
+    return '× price rate $rate';
+  }
+
+  @override
+  String providerPricingExampleTopUp(String rate) {
+    return '× top-up rate $rate';
+  }
 
   @override
   String get compressionNativeImported => 'Server-side compression loaded';
