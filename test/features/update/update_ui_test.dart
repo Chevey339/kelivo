@@ -92,6 +92,7 @@ Future<void> _pumpUpdate(
   Locale locale = const Locale('en'),
   Widget? child,
   SettingsProvider? settings,
+  double? contentWidth,
 }) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = desktop ? const Size(1000, 760) : const Size(390, 740);
@@ -118,7 +119,7 @@ Future<void> _pumpUpdate(
           body: Align(
             alignment: Alignment.bottomLeft,
             child: SizedBox(
-              width: desktop ? 260 : 350,
+              width: contentWidth ?? (desktop ? 260 : 350),
               child: child ?? UpdateCard(desktop: desktop),
             ),
           ),
@@ -369,6 +370,38 @@ void main() {
       expect(settings.autoCheckAppUpdates, false);
     },
   );
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'About opens View at the end of the ${desktop ? 'desktop' : 'mobile'} check row',
+      (t) async {
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        await settings.loaded;
+        addTearDown(settings.dispose);
+        final u = _Update(desktop ? UpdateTarget.macos : UpdateTarget.appStore)
+          ..lastCheck = DateTime.now().subtract(const Duration(minutes: 10));
+        await _pumpUpdate(
+          t,
+          u,
+          desktop: desktop,
+          contentWidth: desktop ? 640 : 358,
+          locale: const Locale.fromSubtags(
+            languageCode: 'zh',
+            scriptCode: 'Hans',
+          ),
+          settings: settings,
+          child: const UpdateSettingsSection(),
+        );
+        final section = find.byType(UpdateSettingsSection);
+        final l = AppLocalizations.of(t.element(section))!;
+        final right = t.getRect(section).right;
+        final actionY = t.getCenter(find.text(l.appUpdateView)).dy;
+        await t.tapAt(Offset(right - 24, actionY));
+        await t.pumpAndSettle();
+        expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+        expect(u.check, UpdateCheck.found);
+      },
+    );
+  }
   testWidgets(
     'updated notification action reads the installed release even after a newer check',
     (t) async {

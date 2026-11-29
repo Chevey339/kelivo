@@ -184,6 +184,31 @@ class _CheckRowState extends State<_CheckRow>
         : failed
         ? l.appUpdateCheckFailed
         : checked;
+    final status = <Widget>[
+      if (found) ...[
+        Text(
+          l.appUpdateAvailable(u.release!.version),
+          textAlign: TextAlign.end,
+          style: TextStyle(color: cs.primary, fontSize: 13),
+        ),
+        UpdateButton(
+          l.appUpdateView,
+          () => showUpdateDetails(context),
+          dense: true,
+          primary: true,
+        ),
+      ] else if (current) ...[
+        Icon(LucideIcons.check, size: 16, color: context.appColors.success),
+        Text(
+          l.appUpdateLatest,
+          textAlign: TextAlign.end,
+          style: TextStyle(fontSize: 13, color: context.appColors.success),
+        ),
+      ] else if (failed)
+        UpdateButton(l.retry, check, tonal: true, dense: true)
+      else if (!busy)
+        Icon(LucideIcons.chevronRight, size: 16, color: cs.onSurfaceVariant),
+    ];
     return IosCardPress(
       baseColor: Colors.transparent,
       haptics: false,
@@ -194,79 +219,55 @@ class _CheckRowState extends State<_CheckRow>
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              RotationTransition(
-                turns: _spin,
-                child: Icon(
-                  LucideIcons.refreshCw,
-                  size: 18,
-                  color: cs.onSurfaceVariant,
+          child: LayoutBuilder(
+            builder: (context, bounds) => Row(
+              children: [
+                RotationTransition(
+                  turns: _spin,
+                  child: Icon(
+                    LucideIcons.refreshCw,
+                    size: 18,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l.appUpdateCheck,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (subtitle.isNotEmpty)
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: failed ? cs.error : cs.onSurfaceVariant,
+                        l.appUpdateCheck,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (found) ...[
-                Flexible(
-                  child: Text(
-                    l.appUpdateAvailable(u.release!.version),
-                    textAlign: TextAlign.end,
-                    style: TextStyle(color: cs.primary, fontSize: 13),
+                      if (subtitle.isNotEmpty)
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: failed ? cs.error : cs.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                UpdateButton(
-                  l.appUpdateView,
-                  () => showUpdateDetails(context),
-                  dense: true,
-                  primary: true,
-                ),
-              ] else if (current) ...[
-                Icon(
-                  LucideIcons.check,
-                  size: 16,
-                  color: context.appColors.success,
-                ),
-                Flexible(
-                  child: Text(
-                    l.appUpdateLatest,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: context.appColors.success,
+                if (status.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: bounds.maxWidth / 2),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: found ? 8 : 6,
+                      runSpacing: 4,
+                      children: status,
                     ),
                   ),
-                ),
-              ] else if (failed)
-                UpdateButton(l.retry, check, tonal: true, dense: true)
-              else if (!busy)
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: 16,
-                  color: cs.onSurfaceVariant,
-                ),
-            ],
+                ],
+              ],
+            ),
           ),
         ),
       ),

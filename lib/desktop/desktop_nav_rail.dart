@@ -7,7 +7,6 @@ import '../shared/widgets/emoji_text.dart';
 import '../l10n/app_localizations.dart';
 import '../core/providers/user_provider.dart';
 import '../core/providers/settings_provider.dart';
-import '../core/providers/update_provider.dart';
 import 'user_profile_dialog.dart';
 import '../icons/lucide_adapter.dart' as lucide;
 import '../shared/widgets/avatar_image.dart';
@@ -151,7 +150,6 @@ class DesktopNavRail extends StatelessWidget {
           tooltip: l10n.desktopNavSettingsTooltip,
           icon: lucide.Lucide.Settings,
           onTap: onTapSettings,
-          unread: context.select((UpdateProvider? u) => u?.visible ?? false),
           iconColor: activeTab == DesktopTab.settings ? cs.primary : null,
         ),
         const SizedBox(height: 12),
