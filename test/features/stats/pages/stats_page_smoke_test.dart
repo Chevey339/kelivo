@@ -97,6 +97,35 @@ void main() {
     day(0, purpose: UsagePurpose.title, input: 20, output: 2, cost: 40000),
   ];
 
+  testWidgets('every slice is listed once the legend is expanded', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _snapshot([
+        for (var i = 0; i < 14; i++)
+          day(0, model: 'slice-$i', cost: 1000000 - i * 50000),
+      ]),
+      const Size(390, 3200),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Model').first);
+    await tester.pump();
+
+    final toggle = find.byKey(const ValueKey('stats-legend-toggle'));
+    expect(find.text('Show more (8)'), findsOneWidget);
+    expect(find.text('slice-13'), findsNothing);
+
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+
+    expect(find.text('slice-13'), findsOneWidget);
+    expect(find.text('Show less'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in const [Size(1200, 2400), Size(390, 2800)]) {
     testWidgets('overview renders at ${size.width.toInt()} px', (tester) async {
       await _pump(tester, _snapshot(rows), size);

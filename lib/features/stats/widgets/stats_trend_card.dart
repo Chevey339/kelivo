@@ -18,6 +18,7 @@ class StatsTrendCard extends StatelessWidget {
   const StatsTrendCard({
     super.key,
     required this.breakdown,
+    required this.colorSlots,
     required this.metric,
     required this.onMetricChanged,
     required this.dimension,
@@ -27,6 +28,7 @@ class StatsTrendCard extends StatelessWidget {
   });
 
   final StatsBreakdown breakdown;
+  final Map<String, int> colorSlots;
   final StatsMetric metric;
   final ValueChanged<StatsMetric> onMetricChanged;
   final StatsDimension dimension;
@@ -48,6 +50,7 @@ class StatsTrendCard extends StatelessWidget {
         height: compact ? 160 : 220,
         child: _TrendChart(
           breakdown: breakdown,
+          colorSlots: colorSlots,
           metric: metric,
           dimension: dimension,
           currency: currency,
@@ -62,6 +65,7 @@ class StatsTrendCard extends StatelessWidget {
 class _TrendChart extends StatelessWidget {
   const _TrendChart({
     required this.breakdown,
+    required this.colorSlots,
     required this.metric,
     required this.dimension,
     required this.currency,
@@ -70,11 +74,18 @@ class _TrendChart extends StatelessWidget {
   });
 
   final StatsBreakdown breakdown;
+  final Map<String, int> colorSlots;
   final StatsMetric metric;
   final StatsDimension dimension;
   final String currency;
   final StatsLabels labels;
   final bool compact;
+
+  /// The slices a bar's tooltip names before it sums up the rest.
+  static const _tooltipRows = 8;
+
+  Color _color(BuildContext context, StatsSeries series) =>
+      statsSeriesColor(context, colorSlots[series.id]!);
 
   String _format(num value) => formatStatsMetric(value, metric, currency);
 
@@ -222,7 +233,7 @@ class _TrendChart extends StatelessWidget {
         BarChartRodStackItem(
           from,
           from + value,
-          statsSeriesColor(context, breakdown.series[i], i),
+          _color(context, breakdown.series[i]),
         ),
       );
       from += value;
@@ -233,28 +244,39 @@ class _TrendChart extends StatelessWidget {
   BarTooltipItem? _tooltip(BuildContext context, int bucket, DateFormat date) {
     final total = breakdown.bucketTotal(bucket);
     if (total <= 0) return null;
-    final sub = statsSubStyle(context, size: 11);
+    final sub = statsSubStyle(context, size: 11).copyWith(height: 1.6);
+    final present = [
+      for (final series in breakdown.series)
+        if (series.buckets[bucket] > 0) series,
+    ];
+    final named = present.length > _tooltipRows
+        ? present.take(_tooltipRows - 1).toList()
+        : present;
     return BarTooltipItem(
       '${date.format(breakdown.buckets[bucket].start)}   ${_format(total)}',
       statsNumberStyle(context, size: 12, weight: AppFontWeights.semibold),
       textAlign: TextAlign.left,
       children: [
-        for (var i = 0; i < breakdown.series.length; i++)
-          if (breakdown.series[i].buckets[bucket] > 0) ...[
-            TextSpan(
-              text: '\n● ',
-              style: sub.copyWith(
-                color: statsSeriesColor(context, breakdown.series[i], i),
-                height: 1.6,
-              ),
-            ),
-            TextSpan(
-              text:
-                  '${labels.series(dimension, breakdown.series[i])}   '
-                  '${_format(breakdown.series[i].buckets[bucket])}',
-              style: sub.copyWith(height: 1.6),
-            ),
-          ],
+        for (final series in named) ...[
+          TextSpan(
+            text: '\n● ',
+            style: sub.copyWith(color: _color(context, series)),
+          ),
+          TextSpan(
+            text:
+                '${labels.series(dimension, series)}   '
+                '${_format(series.buckets[bucket])}',
+            style: sub,
+          ),
+        ],
+        if (named.length < present.length)
+          TextSpan(
+            text:
+                '\n${labels.l10n.statsPageOther}'
+                ' (${present.length - named.length})   '
+                '${_format(present.skip(named.length).fold<num>(0, (sum, series) => sum + series.buckets[bucket]))}',
+            style: sub,
+          ),
       ],
     );
   }

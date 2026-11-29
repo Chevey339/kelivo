@@ -206,14 +206,12 @@ class StatsAggregationService {
         StatsMetric.requests => day.requests,
       };
 
-  /// Splits the range by [dimension], measured in [metric], keeping the
-  /// [limit] largest slices apart.
+  /// Splits the range by [dimension], measured in [metric].
   static StatsBreakdown breakdown(
     StatsSnapshot snapshot,
     StatsDimension dimension,
-    StatsMetric metric, {
-    int limit = 5,
-  }) {
+    StatsMetric metric,
+  ) {
     final buckets = snapshot.buckets;
     final monthly = buckets.isNotEmpty && buckets.first.monthly;
     final index = <int, int>{
@@ -243,23 +241,6 @@ class StatsAggregationService {
           buckets: entry.value,
         ),
     ]..sort((a, b) => b.total.compareTo(a.total));
-    if (series.length > limit) {
-      final rest = List<num>.filled(buckets.length, 0);
-      for (final item in series.skip(limit - 1)) {
-        for (var i = 0; i < rest.length; i++) {
-          rest[i] += item.buckets[i];
-        }
-      }
-      series
-        ..removeRange(limit - 1, series.length)
-        ..add(
-          StatsSeries(
-            id: StatsSeries.restId,
-            total: rest.fold<num>(0, (sum, value) => sum + value),
-            buckets: rest,
-          ),
-        );
-    }
     return StatsBreakdown(
       buckets: buckets,
       series: series,

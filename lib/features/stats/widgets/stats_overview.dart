@@ -70,6 +70,21 @@ class StatsOverview extends StatelessWidget {
         ? StatsMetric.cost
         : StatsMetric.tokens;
     final heat = StatsAggregationService.heatmap(snapshot, heatMetric, now);
+    final share = StatsAggregationService.breakdown(
+      snapshot,
+      dimension,
+      shareMetric,
+    );
+    final trend = StatsAggregationService.breakdown(
+      snapshot,
+      dimension,
+      metric,
+    );
+    // A slice keeps one colour in both cards, whichever metric orders them.
+    final colorSlots = <String, int>{};
+    for (final series in [...share.series, ...trend.series]) {
+      colorSlots.putIfAbsent(series.id, () => colorSlots.length);
+    }
 
     Widget pair(Widget left, Widget? right) {
       if (right == null) return left;
@@ -128,11 +143,8 @@ class StatsOverview extends StatelessWidget {
         else ...[
           StatsCostCard(
             snapshot: snapshot,
-            share: StatsAggregationService.breakdown(
-              snapshot,
-              dimension,
-              shareMetric,
-            ),
+            share: share,
+            colorSlots: colorSlots,
             shareMetric: shareMetric,
             dimension: dimension,
             onDimensionChanged: onDimensionChanged,
@@ -141,11 +153,8 @@ class StatsOverview extends StatelessWidget {
           ),
           gap,
           StatsTrendCard(
-            breakdown: StatsAggregationService.breakdown(
-              snapshot,
-              dimension,
-              metric,
-            ),
+            breakdown: trend,
+            colorSlots: colorSlots,
             metric: metric,
             onMetricChanged: onMetricChanged,
             dimension: dimension,

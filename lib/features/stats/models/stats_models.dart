@@ -159,13 +159,9 @@ class StatsSeries {
     required this.buckets,
   });
 
-  static const restId = '\u0000rest';
-
   final String id;
   final num total;
   final List<num> buckets;
-
-  bool get isRest => id == restId;
 }
 
 class StatsBreakdown {
@@ -177,7 +173,7 @@ class StatsBreakdown {
 
   final List<StatsBucket> buckets;
 
-  /// Largest first; anything past the limit is folded into one rest series.
+  /// Largest first.
   final List<StatsSeries> series;
   final num total;
 

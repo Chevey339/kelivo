@@ -45,7 +45,6 @@ class StatsLabels {
   };
 
   String series(StatsDimension dimension, StatsSeries series) {
-    if (series.isRest) return l10n.statsPageOther;
     return switch (dimension) {
       StatsDimension.provider => provider(series.id),
       StatsDimension.model => () {

@@ -109,7 +109,7 @@ void main() {
     expect(result.models.single.unpriced, isTrue);
   });
 
-  test('breakdown folds small slices and fills every bucket', () {
+  test('breakdown keeps every slice and fills every bucket', () {
     final result = snapshot([
       for (var i = 0; i < 7; i++) day(20260714, model: 'm$i', cost: 100 - i),
       day(20260710, model: 'm0', cost: 5),
@@ -120,9 +120,10 @@ void main() {
       StatsDimension.model,
       StatsMetric.cost,
     );
-    expect(split.series, hasLength(5));
-    expect(split.series.last.isRest, isTrue);
-    expect(split.series.last.total, 96 + 95 + 94);
+    expect(split.series.map((series) => series.total), [
+      105,
+      for (var i = 1; i < 7; i++) 100 - i,
+    ]);
     expect(split.total, result.totals.costMicros);
     expect(split.bucketTotal(6), result.totals.costMicros - 5);
     expect(split.bucketTotal(2), 5);
