@@ -4255,6 +4255,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerDetailPageModelsTab => '模型';
 
   @override
+  String get providerDetailPageMore => '更多';
+
+  @override
   String get providerDetailPageCustomRequestTitle => '自定义请求';
 
   @override
@@ -22525,6 +22528,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get providerDetailPageModelsTab => '模型';
+
+  @override
+  String get providerDetailPageMore => '更多';
 
   @override
   String get providerDetailPageCustomRequestTitle => '自定义请求';
@@ -40807,6 +40813,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get providerDetailPageModelsTab => '模型';
+
+  @override
+  String get providerDetailPageMore => '更多';
 
   @override
   String get providerDetailPageCustomRequestTitle => '自訂請求';

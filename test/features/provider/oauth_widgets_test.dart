@@ -956,7 +956,7 @@ void main() {
     );
 
     testWidgets(
-      'mobile OAuth keeps one page and uses shared network and request pages ${brightness.name}',
+      'mobile OAuth opens network and custom request pages through More ${brightness.name}',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1;
@@ -1000,8 +1000,15 @@ void main() {
               .color,
         );
         await snapshot(tester, key, 'oauth-mobile-unified-${brightness.name}');
+        final more = find.text(l.providerDetailPageMore);
+        await tester.scrollUntilVisible(more, 200);
         final network = find.text(l.providerDetailPageNetworkTab);
-        await tester.scrollUntilVisible(network, 200);
+        expect(network, findsNothing);
+        expect(find.text(l.providerDetailPageCustomRequestTitle), findsNothing);
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        expect(find.text(l.requestBudgetTitle), findsOneWidget);
+        expect(find.text(l.providerPricingEntry), findsOneWidget);
         await tester.tap(network);
         await tester.pumpAndSettle();
         expect(find.byType(ProviderNetworkPage), findsOneWidget);
@@ -1016,7 +1023,6 @@ void main() {
         await tester.tap(find.byIcon(LucideIcons.arrowLeft));
         await tester.pumpAndSettle();
         final custom = find.text(l.providerDetailPageCustomRequestTitle);
-        await tester.scrollUntilVisible(custom, 200);
         await tester.tap(custom);
         await tester.pumpAndSettle();
         expect(find.byType(ProviderCustomRequestPage), findsOneWidget);

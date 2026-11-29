@@ -2163,6 +2163,7 @@
   "providerDetailPageProviderDeletedSnackbar": "Provider deleted",
   "providerDetailPageConfigTab": "Config",
   "providerDetailPageModelsTab": "Models",
+  "providerDetailPageMore": "More",
   "providerDetailPageCustomRequestTitle": "Custom Request",
   "providerDetailPageCustomRequestDescription": "Applies to every model from this provider. Model settings override these values; these values override assistant settings.",
   "providerDetailPageNetworkTab": "Network",
@@ -12889,6 +12890,9 @@
   },
   "@providerDetailPageModelsTab": {
     "description": "Tab label for the provider's model list; also appended after the provider name in the desktop model fetch dialog title."
+  },
+  "@providerDetailPageMore": {
+    "description": "Navigation row label and page title in mobile provider settings for image and request budgets, network proxy, custom requests, and pricing."
   },
   "@providerDetailPageCustomRequestTitle": {
     "description": "Title of the custom request page and a nav row label opening it, where per-provider request overrides are edited."

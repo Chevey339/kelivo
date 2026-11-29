@@ -37,13 +37,11 @@ import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/model_tag_wrap.dart';
 import '../../../shared/widgets/ios_checkbox.dart';
+import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import 'multi_key_manager_page.dart';
 import 'provider_balance_page.dart';
-import '../widgets/provider_pricing_form.dart';
-import 'provider_custom_request_page.dart';
-import 'provider_network_page.dart';
-import '../widgets/request_budget_settings.dart';
+import 'provider_more_page.dart';
 import '../../../core/services/haptics.dart';
 import '../../provider/widgets/provider_balance_badge.dart';
 import '../../provider/widgets/provider_avatar.dart';
@@ -904,94 +902,16 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                   },
                 ),
               ),
-            ProviderRequestBudgetRow(providerId: widget.keyName),
-            _TactileRow(
-              onTap: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ProviderNetworkPage(
-                      providerKey: widget.keyName,
-                      providerDisplayName: widget.displayName,
-                    ),
+            IosNavRow(
+              label: l10n.providerDetailPageMore,
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => ProviderMorePage(
+                    providerKey: widget.keyName,
+                    providerDisplayName: widget.displayName,
                   ),
-                );
-              },
-              builder: (pressed) {
-                final cs2 = Theme.of(context).colorScheme;
-                final base = cs2.onSurface;
-                final target = pressed
-                    ? (Color.lerp(base, cs2.surface, 0.55) ?? base)
-                    : base;
-                return TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: target),
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, color, _) {
-                    final c = color ?? base;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              l10n.providerDetailPageNetworkTab,
-                              style: TextStyle(fontSize: 15, color: c),
-                            ),
-                          ),
-                          Icon(Lucide.ChevronRight, size: 16, color: c),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-            _TactileRow(
-              onTap: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ProviderCustomRequestPage(
-                      providerKey: widget.keyName,
-                      providerDisplayName: widget.displayName,
-                    ),
-                  ),
-                );
-              },
-              builder: (pressed) {
-                final cs2 = Theme.of(context).colorScheme;
-                final base = cs2.onSurface;
-                final target = pressed
-                    ? (Color.lerp(base, cs2.surface, 0.55) ?? base)
-                    : base;
-                return TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: target),
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, color, _) {
-                    final c = color ?? base;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              l10n.providerDetailPageCustomRequestTitle,
-                              style: TextStyle(fontSize: 15, color: c),
-                            ),
-                          ),
-                          Icon(Lucide.ChevronRight, size: 16, color: c),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
+                ),
+              ),
             ),
           ],
         ),
@@ -1109,15 +1029,8 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
             ),
           ],
         ],
-        const SizedBox(height: 12),
-        // Pricing only feeds the statistics, so it sits below the fields a
-        // provider needs in order to work.
-        SectionCard(
-          children: [ProviderPricingRow(providerKey: widget.keyName)],
-        ),
-        const SizedBox(height: 12),
         if (widget.keyName.toLowerCase() == 'siliconflow') ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 18),
           Center(
             child: Image.asset(
               Theme.of(context).brightness == Brightness.dark
@@ -1461,8 +1374,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       ],
     );
   }
-
-  // Legacy network tab removed (replaced by ProviderNetworkPage)
 
   Widget _inputRow(
     BuildContext context, {

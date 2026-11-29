@@ -1322,6 +1322,7 @@
   "providerDetailPageProviderDeletedSnackbar": "Sağlayıcı silindi",
   "providerDetailPageConfigTab": "Yapılandırma",
   "providerDetailPageModelsTab": "Modeller",
+  "providerDetailPageMore": "Daha fazla",
   "providerDetailPageCustomRequestTitle": "Özel İstek",
   "providerDetailPageCustomRequestDescription": "Bu sağlayıcıdaki tüm modeller için geçerlidir. Model ayarları bu değerleri geçersiz kılar; bu değerler de asistan ayarlarını geçersiz kılar.",
   "providerDetailPageNetworkTab": "Ağ",

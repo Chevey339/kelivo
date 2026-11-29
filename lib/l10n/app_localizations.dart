@@ -8053,6 +8053,12 @@ abstract class AppLocalizations {
   /// **'Models'**
   String get providerDetailPageModelsTab;
 
+  /// Navigation row label and page title in mobile provider settings for image and request budgets, network proxy, custom requests, and pricing.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get providerDetailPageMore;
+
   /// Title of the custom request page and a nav row label opening it, where per-provider request overrides are edited.
   ///
   /// In en, this message translates to:

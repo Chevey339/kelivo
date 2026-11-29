@@ -4432,6 +4432,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerDetailPageModelsTab => 'Models';
 
   @override
+  String get providerDetailPageMore => 'More';
+
+  @override
   String get providerDetailPageCustomRequestTitle => 'Custom Request';
 
   @override

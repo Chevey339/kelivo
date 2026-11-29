@@ -267,7 +267,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('mobile provider config persists custom request rows', (
+  testWidgets('mobile provider config groups extra settings under More', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 900);
@@ -289,12 +289,48 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Custom request editor lives on a dedicated page after the UI refactor.
-    final customRequestEntry = find.text('Custom Request');
-    await tester.ensureVisible(customRequestEntry);
-    await tester.pumpAndSettle();
-    await tester.tap(customRequestEntry);
-    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(
+      tester.element(find.byType(ProviderDetailPage)),
+    )!;
+    final entries = [
+      l.requestBudgetTitle,
+      l.providerDetailPageNetworkTab,
+      l.providerDetailPageCustomRequestTitle,
+      l.providerPricingEntry,
+    ];
+    for (final label in entries) {
+      expect(find.text(label), findsNothing);
+    }
+    Future<void> tapLabel(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.ensureVisible(find.text(l.providerDetailPageMore));
+    await tapLabel(l.providerDetailPageMore);
+    for (final label in entries) {
+      expect(find.text(label), findsOneWidget);
+    }
+
+    await tapLabel(l.requestBudgetTitle);
+    await tester.enterText(find.byKey(const ValueKey('request-budget-2')), '3');
+    await tapLabel(l.assistantEditEmojiDialogSave);
+    expect(
+      settings.getProviderConfig('TestProvider').requestBudget.imageCount,
+      3,
+    );
+    expect(find.text(l.requestBudgetCustom), findsOneWidget);
+
+    await tapLabel(l.providerPricingEntry);
+    await tester.enterText(
+      find.byKey(const ValueKey('provider-pricing-rate')),
+      '2',
+    );
+    await tapLabel(l.statsPageCustomRangeApply);
+    expect(settings.getProviderConfig('TestProvider').priceRate, 2);
+    expect(find.text('× 2'), findsOneWidget);
+
+    await tapLabel(l.providerDetailPageCustomRequestTitle);
 
     final addHeader = find.byKey(const ValueKey('provider-custom-header-add'));
     await tester.ensureVisible(addHeader);
@@ -319,5 +355,13 @@ void main() {
     expect(settings.getProviderConfig('TestProvider').customHeaders, [
       {'name': 'X-Mobile', 'value': 'saved'},
     ]);
+    await tester.tap(find.byIcon(Lucide.ArrowLeft));
+    await tester.pumpAndSettle();
+    expect(find.text(l.providerPricingEntry), findsOneWidget);
+    await tester.tap(find.byIcon(Lucide.ArrowLeft));
+    await tester.pumpAndSettle();
+    expect(find.text(l.providerDetailPageMore), findsOneWidget);
+    expect(find.text(l.providerDetailPageConfigTab), findsOneWidget);
+    expect(find.text(l.providerPricingEntry), findsNothing);
   });
 }

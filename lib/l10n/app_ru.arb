@@ -1322,6 +1322,7 @@
   "providerDetailPageProviderDeletedSnackbar": "Провайдер удалён",
   "providerDetailPageConfigTab": "Настройки",
   "providerDetailPageModelsTab": "Модели",
+  "providerDetailPageMore": "Ещё",
   "providerDetailPageCustomRequestTitle": "Пользовательский запрос",
   "providerDetailPageCustomRequestDescription": "Применяется ко всем моделям этого провайдера. Настройки модели переопределяют эти значения; эти значения переопределяют настройки ассистента.",
   "providerDetailPageNetworkTab": "Сеть",

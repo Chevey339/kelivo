@@ -4464,6 +4464,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get providerDetailPageModelsTab => 'Modeller';
 
   @override
+  String get providerDetailPageMore => 'Daha fazla';
+
+  @override
   String get providerDetailPageCustomRequestTitle => 'Özel İstek';
 
   @override

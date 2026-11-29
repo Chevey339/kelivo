@@ -1322,6 +1322,7 @@
   "providerDetailPageProviderDeletedSnackbar": "공급자가 삭제되었습니다",
   "providerDetailPageConfigTab": "설정",
   "providerDetailPageModelsTab": "모델",
+  "providerDetailPageMore": "더 보기",
   "providerDetailPageCustomRequestTitle": "사용자 지정 요청",
   "providerDetailPageCustomRequestDescription": "이 공급자의 모든 모델에 적용됩니다. 모델 설정이 이 값을 우선하며, 이 값은 어시스턴트 설정을 우선합니다.",
   "providerDetailPageNetworkTab": "네트워크",
