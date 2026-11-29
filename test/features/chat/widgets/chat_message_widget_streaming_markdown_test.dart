@@ -11,6 +11,7 @@ import 'package:Kelivo/shared/widgets/mermaid_image_cache.dart';
 import 'package:markstream/markstream.dart';
 import '../../../support/markdown_render_helpers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -46,6 +47,64 @@ String _allRichTextPlainText(WidgetTester tester) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'a hovered citation follows its source URL through streaming updates',
+    (tester) async {
+      const first = 'https://one.example/report';
+      const second = 'https://two.example/new?q=1#anchor';
+      final url = ValueNotifier<String?>(first);
+      addTearDown(url.dispose);
+      await tester.pumpWidget(
+        _buildHarness(
+          child: ValueListenableBuilder<String?>(
+            valueListenable: url,
+            builder: (_, current, _) => ChatMessageWidget(
+              message: ChatMessage(
+                id: 'hovered-citation',
+                role: 'assistant',
+                content: 'Source [cite:abc].',
+                conversationId: 'chat',
+                isStreaming: true,
+              ),
+              toolParts: [
+                ToolUIPart(
+                  id: 'search',
+                  toolName: 'search_web',
+                  arguments: const {},
+                  content:
+                      '{"items":[{"id":"abc","index":2,"url":"${current ?? ''}"}]}',
+                ),
+              ],
+              showModelIcon: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final chip = find.descendant(
+        of: find.byType(CitationScope),
+        matching: find.text('2'),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(700, 500));
+      await mouse.moveTo(tester.getCenter(chip));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(first), findsOneWidget);
+      url.value = second;
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(first), findsNothing);
+      expect(find.text(second), findsOneWidget);
+      url.value = null;
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(second), findsNothing);
+      await mouse.removePointer();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   for (final width in [390.0, 1000.0]) {
     testWidgets(

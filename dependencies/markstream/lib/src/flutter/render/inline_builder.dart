@@ -12,6 +12,7 @@ import '../selection/selectable_span_adapter.dart';
 import '../theme/markstream_theme.dart';
 import 'fitted_math.dart';
 import 'inline_code_capsule.dart';
+import 'link_pointer.dart';
 import 'optical_baseline.dart';
 import 'html_style.dart';
 import 'shifted_baseline.dart';
@@ -73,8 +74,29 @@ class InlineSpanBuilder {
             Future<void>.sync(() => linkHandler!.open(context, target)),
           );
     final onTap = openLink(link);
-    TapGestureRecognizer? recognizer() =>
-        onTap == null ? null : recognizerFor(link!, onTap);
+    final pointer = onTap == null ? null : LinkPointerScope.maybeOf(context);
+    MarkstreamLinkTarget? resolveTarget() =>
+        pointer?.resolve(context, link!.destination);
+    TextSpan textSpan(String text) {
+      if (onTap == null) return TextSpan(text: text, style: style);
+      final target = resolveTarget();
+      final recognizer = recognizerFor(link!, onTap)
+        ..onSecondaryTapUp = target == null
+            ? null
+            : (details) =>
+                  pointer!.showMenu(resolveTarget, details.globalPosition);
+      return TextSpan(
+        text: text,
+        style: style,
+        mouseCursor: SystemMouseCursors.click,
+        recognizer: recognizer,
+        onEnter: target == null
+            ? null
+            : (event) => pointer!.onEnter(target.url, event.position),
+        onExit: target == null ? null : (_) => pointer!.onExit(),
+      );
+    }
+
     InlineSpan children(
       List<InlineNode> nodes,
       TextStyle childStyle, {
@@ -110,7 +132,8 @@ class InlineSpanBuilder {
       if (onTap != null)
         selected = MouseRegion(
           cursor: SystemMouseCursors.click,
-          child: GestureDetector(
+          child: InlineLinkRegion(
+            resolveTarget: resolveTarget,
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
             child: selected,
@@ -158,7 +181,11 @@ class InlineSpanBuilder {
       if (onTap != null)
         capsule = MouseRegion(
           cursor: SystemMouseCursors.click,
-          child: GestureDetector(onTap: onTap, child: capsule),
+          child: InlineLinkRegion(
+            resolveTarget: resolveTarget,
+            onTap: onTap,
+            child: capsule,
+          ),
         );
       return WidgetSpan(
         alignment: PlaceholderAlignment.baseline,
@@ -174,14 +201,7 @@ class InlineSpanBuilder {
 
     if (node is TextNode) {
       emit(node.text, node);
-      final span = TextSpan(
-        text: node.text,
-        style: style,
-        recognizer: recognizer(),
-        mouseCursor: onTap == null
-            ? MouseCursor.defer
-            : SystemMouseCursors.click,
-      );
+      final span = textSpan(node.text);
       if (highlights.isEmpty) return span;
       return highlights.text(span, [
         TextSegment(text: node.text, sourceSpan: node.span, node: node),
@@ -189,11 +209,7 @@ class InlineSpanBuilder {
     }
     if (node is LineBreakNode) {
       emit(node.hard ? "\n" : " ", node);
-      return TextSpan(
-        text: node.hard ? '\n' : ' ',
-        style: style,
-        recognizer: recognizer(),
-      );
+      return textSpan(node.hard ? '\n' : ' ');
     }
     if (node is EmphasisNode)
       return children(

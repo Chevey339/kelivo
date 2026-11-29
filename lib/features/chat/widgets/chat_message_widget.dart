@@ -111,6 +111,7 @@ import '../../../shared/markdown/tool_result_images.dart'
     show parseToolResultImages;
 import 'citation_sources_sheet.dart';
 import '../../../shared/markdown/citation_syntax.dart';
+import '../../../shared/markdown/link_actions.dart';
 import 'chat_surface.dart';
 import 'chat_creation_images.dart';
 import 'collapsible_user_text.dart';
@@ -125,36 +126,9 @@ import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
 
-final RegExp _urlSchemeRe = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:');
-
 @visibleForTesting
 bool shouldInlineImagePart(ImagePart part) =>
     !part.unavailable && part.uri.trim().isNotEmpty;
-
-Uri? _tryNormalizeExternalUri(String raw) {
-  var u = raw.trim();
-  if (u.isEmpty) return null;
-
-  // Handle JSON-ish values like `"example.com"` defensively.
-  if ((u.startsWith('"') && u.endsWith('"')) ||
-      (u.startsWith("'") && u.endsWith("'"))) {
-    u = u.substring(1, u.length - 1).trim();
-    if (u.isEmpty) return null;
-  }
-
-  if (u.startsWith('//')) {
-    u = 'https:$u';
-  } else if (!_urlSchemeRe.hasMatch(u)) {
-    u = 'https://$u';
-  }
-
-  final uri = Uri.tryParse(u);
-  if (uri == null) return null;
-  if ((uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isEmpty) {
-    return null;
-  }
-  return uri;
-}
 
 @visibleForTesting
 (String, List<String>) parseMcpImagePathsForTesting(
@@ -1486,6 +1460,9 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
   List<Map<String, dynamic>>? _searchItemsCache;
   Map<String, String> _citationIndexLookup = const {};
   String? Function(String) _citationIndexResolver = (_) => null;
+  Map<Object, String> _citationUrlLookup = const {};
+  String? Function(String) _citationUrlResolver = (id) =>
+      resolveCitationUrl(const {}, id);
   final _localTimelineStorage = PageStorageBucket();
   final _thinkingWidgets = Expando<(Object, Widget)>();
   List<ReasoningSegment>? _currentReasoningSegments;
@@ -2796,7 +2773,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                       final uri = d.uri.trim();
                       if (uri.startsWith('http://') ||
                           uri.startsWith('https://')) {
-                        final normalized = _tryNormalizeExternalUri(uri);
+                        final normalized = linkDestinationUri(uri);
                         if (normalized == null) {
                           if (!context.mounted) return;
                           showAppSnackBar(
@@ -2996,8 +2973,9 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                 source: uiSource,
                 generation: uiGenerationStatus(widget.message),
               ),
-        onCitationTap: _handleCitationTap,
+        onCitationTap: _showMissingCitation,
         citationIndexResolver: citationIndexResolver,
+        citationUrlResolver: _citationUrlResolver,
         baseStyle: TextStyle(fontSize: baseAssistant, height: 1.5),
         streaming: widget.message.isStreaming,
         conversationId: widget.message.conversationId,
@@ -3430,7 +3408,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     final bool isTranslating =
         translationText == l10n.chatMessageWidgetTranslating;
     final searchItems = _allSearchItems();
-    final citationIndexResolver = _buildCitationIndexResolver(searchItems);
+    final citationIndexResolver = _citationIndexResolver;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveReasoningSegments = _effectiveReasoningSegments(
       extractedThinking,
@@ -3956,9 +3934,12 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                                               highlightColor: context
                                                   .appColors
                                                   .searchHighlight,
-                                              onCitationTap: _handleCitationTap,
+                                              onCitationTap:
+                                                  _showMissingCitation,
                                               citationIndexResolver:
                                                   citationIndexResolver,
+                                              citationUrlResolver:
+                                                  _citationUrlResolver,
                                               baseStyle: TextStyle(
                                                 fontSize: baseTranslation,
                                                 height: 1.4,
@@ -4310,87 +4291,12 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     );
   }
 
-  // Keep callbacks stable while only the streamed text changes. A new lookup
-  // changes the resolver identity so cached citation widgets refresh their labels.
-  String? Function(String) _buildCitationIndexResolver(
-    List<Map<String, dynamic>> items,
-  ) {
-    final lookup = citationIndexLookup(items);
-    if (!mapEquals(lookup, _citationIndexLookup)) {
-      _citationIndexLookup = lookup;
-      _citationIndexResolver = (id) => resolveCitationIndex(lookup, id);
-    }
-    return _citationIndexResolver;
-  }
-
-  // Try resolve citation id -> url from the latest search_web tool results of this assistant message
-  void _handleCitationTap(String id) async {
-    final l10n = AppLocalizations.of(context)!;
-    final items = _allSearchItems();
-    Map<String, dynamic>? match = items
-        .cast<Map<String, dynamic>?>()
-        .firstWhere(
-          (e) => (e?['id']?.toString() ?? '') == id,
-          orElse: () => null,
-        );
-
-    // Fallbacks for models that don't strictly follow "index:id":
-    // 1) If id is actually an index number, match by item.index.
-    // 2) If id itself looks like a URL, open it directly.
-    String? url = match?['url']?.toString();
-    if (url == null || url.isEmpty) {
-      final idx = int.tryParse(id.trim());
-      if (idx != null) {
-        match = items.cast<Map<String, dynamic>?>().firstWhere(
-          (e) => (e?['index']?.toString() ?? '') == idx.toString(),
-          orElse: () => null,
-        );
-        url = match?['url']?.toString();
-      }
-    }
-    if ((url == null || url.isEmpty) &&
-        (id.contains('/') || id.contains('.'))) {
-      url = id;
-    }
-
-    if (url == null || url.isEmpty) {
-      if (context.mounted) {
-        showAppSnackBar(
-          context,
-          message: l10n.chatMessageWidgetCitationNotFound,
-          type: NotificationType.warning,
-        );
-      }
-      return;
-    }
-    try {
-      final uri = _tryNormalizeExternalUri(url);
-      if (uri == null) {
-        if (!mounted) return;
-        showAppSnackBar(
-          context,
-          message: l10n.chatMessageWidgetOpenLinkError,
-          type: NotificationType.error,
-        );
-        return;
-      }
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok) {
-        if (!mounted) return;
-        showAppSnackBar(
-          context,
-          message: l10n.chatMessageWidgetCannotOpenUrl(uri.toString()),
-          type: NotificationType.error,
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        message: l10n.chatMessageWidgetOpenLinkError,
-        type: NotificationType.error,
-      );
-    }
+  void _showMissingCitation(String _) {
+    showAppSnackBar(
+      context,
+      message: AppLocalizations.of(context)!.chatMessageWidgetCitationNotFound,
+      type: NotificationType.warning,
+    );
   }
 
   // Extract items from all search_web or builtin_search tool results for this assistant message.
@@ -4401,9 +4307,21 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
       return _searchItemsCache!;
     }
     _searchItemsParts = parts;
-    return _searchItemsCache = citationSearchItems(
+    final items = citationSearchItems(
       parts.reversed.map((p) => (name: p.toolName, content: p.content)),
     );
+    // Only notify cached chips when their displayed indices or destinations change.
+    final indices = citationIndexLookup(items);
+    if (!mapEquals(indices, _citationIndexLookup)) {
+      _citationIndexLookup = indices;
+      _citationIndexResolver = (id) => resolveCitationIndex(indices, id);
+    }
+    final urls = citationUrlLookup(items);
+    if (!mapEquals(urls, _citationUrlLookup)) {
+      _citationUrlLookup = urls;
+      _citationUrlResolver = (id) => resolveCitationUrl(urls, id);
+    }
+    return _searchItemsCache = items;
   }
 
   void _showCitationsSheet(List<Map<String, dynamic>> items) {
@@ -4424,7 +4342,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
 
   Future<void> _openCitationSource(CitationSourceItem item) async {
     final l10n = AppLocalizations.of(context)!;
-    final uri = _tryNormalizeExternalUri(item.url);
+    final uri = linkDestinationUri(item.url);
     if (uri == null) {
       showAppSnackBar(
         context,
@@ -8588,7 +8506,7 @@ class _SourceFaviconStack extends StatelessWidget {
     final domains = <String>[];
     for (final item in items) {
       final url = (item['url'] ?? '').toString();
-      final host = _tryNormalizeExternalUri(url)?.host ?? '';
+      final host = linkDestinationUri(url)?.host ?? '';
       if (host.isEmpty || !seen.add(host)) {
         continue;
       }

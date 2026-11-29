@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:markstream/markstream.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
+import 'link_actions.dart';
 
 /// Recognizes only explicit citation markers; ordinary [1] remains text.
 class CitationSyntax extends InlineSyntax {
@@ -111,6 +112,28 @@ String? resolveCitationIndex(Map<String, String> lookup, String id) {
   return number == null ? null : lookup[number.toString()];
 }
 
+// Search result IDs are strings; numeric citation markers can also refer to a
+// result's integer index. Keep the two namespaces distinct.
+Map<Object, String> citationUrlLookup(List<Map<String, dynamic>> items) {
+  final urls = <Object, String>{};
+  for (final item in items) {
+    final id = item['id']?.toString() ?? '';
+    final index = int.tryParse(item['index']?.toString() ?? '');
+    final url = item['url']?.toString() ?? '';
+    if (id.isNotEmpty) urls[id] ??= url;
+    if (index != null) urls[index] ??= url;
+  }
+  return urls;
+}
+
+String? resolveCitationUrl(Map<Object, String> lookup, String id) {
+  final byId = lookup[id];
+  if (byId != null && byId.isNotEmpty) return byId;
+  final byIndex = lookup[int.tryParse(id.trim())];
+  if (byIndex != null && byIndex.isNotEmpty) return byIndex;
+  return id.contains('/') || id.contains('.') ? id : null;
+}
+
 final _citationIndex = RegExp(r'^[A-Za-z0-9_-]+$');
 List<CitationRef> parseCitationRefs(String source) {
   final result = <CitationRef>[];
@@ -140,14 +163,18 @@ class CitationScope extends InheritedWidget {
     required super.child,
     this.onTap,
     this.resolve,
+    this.resolveUrl,
   });
   final void Function(String id)? onTap;
   final String? Function(String id)? resolve;
+  final String? Function(String id)? resolveUrl;
   static CitationScope? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<CitationScope>();
   @override
   bool updateShouldNotify(CitationScope oldWidget) =>
-      oldWidget.onTap != onTap || oldWidget.resolve != resolve;
+      oldWidget.onTap != onTap ||
+      oldWidget.resolve != resolve ||
+      oldWidget.resolveUrl != resolveUrl;
 }
 
 RenderedInline buildCitation(
@@ -189,44 +216,56 @@ class _CitationChips extends StatelessWidget {
         scheme = Theme.of(context).colorScheme;
     return Wrap(
       runSpacing: 3,
-      children: [
-        for (final ref in refs)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 1.5),
-            child: Semantics(
-              button: scope?.onTap != null,
-              child: GestureDetector(
-                onTap: scope?.onTap == null
-                    ? null
-                    : () => scope!.onTap!(ref.id),
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 18),
-                  height: 18,
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(
-                      alpha: scheme.brightness == Brightness.dark ? .22 : .12,
-                    ),
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      ref.label(scope?.resolve),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: AppFontWeights.semibold,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        height: 1,
-                        color: scheme.primary,
-                      ),
-                    ),
-                  ),
+      children: [for (final ref in refs) _chip(context, ref, scope, scheme)],
+    );
+  }
+
+  Widget _chip(
+    BuildContext context,
+    CitationRef ref,
+    CitationScope? scope,
+    ColorScheme scheme,
+  ) {
+    final url = scope?.resolveUrl?.call(ref.id);
+    final target = url == null ? null : externalLinkTarget(url);
+    final VoidCallback? open = url != null
+        ? () => openResolvedLink(context, target)
+        : scope?.onTap == null
+        ? null
+        : () => scope!.onTap!(ref.id);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 1.5),
+      child: Semantics(
+        button: open != null,
+        child: InlineLinkRegion(
+          resolveTarget: () => target,
+          onTap: open,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 18),
+            height: 18,
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(
+                alpha: scheme.brightness == Brightness.dark ? .22 : .12,
+              ),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                ref.label(scope?.resolve),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: AppFontWeights.semibold,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  height: 1,
+                  color: scheme.primary,
                 ),
               ),
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }
