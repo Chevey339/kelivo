@@ -1762,7 +1762,18 @@ class StreamingState {
   bool finishHandled = false;
   bool terminalPersisted = false;
   bool titleQueued = false;
-  bool requestDispatched = false;
+  int _dispatchedRequests = 0;
+  bool get requestDispatched => _dispatchedRequests > 0;
+  void recordRequestDispatch() => _dispatchedRequests++;
+
+  int? get requestCount {
+    final previous = ctx.assistantMessage.requestCount;
+    // Resuming a historical reply cannot recover its earlier request count.
+    if (ctx.isContinuation && previous == null) return null;
+    if (_dispatchedRequests == 0) return previous;
+    return (previous ?? 0) + _dispatchedRequests;
+  }
+
   DateTime? requestStartedAt;
   DateTime? requestFinishedAt;
   int? firstResponseMs;

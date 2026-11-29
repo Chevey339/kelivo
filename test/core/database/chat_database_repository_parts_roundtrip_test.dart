@@ -32,6 +32,7 @@ void main() {
       final conversation = Conversation(id: 'rounds', title: 'Rounds');
       final message = ChatMessage(
         id: 'reply',
+        requestCount: 3,
         role: 'assistant',
         conversationId: conversation.id,
         parts: const [
@@ -68,6 +69,8 @@ void main() {
         restored.parts.map((part) => part.kind),
         message.parts.map((part) => part.kind),
       );
+      expect(restored.requestCount, 3);
+      expect(ChatMessage.fromJson(restored.toJson()).requestCount, 3);
       expect(restored.parts[0], message.parts[0]);
       expect(restored.parts[2], message.parts[2]);
       expect(restored.parts[4], message.parts[4]);

@@ -4857,6 +4857,7 @@ class ChatService extends ChangeNotifier {
         reasoningTokens: message.reasoningTokens,
         cacheWriteTokens: message.cacheWriteTokens,
         finishUsage: message.finishUsage,
+        requestCount: message.requestCount,
       );
       await addMessageDirectly(targetConversationId, forked);
       cloned.add(forked);

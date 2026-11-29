@@ -29,6 +29,9 @@ class SlidingSegmentedTabs extends StatelessWidget {
     this.expand = true,
     this.allowReselect = false,
     this.fitLabels = false,
+    this.borderRadius,
+    this.trackPadding,
+    this.labelStyle,
     this.backgroundColor,
     this.selectedColor,
     this.foregroundColor,
@@ -44,6 +47,8 @@ class SlidingSegmentedTabs extends StatelessWidget {
 
   /// Give longer labels their intrinsic width before sharing the remaining space.
   final bool fitLabels;
+  final double? borderRadius, trackPadding;
+  final TextStyle? labelStyle;
   final Color? backgroundColor,
       selectedColor,
       foregroundColor,
@@ -53,8 +58,12 @@ class SlidingSegmentedTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     if (tabs.isEmpty) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
-    final inset = compact ? 2.0 : 3.0;
-    final radius = compact ? 14.0 : 13.0;
+    final inset = trackPadding ?? (compact ? 2.0 : 3.0);
+    final radius = borderRadius ?? (compact ? 14.0 : 13.0);
+    final textStyle = TextStyle(
+      fontSize: compact ? 12.5 : 13,
+      fontWeight: FontWeight.w600,
+    ).merge(labelStyle);
     final count = tabs.length;
     Widget segment(int i, SegmentedTab tab, {bool wrapped = false}) =>
         Semantics(
@@ -97,9 +106,7 @@ class SlidingSegmentedTabs extends StatelessWidget {
                           overflow: wrapped
                               ? TextOverflow.visible
                               : TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: compact ? 12.5 : 13,
-                            fontWeight: FontWeight.w600,
+                          style: textStyle.copyWith(
                             color: i == index
                                 ? selectedForegroundColor ?? cs.onSurface
                                 : foregroundColor ?? cs.onSurfaceVariant,
@@ -191,9 +198,7 @@ class SlidingSegmentedTabs extends StatelessWidget {
               child: IntrinsicWidth(child: buildTrack()),
             );
     }
-    final style = DefaultTextStyle.of(context).style.merge(
-      TextStyle(fontSize: compact ? 12.5 : 13, fontWeight: FontWeight.w600),
-    );
+    final style = DefaultTextStyle.of(context).style.merge(textStyle);
     final painter = TextPainter(
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),

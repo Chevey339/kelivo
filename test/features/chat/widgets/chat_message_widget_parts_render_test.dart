@@ -343,19 +343,20 @@ void main() {
     for (final enabled in [false, true, false]) {
       await settings.setShowTotalTokens(enabled);
       await tester.pumpAndSettle();
-      final display = tester.widget<TokenDisplayWidget>(
-        find.byType(TokenDisplayWidget),
-      );
-      expect(display.totalTokens, enabled ? 350 : 230);
-      expect(display.promptTokens, enabled ? 300 : 200);
-      expect(display.completionTokens, enabled ? 50 : 30);
-      expect(display.cachedTokens, enabled ? 70 : 60);
-      expect(display.cacheWriteTokens, enabled ? 30 : 0);
-      expect(display.reasoningTokens, enabled ? 5 : 0);
-      expect(display.durationMs, 5000);
-      expect(display.firstResponseMs, 100);
-      expect(display.firstTokenMs, 250);
-      expect(display.totalCompletionTokens, 50);
+      final data = tester
+          .widget<TokenDisplayWidget>(find.byType(TokenDisplayWidget))
+          .data;
+      final scope = data.forScope(enabled);
+      expect(find.text(enabled ? '350 tokens' : '230 tokens'), findsOneWidget);
+      expect(scope.promptTokens, enabled ? 300 : 200);
+      expect(scope.completionTokens, enabled ? 50 : 30);
+      expect(scope.cachedTokens, enabled ? 70 : 60);
+      expect(scope.cacheWriteTokens, enabled ? 30 : 0);
+      expect(scope.reasoningTokens, enabled ? 5 : 0);
+      expect(data.durationMs, 5000);
+      expect(data.firstResponseMs, 100);
+      expect(data.firstTokenMs, 250);
+      expect(data.turn.completionTokens, 50);
       expect(message.totalTokens, 350);
     }
   });

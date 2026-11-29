@@ -614,6 +614,7 @@ class ChatActions {
       reasoningTokens: state.totalUsage?.reasoningTokens,
       cacheWriteTokens: state.totalUsage?.cacheWriteTokens,
       finishUsage: state.usage,
+      requestCount: state.requestCount,
       durationMs: state.durationMs,
       firstResponseMs: state.firstResponseMs,
       firstTokenMs: state.firstTokenMs,
@@ -2954,7 +2955,7 @@ class ChatActions {
         conversationId: conversationId,
         ocrActive: ctx.ocrActive,
         parseMarkdownImageLinks: ctx.settings.sendMarkdownImageLinksAsImages,
-        onRequestDispatched: () => state.requestDispatched = true,
+        onRequestDispatched: state.recordRequestDispatch,
       );
 
       if (!ctx.streamOutput) {

@@ -5675,11 +5675,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get displaySettingsPageShowTotalTokensTitle =>
-      'Показывать токены за весь ход';
+      'Показывать итог за весь ход при нескольких запросах';
 
   @override
   String get displaySettingsPageShowTotalTokensSubtitle =>
-      'Суммировать использование по всем API-запросам в ответе. Если выключено, показывать только последний запрос. Статистика всегда включает все запросы.';
+      'Суммировать все запросы при использовании инструментов. Выключите, чтобы учитывать только последний запрос.';
 
   @override
   String get displaySettingsPageShowTokenStatsSubtitle =>
@@ -9179,21 +9179,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String tokenDetailPromptTokens(int count) {
-    return '$count токенов';
-  }
-
-  @override
-  String tokenDetailPromptTokensWithCache(int count, int cached) {
-    return '$count токенов ($cached из кэша)';
-  }
-
-  @override
-  String tokenDetailCompletionTokens(int count) {
-    return '$count токенов';
-  }
-
-  @override
   String tokenDetailSpeed(String value) {
     return '$value ток/с';
   }
@@ -9204,33 +9189,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String tokenDetailFirstResponse(String value) {
-    return '$value с (первый ответ)';
-  }
-
-  @override
-  String tokenDetailFirstOutput(String value) {
-    return '$value с (первый вывод)';
-  }
-
-  @override
-  String tokenDetailTotalTokens(int count) {
+  String tokenDetailTotalTokens(String count) {
     return '$count токенов';
-  }
-
-  @override
-  String tokenDetailReasoningTokens(int count) {
-    return '$count токенов';
-  }
-
-  @override
-  String tokenDetailCacheWriteTokens(int count) {
-    return '$count токенов записи в кэш';
-  }
-
-  @override
-  String tokenDetailCost(String amount) {
-    return '$amount';
   }
 
   @override
@@ -20016,4 +19976,110 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get appUpdateCannotReadHint =>
       'Загруженный файл по-прежнему доступен. Повторите установку или скачайте новую копию.';
+
+  @override
+  String get tokenUsageDisplayTitle => 'Отображение использования токенов';
+
+  @override
+  String get tokenUsageDetails => 'Подробности использования токенов';
+
+  @override
+  String get tokenUsageTotal => 'Итого';
+
+  @override
+  String get tokenUsageTotalItem => 'Всего токенов';
+
+  @override
+  String get tokenUsageInputOutput => 'Ввод и вывод';
+
+  @override
+  String get tokenUsageCacheRate => 'Доля попаданий в кэш';
+
+  @override
+  String tokenUsageCachePercent(String percent) {
+    return 'Кэш $percent';
+  }
+
+  @override
+  String get tokenUsageSpeed => 'Скорость';
+
+  @override
+  String get tokenUsageRequests => 'Число запросов';
+
+  @override
+  String get tokenUsageUncached => 'Без кэша';
+
+  @override
+  String get tokenUsageThinking => 'Рассуждение';
+
+  @override
+  String get tokenUsageAnswer => 'Ответ';
+
+  @override
+  String get tokenUsageFirstResponse => 'Первый отклик';
+
+  @override
+  String get tokenUsageFirstOutput => 'Первый вывод';
+
+  @override
+  String get tokenUsageLastRequest => 'Последний запрос';
+
+  @override
+  String get tokenUsageWholeTurn => 'Весь ход';
+
+  @override
+  String tokenUsageContext(String percent, String window) {
+    return '$percent контекстного окна · $window';
+  }
+
+  @override
+  String tokenUsageCacheSavings(String amount) {
+    return 'Экономия на кэше $amount';
+  }
+
+  @override
+  String get tokenUsagePosition => 'Расположение';
+
+  @override
+  String get tokenUsageCorner => 'Справа внизу';
+
+  @override
+  String get tokenUsageBelow => 'Под действиями';
+
+  @override
+  String get tokenUsageCornerHint =>
+      'На одной строке с действиями. Если места мало, переносится на следующую строку с выравниванием по правому краю.';
+
+  @override
+  String get tokenUsageBelowHint =>
+      'Всегда на отдельной строке, выровнено по началу сообщения.';
+
+  @override
+  String get tokenUsageInlineMobile =>
+      'Показывать под сообщениями. Нажмите на метку, чтобы увидеть остальные данные.';
+
+  @override
+  String get tokenUsageInlineDesktop => 'Показывать под сообщениями';
+
+  @override
+  String get tokenUsageHoverHint =>
+      'Наведите на метку, чтобы увидеть остальные данные.';
+
+  @override
+  String get tokenUsageRequestsHint =>
+      'Число запросов показывается только для ответов с несколькими запросами.';
+
+  @override
+  String get tokenUsageMultiRequest => 'Ответы с несколькими запросами';
+
+  @override
+  String get tokenUsageShowWholeTurn => 'Показывать итог за весь ход';
+
+  @override
+  String get tokenUsagePreviewMobile =>
+      'Тогда сервер сможет обнаружить дубликаты.';
+
+  @override
+  String get tokenUsagePreviewDesktop =>
+      'Вынесите его за пределы цикла, чтобы все три повтора использовали один и тот же ключ и сервер смог обнаружить дубликаты.';
 }

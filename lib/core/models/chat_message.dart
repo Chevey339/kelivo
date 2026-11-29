@@ -163,6 +163,9 @@ class ChatMessage extends HiveObject {
   /// Latest API request only; the scalar token fields contain the whole turn.
   final TokenUsage? finishUsage;
 
+  /// Model requests dispatched for this reply. Older messages have no count.
+  final int? requestCount;
+
   TokenUsage get tokenUsage => TokenUsage(
     promptTokens: promptTokens,
     completionTokens: completionTokens,
@@ -200,6 +203,7 @@ class ChatMessage extends HiveObject {
     this.reasoningTokens,
     this.cacheWriteTokens,
     this.finishUsage,
+    this.requestCount,
   }) : quotes = List.unmodifiable(quotes),
        _parts = parts is MessagePartSnapshot
            ? parts
@@ -361,6 +365,7 @@ class ChatMessage extends HiveObject {
     int? reasoningTokens,
     int? cacheWriteTokens,
     TokenUsage? finishUsage,
+    int? requestCount,
   }) {
     final List<MessagePart>? nextParts;
     if (parts != null) {
@@ -398,6 +403,7 @@ class ChatMessage extends HiveObject {
         reasoningTokens: reasoningTokens ?? this.reasoningTokens,
         cacheWriteTokens: cacheWriteTokens ?? this.cacheWriteTokens,
         finishUsage: finishUsage ?? this.finishUsage,
+        requestCount: requestCount ?? this.requestCount,
       )
       .._storageOrder = (id == null || id == this.id) ? _storageOrder : null
       .._generationState = (id == null || id == this.id)
@@ -443,6 +449,7 @@ class ChatMessage extends HiveObject {
       'reasoningTokens': reasoningTokens,
       'cacheWriteTokens': cacheWriteTokens,
       if (finishUsage != null) 'finishUsage': finishUsage!.toJson(),
+      if (requestCount != null) 'requestCount': requestCount,
     };
   }
 
@@ -501,6 +508,7 @@ class ChatMessage extends HiveObject {
       firstResponseMs: json['firstResponseMs'] as int?,
       reasoningTokens: json['reasoningTokens'] as int?,
       cacheWriteTokens: json['cacheWriteTokens'] as int?,
+      requestCount: json['requestCount'] as int?,
       finishUsage: json['finishUsage'] is Map
           ? TokenUsage.fromJson(
               Map<String, dynamic>.from(json['finishUsage'] as Map),

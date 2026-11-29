@@ -4,43 +4,24 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../../core/providers/settings_provider.dart';
+import '../../../core/utils/model_cost.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/ios_tactile.dart';
+import '../models/message_token_usage.dart';
 import 'token_detail_popup.dart';
 
-/// Compact token display that shows "123 tokens" and pops up a detail bubble.
+/// Configurable reply footer with an anchored usage breakdown.
 ///
 /// - Mobile: tap to toggle popup (transparent barrier closes it)
 /// - Desktop: hover with 200ms delay to show, 300ms delay to close
 /// - Fade + slight slide animation on show/hide
 class TokenDisplayWidget extends StatefulWidget {
-  const TokenDisplayWidget({
-    super.key,
-    required this.totalTokens,
-    this.promptTokens,
-    this.completionTokens,
-    this.cachedTokens,
-    this.reasoningTokens,
-    this.cacheWriteTokens,
-    this.durationMs,
-    this.firstResponseMs,
-    this.firstTokenMs,
-    this.totalCompletionTokens,
-    this.providerId,
-    this.modelId,
-  });
+  const TokenDisplayWidget({super.key, required this.data});
 
-  final int totalTokens;
-  final int? promptTokens;
-  final int? completionTokens;
-  final int? cachedTokens;
-  final int? reasoningTokens;
-  final int? cacheWriteTokens;
-  final int? durationMs;
-  final int? firstResponseMs;
-  final int? firstTokenMs;
-  final int? totalCompletionTokens;
-  final String? providerId;
-  final String? modelId;
+  final MessageTokenUsage data;
 
   @override
   State<TokenDisplayWidget> createState() => _TokenDisplayWidgetState();
@@ -65,15 +46,6 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
       defaultTargetPlatform == TargetPlatform.macOS ||
       defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.linux;
-
-  bool get _hasDetailData =>
-      (widget.promptTokens != null && widget.promptTokens! > 0) ||
-      (widget.completionTokens != null && widget.completionTokens! > 0) ||
-      (widget.reasoningTokens != null && widget.reasoningTokens! > 0) ||
-      (widget.cacheWriteTokens != null && widget.cacheWriteTokens! > 0) ||
-      (widget.durationMs != null && widget.durationMs! > 0) ||
-      (widget.firstResponseMs != null && widget.firstResponseMs! >= 0) ||
-      (widget.firstTokenMs != null && widget.firstTokenMs! >= 0);
 
   /// Lazily create animation controller on first use (when popup actually opens).
   CurvedAnimation _ensureAnimation() {
@@ -115,7 +87,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
   void _showPopup() {
     if (_isShowing || !mounted) return;
     _ensureAnimation();
-    _isShowing = true;
+    setState(() => _isShowing = true);
     _attachScrollListener();
     _popupController.show();
     _animController!.forward(from: 0);
@@ -161,23 +133,15 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
                 onHoverEnter: () {
                   _isHoveringPopup = true;
                   _cancelHideTimer();
+                  if (_animController!.isAnimating) _animController!.forward();
                 },
                 onHoverExit: () {
                   _isHoveringPopup = false;
                   _scheduleHide();
                 },
-                child: TokenDetailPopup(
-                  promptTokens: widget.promptTokens,
-                  completionTokens: widget.completionTokens,
-                  cachedTokens: widget.cachedTokens,
-                  reasoningTokens: widget.reasoningTokens,
-                  cacheWriteTokens: widget.cacheWriteTokens,
-                  durationMs: widget.durationMs,
-                  firstResponseMs: widget.firstResponseMs,
-                  firstTokenMs: widget.firstTokenMs,
-                  totalCompletionTokens: widget.totalCompletionTokens,
-                  providerId: widget.providerId,
-                  modelId: widget.modelId,
+                child: TapRegion(
+                  groupId: this,
+                  child: TokenDetailPopup(data: widget.data),
                 ),
               ),
             ),
@@ -189,10 +153,8 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
 
   Future<void> _hidePopup() async {
     if (!_isShowing) return;
-    try {
-      await _animController?.reverse();
-    } catch (_) {}
-    _removeOverlayImmediate();
+    await _animController!.reverse();
+    if (mounted && _isShowing) _removeOverlayImmediate();
   }
 
   void _removeOverlayImmediate() {
@@ -200,15 +162,19 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
     _isShowing = false;
     _isHoveringTarget = false;
     _isHoveringPopup = false;
-    // Scroll-position corrections can notify during layout; portal visibility
-    // changes must wait until that frame has completed.
+    _showTimerId++;
+    _hideTimerId++;
+    void hide() {
+      if (!mounted || _isShowing) return;
+      _popupController.hide();
+      setState(() {});
+    }
+
     if (WidgetsBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_isShowing) _popupController.hide();
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => hide());
     } else {
-      _popupController.hide();
+      hide();
     }
   }
 
@@ -269,50 +235,150 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-
-    final label = Text(
-      l10n.tokenDetailTotalTokens(widget.totalTokens),
-      style: TextStyle(
-        fontSize: 11,
-        color: cs.onSurface.withValues(alpha: 0.5),
-      ),
+    final items = context.select<SettingsProvider, Set<TokenFooterItem>>(
+      (s) => s.tokenFooterItems,
     );
-
-    if (!_hasDetailData) {
-      return label;
-    }
-
-    Widget child = label;
-
+    final wholeTurn = context.select<SettingsProvider, bool>(
+      (s) => s.showTotalTokens,
+    );
+    final price = items.contains(TokenFooterItem.cost)
+        ? context.select<SettingsProvider, UsagePrice?>(
+            (s) => widget.data.resolveModel(s).price,
+          )
+        : null;
+    Widget label = TokenFooterLabel(
+      data: widget.data,
+      items: items,
+      wholeTurn: wholeTurn,
+      price: price,
+      active: _isShowing,
+      onTap: _togglePopup,
+    );
     if (_isDesktop) {
-      child = MouseRegion(
-        cursor: SystemMouseCursors.click,
+      label = MouseRegion(
         onEnter: (_) {
           _isHoveringTarget = true;
           _cancelHideTimer();
-          _scheduleShow();
+          if (_isShowing) {
+            _animController!.forward();
+          } else {
+            _scheduleShow();
+          }
         },
         onExit: (_) {
           _isHoveringTarget = false;
           _scheduleHide();
         },
-        child: child,
-      );
-    } else {
-      child = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _togglePopup,
-        child: child,
+        child: label,
       );
     }
+    return CallbackShortcuts(
+      bindings: {
+        if (_isShowing)
+          const SingleActivator(LogicalKeyboardKey.escape): _hidePopup,
+      },
+      child: OverlayPortal.overlayChildLayoutBuilder(
+        controller: _popupController,
+        overlayLocation: OverlayChildLocation.rootOverlay,
+        overlayChildBuilder: _buildPopup,
+        child: TapRegion(
+          groupId: this,
+          onTapOutside: _isDesktop && _isShowing ? (_) => _hidePopup() : null,
+          child: label,
+        ),
+      ),
+    );
+  }
+}
 
-    return OverlayPortal.overlayChildLayoutBuilder(
-      controller: _popupController,
-      overlayLocation: OverlayChildLocation.rootOverlay,
-      overlayChildBuilder: _buildPopup,
-      child: child,
+/// Used by real messages and the live preview in display settings.
+class TokenFooterLabel extends StatelessWidget {
+  const TokenFooterLabel({
+    super.key,
+    required this.data,
+    required this.items,
+    required this.wholeTurn,
+    this.price,
+    this.onTap,
+    this.active = false,
+  });
+  final MessageTokenUsage data;
+  final Set<TokenFooterItem> items;
+  final bool wholeTurn, active;
+  final UsagePrice? price;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final u = data.forScope(wholeTurn);
+    final labels = [
+      for (final item in TokenFooterItem.values)
+        if (items.contains(item))
+          if (data.inlineValue(item, l, u, price) case final value?) value,
+    ];
+    // A message without any of the selected optional metrics still needs an
+    // entry point to the breakdown (e.g. request count on a single request).
+    if (labels.isEmpty) {
+      labels.add(data.inlineValue(TokenFooterItem.total, l, u, price)!);
+    }
+    final label = Text.rich(
+      TextSpan(
+        children: [
+          for (final (i, value) in labels.indexed) ...[
+            if (i > 0)
+              TextSpan(
+                text: '  ·  ',
+                style: TextStyle(color: cs.onSurface.withValues(alpha: .35)),
+              ),
+            TextSpan(text: value),
+          ],
+        ],
+      ),
+      textAlign: TextAlign.start,
+      style: TextStyle(
+        fontSize: 11,
+        height: 16 / 11,
+        letterSpacing: -.2,
+        color: cs.onSurface.withValues(
+          alpha: active
+              ? .76
+              : dark
+              ? .58
+              : .64,
+        ),
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    return Semantics(
+      button: onTap != null,
+      label: onTap != null ? l.tokenUsageDetails : null,
+      child: IosCardPress(
+        haptics: false,
+        focusable: onTap != null,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        pressedBlendStrength: active
+            ? 0
+            : dark
+            ? .14
+            : .075,
+        baseColor: active
+            ? cs.onSurface.withValues(alpha: dark ? .10 : .05)
+            : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 28),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: label,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -329,8 +395,17 @@ class _TokenPopupLayout extends SingleChildLayoutDelegate {
   final Animation<double> animation;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen().deflate(padding);
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final safe = constraints.loosen().deflate(padding);
+    final above = anchor.top - padding.top - 8;
+    final below = constraints.maxHeight - padding.bottom - anchor.bottom - 8;
+    // In a short landscape window, use the safe viewport so the scrollable
+    // panel can still show more than a couple of lines at once.
+    final room = math.max(above, below);
+    return safe.copyWith(
+      maxHeight: room >= 120 ? math.min(safe.maxHeight, room) : safe.maxHeight,
+    );
+  }
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {

@@ -10117,22 +10117,22 @@ abstract class AppLocalizations {
   /// **'Show model icon in chat messages'**
   String get displaySettingsPageChatModelIconSubtitle;
 
-  /// Toggle row label in display settings that shows or hides token and context usage statistics.
+  /// Master display switch in chat item settings on mobile and desktop. Controls whether token and context statistics are shown in chat.
   ///
   /// In en, this message translates to:
   /// **'Show Token & Context Stats'**
   String get displaySettingsPageShowTokenStatsTitle;
 
-  /// Toggle row label controlling whether token usage is summed across all API requests in a reply; its tip uses the Subtitle key.
+  /// Desktop display settings switch for using the complete reply as the default token usage scope. Also the settings search result for that preference.
   ///
   /// In en, this message translates to:
-  /// **'Show tokens for the entire turn'**
+  /// **'Show whole-turn totals for multiple requests'**
   String get displaySettingsPageShowTotalTokensTitle;
 
-  /// Tooltip text for the total-tokens toggle: sums usage across all requests in a reply, otherwise only the final request; statistics always include all.
+  /// Explanation of the default scope switch in token display settings on mobile and desktop.
   ///
   /// In en, this message translates to:
-  /// **'Sum usage across all API requests in a reply. When off, show only the final request. Statistics always include all requests.'**
+  /// **'Add up all requests when tools are used. Turn off to show only the last request.'**
   String get displaySettingsPageShowTotalTokensSubtitle;
 
   /// Toggle subtitle explaining that token usage and message count are displayed.
@@ -16249,24 +16249,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Ask 1 question} other{Ask {count} questions}}'**
   String askUserCardQuestionCount(int count);
 
-  /// Row in the token detail popup showing the prompt token count; {count} is the number of tokens.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} tokens'**
-  String tokenDetailPromptTokens(int count);
-
-  /// Prompt token row showing total tokens with the cached portion in parentheses; {count} total, {cached} cached.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} tokens ({cached} cached)'**
-  String tokenDetailPromptTokensWithCache(int count, int cached);
-
-  /// Row in the token detail popup showing the completion token count; {count} is the number of tokens.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} tokens'**
-  String tokenDetailCompletionTokens(int count);
-
   /// Row in the token detail popup showing generation speed in tokens per second; {value} is the formatted rate.
   ///
   /// In en, this message translates to:
@@ -16279,41 +16261,11 @@ abstract class AppLocalizations {
   /// **'{value}s'**
   String tokenDetailDuration(String value);
 
-  /// Row in the token detail popup showing seconds from request preparation to the first client-received reasoning-start event or non-empty output, whichever arrives first. This is response activity, not the server's hidden reasoning-token time. {value} is the formatted duration in seconds.
-  ///
-  /// In en, this message translates to:
-  /// **'{value}s (first response)'**
-  String tokenDetailFirstResponse(String value);
-
-  /// Row in the token detail popup showing seconds from request preparation to the first non-empty content received, such as a public reasoning summary, answer text, tool input, image or file. A reasoning-start event alone does not count. {value} is the formatted duration in seconds.
-  ///
-  /// In en, this message translates to:
-  /// **'{value}s (first output)'**
-  String tokenDetailFirstOutput(String value);
-
-  /// Label showing the total token count, used in the token display widget and stats usage chart; {count} is the number.
+  /// Token count with its unit in the reply footer and usage panel. The count is already formatted, such as 14.3k or 14,342.
   ///
   /// In en, this message translates to:
   /// **'{count} tokens'**
-  String tokenDetailTotalTokens(int count);
-
-  /// Row in the token detail popup showing reasoning token count; {count} is the number of tokens.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} tokens'**
-  String tokenDetailReasoningTokens(int count);
-
-  /// Row in the token detail popup showing cache write token count; {count} is the number of tokens.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} cache write tokens'**
-  String tokenDetailCacheWriteTokens(int count);
-
-  /// Row in the token detail popup showing the monetary cost; {amount} is the preformatted cost string.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount}'**
-  String tokenDetailCost(String amount);
+  String tokenDetailTotalTokens(String count);
 
   /// App bar title of the debug settings page.
   ///
@@ -34217,6 +34169,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The download is still available. Retry installation or download a fresh copy.'**
   String get appUpdateCannotReadHint;
+
+  /// Title of the mobile display settings subpage for configuring the token label on assistant replies.
+  ///
+  /// In en, this message translates to:
+  /// **'Token usage display'**
+  String get tokenUsageDisplayTitle;
+
+  /// Accessible name of the assistant reply footer button that opens its token usage breakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Token usage details'**
+  String get tokenUsageDetails;
+
+  /// Heading of the token usage panel showing the total tokens for the selected request scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get tokenUsageTotal;
+
+  /// Option in token display settings to show the total number of tokens in the reply footer.
+  ///
+  /// In en, this message translates to:
+  /// **'Total tokens'**
+  String get tokenUsageTotalItem;
+
+  /// Option to show the input and output token counts side by side in the reply footer.
+  ///
+  /// In en, this message translates to:
+  /// **'Input and output'**
+  String get tokenUsageInputOutput;
+
+  /// Option in token display settings for the percentage of input tokens read from cache.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache hit rate'**
+  String get tokenUsageCacheRate;
+
+  /// Short token footer item. The formatted percent of input tokens read from cache includes the percent sign.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache {percent}'**
+  String tokenUsageCachePercent(String percent);
+
+  /// Label for generated output tokens per second, shown in the reply usage panel and footer settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get tokenUsageSpeed;
+
+  /// Number of model requests for one assistant reply, shown in its usage panel and footer options.
+  ///
+  /// In en, this message translates to:
+  /// **'Request count'**
+  String get tokenUsageRequests;
+
+  /// Input breakdown row for tokens neither read from nor written to cache.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncached'**
+  String get tokenUsageUncached;
+
+  /// Output breakdown row for tokens spent on model reasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get tokenUsageThinking;
+
+  /// Output breakdown row for response tokens other than reasoning tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get tokenUsageAnswer;
+
+  /// Latency row in the reply usage panel for the first observed response activity.
+  ///
+  /// In en, this message translates to:
+  /// **'First response'**
+  String get tokenUsageFirstResponse;
+
+  /// Latency row in the reply usage panel for the first non-empty output.
+  ///
+  /// In en, this message translates to:
+  /// **'First output'**
+  String get tokenUsageFirstOutput;
+
+  /// Segment in the reply usage panel selecting the final model request in that reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Last request'**
+  String get tokenUsageLastRequest;
+
+  /// Segment in the reply usage panel selecting the sum of all requests in one reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole turn'**
+  String get tokenUsageWholeTurn;
+
+  /// Secondary line in reply usage. The percent (including its sign) uses the final request, and window is the compact formatted context limit.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} of context window · {window}'**
+  String tokenUsageContext(String percent, String window);
+
+  /// Note below the reply cost. The amount is the formatted net saving compared to uncached input at the same price.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache savings {amount}'**
+  String tokenUsageCacheSavings(String amount);
+
+  /// Label for the placement of the token usage button relative to the message action buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'Position'**
+  String get tokenUsagePosition;
+
+  /// Token label placement at the bottom right of the assistant reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom right'**
+  String get tokenUsageCorner;
+
+  /// Token label placement on a separate line below the message action buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'Below actions'**
+  String get tokenUsageBelow;
+
+  /// Explanation under the bottom-right placement control in mobile token display settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares a line with the actions. If space is tight, it wraps and stays right-aligned.'**
+  String get tokenUsageCornerHint;
+
+  /// Explanation under the below-actions placement control in mobile token display settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Always on its own line, aligned with the start of the message.'**
+  String get tokenUsageBelowHint;
+
+  /// Mobile section heading above the checkboxes for visible reply footer items.
+  ///
+  /// In en, this message translates to:
+  /// **'Show below messages. Tap the label for other details.'**
+  String get tokenUsageInlineMobile;
+
+  /// Desktop display settings label for the row of chips choosing reply footer items.
+  ///
+  /// In en, this message translates to:
+  /// **'Show below messages'**
+  String get tokenUsageInlineDesktop;
+
+  /// Help under the desktop reply footer item selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Hover over the label for other details.'**
+  String get tokenUsageHoverHint;
+
+  /// Note below the list of mobile footer options explaining when the request count is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Request count appears only for replies with multiple requests.'**
+  String get tokenUsageRequestsHint;
+
+  /// Mobile token display settings section for the scope of multi-request replies.
+  ///
+  /// In en, this message translates to:
+  /// **'Replies with multiple requests'**
+  String get tokenUsageMultiRequest;
+
+  /// Mobile switch in the multiple-request section that selects the default scope for reply usage.
+  ///
+  /// In en, this message translates to:
+  /// **'Show whole-turn totals'**
+  String get tokenUsageShowWholeTurn;
+
+  /// Short example assistant response in the mobile token footer settings preview.
+  ///
+  /// In en, this message translates to:
+  /// **'The server can then detect duplicates.'**
+  String get tokenUsagePreviewMobile;
+
+  /// Example assistant response above the desktop token footer settings preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Move it outside the loop so all three retries share the same key and the server can detect duplicates.'**
+  String get tokenUsagePreviewDesktop;
 }
 
 class _AppLocalizationsDelegate

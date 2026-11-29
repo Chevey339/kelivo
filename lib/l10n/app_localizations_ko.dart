@@ -5459,11 +5459,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get displaySettingsPageShowTokenStatsTitle => '토큰 및 컨텍스트 통계 표시';
 
   @override
-  String get displaySettingsPageShowTotalTokensTitle => '전체 턴의 토큰 표시';
+  String get displaySettingsPageShowTotalTokensTitle => '여러 요청 시 전체 턴 누적 표시';
 
   @override
   String get displaySettingsPageShowTotalTokensSubtitle =>
-      '답변의 모든 API 요청 사용량을 합산합니다. 끄면 마지막 요청만 표시됩니다. 통계에는 항상 모든 요청이 포함됩니다.';
+      '도구 호출 시 모든 요청의 사용량을 합산합니다. 끄면 마지막 요청만 표시합니다.';
 
   @override
   String get displaySettingsPageShowTokenStatsSubtitle => '토큰 사용량과 메시지 수 표시';
@@ -8790,21 +8790,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String tokenDetailPromptTokens(int count) {
-    return '$count 토큰';
-  }
-
-  @override
-  String tokenDetailPromptTokensWithCache(int count, int cached) {
-    return '$count 토큰 ($cached 캐시됨)';
-  }
-
-  @override
-  String tokenDetailCompletionTokens(int count) {
-    return '$count 토큰';
-  }
-
-  @override
   String tokenDetailSpeed(String value) {
     return '$value tok/s';
   }
@@ -8815,33 +8800,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String tokenDetailFirstResponse(String value) {
-    return '$value초 (첫 응답)';
-  }
-
-  @override
-  String tokenDetailFirstOutput(String value) {
-    return '$value초 (첫 출력)';
-  }
-
-  @override
-  String tokenDetailTotalTokens(int count) {
+  String tokenDetailTotalTokens(String count) {
     return '$count 토큰';
-  }
-
-  @override
-  String tokenDetailReasoningTokens(int count) {
-    return '$count 토큰';
-  }
-
-  @override
-  String tokenDetailCacheWriteTokens(int count) {
-    return '$count 캐시 쓰기 토큰';
-  }
-
-  @override
-  String tokenDetailCost(String amount) {
-    return '$amount';
   }
 
   @override
@@ -19070,4 +19030,105 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get appUpdateCannotReadHint =>
       '다운로드한 파일은 그대로 유지됩니다. 설치를 다시 시도하거나 새로 다운로드하세요.';
+
+  @override
+  String get tokenUsageDisplayTitle => '토큰 사용량 표시';
+
+  @override
+  String get tokenUsageDetails => '토큰 사용량 상세';
+
+  @override
+  String get tokenUsageTotal => '합계';
+
+  @override
+  String get tokenUsageTotalItem => '총량';
+
+  @override
+  String get tokenUsageInputOutput => '입력 및 출력';
+
+  @override
+  String get tokenUsageCacheRate => '캐시 적중률';
+
+  @override
+  String tokenUsageCachePercent(String percent) {
+    return '캐시 $percent';
+  }
+
+  @override
+  String get tokenUsageSpeed => '속도';
+
+  @override
+  String get tokenUsageRequests => '요청 횟수';
+
+  @override
+  String get tokenUsageUncached => '미캐시';
+
+  @override
+  String get tokenUsageThinking => '추론';
+
+  @override
+  String get tokenUsageAnswer => '답변';
+
+  @override
+  String get tokenUsageFirstResponse => '첫 응답';
+
+  @override
+  String get tokenUsageFirstOutput => '첫 출력';
+
+  @override
+  String get tokenUsageLastRequest => '마지막 요청';
+
+  @override
+  String get tokenUsageWholeTurn => '전체 턴 누적';
+
+  @override
+  String tokenUsageContext(String percent, String window) {
+    return '컨텍스트 창의 $percent · $window';
+  }
+
+  @override
+  String tokenUsageCacheSavings(String amount) {
+    return '캐시 절감 $amount';
+  }
+
+  @override
+  String get tokenUsagePosition => '위치';
+
+  @override
+  String get tokenUsageCorner => '오른쪽 아래';
+
+  @override
+  String get tokenUsageBelow => '작업 표시줄 아래';
+
+  @override
+  String get tokenUsageCornerHint =>
+      '작업 버튼과 같은 줄에 표시됩니다. 공간이 부족하면 다음 줄로 넘어가며 오른쪽 정렬을 유지합니다.';
+
+  @override
+  String get tokenUsageBelowHint => '항상 별도 줄에 표시되며 본문 왼쪽에 맞춰 정렬됩니다.';
+
+  @override
+  String get tokenUsageInlineMobile => '메시지 아래에 바로 표시하고, 나머지는 라벨을 눌러 확인';
+
+  @override
+  String get tokenUsageInlineDesktop => '메시지 아래에 표시';
+
+  @override
+  String get tokenUsageHoverHint => '나머지 데이터는 라벨에 마우스를 올리면 확인할 수 있습니다.';
+
+  @override
+  String get tokenUsageRequestsHint => '요청 횟수는 한 번의 답변에 여러 요청이 있을 때만 표시됩니다.';
+
+  @override
+  String get tokenUsageMultiRequest => '여러 요청이 있는 답변';
+
+  @override
+  String get tokenUsageShowWholeTurn => '전체 턴 누적 표시';
+
+  @override
+  String get tokenUsagePreviewMobile => '그러면 서버에서 중복을 식별하고 제거할 수 있습니다.';
+
+  @override
+  String get tokenUsagePreviewDesktop =>
+      '반복문 밖으로 옮겨 세 번의 재시도가 같은 키를 공유하게 하면 서버에서 중복을 식별하고 제거할 수 있습니다.';
 }

@@ -5362,14 +5362,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get displaySettingsPageChatModelIconSubtitle => '是否在聊天消息中显示模型图标';
 
   @override
-  String get displaySettingsPageShowTokenStatsTitle => '显示Token和上下文统计';
+  String get displaySettingsPageShowTokenStatsTitle => '显示 Token 和上下文统计';
 
   @override
-  String get displaySettingsPageShowTotalTokensTitle => '显示整轮累计 Token';
+  String get displaySettingsPageShowTotalTokensTitle => '多次请求时显示整轮累计';
 
   @override
   String get displaySettingsPageShowTotalTokensSubtitle =>
-      '累计显示本次回复中所有 API 请求的用量。关闭时仅显示最后一次请求；统计页面始终包含所有请求。';
+      '有工具调用时，把所有请求的用量相加；关闭则只算最后一次。';
 
   @override
   String get displaySettingsPageShowTokenStatsSubtitle => '显示 token 用量与消息数量';
@@ -8640,21 +8640,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String tokenDetailPromptTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
-  String tokenDetailPromptTokensWithCache(int count, int cached) {
-    return '$count tokens ($cached cached)';
-  }
-
-  @override
-  String tokenDetailCompletionTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
   String tokenDetailSpeed(String value) {
     return '$value tok/s';
   }
@@ -8665,33 +8650,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String tokenDetailFirstResponse(String value) {
-    return '${value}s（首响应）';
-  }
-
-  @override
-  String tokenDetailFirstOutput(String value) {
-    return '${value}s（首输出）';
-  }
-
-  @override
-  String tokenDetailTotalTokens(int count) {
+  String tokenDetailTotalTokens(String count) {
     return '$count tokens';
-  }
-
-  @override
-  String tokenDetailReasoningTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
-  String tokenDetailCacheWriteTokens(int count) {
-    return '$count 缓存写入 tokens';
-  }
-
-  @override
-  String tokenDetailCost(String amount) {
-    return '$amount';
   }
 
   @override
@@ -18530,6 +18490,105 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appUpdateCannotReadHint => '已保留下载的安装包。你可以重试安装，或重新下载。';
+
+  @override
+  String get tokenUsageDisplayTitle => 'Token 用量显示';
+
+  @override
+  String get tokenUsageDetails => 'Token 用量详情';
+
+  @override
+  String get tokenUsageTotal => '合计';
+
+  @override
+  String get tokenUsageTotalItem => '总量';
+
+  @override
+  String get tokenUsageInputOutput => '输入与输出';
+
+  @override
+  String get tokenUsageCacheRate => '缓存命中率';
+
+  @override
+  String tokenUsageCachePercent(String percent) {
+    return '缓存 $percent';
+  }
+
+  @override
+  String get tokenUsageSpeed => '速度';
+
+  @override
+  String get tokenUsageRequests => '请求次数';
+
+  @override
+  String get tokenUsageUncached => '未缓存';
+
+  @override
+  String get tokenUsageThinking => '思考';
+
+  @override
+  String get tokenUsageAnswer => '回答';
+
+  @override
+  String get tokenUsageFirstResponse => '首响应';
+
+  @override
+  String get tokenUsageFirstOutput => '首输出';
+
+  @override
+  String get tokenUsageLastRequest => '最后一次请求';
+
+  @override
+  String get tokenUsageWholeTurn => '整轮累计';
+
+  @override
+  String tokenUsageContext(String percent, String window) {
+    return '占上下文窗口 $percent · $window';
+  }
+
+  @override
+  String tokenUsageCacheSavings(String amount) {
+    return '缓存节省 $amount';
+  }
+
+  @override
+  String get tokenUsagePosition => '位置';
+
+  @override
+  String get tokenUsageCorner => '右下角';
+
+  @override
+  String get tokenUsageBelow => '操作栏下方';
+
+  @override
+  String get tokenUsageCornerHint => '和操作按钮同一行；放不下时掉到下一行，仍然靠右。';
+
+  @override
+  String get tokenUsageBelowHint => '始终单独一行，和正文左边对齐。';
+
+  @override
+  String get tokenUsageInlineMobile => '消息下方直接显示，其余点开标签查看';
+
+  @override
+  String get tokenUsageInlineDesktop => '消息下方直接显示';
+
+  @override
+  String get tokenUsageHoverHint => '其余数据悬停标签都能看到';
+
+  @override
+  String get tokenUsageRequestsHint => '请求次数只在一次回复有多次请求时出现。';
+
+  @override
+  String get tokenUsageMultiRequest => '多次请求的回复';
+
+  @override
+  String get tokenUsageShowWholeTurn => '显示整轮累计';
+
+  @override
+  String get tokenUsagePreviewMobile => '服务端就能识别并去重。';
+
+  @override
+  String get tokenUsagePreviewDesktop => '把它提到循环外，三次重试共用同一个键，服务端就能识别并去重。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -23890,14 +23949,14 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get displaySettingsPageChatModelIconSubtitle => '是否在聊天消息中显示模型图标';
 
   @override
-  String get displaySettingsPageShowTokenStatsTitle => '显示Token和上下文统计';
+  String get displaySettingsPageShowTokenStatsTitle => '显示 Token 和上下文统计';
 
   @override
-  String get displaySettingsPageShowTotalTokensTitle => '显示整轮累计 Token';
+  String get displaySettingsPageShowTotalTokensTitle => '多次请求时显示整轮累计';
 
   @override
   String get displaySettingsPageShowTotalTokensSubtitle =>
-      '累计显示本次回复中所有 API 请求的用量。关闭时仅显示最后一次请求；统计页面始终包含所有请求。';
+      '有工具调用时，把所有请求的用量相加；关闭则只算最后一次。';
 
   @override
   String get displaySettingsPageShowTokenStatsSubtitle => '显示 token 用量与消息数量';
@@ -27168,21 +27227,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String tokenDetailPromptTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
-  String tokenDetailPromptTokensWithCache(int count, int cached) {
-    return '$count tokens ($cached cached)';
-  }
-
-  @override
-  String tokenDetailCompletionTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
   String tokenDetailSpeed(String value) {
     return '$value tok/s';
   }
@@ -27193,33 +27237,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String tokenDetailFirstResponse(String value) {
-    return '${value}s（首响应）';
-  }
-
-  @override
-  String tokenDetailFirstOutput(String value) {
-    return '${value}s（首输出）';
-  }
-
-  @override
-  String tokenDetailTotalTokens(int count) {
+  String tokenDetailTotalTokens(String count) {
     return '$count tokens';
-  }
-
-  @override
-  String tokenDetailReasoningTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
-  String tokenDetailCacheWriteTokens(int count) {
-    return '$count 缓存写入 tokens';
-  }
-
-  @override
-  String tokenDetailCost(String amount) {
-    return '$amount';
   }
 
   @override
@@ -37058,6 +37077,105 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get appUpdateCannotReadHint => '已保留下载的安装包。你可以重试安装，或重新下载。';
+
+  @override
+  String get tokenUsageDisplayTitle => 'Token 用量显示';
+
+  @override
+  String get tokenUsageDetails => 'Token 用量详情';
+
+  @override
+  String get tokenUsageTotal => '合计';
+
+  @override
+  String get tokenUsageTotalItem => '总量';
+
+  @override
+  String get tokenUsageInputOutput => '输入与输出';
+
+  @override
+  String get tokenUsageCacheRate => '缓存命中率';
+
+  @override
+  String tokenUsageCachePercent(String percent) {
+    return '缓存 $percent';
+  }
+
+  @override
+  String get tokenUsageSpeed => '速度';
+
+  @override
+  String get tokenUsageRequests => '请求次数';
+
+  @override
+  String get tokenUsageUncached => '未缓存';
+
+  @override
+  String get tokenUsageThinking => '思考';
+
+  @override
+  String get tokenUsageAnswer => '回答';
+
+  @override
+  String get tokenUsageFirstResponse => '首响应';
+
+  @override
+  String get tokenUsageFirstOutput => '首输出';
+
+  @override
+  String get tokenUsageLastRequest => '最后一次请求';
+
+  @override
+  String get tokenUsageWholeTurn => '整轮累计';
+
+  @override
+  String tokenUsageContext(String percent, String window) {
+    return '占上下文窗口 $percent · $window';
+  }
+
+  @override
+  String tokenUsageCacheSavings(String amount) {
+    return '缓存节省 $amount';
+  }
+
+  @override
+  String get tokenUsagePosition => '位置';
+
+  @override
+  String get tokenUsageCorner => '右下角';
+
+  @override
+  String get tokenUsageBelow => '操作栏下方';
+
+  @override
+  String get tokenUsageCornerHint => '和操作按钮同一行；放不下时掉到下一行，仍然靠右。';
+
+  @override
+  String get tokenUsageBelowHint => '始终单独一行，和正文左边对齐。';
+
+  @override
+  String get tokenUsageInlineMobile => '消息下方直接显示，其余点开标签查看';
+
+  @override
+  String get tokenUsageInlineDesktop => '消息下方直接显示';
+
+  @override
+  String get tokenUsageHoverHint => '其余数据悬停标签都能看到';
+
+  @override
+  String get tokenUsageRequestsHint => '请求次数只在一次回复有多次请求时出现。';
+
+  @override
+  String get tokenUsageMultiRequest => '多次请求的回复';
+
+  @override
+  String get tokenUsageShowWholeTurn => '显示整轮累计';
+
+  @override
+  String get tokenUsagePreviewMobile => '服务端就能识别并去重。';
+
+  @override
+  String get tokenUsagePreviewDesktop => '把它提到循环外，三次重试共用同一个键，服务端就能识别并去重。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -42432,14 +42550,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get displaySettingsPageChatModelIconSubtitle => '是否在聊天訊息中顯示模型圖示';
 
   @override
-  String get displaySettingsPageShowTokenStatsTitle => '顯示Token和上下文統計';
+  String get displaySettingsPageShowTokenStatsTitle => '顯示 Token 與上下文統計';
 
   @override
-  String get displaySettingsPageShowTotalTokensTitle => '顯示整輪累計 Token';
+  String get displaySettingsPageShowTotalTokensTitle => '多次請求時顯示整輪累計';
 
   @override
   String get displaySettingsPageShowTotalTokensSubtitle =>
-      '累計顯示本次回覆中所有 API 請求的用量。關閉時僅顯示最後一次請求；統計頁面始終包含所有請求。';
+      '有工具呼叫時，把所有請求的用量相加；關閉則只算最後一次。';
 
   @override
   String get displaySettingsPageShowTokenStatsSubtitle => '顯示 token 用量與訊息數量';
@@ -45712,21 +45830,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String tokenDetailPromptTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
-  String tokenDetailPromptTokensWithCache(int count, int cached) {
-    return '$count tokens ($cached cached)';
-  }
-
-  @override
-  String tokenDetailCompletionTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
   String tokenDetailSpeed(String value) {
     return '$value tok/s';
   }
@@ -45737,33 +45840,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String tokenDetailFirstResponse(String value) {
-    return '${value}s（首次回應）';
-  }
-
-  @override
-  String tokenDetailFirstOutput(String value) {
-    return '${value}s（首次輸出）';
-  }
-
-  @override
-  String tokenDetailTotalTokens(int count) {
+  String tokenDetailTotalTokens(String count) {
     return '$count tokens';
-  }
-
-  @override
-  String tokenDetailReasoningTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
-  String tokenDetailCacheWriteTokens(int count) {
-    return '$count 快取寫入 tokens';
-  }
-
-  @override
-  String tokenDetailCost(String amount) {
-    return '$amount';
   }
 
   @override
@@ -55655,4 +55733,103 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get appUpdateCannotReadHint => '下載的安裝檔仍保留。你可以重試安裝，或重新下載。';
+
+  @override
+  String get tokenUsageDisplayTitle => 'Token 用量顯示';
+
+  @override
+  String get tokenUsageDetails => 'Token 用量詳情';
+
+  @override
+  String get tokenUsageTotal => '合計';
+
+  @override
+  String get tokenUsageTotalItem => '總量';
+
+  @override
+  String get tokenUsageInputOutput => '輸入與輸出';
+
+  @override
+  String get tokenUsageCacheRate => '快取命中率';
+
+  @override
+  String tokenUsageCachePercent(String percent) {
+    return '快取 $percent';
+  }
+
+  @override
+  String get tokenUsageSpeed => '速度';
+
+  @override
+  String get tokenUsageRequests => '請求次數';
+
+  @override
+  String get tokenUsageUncached => '未快取';
+
+  @override
+  String get tokenUsageThinking => '思考';
+
+  @override
+  String get tokenUsageAnswer => '回答';
+
+  @override
+  String get tokenUsageFirstResponse => '首回應';
+
+  @override
+  String get tokenUsageFirstOutput => '首輸出';
+
+  @override
+  String get tokenUsageLastRequest => '最後一次請求';
+
+  @override
+  String get tokenUsageWholeTurn => '整輪累計';
+
+  @override
+  String tokenUsageContext(String percent, String window) {
+    return '佔上下文視窗 $percent · $window';
+  }
+
+  @override
+  String tokenUsageCacheSavings(String amount) {
+    return '快取節省 $amount';
+  }
+
+  @override
+  String get tokenUsagePosition => '位置';
+
+  @override
+  String get tokenUsageCorner => '右下角';
+
+  @override
+  String get tokenUsageBelow => '操作欄下方';
+
+  @override
+  String get tokenUsageCornerHint => '和操作按鈕同一行；放不下時換到下一行，仍然靠右。';
+
+  @override
+  String get tokenUsageBelowHint => '始終單獨一行，和正文左邊對齊。';
+
+  @override
+  String get tokenUsageInlineMobile => '訊息下方直接顯示，其餘點開標籤查看';
+
+  @override
+  String get tokenUsageInlineDesktop => '訊息下方直接顯示';
+
+  @override
+  String get tokenUsageHoverHint => '其餘資料懸停標籤都能看到';
+
+  @override
+  String get tokenUsageRequestsHint => '請求次數只在一次回覆有多次請求時出現。';
+
+  @override
+  String get tokenUsageMultiRequest => '多次請求的回覆';
+
+  @override
+  String get tokenUsageShowWholeTurn => '顯示整輪累計';
+
+  @override
+  String get tokenUsagePreviewMobile => '伺服器就能識別並去重。';
+
+  @override
+  String get tokenUsagePreviewDesktop => '把它提到迴圈外，三次重試共用同一個鍵，伺服器就能識別並去重。';
 }

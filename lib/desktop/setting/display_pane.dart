@@ -73,9 +73,10 @@ class _DisplaySettingsBody extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              _SettingsCard(
-                title: l10n.displaySettingsPageChatItemDisplayTitle,
-                children: const [
+              const DesktopTokenUsageSettings(),
+              const SizedBox(height: 16),
+              const _SettingsCard(
+                children: [
                   _ToggleRowShowProviderInCapsule(),
                   _RowDivider(),
                   _ToggleRowShowUserAvatar(),
@@ -95,10 +96,6 @@ class _DisplaySettingsBody extends StatelessWidget {
                   _ToggleRowShowModelTimestamp(),
                   _RowDivider(),
                   _ToggleRowShowProviderInChatMessage(),
-                  _RowDivider(),
-                  _ToggleRowShowTokenStats(),
-                  _RowDivider(),
-                  _ToggleRowShowTotalTokens(),
                   _RowDivider(),
                   _ToggleRowShowThinkingCards(),
                   _RowDivider(),
@@ -380,8 +377,8 @@ String _imageQualityTitle(ImageUploadQuality quality, AppLocalizations l10n) {
 }
 
 class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({required this.title, required this.children});
-  final String title;
+  const _SettingsCard({this.title, required this.children});
+  final String? title;
   final List<Widget> children;
 
   @override
@@ -404,22 +401,23 @@ class _SettingsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SettingsSearchTarget.wrap(
-              context,
-              title,
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                child: Text(
-                  title,
-                  // Align card title with other panes (15, semi-bold)
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: AppFontWeights.semibold,
-                    color: cs.onSurface,
+            if (title case final title?)
+              SettingsSearchTarget.wrap(
+                context,
+                title,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                  child: Text(
+                    title,
+                    // Align card title with other panes (15, semi-bold)
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: AppFontWeights.semibold,
+                      color: cs.onSurface,
+                    ),
                   ),
                 ),
               ),
-            ),
             ...children,
           ],
         ),
@@ -2525,35 +2523,6 @@ class _ToggleRowShowProviderInChatMessage extends StatelessWidget {
       value: sp.showProviderInChatMessage,
       onChanged: (v) =>
           context.read<SettingsProvider>().setShowProviderInChatMessage(v),
-    );
-  }
-}
-
-class _ToggleRowShowTokenStats extends StatelessWidget {
-  const _ToggleRowShowTokenStats();
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final sp = context.watch<SettingsProvider>();
-    return _ToggleRow(
-      label: l10n.displaySettingsPageShowTokenStatsTitle,
-      value: sp.showTokenStats,
-      onChanged: (v) => context.read<SettingsProvider>().setShowTokenStats(v),
-    );
-  }
-}
-
-class _ToggleRowShowTotalTokens extends StatelessWidget {
-  const _ToggleRowShowTotalTokens();
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final sp = context.watch<SettingsProvider>();
-    return _ToggleRow(
-      label: l10n.displaySettingsPageShowTotalTokensTitle,
-      tip: l10n.displaySettingsPageShowTotalTokensSubtitle,
-      value: sp.showTotalTokens,
-      onChanged: (v) => context.read<SettingsProvider>().setShowTotalTokens(v),
     );
   }
 }

@@ -45,6 +45,7 @@ class DesktopSelectDropdown<T> extends StatefulWidget {
     this.triggerForegroundColor,
     this.menuBackgroundColor,
     this.embedded = false,
+    this.compact = false,
     this.enabled = true,
     this.focusNode,
     this.placeholder = '',
@@ -73,6 +74,7 @@ class DesktopSelectDropdown<T> extends StatefulWidget {
   /// Hide the trigger chrome so a parent field (for example
   /// [InputDecorator]) can supply the border and fill.
   final bool embedded;
+  final bool compact;
 
   @override
   State<DesktopSelectDropdown<T>> createState() =>
@@ -250,8 +252,9 @@ class _DesktopSelectDropdownState<T> extends State<DesktopSelectDropdown<T>> {
     final cs = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final label = _labelForValue(widget.value);
+    final trailingWidth = widget.compact ? 20.0 : 24.0;
 
-    final baseBorder = widget.embedded
+    final baseBorder = widget.embedded || widget.compact
         ? Colors.transparent
         : cs.outlineVariant.withValues(alpha: 0.18);
     final hoverBorder = widget.embedded ? Colors.transparent : cs.primary;
@@ -331,8 +334,8 @@ class _DesktopSelectDropdownState<T> extends State<DesktopSelectDropdown<T>> {
                         builder: (context, constraints) {
                           final availableWidth = constraints.hasBoundedWidth
                               ? constraints.maxWidth
-                              : widget.maxLabelWidth + 24;
-                          final labelMaxWidth = (availableWidth - 24)
+                              : widget.maxLabelWidth + trailingWidth;
+                          final labelMaxWidth = (availableWidth - trailingWidth)
                               .clamp(0.0, widget.maxLabelWidth)
                               .toDouble();
                           return Row(
@@ -349,7 +352,7 @@ class _DesktopSelectDropdownState<T> extends State<DesktopSelectDropdown<T>> {
                                       ? TextOverflow.visible
                                       : TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 14,
+                                    fontSize: widget.compact ? 13 : 14,
                                     color:
                                         (widget.triggerForegroundColor ??
                                                 cs.onSurface)
@@ -357,7 +360,7 @@ class _DesktopSelectDropdownState<T> extends State<DesktopSelectDropdown<T>> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 24),
+                              SizedBox(width: trailingWidth),
                             ],
                           );
                         },
@@ -373,7 +376,7 @@ class _DesktopSelectDropdownState<T> extends State<DesktopSelectDropdown<T>> {
                             curve: Curves.easeOutCubic,
                             child: Icon(
                               lucide.Lucide.ChevronDown,
-                              size: 16,
+                              size: widget.compact ? 14 : 16,
                               color:
                                   (widget.triggerForegroundColor ??
                                           cs.onSurface)

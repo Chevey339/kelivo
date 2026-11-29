@@ -7351,6 +7351,7 @@ ORDER BY m.message_order DESC LIMIT 20
             reasoningTokens: message.reasoningTokens,
             cacheWriteTokens: message.cacheWriteTokens,
             finishUsage: message.finishUsage,
+            requestCount: message.requestCount,
             firstResponseMs: message.firstResponseMs,
             firstTokenMs: message.firstTokenMs,
             quotes: message.quotes,
@@ -8660,6 +8661,7 @@ ORDER BY m.message_order DESC LIMIT 20
       firstTokenMs: _tokenExtraInt(extras, _firstTokenMsExtraKey),
       reasoningTokens: _tokenExtraInt(extras, _reasoningTokensExtraKey),
       cacheWriteTokens: _tokenExtraInt(extras, _cacheWriteTokensExtraKey),
+      requestCount: _tokenExtraInt(extras, _requestCountExtraKey),
       finishUsage: extras[_finishUsageExtraKey] is Map
           ? TokenUsage.fromJson(
               Map<String, dynamic>.from(extras[_finishUsageExtraKey] as Map),
@@ -8986,6 +8988,7 @@ ORDER BY m.message_order DESC LIMIT 20
           reasoningTokens: message.reasoningTokens,
           cacheWriteTokens: message.cacheWriteTokens,
           finishUsage: message.finishUsage,
+          requestCount: message.requestCount,
           firstResponseMs: message.firstResponseMs,
           firstTokenMs: message.firstTokenMs,
           quotes: message.quotes,
@@ -9044,6 +9047,7 @@ ORDER BY m.message_order DESC LIMIT 20
   static const _reasoningTokensExtraKey = 'tokens.reasoning';
   static const _cacheWriteTokensExtraKey = 'tokens.cacheWrite';
   static const _finishUsageExtraKey = 'tokens.finish';
+  static const _requestCountExtraKey = 'tokens.requests';
   static const _firstTokenMsExtraKey = 'timing.firstTokenMs';
   static const _firstResponseMsExtraKey = 'timing.firstResponseMs';
 
@@ -9071,6 +9075,7 @@ ORDER BY m.message_order DESC LIMIT 20
     int? reasoningTokens,
     int? cacheWriteTokens,
     TokenUsage? finishUsage,
+    int? requestCount,
     int? firstResponseMs,
     int? firstTokenMs,
     List<QuoteRef>? quotes,
@@ -9082,6 +9087,7 @@ ORDER BY m.message_order DESC LIMIT 20
     if (cacheWriteTokens != null) {
       extras[_cacheWriteTokensExtraKey] = cacheWriteTokens;
     }
+    if (requestCount != null) extras[_requestCountExtraKey] = requestCount;
     if (finishUsage != null) {
       extras[_finishUsageExtraKey] = finishUsage.toJson();
     }

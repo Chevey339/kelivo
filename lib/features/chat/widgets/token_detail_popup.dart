@@ -1,187 +1,263 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
-import '../../../core/models/token_usage.dart';
+
 import '../../../core/providers/settings_provider.dart';
-import '../../../core/services/model_spec/model_spec_resolver.dart';
-import '../../../core/utils/model_cost.dart';
-import '../../../icons/lucide_adapter.dart';
+import '../../../core/utils/token_format.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/sliding_segmented_tabs.dart';
+import '../../../theme/app_semantic_colors.dart';
+import '../models/message_token_usage.dart';
 
-/// A bubble card showing detailed token usage info.
-class TokenDetailPopup extends StatelessWidget {
-  const TokenDetailPopup({
-    super.key,
-    this.promptTokens,
-    this.completionTokens,
-    this.cachedTokens,
-    this.reasoningTokens,
-    this.cacheWriteTokens,
-    this.durationMs,
-    this.firstResponseMs,
-    this.firstTokenMs,
-    this.totalCompletionTokens,
-    this.providerId,
-    this.modelId,
-  });
+class TokenDetailPopup extends StatefulWidget {
+  const TokenDetailPopup({super.key, required this.data});
 
-  final int? promptTokens;
-  final int? completionTokens;
-  final int? cachedTokens;
-  final int? reasoningTokens;
-  final int? cacheWriteTokens;
-  final int? durationMs;
-  final int? firstResponseMs;
-  final int? firstTokenMs;
+  final MessageTokenUsage data;
 
-  /// Output across the whole generation, matching [durationMs], even when
-  /// the token rows are configured to show only the final API request.
-  final int? totalCompletionTokens;
-  final String? providerId;
-  final String? modelId;
+  @override
+  State<TokenDetailPopup> createState() => _TokenDetailPopupState();
+}
+
+class _TokenDetailPopupState extends State<TokenDetailPopup> {
+  bool? _selectedScope;
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final data = widget.data;
+    final model = context.select<SettingsProvider, TokenUsageModel>(
+      data.resolveModel,
+    );
+    final defaultScope = context.select<SettingsProvider, bool>(
+      (s) => s.showTotalTokens,
+    );
+    final wholeTurn = _selectedScope ?? defaultScope;
+    final u = data.forScope(wholeTurn);
+    final number = NumberFormat.decimalPattern(l.localeName);
     final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    final rows = <Widget>[];
-
-    if (promptTokens != null && promptTokens! > 0) {
-      final cached = (cachedTokens ?? 0) > 0 ? cachedTokens! : 0;
-      rows.add(
-        _buildRow(
-          icon: Lucide.ArrowUp,
-          text: cached > 0
-              ? l10n.tokenDetailPromptTokensWithCache(promptTokens!, cached)
-              : l10n.tokenDetailPromptTokens(promptTokens!),
-          cs: cs,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final muted = cs.onSurface.withValues(alpha: dark ? .58 : .64);
+    final secondary = cs.onSurface.withValues(alpha: .76);
+    final hairline = cs.outlineVariant.withValues(alpha: dark ? .12 : .08);
+    final plain = cs.onSurface.withValues(alpha: dark ? .26 : .20);
+    final small = TextStyle(fontSize: 11, height: 16 / 11, color: muted);
+    final input = [
+      (
+        label: l.statsPageCacheHitColumn,
+        count: u.cachedTokens,
+        color: cs.primary,
+        percent: u.promptTokens > 0
+            ? tokenPercent(u.cachedTokens, u.promptTokens)
+            : null,
+      ),
+      (
+        label: l.statsPageCacheWrite,
+        count: u.cacheWriteTokens,
+        color: cs.primary.withValues(alpha: .42),
+        percent: null,
+      ),
+      (
+        label: l.tokenUsageUncached,
+        count: u.promptTokens - u.cachedTokens - u.cacheWriteTokens,
+        color: plain,
+        percent: null,
+      ),
+    ];
+    final output = [
+      (
+        label: l.tokenUsageThinking,
+        count: u.reasoningTokens,
+        color: cs.tertiary,
+        percent: null,
+      ),
+      (
+        label: l.tokenUsageAnswer,
+        count: u.completionTokens - u.reasoningTokens,
+        color: plain,
+        percent: null,
+      ),
+    ];
+    final timing = [
+      if ((data.requests ?? 0) > 1)
+        (l.tokenUsageRequests, number.format(data.requests)),
+      if (data.firstResponseMs case final ms? when ms >= 0)
+        (
+          l.tokenUsageFirstResponse,
+          l.tokenDetailDuration((ms / 1000).toStringAsFixed(2)),
         ),
-      );
-    }
-
-    if (completionTokens != null && completionTokens! > 0) {
-      rows.add(
-        _buildRow(
-          icon: Lucide.ArrowDown,
-          text: l10n.tokenDetailCompletionTokens(completionTokens!),
-          cs: cs,
+      if (data.firstTokenMs case final ms? when ms >= 0)
+        (
+          l.tokenUsageFirstOutput,
+          l.tokenDetailDuration((ms / 1000).toStringAsFixed(2)),
         ),
-      );
-    }
-
-    if (reasoningTokens != null && reasoningTokens! > 0) {
-      rows.add(
-        _buildRow(
-          icon: Lucide.Brain,
-          text: l10n.tokenDetailReasoningTokens(reasoningTokens!),
-          cs: cs,
+      if (data.durationMs case final ms? when ms > 0)
+        (
+          l.statsPageDurationColumn,
+          l.tokenDetailDuration((ms / 1000).toStringAsFixed(1)),
         ),
-      );
-    }
+      if (data.speed case final speed?)
+        (l.tokenUsageSpeed, l.tokenDetailSpeed(speed.toStringAsFixed(1))),
+    ];
+    final last = data.last ?? (data.requests == 1 ? data.turn : null);
+    final contextTokens =
+        (last?.promptTokens ?? 0) + (last?.completionTokens ?? 0);
+    final cost = tokenCost(u, model.price);
+    final total = number.format(u.totalTokens);
+    final totalLabel = l.tokenDetailTotalTokens(total);
+    final unit = totalLabel.split(total);
+    final divider = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Divider(height: 1, thickness: 1, color: hairline),
+    );
 
-    if (cacheWriteTokens != null && cacheWriteTokens! > 0) {
-      rows.add(
-        _buildRow(
-          icon: Lucide.Database,
-          text: l10n.tokenDetailCacheWriteTokens(cacheWriteTokens!),
-          cs: cs,
-        ),
-      );
-    }
-
-    final speedTokens = totalCompletionTokens ?? completionTokens;
-    if (speedTokens != null &&
-        speedTokens > 0 &&
-        durationMs != null &&
-        durationMs! > 0) {
-      final durationSec = durationMs! / 1000.0;
-      final tokPerSec = speedTokens / durationSec;
-      rows.add(
-        _buildRow(
-          icon: Lucide.Zap,
-          text: l10n.tokenDetailSpeed(tokPerSec.toStringAsFixed(1)),
-          cs: cs,
-        ),
-      );
-    }
-
-    if (firstResponseMs != null && firstResponseMs! >= 0) {
-      rows.add(
-        _buildRow(
-          icon: Lucide.Activity,
-          text: l10n.tokenDetailFirstResponse(
-            (firstResponseMs! / 1000.0).toStringAsFixed(2),
-          ),
-          cs: cs,
-        ),
-      );
-    }
-
-    if (firstTokenMs != null && firstTokenMs! >= 0) {
-      rows.add(
-        _buildRow(
-          icon: Lucide.Timer,
-          text: l10n.tokenDetailFirstOutput(
-            (firstTokenMs! / 1000.0).toStringAsFixed(2),
-          ),
-          cs: cs,
-        ),
-      );
-    }
-
-    if (durationMs != null && durationMs! > 0) {
-      final durationSec = (durationMs! / 1000.0).toStringAsFixed(1);
-      rows.add(
-        _buildRow(
-          icon: Lucide.clock,
-          text: l10n.tokenDetailDuration(durationSec),
-          cs: cs,
-        ),
-      );
-    }
-
-    final cost = _resolveCost(context);
-    if (cost != null) {
-      rows.add(
-        _buildRow(
-          icon: Lucide.Coins,
-          text: l10n.tokenDetailCost(formatModelCost(cost)),
-          cs: cs,
-        ),
-      );
-    }
-
-    if (rows.isEmpty) return const SizedBox.shrink();
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 280),
-      child: DecoratedBox(
+    return Semantics(
+      container: true,
+      label: l.tokenUsageDetails,
+      child: Container(
+        width: 264,
         decoration: BoxDecoration(
-          color: context.overlaySurface,
-          borderRadius: BorderRadius.circular(10),
+          color: dark && !context.appColors.layered
+              ? cs.surfaceContainer
+              : context.overlaySurface,
+          border: Border.all(color: hairline),
+          borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: cs.shadow.withValues(alpha: 0.12),
+              color: cs.shadow.withValues(alpha: dark ? .40 : .12),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
             BoxShadow(
-              color: cs.shadow.withValues(alpha: 0.06),
+              color: cs.shadow.withValues(alpha: dark ? .30 : .06),
               blurRadius: 4,
               offset: const Offset(0, 1),
             ),
           ],
         ),
         child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          primary: false,
+          padding: const EdgeInsets.all(12),
+          child: DefaultTextStyle(
+            style: DefaultTextStyle.of(context).style.copyWith(
+              fontSize: 12,
+              height: 20 / 12,
+              fontWeight: FontWeight.w400,
+              letterSpacing: 0,
+              color: secondary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (int i = 0; i < rows.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 4),
-                  rows[i],
+                if (data.canSwitchScope) ...[
+                  SlidingSegmentedTabs(
+                    tabs: [
+                      SegmentedTab(label: l.tokenUsageLastRequest),
+                      SegmentedTab(label: l.tokenUsageWholeTurn),
+                    ],
+                    index: wholeTurn ? 1 : 0,
+                    onChanged: (index) =>
+                        setState(() => _selectedScope = index == 1),
+                    compact: true,
+                    fitLabels: true,
+                    height: 26,
+                    borderRadius: 8,
+                    labelStyle: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    foregroundColor: secondary,
+                    backgroundColor: cs.onSurface.withValues(
+                      alpha: dark ? .10 : .05,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                DefaultTextStyle.merge(
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 20 / 13,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(child: Text(l.tokenUsageTotal)),
+                      Flexible(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              if (unit.first.isNotEmpty)
+                                TextSpan(
+                                  text: unit.first,
+                                  style: small.copyWith(
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                              TextSpan(text: total),
+                              if (unit.length > 1)
+                                TextSpan(
+                                  text: unit.last,
+                                  style: small.copyWith(
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          textAlign: TextAlign.end,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (model.window case final window?
+                    when window > 0 && contextTokens > 0)
+                  Text(
+                    l.tokenUsageContext(
+                      tokenPercent(contextTokens, window),
+                      formatTokenCount(window, round: true),
+                    ),
+                    textAlign: TextAlign.end,
+                    style: small,
+                  ),
+                if (u.promptTokens > 0 ||
+                    u.cachedTokens > 0 ||
+                    u.cacheWriteTokens > 0)
+                  _Breakdown(
+                    label: l.statsPageInputColumn,
+                    count: u.promptTokens,
+                    format: number,
+                    parts: u.cachedTokens > 0 || u.cacheWriteTokens > 0
+                        ? input
+                        : const [],
+                  ),
+                if (u.completionTokens > 0 || u.reasoningTokens > 0)
+                  _Breakdown(
+                    label: l.statsPageOutputColumn,
+                    count: u.completionTokens,
+                    format: number,
+                    parts: u.reasoningTokens > 0 ? output : const [],
+                  ),
+                if (timing.isNotEmpty) divider,
+                for (final (label, value) in timing)
+                  _UsageRow(label: label, value: value),
+                if (cost != null) ...[
+                  divider,
+                  _UsageRow(
+                    label: l.statsPageCostColumn,
+                    value: cost,
+                    heading: true,
+                  ),
+                  if (tokenCacheSavings(u, model.price) case final savings?)
+                    Text(
+                      l.tokenUsageCacheSavings(savings),
+                      textAlign: TextAlign.end,
+                      style: small,
+                    ),
                 ],
               ],
             ),
@@ -190,54 +266,156 @@ class TokenDetailPopup extends StatelessWidget {
       ),
     );
   }
+}
 
-  ModelCost? _resolveCost(BuildContext context) {
-    final providerKey = providerId?.trim();
-    final modelKey = modelId?.trim();
-    if (providerKey == null ||
-        providerKey.isEmpty ||
-        modelKey == null ||
-        modelKey.isEmpty) {
-      return null;
-    }
-    final settings = context.read<SettingsProvider>();
-    final config = settings.getProviderConfig(providerKey);
-    // The same price the statistics charge this message at.
-    return estimateModelCost(
-      TokenUsage(
-        promptTokens: promptTokens ?? 0,
-        completionTokens: completionTokens ?? 0,
-        cachedTokens: cachedTokens ?? 0,
-        cacheWriteTokens: cacheWriteTokens ?? 0,
+typedef _Part = ({String label, int count, Color color, String? percent});
+
+class _Breakdown extends StatelessWidget {
+  const _Breakdown({
+    required this.label,
+    required this.count,
+    required this.parts,
+    required this.format,
+  });
+  final String label;
+  final int count;
+  final List<_Part> parts;
+  final NumberFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = parts.where((p) => p.count > 0).toList();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _UsageRow(label: label, value: format.format(count), heading: true),
+          if (visible.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 6),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final total = visible.fold(0, (sum, p) => sum + p.count);
+                  final available = math.max(
+                    0.0,
+                    constraints.maxWidth - 2 * (visible.length - 1),
+                  );
+                  // Reserve a visible sliver for tiny nonzero segments, as in the design.
+                  final minimum = math.min(3.0, available / visible.length);
+                  final lengths = [
+                    for (final p in visible) available * p.count / total,
+                  ];
+                  final extra = lengths.fold(
+                    0.0,
+                    (sum, w) => sum + math.max(0.0, w - minimum),
+                  );
+                  final room = available - minimum * visible.length;
+                  return Row(
+                    children: [
+                      for (final (i, p) in visible.indexed) ...[
+                        if (i > 0) const SizedBox(width: 2),
+                        Container(
+                          width:
+                              minimum +
+                              (extra > 0
+                                  ? math.max(0.0, lengths[i] - minimum) *
+                                        room /
+                                        extra
+                                  : 0),
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: p.color,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ),
+            for (final p in visible)
+              _UsageRow(
+                label: p.label,
+                value: format.format(p.count),
+                color: p.color,
+                percent: p.percent,
+              ),
+          ],
+        ],
       ),
-      ModelSpecResolver.instance.spec(config, modelKey).pricing,
-      claude: config.kind == ProviderKind.claude,
-      priceRate: config.priceRate,
-      topUpRate: config.topUpRate,
-      topUpCurrency: config.topUpCurrency,
-      currency: settings.usageCurrency,
     );
   }
+}
 
-  Widget _buildRow({
-    required IconData icon,
-    required String text,
-    required ColorScheme cs,
-  }) {
+class _UsageRow extends StatelessWidget {
+  const _UsageRow({
+    required this.label,
+    required this.value,
+    this.heading = false,
+    this.color,
+    this.percent,
+  });
+  final String label, value;
+  final Color? color;
+  final String? percent;
+  final bool heading;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final weight = heading ? FontWeight.w500 : FontWeight.w400;
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Icon(icon, size: 12, color: cs.onSurface.withValues(alpha: 0.5)),
-        const SizedBox(width: 6),
         Flexible(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              color: cs.onSurface.withValues(alpha: 0.8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (color != null) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: label),
+                      if (percent != null)
+                        TextSpan(
+                          text: '  $percent',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurface.withValues(alpha: .62),
+                          ),
+                        ),
+                    ],
+                  ),
+                  style: TextStyle(
+                    color: heading ? cs.onSurface : null,
+                    fontWeight: weight,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(color: cs.onSurface, fontWeight: weight),
             ),
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
           ),
         ),
       ],

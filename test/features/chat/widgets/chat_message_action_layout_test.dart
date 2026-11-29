@@ -107,16 +107,31 @@ void main() {
         }
         if (layout.tokens != null) {
           final stats = tester.getRect(find.byType(TokenDisplayWidget));
-          expect(stats.left, greaterThanOrEqualTo(bounds.left));
-          expect(stats.right, lessThanOrEqualTo(bounds.right));
+          // The six-pixel hit padding extends past the flush-aligned text.
+          expect(stats.left + 6, greaterThanOrEqualTo(bounds.left));
+          expect(stats.right - 6, closeTo(bounds.right, 0.1));
           if (layout.width == 1024) {
             // Wide layouts retain the compact row and right-aligned statistics.
             expect(
               stats.center.dy,
               closeTo(tester.getCenter(find.byIcon(Lucide.Copy)).dy, 0.1),
             );
-            expect(stats.right, closeTo(bounds.right, 0.1));
           }
+        }
+        if (layout.tokens != null) {
+          final context = tester.element(footer);
+          await context.read<SettingsProvider>().setTokenFooterPlacement(
+            TokenFooterPlacement.below,
+          );
+          await tester.pumpAndSettle();
+          final stats = tester.getRect(find.byType(TokenDisplayWidget));
+          expect(stats.left + 6, closeTo(bounds.left, .1));
+          expect(
+            stats.top,
+            greaterThanOrEqualTo(
+              tester.getRect(find.byIcon(Lucide.ChevronRight)).bottom,
+            ),
+          );
         }
         expect(find.text('2/2'), findsOneWidget);
         await tester.tap(find.byIcon(Lucide.Copy));

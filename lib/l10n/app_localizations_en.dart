@@ -5594,11 +5594,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get displaySettingsPageShowTotalTokensTitle =>
-      'Show tokens for the entire turn';
+      'Show whole-turn totals for multiple requests';
 
   @override
   String get displaySettingsPageShowTotalTokensSubtitle =>
-      'Sum usage across all API requests in a reply. When off, show only the final request. Statistics always include all requests.';
+      'Add up all requests when tools are used. Turn off to show only the last request.';
 
   @override
   String get displaySettingsPageShowTokenStatsSubtitle =>
@@ -9042,21 +9042,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String tokenDetailPromptTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
-  String tokenDetailPromptTokensWithCache(int count, int cached) {
-    return '$count tokens ($cached cached)';
-  }
-
-  @override
-  String tokenDetailCompletionTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
   String tokenDetailSpeed(String value) {
     return '$value tok/s';
   }
@@ -9067,33 +9052,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String tokenDetailFirstResponse(String value) {
-    return '${value}s (first response)';
-  }
-
-  @override
-  String tokenDetailFirstOutput(String value) {
-    return '${value}s (first output)';
-  }
-
-  @override
-  String tokenDetailTotalTokens(int count) {
+  String tokenDetailTotalTokens(String count) {
     return '$count tokens';
-  }
-
-  @override
-  String tokenDetailReasoningTokens(int count) {
-    return '$count tokens';
-  }
-
-  @override
-  String tokenDetailCacheWriteTokens(int count) {
-    return '$count cache write tokens';
-  }
-
-  @override
-  String tokenDetailCost(String amount) {
-    return '$amount';
   }
 
   @override
@@ -19665,4 +19625,109 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appUpdateCannotReadHint =>
       'The download is still available. Retry installation or download a fresh copy.';
+
+  @override
+  String get tokenUsageDisplayTitle => 'Token usage display';
+
+  @override
+  String get tokenUsageDetails => 'Token usage details';
+
+  @override
+  String get tokenUsageTotal => 'Total';
+
+  @override
+  String get tokenUsageTotalItem => 'Total tokens';
+
+  @override
+  String get tokenUsageInputOutput => 'Input and output';
+
+  @override
+  String get tokenUsageCacheRate => 'Cache hit rate';
+
+  @override
+  String tokenUsageCachePercent(String percent) {
+    return 'Cache $percent';
+  }
+
+  @override
+  String get tokenUsageSpeed => 'Speed';
+
+  @override
+  String get tokenUsageRequests => 'Request count';
+
+  @override
+  String get tokenUsageUncached => 'Uncached';
+
+  @override
+  String get tokenUsageThinking => 'Reasoning';
+
+  @override
+  String get tokenUsageAnswer => 'Answer';
+
+  @override
+  String get tokenUsageFirstResponse => 'First response';
+
+  @override
+  String get tokenUsageFirstOutput => 'First output';
+
+  @override
+  String get tokenUsageLastRequest => 'Last request';
+
+  @override
+  String get tokenUsageWholeTurn => 'Whole turn';
+
+  @override
+  String tokenUsageContext(String percent, String window) {
+    return '$percent of context window · $window';
+  }
+
+  @override
+  String tokenUsageCacheSavings(String amount) {
+    return 'Cache savings $amount';
+  }
+
+  @override
+  String get tokenUsagePosition => 'Position';
+
+  @override
+  String get tokenUsageCorner => 'Bottom right';
+
+  @override
+  String get tokenUsageBelow => 'Below actions';
+
+  @override
+  String get tokenUsageCornerHint =>
+      'Shares a line with the actions. If space is tight, it wraps and stays right-aligned.';
+
+  @override
+  String get tokenUsageBelowHint =>
+      'Always on its own line, aligned with the start of the message.';
+
+  @override
+  String get tokenUsageInlineMobile =>
+      'Show below messages. Tap the label for other details.';
+
+  @override
+  String get tokenUsageInlineDesktop => 'Show below messages';
+
+  @override
+  String get tokenUsageHoverHint => 'Hover over the label for other details.';
+
+  @override
+  String get tokenUsageRequestsHint =>
+      'Request count appears only for replies with multiple requests.';
+
+  @override
+  String get tokenUsageMultiRequest => 'Replies with multiple requests';
+
+  @override
+  String get tokenUsageShowWholeTurn => 'Show whole-turn totals';
+
+  @override
+  String get tokenUsagePreviewMobile =>
+      'The server can then detect duplicates.';
+
+  @override
+  String get tokenUsagePreviewDesktop =>
+      'Move it outside the loop so all three retries share the same key and the server can detect duplicates.';
 }

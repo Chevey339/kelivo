@@ -13,6 +13,7 @@ import '../../../core/providers/settings_provider.dart';
 import 'auto_retry_page.dart';
 import 'google_fonts_picker_page.dart';
 import 'image_settings_page.dart';
+import 'token_usage_display_page.dart';
 import 'message_style_settings_page.dart';
 import 'theme_settings_page.dart';
 import '../../../theme/palettes.dart';
@@ -1419,14 +1420,15 @@ class ChatItemDisplaySettingsPage extends StatelessWidget {
                     context.read<SettingsProvider>().setShowTokenStats(v),
               ),
               _iosDivider(context),
-              _iosSwitchRow(
+              _iosNavRow(
                 context,
                 icon: Lucide.Calculator,
-                label: l10n.displaySettingsPageShowTotalTokensTitle,
-                tip: l10n.displaySettingsPageShowTotalTokensSubtitle,
-                value: sp.showTotalTokens,
-                onChanged: (v) =>
-                    context.read<SettingsProvider>().setShowTotalTokens(v),
+                label: l10n.tokenUsageDisplayTitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const TokenUsageDisplayPage(),
+                  ),
+                ),
               ),
               _iosDivider(context),
               _iosSwitchRow(

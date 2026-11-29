@@ -16,6 +16,7 @@ import '../../world_book/pages/world_book_page.dart';
 import '../pages/about_page.dart';
 import '../pages/auto_retry_page.dart';
 import '../pages/display_settings_page.dart';
+import '../pages/token_usage_display_page.dart';
 import '../pages/image_settings_page.dart';
 import '../pages/log_viewer_page.dart';
 import '../pages/memory_settings_page.dart';
@@ -43,6 +44,7 @@ Future<void> openMobileSettingsSearchResult(
       const ThemeAdvancedSettingsPage(),
     SettingsSearchDestination.chatDisplay =>
       const ChatItemDisplaySettingsPage(),
+    SettingsSearchDestination.tokenUsage => const TokenUsageDisplayPage(),
     SettingsSearchDestination.rendering => const RenderingSettingsPage(),
     SettingsSearchDestination.behavior => const BehaviorStartupSettingsPage(),
     SettingsSearchDestination.image => const ImageSettingsPage(),

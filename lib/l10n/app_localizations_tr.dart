@@ -5640,11 +5640,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get displaySettingsPageShowTotalTokensTitle =>
-      'Tüm tur için tokenları göster';
+      'Birden fazla istek için tüm tur toplamlarını göster';
 
   @override
   String get displaySettingsPageShowTotalTokensSubtitle =>
-      'Bir yanıttaki tüm API isteklerinin kullanımını topla. Kapalıyken yalnızca son isteği göster. İstatistikler her zaman tüm istekleri içerir.';
+      'Araçlar kullanıldığında tüm istekleri topla. Yalnızca son isteği göstermek için kapat.';
 
   @override
   String get displaySettingsPageShowTokenStatsSubtitle =>
@@ -9116,21 +9116,6 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String tokenDetailPromptTokens(int count) {
-    return '$count token';
-  }
-
-  @override
-  String tokenDetailPromptTokensWithCache(int count, int cached) {
-    return '$count token ($cached önbellekte)';
-  }
-
-  @override
-  String tokenDetailCompletionTokens(int count) {
-    return '$count token';
-  }
-
-  @override
   String tokenDetailSpeed(String value) {
     return '$value tok/s';
   }
@@ -9141,33 +9126,8 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String tokenDetailFirstResponse(String value) {
-    return '${value}sn (ilk yanıt)';
-  }
-
-  @override
-  String tokenDetailFirstOutput(String value) {
-    return '${value}sn (ilk çıktı)';
-  }
-
-  @override
-  String tokenDetailTotalTokens(int count) {
+  String tokenDetailTotalTokens(String count) {
     return '$count token';
-  }
-
-  @override
-  String tokenDetailReasoningTokens(int count) {
-    return '$count token';
-  }
-
-  @override
-  String tokenDetailCacheWriteTokens(int count) {
-    return '$count önbellek yazma tokenı';
-  }
-
-  @override
-  String tokenDetailCost(String amount) {
-    return '$amount';
   }
 
   @override
@@ -19775,4 +19735,110 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get appUpdateCannotReadHint =>
       'İndirilen dosya hâlâ mevcut. Kurulumu yeniden deneyin veya yeni bir kopya indirin.';
+
+  @override
+  String get tokenUsageDisplayTitle => 'Token kullanımı gösterimi';
+
+  @override
+  String get tokenUsageDetails => 'Token kullanım ayrıntıları';
+
+  @override
+  String get tokenUsageTotal => 'Toplam';
+
+  @override
+  String get tokenUsageTotalItem => 'Toplam token';
+
+  @override
+  String get tokenUsageInputOutput => 'Girdi ve çıktı';
+
+  @override
+  String get tokenUsageCacheRate => 'Önbellek isabet oranı';
+
+  @override
+  String tokenUsageCachePercent(String percent) {
+    return 'Önbellek $percent';
+  }
+
+  @override
+  String get tokenUsageSpeed => 'Hız';
+
+  @override
+  String get tokenUsageRequests => 'İstek sayısı';
+
+  @override
+  String get tokenUsageUncached => 'Önbelleksiz';
+
+  @override
+  String get tokenUsageThinking => 'Akıl yürütme';
+
+  @override
+  String get tokenUsageAnswer => 'Yanıt';
+
+  @override
+  String get tokenUsageFirstResponse => 'İlk yanıt';
+
+  @override
+  String get tokenUsageFirstOutput => 'İlk çıktı';
+
+  @override
+  String get tokenUsageLastRequest => 'Son istek';
+
+  @override
+  String get tokenUsageWholeTurn => 'Tüm tur';
+
+  @override
+  String tokenUsageContext(String percent, String window) {
+    return 'Bağlam penceresinin $percent · $window';
+  }
+
+  @override
+  String tokenUsageCacheSavings(String amount) {
+    return 'Önbellek tasarrufu $amount';
+  }
+
+  @override
+  String get tokenUsagePosition => 'Konum';
+
+  @override
+  String get tokenUsageCorner => 'Sağ alt';
+
+  @override
+  String get tokenUsageBelow => 'İşlemlerin altında';
+
+  @override
+  String get tokenUsageCornerHint =>
+      'İşlem düğmeleriyle aynı satırda. Yer daralırsa alt satıra geçer ve sağa hizalı kalır.';
+
+  @override
+  String get tokenUsageBelowHint =>
+      'Her zaman kendi satırında, mesajın başlangıcıyla hizalı.';
+
+  @override
+  String get tokenUsageInlineMobile =>
+      'Mesajların altında göster. Diğer ayrıntılar için etikete dokunun.';
+
+  @override
+  String get tokenUsageInlineDesktop => 'Mesajların altında göster';
+
+  @override
+  String get tokenUsageHoverHint =>
+      'Diğer ayrıntılar için etiketin üzerine gelin.';
+
+  @override
+  String get tokenUsageRequestsHint =>
+      'İstek sayısı yalnızca birden fazla istek içeren yanıtlarda görünür.';
+
+  @override
+  String get tokenUsageMultiRequest => 'Birden fazla istek içeren yanıtlar';
+
+  @override
+  String get tokenUsageShowWholeTurn => 'Tüm tur toplamlarını göster';
+
+  @override
+  String get tokenUsagePreviewMobile =>
+      'Sunucu böylece yinelenenleri algılayabilir.';
+
+  @override
+  String get tokenUsagePreviewDesktop =>
+      'Döngünün dışına taşıyın; böylece üç yeniden deneme de aynı anahtarı paylaşır ve sunucu yinelenenleri algılayabilir.';
 }

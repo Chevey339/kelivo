@@ -225,37 +225,35 @@ void main() {
         ),
       );
       addTearDown(actions.streamController.dispose);
-      final state =
-          StreamingState(
-              GenerationContext(
-                assistantMessage: ChatMessage(
-                  id: 'empty-reasoning',
-                  role: 'assistant',
-                  conversationId: 'conversation-1',
-                  isStreaming: true,
-                ),
-                apiMessages: const [],
-                userImagePaths: const [],
-                providerKey: 'test',
-                modelId: 'test',
-                assistant: null,
-                settings: settings,
-                config: ProviderConfig(
-                  id: 'test',
-                  enabled: true,
-                  name: 'test',
-                  apiKey: '',
-                  baseUrl: '',
-                ),
-                toolDefs: const [],
-                supportsReasoning: true,
-                enableReasoning: true,
-                streamOutput: true,
-                generateTitleOnFinish: false,
-              ),
-            )
-            ..requestStartedAt = DateTime.now()
-            ..requestDispatched = terminal != 'cancel before request';
+      final state = StreamingState(
+        GenerationContext(
+          assistantMessage: ChatMessage(
+            id: 'empty-reasoning',
+            role: 'assistant',
+            conversationId: 'conversation-1',
+            isStreaming: true,
+          ),
+          apiMessages: const [],
+          userImagePaths: const [],
+          providerKey: 'test',
+          modelId: 'test',
+          assistant: null,
+          settings: settings,
+          config: ProviderConfig(
+            id: 'test',
+            enabled: true,
+            name: 'test',
+            apiKey: '',
+            baseUrl: '',
+          ),
+          toolDefs: const [],
+          supportsReasoning: true,
+          enableReasoning: true,
+          streamOutput: true,
+          generateTitleOnFinish: false,
+        ),
+      )..requestStartedAt = DateTime.now();
+      if (terminal != 'cancel before request') state.recordRequestDispatch();
       actions.streamController.markStreamingStarted(state.messageId);
       // Exercise multiple open items so terminal cleanup cannot leave an older
       // item active just because the last one was closed.
@@ -351,6 +349,7 @@ void main() {
               conversationId: 'conversation-1',
               isStreaming: true,
               // A tool answer can resume a message that already incurred usage.
+              requestCount: 1,
               totalTokens: 60,
               promptTokens: 50,
               completionTokens: 10,
@@ -375,6 +374,7 @@ void main() {
             generateTitleOnFinish: false,
           ),
         );
+        state.recordRequestDispatch();
         state.requestStartedAt = DateTime.now().subtract(
           const Duration(seconds: 30),
         );
@@ -401,6 +401,7 @@ void main() {
           ),
           state,
         );
+        state.recordRequestDispatch();
         await actions.debugHandleStreamChunk(
           const Usage(
             TokenUsage(promptTokens: 200, completionTokens: 30),
@@ -417,6 +418,7 @@ void main() {
           await actions.debugFinishStreaming(state);
         }
         final saved = service.lastMessage!;
+        expect(saved.requestCount, 3);
         expect(saved.totalTokens, 410);
         expect(saved.promptTokens, 350);
         expect(saved.completionTokens, 60);

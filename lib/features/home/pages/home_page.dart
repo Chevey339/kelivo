@@ -1690,6 +1690,13 @@ class _HomePageState extends State<HomePage>
       showModelIcon: settings.showModelIcon,
       showUserAvatar: settings.showUserAvatar,
       showTokenStats: settings.showTokenStats,
+      tokenFooterSettings: settings.showTokenStats
+          ? (
+              settings.tokenFooterPlacement,
+              settings.tokenFooterItems,
+              settings.showTotalTokens,
+            )
+          : null,
       assistant: assistant,
       onVersionChange: (groupId, version) async {
         await _controller.setSelectedVersion(groupId, version);
