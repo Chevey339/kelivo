@@ -1,3 +1,5 @@
+import '../../features/update/widgets/update_settings_section.dart';
+import '../../shared/widgets/section_card.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -128,15 +130,6 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
       return l10n.aboutPagePlatformOther(systemId);
     }
 
-    final versionDetail = switch (_infoLoadState) {
-      _InfoLoadState.loading => l10n.aboutPageLoadingPlaceholder,
-      _InfoLoadState.failed => l10n.aboutPageUnknownPlaceholder,
-      _InfoLoadState.loaded => l10n.aboutPageVersionDetail(
-        _version,
-        _buildNumber,
-      ),
-    };
-
     final systemDetail = _systemInfo.isEmpty
         ? (_infoLoadState == _InfoLoadState.loading
               ? l10n.aboutPageLoadingPlaceholder
@@ -144,11 +137,16 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
         : localizeSystem(_systemInfo);
 
     return Container(
-      alignment: Alignment.topCenter,
+      alignment: AlignmentDirectional.topStart,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+          MediaQuery.sizeOf(context).width >= 1000 ? 48 : 16,
+          32,
+          16,
+          24,
+        ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
+          constraints: const BoxConstraints(maxWidth: 640),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -159,8 +157,8 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
                   child: Text(
                     l10n.settingsPageAbout,
                     style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: AppFontWeights.regular,
+                      fontSize: 20,
+                      fontWeight: AppFontWeights.semibold,
                       color: cs.onSurface.withValues(alpha: 0.9),
                     ),
                   ),
@@ -170,7 +168,13 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
 
               // App header
               _AppHeaderCard(
-                description: l10n.aboutPageAppDescription,
+                description: _infoLoadState == _InfoLoadState.loaded
+                    ? l10n.appUpdateAboutVersion(
+                        _version,
+                        _buildNumber,
+                        systemDetail,
+                      )
+                    : systemDetail,
                 onNameTap: _onAppNameTap,
                 onIconLongPress: () {
                   Navigator.of(context).push(
@@ -181,9 +185,11 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
 
               const SizedBox(height: 16),
 
+              const UpdateSettingsSection(),
+              const SizedBox(height: 16),
               // Info and links
               _DeskCard(
-                title: l10n.settingsPageAbout,
+                title: l10n.appUpdateOther,
                 children: [
                   if (kDebugMode || kProfileMode) ...[
                     _DeskNavRow(
@@ -197,18 +203,6 @@ class _DesktopAboutPaneState extends State<DesktopAboutPane> {
                     ),
                     const _DeskRowDivider(),
                   ],
-                  _DeskInfoRow(
-                    icon: lucide.Lucide.Code,
-                    label: l10n.aboutPageVersion,
-                    detail: versionDetail,
-                  ),
-                  const _DeskRowDivider(),
-                  _DeskInfoRow(
-                    icon: lucide.Lucide.Phone,
-                    label: l10n.aboutPageSystem,
-                    detail: systemDetail,
-                  ),
-                  const _DeskRowDivider(),
                   _DeskNavRow(
                     icon: lucide.Lucide.Earth,
                     label: l10n.aboutPageWebsite,
@@ -312,7 +306,7 @@ class _AppHeaderCardState extends State<_AppHeaderCard> {
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
                   GestureDetector(
@@ -321,8 +315,8 @@ class _AppHeaderCardState extends State<_AppHeaderCard> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: SizedBox(
-                        width: 54,
-                        height: 54,
+                        width: 56,
+                        height: 56,
                         child: Image.asset(
                           'assets/app_icon.png',
                           fit: BoxFit.cover,
@@ -378,39 +372,26 @@ class _DeskCard extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          width: 0.5,
-          color: isDark
-              ? cs.onSurface.withValues(alpha: 0.06)
-              : cs.outlineVariant.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: AppFontWeights.emphasis,
-                  color: cs.onSurface,
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-            ...children,
-          ],
+          ),
         ),
-      ),
+        SectionCard(
+          radius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(children: children),
+        ),
+      ],
     );
   }
 }
@@ -428,54 +409,6 @@ class _DeskRowDivider extends StatelessWidget {
         indent: 8,
         endIndent: 8,
         color: cs.outlineVariant.withValues(alpha: 0.12),
-      ),
-    );
-  }
-}
-
-class _DeskInfoRow extends StatelessWidget {
-  const _DeskInfoRow({
-    required this.icon,
-    required this.label,
-    required this.detail,
-  });
-  final IconData icon;
-  final String label;
-  final String detail;
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 26,
-            child: Icon(
-              icon,
-              size: 18,
-              color: cs.onSurface.withValues(alpha: 0.9),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14.5,
-                color: cs.onSurface.withValues(alpha: 0.92),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            detail,
-            style: TextStyle(
-              fontSize: 13,
-              color: cs.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-        ],
       ),
     );
   }

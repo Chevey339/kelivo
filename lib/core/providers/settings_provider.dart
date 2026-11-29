@@ -298,7 +298,7 @@ class SettingsProvider extends ChangeNotifier {
       'display_haptics_on_card_tap_v1';
   static const String _displayKeepScreenOnDuringGenerationKey =
       'display_keep_screen_on_during_generation_v1';
-  static const String _displayShowAppUpdatesKey = 'display_show_app_updates_v1';
+  static const String _autoCheckAppUpdatesKey = 'display_show_app_updates_v1';
   static const String _displayKeepSidebarOpenOnAssistantTapKey =
       'display_keep_sidebar_open_on_assistant_tap_v1';
   static const String _displayKeepSidebarOpenOnTopicTapKey =
@@ -1206,7 +1206,7 @@ class SettingsProvider extends ChangeNotifier {
     _keepScreenOnDuringGeneration =
         prefs.getBool(_displayKeepScreenOnDuringGenerationKey) ?? false;
     ScreenWakelock.setEnabled(_keepScreenOnDuringGeneration);
-    _showAppUpdates = prefs.getBool(_displayShowAppUpdatesKey) ?? true;
+    _autoCheckAppUpdates = prefs.getBool(_autoCheckAppUpdatesKey) ?? true;
     _keepSidebarOpenOnAssistantTap =
         prefs.getBool(_displayKeepSidebarOpenOnAssistantTapKey) ?? false;
     _mobileSidebarLayout = SidebarLayout.fromPreferences(
@@ -6398,15 +6398,15 @@ Requirements:
     await prefs.setBool(_displayHapticsOnCardTapKey, v);
   }
 
-  // Display: show app updates notification
-  bool _showAppUpdates = true;
-  bool get showAppUpdates => _showAppUpdates;
-  Future<void> setShowAppUpdates(bool v) async {
-    if (_showAppUpdates == v) return;
-    _showAppUpdates = v;
+  // Check for a software update once at startup.
+  bool _autoCheckAppUpdates = true;
+  bool get autoCheckAppUpdates => _autoCheckAppUpdates;
+  Future<void> setAutoCheckAppUpdates(bool v) async {
+    if (_autoCheckAppUpdates == v) return;
+    _autoCheckAppUpdates = v;
     notifyListeners();
     final prefs = _preferences;
-    await prefs.setBool(_displayShowAppUpdatesKey, v);
+    await prefs.setBool(_autoCheckAppUpdatesKey, v);
   }
 
   // Sidebar layout and entry preferences.
@@ -6891,7 +6891,7 @@ Requirements:
     copy._hapticsIosSwitch = _hapticsIosSwitch;
     copy._hapticsOnListItemTap = _hapticsOnListItemTap;
     copy._hapticsOnCardTap = _hapticsOnCardTap;
-    copy._showAppUpdates = _showAppUpdates;
+    copy._autoCheckAppUpdates = _autoCheckAppUpdates;
     copy._keepSidebarOpenOnAssistantTap = _keepSidebarOpenOnAssistantTap;
     copy._mobileSidebarLayout = _mobileSidebarLayout;
     copy._mobileSidebarEntries = _mobileSidebarEntries;

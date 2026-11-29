@@ -50,7 +50,9 @@ class AppSnackBarManager extends ChangeNotifier {
       key: UniqueKey(),
       notification: notification,
       animationController: AnimationController(
-        duration: const Duration(milliseconds: 300),
+        duration: MediaQuery.maybeDisableAnimationsOf(context) == true
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
         vsync: navigator,
       ),
       slideAnimation: null,

@@ -1645,28 +1645,6 @@
   "sideDrawerDateShortPattern": "MMM d",
   "sideDrawerDateFullPattern": "MMM d, yyyy",
   "sideDrawerSearchAssistantsHint": "Search assistants",
-  "sideDrawerUpdateTitle": "New version: {version}",
-  "@sideDrawerUpdateTitle": {
-    "placeholders": {
-      "version": {
-        "type": "String"
-      }
-    },
-    "description": "Title of the update notice in the side drawer showing the new version; {version} is the version string."
-  },
-  "sideDrawerUpdateTitleWithBuild": "New version: {version} ({build})",
-  "@sideDrawerUpdateTitleWithBuild": {
-    "placeholders": {
-      "version": {
-        "type": "String"
-      },
-      "build": {
-        "type": "int"
-      }
-    },
-    "description": "Update notice title including a build number; {version} is the version string and {build} the build integer."
-  },
-  "sideDrawerLinkCopied": "Link copied",
   "sideDrawerPinnedLabel": "Pinned",
   "sideDrawerHistory": "History",
   "sideDrawerSettings": "Settings",
@@ -2881,7 +2859,6 @@
   "displaySettingsPageKeepSidebarOpenOnAssistantTapTitle": "Keep the sidebar open after choosing an assistant",
   "displaySettingsPageKeepSidebarOpenOnTopicTapTitle": "Keep sidebar open when selecting topic",
   "displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": "Don't collapse assistant list when closing sidebar",
-  "displaySettingsPageShowUpdatesTitle": "Show Updates",
   "displaySettingsPageShowUpdatesSubtitle": "Show app update notifications",
   "displaySettingsPageKeepScreenOnDuringGenerationTitle": "Keep Screen On While Generating",
   "displaySettingsPageKeepScreenOnDuringGenerationSubtitle": "Prevents the lock screen from interrupting generation. Increases battery use.",
@@ -11892,9 +11869,6 @@
   "@sideDrawerSearchAssistantsHint": {
     "description": "Placeholder text in the side drawer's search field when the search is scoped to assistants only; prompts the user to search assistants."
   },
-  "@sideDrawerLinkCopied": {
-    "description": "Success snackbar shown after the user copies the update download link."
-  },
   "@sideDrawerPinnedLabel": {
     "description": "Section header label in the sidebar grouping pinned conversations at the top."
   },
@@ -13856,9 +13830,6 @@
   },
   "@displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": {
     "description": "Toggle row label in display settings: closing the sidebar does not collapse the assistant list."
-  },
-  "@displaySettingsPageShowUpdatesTitle": {
-    "description": "Toggle row label in display settings that shows or hides app update notifications."
   },
   "@displaySettingsPageShowUpdatesSubtitle": {
     "description": "Toggle subtitle explaining app update notifications are displayed."
@@ -25174,5 +25145,384 @@
   "conversationSearchKeyClose": "Close",
   "@conversationSearchKeyClose": {
     "description": "Keyboard hint in the footer of the desktop conversation search panel, shown after the Esc key: it closes the panel."
+  },
+  "appUpdateSection": "Software update",
+  "@appUpdateSection": {
+    "description": "Heading above the update settings in About."
+  },
+  "appUpdateAboutVersion": "Version {version} ({build}) · {system}",
+  "@appUpdateAboutVersion": {
+    "description": "About header beneath the app name. The placeholders are the installed version, build number and operating system.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      },
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateOther": "Other",
+  "@appUpdateOther": {
+    "description": "Section heading above the remaining links in About."
+  },
+  "appUpdateCheck": "Check for updates",
+  "@appUpdateCheck": {
+    "description": "About row that contacts the update server when tapped."
+  },
+  "appUpdateChecking": "Checking…",
+  "@appUpdateChecking": {
+    "description": "About status while contacting the update server."
+  },
+  "appUpdateLastCheck": "Last checked {time}",
+  "@appUpdateLastCheck": {
+    "description": "About subtitle. The time is a localized date and time or a relative time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateLatest": "Up to date",
+  "@appUpdateLatest": {
+    "description": "About result after checking the installed version."
+  },
+  "appUpdateCheckFailed": "Could not reach the update server",
+  "@appUpdateCheckFailed": {
+    "description": "About error when checking the release or its package fails."
+  },
+  "appUpdateAvailable": "{version} available",
+  "@appUpdateAvailable": {
+    "description": "About result with the new version number.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateAuto": "Automatically check for updates",
+  "@appUpdateAuto": {
+    "description": "About switch controlling the update check at startup."
+  },
+  "appUpdateAutoHint": "Check once at startup and show new versions in the sidebar",
+  "@appUpdateAutoHint": {
+    "description": "About subtitle describing the automatic check."
+  },
+  "appUpdateNew": "New version {version}",
+  "@appUpdateNew": {
+    "description": "Sidebar card announcing the available version number.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateCurrent": "Current {version}",
+  "@appUpdateCurrent": {
+    "description": "Sidebar card subtitle with the currently installed version number.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateView": "View",
+  "@appUpdateView": {
+    "description": "Button that opens update details."
+  },
+  "appUpdateUpdate": "Update",
+  "@appUpdateUpdate": {
+    "description": "Sidebar card button opening the new release details."
+  },
+  "appUpdateStoreHint": "Update in the App Store",
+  "@appUpdateStoreHint": {
+    "description": "iOS update card subtitle."
+  },
+  "appUpdateReleaseHint": "Update from the release page",
+  "@appUpdateReleaseHint": {
+    "description": "Sidebar subtitle for externally installed packages."
+  },
+  "appUpdateDownloading": "Downloading {version}",
+  "@appUpdateDownloading": {
+    "description": "Sidebar title with the version currently being downloaded.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateProgress": "Downloading",
+  "@appUpdateProgress": {
+    "description": "Update details progress label."
+  },
+  "appUpdateRemaining": "About {seconds}s left",
+  "@appUpdateRemaining": {
+    "description": "Download progress estimate. The placeholder is the remaining seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "appUpdateReady": "Update ready",
+  "@appUpdateReady": {
+    "description": "Sidebar title when the complete package is on this device."
+  },
+  "appUpdateRestartHint": "Restart to update to {version}",
+  "@appUpdateRestartHint": {
+    "description": "Desktop update card subtitle with the downloaded version number.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateInstallHint": "Install to update to {version}",
+  "@appUpdateInstallHint": {
+    "description": "Android update card subtitle with the downloaded version number.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateRestart": "Restart",
+  "@appUpdateRestart": {
+    "description": "Compact desktop card action to install and restart."
+  },
+  "appUpdateInstall": "Install",
+  "@appUpdateInstall": {
+    "description": "Android update action that opens the system installer."
+  },
+  "appUpdateManualTitle": "{version} downloaded",
+  "@appUpdateManualTitle": {
+    "description": "Sidebar title with the version of a downloaded package requiring manual installation.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateManualHint": "Manual installation required",
+  "@appUpdateManualHint": {
+    "description": "Sidebar subtitle when the package cannot be installed automatically."
+  },
+  "appUpdateInterrupted": "Download interrupted",
+  "@appUpdateInterrupted": {
+    "description": "Title for an interrupted update download."
+  },
+  "appUpdatePartial": "{size} downloaded · Can resume",
+  "@appUpdatePartial": {
+    "description": "Sidebar status with the retained partial file size including units.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateResume": "Resume",
+  "@appUpdateResume": {
+    "description": "Compact sidebar button to resume a partial download."
+  },
+  "appUpdateCancelDownload": "Cancel download",
+  "@appUpdateCancelDownload": {
+    "description": "Action to stop the current update download."
+  },
+  "appUpdateSkip": "Skip this version",
+  "@appUpdateSkip": {
+    "description": "Suppress this release in automatic checks."
+  },
+  "appUpdateLater": "Later",
+  "@appUpdateLater": {
+    "description": "Dismiss update details without changing the update."
+  },
+  "appUpdateDownload": "Download update",
+  "@appUpdateDownload": {
+    "description": "Primary desktop update download action."
+  },
+  "appUpdateDownloadInstall": "Download and install",
+  "@appUpdateDownloadInstall": {
+    "description": "Android button to start the download before installation."
+  },
+  "appUpdateStore": "Update in the App Store",
+  "@appUpdateStore": {
+    "description": "iOS primary button to open the store listing."
+  },
+  "appUpdateBackground": "Continue in background",
+  "@appUpdateBackground": {
+    "description": "Dismiss update details while downloading continues."
+  },
+  "appUpdateDownloaded": "Downloaded",
+  "@appUpdateDownloaded": {
+    "description": "Status above or beside the install button."
+  },
+  "appUpdateRestartInstall": "Restart and update",
+  "@appUpdateRestartInstall": {
+    "description": "Desktop primary button to install the downloaded package."
+  },
+  "appUpdateInterruptedHint": "Download stopped. The {size} already downloaded will be kept so you can resume.",
+  "@appUpdateInterruptedHint": {
+    "description": "Download error detail. The size includes the unit.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateResumeDownload": "Resume download",
+  "@appUpdateResumeDownload": {
+    "description": "Primary action to continue an interrupted download."
+  },
+  "appUpdateReleaseLink": "Download from the release page",
+  "@appUpdateReleaseLink": {
+    "description": "Link to this version on GitHub."
+  },
+  "appUpdateManual": "Automatic installation unavailable",
+  "@appUpdateManual": {
+    "description": "Heading explaining that a downloaded package needs manual installation."
+  },
+  "appUpdateManualMac": "Open the downloaded disk image and drag Kelivo into Applications.",
+  "@appUpdateManualMac": {
+    "description": "Instructions when the current Mac app cannot be replaced."
+  },
+  "appUpdateManualDesktop": "Open the downloaded package to finish installing this update.",
+  "@appUpdateManualDesktop": {
+    "description": "Manual installation instructions for desktop packages."
+  },
+  "appUpdateOpenPackage": "Open package",
+  "@appUpdateOpenPackage": {
+    "description": "Opens a downloaded package with the operating system."
+  },
+  "appUpdateInstalling": "Installing {version}",
+  "@appUpdateInstalling": {
+    "description": "Status while preparing or handing off the named version for installation.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateReopen": "Kelivo will reopen automatically",
+  "@appUpdateReopen": {
+    "description": "Desktop status while handing off installation."
+  },
+  "appUpdateAndroidHint": "If asked, choose Package installer. Kelivo will close during installation. Once installed, tap Open to return to your chat.",
+  "@appUpdateAndroidHint": {
+    "description": "Android ready state explaining the system handoff."
+  },
+  "appUpdatePermission": "Allow Kelivo to install updates",
+  "@appUpdatePermission": {
+    "description": "Android permission explanation title before opening system settings."
+  },
+  "appUpdatePermissionHint": "Android requires the “Install unknown apps” permission for Kelivo to install its own updates.",
+  "@appUpdatePermissionHint": {
+    "description": "Explanation of the Android per-app installation permission."
+  },
+  "appUpdatePermissionOpen": "Open settings",
+  "@appUpdatePermissionOpen": {
+    "description": "Open the Android permission screen for Kelivo."
+  },
+  "appUpdatePermissionLater": "Not now",
+  "@appUpdatePermissionLater": {
+    "description": "Dismiss the Android permission explanation."
+  },
+  "appUpdateBusy": "{count, plural, =1{One reply is being generated} other{{count} replies are being generated}}",
+  "@appUpdateBusy": {
+    "description": "Desktop restart confirmation. Count is the number of active replies.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appUpdateBusyHint": "Restarting now will interrupt the replies. Kelivo can wait until they finish, then restart and update.",
+  "@appUpdateBusyHint": {
+    "description": "Desktop confirmation explaining what happens to active replies."
+  },
+  "appUpdateRestartNow": "Restart anyway",
+  "@appUpdateRestartNow": {
+    "description": "Restart immediately despite active replies."
+  },
+  "appUpdateWait": "Restart after replies finish",
+  "@appUpdateWait": {
+    "description": "Defer the update restart until ongoing replies finish."
+  },
+  "appUpdateWaiting": "Waiting for replies to finish",
+  "@appUpdateWaiting": {
+    "description": "Ready card status when a restart is scheduled after active replies."
+  },
+  "appUpdateInstalled": "Updated to {version}",
+  "@appUpdateInstalled": {
+    "description": "One-time notification after the new version starts.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateWhatsNew": "See what changed",
+  "@appUpdateWhatsNew": {
+    "description": "Notification action opening notes for the installed version."
+  },
+  "appUpdateNotes": "What’s new in Kelivo {version}",
+  "@appUpdateNotes": {
+    "description": "Heading above release notes for the newly installed version.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateAllNotes": "See full release on GitHub",
+  "@appUpdateAllNotes": {
+    "description": "Post-update notes link to the release on GitHub."
+  },
+  "appUpdateDone": "Got it",
+  "@appUpdateDone": {
+    "description": "Close notes after a successful update."
+  },
+  "appUpdateDate": "Released {date}",
+  "@appUpdateDate": {
+    "description": "Update detail header. Date is localized.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateOpenFailed": "Could not open the installer or link. Please try again.",
+  "@appUpdateOpenFailed": {
+    "description": "Update detail feedback when handing off to another app fails."
+  },
+  "appUpdateInvalidPackage": "Invalid update package",
+  "@appUpdateInvalidPackage": {
+    "description": "Sidebar and detail error title when the downloaded desktop package is damaged or contains the wrong app or version."
+  },
+  "appUpdateInvalidHint": "This package could not be used for this update. Download a fresh copy to try again.",
+  "@appUpdateInvalidHint": {
+    "description": "Update detail and sidebar explanation for a rejected desktop package."
+  },
+  "appUpdateDownloadAgain": "Download again",
+  "@appUpdateDownloadAgain": {
+    "description": "Update card and detail action that discards rejected bytes and downloads a fresh package."
+  },
+  "appUpdateManualLinux": "Open the folder and move the new AppImage to a writable location where you keep Kelivo. Launch it from there.",
+  "@appUpdateManualLinux": {
+    "description": "Manual Linux installation instructions for a downloaded AppImage that cannot replace the currently installed file."
+  },
+  "appUpdateOpenFolder": "Open folder",
+  "@appUpdateOpenFolder": {
+    "description": "Linux update detail button that opens the directory containing the downloaded AppImage."
+  },
+  "appUpdateCannotRead": "Could not open the disk image",
+  "@appUpdateCannotRead": {
+    "description": "Update card and detail title when macOS cannot mount the downloaded DMG."
+  },
+  "appUpdateCannotReadHint": "The download is still available. Retry installation or download a fresh copy.",
+  "@appUpdateCannotReadHint": {
+    "description": "Update detail and sidebar explanation after a macOS disk image mount failure. The error may be temporary."
   }
 }

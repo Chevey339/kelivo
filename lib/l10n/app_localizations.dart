@@ -5944,24 +5944,6 @@ abstract class AppLocalizations {
   /// **'Search assistants'**
   String get sideDrawerSearchAssistantsHint;
 
-  /// Title of the update notice in the side drawer showing the new version; {version} is the version string.
-  ///
-  /// In en, this message translates to:
-  /// **'New version: {version}'**
-  String sideDrawerUpdateTitle(String version);
-
-  /// Update notice title including a build number; {version} is the version string and {build} the build integer.
-  ///
-  /// In en, this message translates to:
-  /// **'New version: {version} ({build})'**
-  String sideDrawerUpdateTitleWithBuild(String version, int build);
-
-  /// Success snackbar shown after the user copies the update download link.
-  ///
-  /// In en, this message translates to:
-  /// **'Link copied'**
-  String get sideDrawerLinkCopied;
-
   /// Section header label in the sidebar grouping pinned conversations at the top.
   ///
   /// In en, this message translates to:
@@ -10326,12 +10308,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Don\'t collapse assistant list when closing sidebar'**
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle;
-
-  /// Toggle row label in display settings that shows or hides app update notifications.
-  ///
-  /// In en, this message translates to:
-  /// **'Show Updates'**
-  String get displaySettingsPageShowUpdatesTitle;
 
   /// Toggle subtitle explaining app update notifications are displayed.
   ///
@@ -33779,6 +33755,438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get conversationSearchKeyClose;
+
+  /// Heading above the update settings in About.
+  ///
+  /// In en, this message translates to:
+  /// **'Software update'**
+  String get appUpdateSection;
+
+  /// About header beneath the app name. The placeholders are the installed version, build number and operating system.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} ({build}) · {system}'**
+  String appUpdateAboutVersion(String version, String build, String system);
+
+  /// Section heading above the remaining links in About.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get appUpdateOther;
+
+  /// About row that contacts the update server when tapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get appUpdateCheck;
+
+  /// About status while contacting the update server.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get appUpdateChecking;
+
+  /// About subtitle. The time is a localized date and time or a relative time.
+  ///
+  /// In en, this message translates to:
+  /// **'Last checked {time}'**
+  String appUpdateLastCheck(String time);
+
+  /// About result after checking the installed version.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get appUpdateLatest;
+
+  /// About error when checking the release or its package fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the update server'**
+  String get appUpdateCheckFailed;
+
+  /// About result with the new version number.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} available'**
+  String appUpdateAvailable(String version);
+
+  /// About switch controlling the update check at startup.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically check for updates'**
+  String get appUpdateAuto;
+
+  /// About subtitle describing the automatic check.
+  ///
+  /// In en, this message translates to:
+  /// **'Check once at startup and show new versions in the sidebar'**
+  String get appUpdateAutoHint;
+
+  /// Sidebar card announcing the available version number.
+  ///
+  /// In en, this message translates to:
+  /// **'New version {version}'**
+  String appUpdateNew(String version);
+
+  /// Sidebar card subtitle with the currently installed version number.
+  ///
+  /// In en, this message translates to:
+  /// **'Current {version}'**
+  String appUpdateCurrent(String version);
+
+  /// Button that opens update details.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get appUpdateView;
+
+  /// Sidebar card button opening the new release details.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get appUpdateUpdate;
+
+  /// iOS update card subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update in the App Store'**
+  String get appUpdateStoreHint;
+
+  /// Sidebar subtitle for externally installed packages.
+  ///
+  /// In en, this message translates to:
+  /// **'Update from the release page'**
+  String get appUpdateReleaseHint;
+
+  /// Sidebar title with the version currently being downloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {version}'**
+  String appUpdateDownloading(String version);
+
+  /// Update details progress label.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get appUpdateProgress;
+
+  /// Download progress estimate. The placeholder is the remaining seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'About {seconds}s left'**
+  String appUpdateRemaining(int seconds);
+
+  /// Sidebar title when the complete package is on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready'**
+  String get appUpdateReady;
+
+  /// Desktop update card subtitle with the downloaded version number.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart to update to {version}'**
+  String appUpdateRestartHint(String version);
+
+  /// Android update card subtitle with the downloaded version number.
+  ///
+  /// In en, this message translates to:
+  /// **'Install to update to {version}'**
+  String appUpdateInstallHint(String version);
+
+  /// Compact desktop card action to install and restart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get appUpdateRestart;
+
+  /// Android update action that opens the system installer.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get appUpdateInstall;
+
+  /// Sidebar title with the version of a downloaded package requiring manual installation.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} downloaded'**
+  String appUpdateManualTitle(String version);
+
+  /// Sidebar subtitle when the package cannot be installed automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual installation required'**
+  String get appUpdateManualHint;
+
+  /// Title for an interrupted update download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download interrupted'**
+  String get appUpdateInterrupted;
+
+  /// Sidebar status with the retained partial file size including units.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} downloaded · Can resume'**
+  String appUpdatePartial(String size);
+
+  /// Compact sidebar button to resume a partial download.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get appUpdateResume;
+
+  /// Action to stop the current update download.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download'**
+  String get appUpdateCancelDownload;
+
+  /// Suppress this release in automatic checks.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this version'**
+  String get appUpdateSkip;
+
+  /// Dismiss update details without changing the update.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get appUpdateLater;
+
+  /// Primary desktop update download action.
+  ///
+  /// In en, this message translates to:
+  /// **'Download update'**
+  String get appUpdateDownload;
+
+  /// Android button to start the download before installation.
+  ///
+  /// In en, this message translates to:
+  /// **'Download and install'**
+  String get appUpdateDownloadInstall;
+
+  /// iOS primary button to open the store listing.
+  ///
+  /// In en, this message translates to:
+  /// **'Update in the App Store'**
+  String get appUpdateStore;
+
+  /// Dismiss update details while downloading continues.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue in background'**
+  String get appUpdateBackground;
+
+  /// Status above or beside the install button.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get appUpdateDownloaded;
+
+  /// Desktop primary button to install the downloaded package.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart and update'**
+  String get appUpdateRestartInstall;
+
+  /// Download error detail. The size includes the unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Download stopped. The {size} already downloaded will be kept so you can resume.'**
+  String appUpdateInterruptedHint(String size);
+
+  /// Primary action to continue an interrupted download.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume download'**
+  String get appUpdateResumeDownload;
+
+  /// Link to this version on GitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Download from the release page'**
+  String get appUpdateReleaseLink;
+
+  /// Heading explaining that a downloaded package needs manual installation.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic installation unavailable'**
+  String get appUpdateManual;
+
+  /// Instructions when the current Mac app cannot be replaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the downloaded disk image and drag Kelivo into Applications.'**
+  String get appUpdateManualMac;
+
+  /// Manual installation instructions for desktop packages.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the downloaded package to finish installing this update.'**
+  String get appUpdateManualDesktop;
+
+  /// Opens a downloaded package with the operating system.
+  ///
+  /// In en, this message translates to:
+  /// **'Open package'**
+  String get appUpdateOpenPackage;
+
+  /// Status while preparing or handing off the named version for installation.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing {version}'**
+  String appUpdateInstalling(String version);
+
+  /// Desktop status while handing off installation.
+  ///
+  /// In en, this message translates to:
+  /// **'Kelivo will reopen automatically'**
+  String get appUpdateReopen;
+
+  /// Android ready state explaining the system handoff.
+  ///
+  /// In en, this message translates to:
+  /// **'If asked, choose Package installer. Kelivo will close during installation. Once installed, tap Open to return to your chat.'**
+  String get appUpdateAndroidHint;
+
+  /// Android permission explanation title before opening system settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Kelivo to install updates'**
+  String get appUpdatePermission;
+
+  /// Explanation of the Android per-app installation permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Android requires the “Install unknown apps” permission for Kelivo to install its own updates.'**
+  String get appUpdatePermissionHint;
+
+  /// Open the Android permission screen for Kelivo.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get appUpdatePermissionOpen;
+
+  /// Dismiss the Android permission explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get appUpdatePermissionLater;
+
+  /// Desktop restart confirmation. Count is the number of active replies.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One reply is being generated} other{{count} replies are being generated}}'**
+  String appUpdateBusy(int count);
+
+  /// Desktop confirmation explaining what happens to active replies.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting now will interrupt the replies. Kelivo can wait until they finish, then restart and update.'**
+  String get appUpdateBusyHint;
+
+  /// Restart immediately despite active replies.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart anyway'**
+  String get appUpdateRestartNow;
+
+  /// Defer the update restart until ongoing replies finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart after replies finish'**
+  String get appUpdateWait;
+
+  /// Ready card status when a restart is scheduled after active replies.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for replies to finish'**
+  String get appUpdateWaiting;
+
+  /// One-time notification after the new version starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated to {version}'**
+  String appUpdateInstalled(String version);
+
+  /// Notification action opening notes for the installed version.
+  ///
+  /// In en, this message translates to:
+  /// **'See what changed'**
+  String get appUpdateWhatsNew;
+
+  /// Heading above release notes for the newly installed version.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s new in Kelivo {version}'**
+  String appUpdateNotes(String version);
+
+  /// Post-update notes link to the release on GitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'See full release on GitHub'**
+  String get appUpdateAllNotes;
+
+  /// Close notes after a successful update.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get appUpdateDone;
+
+  /// Update detail header. Date is localized.
+  ///
+  /// In en, this message translates to:
+  /// **'Released {date}'**
+  String appUpdateDate(String date);
+
+  /// Update detail feedback when handing off to another app fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the installer or link. Please try again.'**
+  String get appUpdateOpenFailed;
+
+  /// Sidebar and detail error title when the downloaded desktop package is damaged or contains the wrong app or version.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid update package'**
+  String get appUpdateInvalidPackage;
+
+  /// Update detail and sidebar explanation for a rejected desktop package.
+  ///
+  /// In en, this message translates to:
+  /// **'This package could not be used for this update. Download a fresh copy to try again.'**
+  String get appUpdateInvalidHint;
+
+  /// Update card and detail action that discards rejected bytes and downloads a fresh package.
+  ///
+  /// In en, this message translates to:
+  /// **'Download again'**
+  String get appUpdateDownloadAgain;
+
+  /// Manual Linux installation instructions for a downloaded AppImage that cannot replace the currently installed file.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the folder and move the new AppImage to a writable location where you keep Kelivo. Launch it from there.'**
+  String get appUpdateManualLinux;
+
+  /// Linux update detail button that opens the directory containing the downloaded AppImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get appUpdateOpenFolder;
+
+  /// Update card and detail title when macOS cannot mount the downloaded DMG.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the disk image'**
+  String get appUpdateCannotRead;
+
+  /// Update detail and sidebar explanation after a macOS disk image mount failure. The error may be temporary.
+  ///
+  /// In en, this message translates to:
+  /// **'The download is still available. Retry installation or download a fresh copy.'**
+  String get appUpdateCannotReadHint;
 }
 
 class _AppLocalizationsDelegate

@@ -157,8 +157,6 @@ class _DisplaySettingsBody extends StatelessWidget {
                   _RowDivider(),
                   _ToggleRowEditAssistantKeepThinkingToolCards(),
                   _RowDivider(),
-                  _ToggleRowShowUpdates(),
-                  _RowDivider(),
                   _ToggleRowShowChatListDate(),
                   _RowDivider(),
                   _ToggleRowNewChatOnAssistantSwitch(),
@@ -3102,20 +3100,6 @@ class _ToggleRowFlutterLogging extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ToggleRowShowUpdates extends StatelessWidget {
-  const _ToggleRowShowUpdates();
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final sp = context.watch<SettingsProvider>();
-    return _ToggleRow(
-      label: l10n.displaySettingsPageShowUpdatesTitle,
-      value: sp.showAppUpdates,
-      onChanged: (v) => context.read<SettingsProvider>().setShowAppUpdates(v),
     );
   }
 }

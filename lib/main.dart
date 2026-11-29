@@ -1,3 +1,5 @@
+import 'features/update/pages/update_details.dart';
+import 'features/update/widgets/update_restart_overlay.dart';
 import 'core/services/media/media_file_store.dart';
 import 'core/services/media/media_generation_runner.dart';
 import 'features/media/providers/media_creation_controller.dart';
@@ -1212,15 +1214,44 @@ class MyApp extends StatelessWidget {
               }
             } catch (_) {}
           });
-          // One-time app update check after first build
-          if (settings.showAppUpdates && !_didCheckUpdates) {
+          if (!_didCheckUpdates) {
             _didCheckUpdates = true;
             WidgetsBinding.instance.addPostFrameCallback((_) async {
+              await settings.loaded;
+              if (!context.mounted) return;
+              final updates = context.read<UpdateProvider>();
               try {
-                await settings.loaded;
-                if (!context.mounted || !settings.showAppUpdates) return;
-                await context.read<UpdateProvider>().checkForUpdates();
-              } catch (_) {}
+                await updates.initialize();
+                final ctx = rootNavigatorKey.currentState?.overlay?.context;
+                if (ctx != null && ctx.mounted && updates.installed != null) {
+                  final l = AppLocalizations.of(ctx)!;
+                  showAppSnackBar(
+                    ctx,
+                    message: l.appUpdateInstalled(updates.installed!.version),
+                    type: NotificationType.success,
+                    duration: const Duration(seconds: 6),
+                    actionLabel: l.appUpdateWhatsNew,
+                    onAction: () {
+                      final current =
+                          rootNavigatorKey.currentState?.overlay?.context;
+                      if (current != null) {
+                        showUpdateDetails(current, whatsNew: true);
+                      }
+                    },
+                  );
+                }
+                if (settings.autoCheckAppUpdates) {
+                  await updates.checkForUpdates(
+                    country: WidgetsBinding
+                        .instance
+                        .platformDispatcher
+                        .locale
+                        .countryCode,
+                  );
+                }
+              } catch (e) {
+                debugPrint('Update initialization: $e');
+              }
             });
           }
           return DynamicColorBuilder(
@@ -1459,8 +1490,10 @@ class MyApp extends StatelessWidget {
                   final appWithOverlays = FloatingIpadPadding(
                     child: LocalSnapshotScheduler(
                       child: ExternalBackupAutoScheduler(
-                        child: AppOverlays(
-                          child: child ?? const SizedBox.shrink(),
+                        child: UpdateRestartOverlay(
+                          child: AppOverlays(
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     ),

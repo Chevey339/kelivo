@@ -21,14 +21,13 @@ import '../../../core/providers/user_provider.dart';
 import '../../translate/pages/translate_page.dart';
 import '../../backup/pages/backup_page.dart';
 import '../../../core/providers/assistant_provider.dart';
-import '../../../core/providers/update_provider.dart';
+import '../../update/widgets/update_card.dart';
 import '../../../core/models/assistant.dart';
 import '../../chat/pages/chat_history_page.dart';
 import '../../../desktop/chat_history_dialog.dart';
 import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
@@ -1566,6 +1565,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                   ),
                 ),
                 Expanded(child: list),
+                if (!widget.desktopTopicsOnly) const UpdateCard(desktop: true),
                 footer,
               ],
             )
@@ -1605,6 +1605,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 if (userBar != null) SidebarBlock.user: userBar,
               },
               conversations: list,
+              updateCard: const UpdateCard(desktop: false),
               footer: _selectionMode ? footer : null,
               fade: !_selectionMode && !widget.embedded
                   ? IgnorePointer(
@@ -1731,7 +1732,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
               textBase,
               chatService,
               rows,
-              includeUpdateBanner: true,
+
               controller: _listController,
               padding: EdgeInsets.fromLTRB(10, topPad, 10, 16),
             ),
@@ -1748,7 +1749,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             textBase,
             chatService,
             rows,
-            includeUpdateBanner: true,
+
             controller: _listController,
             padding: EdgeInsets.fromLTRB(10, topPad, 10, 16),
           );
@@ -1767,7 +1768,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             textBase,
             chatService,
             rows,
-            includeUpdateBanner: true,
+
             controller: _listController,
             padding: padding,
             leading: leading,
@@ -2907,7 +2908,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     );
   }
 
-  // Build conversations list area, optionally including the update banner.
+  // Build the conversations list area.
   // Owns scrolling via [ListView.builder] over the flattened [rows].
   Widget _buildConversationsList(
     BuildContext context,
@@ -2915,7 +2916,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     Color textBase,
     ChatService chatService,
     List<_SidebarRow> rows, {
-    bool includeUpdateBanner = false,
     ScrollController? controller,
     EdgeInsetsGeometry? padding,
     Widget? leading,
@@ -2932,89 +2932,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         ],
       );
     }
-
-    final banner = includeUpdateBanner
-        ? Builder(
-            builder: (context) {
-              final settings = context.watch<SettingsProvider>();
-              final upd = context.watch<UpdateProvider>();
-              if (!settings.showAppUpdates) return const SizedBox.shrink();
-              final info = upd.available;
-              if (upd.checking && info == null) return const SizedBox.shrink();
-              if (info == null) return const SizedBox.shrink();
-              final url = info.bestDownloadUrl();
-              if (url == null || url.isEmpty) return const SizedBox.shrink();
-              final ver = info.version;
-              final build = info.build;
-              final l10n = AppLocalizations.of(context)!;
-              final title = build != null
-                  ? l10n.sideDrawerUpdateTitleWithBuild(ver, build)
-                  : l10n.sideDrawerUpdateTitle(ver);
-              final cs2 = Theme.of(context).colorScheme;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Material(
-                  color: context.appColors.surfaceCard,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () async {
-                      final uri = Uri.parse(url);
-                      try {
-                        // ignore: deprecated_member_use
-                        await launchUrl(uri);
-                      } catch (_) {
-                        Clipboard.setData(ClipboardData(text: url));
-                        if (!context.mounted) return;
-                        showAppSnackBar(
-                          context,
-                          message: l10n.sideDrawerLinkCopied,
-                          type: NotificationType.success,
-                        );
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Lucide.BadgeInfo,
-                                size: 18,
-                                color: cs2.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: TextStyle(
-                                    fontWeight: AppFontWeights.emphasis,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if ((info.notes ?? '').trim().isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              info.notes!,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: cs2.onSurface.withValues(alpha: 0.8),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          )
-        : null;
 
     // Light transition signature (cache plan measure 16): changes on the same
     // membership/order events as the previous id-join string without
@@ -3035,9 +2952,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           row,
     ];
 
-    final leadingCount = leading != null ? 1 : 0;
-    final bannerCount = banner != null ? 1 : 0;
-    final prefixCount = leadingCount + bannerCount;
+    final prefixCount = leading != null ? 1 : 0;
 
     return PageTransitionSwitcher(
       duration: MediaQuery.disableAnimationsOf(context)
@@ -3085,7 +3000,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         itemCount: prefixCount + visibleRows.length,
         itemBuilder: (context, index) {
           if (leading != null && index == 0) return leading;
-          if (banner != null && index == leadingCount) return banner;
           final rowIndex = index - prefixCount;
           final row = visibleRows[rowIndex];
           if (row is _SidebarHeaderRow) {

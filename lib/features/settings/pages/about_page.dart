@@ -1,3 +1,4 @@
+import '../../update/widgets/update_settings_section.dart';
 import 'dart:io';
 import 'package:Kelivo/theme/app_font_weights.dart';
 
@@ -59,6 +60,7 @@ class _AboutPageState extends State<AboutPage> {
     } else {
       sys = Platform.operatingSystem;
     }
+    if (!mounted) return;
     setState(() {
       _version = pkg.version;
       _buildNumber = pkg.buildNumber;
@@ -460,15 +462,24 @@ class _AboutPageState extends State<AboutPage> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            l10n.aboutPageAppDescription,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: cs.onSurface.withValues(alpha: 0.65),
-                              height: 1.2,
+                          GestureDetector(
+                            onTap: _onVersionTap,
+                            child: Text(
+                              _version.isEmpty
+                                  ? l10n.aboutPageLoadingPlaceholder
+                                  : l10n.appUpdateAboutVersion(
+                                      _version,
+                                      _buildNumber,
+                                      _systemInfo,
+                                    ),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: cs.onSurface.withValues(alpha: 0.65),
+                                height: 1.2,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -481,6 +492,15 @@ class _AboutPageState extends State<AboutPage> {
 
           const SizedBox(height: 12),
 
+          const UpdateSettingsSection(),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              l10n.appUpdateOther,
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+          ),
           // iOS-style list card
           SectionCard(
             children: [
@@ -497,26 +517,6 @@ class _AboutPageState extends State<AboutPage> {
                 ),
                 _iosDivider(context),
               ],
-              // Version (tap 7x to unlock easter egg) — logic unchanged
-              _iosNavRow(
-                context,
-                icon: Lucide.Code,
-                label: l10n.aboutPageVersion,
-                detailBuilder: (_) => Text(
-                  _version.isEmpty ? '...' : '$_version / $_buildNumber',
-                ),
-                onTap: _onVersionTap,
-              ),
-              _iosDivider(context),
-              _iosNavRow(
-                context,
-                icon: Lucide.Phone,
-                label: l10n.aboutPageSystem,
-                detailBuilder: (_) =>
-                    Text(_systemInfo.isEmpty ? '...' : _systemInfo),
-                onTap: null, // informational only
-              ),
-              _iosDivider(context),
               _iosNavRow(
                 context,
                 icon: Lucide.Earth,

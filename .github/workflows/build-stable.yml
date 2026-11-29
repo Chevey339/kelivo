@@ -408,6 +408,8 @@ jobs:
           AppName={#MyAppName}
           AppVersion={#MyAppVersion}
           AppPublisher={#MyAppPublisher}
+          PrivilegesRequired=lowest
+          PrivilegesRequiredOverridesAllowed=commandline
           DefaultDirName={autopf}\{#MyAppName}
           DefaultGroupName={#MyAppName}
           OutputDir=.
@@ -429,6 +431,15 @@ jobs:
           Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
           [Run]
           Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+          Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
+          [Code]
+          function ShouldRelaunch: Boolean;
+          var I: Integer;
+          begin
+            Result := False;
+            for I := 1 to ParamCount do
+              if CompareText(ParamStr(I), '/RELAUNCH') = 0 then Result := True;
+          end;
           "@
           
           # 使用 UTF-8 BOM 以确保中文字符在 Inno Setup 中正确解析

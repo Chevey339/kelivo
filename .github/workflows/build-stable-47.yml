@@ -291,7 +291,7 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> $GITHUB_ENV
       - name: 🏗️ 构建 macOS
-        run: flutter build macos --release
+        run: flutter build macos --release --dart-define=KELIVO_NO_IMPELLER=${{ matrix.renderer == 'Skia' }}
 
       - name: 🔍 验证应用已关闭 Impeller
         if: matrix.renderer == 'Skia'
@@ -413,7 +413,7 @@ jobs:
           echo "VERSION=$version" >> $env:GITHUB_ENV
           Write-Host "版本号: $version"
       - name: 🏗️ 构建 Windows
-        run: flutter build windows --release
+        run: flutter build windows --release --dart-define=KELIVO_NO_IMPELLER=${{ matrix.renderer == 'Skia' }}
 
       - name: 📦 打包 ZIP
         shell: pwsh
@@ -473,6 +473,8 @@ jobs:
           AppName={#MyAppName}
           AppVersion={#MyAppVersion}
           AppPublisher={#MyAppPublisher}
+          PrivilegesRequired=lowest
+          PrivilegesRequiredOverridesAllowed=commandline
           DefaultDirName={autopf}\{#MyAppName}
           DefaultGroupName={#MyAppName}
           OutputDir=.
@@ -494,6 +496,15 @@ jobs:
           Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
           [Run]
           Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+          Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
+          [Code]
+          function ShouldRelaunch: Boolean;
+          var I: Integer;
+          begin
+            Result := False;
+            for I := 1 to ParamCount do
+              if CompareText(ParamStr(I), '/RELAUNCH') = 0 then Result := True;
+          end;
           "@
 
           # 使用 UTF-8 BOM 以确保中文字符在 Inno Setup 中正确解析
@@ -599,7 +610,7 @@ jobs:
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           echo "VERSION_NUMBER=$(echo $RAW_VERSION | cut -d'+' -f1)" >> $GITHUB_ENV
       - name: 🏗️ 构建 Linux
-        run: flutter build linux --release
+        run: flutter build linux --release --dart-define=KELIVO_NO_IMPELLER=${{ matrix.renderer == 'Skia' }}
 
       - name: 📦 打包 tar.gz
         run: |

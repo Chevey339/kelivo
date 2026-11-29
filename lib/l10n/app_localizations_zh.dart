@@ -3130,19 +3130,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sideDrawerSearchAssistantsHint => '搜索助手';
 
   @override
-  String sideDrawerUpdateTitle(String version) {
-    return '发现新版本：$version';
-  }
-
-  @override
-  String sideDrawerUpdateTitleWithBuild(String version, int build) {
-    return '发现新版本：$version ($build)';
-  }
-
-  @override
-  String get sideDrawerLinkCopied => '已复制下载链接';
-
-  @override
   String get sideDrawerPinnedLabel => '置顶';
 
   @override
@@ -5484,9 +5471,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       '关闭侧边栏时不折叠助手列表';
-
-  @override
-  String get displaySettingsPageShowUpdatesTitle => '显示更新';
 
   @override
   String get displaySettingsPageShowUpdatesSubtitle => '显示应用更新通知';
@@ -18277,6 +18261,259 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get conversationSearchKeyClose => '关闭';
+
+  @override
+  String get appUpdateSection => '软件更新';
+
+  @override
+  String appUpdateAboutVersion(String version, String build, String system) {
+    return '版本 $version ($build) · $system';
+  }
+
+  @override
+  String get appUpdateOther => '其他';
+
+  @override
+  String get appUpdateCheck => '检查更新';
+
+  @override
+  String get appUpdateChecking => '正在检查…';
+
+  @override
+  String appUpdateLastCheck(String time) {
+    return '上次检查：$time';
+  }
+
+  @override
+  String get appUpdateLatest => '已是最新版本';
+
+  @override
+  String get appUpdateCheckFailed => '连不上更新服务器';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return '$version 可用';
+  }
+
+  @override
+  String get appUpdateAuto => '自动检查更新';
+
+  @override
+  String get appUpdateAutoHint => '启动时检查一次，有新版本时在侧边栏提示';
+
+  @override
+  String appUpdateNew(String version) {
+    return '新版本 $version';
+  }
+
+  @override
+  String appUpdateCurrent(String version) {
+    return '当前 $version';
+  }
+
+  @override
+  String get appUpdateView => '查看';
+
+  @override
+  String get appUpdateUpdate => '更新';
+
+  @override
+  String get appUpdateStoreHint => '在 App Store 更新';
+
+  @override
+  String get appUpdateReleaseHint => '前往发布页更新';
+
+  @override
+  String appUpdateDownloading(String version) {
+    return '正在下载 $version';
+  }
+
+  @override
+  String get appUpdateProgress => '正在下载';
+
+  @override
+  String appUpdateRemaining(int seconds) {
+    return '剩余约 $seconds 秒';
+  }
+
+  @override
+  String get appUpdateReady => '更新已就绪';
+
+  @override
+  String appUpdateRestartHint(String version) {
+    return '重启后升级到 $version';
+  }
+
+  @override
+  String appUpdateInstallHint(String version) {
+    return '安装后升级到 $version';
+  }
+
+  @override
+  String get appUpdateRestart => '重启';
+
+  @override
+  String get appUpdateInstall => '安装';
+
+  @override
+  String appUpdateManualTitle(String version) {
+    return '$version 已下载';
+  }
+
+  @override
+  String get appUpdateManualHint => '需要手动安装';
+
+  @override
+  String get appUpdateInterrupted => '下载中断';
+
+  @override
+  String appUpdatePartial(String size) {
+    return '已下载 $size，可以继续';
+  }
+
+  @override
+  String get appUpdateResume => '继续';
+
+  @override
+  String get appUpdateCancelDownload => '取消下载';
+
+  @override
+  String get appUpdateSkip => '跳过此版本';
+
+  @override
+  String get appUpdateLater => '稍后';
+
+  @override
+  String get appUpdateDownload => '下载更新';
+
+  @override
+  String get appUpdateDownloadInstall => '下载并安装';
+
+  @override
+  String get appUpdateStore => '前往 App Store 更新';
+
+  @override
+  String get appUpdateBackground => '在后台继续';
+
+  @override
+  String get appUpdateDownloaded => '已下载';
+
+  @override
+  String get appUpdateRestartInstall => '重启并更新';
+
+  @override
+  String appUpdateInterruptedHint(String size) {
+    return '下载中断了。已下载的 $size 会保留，可以从这里继续。';
+  }
+
+  @override
+  String get appUpdateResumeDownload => '继续下载';
+
+  @override
+  String get appUpdateReleaseLink => '去发布页手动下载';
+
+  @override
+  String get appUpdateManual => '无法自动安装';
+
+  @override
+  String get appUpdateManualMac => '打开已下载的安装包，把 Kelivo 拖进「应用程序」即可。';
+
+  @override
+  String get appUpdateManualDesktop => '安装包已经下载好，打开后即可手动安装。';
+
+  @override
+  String get appUpdateOpenPackage => '打开安装包';
+
+  @override
+  String appUpdateInstalling(String version) {
+    return '正在安装 $version';
+  }
+
+  @override
+  String get appUpdateReopen => 'Kelivo 会自动重新打开';
+
+  @override
+  String get appUpdateAndroidHint =>
+      '若系统询问用哪个应用打开，请选「软件包安装程序」。安装时 Kelivo 会关闭，装好后点「打开」回到对话。';
+
+  @override
+  String get appUpdatePermission => '允许 Kelivo 安装更新';
+
+  @override
+  String get appUpdatePermissionHint =>
+      'Android 需要你为 Kelivo 打开「安装未知应用」。它只用来安装 Kelivo 自己的更新包。';
+
+  @override
+  String get appUpdatePermissionOpen => '去设置里打开';
+
+  @override
+  String get appUpdatePermissionLater => '暂不更新';
+
+  @override
+  String appUpdateBusy(int count) {
+    return '有 $count 个回复正在生成';
+  }
+
+  @override
+  String get appUpdateBusyHint => '现在重启会中断回复。也可以等生成结束，Kelivo 再自动重启并更新。';
+
+  @override
+  String get appUpdateRestartNow => '仍然重启';
+
+  @override
+  String get appUpdateWait => '生成结束后重启';
+
+  @override
+  String get appUpdateWaiting => '等待回复生成结束';
+
+  @override
+  String appUpdateInstalled(String version) {
+    return '已更新到 $version';
+  }
+
+  @override
+  String get appUpdateWhatsNew => '看看更新了什么';
+
+  @override
+  String appUpdateNotes(String version) {
+    return 'Kelivo $version 更新内容';
+  }
+
+  @override
+  String get appUpdateAllNotes => '在 GitHub 查看全部';
+
+  @override
+  String get appUpdateDone => '知道了';
+
+  @override
+  String appUpdateDate(String date) {
+    return '$date发布';
+  }
+
+  @override
+  String get appUpdateOpenFailed => '无法打开安装包或链接，请重试。';
+
+  @override
+  String get appUpdateInvalidPackage => '更新包无效';
+
+  @override
+  String get appUpdateInvalidHint => '此安装包无法用于本次更新，请重新下载。';
+
+  @override
+  String get appUpdateDownloadAgain => '重新下载';
+
+  @override
+  String get appUpdateManualLinux =>
+      '打开文件夹，将新的 AppImage 移到你存放 Kelivo 的可写目录，再从那里启动。';
+
+  @override
+  String get appUpdateOpenFolder => '打开文件夹';
+
+  @override
+  String get appUpdateCannotRead => '无法打开磁盘映像';
+
+  @override
+  String get appUpdateCannotReadHint => '已保留下载的安装包。你可以重试安装，或重新下载。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -21405,19 +21642,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get sideDrawerSearchAssistantsHint => '搜索助手';
 
   @override
-  String sideDrawerUpdateTitle(String version) {
-    return '发现新版本：$version';
-  }
-
-  @override
-  String sideDrawerUpdateTitleWithBuild(String version, int build) {
-    return '发现新版本：$version ($build)';
-  }
-
-  @override
-  String get sideDrawerLinkCopied => '已复制下载链接';
-
-  @override
   String get sideDrawerPinnedLabel => '置顶';
 
   @override
@@ -23759,9 +23983,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       '关闭侧边栏时不折叠助手列表';
-
-  @override
-  String get displaySettingsPageShowUpdatesTitle => '显示更新';
 
   @override
   String get displaySettingsPageShowUpdatesSubtitle => '显示应用更新通知';
@@ -36552,6 +36773,259 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get conversationSearchKeyClose => '关闭';
+
+  @override
+  String get appUpdateSection => '软件更新';
+
+  @override
+  String appUpdateAboutVersion(String version, String build, String system) {
+    return '版本 $version ($build) · $system';
+  }
+
+  @override
+  String get appUpdateOther => '其他';
+
+  @override
+  String get appUpdateCheck => '检查更新';
+
+  @override
+  String get appUpdateChecking => '正在检查…';
+
+  @override
+  String appUpdateLastCheck(String time) {
+    return '上次检查：$time';
+  }
+
+  @override
+  String get appUpdateLatest => '已是最新版本';
+
+  @override
+  String get appUpdateCheckFailed => '连不上更新服务器';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return '$version 可用';
+  }
+
+  @override
+  String get appUpdateAuto => '自动检查更新';
+
+  @override
+  String get appUpdateAutoHint => '启动时检查一次，有新版本时在侧边栏提示';
+
+  @override
+  String appUpdateNew(String version) {
+    return '新版本 $version';
+  }
+
+  @override
+  String appUpdateCurrent(String version) {
+    return '当前 $version';
+  }
+
+  @override
+  String get appUpdateView => '查看';
+
+  @override
+  String get appUpdateUpdate => '更新';
+
+  @override
+  String get appUpdateStoreHint => '在 App Store 更新';
+
+  @override
+  String get appUpdateReleaseHint => '前往发布页更新';
+
+  @override
+  String appUpdateDownloading(String version) {
+    return '正在下载 $version';
+  }
+
+  @override
+  String get appUpdateProgress => '正在下载';
+
+  @override
+  String appUpdateRemaining(int seconds) {
+    return '剩余约 $seconds 秒';
+  }
+
+  @override
+  String get appUpdateReady => '更新已就绪';
+
+  @override
+  String appUpdateRestartHint(String version) {
+    return '重启后升级到 $version';
+  }
+
+  @override
+  String appUpdateInstallHint(String version) {
+    return '安装后升级到 $version';
+  }
+
+  @override
+  String get appUpdateRestart => '重启';
+
+  @override
+  String get appUpdateInstall => '安装';
+
+  @override
+  String appUpdateManualTitle(String version) {
+    return '$version 已下载';
+  }
+
+  @override
+  String get appUpdateManualHint => '需要手动安装';
+
+  @override
+  String get appUpdateInterrupted => '下载中断';
+
+  @override
+  String appUpdatePartial(String size) {
+    return '已下载 $size，可以继续';
+  }
+
+  @override
+  String get appUpdateResume => '继续';
+
+  @override
+  String get appUpdateCancelDownload => '取消下载';
+
+  @override
+  String get appUpdateSkip => '跳过此版本';
+
+  @override
+  String get appUpdateLater => '稍后';
+
+  @override
+  String get appUpdateDownload => '下载更新';
+
+  @override
+  String get appUpdateDownloadInstall => '下载并安装';
+
+  @override
+  String get appUpdateStore => '前往 App Store 更新';
+
+  @override
+  String get appUpdateBackground => '在后台继续';
+
+  @override
+  String get appUpdateDownloaded => '已下载';
+
+  @override
+  String get appUpdateRestartInstall => '重启并更新';
+
+  @override
+  String appUpdateInterruptedHint(String size) {
+    return '下载中断了。已下载的 $size 会保留，可以从这里继续。';
+  }
+
+  @override
+  String get appUpdateResumeDownload => '继续下载';
+
+  @override
+  String get appUpdateReleaseLink => '去发布页手动下载';
+
+  @override
+  String get appUpdateManual => '无法自动安装';
+
+  @override
+  String get appUpdateManualMac => '打开已下载的安装包，把 Kelivo 拖进「应用程序」即可。';
+
+  @override
+  String get appUpdateManualDesktop => '安装包已经下载好，打开后即可手动安装。';
+
+  @override
+  String get appUpdateOpenPackage => '打开安装包';
+
+  @override
+  String appUpdateInstalling(String version) {
+    return '正在安装 $version';
+  }
+
+  @override
+  String get appUpdateReopen => 'Kelivo 会自动重新打开';
+
+  @override
+  String get appUpdateAndroidHint =>
+      '若系统询问用哪个应用打开，请选「软件包安装程序」。安装时 Kelivo 会关闭，装好后点「打开」回到对话。';
+
+  @override
+  String get appUpdatePermission => '允许 Kelivo 安装更新';
+
+  @override
+  String get appUpdatePermissionHint =>
+      'Android 需要你为 Kelivo 打开「安装未知应用」。它只用来安装 Kelivo 自己的更新包。';
+
+  @override
+  String get appUpdatePermissionOpen => '去设置里打开';
+
+  @override
+  String get appUpdatePermissionLater => '暂不更新';
+
+  @override
+  String appUpdateBusy(int count) {
+    return '有 $count 个回复正在生成';
+  }
+
+  @override
+  String get appUpdateBusyHint => '现在重启会中断回复。也可以等生成结束，Kelivo 再自动重启并更新。';
+
+  @override
+  String get appUpdateRestartNow => '仍然重启';
+
+  @override
+  String get appUpdateWait => '生成结束后重启';
+
+  @override
+  String get appUpdateWaiting => '等待回复生成结束';
+
+  @override
+  String appUpdateInstalled(String version) {
+    return '已更新到 $version';
+  }
+
+  @override
+  String get appUpdateWhatsNew => '看看更新了什么';
+
+  @override
+  String appUpdateNotes(String version) {
+    return 'Kelivo $version 更新内容';
+  }
+
+  @override
+  String get appUpdateAllNotes => '在 GitHub 查看全部';
+
+  @override
+  String get appUpdateDone => '知道了';
+
+  @override
+  String appUpdateDate(String date) {
+    return '$date发布';
+  }
+
+  @override
+  String get appUpdateOpenFailed => '无法打开安装包或链接，请重试。';
+
+  @override
+  String get appUpdateInvalidPackage => '更新包无效';
+
+  @override
+  String get appUpdateInvalidHint => '此安装包无法用于本次更新，请重新下载。';
+
+  @override
+  String get appUpdateDownloadAgain => '重新下载';
+
+  @override
+  String get appUpdateManualLinux =>
+      '打开文件夹，将新的 AppImage 移到你存放 Kelivo 的可写目录，再从那里启动。';
+
+  @override
+  String get appUpdateOpenFolder => '打开文件夹';
+
+  @override
+  String get appUpdateCannotRead => '无法打开磁盘映像';
+
+  @override
+  String get appUpdateCannotReadHint => '已保留下载的安装包。你可以重试安装，或重新下载。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -39690,19 +40164,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get sideDrawerSearchAssistantsHint => '搜尋助理';
 
   @override
-  String sideDrawerUpdateTitle(String version) {
-    return '發現新版本：$version';
-  }
-
-  @override
-  String sideDrawerUpdateTitleWithBuild(String version, int build) {
-    return '發現新版本：$version ($build)';
-  }
-
-  @override
-  String get sideDrawerLinkCopied => '已複製下載連結';
-
-  @override
   String get sideDrawerPinnedLabel => '置頂';
 
   @override
@@ -42048,9 +42509,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       '關閉側邊欄時不折疊助手列表';
-
-  @override
-  String get displaySettingsPageShowUpdatesTitle => '顯示更新';
 
   @override
   String get displaySettingsPageShowUpdatesSubtitle => '顯示應用程式更新通知';
@@ -54896,4 +55354,257 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get conversationSearchKeyClose => '關閉';
+
+  @override
+  String get appUpdateSection => '軟體更新';
+
+  @override
+  String appUpdateAboutVersion(String version, String build, String system) {
+    return '版本 $version ($build) · $system';
+  }
+
+  @override
+  String get appUpdateOther => '其他';
+
+  @override
+  String get appUpdateCheck => '檢查更新';
+
+  @override
+  String get appUpdateChecking => '正在檢查…';
+
+  @override
+  String appUpdateLastCheck(String time) {
+    return '上次檢查：$time';
+  }
+
+  @override
+  String get appUpdateLatest => '已是最新版本';
+
+  @override
+  String get appUpdateCheckFailed => '無法連線至更新伺服器';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return '$version 可用';
+  }
+
+  @override
+  String get appUpdateAuto => '自動檢查更新';
+
+  @override
+  String get appUpdateAutoHint => '啟動時檢查一次，有新版本時在側邊欄提示';
+
+  @override
+  String appUpdateNew(String version) {
+    return '新版本 $version';
+  }
+
+  @override
+  String appUpdateCurrent(String version) {
+    return '目前 $version';
+  }
+
+  @override
+  String get appUpdateView => '查看';
+
+  @override
+  String get appUpdateUpdate => '更新';
+
+  @override
+  String get appUpdateStoreHint => '在 App Store 更新';
+
+  @override
+  String get appUpdateReleaseHint => '前往發佈頁更新';
+
+  @override
+  String appUpdateDownloading(String version) {
+    return '正在下載 $version';
+  }
+
+  @override
+  String get appUpdateProgress => '正在下載';
+
+  @override
+  String appUpdateRemaining(int seconds) {
+    return '剩餘約 $seconds 秒';
+  }
+
+  @override
+  String get appUpdateReady => '更新已就緒';
+
+  @override
+  String appUpdateRestartHint(String version) {
+    return '重新啟動後升級至 $version';
+  }
+
+  @override
+  String appUpdateInstallHint(String version) {
+    return '安裝後升級至 $version';
+  }
+
+  @override
+  String get appUpdateRestart => '重新啟動';
+
+  @override
+  String get appUpdateInstall => '安裝';
+
+  @override
+  String appUpdateManualTitle(String version) {
+    return '$version 已下載';
+  }
+
+  @override
+  String get appUpdateManualHint => '需要手動安裝';
+
+  @override
+  String get appUpdateInterrupted => '下載中斷';
+
+  @override
+  String appUpdatePartial(String size) {
+    return '已下載 $size，可以繼續';
+  }
+
+  @override
+  String get appUpdateResume => '繼續';
+
+  @override
+  String get appUpdateCancelDownload => '取消下載';
+
+  @override
+  String get appUpdateSkip => '略過此版本';
+
+  @override
+  String get appUpdateLater => '稍後';
+
+  @override
+  String get appUpdateDownload => '下載更新';
+
+  @override
+  String get appUpdateDownloadInstall => '下載並安裝';
+
+  @override
+  String get appUpdateStore => '前往 App Store 更新';
+
+  @override
+  String get appUpdateBackground => '在背景繼續';
+
+  @override
+  String get appUpdateDownloaded => '已下載';
+
+  @override
+  String get appUpdateRestartInstall => '重新啟動並更新';
+
+  @override
+  String appUpdateInterruptedHint(String size) {
+    return '下載中斷了。已下載的 $size 會保留，可以從這裡繼續。';
+  }
+
+  @override
+  String get appUpdateResumeDownload => '繼續下載';
+
+  @override
+  String get appUpdateReleaseLink => '前往發佈頁手動下載';
+
+  @override
+  String get appUpdateManual => '無法自動安裝';
+
+  @override
+  String get appUpdateManualMac => '開啟已下載的安裝檔，將 Kelivo 拖曳到「應用程式」即可。';
+
+  @override
+  String get appUpdateManualDesktop => '安裝檔已下載完成，開啟後即可手動安裝。';
+
+  @override
+  String get appUpdateOpenPackage => '開啟安裝檔';
+
+  @override
+  String appUpdateInstalling(String version) {
+    return '正在安裝 $version';
+  }
+
+  @override
+  String get appUpdateReopen => 'Kelivo 會自動重新開啟';
+
+  @override
+  String get appUpdateAndroidHint =>
+      '若系統詢問要用哪個應用程式開啟，請選「軟體包安裝程式」。安裝時 Kelivo 會關閉，裝好後點「開啟」回到對話。';
+
+  @override
+  String get appUpdatePermission => '允許 Kelivo 安裝更新';
+
+  @override
+  String get appUpdatePermissionHint =>
+      'Android 需要你為 Kelivo 開啟「安裝未知應用程式」。此權限僅用於安裝 Kelivo 自己的更新檔。';
+
+  @override
+  String get appUpdatePermissionOpen => '前往設定開啟';
+
+  @override
+  String get appUpdatePermissionLater => '暫不更新';
+
+  @override
+  String appUpdateBusy(int count) {
+    return '有 $count 個回覆正在生成';
+  }
+
+  @override
+  String get appUpdateBusyHint => '現在重新啟動會中斷回覆。也可以等生成結束後，由 Kelivo 自動重新啟動並更新。';
+
+  @override
+  String get appUpdateRestartNow => '仍然重新啟動';
+
+  @override
+  String get appUpdateWait => '生成結束後重新啟動';
+
+  @override
+  String get appUpdateWaiting => '等待回覆生成結束';
+
+  @override
+  String appUpdateInstalled(String version) {
+    return '已更新至 $version';
+  }
+
+  @override
+  String get appUpdateWhatsNew => '看看更新了什麼';
+
+  @override
+  String appUpdateNotes(String version) {
+    return 'Kelivo $version 更新內容';
+  }
+
+  @override
+  String get appUpdateAllNotes => '在 GitHub 查看全部';
+
+  @override
+  String get appUpdateDone => '知道了';
+
+  @override
+  String appUpdateDate(String date) {
+    return '$date發佈';
+  }
+
+  @override
+  String get appUpdateOpenFailed => '無法開啟安裝檔或連結，請重試。';
+
+  @override
+  String get appUpdateInvalidPackage => '更新套件無效';
+
+  @override
+  String get appUpdateInvalidHint => '此套件無法用於本次更新，請重新下載再試一次。';
+
+  @override
+  String get appUpdateDownloadAgain => '重新下載';
+
+  @override
+  String get appUpdateManualLinux =>
+      '開啟資料夾，將新的 AppImage 移至你存放 Kelivo 的可寫入位置，再從該處啟動。';
+
+  @override
+  String get appUpdateOpenFolder => '開啟資料夾';
+
+  @override
+  String get appUpdateCannotRead => '無法開啟磁碟映像檔';
+
+  @override
+  String get appUpdateCannotReadHint => '下載的安裝檔仍保留。你可以重試安裝，或重新下載。';
 }

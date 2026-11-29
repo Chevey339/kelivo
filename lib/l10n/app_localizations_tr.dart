@@ -3297,19 +3297,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get sideDrawerSearchAssistantsHint => 'Asistan ara';
 
   @override
-  String sideDrawerUpdateTitle(String version) {
-    return 'Yeni sürüm: $version';
-  }
-
-  @override
-  String sideDrawerUpdateTitleWithBuild(String version, int build) {
-    return 'Yeni sürüm: $version ($build)';
-  }
-
-  @override
-  String get sideDrawerLinkCopied => 'Bağlantı kopyalandı';
-
-  @override
   String get sideDrawerPinnedLabel => 'Sabitlenenler';
 
   @override
@@ -5773,9 +5760,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       'Kenar çubuğu kapanırken asistan listesini daraltma';
-
-  @override
-  String get displaySettingsPageShowUpdatesTitle => 'Güncellemeleri Göster';
 
   @override
   String get displaySettingsPageShowUpdatesSubtitle =>
@@ -19507,4 +19491,271 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get conversationSearchKeyClose => 'Kapat';
+
+  @override
+  String get appUpdateSection => 'Yazılım güncellemesi';
+
+  @override
+  String appUpdateAboutVersion(String version, String build, String system) {
+    return 'Sürüm $version ($build) · $system';
+  }
+
+  @override
+  String get appUpdateOther => 'Diğer';
+
+  @override
+  String get appUpdateCheck => 'Güncellemeleri kontrol et';
+
+  @override
+  String get appUpdateChecking => 'Kontrol ediliyor…';
+
+  @override
+  String appUpdateLastCheck(String time) {
+    return 'Son kontrol: $time';
+  }
+
+  @override
+  String get appUpdateLatest => 'Güncel';
+
+  @override
+  String get appUpdateCheckFailed => 'Güncelleme sunucusuna ulaşılamadı';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return '$version mevcut';
+  }
+
+  @override
+  String get appUpdateAuto => 'Güncellemeleri otomatik kontrol et';
+
+  @override
+  String get appUpdateAutoHint =>
+      'Başlangıçta bir kez kontrol et ve yeni sürümleri kenar çubuğunda göster';
+
+  @override
+  String appUpdateNew(String version) {
+    return 'Yeni sürüm $version';
+  }
+
+  @override
+  String appUpdateCurrent(String version) {
+    return 'Mevcut $version';
+  }
+
+  @override
+  String get appUpdateView => 'Görüntüle';
+
+  @override
+  String get appUpdateUpdate => 'Güncelle';
+
+  @override
+  String get appUpdateStoreHint => 'App Store\'dan güncelle';
+
+  @override
+  String get appUpdateReleaseHint => 'Sürüm sayfasından güncelle';
+
+  @override
+  String appUpdateDownloading(String version) {
+    return '$version indiriliyor';
+  }
+
+  @override
+  String get appUpdateProgress => 'İndiriliyor';
+
+  @override
+  String appUpdateRemaining(int seconds) {
+    return 'Yaklaşık $seconds sn kaldı';
+  }
+
+  @override
+  String get appUpdateReady => 'Güncelleme hazır';
+
+  @override
+  String appUpdateRestartHint(String version) {
+    return '$version sürümüne güncellemek için yeniden başlat';
+  }
+
+  @override
+  String appUpdateInstallHint(String version) {
+    return '$version sürümüne güncellemek için yükle';
+  }
+
+  @override
+  String get appUpdateRestart => 'Yeniden başlat';
+
+  @override
+  String get appUpdateInstall => 'Yükle';
+
+  @override
+  String appUpdateManualTitle(String version) {
+    return '$version indirildi';
+  }
+
+  @override
+  String get appUpdateManualHint => 'Manuel yükleme gerekli';
+
+  @override
+  String get appUpdateInterrupted => 'İndirme kesildi';
+
+  @override
+  String appUpdatePartial(String size) {
+    return '$size indirildi · Devam edilebilir';
+  }
+
+  @override
+  String get appUpdateResume => 'Devam et';
+
+  @override
+  String get appUpdateCancelDownload => 'İndirmeyi iptal et';
+
+  @override
+  String get appUpdateSkip => 'Bu sürümü atla';
+
+  @override
+  String get appUpdateLater => 'Daha sonra';
+
+  @override
+  String get appUpdateDownload => 'Güncellemeyi indir';
+
+  @override
+  String get appUpdateDownloadInstall => 'İndir ve yükle';
+
+  @override
+  String get appUpdateStore => 'App Store\'dan güncelle';
+
+  @override
+  String get appUpdateBackground => 'Arka planda devam et';
+
+  @override
+  String get appUpdateDownloaded => 'İndirildi';
+
+  @override
+  String get appUpdateRestartInstall => 'Yeniden başlat ve güncelle';
+
+  @override
+  String appUpdateInterruptedHint(String size) {
+    return 'İndirme durdu. İndirilen $size korunacak, böylece devam edebilirsiniz.';
+  }
+
+  @override
+  String get appUpdateResumeDownload => 'İndirmeye devam et';
+
+  @override
+  String get appUpdateReleaseLink => 'Sürüm sayfasından indir';
+
+  @override
+  String get appUpdateManual => 'Otomatik kurulum kullanılamıyor';
+
+  @override
+  String get appUpdateManualMac =>
+      'İndirilen disk imajını açın ve Kelivo\'yu Applications klasörüne sürükleyin.';
+
+  @override
+  String get appUpdateManualDesktop =>
+      'Bu güncellemeyi kurmayı tamamlamak için indirilen paketi açın.';
+
+  @override
+  String get appUpdateOpenPackage => 'Paketi aç';
+
+  @override
+  String appUpdateInstalling(String version) {
+    return '$version yükleniyor';
+  }
+
+  @override
+  String get appUpdateReopen => 'Kelivo otomatik olarak yeniden açılacak';
+
+  @override
+  String get appUpdateAndroidHint =>
+      'Sorulursa Paket yükleyiciyi seçin. Kelivo kurulum sırasında kapanacaktır. Kurulum tamamlandıktan sonra sohbetinize dönmek için Aç\'a dokunun.';
+
+  @override
+  String get appUpdatePermission =>
+      'Kelivo\'nun güncellemeleri yüklemesine izin verin';
+
+  @override
+  String get appUpdatePermissionHint =>
+      'Android, Kelivo\'nun kendi güncellemelerini yüklemesi için “Bilinmeyen uygulamaları yükle” iznini gerektirir.';
+
+  @override
+  String get appUpdatePermissionOpen => 'Ayarları aç';
+
+  @override
+  String get appUpdatePermissionLater => 'Şimdi değil';
+
+  @override
+  String appUpdateBusy(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count yanıt oluşturuluyor',
+      one: 'Bir yanıt oluşturuluyor',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appUpdateBusyHint =>
+      'Şimdi yeniden başlatmak yanıtları kesintiye uğratır. Kelivo, yanıtlar bitene kadar bekleyip ardından yeniden başlatıp güncelleyebilir.';
+
+  @override
+  String get appUpdateRestartNow => 'Yine de yeniden başlat';
+
+  @override
+  String get appUpdateWait => 'Yanıtlar bitince yeniden başlat';
+
+  @override
+  String get appUpdateWaiting => 'Yanıtların bitmesi bekleniyor';
+
+  @override
+  String appUpdateInstalled(String version) {
+    return '$version sürümüne güncellendi';
+  }
+
+  @override
+  String get appUpdateWhatsNew => 'Nelerin değiştiğini görün';
+
+  @override
+  String appUpdateNotes(String version) {
+    return 'Kelivo $version sürümündeki yenilikler';
+  }
+
+  @override
+  String get appUpdateAllNotes => 'Tam sürümü GitHub\'da görün';
+
+  @override
+  String get appUpdateDone => 'Anladım';
+
+  @override
+  String appUpdateDate(String date) {
+    return '$date tarihinde yayımlandı';
+  }
+
+  @override
+  String get appUpdateOpenFailed =>
+      'Yükleyici veya bağlantı açılamadı. Lütfen tekrar deneyin.';
+
+  @override
+  String get appUpdateInvalidPackage => 'Geçersiz güncelleme paketi';
+
+  @override
+  String get appUpdateInvalidHint =>
+      'Bu paket bu güncelleme için kullanılamadı. Tekrar denemek için yeni bir kopya indirin.';
+
+  @override
+  String get appUpdateDownloadAgain => 'Yeniden indir';
+
+  @override
+  String get appUpdateManualLinux =>
+      'Klasörü açın ve yeni AppImage dosyasını Kelivo\'yu sakladığınız yazılabilir bir konuma taşıyın. Oradan başlatın.';
+
+  @override
+  String get appUpdateOpenFolder => 'Klasörü aç';
+
+  @override
+  String get appUpdateCannotRead => 'Disk görüntüsü açılamadı';
+
+  @override
+  String get appUpdateCannotReadHint =>
+      'İndirilen dosya hâlâ mevcut. Kurulumu yeniden deneyin veya yeni bir kopya indirin.';
 }

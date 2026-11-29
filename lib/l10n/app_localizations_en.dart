@@ -3270,19 +3270,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sideDrawerSearchAssistantsHint => 'Search assistants';
 
   @override
-  String sideDrawerUpdateTitle(String version) {
-    return 'New version: $version';
-  }
-
-  @override
-  String sideDrawerUpdateTitleWithBuild(String version, int build) {
-    return 'New version: $version ($build)';
-  }
-
-  @override
-  String get sideDrawerLinkCopied => 'Link copied';
-
-  @override
   String get sideDrawerPinnedLabel => 'Pinned';
 
   @override
@@ -5725,9 +5712,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       'Don\'t collapse assistant list when closing sidebar';
-
-  @override
-  String get displaySettingsPageShowUpdatesTitle => 'Show Updates';
 
   @override
   String get displaySettingsPageShowUpdatesSubtitle =>
@@ -19398,4 +19382,270 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get conversationSearchKeyClose => 'Close';
+
+  @override
+  String get appUpdateSection => 'Software update';
+
+  @override
+  String appUpdateAboutVersion(String version, String build, String system) {
+    return 'Version $version ($build) · $system';
+  }
+
+  @override
+  String get appUpdateOther => 'Other';
+
+  @override
+  String get appUpdateCheck => 'Check for updates';
+
+  @override
+  String get appUpdateChecking => 'Checking…';
+
+  @override
+  String appUpdateLastCheck(String time) {
+    return 'Last checked $time';
+  }
+
+  @override
+  String get appUpdateLatest => 'Up to date';
+
+  @override
+  String get appUpdateCheckFailed => 'Could not reach the update server';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return '$version available';
+  }
+
+  @override
+  String get appUpdateAuto => 'Automatically check for updates';
+
+  @override
+  String get appUpdateAutoHint =>
+      'Check once at startup and show new versions in the sidebar';
+
+  @override
+  String appUpdateNew(String version) {
+    return 'New version $version';
+  }
+
+  @override
+  String appUpdateCurrent(String version) {
+    return 'Current $version';
+  }
+
+  @override
+  String get appUpdateView => 'View';
+
+  @override
+  String get appUpdateUpdate => 'Update';
+
+  @override
+  String get appUpdateStoreHint => 'Update in the App Store';
+
+  @override
+  String get appUpdateReleaseHint => 'Update from the release page';
+
+  @override
+  String appUpdateDownloading(String version) {
+    return 'Downloading $version';
+  }
+
+  @override
+  String get appUpdateProgress => 'Downloading';
+
+  @override
+  String appUpdateRemaining(int seconds) {
+    return 'About ${seconds}s left';
+  }
+
+  @override
+  String get appUpdateReady => 'Update ready';
+
+  @override
+  String appUpdateRestartHint(String version) {
+    return 'Restart to update to $version';
+  }
+
+  @override
+  String appUpdateInstallHint(String version) {
+    return 'Install to update to $version';
+  }
+
+  @override
+  String get appUpdateRestart => 'Restart';
+
+  @override
+  String get appUpdateInstall => 'Install';
+
+  @override
+  String appUpdateManualTitle(String version) {
+    return '$version downloaded';
+  }
+
+  @override
+  String get appUpdateManualHint => 'Manual installation required';
+
+  @override
+  String get appUpdateInterrupted => 'Download interrupted';
+
+  @override
+  String appUpdatePartial(String size) {
+    return '$size downloaded · Can resume';
+  }
+
+  @override
+  String get appUpdateResume => 'Resume';
+
+  @override
+  String get appUpdateCancelDownload => 'Cancel download';
+
+  @override
+  String get appUpdateSkip => 'Skip this version';
+
+  @override
+  String get appUpdateLater => 'Later';
+
+  @override
+  String get appUpdateDownload => 'Download update';
+
+  @override
+  String get appUpdateDownloadInstall => 'Download and install';
+
+  @override
+  String get appUpdateStore => 'Update in the App Store';
+
+  @override
+  String get appUpdateBackground => 'Continue in background';
+
+  @override
+  String get appUpdateDownloaded => 'Downloaded';
+
+  @override
+  String get appUpdateRestartInstall => 'Restart and update';
+
+  @override
+  String appUpdateInterruptedHint(String size) {
+    return 'Download stopped. The $size already downloaded will be kept so you can resume.';
+  }
+
+  @override
+  String get appUpdateResumeDownload => 'Resume download';
+
+  @override
+  String get appUpdateReleaseLink => 'Download from the release page';
+
+  @override
+  String get appUpdateManual => 'Automatic installation unavailable';
+
+  @override
+  String get appUpdateManualMac =>
+      'Open the downloaded disk image and drag Kelivo into Applications.';
+
+  @override
+  String get appUpdateManualDesktop =>
+      'Open the downloaded package to finish installing this update.';
+
+  @override
+  String get appUpdateOpenPackage => 'Open package';
+
+  @override
+  String appUpdateInstalling(String version) {
+    return 'Installing $version';
+  }
+
+  @override
+  String get appUpdateReopen => 'Kelivo will reopen automatically';
+
+  @override
+  String get appUpdateAndroidHint =>
+      'If asked, choose Package installer. Kelivo will close during installation. Once installed, tap Open to return to your chat.';
+
+  @override
+  String get appUpdatePermission => 'Allow Kelivo to install updates';
+
+  @override
+  String get appUpdatePermissionHint =>
+      'Android requires the “Install unknown apps” permission for Kelivo to install its own updates.';
+
+  @override
+  String get appUpdatePermissionOpen => 'Open settings';
+
+  @override
+  String get appUpdatePermissionLater => 'Not now';
+
+  @override
+  String appUpdateBusy(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count replies are being generated',
+      one: 'One reply is being generated',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appUpdateBusyHint =>
+      'Restarting now will interrupt the replies. Kelivo can wait until they finish, then restart and update.';
+
+  @override
+  String get appUpdateRestartNow => 'Restart anyway';
+
+  @override
+  String get appUpdateWait => 'Restart after replies finish';
+
+  @override
+  String get appUpdateWaiting => 'Waiting for replies to finish';
+
+  @override
+  String appUpdateInstalled(String version) {
+    return 'Updated to $version';
+  }
+
+  @override
+  String get appUpdateWhatsNew => 'See what changed';
+
+  @override
+  String appUpdateNotes(String version) {
+    return 'What’s new in Kelivo $version';
+  }
+
+  @override
+  String get appUpdateAllNotes => 'See full release on GitHub';
+
+  @override
+  String get appUpdateDone => 'Got it';
+
+  @override
+  String appUpdateDate(String date) {
+    return 'Released $date';
+  }
+
+  @override
+  String get appUpdateOpenFailed =>
+      'Could not open the installer or link. Please try again.';
+
+  @override
+  String get appUpdateInvalidPackage => 'Invalid update package';
+
+  @override
+  String get appUpdateInvalidHint =>
+      'This package could not be used for this update. Download a fresh copy to try again.';
+
+  @override
+  String get appUpdateDownloadAgain => 'Download again';
+
+  @override
+  String get appUpdateManualLinux =>
+      'Open the folder and move the new AppImage to a writable location where you keep Kelivo. Launch it from there.';
+
+  @override
+  String get appUpdateOpenFolder => 'Open folder';
+
+  @override
+  String get appUpdateCannotRead => 'Could not open the disk image';
+
+  @override
+  String get appUpdateCannotReadHint =>
+      'The download is still available. Retry installation or download a fresh copy.';
 }

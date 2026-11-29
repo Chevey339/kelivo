@@ -3317,19 +3317,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sideDrawerSearchAssistantsHint => 'Поиск ассистентов';
 
   @override
-  String sideDrawerUpdateTitle(String version) {
-    return 'Новая версия: $version';
-  }
-
-  @override
-  String sideDrawerUpdateTitleWithBuild(String version, int build) {
-    return 'Новая версия: $version ($build)';
-  }
-
-  @override
-  String get sideDrawerLinkCopied => 'Ссылка скопирована';
-
-  @override
   String get sideDrawerPinnedLabel => 'Закреплённые';
 
   @override
@@ -5809,9 +5796,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       'Не сворачивать список ассистентов при закрытии боковой панели';
-
-  @override
-  String get displaySettingsPageShowUpdatesTitle => 'Показывать обновления';
 
   @override
   String get displaySettingsPageShowUpdatesSubtitle =>
@@ -19746,4 +19730,273 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get conversationSearchKeyClose => 'Закрыть';
+
+  @override
+  String get appUpdateSection => 'Обновление программы';
+
+  @override
+  String appUpdateAboutVersion(String version, String build, String system) {
+    return 'Версия $version ($build) · $system';
+  }
+
+  @override
+  String get appUpdateOther => 'Другое';
+
+  @override
+  String get appUpdateCheck => 'Проверить обновления';
+
+  @override
+  String get appUpdateChecking => 'Проверка…';
+
+  @override
+  String appUpdateLastCheck(String time) {
+    return 'Последняя проверка: $time';
+  }
+
+  @override
+  String get appUpdateLatest => 'Обновлений нет';
+
+  @override
+  String get appUpdateCheckFailed =>
+      'Не удалось связаться с сервером обновлений';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return 'Доступна версия $version';
+  }
+
+  @override
+  String get appUpdateAuto => 'Автоматически проверять обновления';
+
+  @override
+  String get appUpdateAutoHint =>
+      'Проверять один раз при запуске и показывать новые версии на боковой панели';
+
+  @override
+  String appUpdateNew(String version) {
+    return 'Новая версия $version';
+  }
+
+  @override
+  String appUpdateCurrent(String version) {
+    return 'Текущая версия $version';
+  }
+
+  @override
+  String get appUpdateView => 'Просмотреть';
+
+  @override
+  String get appUpdateUpdate => 'Обновить';
+
+  @override
+  String get appUpdateStoreHint => 'Обновите в App Store';
+
+  @override
+  String get appUpdateReleaseHint => 'Обновите со страницы выпуска';
+
+  @override
+  String appUpdateDownloading(String version) {
+    return 'Загрузка $version';
+  }
+
+  @override
+  String get appUpdateProgress => 'Загрузка';
+
+  @override
+  String appUpdateRemaining(int seconds) {
+    return 'Осталось около $seconds с';
+  }
+
+  @override
+  String get appUpdateReady => 'Обновление готово';
+
+  @override
+  String appUpdateRestartHint(String version) {
+    return 'Перезапустите, чтобы обновиться до $version';
+  }
+
+  @override
+  String appUpdateInstallHint(String version) {
+    return 'Установите, чтобы обновиться до $version';
+  }
+
+  @override
+  String get appUpdateRestart => 'Перезапустить';
+
+  @override
+  String get appUpdateInstall => 'Установить';
+
+  @override
+  String appUpdateManualTitle(String version) {
+    return '$version загружена';
+  }
+
+  @override
+  String get appUpdateManualHint => 'Требуется ручная установка';
+
+  @override
+  String get appUpdateInterrupted => 'Загрузка прервана';
+
+  @override
+  String appUpdatePartial(String size) {
+    return 'Загружено $size · Можно продолжить';
+  }
+
+  @override
+  String get appUpdateResume => 'Продолжить';
+
+  @override
+  String get appUpdateCancelDownload => 'Отменить загрузку';
+
+  @override
+  String get appUpdateSkip => 'Пропустить эту версию';
+
+  @override
+  String get appUpdateLater => 'Позже';
+
+  @override
+  String get appUpdateDownload => 'Скачать обновление';
+
+  @override
+  String get appUpdateDownloadInstall => 'Скачать и установить';
+
+  @override
+  String get appUpdateStore => 'Обновить в App Store';
+
+  @override
+  String get appUpdateBackground => 'Продолжить в фоне';
+
+  @override
+  String get appUpdateDownloaded => 'Загружено';
+
+  @override
+  String get appUpdateRestartInstall => 'Перезапустить и обновить';
+
+  @override
+  String appUpdateInterruptedHint(String size) {
+    return 'Загрузка остановлена. Уже загруженные $size будут сохранены, чтобы можно было продолжить.';
+  }
+
+  @override
+  String get appUpdateResumeDownload => 'Продолжить загрузку';
+
+  @override
+  String get appUpdateReleaseLink => 'Скачать со страницы релиза';
+
+  @override
+  String get appUpdateManual => 'Автоматическая установка недоступна';
+
+  @override
+  String get appUpdateManualMac =>
+      'Откройте загруженный образ диска и перетащите Kelivo в папку «Программы».';
+
+  @override
+  String get appUpdateManualDesktop =>
+      'Откройте загруженный пакет, чтобы завершить установку этого обновления.';
+
+  @override
+  String get appUpdateOpenPackage => 'Открыть пакет';
+
+  @override
+  String appUpdateInstalling(String version) {
+    return 'Установка $version';
+  }
+
+  @override
+  String get appUpdateReopen => 'Kelivo перезапустится автоматически';
+
+  @override
+  String get appUpdateAndroidHint =>
+      'Если появится запрос, выберите «Установщик пакетов». Во время установки Kelivo закроется. После установки нажмите «Открыть», чтобы вернуться в чат.';
+
+  @override
+  String get appUpdatePermission => 'Разрешите Kelivo устанавливать обновления';
+
+  @override
+  String get appUpdatePermissionHint =>
+      'Android требует разрешение «Установка неизвестных приложений», чтобы Kelivo мог устанавливать собственные обновления.';
+
+  @override
+  String get appUpdatePermissionOpen => 'Открыть настройки';
+
+  @override
+  String get appUpdatePermissionLater => 'Не сейчас';
+
+  @override
+  String appUpdateBusy(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Генерируется ответов: $count',
+      many: 'Генерируется ответов: $count',
+      few: 'Генерируется ответов: $count',
+      one: 'Генерируется один ответ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appUpdateBusyHint =>
+      'Перезапуск сейчас прервёт ответы. Kelivo может дождаться их завершения, а затем перезапуститься и обновиться.';
+
+  @override
+  String get appUpdateRestartNow => 'Всё равно перезапустить';
+
+  @override
+  String get appUpdateWait => 'Перезапустить после завершения ответов';
+
+  @override
+  String get appUpdateWaiting => 'Ожидание завершения ответов';
+
+  @override
+  String appUpdateInstalled(String version) {
+    return 'Обновлено до $version';
+  }
+
+  @override
+  String get appUpdateWhatsNew => 'Что изменилось';
+
+  @override
+  String appUpdateNotes(String version) {
+    return 'Что нового в Kelivo $version';
+  }
+
+  @override
+  String get appUpdateAllNotes => 'Полный релиз на GitHub';
+
+  @override
+  String get appUpdateDone => 'Понятно';
+
+  @override
+  String appUpdateDate(String date) {
+    return 'Выпущено $date';
+  }
+
+  @override
+  String get appUpdateOpenFailed =>
+      'Не удалось открыть установщик или ссылку. Попробуйте ещё раз.';
+
+  @override
+  String get appUpdateInvalidPackage => 'Недопустимый пакет обновления';
+
+  @override
+  String get appUpdateInvalidHint =>
+      'Этот пакет нельзя использовать для данного обновления. Скачайте новую копию и повторите попытку.';
+
+  @override
+  String get appUpdateDownloadAgain => 'Скачать снова';
+
+  @override
+  String get appUpdateManualLinux =>
+      'Откройте папку и переместите новый AppImage в доступное для записи место, где вы храните Kelivo. Запустите его оттуда.';
+
+  @override
+  String get appUpdateOpenFolder => 'Открыть папку';
+
+  @override
+  String get appUpdateCannotRead => 'Не удалось открыть образ диска';
+
+  @override
+  String get appUpdateCannotReadHint =>
+      'Загруженный файл по-прежнему доступен. Повторите установку или скачайте новую копию.';
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui' show SemanticsAction;
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/core/providers/update_provider.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:Kelivo/desktop/desktop_settings_page.dart';
 import 'package:Kelivo/features/settings/pages/settings_search_page.dart';
 import 'package:Kelivo/features/settings/pages/settings_page.dart';
@@ -36,12 +38,22 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    PackageInfo.setMockInitialValues(
+      appName: "Kelivo",
+      packageName: "kelivo",
+      version: "1.0.0",
+      buildNumber: "1",
+      buildSignature: "",
+    );
     final settings = SettingsProvider(createBusinessTestPreferences());
     await settings.loaded;
     addTearDown(settings.dispose);
     await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: settings,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider(create: (_) => UpdateProvider()),
+        ],
         child: Consumer<SettingsProvider>(
           builder: (context, settings, _) => MaterialApp(
             locale: settings.appLocaleForMaterialApp,

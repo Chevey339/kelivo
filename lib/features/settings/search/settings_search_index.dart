@@ -510,6 +510,16 @@ class SettingsSearchIndex {
       page: true,
       keywords: 'about version update 关于 關於 版本 更新',
     );
+    add(
+      'appUpdateCheck',
+      SettingsSearchDestination.about,
+      (l) => l.appUpdateCheck,
+    );
+    add(
+      'appUpdateAuto',
+      SettingsSearchDestination.about,
+      (l) => l.appUpdateAuto,
+    );
     if (!desktop) {
       add(
         'sponsor',
@@ -789,11 +799,6 @@ class SettingsSearchIndex {
       'displaySettingsPageEditAssistantKeepThinkingToolCardsTitle',
       SettingsSearchDestination.behavior,
       (l) => l.displaySettingsPageEditAssistantKeepThinkingToolCardsTitle,
-    );
-    add(
-      'displaySettingsPageShowUpdatesTitle',
-      SettingsSearchDestination.behavior,
-      (l) => l.displaySettingsPageShowUpdatesTitle,
     );
     if (!desktop) {
       add(

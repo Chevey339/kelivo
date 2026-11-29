@@ -3192,19 +3192,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sideDrawerSearchAssistantsHint => '어시스턴트 검색';
 
   @override
-  String sideDrawerUpdateTitle(String version) {
-    return '새 버전: $version';
-  }
-
-  @override
-  String sideDrawerUpdateTitleWithBuild(String version, int build) {
-    return '새 버전: $version ($build)';
-  }
-
-  @override
-  String get sideDrawerLinkCopied => '링크가 복사되었습니다';
-
-  @override
   String get sideDrawerPinnedLabel => '고정됨';
 
   @override
@@ -5581,9 +5568,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       '사이드바 닫을 때 어시스턴트 목록 접지 않기';
-
-  @override
-  String get displaySettingsPageShowUpdatesTitle => '업데이트 표시';
 
   @override
   String get displaySettingsPageShowUpdatesSubtitle => '앱 업데이트 알림 표시';
@@ -18807,4 +18791,267 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get conversationSearchKeyClose => '닫기';
+
+  @override
+  String get appUpdateSection => '소프트웨어 업데이트';
+
+  @override
+  String appUpdateAboutVersion(String version, String build, String system) {
+    return '버전 $version ($build) · $system';
+  }
+
+  @override
+  String get appUpdateOther => '기타';
+
+  @override
+  String get appUpdateCheck => '업데이트 확인';
+
+  @override
+  String get appUpdateChecking => '확인 중…';
+
+  @override
+  String appUpdateLastCheck(String time) {
+    return '마지막 확인 $time';
+  }
+
+  @override
+  String get appUpdateLatest => '최신 버전입니다';
+
+  @override
+  String get appUpdateCheckFailed => '업데이트 서버에 연결할 수 없습니다';
+
+  @override
+  String appUpdateAvailable(String version) {
+    return '$version 사용 가능';
+  }
+
+  @override
+  String get appUpdateAuto => '자동으로 업데이트 확인';
+
+  @override
+  String get appUpdateAutoHint => '시작할 때 한 번 확인하고 새 버전이 있으면 사이드바에 표시합니다';
+
+  @override
+  String appUpdateNew(String version) {
+    return '새 버전 $version';
+  }
+
+  @override
+  String appUpdateCurrent(String version) {
+    return '현재 $version';
+  }
+
+  @override
+  String get appUpdateView => '보기';
+
+  @override
+  String get appUpdateUpdate => '업데이트';
+
+  @override
+  String get appUpdateStoreHint => 'App Store에서 업데이트';
+
+  @override
+  String get appUpdateReleaseHint => '릴리스 페이지에서 업데이트';
+
+  @override
+  String appUpdateDownloading(String version) {
+    return '$version 다운로드 중';
+  }
+
+  @override
+  String get appUpdateProgress => '다운로드 중';
+
+  @override
+  String appUpdateRemaining(int seconds) {
+    return '약 $seconds초 남음';
+  }
+
+  @override
+  String get appUpdateReady => '업데이트 준비 완료';
+
+  @override
+  String appUpdateRestartHint(String version) {
+    return '재시작하여 $version(으)로 업데이트';
+  }
+
+  @override
+  String appUpdateInstallHint(String version) {
+    return '설치하여 $version(으)로 업데이트';
+  }
+
+  @override
+  String get appUpdateRestart => '재시작';
+
+  @override
+  String get appUpdateInstall => '설치';
+
+  @override
+  String appUpdateManualTitle(String version) {
+    return '$version 다운로드 완료';
+  }
+
+  @override
+  String get appUpdateManualHint => '수동 설치가 필요합니다';
+
+  @override
+  String get appUpdateInterrupted => '다운로드 중단됨';
+
+  @override
+  String appUpdatePartial(String size) {
+    return '$size 다운로드됨 · 이어서 받을 수 있음';
+  }
+
+  @override
+  String get appUpdateResume => '이어서 받기';
+
+  @override
+  String get appUpdateCancelDownload => '다운로드 취소';
+
+  @override
+  String get appUpdateSkip => '이 버전 건너뛰기';
+
+  @override
+  String get appUpdateLater => '나중에';
+
+  @override
+  String get appUpdateDownload => '업데이트 다운로드';
+
+  @override
+  String get appUpdateDownloadInstall => '다운로드 및 설치';
+
+  @override
+  String get appUpdateStore => 'App Store에서 업데이트';
+
+  @override
+  String get appUpdateBackground => '백그라운드에서 계속';
+
+  @override
+  String get appUpdateDownloaded => '다운로드 완료';
+
+  @override
+  String get appUpdateRestartInstall => '재시작 및 업데이트';
+
+  @override
+  String appUpdateInterruptedHint(String size) {
+    return '다운로드가 중단되었습니다. 이미 다운로드한 $size은(는) 유지되므로 이어서 받을 수 있습니다.';
+  }
+
+  @override
+  String get appUpdateResumeDownload => '다운로드 계속';
+
+  @override
+  String get appUpdateReleaseLink => '릴리스 페이지에서 다운로드';
+
+  @override
+  String get appUpdateManual => '자동 설치를 사용할 수 없음';
+
+  @override
+  String get appUpdateManualMac =>
+      '다운로드한 디스크 이미지를 열고 Kelivo를 응용 프로그램 폴더로 드래그하세요.';
+
+  @override
+  String get appUpdateManualDesktop => '다운로드한 패키지를 열어 이 업데이트 설치를 완료하세요.';
+
+  @override
+  String get appUpdateOpenPackage => '패키지 열기';
+
+  @override
+  String appUpdateInstalling(String version) {
+    return '$version 설치 중';
+  }
+
+  @override
+  String get appUpdateReopen => 'Kelivo가 자동으로 다시 열립니다';
+
+  @override
+  String get appUpdateAndroidHint =>
+      '메시지가 표시되면 패키지 설치 프로그램을 선택하세요. 설치하는 동안 Kelivo가 종료됩니다. 설치가 완료되면 열기를 눌러 대화로 돌아오세요.';
+
+  @override
+  String get appUpdatePermission => 'Kelivo의 업데이트 설치 허용';
+
+  @override
+  String get appUpdatePermissionHint =>
+      'Android에서 Kelivo가 자체 업데이트를 설치하려면 “알 수 없는 앱 설치” 권한이 필요합니다.';
+
+  @override
+  String get appUpdatePermissionOpen => '설정 열기';
+
+  @override
+  String get appUpdatePermissionLater => '나중에';
+
+  @override
+  String appUpdateBusy(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '답변 $count개가 생성 중입니다',
+      one: '답변 1개가 생성 중입니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appUpdateBusyHint =>
+      '지금 다시 시작하면 답변이 중단됩니다. 답변이 끝날 때까지 기다린 후 Kelivo가 자동으로 다시 시작하고 업데이트할 수 있습니다.';
+
+  @override
+  String get appUpdateRestartNow => '그래도 다시 시작';
+
+  @override
+  String get appUpdateWait => '답변 완료 후 다시 시작';
+
+  @override
+  String get appUpdateWaiting => '답변 완료 대기 중';
+
+  @override
+  String appUpdateInstalled(String version) {
+    return '$version(으)로 업데이트됨';
+  }
+
+  @override
+  String get appUpdateWhatsNew => '변경 사항 보기';
+
+  @override
+  String appUpdateNotes(String version) {
+    return 'Kelivo $version의 새로운 기능';
+  }
+
+  @override
+  String get appUpdateAllNotes => 'GitHub에서 전체 릴리스 보기';
+
+  @override
+  String get appUpdateDone => '확인';
+
+  @override
+  String appUpdateDate(String date) {
+    return '$date 출시';
+  }
+
+  @override
+  String get appUpdateOpenFailed => '설치 프로그램이나 링크를 열 수 없습니다. 다시 시도하세요.';
+
+  @override
+  String get appUpdateInvalidPackage => '잘못된 업데이트 패키지';
+
+  @override
+  String get appUpdateInvalidHint =>
+      '이 패키지는 이번 업데이트에 사용할 수 없습니다. 새로 다운로드하여 다시 시도하세요.';
+
+  @override
+  String get appUpdateDownloadAgain => '다시 다운로드';
+
+  @override
+  String get appUpdateManualLinux =>
+      '폴더를 열고 새 AppImage를 Kelivo를 보관하는 쓰기 가능한 위치로 옮긴 후, 그곳에서 실행하세요.';
+
+  @override
+  String get appUpdateOpenFolder => '폴더 열기';
+
+  @override
+  String get appUpdateCannotRead => '디스크 이미지를 열 수 없습니다';
+
+  @override
+  String get appUpdateCannotReadHint =>
+      '다운로드한 파일은 그대로 유지됩니다. 설치를 다시 시도하거나 새로 다운로드하세요.';
 }
