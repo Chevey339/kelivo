@@ -1228,6 +1228,8 @@ void main() {
     () async {
       final first = createService();
       await first.init();
+      // Seed the legacy links only after the first startup backfill has finished.
+      await first.runAssetReferenceMaintenance();
       final repository = first.chatRepositoryOrNull!;
       final now = DateTime.utc(2026, 8, 10);
       const conversationId = 'conversation-malformed-backfill';
