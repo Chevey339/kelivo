@@ -5,6 +5,26 @@ import 'package:flutter/material.dart';
 class MarkstreamLinkTarget {
   const MarkstreamLinkTarget(this.url, this.open);
   final String url;
+
+  static final _encodedUnicode = RegExp(r'(?:%[89a-fA-F][0-9a-fA-F])+');
+  static final _readable = RegExp(
+    r'^[\p{L}\p{M}\p{N}\p{P}\p{S}\u200C\u200D]+$',
+    unicode: true,
+  );
+
+  /// Decode visible UTF-8 text while preserving escaped URL delimiters and controls.
+  String get displayUrl => url.replaceAllMapped(_encodedUnicode, (match) {
+    final encoded = match[0]!;
+    try {
+      final decoded = Uri.decodeComponent(encoded);
+      return _readable.hasMatch(decoded) ? decoded : encoded;
+    } on ArgumentError {
+      return encoded;
+    } on FormatException {
+      return encoded;
+    }
+  });
+
   final Future<void> Function(BuildContext context) open;
 }
 
@@ -81,7 +101,7 @@ class InlineLinkRegion extends StatelessWidget {
     final link = resolveTarget();
     if (link == null) return tap;
     return Tooltip(
-      message: link.url,
+      message: link.displayUrl,
       preferBelow: false,
       triggerMode: TooltipTriggerMode.manual,
       waitDuration:

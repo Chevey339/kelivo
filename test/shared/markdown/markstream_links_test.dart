@@ -50,6 +50,23 @@ Offset _labelCenter(String label) {
 }
 
 void main() {
+  testWidgets('encoded workspace filenames are readable on hover', (
+    tester,
+  ) async {
+    const url = 'kelivo://workspace/%E4%BD%A0%E5%A5%BD%23.md';
+    await tester.pumpWidget(
+      host(const MarkdownWithCodeHighlight(text: '[file]($url)')),
+    );
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(700, 500));
+    await mouse.moveTo(_labelCenter('file'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('kelivo://workspace/你好%23.md'), findsOneWidget);
+    await mouse.removePointer();
+    await tester.pump();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('selecting the message excludes the visible link preview', (
     tester,
   ) async {
@@ -165,7 +182,10 @@ void main() {
             : _labelCenter(label);
         await mouse.moveTo(point);
         await tester.pump(const Duration(seconds: 1));
-        expect(find.text(url), findsOneWidget);
+        expect(
+          find.text(label == '2' ? 'https://$report' : url),
+          findsOneWidget,
+        );
         final previousOpens = launcher.launched.length;
         await rightClick(point);
         expect(find.text('Open'), findsOneWidget);
@@ -185,7 +205,7 @@ void main() {
       final prose = _labelCenter('Read');
       await mouse.moveTo(prose);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text(reportUrl), findsNothing);
+      expect(find.text('https://$report'), findsNothing);
       await rightClick(prose);
       expect(find.text('Copy link'), findsNothing);
       await mouse.removePointer();

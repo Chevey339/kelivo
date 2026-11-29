@@ -92,7 +92,7 @@ class InlineSpanBuilder {
         recognizer: recognizer,
         onEnter: target == null
             ? null
-            : (event) => pointer!.onEnter(target.url, event.position),
+            : (event) => pointer!.onEnter(target.displayUrl, event.position),
         onExit: target == null ? null : (_) => pointer!.onExit(),
       );
     }
