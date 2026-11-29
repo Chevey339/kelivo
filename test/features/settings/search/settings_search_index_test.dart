@@ -68,6 +68,10 @@ void main() {
     final desktop = ids(TargetPlatform.macOS);
     for (final platform in TargetPlatform.values) {
       expect(
+        ids(platform).contains('desktopShowWindowPinButton'),
+        platform == TargetPlatform.windows || platform == TargetPlatform.macOS,
+      );
+      expect(
         ids(
           platform,
         ).contains('displaySettingsPageIosNativeSelectionMenuTitle'),

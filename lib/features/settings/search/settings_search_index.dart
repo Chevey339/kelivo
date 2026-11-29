@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../desktop/desktop_window_controller.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/app_localizations_en.dart';
 import '../../../l10n/app_localizations_zh.dart';
@@ -945,6 +946,14 @@ class SettingsSearchIndex {
         'desktopDisplaySettingsTopicPositionTitle',
         SettingsSearchDestination.display,
         (l) => l.desktopDisplaySettingsTopicPositionTitle,
+      );
+    }
+    if (DesktopWindowController.supportsWindowPin(platform)) {
+      add(
+        'desktopShowWindowPinButton',
+        SettingsSearchDestination.display,
+        (l) => l.desktopShowWindowPinButton,
+        keywords: 'always on top pin 置顶 置頂 图钉 圖釘',
       );
     }
     if (!kIsWeb && platform == TargetPlatform.linux) {

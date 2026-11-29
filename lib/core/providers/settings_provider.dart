@@ -1376,6 +1376,11 @@ class SettingsProvider extends ChangeNotifier {
     _linuxHideTitleBar =
         LinuxWindowService.isSupported &&
         (localPreferences.getBool(LinuxWindowService.hideTitleBarKey) ?? false);
+    _desktopShowWindowPinButton =
+        localPreferences.getBool(
+          BusinessKeyRegistry.desktopShowWindowPinButtonKey,
+        ) ??
+        true;
 
     _desktopAutostartHidden = await DesktopStartupService.readHidden();
 
@@ -6215,6 +6220,19 @@ Requirements:
     await prefs.setBool(_displayDesktopAutoSwitchTopicsKey, v);
   }
 
+  bool _desktopShowWindowPinButton = true;
+  bool get desktopShowWindowPinButton => _desktopShowWindowPinButton;
+  Future<void> setDesktopShowWindowPinButton(bool value) async {
+    if (_desktopShowWindowPinButton == value) return;
+    _desktopShowWindowPinButton = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(
+      BusinessKeyRegistry.desktopShowWindowPinButtonKey,
+      value,
+    );
+  }
+
   bool _linuxHideTitleBar = false;
   bool get linuxHideTitleBar => _linuxHideTitleBar;
   Future<void> setLinuxHideTitleBar(bool value) async {
@@ -6938,6 +6956,7 @@ Requirements:
     copy._collapseLongUserMessageChars = _collapseLongUserMessageChars;
     copy._desktopAutoSwitchTopics = _desktopAutoSwitchTopics;
     copy._linuxHideTitleBar = _linuxHideTitleBar;
+    copy._desktopShowWindowPinButton = _desktopShowWindowPinButton;
     copy._desktopAutostartEnabled = _desktopAutostartEnabled;
     copy._desktopAutostartSupported = _desktopAutostartSupported;
     copy._desktopAutostartHidden = _desktopAutostartHidden;

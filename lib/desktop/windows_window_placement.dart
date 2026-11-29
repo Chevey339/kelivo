@@ -4,13 +4,19 @@ import 'dart:ui';
 import 'window_size_manager.dart';
 import 'windows_window_geometry.dart';
 
-bool _canDragTitleBar(Rect window, double scale, List<WindowsDisplay> screens) {
-  // WindowTitleBar is 40 logical pixels high. Exclude its left controls and
-  // three caption buttons, so exposing only buttons does not count as usable.
+bool _canDragTitleBar(
+  Rect window,
+  double scale,
+  List<WindowsDisplay> screens,
+  bool showWindowPinButton,
+) {
+  // Exclude both sets of controls so only the usable drag area counts.
+  final rightControls =
+      144 + (showWindowPinButton ? WindowSizeManager.windowPinButtonSize : 0);
   final dragArea = Rect.fromLTWH(
     window.left + 64 * scale,
     window.top,
-    math.max(0, window.width - (64 + 144) * scale),
+    math.max(0, window.width - (64 + rightControls) * scale),
     40 * scale,
   );
   return dragArea.width > 0 &&
@@ -32,6 +38,7 @@ Rect? resolveWindowsWindowBounds({
   required Size size,
   required Offset? savedPosition,
   required List<WindowsDisplay> displays,
+  bool showWindowPinButton = true,
 }) {
   final screens = displays.where((screen) => screen.isValid).toList();
   if (screens.isEmpty) return null;
@@ -96,7 +103,12 @@ Rect? resolveWindowsWindowBounds({
           math.max(0, (work.height - fittedSize.height) / 2),
         );
   } else if (fittedSize != desiredSize ||
-      !_canDragTitleBar(savedBounds!, target.scale, screens) ||
+      !_canDragTitleBar(
+        savedBounds!,
+        target.scale,
+        screens,
+        showWindowPinButton,
+      ) ||
       hasConflictingDpi ||
       fittedSize.width > work.width ||
       fittedSize.height > work.height) {

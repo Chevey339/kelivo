@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/database/business_settings_router.dart';
 import '../core/services/linux_window_service.dart';
 import 'window_size_manager.dart';
 import 'windows_window_geometry.dart';
@@ -17,6 +19,42 @@ class DesktopWindowController with WindowListener {
   DesktopWindowController.forTesting(this._whenWindowReady);
 
   static final DesktopWindowController instance = DesktopWindowController._();
+
+  static bool supportsWindowPin(TargetPlatform platform) =>
+      !kIsWeb &&
+      (platform == TargetPlatform.windows || platform == TargetPlatform.macOS);
+
+  final _alwaysOnTop = ValueNotifier(false);
+  ValueListenable<bool> get alwaysOnTop => _alwaysOnTop;
+  Future<void>? _pendingPinChange;
+
+  Future<void> toggleAlwaysOnTop() => _updateWindowPin(toggle: true);
+
+  Future<void> _updateWindowPin({bool toggle = false}) async {
+    if (!supportsWindowPin(defaultTargetPlatform)) return;
+    // Window focus events may arrive during a click. Read and change the native
+    // level in order so all visible controls reflect the same window.
+    final previous = _pendingPinChange;
+    final finished = Completer<void>();
+    _pendingPinChange = finished.future;
+    try {
+      if (previous != null) await previous;
+      final pinned = await windowManager.isAlwaysOnTop();
+      _alwaysOnTop.value = pinned;
+      if (!toggle) return;
+      await windowManager.setAlwaysOnTop(!pinned);
+      final applied = await windowManager.isAlwaysOnTop();
+      _alwaysOnTop.value = applied;
+      if (applied == pinned) {
+        throw StateError('Window pin change was not applied');
+      }
+    } finally {
+      if (identical(_pendingPinChange, finished.future)) {
+        _pendingPinChange = null;
+      }
+      finished.complete();
+    }
+  }
 
   static void _whenWindowsReady(AsyncCallback callback) {
     doWhenWindowReady(() {
@@ -60,6 +98,7 @@ class DesktopWindowController with WindowListener {
     }
 
     await windowManager.ensureInitialized();
+    _updateWindowPin().ignore();
     if (LinuxWindowService.isSupported) {
       await LinuxWindowService.setTitleBarHidden(linuxHideTitleBar);
     }
@@ -135,10 +174,14 @@ class DesktopWindowController with WindowListener {
 
   Future<Rect?> _windowsPlacement(Size size, Offset? position) async {
     try {
+      final prefs = await SharedPreferences.getInstance();
       return resolveWindowsWindowBounds(
         size: size,
         savedPosition: position,
         displays: await getWindowsDisplays(),
+        showWindowPinButton:
+            prefs.getBool(BusinessKeyRegistry.desktopShowWindowPinButtonKey) ??
+            true,
       );
     } catch (_) {
       return null;
@@ -182,6 +225,7 @@ class DesktopWindowController with WindowListener {
 
   @override
   void onWindowFocus() {
+    _updateWindowPin().ignore();
     if (_restoring) {
       _focusedWhileRestoring = true;
     } else if (_maximizeOnFocus) {
@@ -290,6 +334,7 @@ class DesktopWindowController with WindowListener {
 
   @override
   void onWindowRestore() {
+    _updateWindowPin().ignore();
     if (_isWindows) _scheduleWindowsSave();
   }
 }

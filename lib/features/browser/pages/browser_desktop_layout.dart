@@ -6,6 +6,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../../desktop/window_title_bar.dart';
 import '../../../desktop/widgets/desktop_pointer_surface.dart';
+import '../../../desktop/widgets/window_pin_button.dart';
 import '../widgets/browser_desktop_toolbar.dart';
 import '../widgets/browser_glass.dart';
 
@@ -86,6 +87,8 @@ class BrowserDesktopLayout extends StatelessWidget {
                                     children: [
                                       Expanded(child: tabBar),
                                       if (tabActions != null) tabActions!,
+                                      if (mac && !embedded)
+                                        const WindowPinButton(),
                                     ],
                                   ),
                                 ),

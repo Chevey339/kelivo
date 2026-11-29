@@ -93,6 +93,19 @@ void main() {
     );
   });
 
+  test('only a visible pin reduces the accessible drag area', () {
+    Rect? placement(bool showPin) => resolveWindowsWindowBounds(
+      size: size,
+      savedPosition: const Offset(-1000, 100),
+      displays: [primary],
+      showWindowPinButton: showPin,
+    );
+    // Of 280 visible logical pixels, 136 are draggable without the pin and
+    // only 100 with it, below the 120-pixel threshold for a safe restore.
+    expect(placement(false)!.left, -1000);
+    expect(placement(true)!.left, 0);
+  });
+
   test('one-pixel intersection is corrected rather than retained', () {
     expect(
       resolve(const Offset(1919, 100), displays: [primary])!.topLeft,

@@ -36,6 +36,12 @@ class _DisplaySettingsBody extends StatelessWidget {
                   const _AutoRetryRow(),
                   const _RowDivider(),
                   const _TopicPositionRow(),
+                  if (DesktopWindowController.supportsWindowPin(
+                    defaultTargetPlatform,
+                  )) ...[
+                    const _RowDivider(),
+                    const _WindowPinVisibilityRow(),
+                  ],
                   if (LinuxWindowService.isSupported) ...[
                     const _RowDivider(),
                     const _LinuxHideTitleBarRow(),
@@ -937,6 +943,22 @@ class _TopicPositionRow extends StatelessWidget {
     return _LabeledRow(
       label: l10n.desktopDisplaySettingsTopicPositionTitle,
       trailing: const _TopicPositionDropdown(),
+    );
+  }
+}
+
+class _WindowPinVisibilityRow extends StatelessWidget {
+  const _WindowPinVisibilityRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
+    return _ToggleRow(
+      label: l10n.desktopShowWindowPinButton,
+      tip: l10n.desktopShowWindowPinButtonDescription,
+      value: settings.desktopShowWindowPinButton,
+      onChanged: settings.setDesktopShowWindowPinButton,
     );
   }
 }

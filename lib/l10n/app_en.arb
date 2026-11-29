@@ -2913,6 +2913,26 @@
   "displaySettingsPageThemeColorTitle": "Theme Color",
   "desktopSettingsFontsTitle": "Fonts",
   "linuxHideTitleBarTitle": "Hide system title bar",
+  "desktopShowWindowPinButton": "Show window pin button",
+  "@desktopShowWindowPinButton": {
+    "description": "Switch in Windows and macOS display settings controlling the visibility of the button that keeps the Kelivo window above other windows."
+  },
+  "desktopShowWindowPinButtonDescription": "Pinning lasts until you unpin or quit Kelivo, even if you hide the button.",
+  "@desktopShowWindowPinButtonDescription": {
+    "description": "Help text for the window pin button visibility switch in desktop display settings. Hiding the control preserves the current session's window stacking order."
+  },
+  "desktopPinWindow": "Keep window on top",
+  "@desktopPinWindow": {
+    "description": "Tooltip and accessibility label on the desktop window pin button when the window is unpinned. Activating it keeps Kelivo above other windows."
+  },
+  "desktopUnpinWindow": "Unpin window",
+  "@desktopUnpinWindow": {
+    "description": "Tooltip and accessibility label on the desktop window pin button when the window is pinned. Activating it restores the normal window stacking order."
+  },
+  "desktopWindowPinError": "Could not change the window’s always-on-top state.",
+  "@desktopWindowPinError": {
+    "description": "Error notification shown when the system fails to apply a user's request to pin or unpin the desktop window."
+  },
   "linuxHideTitleBarDescription": "Also hides window buttons. Use your window manager to move, resize, and close the window.",
   "linuxHideTitleBarError": "Unable to change the title bar. Please try again.",
   "displaySettingsPageTrayTitle": "System Tray",

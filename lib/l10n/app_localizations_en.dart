@@ -5881,6 +5881,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linuxHideTitleBarTitle => 'Hide system title bar';
 
   @override
+  String get desktopShowWindowPinButton => 'Show window pin button';
+
+  @override
+  String get desktopShowWindowPinButtonDescription =>
+      'Pinning lasts until you unpin or quit Kelivo, even if you hide the button.';
+
+  @override
+  String get desktopPinWindow => 'Keep window on top';
+
+  @override
+  String get desktopUnpinWindow => 'Unpin window';
+
+  @override
+  String get desktopWindowPinError =>
+      'Could not change the window’s always-on-top state.';
+
+  @override
   String get linuxHideTitleBarDescription =>
       'Also hides window buttons. Use your window manager to move, resize, and close the window.';
 

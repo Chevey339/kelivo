@@ -3,6 +3,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../features/chat/widgets/frosted/chat_frosted_backdrop.dart';
 import 'widgets/desktop_pane_surface.dart';
+import 'widgets/window_pin_button.dart';
 
 /// A custom Windows title bar implemented in Flutter.
 ///
@@ -64,6 +65,7 @@ class _WindowTitleBarState extends State<WindowTitleBar> with WindowListener {
           // https://github.com/leanflutter/window_manager/issues/136
           // Only the middle area should be draggable, not the buttons.
           Expanded(child: DragToMoveArea(child: const SizedBox.expand())),
+          const WindowPinButton(),
           WindowCaptionButton.minimize(
             brightness: brightness,
             onPressed: () => windowManager.minimize(),

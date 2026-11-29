@@ -5621,6 +5621,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linuxHideTitleBarTitle => '隐藏系统标题栏';
 
   @override
+  String get desktopShowWindowPinButton => '显示窗口置顶按钮';
+
+  @override
+  String get desktopShowWindowPinButtonDescription =>
+      '窗口置顶会持续到你手动取消或退出 Kelivo，隐藏按钮后仍然有效。';
+
+  @override
+  String get desktopPinWindow => '保持窗口置顶';
+
+  @override
+  String get desktopUnpinWindow => '取消窗口置顶';
+
+  @override
+  String get desktopWindowPinError => '更改窗口置顶状态失败。';
+
+  @override
   String get linuxHideTitleBarDescription => '同时隐藏窗口按钮。请通过窗口管理器移动、调整大小和关闭窗口。';
 
   @override
@@ -24131,6 +24147,22 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get linuxHideTitleBarTitle => '隐藏系统标题栏';
+
+  @override
+  String get desktopShowWindowPinButton => '显示窗口置顶按钮';
+
+  @override
+  String get desktopShowWindowPinButtonDescription =>
+      '窗口置顶会持续到你手动取消或退出 Kelivo，隐藏按钮后仍然有效。';
+
+  @override
+  String get desktopPinWindow => '保持窗口置顶';
+
+  @override
+  String get desktopUnpinWindow => '取消窗口置顶';
+
+  @override
+  String get desktopWindowPinError => '更改窗口置顶状态失败。';
 
   @override
   String get linuxHideTitleBarDescription => '同时隐藏窗口按钮。请通过窗口管理器移动、调整大小和关闭窗口。';
@@ -42657,6 +42689,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get linuxHideTitleBarTitle => '隱藏系統標題列';
+
+  @override
+  String get desktopShowWindowPinButton => '顯示視窗置頂按鈕';
+
+  @override
+  String get desktopShowWindowPinButtonDescription =>
+      '視窗置頂會持續到你手動取消或退出 Kelivo，隱藏按鈕後仍然有效。';
+
+  @override
+  String get desktopPinWindow => '保持視窗置頂';
+
+  @override
+  String get desktopUnpinWindow => '取消視窗置頂';
+
+  @override
+  String get desktopWindowPinError => '無法變更視窗置頂狀態。';
 
   @override
   String get linuxHideTitleBarDescription => '同時隱藏視窗按鈕。請透過視窗管理員移動、調整大小和關閉視窗。';

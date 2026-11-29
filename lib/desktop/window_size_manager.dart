@@ -9,6 +9,7 @@ class WindowSizeManager {
   static const double minWindowHeight = 640.0;
   static const double maxWindowWidth = 8192.0;
   static const double maxWindowHeight = 8192.0;
+  static const double windowPinButtonSize = 36.0;
 
   // Default (first launch)
   static const double defaultWindowWidth = 1280.0;

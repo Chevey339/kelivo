@@ -10597,6 +10597,36 @@ abstract class AppLocalizations {
   /// **'Hide system title bar'**
   String get linuxHideTitleBarTitle;
 
+  /// Switch in Windows and macOS display settings controlling the visibility of the button that keeps the Kelivo window above other windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Show window pin button'**
+  String get desktopShowWindowPinButton;
+
+  /// Help text for the window pin button visibility switch in desktop display settings. Hiding the control preserves the current session's window stacking order.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinning lasts until you unpin or quit Kelivo, even if you hide the button.'**
+  String get desktopShowWindowPinButtonDescription;
+
+  /// Tooltip and accessibility label on the desktop window pin button when the window is unpinned. Activating it keeps Kelivo above other windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep window on top'**
+  String get desktopPinWindow;
+
+  /// Tooltip and accessibility label on the desktop window pin button when the window is pinned. Activating it restores the normal window stacking order.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin window'**
+  String get desktopUnpinWindow;
+
+  /// Error notification shown when the system fails to apply a user's request to pin or unpin the desktop window.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the window’s always-on-top state.'**
+  String get desktopWindowPinError;
+
   /// Tip under the Linux title-bar toggle warning that window buttons are also hidden and the window manager must be used.
   ///
   /// In en, this message translates to:

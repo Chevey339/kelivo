@@ -5938,6 +5938,23 @@ class AppLocalizationsTr extends AppLocalizations {
   String get linuxHideTitleBarTitle => 'Sistem başlık çubuğunu gizle';
 
   @override
+  String get desktopShowWindowPinButton => 'Pencere sabitleme düğmesini göster';
+
+  @override
+  String get desktopShowWindowPinButtonDescription =>
+      'Sabitleme, düğmeyi gizleseniz bile siz sabitlemeyi kaldırana veya Kelivo\'dan çıkana kadar sürer.';
+
+  @override
+  String get desktopPinWindow => 'Pencereyi üstte tut';
+
+  @override
+  String get desktopUnpinWindow => 'Pencere sabitlemesini kaldır';
+
+  @override
+  String get desktopWindowPinError =>
+      'Pencerenin her zaman üstte olma durumu değiştirilemedi.';
+
+  @override
   String get linuxHideTitleBarDescription =>
       'Pencere düğmelerini de gizler. Pencereyi taşımak, yeniden boyutlandırmak ve kapatmak için pencere yöneticinizi kullanın.';
 

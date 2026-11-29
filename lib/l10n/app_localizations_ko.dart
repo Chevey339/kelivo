@@ -5724,6 +5724,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get linuxHideTitleBarTitle => '시스템 제목 표시줄 숨기기';
 
   @override
+  String get desktopShowWindowPinButton => '창 고정 버튼 표시';
+
+  @override
+  String get desktopShowWindowPinButtonDescription =>
+      '창 고정은 직접 해제하거나 Kelivo를 종료할 때까지 유지되며, 버튼을 숨겨도 계속 적용됩니다.';
+
+  @override
+  String get desktopPinWindow => '창을 항상 위에 유지';
+
+  @override
+  String get desktopUnpinWindow => '창 고정 해제';
+
+  @override
+  String get desktopWindowPinError => '창의 항상 위 상태를 변경하지 못했습니다.';
+
+  @override
   String get linuxHideTitleBarDescription =>
       '창 버튼도 함께 숨겨집니다. 창 이동, 크기 조정, 닫기는 창 관리자를 사용하세요.';
 

@@ -73,6 +73,27 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
 
+  windowsTest(
+    'pin changes recover after rejection and serialize rapid clicks',
+    (tester) async {
+      window.acceptPinChange = false;
+      await expectLater(controller.toggleAlwaysOnTop(), throwsStateError);
+      expect(controller.alwaysOnTop.value, isFalse);
+
+      window.acceptPinChange = true;
+      await Future.wait([
+        controller.toggleAlwaysOnTop(),
+        controller.toggleAlwaysOnTop(),
+      ]);
+      expect(window.alwaysOnTop, isFalse);
+      expect(controller.alwaysOnTop.value, isFalse);
+      expect(
+        window.calls.where((call) => call == 'setAlwaysOnTop'),
+        hasLength(3),
+      );
+    },
+  );
+
   windowsTest('hidden startup defers maximizing until the window is focused', (
     tester,
   ) async {
@@ -325,6 +346,8 @@ class _NativeWindow {
   bool maximized = false;
   bool minimized = false;
   bool fullscreen = false;
+  bool alwaysOnTop = false;
+  bool acceptPinChange = true;
   Rect? boundsAtMaximize;
   VoidCallback? onRestoreBounds;
   Completer<void>? restoreGate;
@@ -372,6 +395,11 @@ class _NativeWindow {
     calls.add(call.method);
     final args = (call.arguments as Map?) ?? const {};
     switch (call.method) {
+      case 'isAlwaysOnTop':
+        return alwaysOnTop;
+      case 'setAlwaysOnTop':
+        if (acceptPinChange) alwaysOnTop = args['isAlwaysOnTop'] as bool;
+        return null;
       case 'isMaximized':
         return maximized;
       case 'isMinimized':

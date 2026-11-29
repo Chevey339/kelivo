@@ -1,4 +1,5 @@
 import 'package:Kelivo/features/browser/widgets/browser_agent_status_chip.dart';
+import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,9 @@ import 'package:Kelivo/features/browser/widgets/browser_tabs.dart';
 import 'package:Kelivo/features/browser/widgets/browser_glass.dart';
 import 'package:Kelivo/features/browser/models/browser_models.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:provider/provider.dart';
+
+import '../../support/business_test_harness.dart';
 
 void main() {
   Future<void> mount(
@@ -21,12 +25,18 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final settings = SettingsProvider(createBusinessTestPreferences());
+    addTearDown(settings.dispose);
+    await settings.loaded;
     await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: body),
+      ChangeNotifierProvider.value(
+        value: settings,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: body),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -202,6 +212,7 @@ void main() {
       final before = tester.getRect(viewport);
       expect(tester.getRect(find.byKey(const ValueKey('tabs'))).top, 0);
       expect(tester.getRect(find.byKey(const ValueKey('tabs'))).left, 96);
+      expect(find.byTooltip('Keep window on top'), findsOneWidget);
       expect(
         tester.getRect(find.byKey(const ValueKey('browserDesktopToolbar'))).top,
         44,
@@ -363,6 +374,7 @@ void main() {
       size: const Size(520, 700),
     );
     expect(tester.getRect(find.byKey(const ValueKey('tabs'))).left, 0);
+    expect(find.byTooltip('Keep window on top'), findsNothing);
     expect(tester.getRect(find.byKey(const ValueKey('page'))).top, 84);
     expect(
       tester.getRect(find.byKey(const ValueKey('browserDesktopToolbar'))).top,

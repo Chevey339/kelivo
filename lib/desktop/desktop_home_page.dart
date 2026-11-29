@@ -12,6 +12,7 @@ import 'desktop_sidebar_customization.dart';
 import '../core/models/sidebar_layout.dart';
 import 'desktop_chat_page.dart';
 import 'window_title_bar.dart';
+import 'widgets/window_pin_button.dart';
 import '../shared/responsive/screen_type_helper.dart';
 import '../shared/widgets/ios_tactile.dart';
 import '../icons/lucide_adapter.dart';
@@ -289,6 +290,10 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
                           if (isMac) const SizedBox(width: 72),
                           menu,
                           const _TitleBarLeading(),
+                          if (isMac && compact) ...[
+                            const Spacer(),
+                            const WindowPinButton(),
+                          ],
                         ],
                       ),
                     ],

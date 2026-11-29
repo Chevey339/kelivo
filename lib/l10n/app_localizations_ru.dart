@@ -5971,6 +5971,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get linuxHideTitleBarTitle => 'Скрыть системный заголовок окна';
 
   @override
+  String get desktopShowWindowPinButton => 'Показывать кнопку закрепления окна';
+
+  @override
+  String get desktopShowWindowPinButtonDescription =>
+      'Закрепление сохраняется, пока вы не открепите окно или не выйдете из Kelivo, даже если скроете кнопку.';
+
+  @override
+  String get desktopPinWindow => 'Держать окно поверх других';
+
+  @override
+  String get desktopUnpinWindow => 'Открепить окно';
+
+  @override
+  String get desktopWindowPinError =>
+      'Не удалось изменить режим «поверх всех окон» для окна.';
+
+  @override
   String get linuxHideTitleBarDescription =>
       'Также скрывает кнопки окна. Используйте оконный менеджер для перемещения, изменения размера и закрытия окна.';
 
