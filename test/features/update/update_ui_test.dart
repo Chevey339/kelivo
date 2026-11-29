@@ -1,5 +1,6 @@
 import '../../support/business_test_harness.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,7 +105,11 @@ Future<void> _pumpUpdate(
       ],
       child: MaterialApp(
         theme: ThemeData(
-          platform: desktop ? TargetPlatform.macOS : TargetPlatform.android,
+          platform: desktop
+              ? TargetPlatform.macOS
+              : u.platform.target == UpdateTarget.appStore
+              ? TargetPlatform.iOS
+              : TargetPlatform.android,
         ),
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -154,6 +159,107 @@ void main() {
       expect(u.phase, UpdatePhase.available);
     },
   );
+  testWidgets('desktop keyboard can open details and activate download once', (
+    t,
+  ) async {
+    final u = _Update(UpdateTarget.macos);
+    await _pumpUpdate(t, u);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.text('Kelivo 1.3.7'), findsOneWidget);
+    expect(u.downloads, 0);
+    Focus.of(t.element(find.text('Download update'))).requestFocus();
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(u.downloads, 1);
+    expect(find.text('Continue in background'), findsOneWidget);
+  });
+
+  for (final height in [740.0, 350.0]) {
+    testWidgets(
+      'keyboard can page through release notes in a ${height}pt desktop window',
+      (t) async {
+        await _pumpUpdate(t, _Update(UpdateTarget.macos));
+        t.view.physicalSize = Size(900, height);
+        await t.pumpAndSettle();
+        await t.tap(find.text('New version 1.3.7'));
+        await t.pumpAndSettle();
+        final notes = t
+            .state<ScrollableState>(
+              find.descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              ),
+            )
+            .position;
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        await t.sendKeyEvent(LogicalKeyboardKey.pageDown);
+        await t.pumpAndSettle();
+        expect(notes.pixels, greaterThan(0));
+        await t.sendKeyEvent(LogicalKeyboardKey.pageUp);
+        await t.pumpAndSettle();
+        expect(notes.pixels, 0);
+      },
+    );
+  }
+
+  testWidgets(
+    'small sheets keep the store action in reach while reading long notes with large text',
+    (t) async {
+      final u = _Update(UpdateTarget.appStore);
+      await _pumpUpdate(t, u, desktop: false);
+      t.view.physicalSize = const Size(390, 380);
+      t.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      await t.tap(find.text('New version 1.3.7'));
+      await t.pumpAndSettle();
+      final store = find.text(
+        AppLocalizations.of(
+          t.element(find.text('Kelivo 1.3.7')),
+        )!.appUpdateStore,
+      );
+      expect(store.hitTestable(), findsOneWidget);
+      await t.scrollUntilVisible(
+        find.text('Release note 39'),
+        165,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Release note 39').hitTestable(), findsOneWidget);
+      await t.tap(store.hitTestable());
+      await t.pumpAndSettle();
+      expect(u.storeOpened, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Android split screen keeps the release link reachable after an open error',
+    (t) async {
+      final u = _Update(UpdateTarget.android)
+        ..phase = UpdatePhase.ready
+        ..openFailed = true;
+      await _pumpUpdate(t, u, desktop: false, locale: const Locale('ru'));
+      t.view.physicalSize = const Size(320, 432);
+      t.platformDispatcher.textScaleFactorTestValue = 1.35;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      final l = AppLocalizations.of(t.element(find.byType(UpdateCard)))!;
+      await t.tap(find.text(l.appUpdateReady));
+      await t.pumpAndSettle();
+      final link = find.text(l.appUpdateReleaseLink);
+      await t.ensureVisible(link);
+      await t.pumpAndSettle();
+      expect(link.hitTestable(), findsOneWidget);
+      await t.tap(link);
+      expect(u.openedVersion, '1.3.7');
+    },
+  );
+
   testWidgets(
     'desktop restart choices protect active replies and a deferred restart can be cancelled',
     (t) async {

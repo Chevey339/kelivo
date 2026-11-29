@@ -1,5 +1,6 @@
+import 'package:flutter/cupertino.dart' show CupertinoScrollbar;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -31,13 +32,12 @@ class UpdateDetailBody extends StatelessWidget {
       if (!whatsNew && u.total > 0) updateSize(u.total),
       if (!whatsNew && u.platform.target == UpdateTarget.appStore) 'App Store',
     ].join(' · ');
+    final inset = desktop ? 24.0 : 20.0;
+    final dark = cs.brightness == Brightness.dark;
+    final secondary = cs.onSurface.withValues(alpha: dark ? .68 : .66);
+    final tertiary = cs.onSurface.withValues(alpha: .50);
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(
-        desktop ? 24 : 20,
-        desktop ? 24 : 8,
-        desktop ? 24 : 20,
-        16,
-      ),
+      padding: EdgeInsets.fromLTRB(inset, desktop ? 24 : 8, inset, 16),
       child: Row(
         children: [
           ClipRRect(
@@ -49,13 +49,18 @@ class UpdateDetailBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  whatsNew
-                      ? l.appUpdateNotes(release.version)
-                      : 'Kelivo ${release.version}',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    whatsNew
+                        ? l.appUpdateNotes(release.version)
+                        : 'Kelivo ${release.version}',
+                    style: TextStyle(
+                      fontSize: 18,
+                      height: 24 / 18,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -67,17 +72,23 @@ class UpdateDetailBody extends StatelessWidget {
                     if (from != null)
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          color: context.appColors.surfaceFill,
+                          color: updatePanelFill(context),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
                             '$from → ${release.version}',
-                            style: const TextStyle(fontSize: 12),
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 20 / 12,
+                              fontWeight: FontWeight.w500,
+                              color: cs.onSurface,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -85,7 +96,9 @@ class UpdateDetailBody extends StatelessWidget {
                       meta,
                       style: TextStyle(
                         fontSize: 13,
-                        color: cs.onSurfaceVariant,
+                        height: 20 / 13,
+                        fontWeight: FontWeight.w400,
+                        color: secondary,
                       ),
                     ),
                   ],
@@ -96,134 +109,206 @@ class UpdateDetailBody extends StatelessWidget {
         ],
       ),
     );
+    final headerRule = Divider(
+      indent: inset,
+      endIndent: inset,
+      height: 1,
+      thickness: 1,
+      color: (dark ? Colors.white : Colors.black).withValues(
+        alpha: dark ? .09 : .07,
+      ),
+    );
     final notes = release.notes[locale.languageCode == 'zh' ? 'zh' : 'en']!;
-    final h = desktop ? 24.0 : 20.0;
-    final noteList = Padding(
-      padding: EdgeInsets.symmetric(horizontal: h),
-      child: Column(
-        children: [
-          Divider(height: 1, color: context.appColors.hairline),
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ListView(
-                  padding: const EdgeInsets.only(top: 12, bottom: 40),
-                  primary: false,
-                  children: [
-                    for (final section in notes) ...[
-                      if (section.title?.isNotEmpty == true)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8, top: 4),
-                          child: Text(
-                            section.title!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      for (final item in section.items)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(4, 8, 8, 0),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: cs.onSurfaceVariant,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const SizedBox.square(dimension: 4),
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  item,
-                                  style: TextStyle(
-                                    fontSize: desktop ? 14 : 15,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ],
+    final lineHeight = desktop ? 20.0 : 22.0;
+    final textSize = desktop ? 14.0 : 15.0;
+    final bulletTop =
+        (MediaQuery.textScalerOf(context).scale(textSize) *
+                lineHeight /
+                textSize -
+            4) /
+        2;
+    final sections = [
+      for (final section in notes) ...[
+        const SizedBox(height: 16),
+        if (section.title?.isNotEmpty == true)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
+            child: Semantics(
+              header: true,
+              child: Text(
+                section.title!,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 16 / 12,
+                  fontWeight: FontWeight.w600,
+                  color: tertiary,
                 ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 32,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            context.overlaySurface.withValues(alpha: 0),
-                            context.overlaySurface,
-                          ],
-                        ),
-                      ),
+              ),
+            ),
+          ),
+        for (final (index, item) in section.items.indexed)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, index == 0 ? 0 : 8, inset, 0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(4, bulletTop, 8, 0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: tertiary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const SizedBox.square(dimension: 4),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    item,
+                    style: TextStyle(
+                      fontSize: textSize,
+                      height: lineHeight / textSize,
+                      fontWeight: FontWeight.w400,
+                      color: cs.onSurface,
                     ),
                   ),
                 ),
               ],
             ),
           ),
+      ],
+    ];
+    final footer = Padding(
+      padding: EdgeInsets.fromLTRB(inset, 16, inset, desktop ? 20 : 8),
+      child: _UpdateActions(desktop: desktop, whatsNew: whatsNew),
+    );
+    final handle = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragEnd: (drag) {
+        if ((drag.primaryVelocity ?? 0) > 100) Navigator.of(context).pop();
+      },
+      child: const Padding(
+        padding: EdgeInsets.only(top: 8, bottom: 8),
+        child: UpdateSheetHandle(),
+      ),
+    );
+    final heading = [if (!desktop) handle, header, headerRule];
+    return LayoutBuilder(
+      builder: (context, panel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: LayoutBuilder(
+              builder: (context, available) {
+                // Keep actions reachable. Let the heading scroll with the notes
+                // when wrapping or a tall action area leaves little reading room.
+                if (available.maxHeight < 320 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 20) {
+                  return _UpdateScrollView(
+                    inset: inset,
+                    children: [...heading, ...sections],
+                  );
+                }
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...heading,
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: desktop ? 303 : 311,
+                        ),
+                        child: _UpdateScrollView(
+                          inset: inset,
+                          children: sections,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: panel.maxHeight * .55),
+            child: SingleChildScrollView(primary: false, child: footer),
+          ),
         ],
       ),
     );
-    final footer = _UpdateActions(desktop: desktop, whatsNew: whatsNew);
-    return LayoutBuilder(
-      builder: (ctx, limits) {
-        final short =
-            limits.maxHeight < 420 ||
-            MediaQuery.textScalerOf(ctx).scale(14) > 20;
-        final body = Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!desktop)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragEnd: (d) {
-                  if ((d.primaryVelocity ?? 0) > 100) Navigator.of(ctx).pop();
-                },
-                child: const Padding(
-                  padding: EdgeInsets.fromLTRB(0, 8, 0, 8),
-                  child: UpdateSheetHandle(),
+  }
+}
+
+class _UpdateScrollView extends StatelessWidget {
+  const _UpdateScrollView({required this.inset, required this.children});
+
+  final double inset;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = PrimaryScrollController.of(context);
+    final surface = updatePanelSurface(context);
+    const fadeHeight = 48.0;
+    return Focus(
+      child: Builder(
+        builder: (context) {
+          final focused =
+              Focus.of(context).hasPrimaryFocus &&
+              FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              CupertinoScrollbar(
+                controller: controller,
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(
+                    context,
+                  ).copyWith(scrollbars: false),
+                  child: ListView(
+                    primary: true,
+                    // At the end of a long release the last line can scroll clear of the fade.
+                    padding: const EdgeInsets.only(bottom: fadeHeight),
+                    children: children,
+                  ),
                 ),
               ),
-            header,
-            if (short)
-              SizedBox(height: 200, child: noteList)
-            else
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: desktop ? 304 : 312),
-                  child: noteList,
+              PositionedDirectional(
+                start: inset,
+                end: inset,
+                bottom: 0,
+                height: fadeHeight,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [surface.withValues(alpha: 0), surface],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            Divider(height: 1, color: context.appColors.hairline),
-            Padding(
-              padding: EdgeInsets.fromLTRB(h, 16, h, desktop ? 20 : 8),
-              child: footer,
-            ),
-          ],
-        );
-        return SizedBox(
-          width: double.infinity,
-          child: short ? SingleChildScrollView(child: body) : body,
-        );
-      },
+              if (focused)
+                PositionedDirectional(
+                  start: 2,
+                  top: 2,
+                  bottom: 2,
+                  width: 2,
+                  child: IgnorePointer(
+                    child: ColoredBox(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -327,6 +412,7 @@ class _UpdateActions extends StatelessWidget {
             primary: true,
             wide: !desktop,
             icon: external ? LucideIcons.externalLink : LucideIcons.download,
+            iconAfter: store && !desktop,
           );
           if (desktop) {
             widgets.add(buttons([later, action], leading: skip));
@@ -334,6 +420,7 @@ class _UpdateActions extends StatelessWidget {
             widgets.addAll([
               action,
               Row(
+                spacing: 8,
                 children: [
                   Expanded(child: skip),
                   Expanded(child: later),
@@ -342,40 +429,61 @@ class _UpdateActions extends StatelessWidget {
             ]);
           }
         case UpdatePhase.downloading:
+          final cancel = UpdateButton(
+            l.appUpdateCancelDownload,
+            u.cancelDownload,
+          );
+          final background = UpdateButton(
+            l.appUpdateBackground,
+            close,
+            tonal: true,
+          );
           widgets.addAll([
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
               children: [
-                Text(
-                  l.appUpdateProgress,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text(
+                      l.appUpdateProgress,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Text(
+                      [
+                        updateProgress(u),
+                        if (u.secondsLeft != null)
+                          l.appUpdateRemaining(u.secondsLeft!),
+                      ].join(' · '),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  [
-                    updateProgress(u),
-                    if (u.secondsLeft != null)
-                      l.appUpdateRemaining(u.secondsLeft!),
-                  ].join(' · '),
-                  style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+                LinearProgressIndicator(
+                  value: u.progress,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(3),
                 ),
               ],
             ),
-            LinearProgressIndicator(
-              value: u.progress,
-              minHeight: 5,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            buttons(
-              [UpdateButton(l.appUpdateBackground, close, tonal: true)],
-              leading: UpdateButton(
-                l.appUpdateCancelDownload,
-                u.cancelDownload,
+            if (desktop)
+              buttons([background], leading: cancel)
+            else
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(child: cancel),
+                  Expanded(child: background),
+                ],
               ),
-            ),
           ]);
         case UpdatePhase.ready:
           final android = u.platform.target == UpdateTarget.android;
@@ -523,7 +631,7 @@ class _UpdateActions extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+      spacing: desktop ? 12 : 8,
       children: widgets,
     );
   }

@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../../core/providers/update_provider.dart';
 import '../../../core/services/update/update_manifest.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../theme/app_semantic_colors.dart';
 import '../widgets/update_controls.dart';
 
 Future<void> runUpdateInstall(BuildContext context) {
@@ -32,10 +31,8 @@ Future<void> _confirmInstall(BuildContext context, UpdateProvider u) async {
       useRootNavigator: true,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: context.overlaySurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+      backgroundColor: updatePanelSurface(context),
+      shape: const RoundedRectangleBorder(borderRadius: updateSheetRadius),
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -95,8 +92,9 @@ Future<void> _confirmInstall(BuildContext context, UpdateProvider u) async {
       context: context,
       barrierColor: barrier,
       builder: (ctx) => Dialog(
-        backgroundColor: ctx.overlaySurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: updatePanelSurface(ctx),
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: updateDialogRadius),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: SingleChildScrollView(

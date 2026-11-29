@@ -5,9 +5,10 @@ import 'package:provider/provider.dart';
 import '../../../core/providers/update_provider.dart';
 import '../../../core/services/update/update_manifest.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/interactive_drawer.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import '../pages/update_details.dart';
 import '../pages/update_install_action.dart';
-import '../../../shared/widgets/interactive_drawer.dart';
 import 'update_controls.dart';
 
 class UpdateCard extends StatelessWidget {
@@ -122,151 +123,138 @@ class _CardContent extends StatelessWidget {
       UpdatePhase.idle => (LucideIcons.circleArrowUp, '', '', '', null),
     };
     final downloading = u.phase == UpdatePhase.downloading;
-    return Material(
-      shape: RoundedRectangleBorder(
+    return ClipRRect(
+      borderRadius: shape,
+      child: IosCardPress(
+        onTap: details,
+        focusable: true,
+        haptics: false,
+        baseColor: accent.withValues(
+          alpha: failed ? (dark ? .12 : .08) : (dark ? .16 : .10),
+        ),
+        border: Border.all(
+          color: accent.withValues(
+            alpha: failed ? (dark ? .28 : .20) : (dark ? .32 : .22),
+          ),
+        ),
         borderRadius: shape,
-        side: BorderSide(color: accent.withValues(alpha: dark ? .32 : .22)),
-      ),
-      color: accent.withValues(
-        alpha: failed
-            ? .08
-            : dark
-            ? .16
-            : .10,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          if (downloading)
-            Positioned.fill(
-              child: TweenAnimationBuilder<double>(
-                duration: reduce
-                    ? Duration.zero
-                    : const Duration(milliseconds: 300),
-                tween: Tween(end: u.progress),
-                builder: (ctx, f, _) => FractionallySizedBox(
-                  alignment: AlignmentDirectional.centerStart,
-                  widthFactor: f,
-                  child: ColoredBox(
-                    color: accent.withValues(alpha: dark ? .20 : .16),
-                  ),
-                ),
-              ),
-            ),
-          InkWell(
-            onTap: details,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: desktop ? 56 : 64),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  desktop ? 12 : 14,
-                  8,
-                  desktop ? 10 : 12,
-                  8,
-                ),
-                child: Row(
-                  spacing: desktop ? 10 : 12,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: reduce
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      switchInCurve: Curves.easeOut,
-                      child: Icon(
-                        icon,
-                        key: ValueKey(icon),
-                        color: accent,
-                        size: desktop ? 18 : 20,
+        child: LayoutBuilder(
+          builder: (context, bounds) => Stack(
+            children: [
+              if (downloading)
+                Positioned.fill(
+                  child: TweenAnimationBuilder<double>(
+                    duration: reduce
+                        ? Duration.zero
+                        : const Duration(milliseconds: 300),
+                    tween: Tween(end: u.progress),
+                    builder: (ctx, f, _) => FractionallySizedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: f,
+                      child: ColoredBox(
+                        color: accent.withValues(alpha: dark ? .20 : .16),
                       ),
                     ),
-                    Expanded(
-                      child: AnimatedSwitcher(
+                  ),
+                ),
+              ConstrainedBox(
+                // The surrounding card border takes one point on either side.
+                constraints: BoxConstraints(minHeight: desktop ? 54 : 62),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    desktop ? 12 : 14,
+                    desktop ? 8 : 10,
+                    desktop ? 10 : 12,
+                    desktop ? 8 : 10,
+                  ),
+                  child: Row(
+                    spacing: desktop ? 10 : 12,
+                    children: [
+                      AnimatedSwitcher(
                         duration: reduce
                             ? Duration.zero
                             : const Duration(milliseconds: 200),
                         switchInCurve: Curves.easeOut,
-                        layoutBuilder: (current, previous) => Stack(
-                          alignment: AlignmentDirectional.centerStart,
-                          children: [...previous, ?current],
-                        ),
-                        child: Column(
-                          key: ValueKey(u.phase),
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: desktop ? 13 : 15,
-                                fontWeight: FontWeight.w600,
-                                height: 1.35,
-                              ),
-                            ),
-                            Text(
-                              u.openFailed ? l.appUpdateOpenFailed : sub,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: desktop ? 12 : 13,
-                                height: 1.33,
-                                color: cs.onSurfaceVariant,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
+                        child: Icon(
+                          icon,
+                          key: ValueKey(icon),
+                          color: accent,
+                          size: desktop ? 18 : 20,
                         ),
                       ),
-                    ),
-                    if (action != null)
-                      if (downloading)
-                        IconButton(
-                          icon: const Icon(LucideIcons.x, size: 16),
-                          tooltip: label,
-                          onPressed: action,
-                          visualDensity: VisualDensity.compact,
-                        )
-                      else
-                        Flexible(
-                          flex: 0,
-                          child: TextButton(
-                            onPressed: action,
-                            style: TextButton.styleFrom(
-                              foregroundColor: failed ? accent : cs.onPrimary,
-                              backgroundColor: failed
-                                  ? Colors.transparent
-                                  : accent,
-                              side: failed
-                                  ? BorderSide(
-                                      color: accent.withValues(alpha: .3),
-                                    )
-                                  : null,
-                              minimumSize: Size(0, desktop ? 28 : 36),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: desktop ? 12 : 16,
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: reduce
+                              ? Duration.zero
+                              : const Duration(milliseconds: 200),
+                          switchInCurve: Curves.easeOut,
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: AlignmentDirectional.centerStart,
+                            children: [...previous, ?current],
+                          ),
+                          child: Column(
+                            key: ValueKey(u.phase),
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: desktop ? 13 : 15,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.35,
+                                ),
                               ),
-                              shape: const StadiumBorder(),
-                            ),
-                            child: Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: desktop ? 12 : 14,
-                                fontWeight: FontWeight.w600,
+                              Text(
+                                u.openFailed ? l.appUpdateOpenFailed : sub,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: desktop ? 12 : 13,
+                                  height: 1.33,
+                                  color: cs.onSurfaceVariant,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                  ],
+                      ),
+                      if (action != null)
+                        if (downloading)
+                          IosIconButton(
+                            icon: LucideIcons.x,
+                            size: 16,
+                            minSize: desktop ? 28 : 40,
+                            borderRadius: desktop ? 14 : 20,
+                            tooltip: label,
+                            onTap: action,
+                          )
+                        else
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: bounds.maxWidth * .4,
+                            ),
+                            child: UpdateButton(
+                              label,
+                              action,
+                              card: true,
+                              primary: !failed,
+                              outlineColor: failed ? accent : null,
+                            ),
+                          ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

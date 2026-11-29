@@ -5,18 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/update_provider.dart';
-import '../../../shared/responsive/screen_type_helper.dart';
-import '../../../theme/app_semantic_colors.dart';
 import '../widgets/update_detail_body.dart';
 import '../widgets/update_controls.dart';
-
-bool desktopUpdateLayout(BuildContext context) =>
-    switch (Theme.of(context).platform) {
-      TargetPlatform.macOS ||
-      TargetPlatform.windows ||
-      TargetPlatform.linux => true,
-      _ => ResponsiveHelper.isDesktop(context),
-    };
 
 Future<void> showUpdateDetails(BuildContext context, {bool whatsNew = false}) {
   final update = context.read<UpdateProvider>();
@@ -126,18 +116,42 @@ class _UpdatePanel extends StatelessWidget {
       });
       return const SizedBox.shrink();
     }
-    return Material(
-      color: context.overlaySurface,
-      elevation: desktop ? 24 : 12,
+    final radius = desktop ? updateDialogRadius : updateSheetRadius;
+    final panel = Material(
+      color: updatePanelSurface(context),
+      borderRadius: radius,
       clipBehavior: Clip.antiAlias,
-      borderRadius: desktop
-          ? BorderRadius.circular(20)
-          : const BorderRadius.vertical(top: Radius.circular(28)),
       child: SafeArea(
         top: false,
         bottom: !desktop,
         child: UpdateDetailBody(desktop: desktop, whatsNew: whatsNew),
       ),
+    );
+    if (!desktop) return panel;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? .60 : .22),
+            blurRadius: 80,
+            offset: const Offset(0, 24),
+          ),
+          if (dark)
+            BoxShadow(
+              color: Colors.white.withValues(alpha: .06),
+              spreadRadius: 1,
+            )
+          else
+            const BoxShadow(
+              color: Color(0x14000000),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+        ],
+      ),
+      child: panel,
     );
   }
 }
