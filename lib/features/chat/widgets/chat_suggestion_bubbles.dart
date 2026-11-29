@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/snackbar.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 
 class ChatSuggestionBubbles extends StatelessWidget {
@@ -16,6 +19,25 @@ class ChatSuggestionBubbles extends StatelessWidget {
   final ValueChanged<String> onTap;
   final int maxSuggestions;
   final WrapAlignment alignment;
+
+  Future<void> _copySuggestion(BuildContext context, String suggestion) async {
+    var copied = true;
+    try {
+      await Clipboard.setData(ClipboardData(text: suggestion));
+    } catch (_) {
+      copied = false;
+    }
+    if (!context.mounted) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    showAppSnackBar(
+      context,
+      message: copied
+          ? l10n.chatMessageWidgetCopiedToClipboard
+          : l10n.markdownCopySelectionFailed,
+      type: copied ? NotificationType.success : NotificationType.error,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +67,7 @@ class ChatSuggestionBubbles extends StatelessWidget {
             label: suggestion,
             child: IosCardPress(
               onTap: () => onTap(suggestion),
+              onLongPress: () => _copySuggestion(context, suggestion),
               haptics: false,
               baseColor: baseColor,
               borderRadius: BorderRadius.circular(16),
