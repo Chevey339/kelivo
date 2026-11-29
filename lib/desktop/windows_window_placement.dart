@@ -38,7 +38,7 @@ Rect? resolveWindowsWindowBounds({
   required Size size,
   required Offset? savedPosition,
   required List<WindowsDisplay> displays,
-  bool showWindowPinButton = true,
+  bool showWindowPinButton = false,
 }) {
   final screens = displays.where((screen) => screen.isValid).toList();
   if (screens.isEmpty) return null;

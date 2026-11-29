@@ -181,7 +181,7 @@ class DesktopWindowController with WindowListener {
         displays: await getWindowsDisplays(),
         showWindowPinButton:
             prefs.getBool(BusinessKeyRegistry.desktopShowWindowPinButtonKey) ??
-            true,
+            false,
       );
     } catch (_) {
       return null;

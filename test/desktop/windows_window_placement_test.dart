@@ -102,6 +102,7 @@ void main() {
     );
     // Of 280 visible logical pixels, 136 are draggable without the pin and
     // only 100 with it, below the 120-pixel threshold for a safe restore.
+    expect(resolve(const Offset(-1000, 100), displays: [primary])!.left, -1000);
     expect(placement(false)!.left, -1000);
     expect(placement(true)!.left, 0);
   });

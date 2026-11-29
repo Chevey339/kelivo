@@ -28,6 +28,7 @@ void main() {
     final settings = SettingsProvider(createBusinessTestPreferences());
     addTearDown(settings.dispose);
     await settings.loaded;
+    await settings.setDesktopShowWindowPinButton(true);
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: settings,

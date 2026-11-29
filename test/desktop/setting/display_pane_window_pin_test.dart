@@ -22,6 +22,7 @@ void main() {
     final harness = await createBusinessTestHarness();
     final settings = SettingsProvider(harness.preferences);
     addTearDown(settings.dispose);
+    expect(settings.desktopShowWindowPinButton, isFalse);
     await settings.loaded;
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
@@ -86,7 +87,13 @@ void main() {
     );
     final pin = find.byTooltip('Keep window on top');
     final unpin = find.byTooltip('Unpin window');
+    expect(tester.widget<IosSwitch>(toggle).value, isFalse);
+    expect(pin, findsNothing);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
     expect(tester.widget<IosSwitch>(toggle).value, isTrue);
+    expect(writes, isEmpty);
     await tester.tap(pin);
     await tester.pumpAndSettle();
     expect(unpin, findsOneWidget);
@@ -101,13 +108,12 @@ void main() {
       local.getBool(BusinessKeyRegistry.desktopShowWindowPinButtonKey),
       isFalse,
     );
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
     final reopened = SettingsProvider(harness.preferences);
     addTearDown(reopened.dispose);
     await reopened.loaded;
-    expect(reopened.desktopShowWindowPinButton, isFalse);
-
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
+    expect(reopened.desktopShowWindowPinButton, isTrue);
     expect(writes, [true]);
     await tester.tap(unpin);
     await tester.pumpAndSettle();

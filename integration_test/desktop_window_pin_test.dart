@@ -50,7 +50,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Keep window on top'));
+    final pin = find.byTooltip('Keep window on top');
+    expect(pin, findsNothing);
+    await settings.setDesktopShowWindowPinButton(true);
+    await tester.pumpAndSettle();
+    expect(await windowManager.isAlwaysOnTop(), isFalse);
+    await tester.tap(pin);
     await tester.pumpAndSettle();
     expect(await windowManager.isAlwaysOnTop(), isTrue);
 
