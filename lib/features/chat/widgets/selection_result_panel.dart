@@ -67,9 +67,10 @@ Future<void> showSelectionTranslationPanel(
         messages: [
           {
             'role': 'user',
-            'content': prompt.replaceAllMapped(
-              RegExp(r'\{source_text\}|\{target_lang\}'),
-              (match) => match[0] == '{source_text}' ? text : language,
+            'content': formatTranslationPrompt(
+              prompt,
+              sourceText: text,
+              targetLanguage: language,
             ),
           },
         ],
@@ -88,17 +89,10 @@ Future<void> showSelectionTranslationPanel(
       (locale.languageCode == 'zh'
           ? (locale.scriptCode == 'Hant' ? 'zh-TW' : 'zh-CN')
           : locale.languageCode);
-  final languages = settings.visibleTranslationLanguages;
-  final initial =
-      languages
-          .where(
-            (language) =>
-                language.code == preferred ||
-                language.displayName == preferred ||
-                language.nativeName == preferred,
-          )
-          .firstOrNull ??
-      languages.first;
+  final initial = selectionTranslationLanguage(
+    settings.visibleTranslationLanguages,
+    preferred,
+  );
   Widget panel(BuildContext context) => SelectionResultPanel(
     controller: controller,
     initialLanguage: initial,
@@ -196,7 +190,7 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
         items: [
           for (final language in languages)
             DesktopContextMenuItem(
-              label: languageDisplayName(l10n, language.code),
+              label: languageDisplayName(l10n, language),
               checked: language.code == _language.code,
               onTap: () => selected = language,
             ),
@@ -211,13 +205,14 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
           for (final language in languages)
             OptionSheetItem(
               value: language,
-              label: languageDisplayName(l10n, language.code),
+              label: languageDisplayName(l10n, language),
             ),
         ],
       );
     }
-    if (!mounted || selected == null || selected == _language) return;
-    setState(() => _language = selected!);
+    final language = selected;
+    if (!mounted || language == null || language.code == _language.code) return;
+    setState(() => _language = language);
     widget.onLanguageChanged?.call(_language);
     unawaited(widget.controller.translate(_language.displayName));
   }
@@ -243,7 +238,7 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
           children: [
             Flexible(
               child: Text(
-                languageDisplayName(l10n, _language.code),
+                languageDisplayName(l10n, _language),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

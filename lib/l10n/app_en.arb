@@ -8673,6 +8673,30 @@
   "@translationLanguageManagerHint": {
     "description": "Brief instructions above the translation languages list. Turning on a switch shows its language in translation menus. Drag handles on those rows change the order."
   },
+  "translationLanguageManagerAdd": "Add language",
+  "@translationLanguageManagerAdd": {
+    "description": "Action in the translation language manager and title of the form for adding a custom target language for model translations."
+  },
+  "translationLanguageManagerName": "Language name",
+  "@translationLanguageManagerName": {
+    "description": "Text field label when adding a custom translation target. The entered name appears in the picker and is passed to the translation model, for example Cantonese or Brazilian Portuguese."
+  },
+  "translationLanguageManagerFlag": "Flag emoji (optional)",
+  "@translationLanguageManagerFlag": {
+    "description": "Text field label in the custom translation language form. The user can paste a single flag emoji to display beside the language name. Leaving the field blank uses a globe."
+  },
+  "translationLanguageManagerInvalidFlag": "Enter a single flag emoji.",
+  "@translationLanguageManagerInvalidFlag": {
+    "description": "Validation message in the custom translation language form when the optional flag field contains text other than a single country or regional flag emoji."
+  },
+  "translationLanguageManagerAddAction": "Add",
+  "@translationLanguageManagerAddAction": {
+    "description": "Confirmation button in the custom translation language form. Adds the entered language to the draft list."
+  },
+  "translationLanguageManagerDuplicate": "This language is already in the list.",
+  "@translationLanguageManagerDuplicate": {
+    "description": "Validation message below the custom translation language name field when the same name already exists among visible or hidden translation targets."
+  },
   "translationLanguageManagerShown": "Shown in menus",
   "@translationLanguageManagerShown": {
     "description": "Section heading above the enabled translation languages. These languages appear in translation menus in this order."

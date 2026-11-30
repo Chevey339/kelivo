@@ -17113,6 +17113,25 @@ class AppLocalizationsTr extends AppLocalizations {
       'Gösterilecek dilleri açın. Sıralamak için sürükleyin.';
 
   @override
+  String get translationLanguageManagerAdd => 'Dil ekle';
+
+  @override
+  String get translationLanguageManagerName => 'Dil adı';
+
+  @override
+  String get translationLanguageManagerFlag => 'Bayrak emojisi (isteğe bağlı)';
+
+  @override
+  String get translationLanguageManagerInvalidFlag =>
+      'Tek bir bayrak emojisi girin.';
+
+  @override
+  String get translationLanguageManagerAddAction => 'Ekle';
+
+  @override
+  String get translationLanguageManagerDuplicate => 'Bu dil zaten listede.';
+
+  @override
   String get translationLanguageManagerShown => 'Menülerde gösterilir';
 
   @override

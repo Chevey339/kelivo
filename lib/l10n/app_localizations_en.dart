@@ -17007,6 +17007,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turn on the languages to show. Drag to reorder.';
 
   @override
+  String get translationLanguageManagerAdd => 'Add language';
+
+  @override
+  String get translationLanguageManagerName => 'Language name';
+
+  @override
+  String get translationLanguageManagerFlag => 'Flag emoji (optional)';
+
+  @override
+  String get translationLanguageManagerInvalidFlag =>
+      'Enter a single flag emoji.';
+
+  @override
+  String get translationLanguageManagerAddAction => 'Add';
+
+  @override
+  String get translationLanguageManagerDuplicate =>
+      'This language is already in the list.';
+
+  @override
   String get translationLanguageManagerShown => 'Shown in menus';
 
   @override

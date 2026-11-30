@@ -121,9 +121,11 @@ class _TranslatePageState extends State<TranslatePage> {
     }
     final settings = context.read<SettingsProvider>();
     final cfg = settings.getProviderConfig(pk);
-    final p = settings.translatePrompt
-        .replaceAll('{source_text}', txt)
-        .replaceAll('{target_lang}', languageDisplayName(l10n, target.code));
+    final prompt = formatTranslationPrompt(
+      settings.translatePrompt,
+      sourceText: txt,
+      targetLanguage: languageDisplayName(l10n, target),
+    );
 
     setState(() {
       _loading = true;
@@ -136,7 +138,7 @@ class _TranslatePageState extends State<TranslatePage> {
         config: cfg,
         modelId: mid,
         messages: [
-          {'role': 'user', 'content': p},
+          {'role': 'user', 'content': prompt},
         ],
         reasoning: settings.translateGenerationReasoningFor(
           context.read<AssistantProvider>().currentAssistant,
@@ -373,7 +375,7 @@ class _TranslatePageState extends State<TranslatePage> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              languageDisplayName(l10n, target.code),
+                              languageDisplayName(l10n, target),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

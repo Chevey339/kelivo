@@ -12,8 +12,8 @@ import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 
-String languageDisplayName(AppLocalizations l10n, String languageCode) {
-  switch (languageCode) {
+String languageDisplayName(AppLocalizations l10n, LanguageOption language) {
+  switch (language.code) {
     case 'zh-CN':
       return l10n.languageDisplaySimplifiedChinese;
     case 'en':
@@ -41,7 +41,7 @@ String languageDisplayName(AppLocalizations l10n, String languageCode) {
     case 'es':
       return l10n.languageDisplaySpanish;
     default:
-      return languageCode;
+      return language.displayName;
   }
 }
 
@@ -79,7 +79,7 @@ Future<LanguageOption?> showLanguageSelector(
     ...languages.map(
       (lang) => DesktopContextMenuItem(
         icon: null,
-        label: '${lang.flag} ${languageDisplayName(l10n, lang.code)}',
+        label: '${lang.flag} ${languageDisplayName(l10n, lang)}',
         onTap: () => selected = lang,
       ),
     ),
@@ -215,7 +215,7 @@ class _LanguageSelectSheet extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  languageDisplayName(l10n, lang.code),
+                  languageDisplayName(l10n, lang),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: AppFontWeights.medium,

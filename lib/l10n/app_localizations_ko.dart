@@ -16485,6 +16485,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get translationLanguageManagerHint => '표시할 언어를 켜세요. 드래그하여 순서를 변경하세요.';
 
   @override
+  String get translationLanguageManagerAdd => '언어 추가';
+
+  @override
+  String get translationLanguageManagerName => '언어 이름';
+
+  @override
+  String get translationLanguageManagerFlag => '국기 이모지(선택 사항)';
+
+  @override
+  String get translationLanguageManagerInvalidFlag => '국기 이모지를 하나만 입력하세요.';
+
+  @override
+  String get translationLanguageManagerAddAction => '추가';
+
+  @override
+  String get translationLanguageManagerDuplicate => '이 언어는 이미 목록에 있습니다.';
+
+  @override
   String get translationLanguageManagerShown => '메뉴에 표시됨';
 
   @override

@@ -29820,6 +29820,42 @@ abstract class AppLocalizations {
   /// **'Turn on the languages to show. Drag to reorder.'**
   String get translationLanguageManagerHint;
 
+  /// Action in the translation language manager and title of the form for adding a custom target language for model translations.
+  ///
+  /// In en, this message translates to:
+  /// **'Add language'**
+  String get translationLanguageManagerAdd;
+
+  /// Text field label when adding a custom translation target. The entered name appears in the picker and is passed to the translation model, for example Cantonese or Brazilian Portuguese.
+  ///
+  /// In en, this message translates to:
+  /// **'Language name'**
+  String get translationLanguageManagerName;
+
+  /// Text field label in the custom translation language form. The user can paste a single flag emoji to display beside the language name. Leaving the field blank uses a globe.
+  ///
+  /// In en, this message translates to:
+  /// **'Flag emoji (optional)'**
+  String get translationLanguageManagerFlag;
+
+  /// Validation message in the custom translation language form when the optional flag field contains text other than a single country or regional flag emoji.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a single flag emoji.'**
+  String get translationLanguageManagerInvalidFlag;
+
+  /// Confirmation button in the custom translation language form. Adds the entered language to the draft list.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get translationLanguageManagerAddAction;
+
+  /// Validation message below the custom translation language name field when the same name already exists among visible or hidden translation targets.
+  ///
+  /// In en, this message translates to:
+  /// **'This language is already in the list.'**
+  String get translationLanguageManagerDuplicate;
+
   /// Section heading above the enabled translation languages. These languages appear in translation menus in this order.
   ///
   /// In en, this message translates to:

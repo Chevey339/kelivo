@@ -5,9 +5,14 @@ import '../../../core/models/translation_language.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/form_sheet.dart';
+import '../../../shared/widgets/ios_form_text_field.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
+import '../../../shared/widgets/ios_text_button.dart';
+import '../../../shared/widgets/section_card.dart';
 import '../../../theme/app_semantic_colors.dart';
+import '../../settings/widgets/custom_theme_widgets.dart';
 import '../../settings/widgets/language_select_sheet.dart';
 
 class TranslationLanguagesEditor extends StatefulWidget {
@@ -28,38 +33,99 @@ class TranslationLanguagesEditor extends StatefulWidget {
       _TranslationLanguagesEditorState();
 }
 
-class _TranslationLanguagesEditorState
-    extends State<TranslationLanguagesEditor> {
+class _TranslationLanguagesEditorState extends State<TranslationLanguagesEditor>
+    implements PopEntry<Object?> {
   late final _settings = context.read<SettingsProvider>();
   late final _selected = _settings.visibleTranslationLanguages.toList();
-  bool _saving = false;
+  late final _custom = _settings.customTranslationLanguages.toList();
+  ModalRoute<dynamic>? _route;
+  @override
+  final ValueNotifier<bool> canPopNotifier = ValueNotifier(true);
   bool _saveFailed = false;
 
+  bool get _saving => !canPopNotifier.value;
   bool get _canSave => !_saving && _selected.isNotEmpty;
+  Iterable<LanguageOption> get _languages =>
+      supportedLanguages.followedBy(_custom);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route == _route) return;
+    _route?.unregisterPopEntry(this);
+    _route = route;
+    route?.registerPopEntry(this);
+  }
+
+  @override
+  void onPopInvoked(bool didPop) {}
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {}
+
+  @override
+  void dispose() {
+    _route?.unregisterPopEntry(this);
+    canPopNotifier.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addLanguage() async {
+    if (_saving || ModalRoute.of(context)?.isCurrent != true) return;
+    final l10n = AppLocalizations.of(context)!;
+    final form = _TranslationLanguageForm(
+      compact: widget.compact,
+      usedNames: {
+        for (final language in _languages) ...[
+          language.displayName.toLowerCase(),
+          language.nativeName.toLowerCase(),
+          languageDisplayName(l10n, language).toLowerCase(),
+        ],
+      },
+    );
+    final language = widget.compact
+        ? await showAppDialog<LanguageOption>(
+            context,
+            maxWidth: 360,
+            child: form,
+          )
+        : await showFormSheet<LanguageOption>(context, builder: (_) => form);
+    if (!mounted || language == null) return;
+    setState(() {
+      _custom.add(language);
+      _selected.add(language);
+    });
+  }
 
   Future<void> _save() async {
     if (!_canSave) return;
     setState(() {
-      _saving = true;
+      // A close event can arrive before the next frame rebuilds the editor.
+      canPopNotifier.value = false;
       _saveFailed = false;
     });
     try {
-      await _settings.setVisibleTranslationLanguages(
-        _selected.map((language) => language.code),
+      await _settings.setTranslationLanguages(
+        visibleCodes: _selected.map((language) => language.code),
+        customFlagsByName: {
+          for (final language in _custom) language.displayName: language.flag,
+        },
       );
       if (!mounted) return;
-      setState(() => _saving = false);
+      setState(() => canPopNotifier.value = true);
       widget.onSaved();
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _saving = false;
+        canPopNotifier.value = true;
         _saveFailed = true;
       });
     }
   }
 
   void _reorder(int oldIndex, int newIndex) {
+    if (_saving) return;
     setState(() => _selected.insert(newIndex, _selected.removeAt(oldIndex)));
   }
 
@@ -67,7 +133,7 @@ class _TranslationLanguagesEditorState
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final visible = index != null;
-    final label = languageDisplayName(l10n, language.code);
+    final label = languageDisplayName(l10n, language);
     final compact = widget.compact;
 
     void toggle(bool enabled) {
@@ -142,7 +208,7 @@ class _TranslationLanguagesEditorState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final hidden = supportedLanguages
+    final hidden = _languages
         .where((language) => !_selected.contains(language))
         .toList();
     final status = _selected.isEmpty
@@ -171,6 +237,17 @@ class _TranslationLanguagesEditorState
                 style: TextStyle(fontSize: 13, color: cs.error),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: IosTextButton(
+                icon: Lucide.Plus,
+                label: l10n.translationLanguageManagerAdd,
+                onPressed: _saving ? null : _addLanguage,
+              ),
+            ),
+          ),
           Flexible(
             child: ReorderableListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
@@ -211,6 +288,119 @@ class _TranslationLanguagesEditorState
         ],
       ),
       _canSave ? _save : null,
+    );
+  }
+}
+
+class _TranslationLanguageForm extends StatefulWidget {
+  const _TranslationLanguageForm({
+    required this.compact,
+    required this.usedNames,
+  });
+
+  final bool compact;
+  final Set<String> usedNames;
+
+  @override
+  State<_TranslationLanguageForm> createState() =>
+      _TranslationLanguageFormState();
+}
+
+class _TranslationLanguageFormState extends State<_TranslationLanguageForm> {
+  final _nameController = TextEditingController();
+  final _flagController = TextEditingController();
+
+  String get _name => _nameController.text.trim();
+  bool get _duplicate => widget.usedNames.contains(_name.toLowerCase());
+  bool get _invalidFlag =>
+      !LanguageOption.isValidCustomFlag(_flagController.text);
+  bool get _canAdd => _name.isNotEmpty && !_duplicate && !_invalidFlag;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _flagController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_canAdd && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(
+        context,
+      ).pop(LanguageOption.custom(_name, flag: _flagController.text));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final title = l10n.translationLanguageManagerAdd;
+    final action = l10n.translationLanguageManagerAddAction;
+    final onAdd = _canAdd ? _submit : null;
+    final error = _duplicate
+        ? l10n.translationLanguageManagerDuplicate
+        : _invalidFlag
+        ? l10n.translationLanguageManagerInvalidFlag
+        : null;
+    final fields = SectionCard(
+      children: [
+        IosFormTextField(
+          label: l10n.translationLanguageManagerName,
+          controller: _nameController,
+          inlineLabel: false,
+          autofocus: true,
+          autocorrect: false,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() {}),
+        ),
+        IosFormTextField(
+          label: l10n.translationLanguageManagerFlag,
+          controller: _flagController,
+          hintText: '🇧🇷',
+          inlineLabel: false,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _submit(),
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    );
+    if (widget.compact) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppDialogHeader(
+            title: title,
+            actions: [IosTextButton(label: action, onPressed: onAdd)],
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: fields,
+            ),
+          ),
+        ],
+      );
+    }
+    return FormSheet(
+      title: title,
+      actions: FormSheetActions(
+        cancelLabel: MaterialLocalizations.of(context).cancelButtonLabel,
+        confirmLabel: action,
+        onCancel: () => Navigator.of(context).maybePop(),
+        onConfirm: onAdd,
+      ),
+      children: [fields],
     );
   }
 }

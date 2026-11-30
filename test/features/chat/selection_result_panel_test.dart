@@ -12,13 +12,28 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('selection translation prefers a saved code over a custom name', () {
+    final custom = LanguageOption.custom('en');
+    final english = supportedLanguages.firstWhere(
+      (language) => language.code == 'en',
+    );
+    final languages = [custom, english];
+    expect(selectionTranslationLanguage(languages, 'en'), same(english));
+    expect(selectionTranslationLanguage(languages, 'English'), same(english));
+    expect(selectionTranslationLanguage(languages, custom.code), same(custom));
+  });
+
   testWidgets(
     'translation states, language change and copy use the current result',
     (tester) async {
       final settings = SettingsProvider(createBusinessTestPreferences());
       await settings.loaded;
       addTearDown(settings.dispose);
-      await settings.setVisibleTranslationLanguages(['zh-CN', 'en']);
+      const customName = '粤语';
+      await settings.setTranslationLanguages(
+        visibleCodes: ['zh-CN', LanguageOption.custom(customName).code],
+        customFlagsByName: {customName: ''},
+      );
       final runs = <StreamController<String>>[];
       final languages = <String>[];
       String? copied;
@@ -100,9 +115,9 @@ void main() {
       await tester.tap(find.text('简体中文'));
       await tester.pumpAndSettle();
       expect(find.text('阿拉伯语'), findsNothing);
-      await tester.tap(find.text('English').last);
+      await tester.tap(find.text(customName).last);
       await tester.pump();
-      expect(languages.last, 'English');
+      expect(languages.last, customName);
       expect(find.text('完整译文'), findsNothing);
       runs.last.add('New translation');
       unawaited(runs.last.close());
@@ -113,8 +128,8 @@ void main() {
       expect(languages, [
         'Simplified Chinese',
         'Simplified Chinese',
-        'English',
-        'English',
+        customName,
+        customName,
       ]);
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();

@@ -457,6 +457,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _translateTargetLangKey = 'translate_target_lang_v1';
   static const String _translateVisibleLanguageCodesKey =
       'translate_visible_language_codes_v1';
+  static const String _translateCustomLanguagesKey =
+      'translate_custom_languages_v1';
   static const String _ocrEnabledKey = 'ocr_enabled_v1';
   static const String _learningModeEnabledKey = 'learning_mode_enabled_v1';
   static const String _learningModePromptKey = 'learning_mode_prompt_v1';
@@ -920,8 +922,12 @@ class SettingsProvider extends ChangeNotifier {
     if (targetLang != null && targetLang.trim().isNotEmpty) {
       _translateTargetLang = targetLang.trim();
     }
+    _customTranslationLanguages = _decodeCustomTranslationLanguages(
+      prefs.get(_translateCustomLanguagesKey),
+    );
     final visibleLanguages = _translationLanguagesForCodes(
       prefs.getStringList(_translateVisibleLanguageCodesKey) ?? const [],
+      _customTranslationLanguages,
     );
     _visibleTranslationLanguages = visibleLanguages.isEmpty
         ? supportedLanguages
@@ -4366,12 +4372,51 @@ Please translate the <source_text> section:
   List<LanguageOption> _visibleTranslationLanguages = supportedLanguages;
   List<LanguageOption> get visibleTranslationLanguages =>
       _visibleTranslationLanguages;
+  List<LanguageOption> _customTranslationLanguages = const [];
+  List<LanguageOption> get customTranslationLanguages =>
+      _customTranslationLanguages;
+
+  static List<LanguageOption> _decodeCustomTranslationLanguages(Object? value) {
+    if (value is! String) return const [];
+    try {
+      final decoded = jsonDecode(value);
+      if (decoded is! Map<String, dynamic>) return const [];
+      return _customTranslationLanguagesForFlags({
+        for (final entry in decoded.entries)
+          if (entry.value case final String flag) entry.key: flag,
+      });
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  static List<LanguageOption> _customTranslationLanguagesForFlags(
+    Map<String, String> flagsByName,
+  ) {
+    final usedNames = {
+      for (final language in supportedLanguages) ...[
+        language.displayName.toLowerCase(),
+        language.nativeName.toLowerCase(),
+      ],
+    };
+    final languages = <LanguageOption>[];
+    for (final entry in flagsByName.entries) {
+      final language = LanguageOption.custom(entry.key, flag: entry.value);
+      if (language.displayName.isNotEmpty &&
+          usedNames.add(language.displayName.toLowerCase())) {
+        languages.add(language);
+      }
+    }
+    return List.unmodifiable(languages);
+  }
 
   static List<LanguageOption> _translationLanguagesForCodes(
     Iterable<String> codes,
+    List<LanguageOption> customLanguages,
   ) {
     final byCode = {
       for (final language in supportedLanguages) language.code: language,
+      for (final language in customLanguages) language.code: language,
     };
     return List.unmodifiable([
       for (final code in codes.toSet())
@@ -4379,17 +4424,24 @@ Please translate the <source_text> section:
     ]);
   }
 
-  Future<void> setVisibleTranslationLanguages(Iterable<String> codes) async {
-    final languages = _translationLanguagesForCodes(codes);
+  Future<void> setTranslationLanguages({
+    required Iterable<String> visibleCodes,
+    required Map<String, String> customFlagsByName,
+  }) async {
+    final custom = _customTranslationLanguagesForFlags(customFlagsByName);
+    final languages = _translationLanguagesForCodes(visibleCodes, custom);
     if (languages.isEmpty) return;
     await loaded;
-    if (listEquals(languages, supportedLanguages)) {
-      await _preferences.remove(_translateVisibleLanguageCodesKey);
-    } else {
-      await _preferences.setStringList(_translateVisibleLanguageCodesKey, [
-        for (final language in languages) language.code,
-      ]);
-    }
+    await _preferences.setMany({
+      _translateCustomLanguagesKey: jsonEncode({
+        for (final language in custom) language.displayName: language.flag,
+      }),
+      _translateVisibleLanguageCodesKey:
+          listEquals(languages, supportedLanguages)
+          ? const <String>[]
+          : [for (final language in languages) language.code],
+    });
+    _customTranslationLanguages = custom;
     _visibleTranslationLanguages = languages;
     notifyListeners();
   }
@@ -6899,6 +6951,7 @@ Requirements:
     copy._translatePrompt = _translatePrompt;
     copy._translateTargetLang = _translateTargetLang;
     copy._visibleTranslationLanguages = _visibleTranslationLanguages;
+    copy._customTranslationLanguages = _customTranslationLanguages;
     copy._ocrModelProvider = _ocrModelProvider;
     copy._ocrModelId = _ocrModelId;
     copy._ocrPrompt = _ocrPrompt;

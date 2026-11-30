@@ -17298,6 +17298,26 @@ class AppLocalizationsRu extends AppLocalizations {
       'Включите языки, которые должны отображаться. Перетаскивайте для изменения порядка.';
 
   @override
+  String get translationLanguageManagerAdd => 'Добавить язык';
+
+  @override
+  String get translationLanguageManagerName => 'Название языка';
+
+  @override
+  String get translationLanguageManagerFlag => 'Эмодзи флага (необязательно)';
+
+  @override
+  String get translationLanguageManagerInvalidFlag =>
+      'Введите один эмодзи флага.';
+
+  @override
+  String get translationLanguageManagerAddAction => 'Добавить';
+
+  @override
+  String get translationLanguageManagerDuplicate =>
+      'Этот язык уже есть в списке.';
+
+  @override
   String get translationLanguageManagerShown => 'Показаны в меню';
 
   @override

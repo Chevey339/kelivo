@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/models/chat_message.dart';
+import '../../../core/models/translation_language.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/api/chat_api_service.dart';
@@ -139,16 +140,16 @@ class TranslationService {
     // 用户已选择语言且模型配置有效，通知开始翻译
     onTranslationStarted();
 
-    // 提取要翻译的文本内容
-    String textToTranslate = message.content;
     final runToken = Object();
     _runs[message.id] = runToken;
 
     try {
       // 构建翻译 prompt
-      String prompt = settings.translatePrompt
-          .replaceAll('{source_text}', textToTranslate)
-          .replaceAll('{target_lang}', language.displayName);
+      final prompt = formatTranslationPrompt(
+        settings.translatePrompt,
+        sourceText: message.content,
+        targetLanguage: language.displayName,
+      );
 
       // 创建翻译请求
       final provider = settings.getProviderConfig(translateProvider);

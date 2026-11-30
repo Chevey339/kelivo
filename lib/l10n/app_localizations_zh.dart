@@ -16095,6 +16095,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get translationLanguageManagerHint => '开启开关即可显示，拖动调整顺序。';
 
   @override
+  String get translationLanguageManagerAdd => '添加语言';
+
+  @override
+  String get translationLanguageManagerName => '语言名称';
+
+  @override
+  String get translationLanguageManagerFlag => '国旗表情（可选）';
+
+  @override
+  String get translationLanguageManagerInvalidFlag => '请输入一个国旗表情。';
+
+  @override
+  String get translationLanguageManagerAddAction => '添加';
+
+  @override
+  String get translationLanguageManagerDuplicate => '列表中已有此语言。';
+
+  @override
   String get translationLanguageManagerShown => '显示在菜单中';
 
   @override
@@ -34704,6 +34722,24 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get translationLanguageManagerHint => '开启开关即可显示，拖动调整顺序。';
+
+  @override
+  String get translationLanguageManagerAdd => '添加语言';
+
+  @override
+  String get translationLanguageManagerName => '语言名称';
+
+  @override
+  String get translationLanguageManagerFlag => '国旗表情（可选）';
+
+  @override
+  String get translationLanguageManagerInvalidFlag => '请输入一个国旗表情。';
+
+  @override
+  String get translationLanguageManagerAddAction => '添加';
+
+  @override
+  String get translationLanguageManagerDuplicate => '列表中已有此语言。';
 
   @override
   String get translationLanguageManagerShown => '显示在菜单中';
@@ -53337,6 +53373,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get translationLanguageManagerHint => '開啟開關即可顯示，拖曳調整順序。';
+
+  @override
+  String get translationLanguageManagerAdd => '新增語言';
+
+  @override
+  String get translationLanguageManagerName => '語言名稱';
+
+  @override
+  String get translationLanguageManagerFlag => '國旗表情（選填）';
+
+  @override
+  String get translationLanguageManagerInvalidFlag => '請輸入一個國旗表情符號。';
+
+  @override
+  String get translationLanguageManagerAddAction => '新增';
+
+  @override
+  String get translationLanguageManagerDuplicate => '清單中已有此語言。';
 
   @override
   String get translationLanguageManagerShown => '顯示於選單中';
