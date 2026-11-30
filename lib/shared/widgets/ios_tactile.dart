@@ -247,6 +247,7 @@ class IosCardPress extends StatefulWidget {
     this.duration,
     this.haptics = true,
     this.focusable = false,
+    this.focusNode,
     this.mouseCursor = SystemMouseCursors.click,
   });
 
@@ -267,6 +268,7 @@ class IosCardPress extends StatefulWidget {
   // Whether to perform a soft haptic on tap (also gated by settings/global toggles)
   final bool haptics;
   final bool focusable;
+  final FocusNode? focusNode;
   final MouseCursor mouseCursor;
 
   @override
@@ -449,6 +451,7 @@ class _IosCardPressState extends State<IosCardPress> {
     );
     if (!widget.focusable) return interactiveContent;
     return FocusableActionDetector(
+      focusNode: widget.focusNode,
       enabled: widget.onTap != null,
       onShowFocusHighlight: (value) => setState(() => _focused = value),
       shortcuts: const {

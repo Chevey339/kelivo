@@ -37,15 +37,21 @@ class MessageTokenUsage {
   final int? requests, durationMs, firstResponseMs, firstTokenMs;
   final String? providerId, modelId;
 
-  TokenUsage forScope(bool wholeTurn) => wholeTurn ? turn : last ?? turn;
+  TokenUsage get _turnUsage => requests == 1 ? turn.withInferredSplit() : turn;
+
+  TokenUsage forScope(bool wholeTurn) =>
+      wholeTurn ? _turnUsage : last?.withInferredSplit() ?? _turnUsage;
 
   bool get canSwitchScope =>
       last != null &&
       ((requests ?? 0) > 1 || turn.totalTokens != last!.totalTokens);
 
-  double? get speed => (durationMs ?? 0) > 0 && turn.completionTokens > 0
-      ? turn.completionTokens * 1000 / durationMs!
-      : null;
+  double? get speed {
+    final output = _turnUsage.completionTokens;
+    return (durationMs ?? 0) > 0 && output > 0
+        ? output * 1000 / durationMs!
+        : null;
+  }
 
   TokenUsageModel resolveModel(SettingsProvider settings) {
     final provider = providerId?.trim();

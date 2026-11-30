@@ -229,6 +229,8 @@ class SettingsSearchIndex {
           l.settingsPageDisplay,
         if (!desktop && destination == SettingsSearchDestination.themeAdvanced)
           l.displaySettingsPageThemeSettingsTitle,
+        if (!desktop && destination == SettingsSearchDestination.tokenUsage)
+          l.displaySettingsPageChatItemDisplayTitle,
         if (!page) destination.title(l),
       ];
       items.add(
@@ -643,7 +645,7 @@ class SettingsSearchIndex {
       SettingsSearchDestination.tokenUsage,
       (l) => l.tokenUsageDisplayTitle,
       page: true,
-      targetLabel: desktop ? l.tokenUsageDisplayTitle : null,
+      targetLabel: desktop ? l.displaySettingsPageShowTokenStatsTitle : null,
       keywords:
           'token usage footer position cache speed cost requests 页脚 位置 缓存 速度 费用 请求次数',
     );
@@ -651,6 +653,7 @@ class SettingsSearchIndex {
       'displaySettingsPageShowTotalTokensTitle',
       SettingsSearchDestination.tokenUsage,
       (l) => l.displaySettingsPageShowTotalTokensTitle,
+      targetLabel: desktop ? null : l.tokenUsageShowWholeTurn,
       keywords: 'token usage total API finish 累计 整轮 消耗 用量',
     );
     add(

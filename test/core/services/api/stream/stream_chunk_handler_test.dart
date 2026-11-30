@@ -115,6 +115,28 @@ void main() {
     },
   );
   test(
+    'resolve partial splits per request while keeping total-only requests unsplit',
+    () {
+      final handler = StreamChunkHandler()
+        ..handle(const Usage(TokenUsage(totalTokens: 500)))
+        ..handle(
+          const Usage(TokenUsage(promptTokens: 50), startsRequest: true),
+        );
+      expect(handler.totalUsage!.completionTokens, 0);
+      handler.startRequest();
+      expect(handler.usage, isNull);
+      handler.handle(
+        const Usage(
+          TokenUsage(totalTokens: 1000, completionTokens: 100),
+          startsRequest: true,
+        ),
+      );
+      expect(handler.totalUsage!.totalTokens, 1550);
+      expect(handler.totalUsage!.promptTokens, 950);
+      expect(handler.totalUsage!.completionTokens, 100);
+    },
+  );
+  test(
     'sum requests once while merging partial and repeated usage updates',
     () {
       final handler = StreamChunkHandler();

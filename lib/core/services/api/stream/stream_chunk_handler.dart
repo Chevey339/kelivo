@@ -74,11 +74,25 @@ class StreamChunkHandler {
   TokenUsage? _resultTotalUsage;
 
   /// All API requests in this turn. [usage] remains the latest request only.
-  TokenUsage? get totalUsage =>
-      _resultTotalUsage ??
-      (_completedUsage == null
-          ? usage
-          : _completedUsage! + (usage ?? const TokenUsage()));
+  TokenUsage? get totalUsage {
+    final result = _resultTotalUsage;
+    if (result != null) return result;
+    final current = usage?.withInferredSplit();
+    final completed = _completedUsage;
+    if (completed == null) return current;
+    return current == null ? completed : completed + current;
+  }
+
+  /// The next request starts without usage, even if it fails before sending
+  /// its first usage chunk. Keep completed requests in the turn total.
+  void startRequest() {
+    final previous = usage?.withInferredSplit();
+    if (previous == null) return;
+    final completed = _completedUsage;
+    _completedUsage = completed == null ? previous : completed + previous;
+    usage = null;
+  }
+
   dynamic reasoningDetails;
   bool finished = false;
   String? finishReason;
@@ -366,13 +380,7 @@ class StreamChunkHandler {
           server: true,
         );
       case Usage(:final usage, :final startsRequest):
-        if (startsRequest) {
-          if (this.usage != null) {
-            _completedUsage =
-                (_completedUsage ?? const TokenUsage()) + this.usage!;
-          }
-          this.usage = null;
-        }
+        if (startsRequest) startRequest();
         this.usage = (this.usage ?? const TokenUsage()).merge(usage);
       case final RetryPending pending:
         onRetry?.call(pending);

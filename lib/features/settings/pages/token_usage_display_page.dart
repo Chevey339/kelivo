@@ -56,106 +56,124 @@ class TokenUsageDisplayPage extends StatelessWidget {
       ),
       body: SafeArea(
         top: false,
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          children: [
-            heading(l.codeBlockPreviewButton, first: true),
-            const TokenUsagePreview(desktop: false),
-            heading(l.tokenUsagePosition),
-            SectionCard(
-              radius: 14,
-              borderSide: tokenSettingsBorder(context),
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SlidingSegmentedTabs(
-                    compact: true,
-                    height: 40,
-                    trackPadding: 4,
-                    backgroundColor: cs.outlineVariant.withValues(
-                      alpha: cs.brightness == Brightness.dark ? .08 : .05,
-                    ),
-                    labelStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    fitLabels: true,
-                    borderRadius: 20,
-                    tabs: [
-                      for (final p in TokenFooterPlacement.values)
-                        SegmentedTab(label: tokenPlacementLabel(p, l)),
-                    ],
-                    index: s.tokenFooterPlacement.index,
-                    onChanged: (i) => s.setTokenFooterPlacement(
-                      TokenFooterPlacement.values[i],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 8, 2, 0),
-                    child: Text(
-                      s.tokenFooterPlacement == TokenFooterPlacement.corner
-                          ? l.tokenUsageCornerHint
-                          : l.tokenUsageBelowHint,
-                      style: small,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            heading(l.tokenUsageInlineMobile),
-            SectionCard(
-              radius: 14,
-              borderSide: tokenSettingsBorder(context),
-              padding: EdgeInsets.zero,
-              children: [
-                for (final item in TokenFooterItem.values) ...[
-                  if (item.index > 0)
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: cs.outlineVariant.withValues(
-                        alpha: cs.brightness == Brightness.dark ? .12 : .08,
-                      ),
-                    ),
-                  _ItemRow(item: item),
-                ],
-              ],
-            ),
-            note(l.tokenUsageRequestsHint),
-            heading(l.tokenUsageMultiRequest),
-            SettingsSearchTarget.wrap(
-              context,
-              l.displaySettingsPageShowTotalTokensTitle,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              heading(l.codeBlockPreviewButton, first: true),
+              const TokenUsagePreview(desktop: false),
+              heading(l.tokenUsagePosition),
               SectionCard(
                 radius: 14,
                 borderSide: tokenSettingsBorder(context),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l.tokenUsageShowWholeTurn,
-                            style: const TextStyle(fontSize: 15),
-                          ),
-                        ),
-                        IosSwitch(
-                          focusable: true,
-                          value: s.showTotalTokens,
-                          onChanged: s.setShowTotalTokens,
-                          semanticLabel: l.tokenUsageShowWholeTurn,
-                        ),
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SlidingSegmentedTabs(
+                      compact: true,
+                      height: 40,
+                      trackPadding: 4,
+                      backgroundColor: cs.outlineVariant.withValues(
+                        alpha: cs.brightness == Brightness.dark ? .08 : .05,
+                      ),
+                      labelStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      fitLabels: true,
+                      borderRadius: 20,
+                      tabs: [
+                        for (final p in TokenFooterPlacement.values)
+                          SegmentedTab(label: tokenPlacementLabel(p, l)),
                       ],
+                      index: s.tokenFooterPlacement.index,
+                      onChanged: (i) => s.setTokenFooterPlacement(
+                        TokenFooterPlacement.values[i],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 8, 2, 0),
+                      child: Text(
+                        s.tokenFooterPlacement == TokenFooterPlacement.corner
+                            ? l.tokenUsageCornerHint
+                            : l.tokenUsageBelowHint,
+                        style: small,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              heading(l.tokenUsageInlineMobile),
+              SectionCard(
+                radius: 14,
+                borderSide: tokenSettingsBorder(context),
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final item in TokenFooterItem.values) ...[
+                    if (item.index > 0)
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: cs.outlineVariant.withValues(
+                          alpha: cs.brightness == Brightness.dark ? .12 : .08,
+                        ),
+                      ),
+                    _ItemRow(item: item),
+                  ],
+                ],
+              ),
+              note(l.tokenUsageRequestsHint),
+              heading(l.tokenUsageMultiRequest),
+              SettingsSearchTarget.wrap(
+                context,
+                l.tokenUsageShowWholeTurn,
+                SectionCard(
+                  radius: 14,
+                  borderSide: tokenSettingsBorder(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: ExcludeSemantics(
+                              child: IosCardPress(
+                                baseColor: Colors.transparent,
+                                onTap: () =>
+                                    s.setShowTotalTokens(!s.showTotalTokens),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                  ),
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      l.tokenUsageShowWholeTurn,
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          IosSwitch(
+                            focusable: true,
+                            value: s.showTotalTokens,
+                            onChanged: s.setShowTotalTokens,
+                            semanticLabel: l.tokenUsageShowWholeTurn,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            note(l.displaySettingsPageShowTotalTokensSubtitle),
-          ],
+              note(l.displaySettingsPageShowTotalTokensSubtitle),
+            ],
+          ),
         ),
       ),
     );

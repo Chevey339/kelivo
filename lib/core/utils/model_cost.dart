@@ -58,6 +58,19 @@ final class UsagePrice {
   final double cacheWrite;
   final String currency;
 
+  @override
+  bool operator ==(Object other) =>
+      other is UsagePrice &&
+      input == other.input &&
+      output == other.output &&
+      cacheRead == other.cacheRead &&
+      cacheWrite == other.cacheWrite &&
+      currency == other.currency;
+
+  @override
+  int get hashCode =>
+      Object.hash(input, output, cacheRead, cacheWrite, currency);
+
   /// A price per million tokens is also the cost of one token in millionths.
   /// The ledger's SQL repricing repeats this arithmetic; keep them in step.
   double micros(TokenUsage usage) {

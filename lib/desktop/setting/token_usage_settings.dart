@@ -49,11 +49,7 @@ class DesktopTokenUsageSettings extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        SettingsSearchTarget.wrap(
-          context,
-          l.tokenUsageDisplayTitle,
-          const TokenUsagePreview(desktop: true),
-        ),
+        const TokenUsagePreview(desktop: true),
         const SizedBox(height: 16),
         SectionCard(
           radius: 14,

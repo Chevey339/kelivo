@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import 'package:Kelivo/core/models/model_spec.dart';
 import 'package:Kelivo/core/models/token_usage.dart';
+import 'package:Kelivo/core/utils/model_cost.dart';
 import 'package:Kelivo/features/chat/models/message_token_usage.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/features/chat/widgets/token_detail_popup.dart';
@@ -808,6 +809,106 @@ void main() {
       expect(find.text('500.0 tok/s'), findsOneWidget);
       expect(settings.showTotalTokens, isFalse);
     },
+  );
+
+  testWidgets('uses the reported final total when the token split is missing', (
+    tester,
+  ) async {
+    final settings = _PricedSettings();
+    addTearDown(settings.dispose);
+    await tester.pumpWidget(
+      _harness(
+        settings: settings,
+        child: const TokenDetailPopup(
+          data: MessageTokenUsage(
+            turn: TokenUsage(totalTokens: 30000),
+            last: TokenUsage(totalTokens: 10000),
+            requests: 2,
+            providerId: 'openai',
+            modelId: 'priced-model',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('5% of context window · 200k'), findsOneWidget);
+    await tester.tap(find.text('Whole turn'));
+    await tester.pumpAndSettle();
+    expect(find.text('30,000 tokens'), findsOneWidget);
+    expect(find.text('5% of context window · 200k'), findsOneWidget);
+  });
+
+  testWidgets(
+    'the footer charges the recoverable output when only input and total are reported',
+    (tester) async {
+      final settings = _PricedSettings();
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      await settings.toggleTokenFooterItem(TokenFooterItem.inputOutput);
+      await settings.toggleTokenFooterItem(TokenFooterItem.cost);
+      await tester.pumpWidget(
+        _harness(
+          settings: settings,
+          child: const TokenDisplayWidget(
+            data: MessageTokenUsage(
+              turn: TokenUsage(promptTokens: 900, totalTokens: 1000),
+              requests: 1,
+              providerId: 'openai',
+              modelId: 'priced-model',
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('↑900 ↓100'), findsOneWidget);
+      expect(find.textContaining(r'$0.0014'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'priced footers rebuild only when their selected settings change',
+    (tester) async {
+      final settings = _PricedSettings();
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      await settings.toggleTokenFooterItem(TokenFooterItem.cost);
+      await tester.pumpWidget(_harness(settings: settings, child: _fullStats));
+      final footer = find.byType(TokenFooterLabel);
+      final before = tester.widget<TokenFooterLabel>(footer);
+      expect(find.textContaining(r'$'), findsOneWidget);
+      await settings.setShowReasoningLevelBadge(true);
+      await tester.pump();
+      expect(tester.widget<TokenFooterLabel>(footer), same(before));
+      await settings.setUsageCurrency(
+        const UsageCurrency(display: 'CNY', cnyPerUsd: 7),
+      );
+      await tester.pump();
+      expect(find.textContaining('¥'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Escape dismisses a mouse-pinned popup while composing a message',
+    (tester) async {
+      await tester.pumpWidget(
+        _harness(
+          child: const Column(
+            children: [TextField(autofocus: true), _fullStats],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final editor = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editor.focusNode.hasPrimaryFocus, isTrue);
+      await tester.tap(
+        find.byType(TokenDisplayWidget),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TokenDetailPopup), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(TokenDetailPopup), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
   testWidgets(
     'a single request without selected metrics retains a keyboard-accessible total',

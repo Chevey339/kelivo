@@ -158,16 +158,18 @@ TokenUsage? _usageFromResponse(Map<String, dynamic> response) {
   final prompt = _asInt(usage['prompt_tokens']);
   final completion = _asInt(usage['completion_tokens']);
   final total = _asInt(usage['total_tokens']);
-  if (prompt == 0 && completion == 0 && total == 0) return null;
+  if ((prompt ?? 0) == 0 && (completion ?? 0) == 0 && (total ?? 0) == 0) {
+    return null;
+  }
   return TokenUsage(
     promptTokens: prompt,
     completionTokens: completion,
-    totalTokens: total > 0 ? total : prompt + completion,
+    totalTokens: (total ?? 0) > 0 ? total : null,
   );
 }
 
-int _asInt(dynamic value) {
+int? _asInt(dynamic value) {
   if (value is int) return value;
   if (value is num) return value.toInt();
-  return int.tryParse(value?.toString() ?? '') ?? 0;
+  return int.tryParse(value?.toString() ?? '');
 }

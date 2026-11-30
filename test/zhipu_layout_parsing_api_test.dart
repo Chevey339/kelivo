@@ -158,6 +158,33 @@ void main() {
       );
     });
 
+    for (final completion in [null, 0]) {
+      test('preserves missing versus zero OCR output ($completion)', () async {
+        final captured = await _captureLayoutParsing(
+          config: _officialConfig(),
+          modelId: 'glm-ocr',
+          messages: const [],
+          userImagePaths: const ['https://example.com/sample.png'],
+          responseBody: {
+            'md_results': 'sample',
+            'usage': {
+              'prompt_tokens': 3,
+              if (completion != null) 'completion_tokens': completion,
+              'total_tokens': 8,
+            },
+          },
+        );
+        final usage = captured.chunks
+            .whereType<Usage>()
+            .single
+            .usage
+            .asSnapshot();
+        expect(usage.promptTokens, 3);
+        expect(usage.completionTokens, completion ?? 5);
+        expect(usage.totalTokens, 8);
+      });
+    }
+
     test('always sends official model id glm-ocr', () async {
       final captured = await _captureLayoutParsing(
         config: _officialConfig(

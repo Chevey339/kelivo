@@ -308,9 +308,15 @@ void main() {
     });
   }
 
-  for (final fail in [false, true]) {
+  for (final (terminal, finalUsageReported) in [
+    ('finish', true),
+    ('error', true),
+    ('finish', false),
+    ('error', false),
+    ('cancel', false),
+  ]) {
     testWidgets(
-      'terminal persistence keeps usage and request timing (fail=$fail)',
+      'terminal persistence keeps usage and timing ($terminal, reported=$finalUsageReported)',
       (tester) async {
         final service = _ThrowingFinalizeChatService(failCompletion: false);
         final settings = SettingsProvider(createBusinessTestPreferences());
@@ -350,6 +356,7 @@ void main() {
               isStreaming: true,
               // A tool answer can resume a message that already incurred usage.
               requestCount: 1,
+              finishUsage: const TokenUsage(totalTokens: 60),
               totalTokens: 60,
               promptTokens: 50,
               completionTokens: 10,
@@ -402,36 +409,53 @@ void main() {
           state,
         );
         state.recordRequestDispatch();
-        await actions.debugHandleStreamChunk(
-          const Usage(
-            TokenUsage(promptTokens: 200, completionTokens: 30),
-            startsRequest: true,
-          ),
-          state,
-        );
-        if (fail) {
-          await actions.debugHandleStreamError(
-            StateError('failed after usage'),
+        if (finalUsageReported || terminal == 'finish') {
+          await actions.debugHandleStreamChunk(
+            Usage(
+              finalUsageReported
+                  ? const TokenUsage(promptTokens: 200, completionTokens: 30)
+                  : const TokenUsage(),
+              startsRequest: true,
+            ),
             state,
           );
-        } else {
-          await actions.debugFinishStreaming(state);
+        }
+        switch (terminal) {
+          case 'finish':
+            await actions.debugFinishStreaming(state);
+          case 'error':
+            await actions.debugHandleStreamError(
+              StateError('request failed'),
+              state,
+            );
+          case 'cancel':
+            actions.debugTrackActiveMessage(
+              state.ctx.assistantMessage,
+              state: state,
+            );
+            await actions.cancelStreamingById(
+              state.conversationId,
+              userRequested: true,
+            );
         }
         final saved = service.lastMessage!;
         expect(saved.requestCount, 3);
-        expect(saved.totalTokens, 410);
-        expect(saved.promptTokens, 350);
-        expect(saved.completionTokens, 60);
+        expect(saved.totalTokens, finalUsageReported ? 410 : 180);
+        expect(saved.promptTokens, finalUsageReported ? 350 : 150);
+        expect(saved.completionTokens, finalUsageReported ? 60 : 30);
         expect(saved.reasoningTokens, 5);
         expect(saved.cacheWriteTokens, 30);
-        expect(saved.finishUsage!.totalTokens, 230);
-        expect(saved.finishUsage!.reasoningTokens, 0);
+        expect(saved.finishUsage?.totalTokens, finalUsageReported ? 230 : null);
+        expect(
+          saved.finishUsage?.reasoningTokens,
+          finalUsageReported ? 0 : null,
+        );
         expect(saved.isStreaming, isFalse);
         expect(saved.firstResponseMs, firstTokenMs);
         expect(saved.firstTokenMs, firstTokenMs);
         expect(saved.durationMs, inInclusiveRange(30000, 31000));
         expect(state.durationMs, saved.durationMs);
-        expect(state.usage!.totalTokens, 230);
+        expect(state.usage?.totalTokens, finalUsageReported ? 230 : null);
       },
     );
   }

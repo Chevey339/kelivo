@@ -113,6 +113,15 @@ void main() {
         );
         await tester.ensureVisible(turn);
         await tester.pumpAndSettle();
+        expect(settings.showTotalTokens, isFalse);
+        if (!desktop) {
+          await tester.tap(find.text('Show whole-turn totals'));
+          await tester.pumpAndSettle();
+          expect(settings.showTotalTokens, isTrue);
+          await tester.tap(turn);
+          await tester.pumpAndSettle();
+          expect(settings.showTotalTokens, isFalse);
+        }
         await tester.tap(turn);
         await tester.pumpAndSettle();
         expect(settings.tokenFooterPlacement, TokenFooterPlacement.below);

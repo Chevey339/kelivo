@@ -365,6 +365,7 @@ class ChatMessage extends HiveObject {
     int? reasoningTokens,
     int? cacheWriteTokens,
     TokenUsage? finishUsage,
+    bool clearFinishUsage = false,
     int? requestCount,
   }) {
     final List<MessagePart>? nextParts;
@@ -402,7 +403,7 @@ class ChatMessage extends HiveObject {
         firstTokenMs: firstTokenMs ?? this.firstTokenMs,
         reasoningTokens: reasoningTokens ?? this.reasoningTokens,
         cacheWriteTokens: cacheWriteTokens ?? this.cacheWriteTokens,
-        finishUsage: finishUsage ?? this.finishUsage,
+        finishUsage: clearFinishUsage ? null : finishUsage ?? this.finishUsage,
         requestCount: requestCount ?? this.requestCount,
       )
       .._storageOrder = (id == null || id == this.id) ? _storageOrder : null

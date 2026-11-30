@@ -101,8 +101,7 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
         (l.tokenUsageSpeed, l.tokenDetailSpeed(speed.toStringAsFixed(1))),
     ];
     final last = data.last ?? (data.requests == 1 ? data.turn : null);
-    final contextTokens =
-        (last?.promptTokens ?? 0) + (last?.completionTokens ?? 0);
+    final contextTokens = last?.totalTokens ?? 0;
     final cost = tokenCost(u, model.price);
     final total = number.format(u.totalTokens);
     final totalLabel = l.tokenDetailTotalTokens(total);

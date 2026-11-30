@@ -252,6 +252,7 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
     if (um is Map<String, dynamic>) {
       if (!um.containsKey('totalTokenCount') &&
           (um.containsKey('promptTokenCount') ||
+              um.containsKey('toolUsePromptTokenCount') ||
               um.containsKey('candidatesTokenCount') ||
               um.containsKey('thoughtsTokenCount'))) {
         _roundUsageFields.remove('totalTokenCount');
@@ -567,10 +568,16 @@ int? _readGoogleUsageInt(dynamic value) {
 }
 
 TokenUsage googleUsageFromMetadata(Map usageMetadata) {
+  final prompt = _readGoogleUsageInt(usageMetadata['promptTokenCount']);
+  final toolPrompt = _readGoogleUsageInt(
+    usageMetadata['toolUsePromptTokenCount'],
+  );
   final reasoning = _readGoogleUsageInt(usageMetadata['thoughtsTokenCount']);
   final candidates = _readGoogleUsageInt(usageMetadata['candidatesTokenCount']);
   return TokenUsage(
-    promptTokens: _readGoogleUsageInt(usageMetadata['promptTokenCount']),
+    promptTokens: prompt == null && toolPrompt == null
+        ? null
+        : (prompt ?? 0) + (toolPrompt ?? 0),
     completionTokens: candidates == null && reasoning == null
         ? null
         : (candidates ?? 0) + (reasoning ?? 0),

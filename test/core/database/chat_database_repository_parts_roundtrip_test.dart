@@ -8,6 +8,7 @@ import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/core/models/token_usage.dart';
 
 void main() {
   late Directory root;
@@ -80,6 +81,41 @@ void main() {
         jsonDecode((restored.parts[1] as ToolCallPart).payloadJson)['content'],
         'updated',
       );
+    },
+  );
+
+  test(
+    'a new request can clear final usage while partial updates preserve it',
+    () async {
+      final conversation = Conversation(id: 'usage', title: 'Usage');
+      final message = ChatMessage(
+        id: 'reply',
+        role: 'assistant',
+        conversationId: conversation.id,
+        totalTokens: 150,
+        requestCount: 1,
+        finishUsage: const TokenUsage(totalTokens: 150),
+      );
+      await repository.putConversation(conversation);
+      await repository.putMessage(message);
+      await repository.updateMessageFields(message.id, reasoningTokens: 10);
+      expect(
+        (await repository.getMessage(message.id))!.finishUsage?.totalTokens,
+        150,
+      );
+      await repository.updateMessage(
+        ChatMessage(
+          id: message.id,
+          role: message.role,
+          conversationId: message.conversationId,
+          totalTokens: 150,
+          requestCount: 2,
+        ),
+      );
+      final restored = (await repository.getMessage(message.id))!;
+      expect(restored.requestCount, 2);
+      expect(restored.finishUsage, isNull);
+      expect(restored.totalTokens, 150);
     },
   );
 

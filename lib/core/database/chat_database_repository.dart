@@ -7350,7 +7350,7 @@ ORDER BY m.message_order DESC LIMIT 20
             current.extrasJson,
             reasoningTokens: message.reasoningTokens,
             cacheWriteTokens: message.cacheWriteTokens,
-            finishUsage: message.finishUsage,
+            finishUsage: Value(message.finishUsage),
             requestCount: message.requestCount,
             firstResponseMs: message.firstResponseMs,
             firstTokenMs: message.firstTokenMs,
@@ -8987,7 +8987,7 @@ ORDER BY m.message_order DESC LIMIT 20
           '{}',
           reasoningTokens: message.reasoningTokens,
           cacheWriteTokens: message.cacheWriteTokens,
-          finishUsage: message.finishUsage,
+          finishUsage: Value(message.finishUsage),
           requestCount: message.requestCount,
           firstResponseMs: message.firstResponseMs,
           firstTokenMs: message.firstTokenMs,
@@ -9074,7 +9074,7 @@ ORDER BY m.message_order DESC LIMIT 20
     String existing, {
     int? reasoningTokens,
     int? cacheWriteTokens,
-    TokenUsage? finishUsage,
+    Value<TokenUsage?> finishUsage = const Value.absent(),
     int? requestCount,
     int? firstResponseMs,
     int? firstTokenMs,
@@ -9088,8 +9088,13 @@ ORDER BY m.message_order DESC LIMIT 20
       extras[_cacheWriteTokensExtraKey] = cacheWriteTokens;
     }
     if (requestCount != null) extras[_requestCountExtraKey] = requestCount;
-    if (finishUsage != null) {
-      extras[_finishUsageExtraKey] = finishUsage.toJson();
+    if (finishUsage.present) {
+      final usage = finishUsage.value;
+      if (usage == null) {
+        extras.remove(_finishUsageExtraKey);
+      } else {
+        extras[_finishUsageExtraKey] = usage.toJson();
+      }
     }
     if (firstResponseMs != null) {
       extras[_firstResponseMsExtraKey] = firstResponseMs;

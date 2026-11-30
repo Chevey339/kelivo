@@ -32,6 +32,7 @@ enum _PopupTrigger { hover, activation }
 class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final OverlayPortalController _popupController = OverlayPortalController();
+  final FocusNode _triggerFocus = FocusNode();
   bool get _isShowing => _popupController.isShowing;
   _PopupTrigger? _openedBy;
   Timer? _hoverTimer;
@@ -66,6 +67,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
     _hoverTimer?.cancel();
     // The portal removes its overlay child when this subtree is disposed.
     _detachScrollListener();
+    _triggerFocus.dispose();
     _curvedAnim?.dispose();
     _animController?.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -179,6 +181,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
       _hidePopup();
     } else {
       // A click opens or pins the same panel, on either side of the hover delay.
+      if (PlatformUtils.isDesktopTarget) _triggerFocus.requestFocus();
       _showPopup(_PopupTrigger.activation);
     }
   }
@@ -248,6 +251,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
       wholeTurn: wholeTurn,
       price: price,
       active: _isShowing,
+      focusNode: _triggerFocus,
       onTap: _activatePopup,
     );
     if (desktop) {
@@ -286,12 +290,14 @@ class TokenFooterLabel extends StatelessWidget {
     this.price,
     this.onTap,
     this.active = false,
+    this.focusNode,
   });
   final MessageTokenUsage data;
   final Set<TokenFooterItem> items;
   final bool wholeTurn, active;
   final UsagePrice? price;
   final VoidCallback? onTap;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -343,6 +349,7 @@ class TokenFooterLabel extends StatelessWidget {
       child: IosCardPress(
         haptics: false,
         focusable: onTap != null,
+        focusNode: focusNode,
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         pressedBlendStrength: active

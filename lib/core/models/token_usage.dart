@@ -54,6 +54,23 @@ class TokenUsage {
     );
   }
 
+  /// A reported total and one side of the split determine the other side.
+  /// A total alone does not tell us how much was input or output.
+  TokenUsage withInferredSplit() {
+    final input = promptTokens;
+    final output = completionTokens;
+    final total = totalTokens;
+    if (total > input + output) {
+      if (_promptTokens != null && _completionTokens == null) {
+        return copyWith(completionTokens: total - input, totalTokens: total);
+      }
+      if (_completionTokens != null && _promptTokens == null) {
+        return copyWith(promptTokens: total - output, totalTokens: total);
+      }
+    }
+    return this;
+  }
+
   /// Merges a partial update within one request, including explicitly reported
   /// zeros. A new tool round replaces the old round with [asSnapshot] instead.
   TokenUsage merge(TokenUsage other) {
@@ -73,14 +90,17 @@ class TokenUsage {
 
   /// Completes this round's snapshot so omitted counters cannot leak in from
   /// an earlier tool round when consumers receive the next Usage chunk.
-  TokenUsage asSnapshot() => TokenUsage(
-    promptTokens: promptTokens,
-    completionTokens: completionTokens,
-    cachedTokens: cachedTokens,
-    reasoningTokens: reasoningTokens,
-    cacheWriteTokens: cacheWriteTokens,
-    totalTokens: totalTokens,
-  );
+  TokenUsage asSnapshot() {
+    final split = withInferredSplit();
+    return TokenUsage(
+      promptTokens: split.promptTokens,
+      completionTokens: split.completionTokens,
+      cachedTokens: cachedTokens,
+      reasoningTokens: reasoningTokens,
+      cacheWriteTokens: cacheWriteTokens,
+      totalTokens: totalTokens,
+    );
+  }
 
   /// Adds separate API requests. Within one request, use [merge] instead.
   TokenUsage operator +(TokenUsage other) => TokenUsage(

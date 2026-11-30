@@ -136,7 +136,7 @@ final class UsageMeter {
 
   void _write(UsageStatus status) {
     final round = _round;
-    final reportedUsage = _usage;
+    final reportedUsage = _usage?.withInferredSplit();
     var estimated = _usageEstimated;
     _usage = null;
     _usageEstimated = false;
@@ -158,13 +158,6 @@ final class UsageMeter {
         output = round.output.tokens.clamp(0, total);
         input = total - output;
         estimated = true;
-      }
-    } else if (total > input + output) {
-      // One side and the total were reported; the other side is the rest.
-      if (output == 0) {
-        output = total - input;
-      } else if (input == 0) {
-        input = total - output;
       }
     }
     if (!reported || status != UsageStatus.ok) {

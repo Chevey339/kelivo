@@ -413,6 +413,42 @@ void main() {
     );
   });
 
+  test(
+    'Gemini tool-use prompts are input even when no output was generated',
+    () {
+      final decoder = GoogleStreamDecoder();
+      decoder.accept(
+        event({
+          'usageMetadata': {
+            'promptTokenCount': 100,
+            'toolUsePromptTokenCount': 50,
+            'candidatesTokenCount': 0,
+            'thoughtsTokenCount': 0,
+            'totalTokenCount': 150,
+          },
+        }),
+      );
+      final usage = decoder.usage!;
+      expect(usage.promptTokens, 150);
+      expect(usage.completionTokens, 0);
+      expect(usage.totalTokens, 150);
+      expect(
+        estimateModelCost(
+          usage,
+          const ModelPricing(input: 1, output: 5),
+        )!.amount,
+        0.00015,
+      );
+      decoder.accept(
+        event({
+          'usageMetadata': {'toolUsePromptTokenCount': 60},
+        }),
+      );
+      expect(decoder.usage!.promptTokens, 160);
+      expect(decoder.usage!.totalTokens, 160);
+    },
+  );
+
   test('a fully cached Claude prompt is still a nonzero context anchor', () {
     final usage = claudeUsageFromMap({
       'input_tokens': 0,

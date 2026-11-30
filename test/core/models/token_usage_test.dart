@@ -4,6 +4,19 @@ import 'package:Kelivo/core/models/token_usage.dart';
 
 void main() {
   group('TokenUsage', () {
+    test('snapshots infer only a missing side of a reported total', () {
+      const partial = TokenUsage(promptTokens: 100, totalTokens: 150);
+      expect(partial.asSnapshot().completionTokens, 50);
+      final explicitZero = partial.copyWith(
+        completionTokens: 0,
+        totalTokens: 150,
+      );
+      expect(explicitZero.asSnapshot().withInferredSplit().completionTokens, 0);
+      const totalOnly = TokenUsage(totalTokens: 150);
+      expect(totalOnly.asSnapshot().promptTokens, 0);
+      expect(totalOnly.asSnapshot().completionTokens, 0);
+    });
+
     test(
       'merge preserves explicit total when split token fields are missing',
       () {
