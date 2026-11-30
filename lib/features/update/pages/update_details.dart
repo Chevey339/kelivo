@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderFlow;
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/update_provider.dart';
@@ -18,6 +19,7 @@ Future<void> showUpdateDetails(BuildContext context, {bool whatsNew = false}) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return showGeneralDialog<void>(
     context: context,
+    anchorPoint: anchor?.center,
     routeSettings: const RouteSettings(name: updateDetailsRouteName),
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -25,27 +27,47 @@ Future<void> showUpdateDetails(BuildContext context, {bool whatsNew = false}) {
     transitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Duration(milliseconds: desktop ? 300 : 350),
-    pageBuilder: (ctx, a, b) => ChangeNotifierProvider.value(
-      value: update,
-      child: _UpdatePanel(desktop: desktop, whatsNew: whatsNew),
-    ),
-    transitionBuilder: (ctx, a, b, child) => SafeArea(
-      bottom: desktop,
-      child: Flow(
-        delegate: _PanelTransition(
-          a,
-          anchor?.shift(
-            Offset(
-              -MediaQuery.paddingOf(ctx).left,
-              -MediaQuery.paddingOf(ctx).top,
-            ),
-          ),
-          desktop,
+    // Flow listens to the route animation at paint time. Keep its delegate and
+    // child in the cached route page throughout the flight.
+    pageBuilder: (_, animation, _) {
+      final panel = ChangeNotifierProvider.value(
+        value: update,
+        child: _UpdatePanel(desktop: desktop, whatsNew: whatsNew),
+      );
+      return SafeArea(
+        bottom: desktop,
+        child: _PanelFlow(
+          delegate: _PanelTransition(animation, anchor, desktop),
+          children: [
+            if (anchor == null)
+              FadeScaleTransition(animation: animation, child: panel)
+            else
+              panel,
+          ],
         ),
-        children: [FadeScaleTransition(animation: a, child: child)],
-      ),
-    ),
+      );
+    },
+    transitionBuilder: (_, _, _, child) => child,
   );
+}
+
+class _PanelFlow extends Flow {
+  _PanelFlow({required super.delegate, required super.children});
+
+  @override
+  RenderFlow createRenderObject(BuildContext context) =>
+      _PanelRenderFlow(delegate: delegate);
+}
+
+class _PanelRenderFlow extends RenderFlow {
+  _PanelRenderFlow({required super.delegate});
+
+  // The paint transform also moves the hit targets used by screen readers.
+  @override
+  void markNeedsPaint() {
+    super.markNeedsPaint();
+    markNeedsSemanticsUpdate();
+  }
 }
 
 class _PanelTransition extends FlowDelegate {
@@ -63,21 +85,29 @@ class _PanelTransition extends FlowDelegate {
         maxHeight: math.max(0, constraints.maxHeight - (desktop ? 32 : 8)),
       );
   @override
-  void paintChildren(FlowPaintingContext context) {
+  void paintChildren(covariant _PanelRenderFlow context) {
     final size = context.getChildSize(0)!;
     if (size.isEmpty) return;
     final end = Alignment(
       0,
       desktop ? 0 : 1,
     ).inscribe(size, Offset.zero & context.size);
-    final start = anchor ?? end;
-    final rect = Rect.lerp(
-      start,
-      end,
-      Curves.easeOutCubic.transform(animation.value),
-    )!;
+    var rect = end;
+    if (anchor case final origin? when animation.value < 1) {
+      // The card uses screen coordinates. The flow starts inside the safe
+      // area of the display pane selected by the dialog's anchor point.
+      final start = context.globalToLocal(origin.topLeft) & origin.size;
+      rect = Rect.lerp(
+        start,
+        end,
+        Curves.easeOutCubic.transform(animation.value),
+      )!;
+    }
     context.paintChild(
       0,
+      opacity: anchor == null
+          ? 1
+          : const Interval(0, .3).transform(animation.value),
       transform: Matrix4.translationValues(rect.left, rect.top, 0)
         ..scaleByDouble(
           rect.width / size.width,

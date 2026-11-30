@@ -208,6 +208,7 @@ class _HomePageState extends State<HomePage>
   // ============================================================================
 
   late HomePageController _controller;
+  ModalRoute<dynamic>? _homeRoute;
   UpdateProvider? _updates;
   int _activeUpdateReplies() =>
       _controller.chatController.loadingConversationIds.length;
@@ -417,12 +418,14 @@ class _HomePageState extends State<HomePage>
 
   Widget _chatFindShortcuts(Widget body) => ConversationFindShortcut(
     onOpen: _openConversationFind,
-    child: Focus(
-      focusNode: _chatFocus,
-      // Capturing the covered chat's theme reattaches this focus node.
-      autofocus: ModalRoute.isCurrentOf(context) ?? true,
-      skipTraversal: true,
-      child: body,
+    child: Builder(
+      builder: (focusContext) => Focus(
+        focusNode: _chatFocus,
+        // Capturing the covered chat's theme reattaches this focus node.
+        autofocus: ModalRoute.isCurrentOf(focusContext) ?? true,
+        skipTraversal: true,
+        child: body,
+      ),
     ),
   );
 
@@ -544,6 +547,7 @@ class _HomePageState extends State<HomePage>
       inputController: _inputController,
       mediaController: _mediaController,
       scrollController: _scrollController,
+      readHomeRoute: () => _homeRoute,
     );
 
     _updates = context.read<UpdateProvider?>();
@@ -592,10 +596,6 @@ class _HomePageState extends State<HomePage>
     // Modal routes disable tickers only after an opaque route covers us.
     // Keep streaming visible behind translucent dialogs and bottom sheets.
     _controller.onHomeVisibilityChanged(TickerMode.valuesOf(context).enabled);
-    final route = ModalRoute.of(context);
-    if (route != null) {
-      routeObserver.subscribe(this, route);
-    }
   }
 
   @override
@@ -906,7 +906,7 @@ class _HomePageState extends State<HomePage>
           (share) => share.text.trim().isNotEmpty || share.files.isNotEmpty,
         );
         if (hasContent) {
-          final homeRoute = ModalRoute.of(context);
+          final homeRoute = _homeRoute;
           Navigator.of(
             context,
           ).popUntil((route) => route == homeRoute || route.isFirst);
@@ -991,32 +991,47 @@ class _HomePageState extends State<HomePage>
   // ============================================================================
 
   @override
-  Widget build(BuildContext context) =>
-      // Keep action callbacks on the page's live context. Dialogs must not
-      // capture the deferred theme intended only for this page's contents.
-      SelectionBackScope(
-        selecting: _controller.selecting,
-        onCancel: () {
-          // Only the mobile drawer takes this back first. Its controller keeps
-          // its last value after switching to the wide layout without a drawer.
-          if (MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet ||
-              _drawerController.isClosed) {
-            _controller.cancelSelection();
-          }
-        },
-        child: VisibleRouteTheme(
-          child: UiActionsScope(
-            onDraft: _controller.stageUiDraft,
-            child: UiSearchNavigationScope(
-              navigation: _controller.uiSearchNavigation,
-              child: QuoteInteractionScope(
-                controller: _quoteInteractions,
-                child: _buildPage(context),
-              ),
+  Widget build(BuildContext context) {
+    // Keep action callbacks on the page's live context. Dialogs must not
+    // capture the deferred theme intended only for this page's contents.
+    final page = SelectionBackScope(
+      selecting: _controller.selecting,
+      onCancel: () {
+        // Only the mobile drawer takes this back first. Its controller keeps
+        // its last value after switching to the wide layout without a drawer.
+        if (MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet ||
+            _drawerController.isClosed) {
+          _controller.cancelSelection();
+        }
+      },
+      child: VisibleRouteTheme(
+        child: UiActionsScope(
+          onDraft: _controller.stageUiDraft,
+          child: UiSearchNavigationScope(
+            navigation: _controller.uiSearchNavigation,
+            child: QuoteInteractionScope(
+              controller: _quoteInteractions,
+              child: _buildPage(context),
             ),
           ),
         ),
-      );
+      ),
+    );
+
+    // A translucent route changes isCurrent even while the chat stays visible.
+    // Observe it here so pushing a dialog doesn't rebuild the chat and sidebar.
+    return Builder(
+      builder: (routeContext) {
+        final route = ModalRoute.of(routeContext);
+        if (route != _homeRoute) {
+          routeObserver.unsubscribe(this);
+          _homeRoute = route;
+          if (route != null) routeObserver.subscribe(this, route);
+        }
+        return page;
+      },
+    );
+  }
 
   void _openCreation({bool closeDrawer = true}) {
     if (closeDrawer) unawaited(_drawerController.close());
@@ -1038,8 +1053,7 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _handleChatNavigation(ChatNavigationAction action) async {
     if (!mounted ||
-        _controller.isDesktopPlatform &&
-            ModalRoute.of(context)?.isCurrent == false) {
+        _controller.isDesktopPlatform && _homeRoute?.isCurrent == false) {
       return;
     }
     final serial = ++_chatNavigationSerial;
@@ -1051,7 +1065,7 @@ class _HomePageState extends State<HomePage>
       return;
     }
     if (!_controller.isDesktopPlatform) {
-      final route = ModalRoute.of(context);
+      final route = _homeRoute;
       if (route != null) {
         Navigator.of(
           context,

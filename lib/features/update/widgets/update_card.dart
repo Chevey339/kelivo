@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -34,12 +36,31 @@ class UpdateCard extends StatelessWidget {
   }
 }
 
-class _CardContent extends StatelessWidget {
+class _CardContent extends StatefulWidget {
   const _CardContent({required this.u, required this.desktop});
   final UpdateProvider u;
   final bool desktop;
+
+  @override
+  State<_CardContent> createState() => _CardContentState();
+}
+
+class _CardContentState extends State<_CardContent> {
+  int? _iconWidth;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final icon = updateDetailsIcon(context);
+    if (_iconWidth == icon.width) return;
+    _iconWidth = icon.width;
+    unawaited(precacheImage(icon, context));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final u = widget.u;
+    final desktop = widget.desktop;
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final version = u.release!.version;

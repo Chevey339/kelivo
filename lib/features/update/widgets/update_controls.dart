@@ -6,6 +6,13 @@ import '../../../shared/widgets/ios_tactile.dart';
 import '../../../theme/app_semantic_colors.dart';
 
 const updateDetailsRouteName = 'kelivo-update-details';
+const updateDetailsIconSize = 52.0;
+
+ResizeImage updateDetailsIcon(BuildContext context) => ResizeImage(
+  const AssetImage('assets/app_icon.png'),
+  width: (updateDetailsIconSize * MediaQuery.devicePixelRatioOf(context))
+      .ceil(),
+);
 
 bool desktopUpdateLayout(BuildContext context) =>
     switch (Theme.of(context).platform) {

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoScrollbar;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -20,17 +21,22 @@ class UpdateDetailBody extends StatelessWidget {
   final bool desktop, whatsNew;
   @override
   Widget build(BuildContext context) {
-    final u = context.watch<UpdateProvider>();
-    final release = whatsNew ? u.installed : u.release;
+    final (release, from, size, store) = context.select(
+      (UpdateProvider u) => (
+        whatsNew ? u.installed : u.release,
+        whatsNew ? u.previousVersion : u.currentVersion,
+        whatsNew ? 0 : u.total,
+        !whatsNew && u.platform.target == UpdateTarget.appStore,
+      ),
+    );
     if (release == null) return const SizedBox.shrink();
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context);
-    final from = whatsNew ? u.previousVersion : u.currentVersion;
     final meta = [
       l.appUpdateDate(DateFormat.MMMd(locale.toString()).format(release.date)),
-      if (!whatsNew && u.total > 0) updateSize(u.total),
-      if (!whatsNew && u.platform.target == UpdateTarget.appStore) 'App Store',
+      if (size > 0) updateSize(size),
+      if (store) 'App Store',
     ].join(' · ');
     final inset = desktop ? 24.0 : 20.0;
     final dark = cs.brightness == Brightness.dark;
@@ -42,7 +48,11 @@ class UpdateDetailBody extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.asset('assets/app_icon.png', width: 52, height: 52),
+            child: Image(
+              image: updateDetailsIcon(context),
+              width: updateDetailsIconSize,
+              height: updateDetailsIconSize,
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -127,11 +137,11 @@ class UpdateDetailBody extends StatelessWidget {
                 textSize -
             4) /
         2;
-    final sections = [
+    final sections = <WidgetBuilder>[
       for (final section in notes) ...[
-        const SizedBox(height: 16),
+        (_) => const SizedBox(height: 16),
         if (section.title?.isNotEmpty == true)
-          Padding(
+          (_) => Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
             child: Semantics(
               header: true,
@@ -147,7 +157,7 @@ class UpdateDetailBody extends StatelessWidget {
             ),
           ),
         for (final (index, item) in section.items.indexed)
-          Padding(
+          (_) => Padding(
             padding: EdgeInsets.fromLTRB(inset, index == 0 ? 0 : 8, inset, 0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,7 +217,8 @@ class UpdateDetailBody extends StatelessWidget {
                     MediaQuery.textScalerOf(context).scale(14) > 20) {
                   return _UpdateScrollView(
                     inset: inset,
-                    children: [...heading, ...sections],
+                    heading: heading,
+                    entries: sections,
                   );
                 }
                 return Column(
@@ -222,7 +233,7 @@ class UpdateDetailBody extends StatelessWidget {
                         ),
                         child: _UpdateScrollView(
                           inset: inset,
-                          children: sections,
+                          entries: sections,
                         ),
                       ),
                     ),
@@ -242,10 +253,15 @@ class UpdateDetailBody extends StatelessWidget {
 }
 
 class _UpdateScrollView extends StatelessWidget {
-  const _UpdateScrollView({required this.inset, required this.children});
+  const _UpdateScrollView({
+    required this.inset,
+    required this.entries,
+    this.heading = const [],
+  });
 
   final double inset;
-  final List<Widget> children;
+  final List<WidgetBuilder> entries;
+  final List<Widget> heading;
 
   @override
   Widget build(BuildContext context) {
@@ -268,11 +284,19 @@ class _UpdateScrollView extends StatelessWidget {
                   behavior: ScrollConfiguration.of(
                     context,
                   ).copyWith(scrollbars: false),
-                  child: ListView(
+                  child: ListView.builder(
                     primary: true,
+                    // Lay out the visible notes and the next couple of lines
+                    // when the panel opens. These static rows scroll together.
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(48),
+                    addAutomaticKeepAlives: false,
+                    addRepaintBoundaries: false,
                     // At the end of a long release the last line can scroll clear of the fade.
                     padding: const EdgeInsets.only(bottom: fadeHeight),
-                    children: children,
+                    itemCount: heading.length + entries.length,
+                    itemBuilder: (context, index) => index < heading.length
+                        ? heading[index]
+                        : entries[index - heading.length](context),
                   ),
                 ),
               ),

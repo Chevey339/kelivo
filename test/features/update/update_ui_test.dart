@@ -1,3 +1,10 @@
+import 'dart:ui'
+    show
+        DisplayFeature,
+        DisplayFeatureState,
+        DisplayFeatureType,
+        SemanticsAction;
+
 import '../../support/business_test_harness.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -177,6 +184,68 @@ void main() {
     await t.pumpAndSettle();
     expect(u.downloads, 1);
     expect(find.text('Continue in background'), findsOneWidget);
+  });
+
+  testWidgets('dismissing a card in flight leaves it available to reopen', (
+    t,
+  ) async {
+    final u = _Update(UpdateTarget.macos);
+    await _pumpUpdate(t, u);
+    final card = find.text('New version 1.3.7');
+    await t.tap(card);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 75));
+    await t.tapAt(const Offset(16, 16));
+    await t.pumpAndSettle();
+    expect(find.text('Kelivo 1.3.7'), findsNothing);
+    await t.tap(card);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Download update'));
+    await t.pumpAndSettle();
+    expect(u.downloads, 1);
+  });
+
+  testWidgets('a card below a hinge opens in the same pane', (t) async {
+    const hinge = Rect.fromLTRB(0, 350, 390, 370);
+    t.view.displayFeatures = const [
+      DisplayFeature(
+        bounds: hinge,
+        type: DisplayFeatureType.hinge,
+        state: DisplayFeatureState.postureHalfOpened,
+      ),
+    ];
+    addTearDown(t.view.resetDisplayFeatures);
+    final u = _Update(UpdateTarget.android);
+    await _pumpUpdate(t, u, desktop: false);
+    final card = find.byType(UpdateCard);
+    final l = AppLocalizations.of(t.element(card))!;
+    await t.tap(card);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 20));
+    final action = find.text(l.appUpdateDownloadInstall);
+    expect(action.hitTestable(), findsOneWidget);
+    await t.pumpAndSettle();
+    expect(t.getCenter(action).dy, greaterThan(hinge.bottom));
+    await t.tap(action);
+    expect(u.downloads, 1);
+  });
+
+  testWidgets('a screen reader can tap the download button where it settles', (
+    t,
+  ) async {
+    final u = _Update(UpdateTarget.macos);
+    await _pumpUpdate(t, u);
+    await t.tap(find.text('New version 1.3.7'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 45));
+    await t.pumpAndSettle();
+    final download = find.text('Download update');
+    t
+        .getSemantics(download)
+        .owner!
+        .performActionAt(t.getCenter(download), SemanticsAction.tap);
+    await t.pumpAndSettle();
+    expect(u.downloads, 1);
   });
 
   for (final height in [740.0, 350.0]) {

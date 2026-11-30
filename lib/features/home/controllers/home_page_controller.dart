@@ -127,6 +127,7 @@ class HomePageController extends ChangeNotifier {
     required TextEditingController inputController,
     required ChatInputBarController mediaController,
     required ScrollController scrollController,
+    ModalRoute<dynamic>? Function()? readHomeRoute,
     bool? isAndroidOverride,
   }) : this._(
          context,
@@ -137,6 +138,7 @@ class HomePageController extends ChangeNotifier {
          inputController,
          mediaController,
          scrollController,
+         readHomeRoute ?? () => ModalRoute.of(context),
          isAndroid: isAndroidOverride ?? PlatformUtils.isAndroid,
        );
 
@@ -148,7 +150,8 @@ class HomePageController extends ChangeNotifier {
     this._inputFocus,
     this._inputController,
     this._mediaController,
-    this._scrollController, {
+    this._scrollController,
+    this._readHomeRoute, {
     required this._isAndroid,
   }) {
     _initialize();
@@ -159,6 +162,7 @@ class HomePageController extends ChangeNotifier {
   // ============================================================================
 
   final BuildContext _context;
+  final ModalRoute<dynamic>? Function() _readHomeRoute;
   final TickerProvider _vsync;
   final GlobalKey<ScaffoldState> _scaffoldKey;
   final GlobalKey _inputBarKey;
@@ -1161,7 +1165,7 @@ class HomePageController extends ChangeNotifier {
           }
           break;
         case ChatAction.openHistory:
-          if (isDesktopPlatform && ModalRoute.of(ctx)?.isCurrent != false) {
+          if (isDesktopPlatform && _readHomeRoute()?.isCurrent != false) {
             unawaited(_openDesktopHistory(ctx));
           }
           break;
@@ -1169,7 +1173,7 @@ class HomePageController extends ChangeNotifier {
           unawaited(showModelSelectSheet(ctx, controller: this));
           break;
         case ChatAction.openSearch:
-          if (ModalRoute.of(ctx)?.isCurrent != false) unawaited(_openSearch());
+          if (_readHomeRoute()?.isCurrent != false) unawaited(_openSearch());
           break;
       }
     });
@@ -1213,7 +1217,7 @@ class HomePageController extends ChangeNotifier {
   void _handleNotificationConversationTap(String conversationId) {
     _pendingNotificationConversationId = conversationId;
     if (_context.mounted) {
-      final homeRoute = ModalRoute.of(_context);
+      final homeRoute = _readHomeRoute();
       if (homeRoute != null && !homeRoute.isCurrent) {
         Navigator.of(_context).popUntil(
           (route) =>
