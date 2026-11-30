@@ -16488,6 +16488,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get translationLanguageManagerAdd => '언어 추가';
 
   @override
+  String get translationLanguageManagerEdit => '언어 편집';
+
+  @override
+  String get translationLanguageManagerDelete => '언어 삭제';
+
+  @override
   String get translationLanguageManagerName => '언어 이름';
 
   @override

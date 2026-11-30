@@ -30,9 +30,10 @@ void main() {
       await settings.loaded;
       addTearDown(settings.dispose);
       const customName = '粤语';
+      final custom = LanguageOption.custom(customName);
       await settings.setTranslationLanguages(
-        visibleCodes: ['zh-CN', LanguageOption.custom(customName).code],
-        customFlagsByName: {customName: ''},
+        visibleCodes: ['zh-CN', custom.code],
+        customLanguages: [custom],
       );
       final runs = <StreamController<String>>[];
       final languages = <String>[];

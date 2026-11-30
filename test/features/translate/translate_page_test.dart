@@ -72,7 +72,10 @@ void main() {
           late StreamIterator<HttpRequest> requests;
           late SettingsProvider settings;
           late AssistantProvider assistants;
-          final custom = LanguageOption.custom('Português (Brasil)');
+          final custom = LanguageOption.custom(
+            'Português (Brasil)',
+            flag: '🇧🇷',
+          );
           await tester.runAsync(() async {
             server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
             requests = StreamIterator(server);
@@ -90,7 +93,7 @@ void main() {
                 for (final language in supportedLanguages) language.code,
                 custom.code,
               ],
-              customFlagsByName: {custom.displayName: '🇧🇷'},
+              customLanguages: [custom],
             );
             await settings.setProviderConfig(
               'translation-test',

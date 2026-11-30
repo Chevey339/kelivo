@@ -29826,6 +29826,18 @@ abstract class AppLocalizations {
   /// **'Add language'**
   String get translationLanguageManagerAdd;
 
+  /// Tooltip on a custom target's edit button and title of the form for changing that translation language's name or flag.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit language'**
+  String get translationLanguageManagerEdit;
+
+  /// Destructive action in the edit form that removes the custom translation language from the draft list. The change takes effect when the user saves the language manager.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete language'**
+  String get translationLanguageManagerDelete;
+
   /// Text field label when adding a custom translation target. The entered name appears in the picker and is passed to the translation model, for example Cantonese or Brazilian Portuguese.
   ///
   /// In en, this message translates to:

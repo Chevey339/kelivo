@@ -4949,6 +4949,8 @@
   "translationLanguageManagerTitle": "Языки перевода",
   "translationLanguageManagerHint": "Включите языки, которые должны отображаться. Перетаскивайте для изменения порядка.",
   "translationLanguageManagerAdd": "Добавить язык",
+  "translationLanguageManagerEdit": "Изменить язык",
+  "translationLanguageManagerDelete": "Удалить язык",
   "translationLanguageManagerName": "Название языка",
   "translationLanguageManagerFlag": "Эмодзи флага (необязательно)",
   "translationLanguageManagerInvalidFlag": "Введите один эмодзи флага.",

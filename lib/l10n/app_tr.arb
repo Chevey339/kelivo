@@ -4949,6 +4949,8 @@
   "translationLanguageManagerTitle": "Çeviri dilleri",
   "translationLanguageManagerHint": "Gösterilecek dilleri açın. Sıralamak için sürükleyin.",
   "translationLanguageManagerAdd": "Dil ekle",
+  "translationLanguageManagerEdit": "Dili düzenle",
+  "translationLanguageManagerDelete": "Dili sil",
   "translationLanguageManagerName": "Dil adı",
   "translationLanguageManagerFlag": "Bayrak emojisi (isteğe bağlı)",
   "translationLanguageManagerInvalidFlag": "Tek bir bayrak emojisi girin.",

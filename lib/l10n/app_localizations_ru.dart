@@ -17301,6 +17301,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get translationLanguageManagerAdd => 'Добавить язык';
 
   @override
+  String get translationLanguageManagerEdit => 'Изменить язык';
+
+  @override
+  String get translationLanguageManagerDelete => 'Удалить язык';
+
+  @override
   String get translationLanguageManagerName => 'Название языка';
 
   @override

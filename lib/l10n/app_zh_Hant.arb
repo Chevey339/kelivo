@@ -4949,6 +4949,8 @@
   "translationLanguageManagerTitle": "翻譯語言",
   "translationLanguageManagerHint": "開啟開關即可顯示，拖曳調整順序。",
   "translationLanguageManagerAdd": "新增語言",
+  "translationLanguageManagerEdit": "編輯語言",
+  "translationLanguageManagerDelete": "刪除語言",
   "translationLanguageManagerName": "語言名稱",
   "translationLanguageManagerFlag": "國旗表情（選填）",
   "translationLanguageManagerInvalidFlag": "請輸入一個國旗表情符號。",

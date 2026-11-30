@@ -4949,6 +4949,8 @@
   "translationLanguageManagerTitle": "번역 언어",
   "translationLanguageManagerHint": "표시할 언어를 켜세요. 드래그하여 순서를 변경하세요.",
   "translationLanguageManagerAdd": "언어 추가",
+  "translationLanguageManagerEdit": "언어 편집",
+  "translationLanguageManagerDelete": "언어 삭제",
   "translationLanguageManagerName": "언어 이름",
   "translationLanguageManagerFlag": "국기 이모지(선택 사항)",
   "translationLanguageManagerInvalidFlag": "국기 이모지를 하나만 입력하세요.",

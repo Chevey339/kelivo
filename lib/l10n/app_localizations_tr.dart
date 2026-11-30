@@ -17116,6 +17116,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get translationLanguageManagerAdd => 'Dil ekle';
 
   @override
+  String get translationLanguageManagerEdit => 'Dili düzenle';
+
+  @override
+  String get translationLanguageManagerDelete => 'Dili sil';
+
+  @override
   String get translationLanguageManagerName => 'Dil adı';
 
   @override

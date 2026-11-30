@@ -6287,6 +6287,8 @@
   "translationLanguageManagerTitle": "翻译语言",
   "translationLanguageManagerHint": "开启开关即可显示，拖动调整顺序。",
   "translationLanguageManagerAdd": "添加语言",
+  "translationLanguageManagerEdit": "编辑语言",
+  "translationLanguageManagerDelete": "删除语言",
   "translationLanguageManagerName": "语言名称",
   "translationLanguageManagerFlag": "国旗表情（可选）",
   "translationLanguageManagerInvalidFlag": "请输入一个国旗表情。",

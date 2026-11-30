@@ -8677,6 +8677,14 @@
   "@translationLanguageManagerAdd": {
     "description": "Action in the translation language manager and title of the form for adding a custom target language for model translations."
   },
+  "translationLanguageManagerEdit": "Edit language",
+  "@translationLanguageManagerEdit": {
+    "description": "Tooltip on a custom target's edit button and title of the form for changing that translation language's name or flag."
+  },
+  "translationLanguageManagerDelete": "Delete language",
+  "@translationLanguageManagerDelete": {
+    "description": "Destructive action in the edit form that removes the custom translation language from the draft list. The change takes effect when the user saves the language manager."
+  },
   "translationLanguageManagerName": "Language name",
   "@translationLanguageManagerName": {
     "description": "Text field label when adding a custom translation target. The entered name appears in the picker and is passed to the translation model, for example Cantonese or Brazilian Portuguese."

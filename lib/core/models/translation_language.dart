@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 // Unicode Emoji (UTS #51) defines country flags as pairs of regional
 // indicators and regional flags as black-flag tag sequences.
 final _flagEmojiPattern = RegExp(
@@ -14,11 +16,11 @@ class LanguageOption {
     required this.flag,
   });
 
-  factory LanguageOption.custom(String name, {String flag = ''}) {
+  factory LanguageOption.custom(String name, {String flag = '', String? code}) {
     final label = name.trim();
     final symbol = flag.trim();
     return LanguageOption(
-      code: 'custom:$label',
+      code: code ?? 'custom:${const Uuid().v4()}',
       displayName: label,
       nativeName: label,
       flag: symbol.isNotEmpty && isValidCustomFlag(symbol) ? symbol : '🌐',
@@ -29,6 +31,8 @@ class LanguageOption {
   final String displayName;
   final String nativeName;
   final String flag;
+
+  bool get isCustom => code.startsWith('custom:');
 
   static bool isValidCustomFlag(String flag) {
     final symbol = flag.trim();

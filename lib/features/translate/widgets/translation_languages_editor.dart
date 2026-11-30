@@ -9,11 +9,15 @@ import '../../../shared/widgets/form_sheet.dart';
 import '../../../shared/widgets/ios_form_text_field.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../settings/widgets/custom_theme_widgets.dart';
 import '../../settings/widgets/language_select_sheet.dart';
+
+// A null route result cancels. A result with no language deletes the draft row.
+typedef _LanguageFormResult = ({LanguageOption? language});
 
 class TranslationLanguagesEditor extends StatefulWidget {
   const TranslationLanguagesEditor({
@@ -71,35 +75,50 @@ class _TranslationLanguagesEditorState extends State<TranslationLanguagesEditor>
     super.dispose();
   }
 
-  Future<void> _addLanguage() async {
-    if (_saving || ModalRoute.of(context)?.isCurrent != true) return;
+  Future<void> _editLanguage([LanguageOption? existing]) async {
+    if (_saving || _route?.isCurrent != true) return;
     final l10n = AppLocalizations.of(context)!;
     final form = _TranslationLanguageForm(
       compact: widget.compact,
+      existing: existing,
       usedNames: {
-        for (final language in _languages) ...[
-          language.displayName.toLowerCase(),
-          language.nativeName.toLowerCase(),
-          languageDisplayName(l10n, language).toLowerCase(),
-        ],
+        for (final language in _languages)
+          if (language.code != existing?.code) ...[
+            language.displayName.toLowerCase(),
+            language.nativeName.toLowerCase(),
+            languageDisplayName(l10n, language).toLowerCase(),
+          ],
       },
     );
-    final language = widget.compact
-        ? await showAppDialog<LanguageOption>(
+    final result = widget.compact
+        ? await showAppDialog<_LanguageFormResult>(
             context,
             maxWidth: 360,
             child: form,
           )
-        : await showFormSheet<LanguageOption>(context, builder: (_) => form);
-    if (!mounted || language == null) return;
+        : await showFormSheet<_LanguageFormResult>(
+            context,
+            builder: (_) => form,
+          );
+    if (!mounted || result == null) return;
+    final language = result.language;
     setState(() {
-      _custom.add(language);
-      _selected.add(language);
+      if (existing == null) {
+        _custom.add(language!);
+        _selected.add(language);
+      } else if (language == null) {
+        _custom.remove(existing);
+        _selected.remove(existing);
+      } else {
+        _custom[_custom.indexOf(existing)] = language;
+        final index = _selected.indexOf(existing);
+        if (index != -1) _selected[index] = language;
+      }
     });
   }
 
   Future<void> _save() async {
-    if (!_canSave) return;
+    if (!_canSave || _route?.isCurrent != true) return;
     setState(() {
       // A close event can arrive before the next frame rebuilds the editor.
       canPopNotifier.value = false;
@@ -108,9 +127,7 @@ class _TranslationLanguagesEditorState extends State<TranslationLanguagesEditor>
     try {
       await _settings.setTranslationLanguages(
         visibleCodes: _selected.map((language) => language.code),
-        customFlagsByName: {
-          for (final language in _custom) language.displayName: language.flag,
-        },
+        customLanguages: _custom,
       );
       if (!mounted) return;
       setState(() => canPopNotifier.value = true);
@@ -171,6 +188,15 @@ class _TranslationLanguagesEditorState extends State<TranslationLanguagesEditor>
                 trailing: const SizedBox.shrink(),
               ),
             ),
+            if (language.isCustom)
+              IosIconButton(
+                icon: Lucide.Pencil,
+                tooltip: l10n.translationLanguageManagerEdit,
+                size: 16,
+                minSize: compact ? 32 : 44,
+                enabled: !_saving,
+                onTap: () => _editLanguage(language),
+              ),
             if (index != null)
               ReorderableDragStartListener(
                 index: index,
@@ -244,7 +270,7 @@ class _TranslationLanguagesEditorState extends State<TranslationLanguagesEditor>
               child: IosTextButton(
                 icon: Lucide.Plus,
                 label: l10n.translationLanguageManagerAdd,
-                onPressed: _saving ? null : _addLanguage,
+                onPressed: _saving ? null : _editLanguage,
               ),
             ),
           ),
@@ -295,10 +321,12 @@ class _TranslationLanguagesEditorState extends State<TranslationLanguagesEditor>
 class _TranslationLanguageForm extends StatefulWidget {
   const _TranslationLanguageForm({
     required this.compact,
+    required this.existing,
     required this.usedNames,
   });
 
   final bool compact;
+  final LanguageOption? existing;
   final Set<String> usedNames;
 
   @override
@@ -307,14 +335,26 @@ class _TranslationLanguageForm extends StatefulWidget {
 }
 
 class _TranslationLanguageFormState extends State<_TranslationLanguageForm> {
-  final _nameController = TextEditingController();
-  final _flagController = TextEditingController();
+  late final _nameController = TextEditingController(
+    text: widget.existing?.displayName,
+  );
+  late final _flagController = TextEditingController(
+    text: switch (widget.existing?.flag) {
+      final String flag when LanguageOption.isValidCustomFlag(flag) => flag,
+      _ => '',
+    },
+  );
 
   String get _name => _nameController.text.trim();
-  bool get _duplicate => widget.usedNames.contains(_name.toLowerCase());
+  bool get _duplicate {
+    final name = _name.toLowerCase();
+    return name != widget.existing?.displayName.toLowerCase() &&
+        widget.usedNames.contains(name);
+  }
+
   bool get _invalidFlag =>
       !LanguageOption.isValidCustomFlag(_flagController.text);
-  bool get _canAdd => _name.isNotEmpty && !_duplicate && !_invalidFlag;
+  bool get _canSubmit => _name.isNotEmpty && !_duplicate && !_invalidFlag;
 
   @override
   void dispose() {
@@ -324,19 +364,34 @@ class _TranslationLanguageFormState extends State<_TranslationLanguageForm> {
   }
 
   void _submit() {
-    if (_canAdd && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(
-        context,
-      ).pop(LanguageOption.custom(_name, flag: _flagController.text));
+    if (_canSubmit && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop<_LanguageFormResult>((
+        language: LanguageOption.custom(
+          _name,
+          flag: _flagController.text,
+          code: widget.existing?.code,
+        ),
+      ));
+    }
+  }
+
+  void _delete() {
+    if (ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop<_LanguageFormResult>((language: null));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final title = l10n.translationLanguageManagerAdd;
-    final action = l10n.translationLanguageManagerAddAction;
-    final onAdd = _canAdd ? _submit : null;
+    final editing = widget.existing != null;
+    final title = editing
+        ? l10n.translationLanguageManagerEdit
+        : l10n.translationLanguageManagerAdd;
+    final action = editing
+        ? MaterialLocalizations.of(context).saveButtonLabel
+        : l10n.translationLanguageManagerAddAction;
+    final onSubmit = _canSubmit ? _submit : null;
     final error = _duplicate
         ? l10n.translationLanguageManagerDuplicate
         : _invalidFlag
@@ -356,7 +411,7 @@ class _TranslationLanguageFormState extends State<_TranslationLanguageForm> {
         IosFormTextField(
           label: l10n.translationLanguageManagerFlag,
           controller: _flagController,
-          hintText: '🇧🇷',
+          hintText: '🇺🇸',
           inlineLabel: false,
           autocorrect: false,
           enableSuggestions: false,
@@ -374,6 +429,18 @@ class _TranslationLanguageFormState extends State<_TranslationLanguageForm> {
           ),
       ],
     );
+    final content = [
+      fields,
+      if (editing)
+        IosNavRow(
+          icon: Lucide.Trash2,
+          label: l10n.translationLanguageManagerDelete,
+          destructive: true,
+          focusable: true,
+          trailing: const SizedBox.shrink(),
+          onTap: _delete,
+        ),
+    ];
     if (widget.compact) {
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -381,12 +448,12 @@ class _TranslationLanguageFormState extends State<_TranslationLanguageForm> {
         children: [
           AppDialogHeader(
             title: title,
-            actions: [IosTextButton(label: action, onPressed: onAdd)],
+            actions: [IosTextButton(label: action, onPressed: onSubmit)],
           ),
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: fields,
+              child: Column(children: content),
             ),
           ),
         ],
@@ -398,9 +465,9 @@ class _TranslationLanguageFormState extends State<_TranslationLanguageForm> {
         cancelLabel: MaterialLocalizations.of(context).cancelButtonLabel,
         confirmLabel: action,
         onCancel: () => Navigator.of(context).maybePop(),
-        onConfirm: onAdd,
+        onConfirm: onSubmit,
       ),
-      children: [fields],
+      children: content,
     );
   }
 }

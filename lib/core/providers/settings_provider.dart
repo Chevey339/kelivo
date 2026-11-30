@@ -918,9 +918,8 @@ class SettingsProvider extends ChangeNotifier {
         ? defaultTranslatePrompt
         : transp;
     // load translate target language
-    final targetLang = prefs.getString(_translateTargetLangKey);
-    if (targetLang != null && targetLang.trim().isNotEmpty) {
-      _translateTargetLang = targetLang.trim();
+    if (_translateTargetRevision == 0) {
+      _translateTargetLang = _savedTranslateTargetLang;
     }
     _customTranslationLanguages = _decodeCustomTranslationLanguages(
       prefs.get(_translateCustomLanguagesKey),
@@ -4369,6 +4368,13 @@ Please translate the <source_text> section:
   String get translatePrompt => _translatePrompt;
   String? _translateTargetLang;
   String? get translateTargetLang => _translateTargetLang;
+  int _translateTargetRevision = 0;
+
+  String? get _savedTranslateTargetLang {
+    final code = _preferences.getString(_translateTargetLangKey)?.trim();
+    return code == null || code.isEmpty ? null : code;
+  }
+
   List<LanguageOption> _visibleTranslationLanguages = supportedLanguages;
   List<LanguageOption> get visibleTranslationLanguages =>
       _visibleTranslationLanguages;
@@ -4381,17 +4387,28 @@ Please translate the <source_text> section:
     try {
       final decoded = jsonDecode(value);
       if (decoded is! Map<String, dynamic>) return const [];
-      return _customTranslationLanguagesForFlags({
+      return _normalizeCustomTranslationLanguages([
         for (final entry in decoded.entries)
-          if (entry.value case final String flag) entry.key: flag,
-      });
+          if (entry.value case {
+            'name': final String name,
+            'flag': final String flag,
+          })
+            LanguageOption.custom(name, flag: flag, code: entry.key)
+          else if (entry.value case final String flag)
+            // Preserve the saved code of entries created before names were editable.
+            LanguageOption.custom(
+              entry.key,
+              flag: flag,
+              code: 'custom:${entry.key.trim()}',
+            ),
+      ]);
     } on FormatException {
       return const [];
     }
   }
 
-  static List<LanguageOption> _customTranslationLanguagesForFlags(
-    Map<String, String> flagsByName,
+  static List<LanguageOption> _normalizeCustomTranslationLanguages(
+    Iterable<LanguageOption> options,
   ) {
     final usedNames = {
       for (final language in supportedLanguages) ...[
@@ -4399,13 +4416,23 @@ Please translate the <source_text> section:
         language.nativeName.toLowerCase(),
       ],
     };
+    final usedCodes = <String>{};
     final languages = <LanguageOption>[];
-    for (final entry in flagsByName.entries) {
-      final language = LanguageOption.custom(entry.key, flag: entry.value);
-      if (language.displayName.isNotEmpty &&
-          usedNames.add(language.displayName.toLowerCase())) {
-        languages.add(language);
+    for (final option in options) {
+      if (!option.isCustom) continue;
+      final language = LanguageOption.custom(
+        option.displayName,
+        flag: option.flag,
+        code: option.code,
+      );
+      final name = language.displayName.toLowerCase();
+      if (name.isEmpty ||
+          usedNames.contains(name) ||
+          !usedCodes.add(language.code)) {
+        continue;
       }
+      usedNames.add(name);
+      languages.add(language);
     }
     return List.unmodifiable(languages);
   }
@@ -4424,26 +4451,48 @@ Please translate the <source_text> section:
     ]);
   }
 
+  static bool _isMissingCustomTranslationTarget(
+    String? code,
+    List<LanguageOption> customLanguages,
+  ) =>
+      (code?.startsWith('custom:') ?? false) &&
+      !customLanguages.any((language) => language.code == code);
+
   Future<void> setTranslationLanguages({
     required Iterable<String> visibleCodes,
-    required Map<String, String> customFlagsByName,
+    required Iterable<LanguageOption> customLanguages,
   }) async {
-    final custom = _customTranslationLanguagesForFlags(customFlagsByName);
+    final custom = _normalizeCustomTranslationLanguages(customLanguages);
     final languages = _translationLanguagesForCodes(visibleCodes, custom);
     if (languages.isEmpty) return;
     await loaded;
-    await _preferences.setMany({
-      _translateCustomLanguagesKey: jsonEncode({
-        for (final language in custom) language.displayName: language.flag,
-      }),
-      _translateVisibleLanguageCodesKey:
-          listEquals(languages, supportedLanguages)
-          ? const <String>[]
-          : [for (final language in languages) language.code],
+    await _preferences.runExclusiveMutation(() async {
+      final savedTarget = _savedTranslateTargetLang;
+      final targetDeleted = _isMissingCustomTranslationTarget(
+        savedTarget,
+        custom,
+      );
+      await _preferences.setMany({
+        _translateCustomLanguagesKey: jsonEncode({
+          for (final language in custom)
+            language.code: {
+              'name': language.displayName,
+              'flag': language.flag,
+            },
+        }),
+        _translateVisibleLanguageCodesKey:
+            listEquals(languages, supportedLanguages)
+            ? const <String>[]
+            : [for (final language in languages) language.code],
+        if (targetDeleted) _translateTargetLangKey: '',
+      });
+      _customTranslationLanguages = custom;
+      _visibleTranslationLanguages = languages;
+      if (_isMissingCustomTranslationTarget(_translateTargetLang, custom)) {
+        _translateTargetLang = targetDeleted ? null : savedTarget;
+      }
+      notifyListeners();
     });
-    _customTranslationLanguages = custom;
-    _visibleTranslationLanguages = languages;
-    notifyListeners();
   }
 
   Future<void> setTranslateModel(String providerKey, String modelId) async {
@@ -4473,18 +4522,40 @@ Please translate the <source_text> section:
       setTranslatePrompt(defaultTranslatePrompt);
   Future<void> setTranslateTargetLang(String code) async {
     final trimmed = code.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty ||
+        _isMissingCustomTranslationTarget(
+          trimmed,
+          _customTranslationLanguages,
+        )) {
+      return;
+    }
     _translateTargetLang = trimmed;
+    final revision = ++_translateTargetRevision;
+    final write = _preferences.runExclusiveMutation(() async {
+      if (_isMissingCustomTranslationTarget(
+        trimmed,
+        _customTranslationLanguages,
+      )) {
+        if (revision == _translateTargetRevision) {
+          _translateTargetLang = _savedTranslateTargetLang;
+          notifyListeners();
+        }
+        return;
+      }
+      await _preferences.setString(_translateTargetLangKey, trimmed);
+    });
     notifyListeners();
-    final prefs = _preferences;
-    await prefs.setString(_translateTargetLangKey, trimmed);
+    await write;
   }
 
   Future<void> resetTranslateTargetLang() async {
     _translateTargetLang = null;
+    _translateTargetRevision++;
+    final write = _preferences.runExclusiveMutation(
+      () => _preferences.remove(_translateTargetLangKey),
+    );
     notifyListeners();
-    final prefs = _preferences;
-    await prefs.remove(_translateTargetLangKey);
+    await write;
   }
 
   // OCR model, prompt and toggle
