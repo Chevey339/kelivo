@@ -18897,7 +18897,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appUpdateStoreHint => 'App Store에서 업데이트';
 
   @override
-  String get appUpdateReleaseHint => '릴리스 페이지에서 업데이트';
+  String get appUpdateReleaseHint => 'Kelivo 웹사이트에서 업데이트';
 
   @override
   String appUpdateDownloading(String version) {
@@ -18986,7 +18986,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appUpdateResumeDownload => '다운로드 계속';
 
   @override
-  String get appUpdateReleaseLink => '릴리스 페이지에서 다운로드';
+  String get appUpdateReleaseLink => 'Kelivo 웹사이트에서 다운로드';
 
   @override
   String get appUpdateManual => '자동 설치를 사용할 수 없음';

@@ -221,9 +221,9 @@ class UpdateProvider extends ChangeNotifier {
         var missing = false;
         if (file != null && name != null) {
           try {
-            size = await source.packageSize(info.packageUrls(name));
+            size = await source.packageSize(info.packageUrls(platform));
           } on UpdatePackageUnavailable {
-            // A release may omit an optional architecture or renderer on both hosts.
+            // A release may omit an optional architecture or renderer.
             missing = true;
             file = null;
           }
@@ -319,7 +319,7 @@ class UpdateProvider extends ChangeNotifier {
         await _clearRejected();
       }
       await downloader.download(
-        urls: info.packageUrls(info.filename(platform)!),
+        urls: info.packageUrls(platform),
         file: file,
         total: total,
         cancel: token,
@@ -386,8 +386,7 @@ class UpdateProvider extends ChangeNotifier {
   Future<void> openRelease({bool store = false, UpdateManifest? info}) async {
     final url = store
         ? UpdateManifest.appStore
-        : (info ?? release)?.releasePage;
-    if (url == null) return;
+        : info?.releasePage ?? UpdateManifest.downloadPage;
     try {
       openFailed = !await installer.openLink(url);
     } catch (_) {
@@ -447,7 +446,10 @@ class UpdateProvider extends ChangeNotifier {
         return;
       }
       if (manual || android) {
-        openFailed = !await installer.openPackage(file);
+        final opened = platform.target.isLinuxManualPackage
+            ? await installer.openPackageOrFolder(file)
+            : await installer.openPackage(file);
+        openFailed = !opened;
         phase = manual ? UpdatePhase.manual : UpdatePhase.ready;
       } else if (await installer.handoff(
         platform,

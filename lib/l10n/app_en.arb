@@ -25275,9 +25275,9 @@
   "@appUpdateStoreHint": {
     "description": "iOS update card subtitle."
   },
-  "appUpdateReleaseHint": "Update from the release page",
+  "appUpdateReleaseHint": "Update from the Kelivo website",
   "@appUpdateReleaseHint": {
-    "description": "Sidebar subtitle for externally installed packages."
+    "description": "Update card subtitle when the user can download an installer from the official Kelivo website."
   },
   "appUpdateDownloading": "Downloading {version}",
   "@appUpdateDownloading": {
@@ -25410,9 +25410,9 @@
   "@appUpdateResumeDownload": {
     "description": "Primary action to continue an interrupted download."
   },
-  "appUpdateReleaseLink": "Download from the release page",
+  "appUpdateReleaseLink": "Download from the Kelivo website",
   "@appUpdateReleaseLink": {
-    "description": "Link to this version on GitHub."
+    "description": "Update details button that opens the official Kelivo downloads page for a manual download."
   },
   "appUpdateManual": "Automatic installation unavailable",
   "@appUpdateManual": {

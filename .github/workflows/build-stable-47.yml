@@ -646,7 +646,8 @@ jobs:
         if: matrix.arch == 'amd64'
         run: |
           cd build/linux/x64/release/bundle
-          tar -czf "../../../../../Kelivo_linux_${VERSION}${PACKAGE_SUFFIX}.tar.gz" .
+          echo tar.gz > "$RUNNER_TEMP/kelivo-package-format"
+          tar -czf "../../../../../Kelivo_linux_${VERSION}${PACKAGE_SUFFIX}.tar.gz" . -C "$RUNNER_TEMP" kelivo-package-format
       - name: 📦 创建 AppImage
         if: matrix.arch == 'amd64'
         run: bash tool/build_appimage.sh build/linux/x64/release/bundle "${VERSION}${PACKAGE_SUFFIX}"
@@ -665,6 +666,7 @@ jobs:
 
           # 复制文件
           cp -a "$BUNDLE_DIR/." deb/opt/kelivo/
+          echo deb > deb/opt/kelivo/kelivo-package-format
 
           # 创建 /usr/bin 软链接
           mkdir -p deb/usr/bin
@@ -726,6 +728,7 @@ jobs:
           apt-get update -qq
           apt-get install -y --no-install-recommends /tmp/kelivo.deb xvfb xauth xdotool dbus-x11 libgl1-mesa-dri
           test "$(dpkg-query -W -f='${Architecture}' kelivo)" = arm64
+          test "$(cat /opt/kelivo/kelivo-package-format)" = deb
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a dbus-run-session -- bash -ec '
             kelivo &
             pid=$!
@@ -744,6 +747,7 @@ jobs:
           # 创建源码目录
           mkdir -p kelivo-${VERSION_NUMBER}
           cp -r build/linux/x64/release/bundle/* kelivo-${VERSION_NUMBER}/
+          echo rpm > kelivo-${VERSION_NUMBER}/kelivo-package-format
           ICON_SOURCE="linux/kelivo.png"
           if [ ! -f "$ICON_SOURCE" ]; then
             ICON_SOURCE="assets/app_icon.png"

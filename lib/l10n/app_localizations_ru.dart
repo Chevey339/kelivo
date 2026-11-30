@@ -19841,7 +19841,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appUpdateStoreHint => 'Обновите в App Store';
 
   @override
-  String get appUpdateReleaseHint => 'Обновите со страницы выпуска';
+  String get appUpdateReleaseHint => 'Обновите с сайта Kelivo';
 
   @override
   String appUpdateDownloading(String version) {
@@ -19930,7 +19930,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appUpdateResumeDownload => 'Продолжить загрузку';
 
   @override
-  String get appUpdateReleaseLink => 'Скачать со страницы релиза';
+  String get appUpdateReleaseLink => 'Скачать с сайта Kelivo';
 
   @override
   String get appUpdateManual => 'Автоматическая установка недоступна';

@@ -33960,10 +33960,10 @@ abstract class AppLocalizations {
   /// **'Update in the App Store'**
   String get appUpdateStoreHint;
 
-  /// Sidebar subtitle for externally installed packages.
+  /// Update card subtitle when the user can download an installer from the official Kelivo website.
   ///
   /// In en, this message translates to:
-  /// **'Update from the release page'**
+  /// **'Update from the Kelivo website'**
   String get appUpdateReleaseHint;
 
   /// Sidebar title with the version currently being downloaded.
@@ -34110,10 +34110,10 @@ abstract class AppLocalizations {
   /// **'Resume download'**
   String get appUpdateResumeDownload;
 
-  /// Link to this version on GitHub.
+  /// Update details button that opens the official Kelivo downloads page for a manual download.
   ///
   /// In en, this message translates to:
-  /// **'Download from the release page'**
+  /// **'Download from the Kelivo website'**
   String get appUpdateReleaseLink;
 
   /// Heading explaining that a downloaded package needs manual installation.

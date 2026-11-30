@@ -19491,7 +19491,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appUpdateStoreHint => 'Update in the App Store';
 
   @override
-  String get appUpdateReleaseHint => 'Update from the release page';
+  String get appUpdateReleaseHint => 'Update from the Kelivo website';
 
   @override
   String appUpdateDownloading(String version) {
@@ -19580,7 +19580,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appUpdateResumeDownload => 'Resume download';
 
   @override
-  String get appUpdateReleaseLink => 'Download from the release page';
+  String get appUpdateReleaseLink => 'Download from the Kelivo website';
 
   @override
   String get appUpdateManual => 'Automatic installation unavailable';

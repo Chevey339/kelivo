@@ -32,7 +32,7 @@ final manifestJson = {
   },
 };
 final release = UpdateManifest.fromJson(manifestJson);
-final urls = release.packageUrls('Kelivo_macos_1.3.7+89.dmg');
+final urls = release.packageUrls(const UpdatePlatform(UpdateTarget.macos));
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.respond);
@@ -74,6 +74,25 @@ class _Installer extends UpdateInstaller {
   }) async {
     preparing?.call();
     return handedOff = mayRestart();
+  }
+}
+
+class _LinuxInstaller extends UpdateInstaller {
+  File? opened;
+  Uri? link;
+  bool canOpenPackage = true;
+  ProcessException? launchError;
+  @override
+  Future<bool> openPackage(File package) async {
+    opened = package;
+    if (launchError case final error?) throw error;
+    return canOpenPackage;
+  }
+
+  @override
+  Future<bool> openLink(Uri url) async {
+    link = url;
+    return true;
   }
 }
 
@@ -460,6 +479,64 @@ void main() {
       expect(u.received, 0);
       await u.download();
       expect(u.phase, UpdatePhase.manual);
+    },
+  );
+  test(
+    'ARM64 DEB checks, downloads and hands off without GitHub or quitting',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      version('1.3.6');
+      var mirrored = false;
+      final adapter = _Adapter((o) {
+        expect(o.uri.host, 'kelivo.psycheas.top');
+        if (o.uri.path == '/release.json') {
+          return body(jsonEncode(manifestJson));
+        }
+        expect(o.uri.pathSegments.last, 'Kelivo_linux_1.3.7+89_arm64.deb');
+        if (!mirrored) return body('', 404);
+        return o.method == 'HEAD'
+            ? body('', 200, {
+                'content-length': ['6'],
+              })
+            : body('abcdef');
+      });
+      final http = _network(adapter);
+      final installer = _LinuxInstaller();
+      final u = UpdateProvider(
+        source: UpdateSource(http),
+        downloader: UpdateDownloader(http, cacheRoot: () async => temp),
+        installer: installer,
+        quit: () async => fail('system installer owns the update'),
+        detectPlatform: () async =>
+            const UpdatePlatform(UpdateTarget.linuxDeb, arch: 'arm64'),
+      );
+      addTearDown(u.dispose);
+      await u.checkForUpdates();
+      expect(u.check, UpdateCheck.found);
+      expect(u.external, true);
+      await u.openRelease();
+      expect(
+        installer.link.toString(),
+        'https://kelivo.psycheas.top/downloads',
+      );
+      mirrored = true;
+      await u.checkForUpdates(manual: true);
+      expect(u.external, false);
+      await u.download();
+      expect(u.phase, UpdatePhase.manual);
+      u.activeReplyCount = () => 1;
+      await u.install();
+      expect(await installer.opened!.readAsString(), 'abcdef');
+      expect(u.openFailed, false);
+      installer.canOpenPackage = false;
+      await u.install();
+      expect(installer.link, installer.opened!.parent.uri);
+      expect(u.openFailed, false);
+      installer.link = null;
+      installer.launchError = const ProcessException('xdg-open', []);
+      await u.install();
+      expect(installer.link, installer.opened!.parent.uri);
+      expect(u.openFailed, false);
     },
   );
   test(

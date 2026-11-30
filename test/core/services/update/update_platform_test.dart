@@ -49,6 +49,49 @@ void main() {
       UpdateTarget.releasePage,
     );
   });
+  test('CI 47 Linux bundles select the matching official package', () async {
+    final root = await Directory.systemTemp.createTemp('kelivo-linux-bundle');
+    addTearDown(() => root.delete(recursive: true));
+    final runner = await File('${root.path}/kelivo').create();
+    final executable = Platform.isWindows
+        ? runner.path
+        : (await Link('${root.path}/launcher').create(runner.path)).path;
+    final marker = File('${root.path}/kelivo-package-format');
+    final release = UpdateManifest(
+      version: '1.3.8',
+      build: 90,
+      date: DateTime(2026),
+      notes: {},
+    );
+    for (final skia in [false, true]) {
+      final stem = 'Kelivo_linux_1.3.8+90${skia ? '-NoImpeller' : ''}';
+      for (final (format, abi, expected) in [
+        ('deb', Abi.linuxArm64, '${stem}_arm64.deb'),
+        ('deb', Abi.linuxX64, '${stem}_amd64.deb'),
+        ('rpm', Abi.linuxX64, '$stem.rpm'),
+        ('tar.gz', Abi.linuxX64, '$stem.tar.gz'),
+        ('rpm', Abi.linuxArm64, null),
+        ('tar.gz', Abi.linuxArm64, null),
+      ]) {
+        await marker.writeAsString('$format\n');
+        final platform = await UpdatePlatform.detectLinux(
+          {
+            'APPIMAGE': '/unrelated/terminal.AppImage',
+            'APPDIR': '/unrelated/mount',
+          },
+          executable,
+          abi,
+          noImpeller: skia,
+        );
+        expect(release.filename(platform), expected);
+        if (expected != null) {
+          final url = release.packageUrls(platform).single;
+          expect(url.host, 'kelivo.psycheas.top');
+          expect(url.pathSegments, ['dl', 'v1.3.8', expected]);
+        }
+      }
+    }
+  });
   test(
     'upgrade cleanup preserves an AppImage launched from the download cache',
     () async {

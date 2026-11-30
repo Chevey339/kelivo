@@ -19601,7 +19601,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appUpdateStoreHint => 'App Store\'dan güncelle';
 
   @override
-  String get appUpdateReleaseHint => 'Sürüm sayfasından güncelle';
+  String get appUpdateReleaseHint => 'Kelivo web sitesinden güncelleyin';
 
   @override
   String appUpdateDownloading(String version) {
@@ -19690,7 +19690,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appUpdateResumeDownload => 'İndirmeye devam et';
 
   @override
-  String get appUpdateReleaseLink => 'Sürüm sayfasından indir';
+  String get appUpdateReleaseLink => 'Kelivo web sitesinden indirin';
 
   @override
   String get appUpdateManual => 'Otomatik kurulum kullanılamıyor';

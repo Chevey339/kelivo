@@ -371,7 +371,7 @@ void main() {
       expect(u.installs, 1);
       u.setPhase(UpdatePhase.failed);
       await t.pumpAndSettle();
-      expect(find.text('Download from the release page'), findsOneWidget);
+      expect(find.text('Download from the Kelivo website'), findsOneWidget);
       await t.tap(find.text('Resume download'));
       await t.pumpAndSettle();
       expect(u.downloads, 1);

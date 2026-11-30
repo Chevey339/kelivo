@@ -43,6 +43,7 @@ class UpdateInstaller {
 
   Future<bool> canInstall(UpdatePlatform platform) async {
     final target = platform.target;
+    if (target.isLinuxManualPackage) return false;
     if (target == UpdateTarget.android || target == UpdateTarget.windowsSetup) {
       return true;
     }
@@ -85,6 +86,15 @@ class UpdateInstaller {
 
   Future<bool> openLink(Uri url) =>
       launchUrl(url, mode: LaunchMode.externalApplication);
+
+  Future<bool> openPackageOrFolder(File package) async {
+    try {
+      if (await openPackage(package)) return true;
+    } on ProcessException catch (e) {
+      debugPrint('Update package opener: $e');
+    }
+    return openLink(package.parent.uri);
+  }
 
   Future<void> _run(String executable, List<String> args) async {
     final r = await Process.run(executable, args);

@@ -18366,7 +18366,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appUpdateStoreHint => '在 App Store 更新';
 
   @override
-  String get appUpdateReleaseHint => '前往发布页更新';
+  String get appUpdateReleaseHint => '前往官网更新';
 
   @override
   String appUpdateDownloading(String version) {
@@ -18455,7 +18455,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appUpdateResumeDownload => '继续下载';
 
   @override
-  String get appUpdateReleaseLink => '去发布页手动下载';
+  String get appUpdateReleaseLink => '前往官网下载';
 
   @override
   String get appUpdateManual => '无法自动安装';
@@ -37022,7 +37022,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get appUpdateStoreHint => '在 App Store 更新';
 
   @override
-  String get appUpdateReleaseHint => '前往发布页更新';
+  String get appUpdateReleaseHint => '前往官网更新';
 
   @override
   String appUpdateDownloading(String version) {
@@ -37111,7 +37111,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get appUpdateResumeDownload => '继续下载';
 
   @override
-  String get appUpdateReleaseLink => '去发布页手动下载';
+  String get appUpdateReleaseLink => '前往官网下载';
 
   @override
   String get appUpdateManual => '无法自动安装';
@@ -55747,7 +55747,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appUpdateStoreHint => '在 App Store 更新';
 
   @override
-  String get appUpdateReleaseHint => '前往發佈頁更新';
+  String get appUpdateReleaseHint => '從官網更新';
 
   @override
   String appUpdateDownloading(String version) {
@@ -55836,7 +55836,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appUpdateResumeDownload => '繼續下載';
 
   @override
-  String get appUpdateReleaseLink => '前往發佈頁手動下載';
+  String get appUpdateReleaseLink => '從 Kelivo 官網下載';
 
   @override
   String get appUpdateManual => '無法自動安裝';

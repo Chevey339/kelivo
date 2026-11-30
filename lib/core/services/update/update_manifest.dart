@@ -8,9 +8,15 @@ enum UpdateTarget {
   windowsSetup,
   windowsPortable,
   linuxAppImage,
+  linuxDeb,
+  linuxRpm,
+  linuxTarGz,
   android,
   appStore,
   releasePage;
+
+  bool get isLinuxManualPackage =>
+      this == linuxDeb || this == linuxRpm || this == linuxTarGz;
 
   bool get external => this == appStore || this == releasePage;
 }
@@ -72,30 +78,50 @@ class UpdatePlatform {
     final arch = {Abi.linuxX64: 'x86_64', Abi.linuxArm64: 'aarch64'}[abi];
     final mount = environment['APPDIR'];
     final image = environment['APPIMAGE'];
-    if (arch == null ||
-        mount == null ||
-        !p.isAbsolute(mount) ||
-        image == null ||
-        !p.isAbsolute(image)) {
-      return external;
-    }
+    if (arch == null) return external;
     try {
-      // A terminal or IDE packaged as an AppImage exports these variables to
-      // its children too. Only our own mounted runner owns the outer image.
-      final root = await Directory(mount).resolveSymbolicLinks();
-      if (await File(executable).resolveSymbolicLinks() !=
-          p.join(root, 'usr', 'bin', 'kelivo')) {
-        return external;
+      final runner = await File(executable).resolveSymbolicLinks();
+      if (mount != null &&
+          image != null &&
+          p.isAbsolute(mount) &&
+          p.isAbsolute(image)) {
+        // Only our own mounted runner can replace the outer AppImage.
+        final mountedDir = Directory(mount);
+        if (await mountedDir.exists() &&
+            runner ==
+                p.join(
+                  await mountedDir.resolveSymbolicLinks(),
+                  'usr',
+                  'bin',
+                  'kelivo',
+                )) {
+          final path = await File(image).resolveSymbolicLinks();
+          if (await FileSystemEntity.type(path) != FileSystemEntityType.file) {
+            return external;
+          }
+          return UpdatePlatform(
+            UpdateTarget.linuxAppImage,
+            arch: arch,
+            noImpeller: noImpeller,
+            appImagePath: path,
+          );
+        }
       }
-      final path = await File(image).resolveSymbolicLinks();
-      if (await FileSystemEntity.type(path) != FileSystemEntityType.file) {
-        return external;
-      }
+      // DEB and RPM share an install path. CI records the package format
+      // beside the runner, including in portable tarballs.
+      final marker = File(p.join(p.dirname(runner), 'kelivo-package-format'));
+      if (!await marker.exists()) return external;
+      final format = (await marker.readAsString()).trim();
+      final target = switch (format) {
+        'deb' => UpdateTarget.linuxDeb,
+        'rpm' when abi == Abi.linuxX64 => UpdateTarget.linuxRpm,
+        'tar.gz' when abi == Abi.linuxX64 => UpdateTarget.linuxTarGz,
+        _ => UpdateTarget.releasePage,
+      };
       return UpdatePlatform(
-        UpdateTarget.linuxAppImage,
-        arch: arch,
+        target,
+        arch: abi == Abi.linuxArm64 ? 'arm64' : 'amd64',
         noImpeller: noImpeller,
-        appImagePath: path,
       );
     } on FileSystemException {
       return external;
@@ -190,6 +216,9 @@ class UpdateManifest {
       UpdateTarget.windowsPortable => 'Kelivo_windows_$id$suffix.zip',
       UpdateTarget.linuxAppImage =>
         'Kelivo-$id$suffix-${platform.arch}.AppImage',
+      UpdateTarget.linuxDeb => 'Kelivo_linux_$id${suffix}_${platform.arch}.deb',
+      UpdateTarget.linuxRpm => 'Kelivo_linux_$id$suffix.rpm',
+      UpdateTarget.linuxTarGz => 'Kelivo_linux_$id$suffix.tar.gz',
       UpdateTarget.android => 'Kelivo_android_${id}_${platform.arch}.apk',
       UpdateTarget.appStore || UpdateTarget.releasePage => null,
     };
@@ -197,12 +226,18 @@ class UpdateManifest {
 
   Uri get releasePage =>
       Uri.https('github.com', '/Chevey339/kelivo/releases/tag/v$version');
+  static final downloadPage = Uri.https('kelivo.psycheas.top', '/downloads');
   static final appStore = Uri.https('apps.apple.com', '/app/id6752122930');
-  List<Uri> packageUrls(String filename) => [
-    Uri.https('kelivo.psycheas.top', '/dl/v$version/$filename'),
-    Uri.https(
-      'github.com',
-      '/Chevey339/kelivo/releases/download/v$version/$filename',
-    ),
-  ];
+  List<Uri> packageUrls(UpdatePlatform platform) {
+    final name = filename(platform);
+    if (name == null) return const [];
+    return [
+      Uri.https('kelivo.psycheas.top', '/dl/v$version/$name'),
+      if (!platform.target.isLinuxManualPackage)
+        Uri.https(
+          'github.com',
+          '/Chevey339/kelivo/releases/download/v$version/$name',
+        ),
+    ];
+  }
 }
