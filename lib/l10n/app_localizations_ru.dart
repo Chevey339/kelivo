@@ -4652,8 +4652,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отправляется только с POST. Оставьте пустым, чтобы не отправлять тело. Content-Type по умолчанию — application/json; добавьте заголовок, чтобы использовать другой формат.';
 
   @override
-  String get providerDetailPageBalanceResultPathLabel =>
-      'JSON-путь к результату';
+  String get providerDetailPageBalanceResultPathLabel => 'Значение баланса';
+
+  @override
+  String providerDetailPageBalanceResultPathHint(String example) {
+    return 'Для пересчёта баллов используйте $example.';
+  }
 
   @override
   String get providerDetailPageBalanceQueryButton => 'Проверить баланс';

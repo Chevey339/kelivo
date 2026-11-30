@@ -188,6 +188,7 @@ void main() {
 
           Future<void> tap(Finder finder) async {
             await tester.ensureVisible(finder);
+            await tester.pump();
             await tester.tap(finder);
             await tester.pumpAndSettle();
           }
@@ -303,7 +304,12 @@ void main() {
           await enter(headerName, 'x-api-key');
           await enter(headerValue, '{{apiKey}}');
           await enter(body, '{"api_key":"{{apiKey}}","account":"main"}');
-          await enter(resultPath, 'usd_balance');
+          await enter(resultPath, 'data.quota/500000');
+          expect(find.text('Balance value'), findsOneWidget);
+          expect(
+            find.text('To convert points, use data.quota / 500000.'),
+            findsOneWidget,
+          );
 
           var config = settings.getProviderConfig('BalanceTest');
           expect(config.balanceMethod, 'POST');
@@ -314,7 +320,7 @@ void main() {
             config.balanceBody,
             '{"api_key":"{{apiKey}}","account":"main"}',
           );
-          expect(config.balanceResultPath, 'usd_balance');
+          expect(config.balanceResultPath, 'data.quota/500000');
           expect(config.providerType, kind);
           expect(config.customHeaders, [
             {'name': 'X-Chat', 'value': 'chat-only'},

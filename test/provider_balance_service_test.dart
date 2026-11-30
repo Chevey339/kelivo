@@ -64,6 +64,79 @@ void main() {
       );
     });
 
+    test('divides a numeric JSON path by a positive number', () {
+      final body = {
+        'data': {
+          'quota': 5000000,
+          'balances': [
+            {'value': '-12.50'},
+          ],
+        },
+      };
+      expect(
+        ProviderBalanceValueParser.format(body, 'data.quota/500000'),
+        '10.00',
+      );
+      expect(
+        ProviderBalanceValueParser.format(body, 'data.balances[0].value / 2.5'),
+        '-5.00',
+      );
+    });
+
+    test('reads a literal slash key before interpreting division', () {
+      final body = {
+        'data': {'quota': 5000000, 'quota/500000': 25},
+      };
+      expect(
+        ProviderBalanceValueParser.format(body, 'data.quota/500000'),
+        '25.00',
+      );
+    });
+
+    test('rejects zero, negative, and non-finite divisors', () {
+      final body = {
+        'data': {'quota': 5000000},
+      };
+      for (final divisor in ['0', '-1', 'Infinity', 'NaN']) {
+        expect(
+          () => ProviderBalanceValueParser.format(body, 'data.quota/$divisor'),
+          throwsA(
+            isA<ProviderBalanceException>().having(
+              (error) => error.message,
+              'message',
+              contains('divisor'),
+            ),
+          ),
+        );
+      }
+    });
+
+    test('requires a numeric value and a finite division result', () {
+      final body = {
+        'data': {'plan': 'trial', 'quota': 1e308},
+      };
+      expect(
+        () => ProviderBalanceValueParser.format(body, 'data.plan/2'),
+        throwsA(
+          isA<ProviderBalanceException>().having(
+            (error) => error.message,
+            'message',
+            contains('not numeric'),
+          ),
+        ),
+      );
+      expect(
+        () => ProviderBalanceValueParser.format(body, 'data.quota/0.1'),
+        throwsA(
+          isA<ProviderBalanceException>().having(
+            (error) => error.message,
+            'message',
+            contains('out of range'),
+          ),
+        ),
+      );
+    });
+
     test('returns non numeric values without numeric formatting', () {
       final body = jsonDecode('{"data":{"plan":"trial"}}');
 

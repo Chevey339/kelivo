@@ -2263,7 +2263,16 @@
   },
   "providerDetailPageBalanceBodyLabel": "Request Body (Optional)",
   "providerDetailPageBalanceBodyHint": "Sent with POST only. Leave empty to send no body. Content-Type defaults to application/json; add a header to use another format.",
-  "providerDetailPageBalanceResultPathLabel": "Result JSON Path",
+  "providerDetailPageBalanceResultPathLabel": "Balance value",
+  "providerDetailPageBalanceResultPathHint": "To convert points, use {example}.",
+  "@providerDetailPageBalanceResultPathHint": {
+    "description": "Helper text under the balance value field. It shows how to divide a JSON field by a number to convert the provider's quota points. {example} is a literal expression such as data.quota / 500000.",
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
   "providerDetailPageBalanceQueryButton": "Check Balance",
   "providerDetailPageBalanceQuerying": "Checking...",
   "providerDetailPageBalanceResetDefaultsButton": "Restore default balance settings",
@@ -12907,7 +12916,7 @@
     "description": "Hint explaining the body is sent only with POST, empty sends none, and Content-Type defaults to application/json unless a header overrides it."
   },
   "@providerDetailPageBalanceResultPathLabel": {
-    "description": "Label for the JSON path field used to extract the balance value from the response."
+    "description": "Label for the field that tells the account balance query how to read or calculate the displayed balance from the response JSON."
   },
   "@providerDetailPageBalanceQueryButton": {
     "description": "Button label that triggers a balance query; replaced by the querying label while loading."

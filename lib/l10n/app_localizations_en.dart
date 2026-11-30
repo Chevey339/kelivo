@@ -4590,7 +4590,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sent with POST only. Leave empty to send no body. Content-Type defaults to application/json; add a header to use another format.';
 
   @override
-  String get providerDetailPageBalanceResultPathLabel => 'Result JSON Path';
+  String get providerDetailPageBalanceResultPathLabel => 'Balance value';
+
+  @override
+  String providerDetailPageBalanceResultPathHint(String example) {
+    return 'To convert points, use $example.';
+  }
 
   @override
   String get providerDetailPageBalanceQueryButton => 'Check Balance';

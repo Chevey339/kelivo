@@ -4625,7 +4625,12 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yalnızca POST ile gönderilir. Gövde göndermemek için boş bırakın. Content-Type varsayılan olarak application/json\'dır; başka bir biçim kullanmak için başlık ekleyin.';
 
   @override
-  String get providerDetailPageBalanceResultPathLabel => 'Sonuç JSON Yolu';
+  String get providerDetailPageBalanceResultPathLabel => 'Bakiye değeri';
+
+  @override
+  String providerDetailPageBalanceResultPathHint(String example) {
+    return 'Puanları dönüştürmek için $example kullanın.';
+  }
 
   @override
   String get providerDetailPageBalanceQueryButton => 'Bakiyeyi Kontrol Et';

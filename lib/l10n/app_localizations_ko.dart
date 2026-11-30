@@ -4483,7 +4483,12 @@ class AppLocalizationsKo extends AppLocalizations {
       'POST로만 전송됩니다. 비워 두면 본문을 보내지 않습니다. Content-Type은 기본적으로 application/json이며, 다른 형식을 사용하려면 헤더를 추가하세요.';
 
   @override
-  String get providerDetailPageBalanceResultPathLabel => '결과 JSON 경로';
+  String get providerDetailPageBalanceResultPathLabel => '잔액 값';
+
+  @override
+  String providerDetailPageBalanceResultPathHint(String example) {
+    return '포인트를 환산하려면 $example을(를) 사용하세요.';
+  }
 
   @override
   String get providerDetailPageBalanceQueryButton => '잔액 확인';

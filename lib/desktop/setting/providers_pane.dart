@@ -3401,9 +3401,16 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                             ),
                                             controller: _balanceResultPathCtrl,
                                             style: TextStyle(fontSize: 13),
-                                            decoration: _proxyInputDecoration(
-                                              ctx,
-                                            ),
+                                            decoration:
+                                                _proxyInputDecoration(
+                                                  ctx,
+                                                ).copyWith(
+                                                  helperText: l10n
+                                                      .providerDetailPageBalanceResultPathHint(
+                                                        'data.quota / 500000',
+                                                      ),
+                                                  helperMaxLines: 3,
+                                                ),
                                             onChanged: (_) async {
                                               if (_balanceResultPathCtrl
                                                   .value

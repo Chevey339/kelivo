@@ -137,7 +137,12 @@ class _ProviderBalancePageState extends State<ProviderBalancePage> {
                   key: const ValueKey('provider-balance-result-path'),
                   controller: _balanceResultPathCtrl,
                   onChanged: (_) => _saveBalance(),
-                  decoration: _balanceInputDecoration(context),
+                  decoration: _balanceInputDecoration(context).copyWith(
+                    helperText: l10n.providerDetailPageBalanceResultPathHint(
+                      'data.quota / 500000',
+                    ),
+                    helperMaxLines: 3,
+                  ),
                 ),
               ),
             const SizedBox(height: 10),

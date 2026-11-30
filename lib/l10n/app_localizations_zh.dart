@@ -4405,7 +4405,12 @@ class AppLocalizationsZh extends AppLocalizations {
       '仅随 POST 发送，留空则不发送请求体。Content-Type 默认为 application/json，可添加请求头指定其他格式。';
 
   @override
-  String get providerDetailPageBalanceResultPathLabel => '结果 JSON 路径';
+  String get providerDetailPageBalanceResultPathLabel => '余额取值';
+
+  @override
+  String providerDetailPageBalanceResultPathHint(String example) {
+    return '可用 $example 换算积分。';
+  }
 
   @override
   String get providerDetailPageBalanceQueryButton => '查询余额';
@@ -23004,7 +23009,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       '仅随 POST 发送，留空则不发送请求体。Content-Type 默认为 application/json，可添加请求头指定其他格式。';
 
   @override
-  String get providerDetailPageBalanceResultPathLabel => '结果 JSON 路径';
+  String get providerDetailPageBalanceResultPathLabel => '余额取值';
+
+  @override
+  String providerDetailPageBalanceResultPathHint(String example) {
+    return '可用 $example 换算积分。';
+  }
 
   @override
   String get providerDetailPageBalanceQueryButton => '查询余额';
@@ -41613,7 +41623,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '僅隨 POST 傳送，留空則不傳送請求主體。Content-Type 預設為 application/json，可新增標頭指定其他格式。';
 
   @override
-  String get providerDetailPageBalanceResultPathLabel => '結果 JSON 路徑';
+  String get providerDetailPageBalanceResultPathLabel => '餘額取值';
+
+  @override
+  String providerDetailPageBalanceResultPathHint(String example) {
+    return '可用 $example 換算積分。';
+  }
 
   @override
   String get providerDetailPageBalanceQueryButton => '查詢餘額';

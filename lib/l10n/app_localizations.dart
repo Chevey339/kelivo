@@ -8323,11 +8323,17 @@ abstract class AppLocalizations {
   /// **'Sent with POST only. Leave empty to send no body. Content-Type defaults to application/json; add a header to use another format.'**
   String get providerDetailPageBalanceBodyHint;
 
-  /// Label for the JSON path field used to extract the balance value from the response.
+  /// Label for the field that tells the account balance query how to read or calculate the displayed balance from the response JSON.
   ///
   /// In en, this message translates to:
-  /// **'Result JSON Path'**
+  /// **'Balance value'**
   String get providerDetailPageBalanceResultPathLabel;
+
+  /// Helper text under the balance value field. It shows how to divide a JSON field by a number to convert the provider's quota points. {example} is a literal expression such as data.quota / 500000.
+  ///
+  /// In en, this message translates to:
+  /// **'To convert points, use {example}.'**
+  String providerDetailPageBalanceResultPathHint(String example);
 
   /// Button label that triggers a balance query; replaced by the querying label while loading.
   ///
