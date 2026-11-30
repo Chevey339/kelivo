@@ -5,6 +5,7 @@ import 'package:Kelivo/features/chat/widgets/token_display_widget.dart';
 import 'package:Kelivo/features/settings/pages/display_settings_page.dart';
 import 'package:Kelivo/features/settings/pages/token_usage_display_page.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,13 +60,17 @@ void main() {
             find.descendant(of: preview, matching: find.textContaining(text));
         expect(previewText('14.3k tokens'), findsOneWidget);
         expect(previewText('tok/s'), findsNothing);
-        await tester.tap(find.text('Total tokens'));
+        final choices = find.byType(IosCheckbox);
+        expect(choices, findsNWidgets(TokenFooterItem.values.length));
+        final total = choices.at(TokenFooterItem.total.index);
+        expect(tester.widget<IosCheckbox>(total).onChanged, isNull);
+        await tester.tap(total);
         await tester.pumpAndSettle();
         expect(settings.tokenFooterItems, {TokenFooterItem.total});
-        for (final item in ['Speed', 'Request count']) {
-          await tester.tap(find.text(item));
-          await tester.pumpAndSettle();
-        }
+        await tester.tap(choices.at(TokenFooterItem.speed.index));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Request count'));
+        await tester.pumpAndSettle();
         expect(previewText('86.2 tok/s'), findsOneWidget);
         expect(previewText('3 requests'), findsOneWidget);
         await tester.tap(find.text('Total tokens'));

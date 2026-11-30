@@ -143,9 +143,7 @@ class TokenUsageDisplayPage extends StatelessWidget {
                           ),
                         ),
                         IosSwitch(
-                          capsuleThumb: true,
-                          width: 64,
-                          height: 28,
+                          focusable: true,
                           value: s.showTotalTokens,
                           onChanged: s.setShowTotalTokens,
                           semanticLabel: l.tokenUsageShowWholeTurn,
@@ -212,21 +210,11 @@ class _ItemRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  IgnorePointer(
-                    child: Opacity(
-                      opacity: enabled ? 1 : .45,
-                      child: IosCheckbox(
-                        value: selected,
-                        hitTestSize: 24,
-                        borderWidth: 1.5,
-                        activeColor: cs.primary,
-                        borderColor: cs.outlineVariant.withValues(
-                          alpha: cs.brightness == Brightness.dark ? .22 : .16,
-                        ),
-                        checkmarkColor: cs.onPrimary,
-                        onChanged: (_) => s.toggleTokenFooterItem(item),
-                      ),
-                    ),
+                  IosCheckbox(
+                    value: selected,
+                    onChanged: enabled
+                        ? (_) => s.toggleTokenFooterItem(item)
+                        : null,
                   ),
                 ],
               ),

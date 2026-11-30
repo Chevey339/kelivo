@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
@@ -16,7 +17,7 @@ import 'token_detail_popup.dart';
 /// Configurable reply footer with an anchored usage breakdown.
 ///
 /// - Mobile: tap to toggle popup (transparent barrier closes it)
-/// - Desktop: hover with 200ms delay to show, 300ms delay to close
+/// - Desktop: hover to preview, click to keep open or dismiss
 /// - Fade + slight slide animation on show/hide
 class TokenDisplayWidget extends StatefulWidget {
   const TokenDisplayWidget({super.key, required this.data});
@@ -27,18 +28,17 @@ class TokenDisplayWidget extends StatefulWidget {
   State<TokenDisplayWidget> createState() => _TokenDisplayWidgetState();
 }
 
+enum _PopupTrigger { hover, activation }
+
 class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final OverlayPortalController _popupController = OverlayPortalController();
-  bool _isShowing = false;
+  bool get _isShowing => _popupController.isShowing;
+  _PopupTrigger? _openedBy;
+  Timer? _hoverTimer;
 
   AnimationController? _animController;
   CurvedAnimation? _curvedAnim;
-
-  bool _isHoveringTarget = false;
-  bool _isHoveringPopup = false;
-  int _showTimerId = 0;
-  int _hideTimerId = 0;
 
   ScrollPosition? _scrollPosition;
 
@@ -69,6 +69,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
 
   @override
   void dispose() {
+    _hoverTimer?.cancel();
     // The portal removes its overlay child when this subtree is disposed.
     _detachScrollListener();
     _curvedAnim?.dispose();
@@ -84,13 +85,17 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
     if (_isShowing) setState(() {});
   }
 
-  void _showPopup() {
-    if (_isShowing || !mounted) return;
+  void _showPopup(_PopupTrigger trigger) {
+    _hoverTimer?.cancel();
+    final wasShowing = _isShowing;
+    _openedBy = trigger;
     _ensureAnimation();
-    setState(() => _isShowing = true);
     _attachScrollListener();
-    _popupController.show();
-    _animController!.forward(from: 0);
+    if (!wasShowing) {
+      _popupController.show();
+      setState(() {});
+    }
+    _animController!.forward(from: wasShowing ? null : 0);
   }
 
   Widget _buildPopup(BuildContext context, OverlayChildLayoutInfo info) {
@@ -119,6 +124,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
           CustomSingleChildLayout(
             delegate: _TokenPopupLayout(
               anchor: anchor,
+              keepAnchorClear: _isDesktop,
               padding:
                   mediaQuery.padding +
                   mediaQuery.viewInsets +
@@ -130,15 +136,8 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
               child: _AnimatedPopupContent(
                 animation: animation,
                 isDesktop: _isDesktop,
-                onHoverEnter: () {
-                  _isHoveringPopup = true;
-                  _cancelHideTimer();
-                  if (_animController!.isAnimating) _animController!.forward();
-                },
-                onHoverExit: () {
-                  _isHoveringPopup = false;
-                  _scheduleHide();
-                },
+                onHoverEnter: () => _hoverEnter(target: false),
+                onHoverExit: _hoverExit,
                 child: TapRegion(
                   groupId: this,
                   child: TokenDetailPopup(data: widget.data),
@@ -151,21 +150,24 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
     );
   }
 
-  Future<void> _hidePopup() async {
+  Future<void> _hidePopup({bool fromHover = false}) async {
+    _hoverTimer?.cancel();
     if (!_isShowing) return;
+    // Re-entering can reverse a hover dismissal. An explicit dismissal wins
+    // over mouse enter/exit events produced during the closing animation.
+    if (!fromHover) _openedBy = null;
     await _animController!.reverse();
-    if (mounted && _isShowing) _removeOverlayImmediate();
+    if (mounted && _isShowing && _animController!.isDismissed) {
+      _removeOverlayImmediate();
+    }
   }
 
   void _removeOverlayImmediate() {
+    _hoverTimer?.cancel();
+    _openedBy = null;
     _detachScrollListener();
-    _isShowing = false;
-    _isHoveringTarget = false;
-    _isHoveringPopup = false;
-    _showTimerId++;
-    _hideTimerId++;
     void hide() {
-      if (!mounted || _isShowing) return;
+      if (!mounted || _openedBy != null) return;
       _popupController.hide();
       setState(() {});
     }
@@ -178,37 +180,36 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
     }
   }
 
-  void _togglePopup() {
-    if (_isShowing) {
+  void _activatePopup() {
+    if (_openedBy == _PopupTrigger.activation) {
       _hidePopup();
     } else {
-      _showPopup();
+      // A click opens or pins the same panel, on either side of the hover delay.
+      _showPopup(_PopupTrigger.activation);
     }
   }
 
-  void _scheduleShow() {
-    final id = ++_showTimerId;
-    Future.delayed(const Duration(milliseconds: 200), () {
-      if (id == _showTimerId && _isHoveringTarget && mounted) {
-        _showPopup();
-      }
-    });
+  void _hoverEnter({required bool target}) {
+    _hoverTimer?.cancel();
+    if (_openedBy == _PopupTrigger.hover &&
+        _animController!.status == AnimationStatus.reverse) {
+      _animController!.forward();
+    } else if (target && !_isShowing) {
+      _hoverTimer = Timer(
+        const Duration(milliseconds: 200),
+        () => _showPopup(_PopupTrigger.hover),
+      );
+    }
   }
 
-  void _scheduleHide() {
-    final id = ++_hideTimerId;
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (id == _hideTimerId &&
-          !_isHoveringTarget &&
-          !_isHoveringPopup &&
-          mounted) {
-        _hidePopup();
-      }
-    });
-  }
-
-  void _cancelHideTimer() {
-    _hideTimerId++;
+  void _hoverExit() {
+    _hoverTimer?.cancel();
+    if (_openedBy == _PopupTrigger.hover) {
+      _hoverTimer = Timer(
+        const Duration(milliseconds: 300),
+        () => _hidePopup(fromHover: true),
+      );
+    }
   }
 
   void _attachScrollListener() {
@@ -252,23 +253,12 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
       wholeTurn: wholeTurn,
       price: price,
       active: _isShowing,
-      onTap: _togglePopup,
+      onTap: _activatePopup,
     );
     if (_isDesktop) {
       label = MouseRegion(
-        onEnter: (_) {
-          _isHoveringTarget = true;
-          _cancelHideTimer();
-          if (_isShowing) {
-            _animController!.forward();
-          } else {
-            _scheduleShow();
-          }
-        },
-        onExit: (_) {
-          _isHoveringTarget = false;
-          _scheduleHide();
-        },
+        onEnter: (_) => _hoverEnter(target: true),
+        onExit: (_) => _hoverExit(),
         child: label,
       );
     }
@@ -386,11 +376,13 @@ class TokenFooterLabel extends StatelessWidget {
 class _TokenPopupLayout extends SingleChildLayoutDelegate {
   _TokenPopupLayout({
     required this.anchor,
+    required this.keepAnchorClear,
     required this.padding,
     required this.animation,
   }) : super(relayout: animation);
 
   final Rect anchor;
+  final bool keepAnchorClear;
   final EdgeInsets padding;
   final Animation<double> animation;
 
@@ -416,8 +408,11 @@ class _TokenPopupLayout extends SingleChildLayoutDelegate {
     final top = showBelow
         ? anchor.bottom + gap
         : anchor.top - gap - childSize.height;
-    final slide =
-        (showBelow ? -1 : 1) * 0.15 * childSize.height * (1 - animation.value);
+    // Even a fully transparent popup participates in mouse hit testing. Keep
+    // its desktop entrance inside the gap so the pointer stays on the footer.
+    final travel = childSize.height * .15;
+    final distance = keepAnchorClear ? math.min(gap, travel) : travel;
+    final slide = (showBelow ? -distance : distance) * (1 - animation.value);
     // Use the laid-out card size, including the current text scale. Clamp the
     // animation too, so neither opening nor closing can cross the safe bounds.
     return Offset(
@@ -435,6 +430,7 @@ class _TokenPopupLayout extends SingleChildLayoutDelegate {
   @override
   bool shouldRelayout(_TokenPopupLayout oldDelegate) =>
       anchor != oldDelegate.anchor ||
+      keepAnchorClear != oldDelegate.keepAnchorClear ||
       padding != oldDelegate.padding ||
       animation != oldDelegate.animation;
 }

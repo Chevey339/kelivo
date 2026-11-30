@@ -20,7 +20,7 @@ class IosSwitch extends StatefulWidget {
     this.inactiveColor,
     this.thumbColor,
     this.shadowColor,
-    this.capsuleThumb = false,
+    this.focusable = false,
     this.enableHaptics = true,
     this.semanticLabel,
     this.animationDuration = const Duration(milliseconds: 220),
@@ -32,8 +32,6 @@ class IosSwitch extends StatefulWidget {
   final ValueChanged<bool>? onChanged;
 
   // Sizing
-  /// Use the wide capsule thumb and inset track shown in token display settings.
-  final bool capsuleThumb;
   final double width;
   final double height;
   final double hitTestSize; // Minimum tap target extent for both width/height
@@ -46,6 +44,7 @@ class IosSwitch extends StatefulWidget {
 
   // UX
   final bool enableHaptics;
+  final bool focusable;
   final String? semanticLabel;
 
   // Animation
@@ -75,16 +74,13 @@ class _IosSwitchState extends State<IosSwitch> {
     // dark: systemGrey6 #1C1C1E) derived from the active scheme.
     final Color offTrack =
         widget.inactiveColor ??
-        (widget.capsuleThumb
-            ? (isDark ? const Color(0xFF34353B) : const Color(0xFFC6C5C9))
-            : isDark
+        (isDark
             ? Color.alphaBlend(cs.onSurface.withValues(alpha: 0.02), cs.surface)
             : cs.onSurface.withValues(alpha: 0.08));
 
     final bool enabled = widget.onChanged != null;
     final double radius = widget.height / 2;
-    final inset = widget.capsuleThumb ? widget.height * .075 : 3.0;
-    final thumbHeight = widget.height - 2 * inset;
+    final double thumbSize = widget.height - 6;
     final double tapW = math.max(widget.width, widget.hitTestSize);
     final double tapH = math.max(widget.height, widget.hitTestSize);
     final double pressScale = _pressed && enabled ? 0.98 : 1.0;
@@ -99,16 +95,14 @@ class _IosSwitchState extends State<IosSwitch> {
     final Decoration offDecoration = BoxDecoration(
       color: offTrack,
       borderRadius: BorderRadius.circular(radius),
-      border: widget.capsuleThumb
-          ? (_focused ? Border.all(color: cs.primary, width: 1.5) : null)
-          : Border.all(
-              // systemGrey3/4 @ 0.65/0.35 in the original design; outlineVariant is
-              // pure black/white in some palettes, so derive from onSurface instead.
-              color: cs.onSurface.withValues(
+      border: Border.all(
+        color: _focused
+            ? cs.primary
+            : cs.onSurface.withValues(
                 alpha: (isDark ? 0.24 : 0.20) * (enabled ? 0.65 : 0.35),
               ),
-              width: 1,
-            ),
+        width: _focused ? 1.5 : 1,
+      ),
     );
 
     // Thumb color (matches the original Cupertino greys):
@@ -117,9 +111,7 @@ class _IosSwitchState extends State<IosSwitch> {
     // - Light: white thumb
     final Color thumb =
         widget.thumbColor ??
-        (widget.capsuleThumb
-            ? CupertinoColors.white
-            : isDark
+        (isDark
             ? (isOn
                   ? Color.alphaBlend(
                       cs.onSurface.withValues(alpha: 0.02),
@@ -160,7 +152,7 @@ class _IosSwitchState extends State<IosSwitch> {
                 curve: widget.animationCurve,
                 width: widget.width,
                 height: widget.height,
-                padding: EdgeInsets.all(inset),
+                padding: const EdgeInsets.all(3),
                 decoration: widget.value ? onDecoration : offDecoration,
                 child: Stack(
                   children: [
@@ -173,13 +165,13 @@ class _IosSwitchState extends State<IosSwitch> {
                       alignment: widget.value
                           ? Alignment.centerRight
                           : Alignment.centerLeft,
-                      child: _Thumb(
-                        height: thumbHeight,
-                        width: widget.capsuleThumb
-                            ? widget.height * 1.35
-                            : thumbHeight,
-                        capsule: widget.capsuleThumb,
-                        color: enabled ? thumb : thumb.withValues(alpha: 0.7),
+                      child: Container(
+                        width: thumbSize,
+                        height: thumbSize,
+                        decoration: BoxDecoration(
+                          color: enabled ? thumb : thumb.withValues(alpha: 0.7),
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
                   ],
@@ -190,7 +182,7 @@ class _IosSwitchState extends State<IosSwitch> {
         ),
       ),
     );
-    if (!widget.capsuleThumb) return control;
+    if (!widget.focusable) return control;
     return FocusableActionDetector(
       enabled: enabled,
       onShowFocusHighlight: (focused) => setState(() => _focused = focused),
@@ -221,57 +213,5 @@ class _IosSwitchState extends State<IosSwitch> {
       if (hapticsOn) Haptics.soft();
     }
     widget.onChanged?.call(!widget.value);
-  }
-}
-
-class _Thumb extends StatelessWidget {
-  const _Thumb({
-    required this.height,
-    required this.width,
-    required this.color,
-    required this.capsule,
-  });
-
-  final double height, width;
-  final Color color;
-  final bool capsule;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: capsule
-        ? BoxDecoration(
-            borderRadius: BorderRadius.circular(height / 2),
-            gradient: RadialGradient(
-              center: const Alignment(0, -.3),
-              radius: 1.3,
-              transform: const _CapsuleGradient(),
-              stops: const [.52, 1],
-              colors: [
-                color,
-                const Color(0xFFE9EBEF).withValues(alpha: color.a),
-              ],
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x29000000),
-                offset: Offset(0, 1),
-                blurRadius: 3,
-              ),
-            ],
-          )
-        : BoxDecoration(color: color, shape: BoxShape.circle),
-  );
-}
-
-/// CSS radial gradient with horizontal/vertical radii of 110% and 130%.
-class _CapsuleGradient extends GradientTransform {
-  const _CapsuleGradient();
-  @override
-  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
-    final scale = bounds.width * 1.1 / (bounds.height * 1.3);
-    return Matrix4.diagonal3Values(scale, 1, 1)
-      ..setTranslationRaw(bounds.center.dx * (1 - scale), 0, 0);
   }
 }

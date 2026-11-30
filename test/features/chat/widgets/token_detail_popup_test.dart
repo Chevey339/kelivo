@@ -82,6 +82,134 @@ const _fullStats = TokenDisplayWidget(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  for (final top in [32.0, 830.0]) {
+    testWidgets(
+      'stationary mouse keeps its click cursor as the usage popup opens at $top',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(800, 900);
+        addTearDown(tester.view.reset);
+        final settings = _PricedSettings();
+        addTearDown(settings.dispose);
+        await tester.pumpWidget(
+          _harness(
+            settings: settings,
+            child: Stack(
+              children: [Positioned(top: top, right: 16, child: _fullStats)],
+            ),
+          ),
+        );
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        final footer = tester.getRect(find.byType(TokenDisplayWidget));
+        // Hover the edge nearest the opening card on each side of the screen.
+        final y = top < 450 ? footer.bottom - 1 : footer.top + 1;
+        await mouse.moveTo(Offset(footer.center.dx, y));
+        final tracker = tester.binding.mouseTracker;
+        expect(tracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(TokenDetailPopup), findsOneWidget);
+        for (var frame = 0; frame < 14; frame++) {
+          expect(
+            tracker.debugDeviceActiveCursor(1),
+            SystemMouseCursors.click,
+            reason: 'The pointer stayed on the footer at frame $frame',
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await mouse.moveTo(tester.getCenter(find.byType(TokenDetailPopup)));
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(TokenDetailPopup), findsOneWidget);
+        await mouse.moveTo(Offset.zero);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        expect(find.byType(TokenDetailPopup), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+  }
+
+  for (final dwellMs in [30, 190, 210]) {
+    testWidgets(
+      'click after ${dwellMs}ms of hover keeps the desktop popup open until dismissed',
+      (tester) async {
+        final settings = _PricedSettings();
+        addTearDown(settings.dispose);
+        await tester.pumpWidget(
+          _harness(
+            settings: settings,
+            child: const Align(
+              alignment: Alignment.bottomRight,
+              child: _fullStats,
+            ),
+          ),
+        );
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        final footer = tester.getCenter(find.byType(TokenDisplayWidget));
+        final popup = find.byType(TokenDetailPopup);
+        Future<void> click(Offset point, {bool hold = false}) async {
+          await mouse.down(point);
+          if (hold) await tester.pump(const Duration(milliseconds: 20));
+          await mouse.up();
+          await tester.pump();
+        }
+
+        await mouse.moveTo(footer);
+        await tester.pump(Duration(milliseconds: dwellMs));
+        // At 190ms the hover opens between pointer down and up.
+        await click(footer, hold: true);
+        final fade = find
+            .ancestor(of: popup, matching: find.byType(FadeTransition))
+            .first;
+        var lastOpacity = 0.0;
+        for (var frame = 0; frame < 20; frame++) {
+          expect(popup, findsOneWidget);
+          final opacity = tester.widget<FadeTransition>(fade).opacity.value;
+          expect(opacity, greaterThanOrEqualTo(lastOpacity));
+          lastOpacity = opacity;
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(lastOpacity, 1);
+        await mouse.moveTo(Offset.zero);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        expect(popup, findsOneWidget);
+
+        await mouse.moveTo(footer);
+        await click(footer);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(popup, findsNothing);
+
+        // Leaving and hovering again should still work. An outside click
+        // dismisses a pinned popup without waiting for the hover timeout.
+        await mouse.moveTo(Offset.zero);
+        await mouse.moveTo(footer);
+        await tester.pump(const Duration(milliseconds: 201));
+        await tester.pumpAndSettle();
+        expect(popup, findsOneWidget);
+        await click(footer);
+        await mouse.moveTo(Offset.zero);
+        await click(Offset.zero);
+        await tester.pumpAndSettle();
+        expect(popup, findsNothing);
+
+        // A second rapid click dismisses before the original hover delay ends.
+        await mouse.moveTo(footer);
+        await click(footer);
+        await tester.pump(const Duration(milliseconds: 32));
+        await click(footer);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(popup, findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+  }
+
   testWidgets(
     'iOS popup stays open across repeated window metrics notifications',
     (tester) async {

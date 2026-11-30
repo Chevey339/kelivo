@@ -5,8 +5,8 @@ import '../../core/providers/settings_provider.dart';
 import '../../features/chat/models/message_token_usage.dart';
 import '../../features/settings/widgets/settings_search_target.dart';
 import '../../features/settings/widgets/token_usage_preview.dart';
-import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/ios_checkbox.dart';
 import '../../shared/widgets/ios_switch.dart';
 import '../../shared/widgets/ios_tactile.dart';
 import '../../shared/widgets/section_card.dart';
@@ -27,10 +27,7 @@ class DesktopTokenUsageSettings extends StatelessWidget {
     );
     Widget toggle(String label, bool value, ValueChanged<bool> onChanged) =>
         IosSwitch(
-          capsuleThumb: true,
-          width: 50,
-          height: 22,
-          hitTestSize: 32,
+          focusable: true,
           semanticLabel: label,
           value: value,
           onChanged: onChanged,
@@ -65,7 +62,6 @@ class DesktopTokenUsageSettings extends StatelessWidget {
           children: [
             _Row(
               label: l.displaySettingsPageShowTokenStatsTitle,
-              indented: false,
               control: toggle(
                 l.displaySettingsPageShowTokenStatsTitle,
                 s.showTokenStats,
@@ -108,7 +104,7 @@ class DesktopTokenUsageSettings extends StatelessWidget {
                 alignment: WrapAlignment.end,
                 children: [
                   for (final item in TokenFooterItem.values)
-                    _ItemChip(
+                    _ItemOption(
                       item: item,
                       selected: s.tokenFooterItems.contains(item),
                       onTap:
@@ -142,13 +138,12 @@ class _Row extends StatelessWidget {
     required this.label,
     required this.control,
     this.hint,
-    this.indented = true,
     this.wide = false,
   });
   final String label;
   final String? hint;
   final Widget control;
-  final bool indented, wide;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +170,7 @@ class _Row extends StatelessWidget {
       ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 47),
         child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(indented ? 32 : 16, 8, 16, 8),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
           child: LayoutBuilder(
             builder: (context, bounds) {
               if (wide && bounds.maxWidth < 520) {
@@ -200,8 +195,8 @@ class _Row extends StatelessWidget {
   }
 }
 
-class _ItemChip extends StatelessWidget {
-  const _ItemChip({
+class _ItemOption extends StatelessWidget {
+  const _ItemOption({
     required this.item,
     required this.selected,
     required this.onTap,
@@ -213,47 +208,39 @@ class _ItemChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final label = item.label(AppLocalizations.of(context)!);
-    final color = selected ? cs.primary : cs.onSurface.withValues(alpha: .76);
+    final toggle = onTap;
     return Semantics(
       checked: selected,
       label: label,
-      enabled: onTap != null,
+      enabled: toggle != null,
       child: IosCardPress(
-        onTap: onTap,
+        onTap: toggle,
         haptics: false,
         focusable: true,
-        baseColor: selected
-            ? cs.primary.withValues(alpha: .1)
-            : Colors.transparent,
-        border: Border.all(
-          color: selected
-              ? cs.primary.withValues(alpha: .35)
-              : cs.outlineVariant.withValues(
-                  alpha: Theme.of(context).brightness == Brightness.dark
-                      ? .22
-                      : .16,
-                ),
-        ),
+        baseColor: Colors.transparent,
         borderRadius: BorderRadius.circular(8),
-        padding: const EdgeInsets.symmetric(horizontal: 9),
+        padding: const EdgeInsetsDirectional.only(end: 4),
         child: ExcludeSemantics(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 26),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (selected) ...[
-                  Icon(Lucide.Check, size: 12, color: color),
-                  const SizedBox(width: 4),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    style: TextStyle(fontSize: 12, color: color),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IosCheckbox(
+                value: selected,
+                onChanged: toggle == null ? null : (_) => toggle(),
+                size: 18,
+                hitTestSize: 26,
+                borderWidth: 1.6,
+              ),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: cs.onSurface.withValues(alpha: .76),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
