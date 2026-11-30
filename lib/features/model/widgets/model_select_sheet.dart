@@ -368,6 +368,10 @@ class _ModelSelectSheetState extends State<_ModelSelectSheet> {
   static const double _estimatedHeaderExtent = 39;
   static const double _estimatedModelExtent = 79;
   static const double _listBottomPadding = 12;
+  static const _modelRowPadding = EdgeInsets.symmetric(
+    horizontal: 12,
+    vertical: 6,
+  );
   // static const double _currentSelectionScrollMargin = 10;
   String _lastQuery = '';
   String? _activeProviderKey;
@@ -587,6 +591,7 @@ class _ModelSelectSheetState extends State<_ModelSelectSheet> {
   }
 
   Future<void> _scrollCurrentSelectionIntoView(int targetIndex) async {
+    if (_isModelCardFullyVisible(targetIndex)) return;
     await _itemScrollController.scrollTo(
       index: targetIndex,
       alignment: _currentSelectionScrollAlignment(targetIndex),
@@ -616,6 +621,31 @@ class _ModelSelectSheetState extends State<_ModelSelectSheet> {
       );
       return;
     }
+  }
+
+  bool _isModelCardFullyVisible(int index) {
+    if (_rows.elementAtOrNull(index) is! _ModelRow ||
+        _listViewportHeight <= 0) {
+      return false;
+    }
+    final position = _itemPositionsListener.itemPositions.value
+        .where((item) => item.index == index)
+        .firstOrNull;
+    if (position == null) return false;
+
+    final hasStickyHeader =
+        widget.limitProviderKey == null &&
+        _activeProviderKeyFromVisibleRows() != null;
+    final visibleTop = hasStickyHeader ? _stickyProviderHeaderHeight : 0.0;
+    // ItemPositionsListener rounds row edges to logical pixels and includes
+    // the padding around the card.
+    final top =
+        (position.itemLeadingEdge * _listViewportHeight).round() +
+        _modelRowPadding.top;
+    final bottom =
+        (position.itemTrailingEdge * _listViewportHeight).round() -
+        _modelRowPadding.bottom;
+    return top >= visibleTop && bottom <= _listViewportHeight.round();
   }
 
   int? _currentSelectionTargetIndex() {
@@ -1424,7 +1454,7 @@ class _ModelSelectSheetState extends State<_ModelSelectSheet> {
               : cs.primary.withValues(alpha: 0.08))
         : sheetTileColor(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: _modelRowPadding,
       child: RepaintBoundary(
         child: IosCardPress(
           baseColor: bg,

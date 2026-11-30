@@ -99,6 +99,7 @@ Future<void> _pumpModelSelector(
   CreationModelSlot? creationSlot,
   TextScaler textScaler = TextScaler.noScaling,
   ValueChanged<ModelSelection?>? onSelected,
+  NotificationListenerCallback<ScrollUpdateNotification>? onScrollUpdate,
 }) async {
   await tester.pumpWidget(
     MultiProvider(
@@ -113,7 +114,10 @@ Future<void> _pumpModelSelector(
         theme: theme,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-          child: child!,
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: onScrollUpdate,
+            child: child!,
+          ),
         ),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -579,6 +583,64 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 20)),
   );
+
+  // In the grouped list the card fits at 590 even though its bottom padding
+  // is clipped. At 550 the card itself is clipped. The limited list fits whole.
+  for (final (height, limited, shouldScroll) in const [
+    (590.0, false, false),
+    (550.0, false, true),
+    (844.0, true, false),
+  ]) {
+    final behavior = shouldScroll
+        ? 'reveals a partially visible selection'
+        : 'leaves a fully visible selection in place';
+    testWidgets(
+      'opening the model selector $behavior (height=$height, limited=$limited)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(390, height);
+        addTearDown(tester.view.reset);
+        final settings = await _settingsWithOnlyTestProviders(tester);
+        const modelId = 'provider-0-model-02';
+        final offsets = <double>[];
+        await _pumpModelSelector(
+          tester,
+          settings: settings,
+          initialProviderKey: 'provider-0',
+          initialModelId: modelId,
+          limitProviderKey: limited ? 'provider-0' : null,
+          onScrollUpdate: (notification) {
+            final list = notification.context
+                ?.findAncestorWidgetOfExactType<ScrollablePositionedList>();
+            if (list != null) offsets.add(notification.metrics.pixels);
+            return false;
+          },
+        );
+        await tester.pumpAndSettle();
+        try {
+          final card = find.ancestor(
+            of: find.text(modelId),
+            matching: find.byType(IosCardPress),
+          );
+          final viewport = tester.getRect(
+            find.byType(ScrollablePositionedList),
+          );
+          expect(
+            tester.getRect(card).bottom,
+            lessThanOrEqualTo(viewport.bottom),
+          );
+          // A short iOS list can overscroll and settle back at zero.
+          expect(
+            offsets,
+            shouldScroll ? contains(isNot(isZero)) : everyElement(isZero),
+          );
+        } finally {
+          await _dismissModelSelector(tester);
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
 
   testWidgets(
     'mobile model selector keeps bottom current model fully visible without top alignment',
