@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../utils/platform_utils.dart';
 import '../models/message_token_usage.dart';
+import 'message_token_footer.dart';
 import 'token_detail_popup.dart';
 
 /// Configurable reply footer with an anchored usage breakdown.
@@ -360,7 +361,9 @@ class TokenFooterLabel extends StatelessWidget {
         baseColor: active
             ? cs.onSurface.withValues(alpha: dark ? .10 : .05)
             : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: MessageTokenFooter.labelPadding,
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 28),
           child: Align(

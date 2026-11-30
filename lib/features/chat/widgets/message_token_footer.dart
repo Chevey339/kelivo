@@ -9,37 +9,43 @@ class MessageTokenFooter extends StatelessWidget {
     required this.actions,
     this.usage,
     required this.placement,
-  });
+    required this.horizontalInset,
+  }) : assert(horizontalInset >= labelPadding);
+
+  static const double labelPadding = 6;
 
   final Widget actions;
   final Widget? usage;
   final TokenFooterPlacement placement;
+  final double horizontalInset;
 
   @override
   Widget build(BuildContext context) {
     final below = placement == TokenFooterPlacement.below;
     final trailing = usage;
-    final edge = below
-        ? AlignmentDirectional.centerStart
-        : AlignmentDirectional.centerEnd;
-    // Let the text align with the message edge while the touch target keeps
-    // six pixels of padding on either side.
+    const start = EdgeInsetsDirectional.only(start: labelPadding);
+    const end = EdgeInsetsDirectional.only(end: labelPadding);
+    // The label's outer padding occupies the message gutter. Lay it out there
+    // so the rounded background and its entire touch target stay together.
     final children = [
-      actions,
+      Padding(padding: below ? start : end, child: actions),
       if (trailing != null)
-        Transform.translate(
-          offset: Offset(edge.resolve(Directionality.of(context)).x * 6, 0),
-          child: trailing,
-        ),
+        Padding(padding: below ? end : start, child: trailing),
     ];
-    return SizedBox(
-      width: double.infinity,
-      child: below
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: children,
-            )
-          : _CornerWrap(children: children),
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: below ? horizontalInset - labelPadding : horizontalInset,
+        end: below ? horizontalInset : horizontalInset - labelPadding,
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: below
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: children,
+              )
+            : _CornerWrap(children: children),
+      ),
     );
   }
 }
@@ -50,7 +56,6 @@ class MessageTokenFooter extends StatelessWidget {
 class _CornerWrap extends Wrap {
   const _CornerWrap({required super.children})
     : super(
-        spacing: 6,
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
       );
@@ -58,7 +63,6 @@ class _CornerWrap extends Wrap {
   @override
   RenderWrap createRenderObject(BuildContext context) => _CornerRenderWrap(
     textDirection: Directionality.of(context),
-    spacing: spacing,
     alignment: alignment,
     crossAxisAlignment: crossAxisAlignment,
   );
@@ -67,7 +71,6 @@ class _CornerWrap extends Wrap {
 class _CornerRenderWrap extends RenderWrap {
   _CornerRenderWrap({
     required super.textDirection,
-    required super.spacing,
     required super.alignment,
     required super.crossAxisAlignment,
   });

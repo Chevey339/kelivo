@@ -4,12 +4,15 @@ import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/tts_provider.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
+import 'package:Kelivo/features/chat/widgets/timeline_visibility.dart';
+import 'package:Kelivo/features/chat/widgets/token_detail_popup.dart';
 import 'package:Kelivo/features/chat/widgets/token_display_widget.dart';
 import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -74,6 +77,8 @@ void main() {
                             totalTokens: layout.tokens,
                             promptTokens: 2000,
                             completionTokens: 705,
+                            cachedTokens: 1800,
+                            durationMs: 7800,
                           ),
                           showModelIcon: false,
                           versionIndex: 1,
@@ -93,9 +98,34 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final footer = find.byKey(const ValueKey('assistant-actions'));
+        final context = tester.element(footer);
+        final settings = context.read<SettingsProvider>();
+        final pointerKind = Theme.of(context).platform == TargetPlatform.macOS
+            ? PointerDeviceKind.mouse
+            : PointerDeviceKind.touch;
+        if (layout.width == 343) {
+          for (final item in [
+            TokenFooterItem.inputOutput,
+            TokenFooterItem.cache,
+            TokenFooterItem.speed,
+          ]) {
+            await settings.toggleTokenFooterItem(item);
+          }
+        }
         await tester.ensureVisible(footer);
         await tester.pumpAndSettle();
-        final bounds = tester.getRect(footer);
+        final bounds = const EdgeInsets.symmetric(
+          horizontal: assistantMessageHorizontalPadding,
+        ).deflateRect(tester.getRect(footer));
+        Future<void> openDetailsAt(Offset point) async {
+          await tester.tapAt(point, kind: pointerKind);
+          await tester.pumpAndSettle();
+          expect(find.byType(TokenDetailPopup), findsOneWidget);
+          await tester.tapAt(const Offset(1090, 990), kind: pointerKind);
+          await tester.pumpAndSettle();
+          expect(find.byType(TokenDetailPopup), findsNothing);
+        }
+
         final buttons = find.descendant(
           of: footer,
           matching: find.byType(IosIconButton),
@@ -107,9 +137,11 @@ void main() {
         }
         if (layout.tokens != null) {
           final stats = tester.getRect(find.byType(TokenDisplayWidget));
-          // The six-pixel hit padding extends past the flush-aligned text.
+          // The text stays flush with the message while the hit area extends
+          // into the gutter.
           expect(stats.left + 6, greaterThanOrEqualTo(bounds.left));
           expect(stats.right - 6, closeTo(bounds.right, 0.1));
+          await openDetailsAt(stats.centerRight - const Offset(1, 0));
           if (layout.width == 1024) {
             // Wide layouts retain the compact row and right-aligned statistics.
             expect(
@@ -119,13 +151,11 @@ void main() {
           }
         }
         if (layout.tokens != null) {
-          final context = tester.element(footer);
-          await context.read<SettingsProvider>().setTokenFooterPlacement(
-            TokenFooterPlacement.below,
-          );
+          await settings.setTokenFooterPlacement(TokenFooterPlacement.below);
           await tester.pumpAndSettle();
           final stats = tester.getRect(find.byType(TokenDisplayWidget));
           expect(stats.left + 6, closeTo(bounds.left, .1));
+          await openDetailsAt(stats.centerLeft + const Offset(1, 0));
           expect(
             stats.top,
             greaterThanOrEqualTo(

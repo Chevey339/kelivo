@@ -81,20 +81,24 @@ class TokenUsagePreview extends StatelessWidget {
     return SectionCard(
       radius: 14,
       borderSide: tokenSettingsBorder(context),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            desktop ? l.tokenUsagePreviewDesktop : l.tokenUsagePreviewMobile,
-            style: TextStyle(
-              fontSize: 14,
-              height: 22 / 14,
-              color: cs.onSurface.withValues(alpha: .76),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              desktop ? l.tokenUsagePreviewDesktop : l.tokenUsagePreviewMobile,
+              style: TextStyle(
+                fontSize: 14,
+                height: 22 / 14,
+                color: cs.onSurface.withValues(alpha: .76),
+              ),
             ),
           ),
           const SizedBox(height: 8),
           MessageTokenFooter(
+            horizontalInset: 16,
             placement: s.tokenFooterPlacement,
             actions: ExcludeSemantics(child: actions),
             usage: s.showTokenStats
