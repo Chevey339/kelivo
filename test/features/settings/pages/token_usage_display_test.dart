@@ -4,9 +4,11 @@ import 'package:Kelivo/desktop/widgets/desktop_select_dropdown.dart';
 import 'package:Kelivo/features/chat/widgets/token_display_widget.dart';
 import 'package:Kelivo/features/settings/pages/display_settings_page.dart';
 import 'package:Kelivo/features/settings/pages/token_usage_display_page.dart';
+import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
+import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -61,13 +63,35 @@ void main() {
         expect(previewText('14.3k tokens'), findsOneWidget);
         expect(previewText('tok/s'), findsNothing);
         final choices = find.byType(IosCheckbox);
-        expect(choices, findsNWidgets(TokenFooterItem.values.length));
-        final total = choices.at(TokenFooterItem.total.index);
-        expect(tester.widget<IosCheckbox>(total).onChanged, isNull);
+        Finder chip(String label) => find.ancestor(
+          of: find.text(label),
+          matching: find.byType(IosCardPress),
+        );
+        final total = desktop
+            ? chip('Total tokens')
+            : choices.at(TokenFooterItem.total.index);
+        final speed = desktop
+            ? chip('Speed')
+            : choices.at(TokenFooterItem.speed.index);
+        if (desktop) {
+          expect(choices, findsNothing);
+          expect(tester.widget<IosCardPress>(total).onTap, isNull);
+          expect(
+            find.descendant(of: total, matching: find.byIcon(Lucide.Check)),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: speed, matching: find.byIcon(Lucide.Check)),
+            findsNothing,
+          );
+        } else {
+          expect(choices, findsNWidgets(TokenFooterItem.values.length));
+          expect(tester.widget<IosCheckbox>(total).onChanged, isNull);
+        }
         await tester.tap(total);
         await tester.pumpAndSettle();
         expect(settings.tokenFooterItems, {TokenFooterItem.total});
-        await tester.tap(choices.at(TokenFooterItem.speed.index));
+        await tester.tap(speed);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Request count'));
         await tester.pumpAndSettle();

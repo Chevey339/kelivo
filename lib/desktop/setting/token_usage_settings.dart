@@ -5,8 +5,8 @@ import '../../core/providers/settings_provider.dart';
 import '../../features/chat/models/message_token_usage.dart';
 import '../../features/settings/widgets/settings_search_target.dart';
 import '../../features/settings/widgets/token_usage_preview.dart';
+import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
-import '../../shared/widgets/ios_checkbox.dart';
 import '../../shared/widgets/ios_switch.dart';
 import '../../shared/widgets/ios_tactile.dart';
 import '../../shared/widgets/section_card.dart';
@@ -104,7 +104,7 @@ class DesktopTokenUsageSettings extends StatelessWidget {
                 alignment: WrapAlignment.end,
                 children: [
                   for (final item in TokenFooterItem.values)
-                    _ItemOption(
+                    _ItemChip(
                       item: item,
                       selected: s.tokenFooterItems.contains(item),
                       onTap:
@@ -195,8 +195,8 @@ class _Row extends StatelessWidget {
   }
 }
 
-class _ItemOption extends StatelessWidget {
-  const _ItemOption({
+class _ItemChip extends StatelessWidget {
+  const _ItemChip({
     required this.item,
     required this.selected,
     required this.onTap,
@@ -208,39 +208,47 @@ class _ItemOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final label = item.label(AppLocalizations.of(context)!);
-    final toggle = onTap;
+    final color = selected ? cs.primary : cs.onSurface.withValues(alpha: .76);
     return Semantics(
       checked: selected,
       label: label,
-      enabled: toggle != null,
+      enabled: onTap != null,
       child: IosCardPress(
-        onTap: toggle,
+        onTap: onTap,
         haptics: false,
         focusable: true,
-        baseColor: Colors.transparent,
+        baseColor: selected
+            ? cs.primary.withValues(alpha: .1)
+            : Colors.transparent,
+        border: Border.all(
+          color: selected
+              ? cs.primary.withValues(alpha: .35)
+              : cs.outlineVariant.withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? .22
+                      : .16,
+                ),
+        ),
         borderRadius: BorderRadius.circular(8),
-        padding: const EdgeInsetsDirectional.only(end: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 9),
         child: ExcludeSemantics(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IosCheckbox(
-                value: selected,
-                onChanged: toggle == null ? null : (_) => toggle(),
-                size: 18,
-                hitTestSize: 26,
-                borderWidth: 1.6,
-              ),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: cs.onSurface.withValues(alpha: .76),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 26),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selected) ...[
+                  Icon(Lucide.Check, size: 12, color: color),
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 12, color: color),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
