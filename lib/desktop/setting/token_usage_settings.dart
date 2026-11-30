@@ -77,11 +77,6 @@ class DesktopTokenUsageSettings extends StatelessWidget {
                 minHeight: 32,
                 compact: true,
                 semanticLabel: l.tokenUsagePosition,
-                triggerFillColor: cs.onSurface.withValues(
-                  alpha: Theme.of(context).brightness == Brightness.dark
-                      ? .10
-                      : .05,
-                ),
                 padding: const EdgeInsets.fromLTRB(12, 4, 10, 4),
                 options: [
                   for (final p in TokenFooterPlacement.values)
