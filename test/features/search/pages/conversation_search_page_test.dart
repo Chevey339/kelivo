@@ -101,7 +101,7 @@ void main() {
 
   for (final centered in [false, true]) {
     testWidgets(
-      'opening search keeps the hint typography (centered: $centered)',
+      'opening search preserves hint typography and caret alignment (centered: $centered)',
       (tester) async {
         await pumpSidebar(
           tester,
@@ -127,16 +127,34 @@ void main() {
         expect(hintStyle(flyingCapsule), entryStyle);
         await tester.pumpAndSettle();
         final input = find.byType(PlainTextInput);
+        final hintCenterY = tester
+            .getCenter(find.descendant(of: input, matching: find.text(hint)))
+            .dy;
+        void expectCaretOnHintLine() {
+          final editable = tester.state<EditableTextState>(field);
+          final render = editable.renderEditable;
+          final caret = render.getLocalRectForCaret(
+            editable.widget.controller.selection.extent,
+          );
+          expect(
+            render.localToGlobal(caret.center).dy,
+            closeTo(hintCenterY, 2),
+          );
+        }
+
         expect(hintStyle(input), entryStyle);
+        expectCaretOnHintLine();
         expect(tester.getSemantics(field).hint, hint);
         await tester.enterText(field, '话题');
         await tester.pump();
+        expectCaretOnHintLine();
         expect(
           find.descendant(of: input, matching: find.text(hint)),
           findsNothing,
         );
         await tester.enterText(field, '');
         await tester.pump();
+        expectCaretOnHintLine();
         expect(hintStyle(input), entryStyle);
       },
       variant: const TargetPlatformVariant({

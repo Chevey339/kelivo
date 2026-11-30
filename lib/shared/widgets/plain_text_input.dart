@@ -113,6 +113,8 @@ class PlainTextInput extends StatelessWidget {
     return Semantics(
       hint: placeholder,
       child: Stack(
+        // Give the editable row the same height as the hint in a fixed-height field.
+        fit: StackFit.passthrough,
         children: [
           field,
           Positioned.fill(
