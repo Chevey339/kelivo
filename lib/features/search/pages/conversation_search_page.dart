@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoRouteTransitionMixin;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -22,14 +23,38 @@ Future<ConversationSearchTarget?> showConversationSearch(BuildContext context) {
       defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.linux;
   if (desktop) return showConversationSearchDialog(context);
-  return Navigator.of(context).push(
-    PageRouteBuilder<ConversationSearchTarget>(
-      transitionDuration: handoffDuration(context, 300),
-      reverseTransitionDuration: handoffDuration(context, 220),
-      // The page moves its own layers: the capsule flies, the rest fades.
-      pageBuilder: (_, _, _) => const ConversationSearchPage(),
-    ),
-  );
+  return Navigator.of(context).push(_ConversationSearchRoute(context));
+}
+
+class _ConversationSearchRoute
+    extends PageRouteBuilder<ConversationSearchTarget> {
+  _ConversationSearchRoute(BuildContext context)
+    : super(
+        transitionDuration: handoffDuration(context, 300),
+        reverseTransitionDuration: handoffDuration(context, 220),
+        pageBuilder: (_, _, _) => const ConversationSearchPage(),
+      );
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (Theme.of(context).platform != TargetPlatform.iOS) return child;
+    // Let Cupertino track and settle the edge swipe. A tap still uses just
+    // the page's capsule flight and fade, with the drawer stationary beneath.
+    final slide =
+        popGestureInProgress && !MediaQuery.disableAnimationsOf(context);
+    return CupertinoRouteTransitionMixin.buildPageTransitions(
+      this,
+      context,
+      slide ? animation : kAlwaysCompleteAnimation,
+      kAlwaysDismissedAnimation,
+      child,
+    );
+  }
 }
 
 class ConversationSearchPage extends StatefulWidget {
@@ -43,6 +68,8 @@ class _ConversationSearchPageState extends State<ConversationSearchPage> {
   late final _search = context.read<ConversationSearchController>();
   late final _text = TextEditingController(text: _search.query);
   final _focus = FocusNode();
+  late final _backGesture = Navigator.of(context).userGestureInProgressNotifier;
+  bool _restoreSearchFocus = false;
   bool _opening = false;
 
   @override
@@ -53,14 +80,31 @@ class _ConversationSearchPageState extends State<ConversationSearchPage> {
       extentOffset: _text.text.length,
     );
     _text.addListener(() => _search.setQuery(_text.text));
+    _backGesture.addListener(_handleBackGesture);
     // The conversations may have changed since the query was last run.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _search.refresh();
     });
   }
 
+  void _handleBackGesture() {
+    if (_backGesture.value) {
+      _restoreSearchFocus = _focus.hasFocus;
+    } else if (_restoreSearchFocus) {
+      _restoreSearchFocus = false;
+      // Navigator suspends focus while swiping. Wait until it re-enables the
+      // route's focus scope before resuming an interrupted edit.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.isCurrentOf(context) == true) {
+          _focus.requestFocus();
+        }
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _backGesture.removeListener(_handleBackGesture);
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -225,11 +269,14 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Stack(
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final backGesture = Navigator.of(context).userGestureInProgressNotifier;
+    final field = Stack(
       children: [
         HeroMode(
           enabled: heroEnabled,
           child: ConversationSearchCapsule.hero(
+            context,
             hint: hint,
             child: ConversationSearchCapsule(
               hint: hint,
@@ -239,14 +286,15 @@ class _SearchField extends StatelessWidget {
           ),
         ),
         Positioned.fill(
-          // The flying capsule draws the placeholder until it lands, where the
-          // field's own placeholder sits on exactly the same pixels.
-          child: AnimatedBuilder(
-            animation: route,
-            builder: (context, child) => Opacity(
-              opacity: route.status == AnimationStatus.completed ? 1 : 0,
-              child: child,
-            ),
+          // The Hero still draws the placeholder when a swipe reaches its
+          // starting edge and the user hasn't lifted their finger.
+          child: ListenableBuilder(
+            listenable: Listenable.merge([route, backGesture]),
+            builder: (context, child) {
+              final visible =
+                  reduceMotion || (route.isCompleted && !backGesture.value);
+              return Opacity(opacity: visible ? 1 : 0, child: child);
+            },
             child: ListenableBuilder(
               listenable: controller,
               builder: (context, _) => PlainTextInput(
@@ -282,6 +330,10 @@ class _SearchField extends StatelessWidget {
           ),
         ),
       ],
+    );
+    return FadeTransition(
+      opacity: reduceMotion ? route : kAlwaysCompleteAnimation,
+      child: field,
     );
   }
 }

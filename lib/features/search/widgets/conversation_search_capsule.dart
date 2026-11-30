@@ -26,8 +26,15 @@ class ConversationSearchCapsule extends StatelessWidget {
   final double progress;
   final bool showHint;
 
-  static Hero hero({required Widget child, required String hint}) => Hero(
+  static Hero hero(
+    BuildContext context, {
+    required Widget child,
+    required String hint,
+  }) => Hero(
     tag: conversationSearchHeroTag,
+    transitionOnUserGestures:
+        Theme.of(context).platform == TargetPlatform.iOS &&
+        !MediaQuery.disableAnimationsOf(context),
     createRectTween: (begin, end) => RectTween(begin: begin, end: end),
     flightShuttleBuilder: (_, animation, _, _, _) => AnimatedBuilder(
       animation: animation,

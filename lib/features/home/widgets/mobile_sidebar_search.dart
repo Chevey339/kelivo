@@ -31,6 +31,7 @@ class MobileSidebarSearch extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: onTap,
                 child: ConversationSearchCapsule.hero(
+                  context,
                   hint: hint,
                   child: ConversationSearchCapsule(hint: hint),
                 ),
