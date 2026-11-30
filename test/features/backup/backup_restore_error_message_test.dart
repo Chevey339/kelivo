@@ -4,12 +4,53 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/services/backup/backup_cancel_token.dart';
+import 'package:Kelivo/core/services/backup/data_sync.dart'
+    show BackupArchiveTooNew;
+import 'package:Kelivo/core/services/storage/storage_space.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:Kelivo/core/services/backup/chatbox_backup_archive.dart';
 import 'package:Kelivo/core/services/backup/cherry_direct_backup_reader.dart';
 import 'package:Kelivo/features/backup/backup_restore_error_message.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 
 void main() {
+  test(
+    'copy preview distinguishes unreadable archives, newer builds and storage failures',
+    () {
+      final l10n = lookupAppLocalizations(const Locale('zh'));
+      for (final error in [
+        const BackupArchiveTooNew(),
+        StateError('database_schema_too_new'),
+      ]) {
+        expect(
+          localCopyPreviewErrorMessage(l10n, error),
+          l10n.localSnapshotPreviewTooNew,
+        );
+      }
+      for (final error in [
+        const FormatException('manifest_version'),
+        sqlite.SqliteException(
+          extendedResultCode: sqlite.SqlError.SQLITE_NOTADB,
+          message: 'invalid',
+        ),
+        StateError('foreign_key_check'),
+        StateError('database_preservation_changed'),
+      ]) {
+        expect(
+          localCopyPreviewErrorMessage(l10n, error),
+          l10n.localSnapshotPreviewInvalid,
+        );
+      }
+      expect(
+        localCopyPreviewErrorMessage(
+          l10n,
+          const InsufficientStorageSpace(requiredBytes: 10, availableBytes: 2),
+        ),
+        l10n.recoveryChecksNeedSpace,
+      );
+    },
+  );
+
   test(
     'toolbox errors reference the actual backup actions in every locale',
     () {

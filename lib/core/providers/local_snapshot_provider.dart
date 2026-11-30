@@ -9,6 +9,7 @@ import '../services/backup/backup_cancel_token.dart';
 import '../services/backup/backup_task_progress.dart';
 import '../services/backup/data_sync.dart';
 import '../services/backup/local_copy_catalog.dart';
+import '../services/backup/local_copy_preview.dart';
 import '../services/backup/local_snapshot_schedule.dart';
 import '../services/backup/local_snapshot_service.dart';
 import '../services/backup/local_snapshot_settings.dart';
@@ -153,6 +154,21 @@ class LocalSnapshotProvider extends ChangeNotifier {
       _working = false;
       await refresh();
     }
+  }
+
+  Future<LocalCopyPreview> openPreview(
+    LocalCopy copy, {
+    BackupProgressSink? onProgress,
+    BackupCancelToken? cancelToken,
+  }) {
+    if (working) throw StateError('local_snapshot_running');
+    return whileHoldingCopies(
+      () => LocalCopyPreview.open(
+        copy,
+        onProgress: onProgress,
+        cancelToken: cancelToken,
+      ),
+    );
   }
 
   /// Restores a prepared archive over the live data.

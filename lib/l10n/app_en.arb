@@ -4779,11 +4779,42 @@
         "type": "int"
       }
     },
-    "description": "Summary of a copy's contents as pluralized chat and message counts; falls back to the unknown string when counts are unavailable."
+    "description": "Summary on a local copy card and in its read-only viewer. The placeholders count chats and messages in this copy."
   },
-  "localSnapshotCopyContentsUnknown": "Contents unknown until restored",
+  "localSnapshotViewChats": "View chats",
+  "@localSnapshotViewChats": {
+    "description": "Action on a local database copy card and title of its read-only chat viewer."
+  },
+  "localSnapshotSearchTitles": "Search chat titles",
+  "@localSnapshotSearchTitles": {
+    "description": "Search field hint above the list of chats in the selected local copy. It matches chat titles."
+  },
+  "localSnapshotChooseChat": "Select a chat to read its messages",
+  "@localSnapshotChooseChat": {
+    "description": "Empty detail pane in the wide local copy viewer before a chat is selected."
+  },
+  "localSnapshotEmptyChat": "This chat has no messages",
+  "@localSnapshotEmptyChat": {
+    "description": "Empty state when the selected chat in a local copy contains no messages."
+  },
+  "localSnapshotNoText": "No text to preview",
+  "@localSnapshotNoText": {
+    "description": "Placeholder for a saved message with no displayable text or attachments in the local copy viewer."
+  },
+  "localSnapshotPreviewTooNew": "Update Kelivo to view this copy.",
+  "@localSnapshotPreviewTooNew": {
+    "description": "Read-only viewer error when this local copy requires a newer database or archive format."
+  },
+  "localSnapshotPreviewInvalid": "This copy could not be verified.",
+  "@localSnapshotPreviewInvalid": {
+    "description": "Read-only viewer error when a local copy fails its archive or database integrity checks."
+  },
   "localSnapshotCopyPinned": "Kept",
   "localSnapshotActionRestore": "Restore",
+  "localSnapshotRestoreAll": "Restore all",
+  "@localSnapshotRestoreAll": {
+    "description": "Action on a local copy card and its confirmation button that restores the whole copy, replacing current chats and settings."
+  },
   "localSnapshotActionExport": "Export",
   "localSnapshotActionDelete": "Delete",
   "localSnapshotActionPin": "Keep this copy",
@@ -17276,9 +17307,6 @@
   },
   "@localSnapshotKindRecovered": {
     "description": "Label for a copy set aside during a fault-recovery process, shown instead of the origin label."
-  },
-  "@localSnapshotCopyContentsUnknown": {
-    "description": "Shown in place of the contents summary when conversation/message counts are not yet known and require a restore to confirm."
   },
   "@localSnapshotCopyPinned": {
     "description": "Short badge/status label indicating a copy is pinned and thus kept from automatic cleanup."

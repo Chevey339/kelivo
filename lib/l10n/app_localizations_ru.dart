@@ -10073,14 +10073,36 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get localSnapshotCopyContentsUnknown =>
-      'Содержимое станет известно после восстановления';
+  String get localSnapshotViewChats => 'Просмотр чатов';
+
+  @override
+  String get localSnapshotSearchTitles => 'Поиск по названиям чатов';
+
+  @override
+  String get localSnapshotChooseChat =>
+      'Выберите чат, чтобы прочитать сообщения';
+
+  @override
+  String get localSnapshotEmptyChat => 'В этом чате нет сообщений';
+
+  @override
+  String get localSnapshotNoText => 'Нет текста для предпросмотра';
+
+  @override
+  String get localSnapshotPreviewTooNew =>
+      'Обновите Kelivo, чтобы просмотреть эту копию.';
+
+  @override
+  String get localSnapshotPreviewInvalid => 'Не удалось проверить эту копию.';
 
   @override
   String get localSnapshotCopyPinned => 'Сохранена';
 
   @override
   String get localSnapshotActionRestore => 'Восстановить';
+
+  @override
+  String get localSnapshotRestoreAll => 'Восстановить всё';
 
   @override
   String get localSnapshotActionExport => 'Экспорт';

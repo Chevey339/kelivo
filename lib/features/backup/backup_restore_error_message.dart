@@ -6,12 +6,52 @@ import '../../core/providers/external_backup_auto_provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../shared/utils/format_bytes.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 import '../../core/services/backup/backup_cancel_token.dart';
+import '../../core/services/backup/data_sync.dart' show BackupArchiveTooNew;
+import '../../core/services/storage/storage_space.dart';
 import '../../core/services/backup/backup_encryption.dart';
 import '../../core/services/backup/chatbox_backup_archive.dart';
 import '../../core/services/backup/cherry_direct_backup_reader.dart';
 
 typedef BackupTaskFailure = ({String message, bool showToolbox});
+
+String localCopyPreviewErrorMessage(AppLocalizations l10n, Object error) {
+  if (error is DriftRemoteException) {
+    return localCopyPreviewErrorMessage(l10n, error.remoteCause);
+  }
+  if (InsufficientStorageSpace.causedBy(error)) {
+    return l10n.recoveryChecksNeedSpace;
+  }
+  final code = switch (error) {
+    FormatException(:final message) => message,
+    StateError(:final message) => message,
+    _ => '',
+  };
+  if (error is BackupArchiveTooNew || code.endsWith('schema_too_new')) {
+    return l10n.localSnapshotPreviewTooNew;
+  }
+  if (error is FormatException ||
+      (error is sqlite.SqliteException &&
+          const {
+            sqlite.SqlError.SQLITE_CORRUPT,
+            sqlite.SqlError.SQLITE_NOTADB,
+          }.contains(error.resultCode)) ||
+      const {
+        'database_corrupt',
+        'integrity_check',
+        'foreign_key_check',
+        'database_schema_version',
+        'required_tables',
+        'retired_tables',
+      }.contains(code) ||
+      code.contains('_schema:') ||
+      code.startsWith('database_preservation_')) {
+    return l10n.localSnapshotPreviewInvalid;
+  }
+  return backupRestoreErrorMessage(l10n, error);
+}
 
 BackupTaskFailure describeBackupTaskFailure(
   AppLocalizations l10n,

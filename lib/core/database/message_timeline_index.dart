@@ -157,10 +157,14 @@ WITH timeline_group_rows AS (
   SELECT ?1 AS conversation_id, COUNT(*) AS group_count FROM timeline_group_rows
 ), timeline_selection_rows AS (
   SELECT c.id AS conversation_id,j.key AS group_id,CAST(j.value AS INTEGER) AS version
-  FROM conversation_rows c,json_each(c.version_selections_json) j WHERE c.id=?1
+  FROM conversation_rows c,json_each(${savedSelections('c')}) j WHERE c.id=?1
 )
 ''';
   }
+
+  /// Match conversation hydration when a retained row has malformed metadata.
+  static String savedSelections(String alias) =>
+      "CASE WHEN json_valid($alias.version_selections_json) THEN $alias.version_selections_json ELSE '{}' END";
 
   /// The selected candidate if it still exists, otherwise the latest candidate.
   /// Both source branches use existing indexes, including a null-group anchor

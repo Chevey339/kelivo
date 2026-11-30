@@ -17707,17 +17707,53 @@ abstract class AppLocalizations {
   /// **'Set aside by recovery'**
   String get localSnapshotKindRecovered;
 
-  /// Summary of a copy's contents as pluralized chat and message counts; falls back to the unknown string when counts are unavailable.
+  /// Summary on a local copy card and in its read-only viewer. The placeholders count chats and messages in this copy.
   ///
   /// In en, this message translates to:
   /// **'{conversations, plural, =1{1 chat} other{{conversations} chats}} · {messages, plural, =1{1 message} other{{messages} messages}}'**
   String localSnapshotCopyContents(int conversations, int messages);
 
-  /// Shown in place of the contents summary when conversation/message counts are not yet known and require a restore to confirm.
+  /// Action on a local database copy card and title of its read-only chat viewer.
   ///
   /// In en, this message translates to:
-  /// **'Contents unknown until restored'**
-  String get localSnapshotCopyContentsUnknown;
+  /// **'View chats'**
+  String get localSnapshotViewChats;
+
+  /// Search field hint above the list of chats in the selected local copy. It matches chat titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chat titles'**
+  String get localSnapshotSearchTitles;
+
+  /// Empty detail pane in the wide local copy viewer before a chat is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a chat to read its messages'**
+  String get localSnapshotChooseChat;
+
+  /// Empty state when the selected chat in a local copy contains no messages.
+  ///
+  /// In en, this message translates to:
+  /// **'This chat has no messages'**
+  String get localSnapshotEmptyChat;
+
+  /// Placeholder for a saved message with no displayable text or attachments in the local copy viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'No text to preview'**
+  String get localSnapshotNoText;
+
+  /// Read-only viewer error when this local copy requires a newer database or archive format.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Kelivo to view this copy.'**
+  String get localSnapshotPreviewTooNew;
+
+  /// Read-only viewer error when a local copy fails its archive or database integrity checks.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy could not be verified.'**
+  String get localSnapshotPreviewInvalid;
 
   /// Short badge/status label indicating a copy is pinned and thus kept from automatic cleanup.
   ///
@@ -17730,6 +17766,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore'**
   String get localSnapshotActionRestore;
+
+  /// Action on a local copy card and its confirmation button that restores the whole copy, replacing current chats and settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore all'**
+  String get localSnapshotRestoreAll;
 
   /// Button label and file-save dialog title for exporting a copy to a file.
   ///

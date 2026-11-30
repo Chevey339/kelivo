@@ -9995,14 +9995,36 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get localSnapshotCopyContentsUnknown =>
-      'İçerik geri yüklenene kadar bilinmiyor';
+  String get localSnapshotViewChats => 'Sohbetleri görüntüle';
+
+  @override
+  String get localSnapshotSearchTitles => 'Sohbet başlıklarında ara';
+
+  @override
+  String get localSnapshotChooseChat =>
+      'Mesajlarını okumak için bir sohbet seçin';
+
+  @override
+  String get localSnapshotEmptyChat => 'Bu sohbette mesaj yok';
+
+  @override
+  String get localSnapshotNoText => 'Önizlenecek metin yok';
+
+  @override
+  String get localSnapshotPreviewTooNew =>
+      'Bu kopyayı görüntülemek için Kelivo\'yu güncelleyin.';
+
+  @override
+  String get localSnapshotPreviewInvalid => 'Bu kopya doğrulanamadı.';
 
   @override
   String get localSnapshotCopyPinned => 'Saklanıyor';
 
   @override
   String get localSnapshotActionRestore => 'Geri yükle';
+
+  @override
+  String get localSnapshotRestoreAll => 'Tümünü geri yükle';
 
   @override
   String get localSnapshotActionExport => 'Dışa aktar';

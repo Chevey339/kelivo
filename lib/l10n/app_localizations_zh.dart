@@ -9474,13 +9474,34 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get localSnapshotCopyContentsUnknown => '内容需恢复后才能确认';
+  String get localSnapshotViewChats => '查看对话';
+
+  @override
+  String get localSnapshotSearchTitles => '搜索对话标题';
+
+  @override
+  String get localSnapshotChooseChat => '选择一段对话查看聊天记录';
+
+  @override
+  String get localSnapshotEmptyChat => '这段对话里没有消息';
+
+  @override
+  String get localSnapshotNoText => '没有可预览的文字';
+
+  @override
+  String get localSnapshotPreviewTooNew => '请更新 Kelivo 后查看这份副本。';
+
+  @override
+  String get localSnapshotPreviewInvalid => '这份副本未通过校验。';
 
   @override
   String get localSnapshotCopyPinned => '已保留';
 
   @override
   String get localSnapshotActionRestore => '恢复';
+
+  @override
+  String get localSnapshotRestoreAll => '整份恢复';
 
   @override
   String get localSnapshotActionExport => '导出';
@@ -28109,13 +28130,34 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get localSnapshotCopyContentsUnknown => '内容需恢复后才能确认';
+  String get localSnapshotViewChats => '查看对话';
+
+  @override
+  String get localSnapshotSearchTitles => '搜索对话标题';
+
+  @override
+  String get localSnapshotChooseChat => '选择一段对话查看聊天记录';
+
+  @override
+  String get localSnapshotEmptyChat => '这段对话里没有消息';
+
+  @override
+  String get localSnapshotNoText => '没有可预览的文字';
+
+  @override
+  String get localSnapshotPreviewTooNew => '请更新 Kelivo 后查看这份副本。';
+
+  @override
+  String get localSnapshotPreviewInvalid => '这份副本未通过校验。';
 
   @override
   String get localSnapshotCopyPinned => '已保留';
 
   @override
   String get localSnapshotActionRestore => '恢复';
+
+  @override
+  String get localSnapshotRestoreAll => '整份恢复';
 
   @override
   String get localSnapshotActionExport => '导出';
@@ -46760,13 +46802,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get localSnapshotCopyContentsUnknown => '內容需還原後才能確認';
+  String get localSnapshotViewChats => '檢視對話';
+
+  @override
+  String get localSnapshotSearchTitles => '搜尋對話標題';
+
+  @override
+  String get localSnapshotChooseChat => '選擇對話以閱讀訊息';
+
+  @override
+  String get localSnapshotEmptyChat => '此對話沒有訊息';
+
+  @override
+  String get localSnapshotNoText => '沒有可預覽的文字';
+
+  @override
+  String get localSnapshotPreviewTooNew => '請更新 Kelivo 以檢視此副本。';
+
+  @override
+  String get localSnapshotPreviewInvalid => '無法驗證此副本。';
 
   @override
   String get localSnapshotCopyPinned => '已保留';
 
   @override
   String get localSnapshotActionRestore => '還原';
+
+  @override
+  String get localSnapshotRestoreAll => '全部還原';
 
   @override
   String get localSnapshotActionExport => '匯出';

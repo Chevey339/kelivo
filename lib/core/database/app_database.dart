@@ -3,6 +3,7 @@ import '../models/media_creation.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' show RootIsolateToken;
 
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart';
@@ -1031,8 +1032,14 @@ class AppDatabase extends _$AppDatabase {
   ///
   /// Only `SchemaMigrations` may use this. Every other connection goes through
   /// [_openExecutor], which rejects a file that is not already current.
-  static QueryExecutor upgradeExecutor(File file) =>
-      NativeDatabase.createInBackground(file, setup: _migrationSetup);
+  static QueryExecutor upgradeExecutor(File file) {
+    // A backup worker owns its staged files until that isolate exits. Keep
+    // migration on that worker so cancelling it cannot orphan another writer.
+    if (RootIsolateToken.instance == null) {
+      return NativeDatabase(file, setup: _migrationSetup);
+    }
+    return NativeDatabase.createInBackground(file, setup: _migrationSetup);
+  }
 
   /// Setup for [upgradeExecutor].
   ///
@@ -1304,13 +1311,14 @@ FROM probe;
 /// Displays committed history on its own WAL connection and worker while the
 /// primary worker is waiting for a write lock.
 final class TimelineReadDatabase extends AppDatabase {
-  TimelineReadDatabase(String path)
+  TimelineReadDatabase(String path, {DatabaseSetup? setup})
     : super(
         DatabaseConnection.delayed(
           DriftIsolate.spawn(
             () => LazyDatabase(
               () async => NativeDatabase.opened(
                 sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly),
+                setup: setup,
                 enableMigrations: false,
               ),
             ),

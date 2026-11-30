@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../core/database/startup_failure_report.dart' show formatBytes;
 import '../../../core/providers/local_snapshot_provider.dart';
 import '../../../core/services/backup/local_copy_catalog.dart';
+import '../../../core/services/backup/local_copy_preview.dart';
 import '../../../core/services/backup/local_snapshot_schedule.dart';
 import '../../../core/services/backup/local_snapshot_settings.dart';
 import '../../../core/services/backup/local_snapshot_store.dart';
@@ -24,6 +25,7 @@ import '../../settings/widgets/custom_theme_widgets.dart';
 import '../backup_restart_dialog.dart';
 import '../backup_restore_error_message.dart';
 import '../backup_task_runner.dart';
+import 'local_copy_preview_page.dart';
 
 /// Lists every copy of the database that lives on this device, of either
 /// kind, and lets the user restore, export or delete any of them.
@@ -164,6 +166,7 @@ class _LocalSnapshotsPageState extends State<LocalSnapshotsPage> {
                 child: _CopyCard(
                   copy: copy,
                   enabled: !vm.working,
+                  onView: () => _view(context, vm, copy),
                   onRestore: () => _restore(context, vm, copy),
                   onExport: () => _export(context, vm, copy),
                   onDelete: () => _delete(context, vm, copy),
@@ -279,6 +282,47 @@ class _LocalSnapshotsPageState extends State<LocalSnapshotsPage> {
     showAppSnackBar(messenger, message: l10n.localSnapshotTakeDone);
   }
 
+  Future<void> _view(
+    BuildContext context,
+    LocalSnapshotProvider vm,
+    LocalCopy copy,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    LocalCopyPreview? preview;
+    var accepting = true;
+    try {
+      final ready = await runBackupTask(
+        context,
+        title: l10n.localSnapshotViewChats,
+        task: (handle) async {
+          final opened = await vm.openPreview(
+            copy,
+            onProgress: handle.report,
+            cancelToken: handle.cancelToken,
+          );
+          if (!accepting || !context.mounted) {
+            await opened.close();
+            return;
+          }
+          preview = opened;
+        },
+        errorMessage: (error) => localCopyPreviewErrorMessage(l10n, error),
+      );
+      final opened = preview;
+      if (!ready || opened == null || !context.mounted) return;
+      final dateLabel = _whenLabel(context, copy);
+      final route = MaterialPageRoute<void>(
+        builder: (_) =>
+            LocalCopyPreviewPage(preview: opened, dateLabel: dateLabel),
+      );
+      await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      accepting = false;
+      await preview?.close();
+    }
+  }
+
   Future<void> _export(
     BuildContext context,
     LocalSnapshotProvider vm,
@@ -368,7 +412,7 @@ class _LocalSnapshotsPageState extends State<LocalSnapshotsPage> {
       context,
       title: l10n.localSnapshotRestoreTitle,
       message: l10n.localSnapshotRestoreMessage(_whenLabel(context, copy)),
-      confirmLabel: l10n.localSnapshotActionRestore,
+      confirmLabel: l10n.localSnapshotRestoreAll,
       icon: Lucide.RotateCcw,
     );
     if (confirmed != true || !context.mounted) return;
@@ -581,6 +625,7 @@ class _CopyCard extends StatelessWidget {
   const _CopyCard({
     required this.copy,
     required this.enabled,
+    required this.onView,
     required this.onRestore,
     required this.onExport,
     required this.onDelete,
@@ -589,6 +634,7 @@ class _CopyCard extends StatelessWidget {
 
   final LocalCopy copy;
   final bool enabled;
+  final VoidCallback onView;
   final VoidCallback onRestore;
   final VoidCallback onExport;
   final VoidCallback onDelete;
@@ -661,13 +707,47 @@ class _CopyCard extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 2),
-              Text(
-                conversations == null || messages == null
-                    ? l10n.localSnapshotCopyContentsUnknown
-                    : l10n.localSnapshotCopyContents(conversations, messages),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: cs.onSurface.withValues(alpha: 0.6),
+              IosCardPress(
+                onTap: enabled ? onView : null,
+                focusable: enabled,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              l10n.localSnapshotViewChats,
+                              style: TextStyle(
+                                color: enabled
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant,
+                                fontSize: 14,
+                                fontWeight: AppFontWeights.medium,
+                              ),
+                            ),
+                            if (conversations != null && messages != null)
+                              Text(
+                                l10n.localSnapshotCopyContents(
+                                  conversations,
+                                  messages,
+                                ),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Lucide.ChevronRight,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -676,7 +756,7 @@ class _CopyCard extends StatelessWidget {
                   Expanded(
                     child: IosTileButton(
                       icon: Lucide.RotateCcw,
-                      label: l10n.localSnapshotActionRestore,
+                      label: l10n.localSnapshotRestoreAll,
                       fontSize: 13,
                       enabled: enabled,
                       onTap: onRestore,

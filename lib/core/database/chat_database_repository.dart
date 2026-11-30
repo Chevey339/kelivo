@@ -929,6 +929,9 @@ class ChatDatabaseRepository {
     // of this method checkpoints, switches to DELETE and deletes sidecars.
     final snapshotSchemaVersion = SchemaMigrations.readSchemaVersion(
       snapshotFile,
+      // A retained family can carry a hot rollback journal. Let SQLite replay
+      // it on this disposable copy before the first schema check.
+      writable: true,
     );
     if (SchemaMigrations.needsUpgrade(snapshotSchemaVersion)) {
       await SchemaMigrations.upgradeFileInPlace(snapshotFile);
@@ -1768,15 +1771,7 @@ class ChatDatabaseRepository {
 
   static int? _peekSchemaVersion(File file, {required bool writable}) {
     try {
-      final database = sqlite.sqlite3.open(
-        file.absolute.path,
-        mode: writable ? sqlite.OpenMode.readWrite : sqlite.OpenMode.readOnly,
-      );
-      try {
-        return database.userVersion;
-      } finally {
-        database.close();
-      }
+      return SchemaMigrations.readSchemaVersion(file, writable: writable);
     } catch (_) {
       return null;
     }

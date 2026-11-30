@@ -9919,14 +9919,34 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get localSnapshotCopyContentsUnknown =>
-      'Contents unknown until restored';
+  String get localSnapshotViewChats => 'View chats';
+
+  @override
+  String get localSnapshotSearchTitles => 'Search chat titles';
+
+  @override
+  String get localSnapshotChooseChat => 'Select a chat to read its messages';
+
+  @override
+  String get localSnapshotEmptyChat => 'This chat has no messages';
+
+  @override
+  String get localSnapshotNoText => 'No text to preview';
+
+  @override
+  String get localSnapshotPreviewTooNew => 'Update Kelivo to view this copy.';
+
+  @override
+  String get localSnapshotPreviewInvalid => 'This copy could not be verified.';
 
   @override
   String get localSnapshotCopyPinned => 'Kept';
 
   @override
   String get localSnapshotActionRestore => 'Restore';
+
+  @override
+  String get localSnapshotRestoreAll => 'Restore all';
 
   @override
   String get localSnapshotActionExport => 'Export';

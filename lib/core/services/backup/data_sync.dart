@@ -71,6 +71,10 @@ typedef PreparedBackupArchive = ({
   String appVersion,
 });
 
+final class BackupArchiveTooNew extends FormatException {
+  const BackupArchiveTooNew() : super('manifest_version');
+}
+
 /// What restoring a backup file would mean for this build, determined from its
 /// manifest alone.
 ///
@@ -513,39 +517,77 @@ class DataSync {
     );
     Object? failure;
     try {
-      await runBackupIsolate<void, _BackupExtractArgs>(
-        body: _extractZipInIsolate,
-        payload: _BackupExtractArgs(
-          zipPath: snapshot.path,
-          extractDirPath: extracted.path,
-        ),
+      final prepared = await prepareLocalCopyDatabase(
+        source: snapshot,
+        directory: extracted,
+        isArchive: true,
       );
-      final info =
-          await runBackupIsolate<_VersionedBackupInfo, _BackupPreflightArgs>(
-            body: _preflightVersionedBackupInIsolate,
-            payload: _BackupPreflightArgs(
-              manifestPath: p.join(extracted.path, _manifestEntryName),
-              extractDirPath: extracted.path,
-              allowUnverifiedForwardCompatible: false,
-            ),
-          );
-      if (!info.scope.includes(BackupCategory.chats) || !info.includeChats) {
-        throw const FormatException('restore_preparation_database_required');
-      }
-      final settings = await runBackupIsolate<Map<String, dynamic>, String>(
-        body: _readSettingsJsonInIsolate,
-        payload: p.join(extracted.path, 'settings.json'),
-      );
-      BackupSettingsValidator.normalizeAndValidate(settings);
-      // Preflight already validated the database on its worker isolate. Reuse
-      // those verified counts instead of blocking the UI with a second pass.
-      return info.databaseInfo!;
+      return prepared.info;
     } catch (error) {
       failure = error;
       rethrow;
     } finally {
       await deleteTempDirectoryWhenIsolateSafe(extracted, error: failure);
     }
+  }
+
+  /// Prepares a disposable database for inspection. The caller owns [directory].
+  static Future<({File file, ChatDatabaseSnapshotInfo info})>
+  prepareLocalCopyDatabase({
+    required File source,
+    required Directory directory,
+    required bool isArchive,
+    BackupProgressSink? onProgress,
+    BackupCancelToken? cancelToken,
+  }) async {
+    final file = File(
+      p.join(
+        directory.path,
+        isArchive ? _databaseEntryName : AppDatabase.databaseFileName,
+      ),
+    );
+    final info = await runBackupIsolate(
+      payload: (
+        source: source.path,
+        directory: directory.path,
+        file: file.path,
+        isArchive: isArchive,
+      ),
+      cancelToken: cancelToken,
+      onProgress: onProgress,
+      body: (ctx, args) async {
+        ctx.throwIfCancelled();
+        if (!args.isArchive) {
+          ctx.reportProgress(
+            const BackupProgress(
+              phase: BackupPhase.checkingDatabase,
+              processed: 0,
+            ),
+          );
+          return _prepareDatabaseFamily(File(args.source), File(args.file));
+        }
+        _extractZipSync(args.source, args.directory, ctx: ctx);
+        final info = await _preflightVersionedBackup(
+          manifestPath: p.join(args.directory, _manifestEntryName),
+          extractDirPath: args.directory,
+          ctx: ctx,
+        );
+        if (!info.scope.includes(BackupCategory.chats) ||
+            !info.includeChats ||
+            info.databaseInfo == null) {
+          throw const FormatException('restore_preparation_database_required');
+        }
+        BackupSettingsValidator.normalizeAndValidate(
+          _readSettingsJsonInIsolate(
+            ctx,
+            p.join(args.directory, 'settings.json'),
+          ),
+        );
+        return info.databaseInfo!;
+      },
+    );
+    cancelToken?.throwIfCancelled();
+    return (file: file, info: info);
   }
 
   // ===== WebDAV helpers =====
@@ -1029,13 +1071,6 @@ class DataSync {
     BackupProgressSink? onProgress,
     BackupCancelToken? cancelToken,
   }) async {
-    await DatabaseFamilyPreserver.validateSource(sourceDatabase);
-    if (!await sourceDatabase.exists()) {
-      throw FileSystemException(
-        'Database copy does not exist',
-        sourceDatabase.path,
-      );
-    }
     final stagingDirectory = await BackupStaging.createDirectory(
       'kelivo_adopt_${const Uuid().v4()}',
     );
@@ -1043,20 +1078,8 @@ class DataSync {
       final working = File(
         p.join(stagingDirectory.path, AppDatabase.databaseFileName),
       );
-      // The whole family, not just the database: a copy taken while a write
-      // was in flight keeps its committed transactions in the journal, and
-      // opening the database without it silently discards them.
-      for (final suffix in const ['', '-wal', '-shm', '-journal']) {
-        final sidecar = File('${sourceDatabase.path}$suffix');
-        if (await FileSystemEntity.type(sidecar.path, followLinks: false) ==
-            FileSystemEntityType.file) {
-          await sidecar.copy('${working.path}$suffix');
-        }
-      }
-
-      // Replays the journal, brings an older schema forward, and validates
-      // what comes out -- the same preparation a restored backup goes through.
-      await ChatDatabaseRepository.prepareSnapshotForRestore(
+      await _prepareDatabaseFamily(
+        sourceDatabase,
         working,
         allowForwardCompatible: allowForwardCompatible,
       );
@@ -1088,6 +1111,31 @@ class DataSync {
       unregisterLiveTempPath(stagingDirectory.path);
       await _deleteDirectoryQuietly(stagingDirectory);
     }
+  }
+
+  static Future<ChatDatabaseSnapshotInfo> _prepareDatabaseFamily(
+    File source,
+    File working, {
+    bool allowForwardCompatible = false,
+  }) async {
+    await DatabaseFamilyPreserver.validateSource(source);
+    if (await FileSystemEntity.type(source.path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw FileSystemException('Database copy does not exist', source.path);
+    }
+    // Copy committed WAL/journal content along with the database. Replay and
+    // any schema upgrade must only touch the private working copy.
+    for (final suffix in DatabaseFamilyPreserver.suffixes) {
+      final file = File('${source.path}$suffix');
+      if (await FileSystemEntity.type(file.path, followLinks: false) ==
+          FileSystemEntityType.file) {
+        await file.copy('${working.path}$suffix');
+      }
+    }
+    return ChatDatabaseRepository.prepareSnapshotForRestore(
+      working,
+      allowForwardCompatible: allowForwardCompatible,
+    );
   }
 
   static Future<void> cleanupTemporaryBackupFile(File? file) async {
@@ -2581,6 +2629,12 @@ class DataSync {
     final manifest = decoded.cast<String, dynamic>();
     if (manifest['format'] != _backupFormat ||
         !_acceptsArchiveFormat(manifest)) {
+      final version = manifest['formatVersion'];
+      if (manifest['format'] == _backupFormat &&
+          version is int &&
+          version > _backupFormatVersion) {
+        throw const BackupArchiveTooNew();
+      }
       throw const FormatException('manifest_version');
     }
     final payloadKind = manifest['payloadKind'];

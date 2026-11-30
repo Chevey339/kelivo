@@ -9634,24 +9634,45 @@ class AppLocalizationsKo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       conversations,
       locale: localeName,
-      other: '대화 $conversations개',
+      other: '$conversations개 대화',
     );
     String _temp1 = intl.Intl.pluralLogic(
       messages,
       locale: localeName,
-      other: '메시지 $messages개',
+      other: '$messages개 메시지',
     );
     return '$_temp0 · $_temp1';
   }
 
   @override
-  String get localSnapshotCopyContentsUnknown => '내용은 복원 후에 확인할 수 있습니다';
+  String get localSnapshotViewChats => '대화 보기';
+
+  @override
+  String get localSnapshotSearchTitles => '대화 제목 검색';
+
+  @override
+  String get localSnapshotChooseChat => '대화를 선택하여 메시지를 확인하세요';
+
+  @override
+  String get localSnapshotEmptyChat => '이 대화에는 메시지가 없습니다';
+
+  @override
+  String get localSnapshotNoText => '미리 볼 텍스트가 없습니다';
+
+  @override
+  String get localSnapshotPreviewTooNew => '이 복사본을 보려면 Kelivo를 업데이트하세요.';
+
+  @override
+  String get localSnapshotPreviewInvalid => '이 복사본을 검증할 수 없습니다.';
 
   @override
   String get localSnapshotCopyPinned => '보관됨';
 
   @override
   String get localSnapshotActionRestore => '복원';
+
+  @override
+  String get localSnapshotRestoreAll => '전체 복원';
 
   @override
   String get localSnapshotActionExport => '내보내기';

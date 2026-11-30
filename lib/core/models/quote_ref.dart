@@ -107,6 +107,16 @@ String formatQuotedMessage(
   String content,
   List<QuoteRef> quotes, {
   required String Function(int) quoteMarker,
+}) => formatQuotedText(content, [
+  for (final quote in quotes) quote.text,
+], quoteMarker: quoteMarker);
+
+/// A transcript needs only the saved quotations, even when their source
+/// messages or navigation metadata are unavailable.
+String formatQuotedText(
+  String content,
+  List<String> quotes, {
+  required String Function(int) quoteMarker,
 }) {
   if (quotes.isEmpty) return content;
   var index = 0;
@@ -116,7 +126,7 @@ String formatQuotedMessage(
   });
   final blocks = <String>[];
   for (var i = 0; i < index && i < quotes.length; i++) {
-    final lines = quotes[i].text.replaceAll('\r\n', '\n').split('\n');
+    final lines = quotes[i].replaceAll('\r\n', '\n').split('\n');
     blocks.add(
       [
         '> ${quoteMarker(i + 1)} ${lines.first}',

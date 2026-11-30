@@ -172,11 +172,11 @@ final class SchemaMigrations {
     return bytes * 2;
   }
 
-  /// Reads `PRAGMA user_version` without otherwise touching [file].
-  static int readSchemaVersion(File file) {
+  /// The first read can roll back a hot journal when [writable] is enabled.
+  static int readSchemaVersion(File file, {bool writable = false}) {
     final database = sqlite.sqlite3.open(
       file.absolute.path,
-      mode: sqlite.OpenMode.readOnly,
+      mode: writable ? sqlite.OpenMode.readWrite : sqlite.OpenMode.readOnly,
     );
     try {
       return database.userVersion;
