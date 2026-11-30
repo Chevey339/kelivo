@@ -137,6 +137,16 @@ class SidebarSettingsPage extends StatelessWidget {
               ],
             ),
             IosSectionFooter(text: l10n.sidebarReorderHint),
+            IosSectionHeader(text: l10n.sidebarBlockSearch),
+            SectionCard(
+              children: [
+                IosSwitchRow(
+                  label: l10n.sidebarCenterSearchContent,
+                  value: settings.centerMobileSidebarSearch,
+                  onChanged: settings.setCenterMobileSidebarSearch,
+                ),
+              ],
+            ),
             IosSectionHeader(text: l10n.sidebarBlockAssistant),
             SectionCard(
               children: [

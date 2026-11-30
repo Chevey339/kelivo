@@ -17700,6 +17700,9 @@ class AppLocalizationsKo extends AppLocalizations {
       '「설정 › 환경설정 › 사이드바」에서도 사용할 수 있습니다.';
 
   @override
+  String get sidebarCenterSearchContent => '아이콘과 힌트 텍스트를 가운데 정렬';
+
+  @override
   String get sidebarHideSingleAssistant => '어시스턴트가 하나뿐일 때 전환기 숨기기';
 
   @override

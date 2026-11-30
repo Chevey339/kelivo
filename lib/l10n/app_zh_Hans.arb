@@ -6550,6 +6550,7 @@
   "sidebarHideCustomize": "不在「更多」里显示",
   "sidebarShowCustomizeInMore": "在「更多」中显示侧边栏设置",
   "sidebarShowCustomizeInMoreHint": "也可从「设置 › 偏好设置 › 侧边栏」进入。",
+  "sidebarCenterSearchContent": "居中显示图标和提示文字",
   "sidebarHideSingleAssistant": "仅有一个助手时隐藏切换入口",
   "sidebarRestoreDefaults": "恢复默认",
   "sidebarOpenSettings": "打开侧边栏设置…",

@@ -39,7 +39,7 @@ class PlainTextInput extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final bool autofocus, enabled;
 
-  /// Keep a growing prompt field at one line until the user enters text.
+  /// Center a single-line placeholder vertically without sizing the editable row.
   final bool singleLinePlaceholder;
   final int? minLines, maxLines;
   final ValueChanged<String>? onChanged, onSubmitted;
@@ -52,13 +52,12 @@ class PlainTextInput extends StatelessWidget {
   final Color? cursorColor;
   final TextAlign textAlign;
 
-  @override
-  Widget build(BuildContext context) {
+  /// Resolves the editing style for the field and labels that transition into it.
+  static TextStyle resolveTextStyle(BuildContext context, [TextStyle? style]) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final textStyle = theme.textTheme.bodyMedium!
+    return theme.textTheme.bodyMedium!
         .copyWith(
-          color: scheme.onSurface,
+          color: theme.colorScheme.onSurface,
           fontSize: 14,
           height: 1.35,
           letterSpacing: 0,
@@ -67,6 +66,12 @@ class PlainTextInput extends StatelessWidget {
         )
         .merge(style)
         .copyWith(textBaseline: TextBaseline.alphabetic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textStyle = resolveTextStyle(context, style);
     final hintStyle = textStyle
         .copyWith(color: scheme.onSurface.withValues(alpha: .42))
         .merge(placeholderStyle);

@@ -31932,6 +31932,12 @@ abstract class AppLocalizations {
   /// **'Also available in Settings › Preferences › Sidebar.'**
   String get sidebarShowCustomizeInMoreHint;
 
+  /// Switch in mobile Sidebar settings under Search field. When enabled, the magnifying glass and placeholder text are centered together inside the sidebar search field. By default they align to the start.
+  ///
+  /// In en, this message translates to:
+  /// **'Center the icon and hint text'**
+  String get sidebarCenterSearchContent;
+
   /// Switch for hiding the assistant selector when the user has only one assistant.
   ///
   /// In en, this message translates to:

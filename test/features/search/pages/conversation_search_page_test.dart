@@ -20,14 +20,17 @@ void main() {
   final entry = find.byType(MobileSidebarSearch);
   final page = find.byType(ConversationSearchPage);
   final field = find.byType(EditableText);
-  final flyingCapsule = find.byWidgetPredicate(
-    (widget) =>
-        widget is ConversationSearchCapsule &&
-        widget.progress > 0 &&
-        widget.progress < 1,
+  final flyingCapsule = find.byElementPredicate(
+    (element) =>
+        element.widget is ConversationSearchCapsule &&
+        element.findAncestorWidgetOfExactType<Hero>() == null,
   );
 
-  Future<void> openSearch(WidgetTester tester) async {
+  Future<void> pumpSidebar(
+    WidgetTester tester, {
+    Locale? locale,
+    bool centered = false,
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -56,6 +59,7 @@ void main() {
           ChangeNotifierProvider.value(value: search),
         ],
         child: MaterialApp(
+          locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
@@ -64,6 +68,7 @@ void main() {
                 width: 280,
                 child: MobileSidebarSearch(
                   hint: AppLocalizations.of(context)!.conversationSearchHint,
+                  centered: centered,
                   onTap: () async =>
                       exits.add(await showConversationSearch(context)),
                 ),
@@ -73,6 +78,10 @@ void main() {
         ),
       ),
     );
+  }
+
+  Future<void> openSearch(WidgetTester tester, {bool centered = false}) async {
+    await pumpSidebar(tester, centered: centered);
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(page, findsOneWidget);
@@ -90,16 +99,66 @@ void main() {
     return gesture;
   }
 
+  for (final centered in [false, true]) {
+    testWidgets(
+      'opening search keeps the hint typography (centered: $centered)',
+      (tester) async {
+        await pumpSidebar(
+          tester,
+          locale: const Locale('zh'),
+          centered: centered,
+        );
+        final hint = tester.widget<MobileSidebarSearch>(entry).hint;
+        TextStyle hintStyle(Finder owner) => tester
+            .widget<RichText>(
+              find.descendant(
+                of: owner,
+                matching: find.text(hint, findRichText: true),
+              ),
+            )
+            .text
+            .style!;
+        final entryStyle = hintStyle(entry);
+        await tester.tap(entry);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final flight = tester.widget<ConversationSearchCapsule>(flyingCapsule);
+        expect(flight.alignment.start, centered ? inExclusiveRange(-1, 0) : -1);
+        expect(hintStyle(flyingCapsule), entryStyle);
+        await tester.pumpAndSettle();
+        final input = find.byType(PlainTextInput);
+        expect(hintStyle(input), entryStyle);
+        expect(tester.getSemantics(field).hint, hint);
+        await tester.enterText(field, '话题');
+        await tester.pump();
+        expect(
+          find.descendant(of: input, matching: find.text(hint)),
+          findsNothing,
+        );
+        await tester.enterText(field, '');
+        await tester.pump();
+        expect(hintStyle(input), entryStyle);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+  }
+
   testWidgets('an iOS back swipe reveals the drawer and cancels the search', (
     tester,
   ) async {
-    await openSearch(tester);
+    await openSearch(tester, centered: true);
     await tester.enterText(field, 'needle');
     await tester.pumpAndSettle();
 
     final gesture = await swipe(tester, 220);
     expect(tester.getTopLeft(page).dx, closeTo(220, 1));
-    expect(flyingCapsule, findsOneWidget);
+    expect(
+      tester.widget<ConversationSearchCapsule>(flyingCapsule).alignment.start,
+      inExclusiveRange(-1, 0),
+    );
     expect(exits, isEmpty);
     await gesture.up(timeStamp: const Duration(milliseconds: 600));
     await tester.pumpAndSettle();

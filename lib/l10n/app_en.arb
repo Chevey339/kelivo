@@ -23673,6 +23673,10 @@
   "@sidebarShowCustomizeInMoreHint": {
     "description": "Alternative navigation path to the mobile sidebar settings when its shortcut in More is hidden."
   },
+  "sidebarCenterSearchContent": "Center the icon and hint text",
+  "@sidebarCenterSearchContent": {
+    "description": "Switch in mobile Sidebar settings under Search field. When enabled, the magnifying glass and placeholder text are centered together inside the sidebar search field. By default they align to the start."
+  },
   "sidebarHideSingleAssistant": "Hide the switcher when there is only one assistant",
   "@sidebarHideSingleAssistant": {
     "description": "Switch for hiding the assistant selector when the user has only one assistant."

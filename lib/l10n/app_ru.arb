@@ -5300,6 +5300,7 @@
   "sidebarHideCustomize": "Скрыть из «Ещё»",
   "sidebarShowCustomizeInMore": "Показывать настройки боковой панели в «Ещё»",
   "sidebarShowCustomizeInMoreHint": "Также доступно в «Настройки › Предпочтения › Боковая панель».",
+  "sidebarCenterSearchContent": "Центрировать значок и текст подсказки",
   "sidebarHideSingleAssistant": "Скрывать переключатель, если есть только один ассистент",
   "sidebarRestoreDefaults": "Восстановить по умолчанию",
   "sidebarOpenSettings": "Открыть настройки боковой панели…",

@@ -1470,6 +1470,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           : MobileSidebarSearch(
               key: const ValueKey('sidebar-search-header'),
               hint: AppLocalizations.of(context)!.conversationSearchHint,
+              centered: settings.centerMobileSidebarSearch,
               onTap: _openSearch,
               historyButton: showHistory
                   ? MobileSidebarEntryIcon(

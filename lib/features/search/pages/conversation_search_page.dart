@@ -275,15 +275,10 @@ class _SearchField extends StatelessWidget {
       children: [
         HeroMode(
           enabled: heroEnabled,
-          child: ConversationSearchCapsule.hero(
-            context,
+          child: ConversationSearchCapsule(
             hint: hint,
-            child: ConversationSearchCapsule(
-              hint: hint,
-              progress: 1,
-              showHint: false,
-            ),
-          ),
+            showHint: false,
+          ).asHero(context),
         ),
         Positioned.fill(
           // The Hero still draws the placeholder when a swipe reaches its
@@ -302,17 +297,13 @@ class _SearchField extends StatelessWidget {
                 focusNode: focusNode,
                 autofocus: true,
                 placeholder: hint,
+                singleLinePlaceholder: true,
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => focusNode.unfocus(),
-                style: TextStyle(color: cs.onSurface, fontSize: 14),
-                placeholderStyle: TextStyle(
-                  color: cs.onSurface.withValues(alpha: .55),
-                  fontSize: 14,
+                placeholderStyle: ConversationSearchCapsule.hintStyleOf(
+                  context,
                 ),
-                padding: const EdgeInsetsDirectional.only(
-                  start: conversationSearchTextInset,
-                  end: 6,
-                ),
+                padding: conversationSearchTextPadding,
                 suffix: controller.text.isEmpty
                     ? null
                     : Padding(

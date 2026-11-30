@@ -1249,6 +1249,9 @@ class SettingsProvider extends ChangeNotifier {
       prefs.getString(BusinessKeyRegistry.mobileSidebarStyleKey),
       prefs.getStringList(BusinessKeyRegistry.mobileSidebarBlockOrderKey),
     );
+    _centerMobileSidebarSearch =
+        prefs.getBool(BusinessKeyRegistry.mobileSidebarCenterSearchKey) ??
+        false;
     _mobileSidebarEntries = decodeSidebarEntries(
       prefs.getString(BusinessKeyRegistry.mobileSidebarEntriesKey),
       defaultMobileSidebarEntries,
@@ -6641,6 +6644,18 @@ Requirements:
     });
   }
 
+  bool _centerMobileSidebarSearch = false;
+  bool get centerMobileSidebarSearch => _centerMobileSidebarSearch;
+  Future<void> setCenterMobileSidebarSearch(bool value) async {
+    if (value == _centerMobileSidebarSearch) return;
+    _centerMobileSidebarSearch = value;
+    notifyListeners();
+    await _preferences.setBool(
+      BusinessKeyRegistry.mobileSidebarCenterSearchKey,
+      value,
+    );
+  }
+
   Map<SidebarEntry, SidebarVisibility> _mobileSidebarEntries =
       defaultMobileSidebarEntries;
   Map<SidebarEntry, SidebarVisibility> get mobileSidebarEntries =>
@@ -7111,6 +7126,7 @@ Requirements:
     copy._autoCheckAppUpdates = _autoCheckAppUpdates;
     copy._keepSidebarOpenOnAssistantTap = _keepSidebarOpenOnAssistantTap;
     copy._mobileSidebarLayout = _mobileSidebarLayout;
+    copy._centerMobileSidebarSearch = _centerMobileSidebarSearch;
     copy._mobileSidebarEntries = _mobileSidebarEntries;
     copy._desktopRailEntries = _desktopRailEntries;
     copy._mediaEntrySeen = _mediaEntrySeen;

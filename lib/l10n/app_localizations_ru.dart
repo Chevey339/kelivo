@@ -18567,6 +18567,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Также доступно в «Настройки › Предпочтения › Боковая панель».';
 
   @override
+  String get sidebarCenterSearchContent =>
+      'Центрировать значок и текст подсказки';
+
+  @override
   String get sidebarHideSingleAssistant =>
       'Скрывать переключатель, если есть только один ассистент';
 

@@ -1,3 +1,4 @@
+import 'package:Kelivo/core/database/business_preferences.dart';
 import 'package:Kelivo/core/models/sidebar_layout.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +74,7 @@ void main() {
     final settings = SettingsProvider(harness.preferences);
     await settings.loaded;
     expect(settings.mobileSidebarLayout.preset, SidebarPreset.current);
+    expect(settings.centerMobileSidebarSearch, isFalse);
     expect(settings.hideSidebarSingleAssistant, isFalse);
     expect(settings.showSidebarCustomizeInMore, isTrue);
 
@@ -82,15 +84,17 @@ void main() {
       SidebarEntry.history: SidebarVisibility.hidden,
     };
     await settings.setMobileSidebarEntries(entries);
+    await settings.setCenterMobileSidebarSearch(true);
     await settings.setMobileSidebarLayout(SidebarPreset.allAtTop.layout);
     await settings.setHideSidebarSingleAssistant(true);
     await settings.setShowSidebarCustomizeInMore(false);
     settings.dispose();
 
-    final reopened = SettingsProvider(harness.preferences);
+    final reopened = SettingsProvider(BusinessPreferences(harness.repository));
     addTearDown(reopened.dispose);
     await reopened.loaded;
     expect(reopened.mobileSidebarLayout.preset, SidebarPreset.allAtTop);
+    expect(reopened.centerMobileSidebarSearch, isTrue);
     expect(reopened.mobileSidebarEntries, entries);
     expect(reopened.mobileSidebarEntries.keys, orderedEquals(entries.keys));
     expect(reopened.hideSidebarSingleAssistant, isTrue);

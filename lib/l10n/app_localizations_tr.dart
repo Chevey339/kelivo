@@ -18358,6 +18358,9 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ayrıca Ayarlar › Tercihler › Kenar çubuğu bölümünden de erişilebilir.';
 
   @override
+  String get sidebarCenterSearchContent => 'Simgeyi ve ipucu metnini ortala';
+
+  @override
   String get sidebarHideSingleAssistant =>
       'Yalnızca bir asistan olduğunda geçiş aracını gizle';
 

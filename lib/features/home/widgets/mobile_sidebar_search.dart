@@ -8,11 +8,13 @@ class MobileSidebarSearch extends StatelessWidget {
     super.key,
     required this.hint,
     required this.onTap,
+    this.centered = false,
     this.historyButton,
   });
 
   final String hint;
   final VoidCallback onTap;
+  final bool centered;
   final Widget? historyButton;
 
   @override
@@ -30,11 +32,12 @@ class MobileSidebarSearch extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: onTap,
-                child: ConversationSearchCapsule.hero(
-                  context,
+                child: ConversationSearchCapsule(
                   hint: hint,
-                  child: ConversationSearchCapsule(hint: hint),
-                ),
+                  alignment: centered
+                      ? AlignmentDirectional.center
+                      : AlignmentDirectional.centerStart,
+                ).asHero(context),
               ),
             ),
           ),

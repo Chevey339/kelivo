@@ -1328,9 +1328,32 @@ void main() {
         tester.element(find.byType(SideDrawer)),
       )!;
 
+      final hint = find.text(l10n.conversationSearchHint);
+      AlignmentGeometry hintAlignment() => tester
+          .widget<Align>(
+            find.ancestor(of: hint, matching: find.byType(Align)).first,
+          )
+          .alignment;
+      expect(hintAlignment(), AlignmentDirectional.centerStart);
+      await tester.longPress(find.bySemanticsLabel(l10n.sideDrawerHistory));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.sidebarCustomize));
+      await tester.pumpAndSettle();
+      final toggle = find.text(l10n.sidebarCenterSearchContent);
+      await tester.scrollUntilVisible(
+        toggle,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(hintAlignment(), AlignmentDirectional.center);
+
       // The capsule is an entry, not a field that filters the list in place.
       expect(find.byType(EditableText), findsNothing);
-      await tester.tap(find.text(l10n.conversationSearchHint));
+      await tester.tap(hint);
       await tester.pumpAndSettle();
       expect(find.byType(ConversationSearchPage), findsOneWidget);
 

@@ -25,6 +25,7 @@ final class BusinessKeyRegistry {
   static const modelListMetadataCacheKey = 'model_list_metadata_v1';
   static const mobileSidebarStyleKey = 'mobile_sidebar_style_v1';
   static const mobileSidebarBlockOrderKey = 'mobile_sidebar_block_order_v1';
+  static const mobileSidebarCenterSearchKey = 'mobile_sidebar_center_search_v1';
   static const mobileSidebarEntriesKey = 'mobile_sidebar_entries_v1';
   static const mobileSidebarShowCustomizeKey =
       'mobile_sidebar_show_customize_in_more_v1';
@@ -77,6 +78,7 @@ final class BusinessKeyRegistry {
     conversationSearchRecentKey,
     mobileSidebarStyleKey,
     mobileSidebarBlockOrderKey,
+    mobileSidebarCenterSearchKey,
     mobileSidebarEntriesKey,
     mobileSidebarShowCustomizeKey,
     mobileSidebarHideSingleAssistantKey,

@@ -5300,6 +5300,7 @@
   "sidebarHideCustomize": "不在「更多」裡顯示",
   "sidebarShowCustomizeInMore": "在「更多」中顯示側邊欄設定",
   "sidebarShowCustomizeInMoreHint": "也可從「設定 › 偏好設定 › 側邊欄」進入。",
+  "sidebarCenterSearchContent": "將圖示與提示文字置中",
   "sidebarHideSingleAssistant": "僅有一個助手時隱藏切換入口",
   "sidebarRestoreDefaults": "恢復預設",
   "sidebarOpenSettings": "開啟側邊欄設定…",
