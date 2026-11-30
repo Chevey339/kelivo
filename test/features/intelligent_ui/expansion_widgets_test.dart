@@ -84,6 +84,47 @@ void main() {
     (w) => w is IosIconButton && w.tooltip == 'Expand',
   );
 
+  testWidgets('copy from an expanded card includes plain and Markdown text', (
+    tester,
+  ) async {
+    controller.updateSource(
+      '''ui 1 catalog "kelivo.native/1"
+root = Column(children=[heading,body])
+heading = Text(text="Log heading")
+body = Markdown(text="**Formatted** paragraph")''',
+      closed: true,
+      generation: UiGenerationStatus.complete,
+    );
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(expandButton());
+    await tester.pumpAndSettle();
+    tester
+        .widget<SelectionArea>(find.byType(SelectionArea).last)
+        .focusNode!
+        .requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(copied, contains('Log heading'));
+    expect(copied, contains('Formatted paragraph'));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   for (final reduced in [false, true]) {
     testWidgets(
       'return highlights only changed results and preserves editors; reduced=$reduced',

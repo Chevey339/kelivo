@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/workspace/tool_run_registry.dart';
 import 'package:Kelivo/core/services/workspace/workspace_tool_metadata.dart';
@@ -14,6 +15,8 @@ import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 
 import '../../../support/business_test_harness.dart';
+
+final _message = ChatMessage(id: 'm1', role: 'assistant', conversationId: 'c1');
 
 WorkspaceToolPart _shellPart({
   required String command,
@@ -57,6 +60,7 @@ void main() {
       _harness(
         child: WorkspaceToolDetailBody(
           part: _shellPart(command: 'yes | head', stdout: stdout),
+          message: _message,
         ),
       ),
     );
@@ -94,6 +98,7 @@ void main() {
       _harness(
         child: WorkspaceToolDetailBody(
           part: _shellPart(command: command, stdout: stdout),
+          message: _message,
         ),
       ),
     );
@@ -135,6 +140,7 @@ void main() {
     await tester.pumpWidget(
       _harness(
         child: WorkspaceToolDetailBody(
+          message: _message,
           part: _shellPart(
             command: 'download',
             stdout: 'starting\r\n10%\r\x1b[32m100%\x1b[0m\r\n',
@@ -176,7 +182,12 @@ void main() {
         });
         final registry = ToolRunRegistry();
         final run = live
-            ? registry.start('tc-shell', 'shell', command: 'download')
+            ? registry.start(
+                'tc-shell',
+                'shell',
+                command: 'download',
+                conversationId: _message.conversationId,
+              )
             : null;
         addTearDown(registry.dispose);
         final part = _shellPart(
@@ -196,7 +207,8 @@ void main() {
             child: _harness(
               child: Builder(
                 builder: (context) => TextButton(
-                  onPressed: () => showWorkspaceToolDetail(context, part),
+                  onPressed: () =>
+                      showWorkspaceToolDetail(context, part, message: _message),
                   child: const Text('open'),
                 ),
               ),

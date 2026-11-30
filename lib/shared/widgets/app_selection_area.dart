@@ -40,9 +40,7 @@ class AppSelectionArea extends StatefulWidget {
     final ctx = FocusManager.instance.primaryFocus?.context;
     final state = ctx?.findAncestorStateOfType<_AppSelectionAreaState>();
     if (state == null || !state._regionFocus.hasFocus) return null;
-    return state._markdownSelection.hasSelection
-        ? state._markdownSelection.selectedPlainText
-        : state._selectionKey.currentState?.selectedText ?? state._selectedText;
+    return state._renderedSelection;
   }
 
   const AppSelectionArea({
@@ -94,7 +92,6 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
   bool _pointerSelecting = false,
       _keyboardSelecting = false,
       _contextClick = false;
-  SelectionSnapshot? _quickSnapshot;
   Rect? _quickAnchor;
   bool _quickScheduled = false;
   int _toolbarRevision = 0;
@@ -124,6 +121,18 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
   void _focusChanged() {
     updateKeepAlive();
     if (!_regionFocus.hasFocus) _hideQuickToolbar();
+  }
+
+  @override
+  void didUpdateWidget(AppSelectionArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Text fragments re-register after layout. Refresh an open toolbar once
+    // those fragments expose the selection in the updated document.
+    if (_quickToolbar.isShowing) {
+      scheduleMicrotask(() {
+        if (mounted && _quickToolbar.isShowing) _scheduleQuickToolbar();
+      });
+    }
   }
 
   @override
@@ -162,12 +171,16 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
     }
   }
 
+  // A content-change notification can outlive its selected render fragments.
+  String? get _renderedSelection => _markdownSelection.hasSelection
+      ? _markdownSelection.selectedPlainText
+      : _selectionKey.currentState?.selectedText;
+
   SelectionSnapshot? _captureSelection() {
     final message = widget.message;
-    final text = _markdownSelection.hasSelection
-        ? _markdownSelection.selectedPlainText
-        : _selectionKey.currentState?.selectedText ?? _selectedText;
-    if (message == null || text.trim().isEmpty) return null;
+    if (message == null) return null;
+    final text = _renderedSelection;
+    if (text == null || text.trim().isEmpty) return null;
     if (widget.quoteTextOnly) {
       return SelectionSnapshot(
         messageId: message.id,
@@ -276,19 +289,28 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
           _contextClick) {
         return;
       }
-      final snapshot = _captureSelection();
-      if (snapshot == null) {
+      if (_renderedSelection?.trim().isNotEmpty != true) {
         _hideQuickToolbar();
         return;
       }
-      _quickSnapshot = snapshot;
-      _quickAnchor = _selectionAnchor();
+      final anchor = _selectionAnchor();
+      if (_quickToolbar.isShowing && anchor == _quickAnchor) return;
+      _quickAnchor = anchor;
       _region?.hideToolbar(false);
       _quickToolbar.show();
     });
     // Pointer-up may change no render object after the last drag frame.
     // A post-frame callback alone does not request that next frame.
     WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _runQuickAction(void Function(SelectionSnapshot) action) {
+    final snapshot = _captureSelection();
+    if (snapshot == null) {
+      _hideQuickToolbar();
+      return;
+    }
+    action(snapshot);
   }
 
   void _quote(SelectionSnapshot snapshot) {
@@ -424,9 +446,7 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
   }
 
   bool _copyNativeSelection() => _writeSelection(
-    _captureSelection()?.text ??
-        _selectionKey.currentState?.selectedText ??
-        _selectedText,
+    _captureSelection()?.text ?? _selectionKey.currentState?.selectedText ?? '',
   );
 
   Future<void> _copyRichText(SelectableRegionState region) async {
@@ -715,10 +735,8 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
         child: OverlayPortal(
           controller: _quickToolbar,
           overlayChildBuilder: (overlayContext) {
-            final snapshot = _quickSnapshot, anchor = _quickAnchor;
-            if (snapshot == null || anchor == null) {
-              return const SizedBox.shrink();
-            }
+            final anchor = _quickAnchor;
+            if (anchor == null) return const SizedBox.shrink();
             final overlay =
                 Overlay.of(overlayContext).context.findRenderObject()
                     as RenderBox;
@@ -736,8 +754,10 @@ class _AppSelectionAreaState extends State<AppSelectionArea>
                 child: TapRegion(
                   onTapOutside: (_) => _hideQuickToolbar(),
                   child: SelectionQuickToolbar(
-                    onQuote: () => _quote(snapshot),
-                    onTranslate: () => _translate(snapshot, anchor),
+                    onQuote: () => _runQuickAction(_quote),
+                    onTranslate: () => _runQuickAction(
+                      (snapshot) => _translate(snapshot, anchor),
+                    ),
                   ),
                 ),
               ),

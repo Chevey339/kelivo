@@ -985,6 +985,17 @@ String? _liveCreationImagePath(
 }
 
 void _showToolDetail(BuildContext context, ToolUIPart part, {Widget? header}) {
+  if (isWorkspaceToolName(part.toolName)) {
+    final message = _ToolMessageScope.maybeOf(context)!.message;
+    unawaited(
+      showWorkspaceToolDetail(
+        context,
+        _workspacePartFromUi(part),
+        message: message,
+      ),
+    );
+    return;
+  }
   final l10n = AppLocalizations.of(context)!;
   final argsPretty = const JsonEncoder.withIndent('  ').convert(part.arguments);
   final (cleanText, paths) = parseToolResultImages(
@@ -2034,9 +2045,9 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: _RecoveredAskUserAction(
-        conversationId: widget.message.conversationId,
-        onSubmit: widget.onRecoveredAskUserAnswer,
+      child: _ToolMessageScope(
+        message: widget.message,
+        onRecoveredAnswer: widget.onRecoveredAskUserAnswer,
         child: _ToolCallItem(
           part: part,
           conversationId: widget.message.conversationId,
@@ -5065,24 +5076,25 @@ class _ChainOfThoughtActions extends InheritedWidget {
   bool updateShouldNotify(_ChainOfThoughtActions oldWidget) => false;
 }
 
-/// Holds the latest recovered-answer callback so memoized ask-user steps can
-/// submit without baking a new closure into the cache key.
-class _RecoveredAskUserAction extends InheritedWidget {
-  const _RecoveredAskUserAction({
-    required this.conversationId,
-    required this.onSubmit,
+/// Read the current message and its actions on tap so cached tool steps don't
+/// retain earlier streaming revisions.
+class _ToolMessageScope extends InheritedWidget {
+  const _ToolMessageScope({
+    required this.message,
+    required this.onRecoveredAnswer,
     required super.child,
   });
 
-  final String conversationId;
-  final Future<void> Function(ToolUIPart part, AskUserResult result)? onSubmit;
+  final ChatMessage message;
+  final Future<void> Function(ToolUIPart part, AskUserResult result)?
+  onRecoveredAnswer;
 
-  static _RecoveredAskUserAction? maybeOf(BuildContext context) {
-    return context.getInheritedWidgetOfExactType<_RecoveredAskUserAction>();
+  static _ToolMessageScope? maybeOf(BuildContext context) {
+    return context.getInheritedWidgetOfExactType<_ToolMessageScope>();
   }
 
   @override
-  bool updateShouldNotify(_RecoveredAskUserAction oldWidget) => false;
+  bool updateShouldNotify(_ToolMessageScope oldWidget) => false;
 }
 
 class _CachedTimelineStep extends StatefulWidget {
@@ -5309,9 +5321,9 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
       ),
       child: _TimelineAnimatedSize(
         curve: Curves.easeInOutCubicEmphasized,
-        child: _RecoveredAskUserAction(
-          conversationId: widget.conversationId,
-          onSubmit: widget.onRecoveredAnswer,
+        child: _ToolMessageScope(
+          message: widget.message,
+          onRecoveredAnswer: widget.onRecoveredAnswer,
           child: _ChainOfThoughtActions(
             toggles: [
               for (final step in filteredSteps) step.reasoning?.onToggle,
@@ -6881,20 +6893,6 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     return entries.join(', ') + suffix;
   }
 
-  void _showDetail(BuildContext context) {
-    if (shouldUseWorkspaceToolUi(_workspacePartFromUi(widget.part))) {
-      unawaited(
-        showWorkspaceToolDetail(
-          context,
-          _workspacePartFromUi(widget.part),
-          conversationId: widget.conversationId,
-        ),
-      );
-      return;
-    }
-    _showToolDetail(context, widget.part);
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -7132,7 +7130,7 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
       isLast: widget.isLast,
       onTap: _isAskUser
           ? () => setState(() => _askUserExpanded = !askUserExpanded)
-          : () => _showDetail(context),
+          : () => _showToolDetail(context, widget.part),
       extra: extra,
       indicator: _isAskUser
           ? Icon(
@@ -7277,7 +7275,9 @@ class _ToolCallItemState extends State<_ToolCallItem> {
       baseColor: Colors.transparent,
       pressedScale: 1.0,
       duration: const Duration(milliseconds: 260),
-      onTap: isPendingApproval ? null : () => _showDetail(context),
+      onTap: isPendingApproval
+          ? null
+          : () => _showToolDetail(context, widget.part),
       padding: EdgeInsets.zero,
       child: buildSharedChatSurface(
         context,
@@ -7416,7 +7416,7 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                   semanticLabel: l10n.mcpPageDetails,
                   builder: (color) =>
                       Icon(Lucide.ChevronRight, size: 14, color: color),
-                  onTap: () => _showDetail(context),
+                  onTap: () => _showToolDetail(context, widget.part),
                 ),
               ],
             ),
@@ -7556,20 +7556,6 @@ class _ToolCallItemState extends State<_ToolCallItem> {
         ),
       ),
     );
-  }
-
-  void _showDetail(BuildContext context) {
-    if (shouldUseWorkspaceToolUi(_workspacePartFromUi(widget.part))) {
-      unawaited(
-        showWorkspaceToolDetail(
-          context,
-          _workspacePartFromUi(widget.part),
-          conversationId: widget.conversationId,
-        ),
-      );
-      return;
-    }
-    _showToolDetail(context, widget.part);
   }
 }
 
@@ -7866,19 +7852,19 @@ class _AskUserInlineBodyState extends State<_AskUserInlineBody>
       return;
     }
 
-    final action = _RecoveredAskUserAction.maybeOf(context);
-    final onRecoveredAnswer = action?.onSubmit;
+    final action = _ToolMessageScope.maybeOf(context);
+    final onRecoveredAnswer = action?.onRecoveredAnswer;
     if (onRecoveredAnswer == null || _submittingRecovered) return;
     final partId = widget.part.id;
-    final conversationId = action!.conversationId;
+    final conversationId = action!.message.conversationId;
     setState(() => _submittingRecovered = true);
     try {
       await onRecoveredAnswer(widget.part, AskUserResult.answer(answers));
     } finally {
       if (mounted) {
-        final current = _RecoveredAskUserAction.maybeOf(context);
+        final current = _ToolMessageScope.maybeOf(context);
         if (widget.part.id == partId &&
-            current?.conversationId == conversationId) {
+            current?.message.conversationId == conversationId) {
           setState(() => _submittingRecovered = false);
         }
       }
@@ -7977,7 +7963,7 @@ class _AskUserInlineBodyState extends State<_AskUserInlineBody>
                 _canSubmit(questions) &&
                     !_submittingRecovered &&
                     (pendingRequest != null ||
-                        _RecoveredAskUserAction.maybeOf(context)?.onSubmit !=
+                        _ToolMessageScope.maybeOf(context)?.onRecoveredAnswer !=
                             null)
                 ? () =>
                       _submitAnswers(askUserService, questions, pendingRequest)

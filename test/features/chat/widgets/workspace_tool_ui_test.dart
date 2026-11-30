@@ -1,9 +1,12 @@
 import 'package:Kelivo/core/models/tool_permission_mode.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show PointerDeviceKind;
 
+import '../../../support/android_selection_menu_mock.dart';
 import '../../../support/business_test_harness.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +21,11 @@ import 'package:Kelivo/core/providers/tts_provider.dart';
 import 'package:Kelivo/core/providers/user_provider.dart';
 import 'package:Kelivo/core/services/workspace/tool_run_registry.dart';
 import 'package:Kelivo/core/services/workspace/workspace_tool_metadata.dart';
+import 'package:Kelivo/features/chat/controllers/quote_editing_controller.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
+import 'package:Kelivo/features/chat/widgets/quote_interaction_scope.dart';
+import 'package:Kelivo/features/chat/widgets/selection_quick_toolbar.dart';
+import 'package:Kelivo/features/chat/widgets/selection_result_panel.dart';
 import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
 import 'package:Kelivo/features/chat/widgets/workspace_tool_detail.dart';
 import 'package:Kelivo/features/chat/widgets/produced_files_row.dart';
@@ -74,12 +81,23 @@ ToolUIPart _uiPart({
   );
 }
 
+ChatMessage _message({String role = 'assistant', String content = ''}) =>
+    ChatMessage(id: 'm1', role: role, conversationId: 'c1', content: content);
+
 Widget _harness({
   required List<ToolUIPart> toolParts,
   ToolRunRegistry? registry,
   ToolApprovalService? approval,
   ChatService? chat,
+  ChatMessage? message,
+  QuoteInteractionController? quotes,
 }) {
+  final chatMessage = ChatMessageWidget(
+    showModelIcon: false,
+    showToolCards: true,
+    message: message ?? _message(),
+    toolParts: toolParts,
+  );
   return MultiProvider(
     providers: [
       if (chat != null) ChangeNotifierProvider<ChatService>.value(value: chat),
@@ -106,17 +124,9 @@ Widget _harness({
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: ChatMessageWidget(
-          showModelIcon: false,
-          showToolCards: true,
-          message: ChatMessage(
-            id: 'm1',
-            role: 'assistant',
-            conversationId: 'c1',
-            content: '',
-          ),
-          toolParts: toolParts,
-        ),
+        body: quotes == null
+            ? chatMessage
+            : QuoteInteractionScope(controller: quotes, child: chatMessage),
       ),
     ),
   );
@@ -124,6 +134,31 @@ Widget _harness({
 
 Finder get _timelineIconColumn =>
     find.byKey(const ValueKey('chatMessageTimelineIconColumn:true:true'));
+
+Rect _outputWordBounds(WidgetTester tester, String word) {
+  final text = find.descendant(
+    of: find.byType(WorkspaceToolDetailBody),
+    matching: find.textContaining(word),
+  );
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: text, matching: find.byType(RichText)),
+  );
+  final start = paragraph.text.toPlainText().indexOf(word);
+  final box = paragraph
+      .getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: start + word.length),
+      )
+      .first;
+  return MatrixUtils.transformRect(
+    paragraph.getTransformTo(null),
+    box.toRect(),
+  );
+}
+
+Future<void> _selectOutputWord(WidgetTester tester, String word) async {
+  await tester.longPressAt(_outputWordBounds(tester, word).center);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   test(
@@ -854,6 +889,171 @@ void main() {
     expect(find.byKey(CustomBottomSheet.panelKey), findsOneWidget);
   });
 
+  for (final role in ['assistant', 'tool']) {
+    testWidgets(
+      'Android shell selections use the $role message across the modal route',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final menu = AndroidSelectionMenuMock();
+        addTearDown(menu.dispose);
+        final draft = QuoteEditingController();
+        addTearDown(draft.dispose);
+        final quotes = QuoteInteractionController(
+          onQuote: (value) async => draft.insertQuote(value),
+          onJump: (_) async => false,
+          sourceExists: (_) async => true,
+        );
+        addTearDown(quotes.dispose);
+        final stderr = [
+          'missing ENOENT here',
+          ...List.filled(140, 'line'),
+        ].join('\n');
+        final part = _uiPart(
+          tool: 'shell',
+          arguments: const {'command': 'check'},
+          meta: WorkspaceToolMetadata(
+            tool: 'shell',
+            status: 'ok',
+            stdoutPreview: 'the ready state',
+            stderrPreview: stderr,
+          ),
+        );
+        final message = _message(
+          role: role,
+          content: role == 'tool'
+              ? jsonEncode({
+                  'tool': part.toolName,
+                  'arguments': part.arguments,
+                  'metadata': part.metadata,
+                })
+              : 'A separate reply.',
+        );
+        await tester.pumpWidget(
+          _harness(
+            message: message,
+            toolParts: role == 'assistant' ? [part] : [],
+            chat: _FakeChatService(),
+            quotes: quotes,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Run command'));
+        await tester.pumpAndSettle();
+        await _selectOutputWord(tester, 'ready');
+        expect(menu.labels.take(3), ['Copy', 'Quote', 'Translate']);
+        if (role == 'assistant') {
+          await menu.press('Translate');
+          await tester.pumpAndSettle();
+          final panel = find.byType(SelectionResultPanel);
+          expect(
+            tester.widget<SelectionResultPanel>(panel).controller.text,
+            'ready',
+          );
+          Navigator.of(tester.element(panel)).pop();
+          await tester.pumpAndSettle();
+        } else {
+          String? copied;
+          final messenger = tester.binding.defaultBinaryMessenger;
+          messenger.setMockMethodCallHandler(SystemChannels.platform, (
+            call,
+          ) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String;
+            }
+            return null;
+          });
+          addTearDown(
+            () => messenger.setMockMethodCallHandler(
+              SystemChannels.platform,
+              null,
+            ),
+          );
+          await menu.press('Copy');
+          await tester.pumpAndSettle();
+          expect(copied, 'ready');
+        }
+        await tester.tap(find.text('stderr'));
+        await tester.pumpAndSettle();
+        await _selectOutputWord(tester, 'ENOENT');
+        expect(menu.labels.take(3), ['Copy', 'Quote', 'Translate']);
+        await menu.press('Quote');
+        await tester.pumpAndSettle();
+        final quoted = draft.quotes.single;
+        expect(quoted.messageId, message.id);
+        expect(quoted.text, 'ENOENT');
+        expect(quoted.hasSourceRange, isFalse);
+        expect(find.byKey(CustomBottomSheet.panelKey), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+  }
+
+  for (final replacement in ['the ERROR state', 'x']) {
+    testWidgets(
+      'desktop shell selection follows a line rewritten to "$replacement"',
+      (tester) async {
+        final registry = ToolRunRegistry();
+        final run = registry.start(
+          'tc-1',
+          'shell',
+          command: 'check',
+          conversationId: 'c1',
+        );
+        run.appendStdout(utf8.encode('the READY state'));
+        final draft = QuoteEditingController();
+        addTearDown(draft.dispose);
+        final quotes = QuoteInteractionController(
+          onQuote: (ref) async => draft.insertQuote(ref),
+          onJump: (_) async => false,
+          sourceExists: (_) async => true,
+        );
+        addTearDown(quotes.dispose);
+        await tester.pumpWidget(
+          _harness(
+            registry: registry,
+            quotes: quotes,
+            toolParts: [
+              _uiPart(tool: 'shell', arguments: const {'command': 'check'}),
+            ],
+          ),
+        );
+        await tester.tap(find.text('Run command'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final bounds = _outputWordBounds(tester, 'READY');
+        final drag = await tester.startGesture(
+          bounds.centerLeft,
+          kind: PointerDeviceKind.mouse,
+        );
+        await drag.moveTo(bounds.centerRight);
+        await tester.pump();
+        await drag.up();
+        await drag.removePointer();
+        await tester.pump();
+        await tester.pump();
+        final toolbar = find.byType(SelectionQuickToolbar);
+        expect(toolbar, findsOneWidget);
+
+        run.appendStdout(utf8.encode('\r$replacement'));
+        run.complete(status: ToolRunStatus.succeeded);
+        await tester.pumpAndSettle();
+        if (replacement == 'x') {
+          expect(toolbar, findsNothing);
+          expect(draft.quotes, isEmpty);
+        } else {
+          await tester.tap(
+            find.descendant(of: toolbar, matching: find.text('Quote')),
+          );
+          await tester.pumpAndSettle();
+          expect(draft.quotes.single.text, 'ERROR');
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    );
+  }
+
   testWidgets('detail opens as a bottom sheet on mobile size', (tester) async {
     tester.view.physicalSize = const Size(390, 800);
     tester.view.devicePixelRatio = 1;
@@ -886,6 +1086,7 @@ void main() {
                       path: 'README.md',
                     ).toJson(),
                   ),
+                  message: _message(),
                 ),
                 child: const Text('open-detail'),
               ),
@@ -997,6 +1198,7 @@ void main() {
                       path: 'README.md',
                     ).toJson(),
                   ),
+                  message: _message(),
                 ),
                 child: const Text('open-detail'),
               ),
