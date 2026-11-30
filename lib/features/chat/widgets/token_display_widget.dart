@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart';
@@ -11,6 +9,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/utils/model_cost.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../utils/platform_utils.dart';
 import '../models/message_token_usage.dart';
 import 'token_detail_popup.dart';
 
@@ -41,11 +40,6 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
   CurvedAnimation? _curvedAnim;
 
   ScrollPosition? _scrollPosition;
-
-  bool get _isDesktop =>
-      defaultTargetPlatform == TargetPlatform.macOS ||
-      defaultTargetPlatform == TargetPlatform.windows ||
-      defaultTargetPlatform == TargetPlatform.linux;
 
   /// Lazily create animation controller on first use (when popup actually opens).
   CurvedAnimation _ensureAnimation() {
@@ -99,6 +93,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
   }
 
   Widget _buildPopup(BuildContext context, OverlayChildLayoutInfo info) {
+    final desktop = PlatformUtils.isDesktopTarget;
     final animation = _curvedAnim!;
     // Match the root overlay's bounds, including keyboard insets that the
     // message's Scaffold may already have removed from its own MediaQuery.
@@ -115,7 +110,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (!_isDesktop)
+          if (!desktop)
             Listener(
               behavior: HitTestBehavior.translucent,
               onPointerDown: (_) => _hidePopup(),
@@ -124,7 +119,6 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
           CustomSingleChildLayout(
             delegate: _TokenPopupLayout(
               anchor: anchor,
-              keepAnchorClear: _isDesktop,
               padding:
                   mediaQuery.padding +
                   mediaQuery.viewInsets +
@@ -135,7 +129,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
               type: MaterialType.transparency,
               child: _AnimatedPopupContent(
                 animation: animation,
-                isDesktop: _isDesktop,
+                isDesktop: desktop,
                 onHoverEnter: () => _hoverEnter(target: false),
                 onHoverExit: _hoverExit,
                 child: TapRegion(
@@ -236,6 +230,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
 
   @override
   Widget build(BuildContext context) {
+    final desktop = PlatformUtils.isDesktopTarget;
     final items = context.select<SettingsProvider, Set<TokenFooterItem>>(
       (s) => s.tokenFooterItems,
     );
@@ -255,7 +250,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
       active: _isShowing,
       onTap: _activatePopup,
     );
-    if (_isDesktop) {
+    if (desktop) {
       label = MouseRegion(
         onEnter: (_) => _hoverEnter(target: true),
         onExit: (_) => _hoverExit(),
@@ -273,7 +268,7 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
         overlayChildBuilder: _buildPopup,
         child: TapRegion(
           groupId: this,
-          onTapOutside: _isDesktop && _isShowing ? (_) => _hidePopup() : null,
+          onTapOutside: desktop && _isShowing ? (_) => _hidePopup() : null,
           child: label,
         ),
       ),
@@ -376,13 +371,11 @@ class TokenFooterLabel extends StatelessWidget {
 class _TokenPopupLayout extends SingleChildLayoutDelegate {
   _TokenPopupLayout({
     required this.anchor,
-    required this.keepAnchorClear,
     required this.padding,
     required this.animation,
   }) : super(relayout: animation);
 
   final Rect anchor;
-  final bool keepAnchorClear;
   final EdgeInsets padding;
   final Animation<double> animation;
 
@@ -411,7 +404,9 @@ class _TokenPopupLayout extends SingleChildLayoutDelegate {
     // Even a fully transparent popup participates in mouse hit testing. Keep
     // its desktop entrance inside the gap so the pointer stays on the footer.
     final travel = childSize.height * .15;
-    final distance = keepAnchorClear ? math.min(gap, travel) : travel;
+    final distance = PlatformUtils.isDesktopTarget
+        ? math.min(gap, travel)
+        : travel;
     final slide = (showBelow ? -distance : distance) * (1 - animation.value);
     // Use the laid-out card size, including the current text scale. Clamp the
     // animation too, so neither opening nor closing can cross the safe bounds.
@@ -430,7 +425,6 @@ class _TokenPopupLayout extends SingleChildLayoutDelegate {
   @override
   bool shouldRelayout(_TokenPopupLayout oldDelegate) =>
       anchor != oldDelegate.anchor ||
-      keepAnchorClear != oldDelegate.keepAnchorClear ||
       padding != oldDelegate.padding ||
       animation != oldDelegate.animation;
 }
