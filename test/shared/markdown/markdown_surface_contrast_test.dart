@@ -498,6 +498,7 @@ void main() {
       },
     );
 
+    final legacyDetailsStyle = ValueVariant<bool>({false, true});
     testWidgets(
       'inline code and expanded details keep their surface ink, dark=$dark',
       (tester) async {
@@ -508,6 +509,9 @@ void main() {
         final settings = SettingsProvider(createBusinessTestPreferences());
         await settings.loaded;
         addTearDown(settings.dispose);
+        await settings.setUseLegacyDetailsBlockStyle(
+          legacyDetailsStyle.currentValue!,
+        );
         await settings.setChatMessageBackgroundStyle(
           ChatMessageBackgroundStyle.frosted,
         );
@@ -605,6 +609,85 @@ Code
         }
         expect(code.theme.body.color, dark ? Colors.black : Colors.white);
       },
+      variant: legacyDetailsStyle,
+    );
+
+    final detailsBackings = ValueVariant({
+      (wallpaper: false, customBubble: true),
+      (wallpaper: true, customBubble: false),
+      (wallpaper: true, customBubble: true),
+    });
+    testWidgets(
+      'details text stays readable over a contrasting backing, dark=$dark',
+      (tester) async {
+        final (wallpaper: wallpaper, customBubble: customBubble) =
+            detailsBackings.currentValue!;
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        addTearDown(settings.dispose);
+        await settings.loaded;
+        if (wallpaper) {
+          await settings.setChatBackgroundMaskStrength(0);
+        }
+        if (customBubble) {
+          await settings.setChatMessageBackgroundStyle(
+            ChatMessageBackgroundStyle.solid,
+          );
+          await settings.setChatBubbleStyleOverrides(
+            ChatBubbleStyleOverrides(
+              backgroundArgbLight: 0xff000000,
+              backgroundArgbDark: 0xffffffff,
+              textArgbLight: 0xffffffff,
+              textArgbDark: 0xff000000,
+              solidOpacity: wallpaper ? 0 : 1,
+            ),
+          );
+        }
+        await _mount(
+          tester,
+          settings,
+          scheme,
+          wallpaper: wallpaper,
+          source: '''
+<details open>
+<summary>Summary</summary>
+
+Expanded
+
+- [x] Completed
+
+[Link](https://example.test)
+
+</details>
+
+```text
+Code
+```
+''',
+        );
+        final details = find.byType(MarkstreamDetailsBlock);
+        final backing = dark ? Colors.white : Colors.black;
+        for (final legacy in [false, true]) {
+          await settings.setUseLegacyDetailsBlockStyle(legacy);
+          await tester.pumpAndSettle();
+          final block = tester.widget<MarkstreamDetailsBlock>(details);
+          final background = Color.alphaBlend(
+            block.theme.details.backgroundColor,
+            backing,
+          );
+          final paragraphs = renderParagraphs(details);
+          expect(paragraphs, hasLength(4));
+          for (final paragraph in paragraphs) {
+            final (label, ink) = _textInks(paragraph.text as TextSpan).single;
+            expect(
+              _contrast(ink, background),
+              greaterThanOrEqualTo(label == 'Completed' ? 3.0 : 4.5),
+              reason:
+                  '$label on ${detailsBackings.currentValue} legacy=$legacy',
+            );
+          }
+        }
+      },
+      variant: detailsBackings,
     );
 
     testWidgets(

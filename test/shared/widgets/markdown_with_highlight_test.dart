@@ -4158,6 +4158,52 @@ press5
     },
   );
 
+  testWidgets('switching details styles keeps manually expanded folds open', (
+    tester,
+  ) async {
+    late SettingsProvider settings;
+    await tester.pumpWidget(
+      _settingsHarness(
+        onSettingsReady: (value) => settings = value,
+        child: const MarkdownWithCodeHighlight(
+          text: '''
+<details><summary>Markdown fold</summary>Markdown body</details>
+
+<div><details><summary>HTML fold</summary>HTML body</details></div>
+''',
+        ),
+      ),
+    );
+    await settings.loaded;
+    await tester.pumpAndSettle();
+    final blocks = find.byType(MarkstreamDetailsBlock);
+    final body = find.byKey(const ValueKey('markstream-details-body'));
+    final modern = tester.widget<MarkstreamDetailsBlock>(blocks.first).theme;
+    expect(blocks, findsNWidgets(2));
+    expect(body, findsNothing);
+    await tester.tap(find.text('Markdown fold'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('HTML fold'));
+    await tester.pumpAndSettle();
+    expect(body, findsNWidgets(2));
+
+    for (final legacy in [true, false]) {
+      await settings.setUseLegacyDetailsBlockStyle(legacy);
+      await tester.pumpAndSettle();
+      expect(body, findsNWidgets(2));
+      for (final block in tester.widgetList<MarkstreamDetailsBlock>(blocks)) {
+        expect(
+          block.theme.details,
+          legacy ? isNot(modern.details) : modern.details,
+        );
+        expect(block.theme.code, modern.code);
+      }
+    }
+    await tester.tap(find.text('Markdown fold'));
+    await tester.pumpAndSettle();
+    expect(body, findsOneWidget);
+  });
+
   testWidgets('details AST and widget share tokenization', (tester) async {
     Future<void> expectShared({
       required String source,

@@ -122,6 +122,8 @@ class _DisplaySettingsBody extends StatelessWidget {
                   _RowDivider(),
                   _ToggleRowLegacyCodeBlockStyle(),
                   _RowDivider(),
+                  _ToggleRowLegacyDetailsBlockStyle(),
+                  _RowDivider(),
                   _ToggleRowUserMarkdown(),
                   _RowDivider(),
                   _ToggleRowReasoningMarkdown(),
@@ -2624,6 +2626,21 @@ class _ToggleRowLegacyCodeBlockStyle extends StatelessWidget {
       value: sp.useLegacyCodeBlockStyle,
       onChanged: (value) =>
           context.read<SettingsProvider>().setUseLegacyCodeBlockStyle(value),
+    );
+  }
+}
+
+class _ToggleRowLegacyDetailsBlockStyle extends StatelessWidget {
+  const _ToggleRowLegacyDetailsBlockStyle();
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final sp = context.watch<SettingsProvider>();
+    return _ToggleRow(
+      label: l10n.displaySettingsPageUseLegacyDetailsBlockStyleTitle,
+      tip: l10n.displaySettingsPageUseLegacyDetailsBlockStyleSubtitle,
+      value: sp.useLegacyDetailsBlockStyle,
+      onChanged: sp.setUseLegacyDetailsBlockStyle,
     );
   }
 }

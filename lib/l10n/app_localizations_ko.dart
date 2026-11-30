@@ -2976,6 +2976,14 @@ class AppLocalizationsKo extends AppLocalizations {
       '코드 블록의 이전 색상, 모서리 둥글기, 간격을 복원합니다.';
 
   @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleTitle =>
+      '레거시 접이식 블록 스타일';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleSubtitle =>
+      'Markdown 접이식 블록에 더 좁은 간격, 얇은 테두리, 부드러운 배경을 사용합니다.';
+
+  @override
   String get displaySettingsPageEnableUserMarkdownTitle =>
       '사용자 메시지 Markdown 렌더링';
 

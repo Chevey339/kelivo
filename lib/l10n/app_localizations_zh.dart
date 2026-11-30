@@ -2918,6 +2918,13 @@ class AppLocalizationsZh extends AppLocalizations {
       '恢复代码块原有的配色、圆角和间距。';
 
   @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleTitle => '旧版折叠栏样式';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleSubtitle =>
+      '为 Markdown 折叠栏使用更紧凑的间距、细边框和更柔和的底色。';
+
+  @override
   String get displaySettingsPageEnableUserMarkdownTitle => '用户消息 Markdown 渲染';
 
   @override
@@ -21520,6 +21527,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get displaySettingsPageUseLegacyCodeBlockStyleSubtitle =>
       '恢复代码块原有的配色、圆角和间距。';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleTitle => '旧版折叠栏样式';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleSubtitle =>
+      '为 Markdown 折叠栏使用更紧凑的间距、细边框和更柔和的底色。';
 
   @override
   String get displaySettingsPageEnableUserMarkdownTitle => '用户消息 Markdown 渲染';
@@ -40134,6 +40148,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get displaySettingsPageUseLegacyCodeBlockStyleSubtitle =>
       '還原程式碼區塊原有的配色、圓角和間距。';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleTitle => '舊版摺疊區塊樣式';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleSubtitle =>
+      '為 Markdown 摺疊區塊使用更緊湊的間距、更細的邊框和更柔和的底色。';
 
   @override
   String get displaySettingsPageEnableUserMarkdownTitle => '使用者訊息 Markdown 渲染';

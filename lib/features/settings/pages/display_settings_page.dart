@@ -1598,6 +1598,17 @@ class RenderingSettingsPage extends StatelessWidget {
               _iosDivider(context),
               _iosSwitchRow(
                 context,
+                icon: Lucide.FoldVertical,
+                label: l10n.displaySettingsPageUseLegacyDetailsBlockStyleTitle,
+                tip: l10n.displaySettingsPageUseLegacyDetailsBlockStyleSubtitle,
+                value: sp.useLegacyDetailsBlockStyle,
+                onChanged: (value) => context
+                    .read<SettingsProvider>()
+                    .setUseLegacyDetailsBlockStyle(value),
+              ),
+              _iosDivider(context),
+              _iosSwitchRow(
+                context,
                 icon: Lucide.TextSelect,
                 label: l10n.displaySettingsPageEnableUserMarkdownTitle,
                 value: sp.enableUserMarkdown,

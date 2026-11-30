@@ -3071,6 +3071,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kod blokları için önceki renkleri, yuvarlatılmış köşeleri ve aralıkları geri yükle.';
 
   @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleTitle =>
+      'Eski daraltılabilir blok stili';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleSubtitle =>
+      'Markdown daraltılabilir blokları için daha sıkı aralık, daha ince kenarlık ve daha yumuşak arka plan kullan.';
+
+  @override
   String get displaySettingsPageEnableUserMarkdownTitle =>
       'Kullanıcı mesajlarını Markdown ile oluştur';
 

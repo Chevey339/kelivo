@@ -3091,6 +3091,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Восстановить прежние цвета, скругления и отступы для блоков кода.';
 
   @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleTitle =>
+      'Старый стиль сворачиваемых блоков';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleSubtitle =>
+      'Использовать более плотные отступы, тонкую рамку и более мягкий фон для сворачиваемых блоков Markdown.';
+
+  @override
   String get displaySettingsPageEnableUserMarkdownTitle =>
       'Рендеринг сообщений пользователя в Markdown';
 

@@ -5554,6 +5554,18 @@ abstract class AppLocalizations {
   /// **'Restore the previous colors, rounded corners, and spacing for code blocks.'**
   String get displaySettingsPageUseLegacyCodeBlockStyleSubtitle;
 
+  /// Toggle label in Display > Rendering settings to restore the compact appearance of Markdown collapsible blocks authored with HTML details and summary tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy collapsible block style'**
+  String get displaySettingsPageUseLegacyDetailsBlockStyleTitle;
+
+  /// Tooltip next to the legacy collapsible block style toggle in Rendering settings. It describes the reduced padding, finer border, and subtler background of the Markdown details block.
+  ///
+  /// In en, this message translates to:
+  /// **'Use tighter spacing, a thinner border, and a softer background for Markdown collapsible blocks.'**
+  String get displaySettingsPageUseLegacyDetailsBlockStyleSubtitle;
+
   /// Toggle label in display settings to render user messages with Markdown.
   ///
   /// In en, this message translates to:

@@ -2496,6 +2496,8 @@
   "displaySettingsPageUseLegacyInlineCodeStyleSubtitle": "为行内代码使用较浅的底色、细边框和更宽松的行距。",
   "displaySettingsPageUseLegacyCodeBlockStyleTitle": "旧版代码块样式",
   "displaySettingsPageUseLegacyCodeBlockStyleSubtitle": "恢复代码块原有的配色、圆角和间距。",
+  "displaySettingsPageUseLegacyDetailsBlockStyleTitle": "旧版折叠栏样式",
+  "displaySettingsPageUseLegacyDetailsBlockStyleSubtitle": "为 Markdown 折叠栏使用更紧凑的间距、细边框和更柔和的底色。",
   "displaySettingsPageEnableUserMarkdownTitle": "用户消息 Markdown 渲染",
   "displaySettingsPageEnableReasoningMarkdownTitle": "思维链 Markdown 渲染",
   "displaySettingsPageEnableAssistantMarkdownTitle": "助手消息 Markdown 渲染",

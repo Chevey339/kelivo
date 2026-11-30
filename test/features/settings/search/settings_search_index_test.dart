@@ -210,6 +210,21 @@ void main() {
     }
   });
 
+  test('legacy collapsible block style routes to rendering settings', () {
+    for (final platform in TargetPlatform.values) {
+      final candidate = SettingsSearchIndex(en, platform: platform);
+      for (final query in ['collapsible block', '折叠栏', '摺疊欄']) {
+        final result = candidate.search(query).first;
+        expect(result.id, 'displaySettingsPageUseLegacyDetailsBlockStyleTitle');
+        expect(result.destination, SettingsSearchDestination.rendering);
+        expect(
+          result.targetLabel,
+          en.displaySettingsPageUseLegacyDetailsBlockStyleTitle,
+        );
+      }
+    }
+  });
+
   test(
     'entries have stable unique ids, paths and localized destination labels',
     () {

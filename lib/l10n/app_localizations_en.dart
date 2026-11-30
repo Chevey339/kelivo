@@ -3045,6 +3045,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Restore the previous colors, rounded corners, and spacing for code blocks.';
 
   @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleTitle =>
+      'Legacy collapsible block style';
+
+  @override
+  String get displaySettingsPageUseLegacyDetailsBlockStyleSubtitle =>
+      'Use tighter spacing, a thinner border, and a softer background for Markdown collapsible blocks.';
+
+  @override
   String get displaySettingsPageEnableUserMarkdownTitle =>
       'Render user messages with Markdown';
 

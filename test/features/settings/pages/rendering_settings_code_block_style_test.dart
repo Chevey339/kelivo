@@ -31,7 +31,7 @@ void main() {
   });
   for (final desktop in [false, true]) {
     testWidgets(
-      'rendering settings retain legacy code blocks by default: desktop=$desktop',
+      'rendering settings persist both block styles: desktop=$desktop',
       (tester) async {
         tester.view.physicalSize = desktop
             ? const Size(1400, 900)
@@ -60,45 +60,54 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final label = find.text('Legacy code block style');
-        await tester.scrollUntilVisible(
-          label,
-          300,
-          scrollable: desktop
-              ? find
-                    .descendant(
-                      of: find.byType(SingleChildScrollView),
-                      matching: find.byType(Scrollable),
-                    )
-                    .first
-              : find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
-        final toggle = find.descendant(
-          of: find.ancestor(
-            of: label,
-            matching: find.byWidgetPredicate(
-              (widget) =>
-                  widget is Row &&
-                  widget.children.any((child) => child is IosSwitch),
-            ),
+        final scrollable = desktop
+            ? find
+                  .descendant(
+                    of: find.byType(SingleChildScrollView),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first
+            : find.byType(Scrollable).first;
+        for (final (labelText, key, read, defaultValue) in [
+          (
+            'Legacy code block style',
+            'display_use_legacy_code_block_style_v1',
+            () => settings.useLegacyCodeBlockStyle,
+            true,
           ),
-          matching: find.byType(IosSwitch),
-        );
-        expect(tester.widget<IosSwitch>(toggle).value, isTrue);
-        for (final enabled in [false, true]) {
-          await tester.runAsync(() async {
-            await tester.tap(toggle);
-            await preferences.flushPendingWrites();
-          });
+          (
+            'Legacy collapsible block style',
+            'display_use_legacy_details_block_style_v1',
+            () => settings.useLegacyDetailsBlockStyle,
+            false,
+          ),
+        ]) {
+          final label = find.text(labelText);
+          await tester.scrollUntilVisible(label, 300, scrollable: scrollable);
           await tester.pumpAndSettle();
-          expect(settings.useLegacyCodeBlockStyle, enabled);
-          expect(settings.useLegacyInlineCodeStyle, isFalse);
-          expect(tester.widget<IosSwitch>(toggle).value, enabled);
-          expect(
-            preferences.getBool('display_use_legacy_code_block_style_v1'),
-            enabled,
+          final toggle = find.descendant(
+            of: find.ancestor(
+              of: label,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Row &&
+                    widget.children.any((child) => child is IosSwitch),
+              ),
+            ),
+            matching: find.byType(IosSwitch),
           );
+          expect(tester.widget<IosSwitch>(toggle).value, defaultValue);
+          for (final enabled in [!defaultValue, defaultValue]) {
+            await tester.runAsync(() async {
+              await tester.tap(toggle);
+              await preferences.flushPendingWrites();
+            });
+            await tester.pumpAndSettle();
+            expect(read(), enabled);
+            expect(settings.useLegacyInlineCodeStyle, isFalse);
+            expect(tester.widget<IosSwitch>(toggle).value, enabled);
+            expect(preferences.getBool(key), enabled);
+          }
         }
         expect(tester.takeException(), isNull);
       },

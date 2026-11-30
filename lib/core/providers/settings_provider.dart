@@ -357,6 +357,8 @@ class SettingsProvider extends ChangeNotifier {
       'display_use_legacy_inline_code_style_v1';
   static const String _displayUseLegacyCodeBlockStyleKey =
       'display_use_legacy_code_block_style_v1';
+  static const String _displayUseLegacyDetailsBlockStyleKey =
+      'display_use_legacy_details_block_style_v1';
   static const String _displayEnableUserMarkdownKey =
       'display_enable_user_markdown_v1';
   static const String _displayEnableReasoningMarkdownKey =
@@ -1361,6 +1363,8 @@ class SettingsProvider extends ChangeNotifier {
         prefs.getBool(_displayUseLegacyInlineCodeStyleKey) ?? false;
     _useLegacyCodeBlockStyle =
         prefs.getBool(_displayUseLegacyCodeBlockStyleKey) ?? true;
+    _useLegacyDetailsBlockStyle =
+        prefs.getBool(_displayUseLegacyDetailsBlockStyleKey) ?? false;
     _enableUserMarkdown = prefs.getBool(_displayEnableUserMarkdownKey) ?? true;
     _enableReasoningMarkdown =
         prefs.getBool(_displayEnableReasoningMarkdownKey) ?? true;
@@ -6056,6 +6060,15 @@ Requirements:
     await _preferences.setBool(_displayUseLegacyCodeBlockStyleKey, value);
   }
 
+  bool _useLegacyDetailsBlockStyle = false;
+  bool get useLegacyDetailsBlockStyle => _useLegacyDetailsBlockStyle;
+  Future<void> setUseLegacyDetailsBlockStyle(bool value) async {
+    if (_useLegacyDetailsBlockStyle == value) return;
+    _useLegacyDetailsBlockStyle = value;
+    notifyListeners();
+    await _preferences.setBool(_displayUseLegacyDetailsBlockStyleKey, value);
+  }
+
   // Display: render user messages with Markdown
   bool _enableUserMarkdown = true;
   bool get enableUserMarkdown => _enableUserMarkdown;
@@ -7007,6 +7020,7 @@ Requirements:
     copy._chatMathFont = _chatMathFont;
     copy._useLegacyInlineCodeStyle = _useLegacyInlineCodeStyle;
     copy._useLegacyCodeBlockStyle = _useLegacyCodeBlockStyle;
+    copy._useLegacyDetailsBlockStyle = _useLegacyDetailsBlockStyle;
     copy._enableUserMarkdown = _enableUserMarkdown;
     copy._enableReasoningMarkdown = _enableReasoningMarkdown;
     copy._enableAssistantMarkdown = _enableAssistantMarkdown;

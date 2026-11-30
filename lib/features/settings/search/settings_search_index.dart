@@ -724,6 +724,12 @@ class SettingsSearchIndex {
       keywords: 'code block legacy classic style 代码块 程式碼區塊 旧版 舊版 样式 樣式',
     );
     add(
+      'displaySettingsPageUseLegacyDetailsBlockStyleTitle',
+      SettingsSearchDestination.rendering,
+      (l) => l.displaySettingsPageUseLegacyDetailsBlockStyleTitle,
+      keywords: 'markdown details collapsible block legacy 折叠栏 摺疊欄 折叠块 摺疊區塊',
+    );
+    add(
       'displaySettingsPageEnableUserMarkdownTitle',
       SettingsSearchDestination.rendering,
       (l) => l.displaySettingsPageEnableUserMarkdownTitle,

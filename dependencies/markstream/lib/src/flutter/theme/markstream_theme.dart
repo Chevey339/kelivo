@@ -486,6 +486,7 @@ final class DetailsTheme extends _ThemeTokens {
     required this.radius,
     required this.backgroundColor,
     required this.borderColor,
+    this.borderWidth = MarkstreamTheme.stroke,
     required this.summary,
     required this.summaryPadding,
     required this.chevronSize,
@@ -496,6 +497,7 @@ final class DetailsTheme extends _ThemeTokens {
   final double radius;
   final Color backgroundColor;
   final Color borderColor;
+  final double borderWidth;
   final TextStyle summary;
   final EdgeInsetsGeometry summaryPadding;
   final double chevronSize;
@@ -506,6 +508,7 @@ final class DetailsTheme extends _ThemeTokens {
     double? radius,
     Color? backgroundColor,
     Color? borderColor,
+    double? borderWidth,
     TextStyle? summary,
     EdgeInsetsGeometry? summaryPadding,
     double? chevronSize,
@@ -516,6 +519,7 @@ final class DetailsTheme extends _ThemeTokens {
     radius: radius ?? this.radius,
     backgroundColor: backgroundColor ?? this.backgroundColor,
     borderColor: borderColor ?? this.borderColor,
+    borderWidth: borderWidth ?? this.borderWidth,
     summary: summary ?? this.summary,
     summaryPadding: summaryPadding ?? this.summaryPadding,
     chevronSize: chevronSize ?? this.chevronSize,
@@ -528,6 +532,7 @@ final class DetailsTheme extends _ThemeTokens {
     radius,
     backgroundColor,
     borderColor,
+    borderWidth,
     summary,
     summaryPadding,
     chevronSize,

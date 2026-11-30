@@ -1532,6 +1532,8 @@
   "displaySettingsPageUseLegacyInlineCodeStyleSubtitle": "Use a lighter background, a thin border, and more line spacing for inline code.",
   "displaySettingsPageUseLegacyCodeBlockStyleTitle": "Legacy code block style",
   "displaySettingsPageUseLegacyCodeBlockStyleSubtitle": "Restore the previous colors, rounded corners, and spacing for code blocks.",
+  "displaySettingsPageUseLegacyDetailsBlockStyleTitle": "Legacy collapsible block style",
+  "displaySettingsPageUseLegacyDetailsBlockStyleSubtitle": "Use tighter spacing, a thinner border, and a softer background for Markdown collapsible blocks.",
   "displaySettingsPageEnableUserMarkdownTitle": "Render user messages with Markdown",
   "displaySettingsPageEnableReasoningMarkdownTitle": "Render reasoning (thinking) with Markdown",
   "displaySettingsPageEnableAssistantMarkdownTitle": "Render assistant messages with Markdown",
@@ -11648,6 +11650,12 @@
   },
   "@displaySettingsPageUseLegacyCodeBlockStyleSubtitle": {
     "description": "Tooltip/description for the legacy code block style toggle, restoring previous colors, corners, and spacing."
+  },
+  "@displaySettingsPageUseLegacyDetailsBlockStyleTitle": {
+    "description": "Toggle label in Display > Rendering settings to restore the compact appearance of Markdown collapsible blocks authored with HTML details and summary tags."
+  },
+  "@displaySettingsPageUseLegacyDetailsBlockStyleSubtitle": {
+    "description": "Tooltip next to the legacy collapsible block style toggle in Rendering settings. It describes the reduced padding, finer border, and subtler background of the Markdown details block."
   },
   "@displaySettingsPageEnableUserMarkdownTitle": {
     "description": "Toggle label in display settings to render user messages with Markdown."

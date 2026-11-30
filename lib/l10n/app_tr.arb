@@ -906,6 +906,8 @@
   "displaySettingsPageUseLegacyInlineCodeStyleSubtitle": "Satır içi kod için daha açık bir arka plan, ince bir kenarlık ve daha fazla satır aralığı kullan.",
   "displaySettingsPageUseLegacyCodeBlockStyleTitle": "Eski kod bloğu stili",
   "displaySettingsPageUseLegacyCodeBlockStyleSubtitle": "Kod blokları için önceki renkleri, yuvarlatılmış köşeleri ve aralıkları geri yükle.",
+  "displaySettingsPageUseLegacyDetailsBlockStyleTitle": "Eski daraltılabilir blok stili",
+  "displaySettingsPageUseLegacyDetailsBlockStyleSubtitle": "Markdown daraltılabilir blokları için daha sıkı aralık, daha ince kenarlık ve daha yumuşak arka plan kullan.",
   "displaySettingsPageEnableUserMarkdownTitle": "Kullanıcı mesajlarını Markdown ile oluştur",
   "displaySettingsPageEnableReasoningMarkdownTitle": "Akıl yürütmeyi (düşünme) Markdown ile oluştur",
   "displaySettingsPageEnableAssistantMarkdownTitle": "Asistan mesajlarını Markdown ile oluştur",

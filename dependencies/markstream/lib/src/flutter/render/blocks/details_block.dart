@@ -79,10 +79,7 @@ class _MarkstreamDetailsBlockState extends State<MarkstreamDetailsBlock> {
       decoration: BoxDecoration(
         color: theme.backgroundColor,
         borderRadius: BorderRadius.circular(theme.radius),
-        border: Border.all(
-          color: theme.borderColor,
-          width: MarkstreamTheme.stroke,
-        ),
+        border: Border.all(color: theme.borderColor, width: theme.borderWidth),
       ),
       clipBehavior: Clip.antiAlias,
       child: AnimatedSize(
