@@ -25,7 +25,19 @@ void main() {
   ]) {
     test('Windows Setup handoff: $scenario', () async {
       final dir = await Directory.systemTemp.createTemp('kelivo update ');
-      addTearDown(() => dir.delete(recursive: true));
+      addTearDown(() async {
+        // Windows keeps the helper's working directory locked until it exits.
+        final deadline = Stopwatch()..start();
+        while (true) {
+          try {
+            await dir.delete(recursive: true);
+            return;
+          } on FileSystemException {
+            if (deadline.elapsed >= const Duration(seconds: 5)) rethrow;
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+        }
+      });
       final stage = await Directory(p.join(dir.path, 'stage')).create();
       final package = await File(p.join(dir.path, 'test setup.exe')).create();
       final failure = File('${package.path}.failed');
@@ -73,12 +85,17 @@ function Start-Process {
 }
 & $ScriptPath $AppPid $Exe $PackagePath $StageDir setup $FailurePath '1.3.8'
 ''');
-      final parent = await Process.start(powershell!, [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        '[void][Console]::ReadLine()',
-      ]);
+      final exitRequest = File(p.join(dir.path, 'exit-parent'));
+      final parent = await Process.start(
+        powershell!,
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          r'while (![IO.File]::Exists($env:KELIVO_TEST_EXIT_FILE)) { Start-Sleep -Milliseconds 50 }',
+        ],
+        environment: {'KELIVO_TEST_EXIT_FILE': exitRequest.path},
+      );
       addTearDown(() => parent.kill());
       final handoff = UpdateInstaller.startWindowsHelper(
         powershell,
@@ -98,6 +115,7 @@ function Start-Process {
           scenario,
         ],
         package,
+        stage: stage,
         mayRestart: () => scenario != 'busy',
       );
       if (scenario == 'unregistered') {
@@ -108,15 +126,19 @@ function Start-Process {
         expect(await failure.exists(), scenario != 'busy');
       }
       expect(await launch.exists(), false);
-      await parent.stdin.close();
-      await parent.exitCode;
+      await exitRequest.create();
+      await parent.exitCode.timeout(const Duration(seconds: 10));
       if (scenario == 'busy' || scenario == 'unregistered') return;
       final watch = Stopwatch()..start();
       while (await stage.exists() &&
           watch.elapsed < const Duration(seconds: 10)) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
-      expect(await stage.exists(), false);
+      expect(
+        await stage.exists(),
+        false,
+        reason: await failure.exists() ? await failure.readAsString() : null,
+      );
       expect(await launch.readAsString(), '1');
       final failed = scenario == 'cancelled' || scenario == 'wrongDirectory';
       expect(await package.exists(), failed);

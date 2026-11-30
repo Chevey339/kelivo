@@ -183,36 +183,49 @@ class UpdateInstaller {
     String powershell,
     List<String> args,
     File package, {
+    required Directory stage,
     required bool Function() mayRestart,
   }) async {
     final failure = File('${package.path}.failed');
     // If the helper disappears after handoff, reopening the old version
     // must offer the downloaded package instead of repeating the restart.
     await failure.writeAsString('Windows update did not finish.', flush: true);
+    // Windows PowerShell needs the normal hidden console and redirected
+    // pipes during startup. The helper can outlive Kelivo's explicit exit.
     final helper = await Process.start(
       powershell,
       args,
       workingDirectory: package.parent.path,
-      mode: ProcessStartMode.detachedWithStdio,
     );
     const decoder = Utf8Decoder(allowMalformed: true);
     final errors = helper.stderr.transform(decoder).listen(debugPrint);
     final output = StreamIterator(
       helper.stdout.transform(decoder).transform(const LineSplitter()),
     );
+    var committed = false;
     try {
-      if (!await output.moveNext().timeout(const Duration(seconds: 30)) ||
-          output.current != 'KELIVO_READY') {
-        throw StateError('Windows update helper did not confirm startup');
+      final hasOutput = await output.moveNext().timeout(
+        const Duration(seconds: 30),
+      );
+      if (!hasOutput || output.current != 'KELIVO_READY') {
+        final reason = hasOutput
+            ? output.current
+            : 'exit code ${await helper.exitCode.timeout(const Duration(seconds: 5))}';
+        throw StateError(
+          'Windows update helper did not confirm startup: $reason',
+        );
       }
       if (!mayRestart()) {
         await failure.delete();
         return false;
       }
-      helper.stdin.writeln('INSTALL');
-      await helper.stdin.flush();
+      // The helper checks this after Kelivo exits. A file in the unique
+      // staging directory survives the parent closing its standard streams.
+      await File(p.join(stage.path, 'install.request')).create(exclusive: true);
+      committed = true;
       return true;
     } finally {
+      if (!committed) helper.kill();
       await helper.stdin.close();
       await output.cancel();
       await errors.cancel();
@@ -293,6 +306,7 @@ class UpdateInstaller {
             target == UpdateTarget.windowsSetup ? 'setup' : 'portable',
           ),
           package,
+          stage: stage,
           mayRestart: mayRestart,
         );
         return handedOff;

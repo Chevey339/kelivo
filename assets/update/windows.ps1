@@ -35,9 +35,10 @@ try {
   }
   [Console]::Out.WriteLine('KELIVO_READY')
   [Console]::Out.Flush()
-  if ([Console]::In.ReadLine() -cne 'INSTALL') { exit 0 }
-  $committed = $true
   $parentProcess.WaitForExit()
+  if (!(Test-Path -LiteralPath (Join-Path $Stage 'install.request') -PathType Leaf)) { exit 0 }
+  $committed = $true
+  [IO.File]::WriteAllText($FailureFile, 'Kelivo exited; starting the update.')
   if ($Mode -eq 'setup') {
     $argsLine = '/SILENT /SUPPRESSMSGBOXES /NORESTART ' + $scope + ' /DIR="' + $target + '"'
     $setup = Start-Process -FilePath $Package -ArgumentList $argsLine -PassThru
