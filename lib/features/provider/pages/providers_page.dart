@@ -502,6 +502,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
     _p('OpenRouter', 'OpenRouter', enabled: true, models: 0),
     _p('KelivoIN', 'KelivoIN', enabled: true, models: 0),
     _p('10dian-API', '10dian-API', enabled: false, models: 0),
+    _p('Sean AI', 'Sean AI', enabled: true, models: 0),
     _p('DeepSeek', 'DeepSeek', enabled: false, models: 0),
     _p(
       l10n.providersPageSiliconFlowName,
@@ -511,6 +512,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
     ),
     _p('AIhubmix', 'AIhubmix', enabled: false, models: 0),
     _p('随想AI中转站', '随想AI中转站', enabled: false, models: 0),
+    _p('Mumu API', 'Mumu API', enabled: false, models: 0),
+    _p('芯云', '芯云', enabled: false, models: 0),
     _p('MaruCode', 'MaruCode', enabled: false, models: 0),
     _p('砂糖酒馆', '砂糖酒馆', enabled: false, models: 0),
     _p('Vercel AI Gateway', 'Vercel', enabled: false, models: 0),

@@ -56,10 +56,24 @@ Conversations, settings and files are stored locally. Kelivo has no account syst
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">
+  <a href="https://go.toter.me/?from=kelivo"><img src="docs/sponsors/sean-ai.png" alt="Sean AI" width="150"></a><br />
+  <b><a href="https://go.toter.me/?from=kelivo">Sean AI</a></b>
+</td>
+<td valign="middle">Thanks to <a href="https://go.toter.me/?from=kelivo">Sean AI</a> for sponsoring Kelivo! Start chatting with 20 free requests in Kelivo without signing up or entering an API key. Sean AI offers Rumeng (入梦), DeepSeek, Gemini, Claude, and other popular models for companionship, creative writing, and everyday chat. Sign up and check in daily for free credits, or <a href="https://go.toter.me/buy?from=kelivo">get a monthly plan</a> for unlimited chats.</td>
+</tr>
+<tr>
+<td width="180" align="center" valign="middle">
   <a href="https://sui-xiang.com"><img src="docs/sponsors/suixiang.jpg" alt="随想AI中转" width="150"></a><br />
   <b><a href="https://sui-xiang.com">随想AI中转</a></b>
 </td>
 <td valign="middle">感谢<a href="https://sui-xiang.com">随想AI中转</a>对本项目的赞助！随想AI中转 是一家可靠高效的 API 中继服务提供商，提供 Claude、Codex、Gemini 等的中继服务。注重隐私的中转站·无数据倒卖·无模型掺水，隐私，透明，极速售后。新账户注册每日签到就送 0.5 元测试额度，充值额度 1:1，无需订阅，按量付费。多线路冗余、跨区域容灾、自动故障切换，长链路 SSE 不中断。99.9% 可用性，关键调用从不掉队。</td>
+</tr>
+<tr>
+<td width="180" align="center" valign="middle">
+  <a href="https://api.mutoken.top"><img src="docs/sponsors/mumu-api.png" alt="Mumu API" width="150"></a><br />
+  <b><a href="https://api.mutoken.top">Mumu API</a></b>
+</td>
+<td valign="middle">Thanks to <a href="https://api.mutoken.top">Mumu API</a> for sponsoring Kelivo! Mumu API offers direct, stable access to genuine GPT, Claude, Gemini, and other leading models, with transparent 1:1 credit conversion and no conversation storage.<br />Enter <code>kelivo</code> to claim exclusive limited-time credits!</td>
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">

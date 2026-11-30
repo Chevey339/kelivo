@@ -56,10 +56,24 @@ Kelivo 不只是聊天。模型可以联网搜索、调用 MCP 服务器、按�
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">
+  <a href="https://go.toter.me/?from=kelivo"><img src="docs/sponsors/sean-ai.png" alt="Sean AI" width="150"></a><br />
+  <b><a href="https://go.toter.me/?from=kelivo">Sean AI</a></b>
+</td>
+<td valign="middle">感谢 <a href="https://go.toter.me/?from=kelivo">Sean AI</a> 对 Kelivo 的赞助！无需注册或填写密钥，打开 Kelivo 即可免费试聊 20 次。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。注册、每日签到可领免费额度，<a href="https://go.toter.me/buy?from=kelivo">官网包月</a>不限次数畅聊。</td>
+</tr>
+<tr>
+<td width="180" align="center" valign="middle">
   <a href="https://sui-xiang.com"><img src="docs/sponsors/suixiang.jpg" alt="随想AI中转" width="150"></a><br />
   <b><a href="https://sui-xiang.com">随想AI中转</a></b>
 </td>
 <td valign="middle">感谢<a href="https://sui-xiang.com">随想AI中转</a>对本项目的赞助！随想AI中转 是一家可靠高效的 API 中继服务提供商，提供 Claude、Codex、Gemini 等的中继服务。注重隐私的中转站·无数据倒卖·无模型掺水，隐私，透明，极速售后。新账户注册每日签到就送 0.5 元测试额度，充值额度 1:1，无需订阅，按量付费。多线路冗余、跨区域容灾、自动故障切换，长链路 SSE 不中断。99.9% 可用性，关键调用从不掉队。</td>
+</tr>
+<tr>
+<td width="180" align="center" valign="middle">
+  <a href="https://api.mutoken.top"><img src="docs/sponsors/mumu-api.png" alt="Mumu API" width="150"></a><br />
+  <b><a href="https://api.mutoken.top">Mumu API</a></b>
+</td>
+<td valign="middle">感谢 <a href="https://api.mutoken.top">Mumu API</a> 对 Kelivo 的赞助！Mumu API ——稳定直连、不掺水、不存对话的 1:1 透明汇率中转站，覆盖 GPT、Claude、Gemini 等主流模型。<br />输入 <code>kelivo</code> 即可领取专属限时额度！</td>
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">

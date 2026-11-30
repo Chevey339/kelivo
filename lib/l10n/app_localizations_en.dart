@@ -4444,6 +4444,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerDetailPageApiKeyHint => 'Leave empty to use default';
 
   @override
+  String get providerSponsorSeanAiDescription =>
+      'Start chatting right away with 20 free trials, no signup or API key required. Monthly plans on the official website offer unlimited chats without tracking credits. Sign up and check in daily to earn free credits. Popular models including Rumeng (入梦), DeepSeek, Gemini, and Claude are available for companionship, creative writing, and everyday chat.';
+
+  @override
+  String get providerSponsorMumuApiDescription =>
+      'Mumu API offers direct, stable access to genuine GPT, Claude, Gemini, and other leading models, with transparent 1:1 credit conversion and no conversation storage.\nEnter kelivo to claim exclusive limited-time credits!';
+
+  @override
+  String get providerSponsorXinyunDescription =>
+      '芯云 self-hosts models for AI emotional companionship. Its most empathetic model, deepseek v3.2-wj, outperforms Gemini at emotional companionship.';
+
+  @override
   String get providerDetailPageHideTooltip => 'Hide';
 
   @override

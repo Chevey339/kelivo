@@ -4502,6 +4502,18 @@ class AppLocalizationsRu extends AppLocalizations {
       'Оставьте пустым, чтобы использовать значение по умолчанию';
 
   @override
+  String get providerSponsorSeanAiDescription =>
+      'Начните общаться сразу: 20 бесплатных попыток, без регистрации и API-ключа. Месячные тарифы на официальном сайте предлагают неограниченные чаты без учёта кредитов. Зарегистрируйтесь и отмечайтесь ежедневно, чтобы получать бесплатные кредиты. Доступны популярные модели, включая Rumeng (入梦), DeepSeek, Gemini и Claude, для общения, творческого письма и повседневных бесед.';
+
+  @override
+  String get providerSponsorMumuApiDescription =>
+      'Mumu API предлагает прямой и стабильный доступ к подлинным GPT, Claude, Gemini и другим ведущим моделям, с прозрачной конвертацией кредитов 1:1 и без хранения чатов.\nВведите kelivo, чтобы получить эксклюзивные кредиты на ограниченное время!';
+
+  @override
+  String get providerSponsorXinyunDescription =>
+      '芯云 самостоятельно размещает модели для эмоционального общения с ИИ. Её самая эмпатичная модель deepseek v3.2-wj превосходит Gemini в эмоциональном общении.';
+
+  @override
   String get providerDetailPageHideTooltip => 'Скрыть';
 
   @override

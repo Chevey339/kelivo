@@ -89,6 +89,66 @@ void main() {
     expect(reloaded.providersOrder.take(2), <String>['Gemini', 'OpenAI']);
   });
 
+  test('fresh installations offer Sean AI without selecting a model', () async {
+    final settings = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(settings.dispose);
+    await settings.loaded;
+
+    expect(settings.currentModelKey, isNull);
+    expect(settings.providerConfigs['Sean AI']?.enabled, isTrue);
+    expect(settings.providerConfigs['Sean AI']?.enabledModels, hasLength(4));
+
+    final reloaded = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(reloaded.dispose);
+    await reloaded.loaded;
+
+    expect(reloaded.currentModelKey, isNull);
+  });
+
+  test(
+    'adds missing sponsors in place and preserves existing choices',
+    () async {
+      final openai = ProviderConfig.defaultsFor(
+        'OpenAI',
+      ).copyWith(models: ['gpt-4o']);
+      await repository.replaceSnapshot(
+        BusinessSettingsRouter.normalizeAndRoute({
+          'provider_configs_v1': jsonEncode({'OpenAI': openai.toJson()}),
+          'providers_order_v1': ['随想AI中转站', 'OpenAI', '10dian-API', 'Gemini'],
+          'selected_model_v1': 'OpenAI::gpt-4o',
+        }),
+      );
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(settings.dispose);
+      await settings.loaded;
+
+      const sponsorOrder = [
+        '随想AI中转站',
+        'Mumu API',
+        '芯云',
+        'OpenAI',
+        '10dian-API',
+        'Sean AI',
+        'Gemini',
+      ];
+      expect(settings.providersOrder.take(sponsorOrder.length), sponsorOrder);
+      expect(settings.currentModelKey, 'OpenAI::gpt-4o');
+      expect(settings.providerConfigs['Sean AI']?.enabledModels.length, 4);
+
+      final sean = settings
+          .getProviderConfig('Sean AI')
+          .copyWith(enabled: false);
+      await settings.setProviderConfig('Sean AI', sean);
+      final reloaded = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(reloaded.dispose);
+      await reloaded.loaded;
+
+      expect(reloaded.providersOrder.take(sponsorOrder.length), sponsorOrder);
+      expect(reloaded.currentModelKey, 'OpenAI::gpt-4o');
+      expect(reloaded.providerConfigs['Sean AI']?.enabled, isFalse);
+    },
+  );
+
   test(
     'replaces retired KelivoIN settings and persists the new provider',
     () async {
@@ -236,7 +296,10 @@ void main() {
         ...legacyOrder,
         'STA1N API',
         '10dian-API',
+        'Sean AI',
         '随想AI中转站',
+        'Mumu API',
+        '芯云',
         'MaruCode',
         '砂糖酒馆',
         'Vercel',

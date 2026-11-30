@@ -4267,6 +4267,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerDetailPageApiKeyHint => '留空则使用上层默认';
 
   @override
+  String get providerSponsorSeanAiDescription =>
+      '免注册、免填密钥，打开就能直接试聊 20 次！官网包月不限次数畅聊，不用算额度；注册、每日签到还送大量免费额度。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。';
+
+  @override
+  String get providerSponsorMumuApiDescription =>
+      'Mumu API ——稳定直连、不掺水、不存对话的 1:1 透明汇率中转站，覆盖 GPT、Claude、Gemini 等主流模型。\n输入 kelivo 即可领取专属限时额度！';
+
+  @override
+  String get providerSponsorXinyunDescription =>
+      '机房自部署模型，致力AI情感陪伴，最强共情能力的模型deepseek v3.2-wj超越gemini';
+
+  @override
   String get providerDetailPageHideTooltip => '隐藏';
 
   @override
@@ -22852,6 +22864,18 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get providerDetailPageApiKeyHint => '留空则使用上层默认';
+
+  @override
+  String get providerSponsorSeanAiDescription =>
+      '免注册、免填密钥，打开就能直接试聊 20 次！官网包月不限次数畅聊，不用算额度；注册、每日签到还送大量免费额度。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。';
+
+  @override
+  String get providerSponsorMumuApiDescription =>
+      'Mumu API ——稳定直连、不掺水、不存对话的 1:1 透明汇率中转站，覆盖 GPT、Claude、Gemini 等主流模型。\n输入 kelivo 即可领取专属限时额度！';
+
+  @override
+  String get providerSponsorXinyunDescription =>
+      '机房自部署模型，致力AI情感陪伴，最强共情能力的模型deepseek v3.2-wj超越gemini';
 
   @override
   String get providerDetailPageHideTooltip => '隐藏';
@@ -41449,6 +41473,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get providerDetailPageApiKeyHint => '留空則使用上層預設';
+
+  @override
+  String get providerSponsorSeanAiDescription =>
+      '免註冊、免填金鑰，開啟即可直接試聊 20 次！官網包月不限次數暢聊，無需計算額度；註冊、每日簽到還送大量免費額度。提供入夢、DeepSeek、Gemini、Claude 等熱門模型，陪伴創作、日常暢聊都拿手。';
+
+  @override
+  String get providerSponsorMumuApiDescription =>
+      'Mumu API ——穩定直連、不摻水、不存對話的 1:1 透明匯率中轉站，覆蓋 GPT、Claude、Gemini 等主流模型。\n輸入 kelivo 即可領取專屬限時額度！';
+
+  @override
+  String get providerSponsorXinyunDescription =>
+      '機房自部署模型，致力 AI 情感陪伴，最強共情能力的模型 deepseek v3.2-wj 超越 gemini';
 
   @override
   String get providerDetailPageHideTooltip => '隱藏';

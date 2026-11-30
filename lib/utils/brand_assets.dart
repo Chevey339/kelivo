@@ -132,6 +132,9 @@ class BrandAssets {
         MapEntry(RegExp(r'marucode|muteki'), 'marucode.png'),
         MapEntry(RegExp(r'sta1n'), 'sta1n.png'),
         MapEntry(RegExp(r'10dian'), '10dian.png'),
+        MapEntry(RegExp(r'^sean ai$'), 'sean-ai.png'),
+        MapEntry(RegExp(r'^mumu api$'), 'mumu-api.png'),
+        MapEntry(RegExp(r'^芯云$'), 'xinyun.png'),
         MapEntry(RegExp(r'iflow|心流'), 'iflow-color.svg'),
         MapEntry(RegExp(r'bing|必应'), 'bing-color.svg'),
         MapEntry(RegExp(r'tavily'), 'tavily-color.svg'),
@@ -360,6 +363,21 @@ class BrandAssets {
       id: '10dian',
       label: '10dian-API',
       asset: 'assets/icons/10dian.png',
+    ),
+    BrandIconOption(
+      id: 'sean-ai',
+      label: 'Sean AI',
+      asset: 'assets/icons/sean-ai.png',
+    ),
+    BrandIconOption(
+      id: 'mumu-api',
+      label: 'Mumu API',
+      asset: 'assets/icons/mumu-api.png',
+    ),
+    BrandIconOption(
+      id: 'xinyun',
+      label: '芯云',
+      asset: 'assets/icons/xinyun.png',
     ),
     BrandIconOption(
       id: 'longcat',

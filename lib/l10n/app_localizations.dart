@@ -8083,6 +8083,24 @@ abstract class AppLocalizations {
   /// **'Leave empty to use default'**
   String get providerDetailPageApiKeyHint;
 
+  /// Sean AI's sponsor description at the top of its provider details in Kelivo. The 20 free trials are chat requests. Keep the model brand 入梦 recognizable.
+  ///
+  /// In en, this message translates to:
+  /// **'Start chatting right away with 20 free trials, no signup or API key required. Monthly plans on the official website offer unlimited chats without tracking credits. Sign up and check in daily to earn free credits. Popular models including Rumeng (入梦), DeepSeek, Gemini, and Claude are available for companionship, creative writing, and everyday chat.'**
+  String get providerSponsorSeanAiDescription;
+
+  /// Mumu API's sponsor description at the top of its provider details in Kelivo. Keep the promo code kelivo lowercase and preserve the line break.
+  ///
+  /// In en, this message translates to:
+  /// **'Mumu API offers direct, stable access to genuine GPT, Claude, Gemini, and other leading models, with transparent 1:1 credit conversion and no conversation storage.\nEnter kelivo to claim exclusive limited-time credits!'**
+  String get providerSponsorMumuApiDescription;
+
+  /// 芯云's sponsor description at the top of its provider details, including its comparison with Gemini for empathetic AI companionship. Keep the brand name 芯云 and the model name deepseek v3.2-wj.
+  ///
+  /// In en, this message translates to:
+  /// **'芯云 self-hosts models for AI emotional companionship. Its most empathetic model, deepseek v3.2-wj, outperforms Gemini at emotional companionship.'**
+  String get providerSponsorXinyunDescription;
+
   /// Tooltip on the eye icon button that hides an obscured value such as an API key or environment variable.
   ///
   /// In en, this message translates to:

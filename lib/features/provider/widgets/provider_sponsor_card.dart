@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../l10n/app_localizations.dart';
 import '../../../theme/app_font_weights.dart';
 
 class ProviderSponsorCard extends StatelessWidget {
@@ -10,6 +11,7 @@ class ProviderSponsorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final info = switch (providerKey.toLowerCase()) {
       'sta1n api' => (
         description: '专注角色扮演（RP）与角色聊天的 API 服务。感谢 STA1N API 对 Kelivo 的赞助与支持！',
@@ -20,6 +22,21 @@ class ProviderSponsorCard extends StatelessWidget {
         description:
             '10dian-API 为广大开发者和玩家提供安全·快速·稳定的 API 服务，资费透明·价格低廉·体验至上，承诺 100% 不掺水。用一把钥匙，召唤全世界的 AI～',
         website: 'https://api.10dianai.com',
+        purchaseUrl: null,
+      ),
+      'sean ai' => (
+        description: l10n.providerSponsorSeanAiDescription,
+        website: 'https://go.toter.me/?from=kelivo',
+        purchaseUrl: 'https://go.toter.me/buy?from=kelivo',
+      ),
+      'mumu api' => (
+        description: l10n.providerSponsorMumuApiDescription,
+        website: 'https://api.mutoken.top',
+        purchaseUrl: null,
+      ),
+      '芯云' => (
+        description: l10n.providerSponsorXinyunDescription,
+        website: 'https://xinyuntoken.com/',
         purchaseUrl: null,
       ),
       '砂糖酒馆' => (

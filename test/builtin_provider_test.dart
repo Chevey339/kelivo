@@ -54,6 +54,55 @@ void main() {
     );
   });
 
+  test('Sean AI enables its four trial models with 入梦 Flash capabilities', () {
+    final config = ProviderConfig.defaultsFor('Sean AI');
+    expect(config.enabled, isTrue);
+    expect(config.providerType, ProviderKind.openai);
+    expect(config.baseUrl, 'https://speed.toter.me/v1');
+    expect(config.chatPath, '/chat/completions');
+    expect(config.useResponseApi, isFalse);
+    expect(config.enabledModels, [
+      'deepseek-v4.1-flash',
+      'deepseek-v4-pro',
+      'gemini-3.1-pro',
+      '入梦 Flash',
+    ]);
+    final spec = ModelSpecResolver.instance.spec(config, '入梦 Flash');
+    expect(spec.type, ModelType.chat);
+    expect(spec.supportsImageInput, isTrue);
+    expect(spec.supportsTool, isTrue);
+    expect(spec.supportsReasoning, isTrue);
+  });
+
+  test('Sean AI uses its trial key only for the built-in HTTPS provider', () {
+    final defaults = ProviderConfig.defaultsFor('Sean AI');
+    final config = ProviderConfig.fromJson(defaults.toJson());
+    expect(config.apiKey, isEmpty);
+    final digest = sha256.convert(
+      utf8.encode(apiKeyForRequest(config, config.models.first)),
+    );
+    expect(
+      digest.toString(),
+      '95b3e4c1bdf66be9be9bedf30f4767286f2ceea4271d3924f2b0e78baec0bd17',
+    );
+    expect(effectiveApiKey(config.copyWith(apiKey: 'user-key')), 'user-key');
+    expect(effectiveApiKey(config.copyWith(id: 'Other')), isEmpty);
+    expect(
+      effectiveApiKey(config.copyWith(providerType: ProviderKind.google)),
+      isEmpty,
+    );
+    for (final baseUrl in [
+      'https://example.test/v1',
+      'https://speed.toter.me.example.test/v1',
+      'http://speed.toter.me/v1',
+      'https://speed.toter.me:8443/v1',
+      'https://speed.toter.me',
+      'https://speed.toter.me/v2',
+    ]) {
+      expect(effectiveApiKey(config.copyWith(baseUrl: baseUrl)), isEmpty);
+    }
+  });
+
   test('KelivoIN resolves its token without storing it in settings', () {
     final config = ProviderConfig.defaultsFor('KelivoIN');
     final restored = ProviderConfig.fromJson(config.toJson());

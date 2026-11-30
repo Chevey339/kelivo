@@ -126,10 +126,13 @@ class SettingsProvider extends ChangeNotifier {
     'OpenRouter',
     'KelivoIN',
     '10dian-API',
+    'Sean AI',
     'DeepSeek',
     'SiliconFlow',
     'AIhubmix',
     '随想AI中转站',
+    'Mumu API',
+    '芯云',
     'MaruCode',
     '砂糖酒馆',
     'Vercel',
@@ -1699,6 +1702,9 @@ class SettingsProvider extends ChangeNotifier {
       ensureProviderConfig('Tensdaq', defaultName: 'Tensdaq');
       ensureProviderConfig('SiliconFlow', defaultName: 'SiliconFlow');
       ensureProviderConfig('AIhubmix', defaultName: 'AIhubmix');
+    }
+    if (!_providerConfigs.containsKey('Sean AI')) {
+      ensureProviderConfig('Sean AI');
       final seededConfigs = _providerConfigs.map(
         (key, config) => MapEntry(key, config.toJson()),
       );
@@ -2806,7 +2812,7 @@ class SettingsProvider extends ChangeNotifier {
     bool changed = false;
     final knownKeys = _knownProviderKeys();
 
-    // Clean providers order: remove non-existing and dedupe, append new at end.
+    // Preserve the order of saved entries while adding missing presets.
     final nextOrder = <String>[];
     final seen = <String>{};
     for (final k in _providersOrder) {
@@ -2826,7 +2832,13 @@ class SettingsProvider extends ChangeNotifier {
     ];
     for (final k in mergedDefault) {
       if (knownKeys.contains(k) && seen.add(k)) {
-        nextOrder.add(k);
+        final previous = switch (k) {
+          'Sean AI' => nextOrder.indexOf('10dian-API'),
+          'Mumu API' => nextOrder.indexOf('随想AI中转站'),
+          '芯云' => nextOrder.indexOf('Mumu API'),
+          _ => -1,
+        };
+        nextOrder.insert(previous == -1 ? nextOrder.length : previous + 1, k);
         changed = true;
       }
     }
@@ -7800,6 +7812,9 @@ class ProviderConfig {
     if (k.contains('aihubmix')) return 'https://aihubmix.com/v1';
     if (k.contains('sta1n')) return 'https://sta1n.ai/v1';
     if (k.contains('10dian')) return 'https://api.10dianai.com/v1';
+    if (k == 'sean ai') return 'https://speed.toter.me/v1';
+    if (k == 'mumu api') return 'https://api.mutoken.top/v1';
+    if (k == '芯云') return 'https://xinyuntoken.com/v1';
     if (k.contains('随想')) return 'https://sui-xiang.com/v1';
     if (k.contains('marucode') || k.contains('muteki')) {
       return 'https://api.muteki.site/v1';
@@ -7840,6 +7855,7 @@ class ProviderConfig {
       if (s.contains('silicon')) return true;
       if (s.contains('openrouter')) return true;
       if (s.contains('kelivoin')) return true;
+      if (s == 'sean ai') return true;
       return false; // others disabled by default
     }
 
@@ -7966,6 +7982,12 @@ class ProviderConfig {
           chatPath: '/chat/completions',
           useResponseApi: lowerKey == 'marucode',
           models: switch (lowerKey) {
+            'sean ai' => const [
+              'deepseek-v4.1-flash',
+              'deepseek-v4-pro',
+              'gemini-3.1-pro',
+              '入梦 Flash',
+            ],
             'fal' => falModels.keys.toList(),
             'modelscope' => modelScopeCreationModels,
             'replicate' => [
@@ -7976,7 +7998,16 @@ class ProviderConfig {
           autoVersionDisabled: lowerKey == 'fal',
           avatarType: lowerKey == 'fal' ? 'icon' : null,
           avatarValue: lowerKey == 'fal' ? 'assets/icons/fal-color.svg' : null,
-          modelOverrides: const {},
+          modelOverrides: lowerKey == 'sean ai'
+              ? const {
+                  '入梦 Flash': {
+                    'type': 'chat',
+                    'input': ['text', 'image'],
+                    'output': ['text'],
+                    'abilities': ['tool', 'reasoning'],
+                  },
+                }
+              : const {},
           proxyEnabled: false,
           proxyHost: '',
           proxyPort: '8080',
