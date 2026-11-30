@@ -408,8 +408,9 @@ jobs:
           AppName={#MyAppName}
           AppVersion={#MyAppVersion}
           AppPublisher={#MyAppPublisher}
-          PrivilegesRequired=lowest
-          PrivilegesRequiredOverridesAllowed=commandline
+          PrivilegesRequired=admin
+          ; dialog 让双击升级沿用已有安装范围和目录，也支持应用内更新的命令行参数。
+          PrivilegesRequiredOverridesAllowed=dialog
           DefaultDirName={autopf}\{#MyAppName}
           DefaultGroupName={#MyAppName}
           OutputDir=.
