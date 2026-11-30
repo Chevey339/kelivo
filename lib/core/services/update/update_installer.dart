@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -174,6 +176,49 @@ class UpdateInstaller {
     await _run('/usr/bin/hdiutil', ['detach', '-force', mount.path]);
   }
 
+  // PowerShell can start but fail to load the script or locate the installed
+  // copy. Keep Kelivo alive until the helper has opened our process handle.
+  @visibleForTesting
+  static Future<bool> startWindowsHelper(
+    String powershell,
+    List<String> args,
+    File package, {
+    required bool Function() mayRestart,
+  }) async {
+    final failure = File('${package.path}.failed');
+    // If the helper disappears after handoff, reopening the old version
+    // must offer the downloaded package instead of repeating the restart.
+    await failure.writeAsString('Windows update did not finish.', flush: true);
+    final helper = await Process.start(
+      powershell,
+      args,
+      workingDirectory: package.parent.path,
+      mode: ProcessStartMode.detachedWithStdio,
+    );
+    const decoder = Utf8Decoder(allowMalformed: true);
+    final errors = helper.stderr.transform(decoder).listen(debugPrint);
+    final output = StreamIterator(
+      helper.stdout.transform(decoder).transform(const LineSplitter()),
+    );
+    try {
+      if (!await output.moveNext().timeout(const Duration(seconds: 30)) ||
+          output.current != 'KELIVO_READY') {
+        throw StateError('Windows update helper did not confirm startup');
+      }
+      if (!mayRestart()) {
+        await failure.delete();
+        return false;
+      }
+      helper.stdin.writeln('INSTALL');
+      await helper.stdin.flush();
+      return true;
+    } finally {
+      await helper.stdin.close();
+      await output.cancel();
+      await errors.cancel();
+    }
+  }
+
   /// Returns false if a reply started while preparing the replacement.
   Future<bool> handoff(
     UpdatePlatform platform,
@@ -218,6 +263,7 @@ class UpdateInstaller {
         stage.path,
         mode,
         failure,
+        version,
       ];
       switch (target) {
         case UpdateTarget.macos:
@@ -240,12 +286,17 @@ class UpdateInstaller {
           throw UnsupportedError('No desktop installer for $target');
       }
       if (!mayRestart()) return false;
-      final executable = win ? powershell : '/bin/sh';
-      final args = win
-          ? windowsArgs(
-              target == UpdateTarget.windowsSetup ? 'setup' : 'portable',
-            )
-          : [script.path, '$pid', targetPath, stage.path, target.name, failure];
+      if (win) {
+        handedOff = await startWindowsHelper(
+          powershell,
+          windowsArgs(
+            target == UpdateTarget.windowsSetup ? 'setup' : 'portable',
+          ),
+          package,
+          mayRestart: mayRestart,
+        );
+        return handedOff;
+      }
       // The AppImage mount disappears when this process exits. The helper and
       // the replacement must resolve system tools outside the old mount.
       final env = Map.of(Platform.environment);
@@ -276,8 +327,8 @@ class UpdateInstaller {
         }
       }
       await Process.start(
-        executable,
-        args,
+        '/bin/sh',
+        [script.path, '$pid', targetPath, stage.path, target.name, failure],
         workingDirectory: package.parent.path,
         includeParentEnvironment: false,
         environment: env,

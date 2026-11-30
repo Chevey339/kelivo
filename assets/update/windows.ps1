@@ -1,4 +1,4 @@
-param([int]$ParentProcessId, [string]$TargetExe, [string]$Package, [string]$Stage, [string]$Mode, [string]$FailureFile)
+param([int]$ParentProcessId, [string]$TargetExe, [string]$Package, [string]$Stage, [string]$Mode, [string]$FailureFile, [string]$ExpectedVersion)
 $ErrorActionPreference = 'Stop'
 $target = Split-Path -Parent $TargetExe
 # Stage portable files before Kelivo exits; a broken ZIP must leave it running.
@@ -12,10 +12,12 @@ if ($Mode -eq 'extract') {
   if (!(Test-Path -LiteralPath (Join-Path $Stage 'new\kelivo.exe') -PathType Leaf)) { exit 2 }
   exit 0
 }
-$parentProcess = Get-Process -Id $ParentProcessId -ErrorAction SilentlyContinue
-if ($null -ne $parentProcess) { $parentProcess.WaitForExit() }
+$committed = $false
 $written = [System.Collections.Generic.List[string]]::new()
 try {
+  $parentProcess = Get-Process -Id $ParentProcessId -ErrorAction Stop
+  # Pin the handle before allowing Kelivo to exit (even if it exits immediately).
+  $null = $parentProcess.Handle
   if ($Mode -eq 'setup') {
     $scope = $null
     $uninstaller = Join-Path $target 'unins000.exe'
@@ -30,11 +32,24 @@ try {
       }
     }
     if (!$scope) { throw 'Cannot identify the registered Kelivo installation' }
-    $argsLine = '/SILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH ' + $scope + ' /DIR="' + $target + '"'
+  }
+  [Console]::Out.WriteLine('KELIVO_READY')
+  [Console]::Out.Flush()
+  if ([Console]::In.ReadLine() -cne 'INSTALL') { exit 0 }
+  $committed = $true
+  $parentProcess.WaitForExit()
+  if ($Mode -eq 'setup') {
+    $argsLine = '/SILENT /SUPPRESSMSGBOXES /NORESTART ' + $scope + ' /DIR="' + $target + '"'
     $setup = Start-Process -FilePath $Package -ArgumentList $argsLine -PassThru
     $setup.WaitForExit()
     if ($setup.ExitCode -ne 0) { throw "Setup exited with $($setup.ExitCode)" }
-    Remove-Item -LiteralPath $Package -Force -ErrorAction SilentlyContinue
+    # A successful Setup exit only counts if it updated the running copy.
+    $installed = (Get-Item -LiteralPath $TargetExe).VersionInfo
+    $actual = [version]::new($installed.ProductMajorPart, $installed.ProductMinorPart, $installed.ProductBuildPart)
+    $parts = ($ExpectedVersion.Split('.') + @('0', '0'))[0..2]
+    if ($actual -ne [version]($parts -join '.')) {
+      throw "Expected $ExpectedVersion at $TargetExe; found $actual"
+    }
   } else {
     $new = Join-Path $Stage 'new'
     $backup = Join-Path $Stage 'previous'
@@ -51,10 +66,13 @@ try {
       $written.Add($relative)
       [IO.File]::Copy($file.FullName, $dest, $true)
     }
-    Start-Process -FilePath $TargetExe -WorkingDirectory $target
   }
+  Start-Process -FilePath $TargetExe -WorkingDirectory $target
+  Remove-Item -LiteralPath $FailureFile -Force -ErrorAction SilentlyContinue
+  if ($Mode -eq 'setup') { Remove-Item -LiteralPath $Package -Force -ErrorAction SilentlyContinue }
 } catch {
   [IO.File]::WriteAllText($FailureFile, $_.Exception.Message)
+  if (!$committed) { exit 1 } # Kelivo is still running.
   # Restore only package-owned files, preserving portable data and unrelated files.
   $restored = $true
   foreach ($relative in $written) {
