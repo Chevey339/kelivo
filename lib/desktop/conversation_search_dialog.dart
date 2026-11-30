@@ -138,8 +138,10 @@ class _ConversationSearchPanelState extends State<_ConversationSearchPanel> {
           );
     final hairline = Divider(
       height: 1,
-      thickness: 1,
-      color: context.appColors.hairlineStrong,
+      thickness: 0,
+      indent: 18,
+      endIndent: 18,
+      color: context.appColors.hairline,
     );
     return PopScope(
       onPopInvokedWithResult: (didPop, result) {
