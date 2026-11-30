@@ -32,6 +32,74 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(startupChannel, null);
   });
+  final widths = ValueVariant<double>({320, 640});
+  testWidgets(
+    'legacy spacing follows the separate inline and fenced code preferences',
+    (tester) async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      final width = widths.currentValue!;
+      final fontSize = width == 320 ? 15.7 : 14.0;
+      final legacySpacing = (fontSize * 1.15).roundToDouble();
+      await tester.pumpWidget(
+        host(
+          MarkdownWithCodeHighlight(
+            text: '''
+`First code paragraph.`
+
+`Second code paragraph.`
+
+```text
+First fence
+```
+
+```text
+Second fence
+```
+''',
+            baseStyle: TextStyle(fontSize: fontSize),
+          ),
+          settings: settings,
+          width: width,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final view = find.byType(MarkstreamView);
+      final regularSpacing = tester
+          .widget<MarkstreamView>(view)
+          .theme!
+          .blockSpacing;
+      final capsules = find.byType(InlineCodeCapsule);
+      final fences = find.byKey(const ValueKey('markstream-code-surface'));
+      Finder paragraph(int index) => find
+          .ancestor(of: capsules.at(index), matching: find.byType(RichText))
+          .first;
+      double gap(Finder before, Finder after) =>
+          tester.getTopLeft(after).dy - tester.getBottomLeft(before).dy;
+      for (final (inline, fenced) in [
+        (false, false),
+        (true, false),
+        (false, true),
+        (true, true),
+      ]) {
+        await settings.setUseLegacyInlineCodeStyle(inline);
+        await settings.setUseLegacyCodeBlockStyle(fenced);
+        await tester.pumpAndSettle();
+        expect(
+          gap(paragraph(0), paragraph(1)),
+          closeTo(inline ? legacySpacing : regularSpacing, .01),
+        );
+        expect(
+          gap(fences.at(0), fences.at(1)),
+          closeTo(fenced ? legacySpacing : regularSpacing, .01),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    },
+    variant: widths,
+  );
+
   for (final wallpaper in [false, true]) {
     testWidgets(
       'code block preference leaves generated mono text unchanged: wallpaper=$wallpaper',

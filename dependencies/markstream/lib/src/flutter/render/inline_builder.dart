@@ -187,15 +187,18 @@ class InlineSpanBuilder {
             child: capsule,
           ),
         );
+      if (!codeTheme.alignToLineMiddle) {
+        capsule = OpticalBaseline(
+          center: codeTheme.opticalCenter,
+          child: capsule,
+        );
+      }
       return WidgetSpan(
-        alignment: PlaceholderAlignment.baseline,
+        alignment: codeTheme.alignToLineMiddle
+            ? PlaceholderAlignment.middle
+            : PlaceholderAlignment.baseline,
         baseline: TextBaseline.alphabetic,
-        child: unscaled(
-          highlights.atom(
-            node.span,
-            OpticalBaseline(center: codeTheme.opticalCenter, child: capsule),
-          ),
-        ),
+        child: unscaled(highlights.atom(node.span, capsule)),
       );
     }
 

@@ -140,10 +140,27 @@ class _ParagraphRunState extends State<ParagraphRun> {
     }
     if (_cached.length > widget.nodes.length)
       _cached.removeRange(widget.nodes.length, _cached.length);
+    // Keep the layout wrappers stable when a streamed paragraph becomes code.
+    final useCodeSpacing = renderer.theme.inlineCode.paragraphSpacing != null;
+    Widget withSpacing(int index, Widget child) {
+      if (!useCodeSpacing || index == 0) return child;
+      return Padding(
+        key: child.key,
+        padding: EdgeInsets.only(
+          top: renderer.spacingBetween(
+            widget.nodes[index - 1],
+            widget.nodes[index],
+          ),
+        ),
+        child: child,
+      );
+    }
+
     final compressed = <Widget>[];
     for (var i = 0; i < children.length;) {
       if (children[i] is! RichText) {
-        compressed.add(children[i++]);
+        compressed.add(withSpacing(i, children[i]));
+        i++;
         continue;
       }
       final native = <RichText>[];
@@ -155,17 +172,20 @@ class _ParagraphRunState extends State<ParagraphRun> {
           native.length < PerformanceLimits.nativeParagraphPaintCount)
         native.add(children[i++] as RichText);
       compressed.add(
-        RepaintBoundary(
-          key: ValueKey(widget.nodes[start].span.start),
-          child: NativeParagraphRun(
-            paragraphs: native,
-            spacing: renderer.theme.blockSpacing,
+        withSpacing(
+          start,
+          RepaintBoundary(
+            key: ValueKey(widget.nodes[start].span.start),
+            child: NativeParagraphRun(
+              paragraphs: native,
+              spacing: renderer.theme.blockSpacing,
+            ),
           ),
         ),
       );
     }
     Widget body = proseColumn(
-      spacing: renderer.theme.blockSpacing,
+      spacing: useCodeSpacing ? 0 : renderer.theme.blockSpacing,
       children: compressed,
     );
     if (selectable)

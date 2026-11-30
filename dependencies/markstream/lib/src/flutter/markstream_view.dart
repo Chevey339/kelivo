@@ -364,9 +364,10 @@ class _MarkstreamViewState extends State<MarkstreamView> {
               padding: EdgeInsets.only(
                 top: index == 0
                     ? 0
-                    : entries[index - 1].nodes.last is HeadingNode
-                    ? theme.blockSpacing.clamp(0, 8)
-                    : theme.blockSpacing,
+                    : _renderer.spacingBetween(
+                        entries[index - 1].nodes.last,
+                        entries[index].node,
+                      ),
               ),
               child: batching && batchable(entries[index].node)
                   ? ParagraphRun(

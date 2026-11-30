@@ -82,11 +82,16 @@ MarkstreamTheme mapMarkdownTheme(
         : 'monospace',
     fontWeightResolver: AppFontWeights.normalize,
   );
+  // The previous renderer used a blank prose line with a 1.15 line height.
+  final legacyCodeSpacing =
+      (MediaQuery.textScalerOf(context).scale(body.fontSize!) * 1.15)
+          .roundToDouble();
   if (settings.useLegacyCodeBlockStyle) {
     theme = theme.copyWith(
       code: _legacyCodeBlockTheme(
         theme,
         scheme,
+        adjacentSpacing: legacyCodeSpacing,
         customSurface: customBackground != null,
         exporting: ExportCaptureScope.of(context),
       ),
@@ -108,7 +113,9 @@ MarkstreamTheme mapMarkdownTheme(
   return theme.copyWith(
     inlineCode: theme.inlineCode.copyWith(
       text: theme.inlineCode.text.copyWith(
+        fontSize: 13,
         height: 1.4,
+        leadingDistribution: TextLeadingDistribution.proportional,
         color: theme.colors.ink,
       ),
       inheritBodyColor: _legacyInlineUsesBodyColor(
@@ -116,11 +123,12 @@ MarkstreamTheme mapMarkdownTheme(
         inlineFill,
         surface?.backgroundColor,
       ),
-      // Keep short code within the paragraph's line height while giving
-      // wrapped code room between lines.
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      alignToLineMiddle: true,
+      paragraphSpacing: legacyCodeSpacing,
+      // The old Container inset the content by the 1 dp border too.
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       backgroundColor: inlineFill,
-      borderColor: theme.colors.border,
+      borderColor: scheme.outlineVariant.withValues(alpha: .22),
     ),
   );
 }
@@ -177,6 +185,7 @@ bool _legacyInlineUsesBodyColor(
 CodeBlockTheme _legacyCodeBlockTheme(
   MarkstreamTheme theme,
   ColorScheme scheme, {
+  required double adjacentSpacing,
   required bool customSurface,
   required bool exporting,
 }) {
@@ -195,6 +204,7 @@ CodeBlockTheme _legacyCodeBlockTheme(
   return theme.code.copyWith(
     text: theme.code.text.copyWith(fontSize: 13, height: 1.5),
     margin: const EdgeInsets.symmetric(vertical: 6),
+    adjacentSpacing: adjacentSpacing,
     bodyPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     titlePadding: EdgeInsets.zero,
     actionSpacing: 16,

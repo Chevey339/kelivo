@@ -28,6 +28,14 @@ import '../../core/ast/source_span.dart';
 
 part 'html_block_builder.dart';
 
+bool _isStandaloneInlineCode(BlockNode node) =>
+    node is ParagraphNode &&
+    node.children.length == 1 &&
+    switch (node.children.single) {
+      CodeSpanNode() || HtmlElementNode(tag: 'code') => true,
+      _ => false,
+    };
+
 /// One view owns this session. Cached prefix widgets do not retain historical
 /// whole-document snapshots; recursive callbacks read the current session.
 class MarkstreamRenderer {
@@ -211,6 +219,22 @@ class MarkstreamRenderer {
           );
   }
 
+  double spacingBetween(BlockNode previous, BlockNode next, {double? spacing}) {
+    final regular = spacing ?? theme.blockSpacing;
+    if (regular == 0 || previous is HeadingNode) return math.min(regular, 8);
+    final codeSpacing = theme.code.adjacentSpacing;
+    if (codeSpacing != null &&
+        (previous is CodeBlockNode || next is CodeBlockNode)) {
+      return codeSpacing;
+    }
+    final inlineSpacing = theme.inlineCode.paragraphSpacing;
+    if (inlineSpacing != null &&
+        (_isStandaloneInlineCode(previous) || _isStandaloneInlineCode(next))) {
+      return inlineSpacing;
+    }
+    return regular;
+  }
+
   Widget children(
     BuildContext context,
     List<BlockNode> nodes, {
@@ -239,9 +263,11 @@ class MarkstreamRenderer {
             padding: EdgeInsets.only(
               top: i == 0
                   ? 0
-                  : visible[i - 1] is HeadingNode
-                  ? math.min(spacing ?? theme.blockSpacing, 8)
-                  : spacing ?? theme.blockSpacing,
+                  : spacingBetween(
+                      visible[i - 1],
+                      visible[i],
+                      spacing: spacing,
+                    ),
             ),
             child: build(
               context,

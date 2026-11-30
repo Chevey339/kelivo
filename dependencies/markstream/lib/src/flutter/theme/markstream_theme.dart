@@ -196,6 +196,8 @@ final class InlineCodeTheme extends _ThemeTokens {
     required this.opticalCenter,
     required this.text,
     this.inheritBodyColor = false,
+    this.alignToLineMiddle = false,
+    this.paragraphSpacing,
     required this.padding,
     required this.radius,
     required this.backgroundColor,
@@ -206,6 +208,10 @@ final class InlineCodeTheme extends _ThemeTokens {
 
   /// Use the enclosing surface's body text color, including inside painted blocks.
   final bool inheritBodyColor;
+  final bool alignToLineMiddle;
+
+  /// Space next to a paragraph containing only inline code.
+  final double? paragraphSpacing;
   final EdgeInsetsGeometry padding;
   final double radius;
   final Color backgroundColor;
@@ -214,6 +220,8 @@ final class InlineCodeTheme extends _ThemeTokens {
     double? opticalCenter,
     TextStyle? text,
     bool? inheritBodyColor,
+    bool? alignToLineMiddle,
+    double? paragraphSpacing,
     EdgeInsetsGeometry? padding,
     double? radius,
     Color? backgroundColor,
@@ -222,6 +230,8 @@ final class InlineCodeTheme extends _ThemeTokens {
     opticalCenter: opticalCenter ?? this.opticalCenter,
     text: text ?? this.text,
     inheritBodyColor: inheritBodyColor ?? this.inheritBodyColor,
+    alignToLineMiddle: alignToLineMiddle ?? this.alignToLineMiddle,
+    paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
     padding: padding ?? this.padding,
     radius: radius ?? this.radius,
     backgroundColor: backgroundColor ?? this.backgroundColor,
@@ -238,6 +248,8 @@ final class InlineCodeTheme extends _ThemeTokens {
     opticalCenter,
     text,
     inheritBodyColor,
+    alignToLineMiddle,
+    paragraphSpacing,
     padding,
     radius,
     backgroundColor,
@@ -250,6 +262,7 @@ final class CodeBlockTheme extends _ThemeTokens {
     required this.text,
     required this.chrome,
     required this.margin,
+    this.adjacentSpacing,
     required this.bodyPadding,
     required this.titlePadding,
     required this.actionSpacing,
@@ -263,6 +276,9 @@ final class CodeBlockTheme extends _ThemeTokens {
   final TextStyle text;
   final MarkstreamChromeTheme chrome;
   final EdgeInsetsGeometry margin;
+
+  /// Inter-block spacing before and after fenced code, outside its margin.
+  final double? adjacentSpacing;
   final EdgeInsetsGeometry bodyPadding;
   final EdgeInsetsGeometry titlePadding;
   final double actionSpacing;
@@ -276,6 +292,7 @@ final class CodeBlockTheme extends _ThemeTokens {
     TextStyle? text,
     MarkstreamChromeTheme? chrome,
     EdgeInsetsGeometry? margin,
+    double? adjacentSpacing,
     EdgeInsetsGeometry? bodyPadding,
     EdgeInsetsGeometry? titlePadding,
     double? actionSpacing,
@@ -289,6 +306,7 @@ final class CodeBlockTheme extends _ThemeTokens {
     text: text ?? this.text,
     chrome: chrome ?? this.chrome,
     margin: margin ?? this.margin,
+    adjacentSpacing: adjacentSpacing ?? this.adjacentSpacing,
     bodyPadding: bodyPadding ?? this.bodyPadding,
     titlePadding: titlePadding ?? this.titlePadding,
     actionSpacing: actionSpacing ?? this.actionSpacing,
@@ -304,6 +322,7 @@ final class CodeBlockTheme extends _ThemeTokens {
     text,
     chrome,
     margin,
+    adjacentSpacing,
     bodyPadding,
     titlePadding,
     actionSpacing,

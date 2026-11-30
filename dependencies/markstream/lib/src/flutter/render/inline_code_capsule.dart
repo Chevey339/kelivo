@@ -34,6 +34,11 @@ class InlineCodeCapsule extends StatelessWidget {
   final double radius;
   final MouseCursor mouseCursor;
 
+  TextHeightBehavior get _heightBehavior =>
+      style.leadingDistribution == TextLeadingDistribution.proportional
+      ? const TextHeightBehavior()
+      : _codeTextHeight;
+
   @override
   Widget build(BuildContext context) => DefaultSelectionStyle.merge(
     mouseCursor: mouseCursor,
@@ -42,7 +47,7 @@ class InlineCodeCapsule extends StatelessWidget {
         _selectionText,
         textDirection: TextDirection.ltr,
         style: style,
-        textHeightBehavior: _codeTextHeight,
+        textHeightBehavior: _heightBehavior,
       ),
       inlineContainer: (child) => DecoratedBox(
         decoration: BoxDecoration(
@@ -96,7 +101,7 @@ class InlineCodeCapsule extends StatelessWidget {
                 _objectReplacement,
                 style: effectiveStyle,
                 textDirection: TextDirection.ltr,
-                textHeightBehavior: _codeTextHeight,
+                textHeightBehavior: _heightBehavior,
                 textScaler: TextScaler.noScaling,
               ),
             ),
