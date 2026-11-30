@@ -17,11 +17,20 @@ Future<T?> showCreationPicker<T>(
   required WidgetBuilder builder,
   double width = 320,
   bool scroll = true,
+  bool scrollTitle = false,
   bool darkSheet = false,
 }) {
   Widget buildPanel(BuildContext context, ColorScheme cs) {
     final content = builder(context);
-    final section = Column(
+    final heading = Text(
+      title,
+      style: TextStyle(
+        color: desktop ? cs.onSurfaceVariant : cs.onSurface,
+        fontSize: desktop ? 12.5 : 16,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    Widget buildSection({double? maxTitleHeight}) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -33,14 +42,15 @@ Future<T?> showCreationPicker<T>(
               16,
               desktop ? 6 : 12,
             ),
-            child: Text(
-              title,
-              style: TextStyle(
-                color: desktop ? cs.onSurfaceVariant : cs.onSurface,
-                fontSize: desktop ? 12.5 : 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            child: maxTitleHeight == null
+                ? heading
+                : ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: maxTitleHeight),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: heading,
+                    ),
+                  ),
           ),
         Flexible(
           child: Padding(
@@ -66,7 +76,7 @@ Future<T?> showCreationPicker<T>(
         decoration: TextDecoration.none,
       ),
       child: desktop
-          ? section
+          ? buildSection()
           : LayoutBuilder(
               builder: (context, bounds) {
                 final gripHeight = math.min(26.0, bounds.maxHeight);
@@ -102,7 +112,9 @@ Future<T?> showCreationPicker<T>(
                           constraints: BoxConstraints(
                             maxHeight: math.max(available, minimum),
                           ),
-                          child: section,
+                          child: buildSection(
+                            maxTitleHeight: scrollTitle ? available / 3 : null,
+                          ),
                         ),
                       ),
                     ),
@@ -355,6 +367,7 @@ Future<T?> showCreationDialog<T>(
 Future<void> showCreationActions(
   BuildContext context, {
   String? title,
+  bool scrollTitle = false,
   required List<ActionSheetItem> items,
   bool darkSheet = false,
 }) async {
@@ -362,6 +375,7 @@ Future<void> showCreationActions(
     context,
     desktop: false,
     title: title ?? '',
+    scrollTitle: scrollTitle,
     darkSheet: darkSheet,
     builder: (sheet) {
       final cs = darkSheet

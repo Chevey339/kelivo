@@ -1230,6 +1230,54 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets(
+    'long mobile artwork prompts leave the actions reachable on a small screen',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 480);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final prompt = List.filled(80, 'A wide mountain lake').join('\n');
+      await _pumpCreationGallery(
+        tester,
+        desktop: false,
+        count: 1,
+        prompt: prompt,
+      );
+      await tester.tap(find.text('All creations').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CreationArtworkTile).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More').hitTestable().last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final heading = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(prompt),
+      );
+      final firstAction = find.text('Show in topic').hitTestable();
+      expect(firstAction, findsOneWidget);
+      final top = tester.getTopLeft(heading);
+      await tester.dragFrom(top + const Offset(10, 12), const Offset(0, -90));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(heading).dy, lessThan(top.dy));
+      expect(firstAction, findsOneWidget);
+
+      final lastAction = find.text('Delete creation').hitTestable();
+      expect(lastAction, findsNothing);
+      await tester.drag(find.text('Copy image'), const Offset(0, -160));
+      await tester.pumpAndSettle();
+      await tester.tap(lastAction);
+      await tester.pumpAndSettle();
+      expect(find.text('Cancel').hitTestable(), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
     'mobile lightbox follows a horizontal swipe and a downward dismissal',
     (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -1542,6 +1590,15 @@ void main() {
     final field = tester.widget<EditableText>(search);
     expect(field.controller.text, 'test-1');
     expect(field.focusNode.hasFocus, isTrue);
+    tester.view.physicalSize = const Size(667, 320);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    final title = find.text('Image models');
+    await tester.ensureVisible(title);
+    await tester.pumpAndSettle();
+    expect(title.hitTestable(at: const Alignment(0, -.9)), findsOneWidget);
+    expect(title.hitTestable(at: const Alignment(0, .9)), findsOneWidget);
     final grip = tester.getRect(sheet).topCenter + const Offset(0, 12);
     await tester.flingFrom(grip, const Offset(0, 180), 1400);
     await tester.pumpAndSettle();
@@ -2116,6 +2173,7 @@ Future<MediaCreationController> _pumpCreationGallery(
   WidgetTester tester, {
   required bool desktop,
   int count = 2,
+  String prompt = 'A wide mountain lake',
   Locale locale = const Locale('en'),
   bool seedTopic = true,
   String? chatMessageId,
@@ -2175,7 +2233,7 @@ Future<MediaCreationController> _pumpCreationGallery(
               providerId: _provider.id,
               modelId: _model,
               mode: MediaMode.image,
-              prompt: 'A wide mountain lake',
+              prompt: prompt,
               paramsJson: '{}',
               referencesJson: jsonEncode([for (final r in refs) r.toJson()]),
               status: GenerationStatus.succeeded,

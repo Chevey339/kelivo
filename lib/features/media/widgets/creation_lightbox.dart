@@ -1426,6 +1426,7 @@ Future<void> _showArtworkMenu(
     return showCreationActions(
       context,
       title: title,
+      scrollTitle: true,
       items: items,
       darkSheet: ModalRoute.of(context)?.opaque == false,
     );
