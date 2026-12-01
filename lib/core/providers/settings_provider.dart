@@ -1854,14 +1854,63 @@ class SettingsProvider extends ChangeNotifier {
   // Apply global proxy to Dart IO layer; provider-level proxies take precedence at call sites.
   String _lastProxySignature = '';
 
-  /// Whether the current app proxy routes requests to this destination.
-  static bool routesThroughGlobalProxy(Uri uri) {
-    final bypass = switch (HttpOverrides.current) {
-      _ProxyHttpOverrides(:final bypassRules) ||
-      _SocksProxyHttpOverrides(:final bypassRules) => bypassRules,
+  /// Resolves app proxy rules first, then the process proxy environment.
+  static Uri? proxyForUrl(Uri url, {Map<String, String>? environment}) {
+    final configured = switch (HttpOverrides.current) {
+      _ProxyHttpOverrides(
+        :final host,
+        :final port,
+        :final username,
+        :final password,
+        :final bypassRules,
+      ) =>
+        ('http', host, port, username, password, bypassRules),
+      _SocksProxyHttpOverrides(
+        :final host,
+        :final port,
+        :final username,
+        :final password,
+        :final bypassRules,
+      ) =>
+        ('socks5', host, port, username, password, bypassRules),
       _ => null,
     };
-    return bypass != null && !_shouldBypassProxy(uri.host, bypass);
+    if (configured != null) {
+      final (scheme, host, port, username, password, bypassRules) = configured;
+      if (_shouldBypassProxy(url.host, bypassRules)) return null;
+      return Uri(
+        scheme: scheme,
+        host: host,
+        port: port,
+        userInfo: username == null
+            ? ''
+            : '${Uri.encodeComponent(username)}:'
+                  '${Uri.encodeComponent(password ?? '')}',
+      );
+    }
+
+    final env = environment ?? Platform.environment;
+    final key = '${url.scheme}_proxy';
+    final endpoint =
+        (env[key] ??
+                env[key.toUpperCase()] ??
+                env['all_proxy'] ??
+                env['ALL_PROXY'])
+            ?.trim();
+    if (endpoint == null || endpoint.isEmpty) return null;
+    final bypass = env['no_proxy'] ?? env['NO_PROXY'] ?? '';
+    final route = HttpClient.findProxyFromEnvironment(
+      url,
+      environment: {key: endpoint, 'no_proxy': bypass},
+    );
+    if (route == 'DIRECT' ||
+        bypass.split(',').any((rule) => rule.trim() == '*')) {
+      return null;
+    }
+    // Use dart:io's port default when the environment specifies only an authority.
+    return endpoint.contains('://')
+        ? Uri.parse(endpoint)
+        : Uri.parse('http://${route.substring('PROXY '.length)}');
   }
 
   void applyGlobalProxyOverridesIfNeeded() {

@@ -13,7 +13,7 @@ import 'package:Kelivo/core/models/workspace.dart';
 import 'package:Kelivo/core/models/workspace_binding.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
-import 'package:Kelivo/core/services/network/pinned_tls_socket.dart';
+import 'package:Kelivo/core/services/network/pinned_http_socket.dart';
 import 'package:Kelivo/core/services/network/request_logger.dart';
 import 'package:Kelivo/core/services/workspace/workspace_image_download.dart';
 import 'package:Kelivo/features/settings/logs/request_log_parser.dart';
@@ -368,6 +368,36 @@ void main() {
     });
 
     test('honors global proxy routing and its bypass list', () async {
+      final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final proxyRequests = <String>[];
+      final peers = <Socket>[];
+      addTearDown(() async {
+        await proxy.close();
+        for (final peer in peers) {
+          peer.destroy();
+        }
+      });
+      proxy.listen((peer) {
+        peers.add(peer);
+        var headers = '';
+        peer.listen((chunk) {
+          headers += latin1.decode(chunk);
+          if (!headers.endsWith('\r\n\r\n')) return;
+          proxyRequests.add(headers);
+          if (headers.startsWith('CONNECT ')) {
+            peer.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+          } else {
+            peer.write(
+              'HTTP/1.1 200 OK\r\nContent-Length: ${png.length}\r\n'
+              'Connection: close\r\n\r\n',
+            );
+            peer.add(png);
+            unawaited(peer.close());
+          }
+          headers = '';
+        });
+      });
+
       final originalOverrides = HttpOverrides.current;
       addTearDown(() => HttpOverrides.global = originalOverrides);
       final harness = await createBusinessTestHarness();
@@ -375,25 +405,98 @@ void main() {
       addTearDown(settings.dispose);
       await settings.loaded;
       await settings.setGlobalProxyHost('127.0.0.1');
-      await settings.setGlobalProxyPort('9000');
+      await settings.setGlobalProxyPort(proxy.port.toString());
+      await settings.setGlobalProxyUsername('fixture-user');
+      await settings.setGlobalProxyPassword('fixture-password');
       await settings.setGlobalProxyEnabled(true);
       settings.applyGlobalProxyOverridesIfNeeded();
 
       await withFixtureSocket(() async {
         final routed = await view('$origin/image.bin');
-        expect(
-          jsonDecode(routed.content)['message'],
-          contains('direct connection'),
-        );
+        expect(routed.metadata!['workspace']['status'], 'ok');
         expect(requests, isEmpty);
+        expect(proxyRequests, hasLength(2));
+        final authority = '8.8.8.8:${server.port}';
+        expect(
+          proxyRequests.first,
+          startsWith('CONNECT $authority HTTP/1.1\r\n'),
+        );
+        final auth = base64Encode(utf8.encode('fixture-user:fixture-password'));
+        expect(
+          proxyRequests.first,
+          contains('Proxy-Authorization: Basic $auth'),
+        );
+        expect(proxyRequests.last, startsWith('GET /image.bin HTTP/1.1\r\n'));
+        final originHeaders = proxyRequests.last.toLowerCase();
+        expect(originHeaders, contains('host: $authority\r\n'));
+        expect(originHeaders, isNot(contains('proxy-authorization:')));
+
+        final blocked = await view('http://127.0.0.1/image.bin');
+        expect(
+          jsonDecode(blocked.content)['message'],
+          contains('public address'),
+        );
+        expect(proxyRequests, hasLength(2));
 
         await settings.setGlobalProxyBypass('8.8.8.8');
         settings.applyGlobalProxyOverridesIfNeeded();
         final exempt = await view('$origin/image.bin');
         expect(exempt.metadata!['workspace']['status'], 'ok');
         expect(requests, ['/image.bin']);
+        expect(proxyRequests, hasLength(2));
       });
     });
+  });
+
+  test('resolves process proxy URLs and NO_PROXY', () {
+    final origin = Uri.parse('https://cdn.example.test/image.png');
+    for (final (endpoint, expected) in [
+      ('proxy.example.test', 'http://proxy.example.test:1080'),
+      ('[::1]', 'http://[::1]:1080'),
+      ('proxy.example.test:80', 'http://proxy.example.test'),
+    ]) {
+      expect(
+        SettingsProvider.proxyForUrl(
+          origin,
+          environment: {'HTTPS_PROXY': endpoint},
+        ),
+        Uri.parse(expected),
+      );
+    }
+    expect(
+      SettingsProvider.proxyForUrl(
+        origin,
+        environment: {'HTTPS_PROXY': 'http://proxy.example.test:8080'},
+      ),
+      Uri.parse('http://proxy.example.test:8080'),
+    );
+    expect(
+      SettingsProvider.proxyForUrl(
+        origin,
+        environment: {'HTTPS_PROXY': 'https://proxy.example.test:8443'},
+      ),
+      Uri.parse('https://proxy.example.test:8443'),
+    );
+    expect(
+      SettingsProvider.proxyForUrl(
+        origin,
+        environment: {
+          'HTTPS_PROXY': 'http://proxy.example.test:8080',
+          'NO_PROXY': '.example.test',
+        },
+      ),
+      isNull,
+    );
+    expect(
+      SettingsProvider.proxyForUrl(
+        origin,
+        environment: {
+          'HTTPS_PROXY': 'http://proxy.example.test:8080',
+          'NO_PROXY': '*',
+        },
+      ),
+      isNull,
+    );
   });
 
   test('reads chat attachments using the same sandbox path mapping', () async {
@@ -411,10 +514,10 @@ void main() {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(server.close);
     final peer = server.first;
-    final task = await startPinnedTlsSocket(
+    final task = await startPinnedHttpSocket(
       InternetAddress.loopbackIPv4,
       server.port,
-      'localhost',
+      tlsHostname: 'localhost',
     );
     final failed = expectLater(task.socket, throwsA(isA<SocketException>()));
     addTearDown(task.cancel);
@@ -427,6 +530,37 @@ void main() {
     }, onDone: disconnected.complete);
 
     await handshake.future.timeout(const Duration(seconds: 2));
+    task.cancel();
+    await failed;
+    await disconnected.future.timeout(const Duration(seconds: 2));
+  });
+
+  test('cancelling a pending CONNECT closes the proxy socket', () async {
+    final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(proxy.close);
+    final peer = proxy.first;
+    final task = await startPinnedHttpSocket(
+      InternetAddress('8.8.8.8'),
+      443,
+      tlsHostname: 'image.example.test',
+      proxy: Uri.parse('http://127.0.0.1:${proxy.port}'),
+    );
+    final failed = expectLater(task.socket, throwsA(isA<SocketException>()));
+    addTearDown(task.cancel);
+    final socket = await peer;
+    addTearDown(socket.destroy);
+    final received = Completer<void>();
+    final disconnected = Completer<void>();
+    final headers = StringBuffer();
+    socket.listen((chunk) {
+      headers.write(latin1.decode(chunk));
+      if (!received.isCompleted && headers.toString().endsWith('\r\n\r\n')) {
+        received.complete();
+      }
+    }, onDone: disconnected.complete);
+
+    await received.future.timeout(const Duration(seconds: 2));
+    expect(headers.toString(), startsWith('CONNECT 8.8.8.8:443 HTTP/1.1'));
     task.cancel();
     await failed;
     await disconnected.future.timeout(const Duration(seconds: 2));
