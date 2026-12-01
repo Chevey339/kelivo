@@ -30894,11 +30894,29 @@ abstract class AppLocalizations {
   /// **'Image deleted'**
   String get storageAttachmentImageDeleted;
 
-  /// Hint on the Storage Space Images page explaining how to open an image’s chat sources or delete the local photo, and what bulk cleanup removes.
+  /// Hint when usage details are enabled in the Storage Space image gallery. Describes manual selection and the per-photo chat source action.
   ///
   /// In en, this message translates to:
-  /// **'Tap an image’s chat names to view the original message or delete the local image. Clean unused removes images no longer in use.'**
+  /// **'Select photos to delete. Tap a chat name below a photo to view its original message.'**
   String get storageAttachmentImagesCleanupHint;
+
+  /// Compact toggle button beside the selection actions in the Storage Space image gallery. Shows or hides chat reference details and cleanup of unused images. The image type filters are always available.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage details'**
+  String get storageImagesShowUsage;
+
+  /// Confirmation before deleting selected images from this device. count is the number eligible for removal and chats is the number of distinct affected conversations, including forks. Chat text is retained. Keep count and chats numeric in each plural form, including one for values like 21 in Russian.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count, plural, one{{count} local image} other{{count} local images}}? {chats, plural, =0{No chats use these images.} one{{chats} chat will show “Image deleted” in place of its pictures.} other{{chats} chats will show “Image deleted” in place of their pictures.}}'**
+  String storageImagesConfirmRemoval(int count, int chats);
+
+  /// Additional line in the image deletion confirmation when some selected images are protected or no longer match the selected files. count is the number skipped. Keep its numeric placeholder even in the one form.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} selected image will be kept.} other{{count} selected images will be kept.}}'**
+  String storageImagesKeptCount(int count);
 
   /// Storage Space notification after the original was removed but a conversation copy could not be cleaned. Cleanup is retried during attachment maintenance.
   ///

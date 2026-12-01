@@ -9,6 +9,7 @@ import 'package:Kelivo/features/chat/widgets/quote_chip.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/export_capture_scope.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -50,6 +51,7 @@ void main() {
               role: 'user',
               parts: [
                 TextPart(source),
+                ImagePart.deleted,
                 const FilePart(
                   uri: '/tmp/report.txt',
                   name: 'report.txt',
@@ -94,13 +96,26 @@ void main() {
             final tokens = tester.widgetList<QuoteChip>(find.byType(QuoteChip));
             expect(tokens.map((token) => token.quote).toList(), quotes);
             expect(tokens.every((token) => token.onRemove == null), isTrue);
-            final renderedText = tester
-                .widgetList<RichText>(find.byType(RichText))
-                .map((text) => text.text.toPlainText())
-                .join('\n');
+            final paragraphs = <String>[];
+            void collectText(RenderObject node) {
+              if (node is RenderParagraph) {
+                paragraphs.add(node.text.toPlainText());
+              }
+              node.visitChildren(collectText);
+            }
+
+            collectText(tester.renderObject(find.byType(Scaffold)));
+            final renderedText = paragraphs.join('\n');
             expect(renderedText, isNot(contains('[引用1]')));
             expect(renderedText, isNot(contains('[Quote 1]')));
             expect(renderedText, contains('report.txt'));
+            expect(
+              renderedText,
+              contains(
+                lookupAppLocalizations(locale).storageAttachmentImageDeleted,
+              ),
+            );
+            expect(renderedText, isNot(contains(ImagePart.deleted.uri)));
             expect(message.toJson(), stored);
             await tester.pumpWidget(const SizedBox.shrink());
           },

@@ -5,6 +5,7 @@ import 'package:Kelivo/core/database/business_repository.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/services/storage/attachment_file_lock.dart';
 import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
+import 'package:Kelivo/core/services/storage/storage_attachment_usage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -25,6 +26,93 @@ void main() {
   late StorageImagesFixture fixture;
   setUp(() async => fixture = await StorageImagesFixture.create());
   tearDown(() => fixture.dispose());
+
+  test(
+    'directory types are immediately available and exact type filtering does not load usage',
+    () async {
+      final chat = await fixture.file('upload/nested/photo.png');
+      final ambiguous = await fixture.file('images/imported.png');
+      await fixture.file('images/img_1735689600123456.png');
+      await fixture.file('images/img_1735689600000_0.jpg');
+      await fixture.file('images/img_c1ab01d2-0539-5fc1-a1ef-328e97836564.png');
+      await fixture.file('images/img_logo.png');
+      await fixture.file('images/view_image_123.png');
+      await fixture.file('avatars/profile.png');
+      await fixture.file('images/background_abc.png');
+      await fixture.message([ImagePart(uri: ambiguous.path)]);
+      final inventory = await StorageUsageService.readUploadFiles();
+      final basic = {
+        for (final image in inventory.images) image.name: image.imageKind,
+      };
+      expect(basic, {
+        'photo.png': StorageImageKind.chat,
+        'imported.png': null,
+        'img_1735689600123456.png': StorageImageKind.chat,
+        'img_1735689600000_0.jpg': StorageImageKind.chat,
+        'img_c1ab01d2-0539-5fc1-a1ef-328e97836564.png': StorageImageKind.chat,
+        'img_logo.png': null,
+        'view_image_123.png': StorageImageKind.tool,
+        'profile.png': StorageImageKind.avatar,
+        'background_abc.png': StorageImageKind.avatar,
+      });
+      final session = StorageUploadSession(
+        readVersion: BusinessRepository(
+          fixture.database,
+        ).readStorageChangeVersion,
+      )..reset(inventory);
+      final owner = Object();
+      AttachmentFileLock.registerTransientOwner(
+        owner,
+        capture: () => throw StateError('type filters consulted live usage'),
+        active: () => false,
+      );
+      addTearDown(() => AttachmentFileLock.unregisterTransientOwner(owner));
+      final typed = await session.classifyImages();
+      expect(
+        typed.images.singleWhere((e) => e.path == ambiguous.path).imageKind,
+        StorageImageKind.chat,
+      );
+      expect(identical(await session.classifyImages(), typed), isTrue);
+      expect(
+        typed.images.every(
+          (e) => e.isInUse == null && e.conversations.isEmpty && !e.canDelete,
+        ),
+        isTrue,
+      );
+      await fixture.assistants([
+        {'id': 'a', 'name': 'Assistant', 'avatar': chat.path},
+      ]);
+      final updated = await session.classifyImages();
+      expect(
+        updated.images.singleWhere((e) => e.path == chat.path).imageKind,
+        StorageImageKind.avatar,
+      );
+    },
+  );
+  test(
+    'an unrelated chat write during classification does not hide resolved types or cache them',
+    () async {
+      final image = await fixture.file('images/imported.png');
+      await fixture.message([ImagePart(uri: image.path)]);
+      final business = BusinessRepository(fixture.database);
+      var reads = 0;
+      final session = StorageUploadSession(
+        readVersion: () async {
+          if (++reads == 2) {
+            await fixture.database.customStatement(
+              'UPDATE message_rows SET updated_at=updated_at+1',
+            );
+          }
+          return business.readStorageChangeVersion();
+        },
+      )..reset(await StorageUsageService.readUploadFiles());
+      final first = await session.classifyImages();
+      expect(first.images.single.imageKind, StorageImageKind.chat);
+      final second = await session.classifyImages();
+      expect(second, isNot(same(first)));
+      expect(await session.classifyImages(), same(second));
+    },
+  );
 
   test(
     'directory refreshes share one walk and discard a superseded inventory',

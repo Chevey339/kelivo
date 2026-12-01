@@ -1047,6 +1047,40 @@ void main() {
     );
   });
 
+  test(
+    'Markdown and plain text export each deleted photo as localized text in order',
+    () async {
+      final msg = ChatMessage(
+        role: 'user',
+        conversationId: 'c',
+        parts: const [
+          TextPart('Before'),
+          ImagePart.deleted,
+          ImagePart(uri: 'keep.png'),
+          ImagePart(uri: 'imported-missing.png', unavailable: true),
+          ImagePart.deleted,
+          TextPart('After'),
+        ],
+      );
+      for (final markdown in [false, true]) {
+        final exported = await exportMessageBlocksForTesting(
+          msg,
+          showThinkingAndToolCards: false,
+          markdown: markdown,
+          locale: const Locale('zh'),
+        );
+        expect(exported.trim().split('\n\n'), [
+          'Before',
+          '图片已删除',
+          '![image](keep.png)',
+          '![image](imported-missing.png)',
+          '图片已删除',
+          'After',
+        ]);
+      }
+    },
+  );
+
   test('tool export uses Markdown, never the JSON envelope', () async {
     final envelope = encodeLegacyMcpToolResultEnvelope(
       text: 'caption',

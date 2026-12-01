@@ -23,7 +23,22 @@ import '../../utils/mcp_structured_image.dart';
   final typed = readMcpResultMetadata(metadata);
   if (typed != null) {
     final images = dedupeImageUrisFirstSeen(mcpResultImageUris(typed));
-    return (_stripStandaloneToolImages(content), images);
+    final offset = mcpImageSuffixOffset(typed, content);
+    if (offset == null) {
+      return (_stripStandaloneToolImages(content, images), images);
+    }
+    final caption = content.substring(0, offset).trim();
+    final suffix = _stripStandaloneToolImages(
+      content.substring(offset),
+      images,
+    );
+    return (
+      [
+        if (caption.isNotEmpty) caption,
+        if (suffix.isNotEmpty) suffix,
+      ].join('\n'),
+      images,
+    );
   }
 
   final envelope = tryDecodeLegacyMcpToolResultEnvelope(content);
@@ -69,10 +84,17 @@ import '../../utils/mcp_structured_image.dart';
   return (kept.join('\n').trim(), images);
 }
 
-String _stripStandaloneToolImages(String content) {
+String _stripStandaloneToolImages(String content, List<String> images) {
   final kept = <String>[];
+  final hasPrivateMarkers = content.contains(
+    String.fromCharCode(kMcpStructuredImageOpen),
+  );
   for (final entry in MarkdownStructure(content).lines) {
     final line = entry.line.text;
+    if (hasPrivateMarkers) {
+      final uri = decodeMcpStructuredImageLine(line);
+      if (uri != null && images.contains(uri)) continue;
+    }
     if (_isIndentedCodeLine(line) || entry.code) {
       kept.add(line);
       continue;

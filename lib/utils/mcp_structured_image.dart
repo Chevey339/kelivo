@@ -12,6 +12,7 @@ const int kMcpStructuredImageClose = 0xE013;
 
 const String kMcpToolResultKind = 'mcp_tool_result';
 const String kMcpResultMetadataKey = 'mcpResult';
+const String kMcpImageSuffixOffsetKey = 'imageSuffixOffset';
 const int kMcpResultVersion = 1;
 
 /// Compact prefix written by the previous JSON-in-content iteration.
@@ -66,6 +67,14 @@ List<String> mcpResultImageUris(Map<String, dynamic>? mcpResult) {
     for (final item in raw)
       if (item is String && item.isNotEmpty) item,
   ];
+}
+
+/// A converted envelope stores its independent image list after the caption.
+int? mcpImageSuffixOffset(Map<String, dynamic>? result, String content) {
+  final offset = result?[kMcpImageSuffixOffsetKey];
+  return offset is int && offset >= 0 && offset <= content.length
+      ? offset
+      : null;
 }
 
 List<String> dedupeImageUrisFirstSeen(Iterable<String> uris) {
@@ -137,6 +146,10 @@ bool looksLikeLegacyMcpToolResultEnvelope(String content) {
   return content.trim().startsWith(kMcpToolResultEnvelopePrefix);
 }
 
+bool hasLegacyMcpImageEncoding(String content) =>
+    looksLikeLegacyMcpToolResultEnvelope(content) ||
+    content.contains(String.fromCharCode(kMcpStructuredImageOpen));
+
 /// Read-only decoder for records written as
 /// `{"kelivo":"mcp_tool_result",...}`. New writes must not produce this.
 McpToolResult? tryDecodeLegacyMcpToolResultEnvelope(String content) {
@@ -195,7 +208,17 @@ String escapeMcpStructuredImageText(String text) {
 
 /// Convert only complete old image lines. Body text that happens to contain
 /// these PUA characters is left alone.
-String convertLegacyMcpPrivateImageLinesToMarkdown(String content) {
+String convertLegacyMcpPrivateImageLinesToMarkdown(String content) =>
+    replaceLegacyMcpPrivateImageLines(
+      content,
+      (uri) => '![](${encodeMarkdownImageDestination(uri)})',
+    );
+
+/// Leave unselected marker lines and their original line endings untouched.
+String replaceLegacyMcpPrivateImageLines(
+  String content,
+  String? Function(String uri) replaceImage,
+) {
   if (content.isEmpty) return content;
   if (!content.contains(String.fromCharCode(kMcpStructuredImageOpen))) {
     return content;
@@ -213,7 +236,7 @@ String convertLegacyMcpPrivateImageLinesToMarkdown(String content) {
     final line = content.substring(start, i);
     final path = decodeMcpStructuredImageLine(line);
     if (path != null) {
-      buf.write('![](${encodeMarkdownImageDestination(path)})');
+      buf.write(replaceImage(path) ?? line);
     } else {
       buf.write(line);
     }

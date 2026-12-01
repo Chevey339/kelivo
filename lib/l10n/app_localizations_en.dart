@@ -17629,7 +17629,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageAttachmentImagesCleanupHint =>
-      'Tap an image’s chat names to view the original message or delete the local image. Clean unused removes images no longer in use.';
+      'Select photos to delete. Tap a chat name below a photo to view its original message.';
+
+  @override
+  String get storageImagesShowUsage => 'Usage details';
+
+  @override
+  String storageImagesConfirmRemoval(int count, int chats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count local images',
+      one: '$count local image',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other:
+          '$chats chats will show “Image deleted” in place of their pictures.',
+      one: '$chats chat will show “Image deleted” in place of its pictures.',
+      zero: 'No chats use these images.',
+    );
+    return 'Delete $_temp0? $_temp1';
+  }
+
+  @override
+  String storageImagesKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected images will be kept.',
+      one: '$count selected image will be kept.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get storageAttachmentImageCopiesPending =>

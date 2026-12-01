@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/models/message_part.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/mcp_structured_image.dart';
 
@@ -27,7 +28,8 @@ class BrowserToolAction {
   /// This action's immutable image only, never another action's current tab.
   String? get previewImage {
     final preview = _string(browserMetadata['previewImage']);
-    return preview.isNotEmpty ? preview : _images.firstOrNull;
+    if (preview.isNotEmpty && preview != ImagePart.deleted.uri) return preview;
+    return _images.where((uri) => uri != ImagePart.deleted.uri).firstOrNull;
   }
 
   static Map<String, dynamic> _map(Object? value) => value is Map
@@ -40,6 +42,15 @@ class BrowserToolAction {
   static Map<String, dynamic> _result(String? content) {
     if (content == null) return const {};
     try {
+      // BrowserToolsService writes the page JSON on the first line. Screenshot
+      // lines can later be replaced with a localized deletion marker.
+      final newline = content.indexOf('\n');
+      if (newline >= 0) {
+        final firstLine = content.substring(0, newline);
+        if (firstLine.trimRight().endsWith('}')) {
+          return _map(jsonDecode(firstLine));
+        }
+      }
       final image = content.indexOf('\n![](');
       return _map(
         jsonDecode(image < 0 ? content : content.substring(0, image)),

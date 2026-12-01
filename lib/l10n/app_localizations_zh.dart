@@ -16683,8 +16683,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storageAttachmentImageDeleted => '图片已删除';
 
   @override
-  String get storageAttachmentImagesCleanupHint =>
-      '点图片下方的对话名，可以查看原消息或删除本地图片。「清理未使用」会删除闲置图片。';
+  String get storageAttachmentImagesCleanupHint => '勾选图片可批量删除。点图片下方的对话名可查看原消息。';
+
+  @override
+  String get storageImagesShowUsage => '使用情况';
+
+  @override
+  String storageImagesConfirmRemoval(int count, int chats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '涉及 $chats 个对话，原图位置将显示“图片已删除”，聊天文字会保留。',
+      zero: '这些图片未被对话使用。',
+    );
+    return '删除 $count 张本地图片？$_temp0';
+  }
+
+  @override
+  String storageImagesKeptCount(int count) {
+    return '选中的图片中有 $count 张会保留。';
+  }
 
   @override
   String get storageAttachmentImageCopiesPending => '图片已删除，Kelivo 稍后会重试清理会话副本。';
@@ -35349,8 +35367,26 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get storageAttachmentImageDeleted => '图片已删除';
 
   @override
-  String get storageAttachmentImagesCleanupHint =>
-      '点图片下方的对话名，可以查看原消息或删除本地图片。「清理未使用」会删除闲置图片。';
+  String get storageAttachmentImagesCleanupHint => '勾选图片可批量删除。点图片下方的对话名可查看原消息。';
+
+  @override
+  String get storageImagesShowUsage => '使用情况';
+
+  @override
+  String storageImagesConfirmRemoval(int count, int chats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '涉及 $chats 个对话，原图位置将显示“图片已删除”，聊天文字会保留。',
+      zero: '这些图片未被对话使用。',
+    );
+    return '删除 $count 张本地图片？$_temp0';
+  }
+
+  @override
+  String storageImagesKeptCount(int count) {
+    return '选中的图片中有 $count 张会保留。';
+  }
 
   @override
   String get storageAttachmentImageCopiesPending => '图片已删除，Kelivo 稍后会重试清理会话副本。';
@@ -54045,7 +54081,36 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get storageAttachmentImagesCleanupHint =>
-      '點擊圖片下方的對話名稱，即可查看原訊息或刪除本機圖片。「清理未使用」會刪除閒置圖片。';
+      '選取照片以刪除。點選照片下方的對話名稱可查看原始訊息。';
+
+  @override
+  String get storageImagesShowUsage => '使用詳情';
+
+  @override
+  String storageImagesConfirmRemoval(int count, int chats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 張本機圖片',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '$chats 個對話的圖片位置將顯示「圖片已刪除」。',
+      zero: '沒有對話使用這些圖片。',
+    );
+    return '刪除 $_temp0？$_temp1';
+  }
+
+  @override
+  String storageImagesKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已選取的圖片中有 $count 張會保留。',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get storageAttachmentImageCopiesPending => '圖片已刪除，Kelivo 稍後會重試清理會話副本。';

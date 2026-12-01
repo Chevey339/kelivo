@@ -174,6 +174,6 @@ bool _usesImage(String kind, String raw, String root, String path) {
   if (typed != null) return mcpResultImageUris(typed).any(matches);
   final content = data['content'];
   return content is String &&
-      content.contains('![') &&
+      (content.contains('![') || hasLegacyMcpImageEncoding(content)) &&
       parseToolResultImages(content).$2.any(matches);
 }

@@ -17098,7 +17098,36 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get storageAttachmentImagesCleanupHint =>
-      '이미지의 채팅 이름을 탭하면 원본 메시지를 보거나 로컬 이미지를 삭제할 수 있습니다. 사용하지 않는 항목 정리는 더 이상 사용되지 않는 이미지를 삭제합니다.';
+      '삭제할 사진을 선택하세요. 사진 아래의 대화 이름을 탭하면 원본 메시지를 볼 수 있습니다.';
+
+  @override
+  String get storageImagesShowUsage => '사용 내역';
+
+  @override
+  String storageImagesConfirmRemoval(int count, int chats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '$chats개의 대화에서 사진 대신 “이미지 삭제됨”이 표시됩니다.',
+      zero: '이 이미지를 사용하는 대화가 없습니다.',
+    );
+    return '로컬 이미지 $_temp0를 삭제하시겠습니까? $_temp1';
+  }
+
+  @override
+  String storageImagesKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개',
+    );
+    return '선택한 이미지 $_temp0는 유지됩니다.';
+  }
 
   @override
   String get storageAttachmentImageCopiesPending =>

@@ -17926,7 +17926,49 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get storageAttachmentImagesCleanupHint =>
-      'Нажмите на название чата под изображением, чтобы открыть исходное сообщение или удалить локальное изображение. «Очистить неиспользуемые» удаляет изображения, которые больше не используются.';
+      'Выберите фото для удаления. Нажмите на название чата под фото, чтобы открыть исходное сообщение.';
+
+  @override
+  String get storageImagesShowUsage => 'Сведения об использовании';
+
+  @override
+  String storageImagesConfirmRemoval(int count, int chats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count локального изображения',
+      many: '$count локальных изображений',
+      few: '$count локальных изображения',
+      one: '$count локальное изображение',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other:
+          'В $chats чата на месте изображений будет показано «Изображение удалено».',
+      many:
+          'В $chats чатах на месте изображений будет показано «Изображение удалено».',
+      few:
+          'В $chats чатах на месте изображений будет показано «Изображение удалено».',
+      one:
+          'В $chats чате на месте изображений будет показано «Изображение удалено».',
+      zero: 'Эти изображения не используются ни в одном чате.',
+    );
+    return 'Удалить $_temp0? $_temp1';
+  }
+
+  @override
+  String storageImagesKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выбранного изображения будут сохранены.',
+      many: '$count выбранных изображений будут сохранены.',
+      few: '$count выбранных изображения будут сохранены.',
+      one: '$count выбранное изображение будет сохранено.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get storageAttachmentImageCopiesPending =>

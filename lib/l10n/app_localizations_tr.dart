@@ -17736,7 +17736,39 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get storageAttachmentImagesCleanupHint =>
-      'Orijinal mesajı görüntülemek veya yerel görseli silmek için bir görselin sohbet adlarına dokunun. Kullanılmayanları temizle, artık kullanılmayan görselleri kaldırır.';
+      'Silmek için fotoğrafları seçin. Orijinal mesajı görüntülemek için fotoğrafın altındaki sohbet adına dokunun.';
+
+  @override
+  String get storageImagesShowUsage => 'Kullanım ayrıntıları';
+
+  @override
+  String storageImagesConfirmRemoval(int count, int chats) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count yerel görsel',
+      one: '$count yerel görsel',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '$chats sohbette resimlerin yerine “Görsel silindi” gösterilecek.',
+      one: '$chats sohbette resimlerin yerine “Görsel silindi” gösterilecek.',
+      zero: 'Bu görselleri kullanan sohbet yok.',
+    );
+    return '$_temp0 silinsin mi? $_temp1';
+  }
+
+  @override
+  String storageImagesKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Seçili $count görsel korunacak.',
+      one: 'Seçili $count görsel korunacak.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get storageAttachmentImageCopiesPending =>

@@ -2,219 +2,522 @@ part of 'storage_attachment_usage.dart';
 
 class ChatImageRemoval {
   const ChatImageRemoval(
-    this.deleted,
+    this.paths,
     this.changedRevisions, {
+    this.conversations = const {},
     this.copiesPending = false,
     this.frozen = false,
   });
-  static const retained = ChatImageRemoval(false, {});
-  final bool deleted;
-  final bool copiesPending;
-  final bool frozen;
-  final Set<String> changedRevisions;
+  static const retained = ChatImageRemoval({}, {});
+  final Set<String> paths, changedRevisions, conversations;
+  final bool copiesPending, frozen;
+  bool get deleted => paths.isNotEmpty;
 }
 
-/// Only called for one explicitly confirmed image, on the storage worker.
-ChatImageRemoval removeStoredChatImage({
+class StorageImageRemovalPreview {
+  const StorageImageRemovalPreview(this.count, this.conversations);
+  final int count;
+  final Set<String> conversations;
+}
+
+typedef StorageImageFile = ({
+  String path,
+  int bytes,
+  DateTime modifiedAt,
+  int? changeStamp,
+});
+typedef _ImageReview = ({StorageImageRemovalPreview preview, SendPort reply});
+typedef _PartEdit = ({int id, String revision, String kind, String payload});
+
+const _imageRoots = ['upload', 'images', 'avatars'];
+
+class _RemovalTarget {
+  _RemovalTarget(this.file, this.realPath, this.owners);
+  final StorageImageFile file;
+  final String realPath;
+  final Set<String> owners;
+
+  bool get unchanged {
+    final source = File(file.path);
+    final stat = source.statSync();
+    return stat.type == FileSystemEntityType.file &&
+        stat.size == file.bytes &&
+        stat.modified == file.modifiedAt &&
+        file.changeStamp != null &&
+        storageFileChangeStamp(source, stat) == file.changeStamp &&
+        p.equals(source.resolveSymbolicLinksSync(), realPath);
+  }
+}
+
+Map<String, _RemovalTarget> _imageTargets(
+  String root,
+  Database db,
+  List<StorageImageFile> files,
+  TransientAttachmentSnapshot transient,
+) {
+  if (transient.generationActive) return {};
+  final usage = StorageAttachmentUsage._(root, _readReferences(db, true, root));
+  if (usage._references.hasActiveGenerations) return {};
+  final live = StorageAttachmentUsage._(root, _AttachmentReferences())
+    ..includeConversations(transient.resolve());
+  final realRoot = Directory(root).resolveSymbolicLinksSync();
+  final targets = <String, _RemovalTarget>{};
+  for (final file in files) {
+    final path = file.path;
+    if (!_imageRoots.any((dir) => p.isWithin(p.join(root, dir), path))) {
+      continue;
+    }
+    final real = p.join(realRoot, p.relative(path, from: root));
+    final names = {p.normalize(path), real};
+    if (names.any(
+      (name) =>
+          live.isInUse(name) ||
+          usage._appearance.contains(name) ||
+          usage._protected.contains(name),
+    )) {
+      continue;
+    }
+    final owners = {
+      for (final name in names) ...usage.conversationsFor(name).keys,
+    };
+    if (owners.isNotEmpty) {
+      final kind = usage.kindFor(path, realPath: real);
+      if (kind != StorageImageKind.chat && kind != StorageImageKind.tool) {
+        continue;
+      }
+    }
+    final target = _RemovalTarget(file, real, owners);
+    if (target.unchanged) targets[path] = target;
+  }
+  final busy = {
+    for (final row in db.select(
+      r"SELECT id FROM extension_entity_rows WHERE kind='contextCompressionTask' "
+      r"AND json_extract(payload,'$.phase') IN ('waiting','preparing','summarizing','merging','review','applying')",
+    ))
+      row['id'] as String,
+  };
+  if (busy.isNotEmpty) {
+    targets.removeWhere((_, target) => target.owners.any(busy.contains));
+  }
+  return targets;
+}
+
+Future<ChatImageRemoval?> removeStoredChatImages(
+  List<StorageImageFile> files, {
+  required String deletedLabel,
+  required Future<bool> Function(StorageImageRemovalPreview) confirm,
+}) async {
+  if (files.isEmpty) return ChatImageRemoval.retained;
+  final root = (await AppDirectories.getContentDirectory()).path;
+  final databasePath = p.join(
+    (await AppDirectories.getAppDataDirectory()).path,
+    AppDatabase.databaseFileName,
+  );
+  final port = ReceivePort();
+  final worker = _startStorageImageRemoval(
+    root: root,
+    databasePath: databasePath,
+    files: files,
+    transient: AttachmentFileLock.captureTransient(),
+    deletedLabel: deletedLabel,
+    reviewPort: port.sendPort,
+  );
+  AttachmentFileLock? lease;
+  try {
+    final request = await Future.any<_ImageReview?>([
+      port.cast<_ImageReview>().first,
+      worker.then((_) => null),
+    ]);
+    if (request != null) {
+      TransientAttachmentSnapshot? snapshot;
+      try {
+        if (await confirm(request.preview)) {
+          lease = await AttachmentFileLock.acquire();
+          snapshot = AttachmentFileLock.captureTransient();
+        }
+      } finally {
+        request.reply.send(snapshot);
+      }
+    }
+    final result = await worker;
+    if (result != null &&
+        result.deleted &&
+        !await cleanRemovedChatImageCopies(root, databasePath)) {
+      return ChatImageRemoval(
+        result.paths,
+        result.changedRevisions,
+        conversations: result.conversations,
+        copiesPending: true,
+      );
+    }
+    return result;
+  } finally {
+    port.close();
+    lease?.release();
+  }
+}
+
+/// Keep this connection (but no transaction or attachment lease) across the
+/// confirmation dialog. SQLite data_version is only comparable on one connection.
+Future<ChatImageRemoval?> _startStorageImageRemoval({
   required String root,
   required String databasePath,
-  required String path,
-  required int bytes,
-  required DateTime modifiedAt,
-  required Set<String> conversations,
+  required List<StorageImageFile> files,
   required TransientAttachmentSnapshot transient,
   required String deletedLabel,
-}) {
-  final file = File(path);
-  if (transient.generationActive ||
-      conversations.isEmpty ||
-      !['upload', 'images'].any((dir) => p.isWithin(p.join(root, dir), path)) ||
-      !File(databasePath).existsSync()) {
-    return ChatImageRemoval.retained;
-  }
-  final expectedReal = p.join(
-    Directory(root).resolveSymbolicLinksSync(),
-    p.relative(path, from: root),
-  );
-  bool sameFile() {
-    final stat = file.statSync();
-    return stat.type == FileSystemEntityType.file &&
-        stat.size == bytes &&
-        stat.modified == modifiedAt &&
-        p.equals(file.resolveSymbolicLinksSync(), expectedReal);
-  }
-
-  if (!sameFile()) return ChatImageRemoval.retained;
-  final transientUsage = StorageAttachmentUsage._(root, _AttachmentReferences())
-    ..includeConversations(transient.resolve());
-  if (transientUsage.isInUse(path) || transientUsage.isInUse(expectedReal)) {
-    return ChatImageRemoval.retained;
-  }
-
+  required SendPort reviewPort,
+}) => Isolate.run(() async {
+  if (!File(databasePath).existsSync()) return ChatImageRemoval.retained;
   final db = sqlite3.open(databasePath, mode: OpenMode.readWrite);
-  final changed = <String>{};
   try {
     db.execute('PRAGMA foreign_keys = ON');
     db.execute('PRAGMA busy_timeout = 5000');
-    // Do the expensive reference scan on a read snapshot. Writers can proceed
-    // under WAL. Recheck its version once we hold the writer lock.
     int version() =>
         db.select('PRAGMA data_version').single.values.first as int;
-    if (!_finishImageRemoval(db, root)) return ChatImageRemoval.retained;
     db.execute('BEGIN');
-    final before = version();
-    final usage = StorageAttachmentUsage._(
-      root,
-      _readReferences(db, true, root),
-    );
-    final paths = {p.normalize(path), expectedReal};
-    final owners = {
-      for (final name in paths) ...usage.conversationsFor(name).keys,
-    };
-    if (usage._references.hasActiveGenerations ||
-        paths.any(
-          (name) =>
-              usage._appearance.contains(name) ||
-              usage._protected.contains(name),
-        ) ||
-        owners.isEmpty ||
-        !conversations.containsAll(owners)) {
+    final listedVersion = version();
+    final listed = _imageTargets(root, db, files, transient);
+    var edits = _planImageEdits(db, root, listed, deletedLabel);
+    final approvedOwners = edits.affectedByPath;
+    db.execute('COMMIT');
+    if (listed.isEmpty) return ChatImageRemoval({}, {}, frozen: edits.frozen);
+    final reply = ReceivePort();
+    final TransientAttachmentSnapshot? current;
+    try {
+      reviewPort.send((
+        preview: StorageImageRemovalPreview(listed.length, {
+          for (final owners in approvedOwners.values) ...owners,
+        }),
+        reply: reply.sendPort,
+      ));
+      current = await reply.first as TransientAttachmentSnapshot?;
+    } finally {
+      reply.close();
+    }
+    if (current == null) return null;
+    if (current.generationActive || !_finishImageRemoval(db, root)) {
       return ChatImageRemoval.retained;
     }
-    final compressing = db.select(
-      r"SELECT 1 FROM extension_entity_rows WHERE kind='contextCompressionTask' AND id IN (SELECT value FROM json_each(?)) "
-      r"AND json_extract(payload,'$.phase') IN ('waiting','preparing','summarizing','merging','review','applying') LIMIT 1",
-      [jsonEncode(owners.toList())],
+    db.execute('BEGIN');
+    final before = version();
+    final targets = before == listedVersion
+        ? Map.of(listed)
+        : _imageTargets(root, db, files, current);
+    final live = StorageAttachmentUsage._(root, _AttachmentReferences())
+      ..includeConversations(current.resolve());
+    targets.removeWhere(
+      (path, target) =>
+          listed[path]?.owners.containsAll(target.owners) != true ||
+          !target.unchanged ||
+          live.isInUse(path) ||
+          live.isInUse(target.realPath),
     );
-    if (compressing.isNotEmpty) return ChatImageRemoval.retained;
-    final matched = <String, bool>{};
-    bool matches(String uri) {
-      if (uri.startsWith('data:') ||
-          uri.startsWith('http:') ||
-          uri.startsWith('https:')) {
-        return false;
-      }
-      return matched.putIfAbsent(
-        uri,
-        () => _paths(uri, root).any(
-          (candidate) => paths.any((target) => p.equals(candidate, target)),
+    if (targets.isEmpty) return ChatImageRemoval.retained;
+    if (before != listedVersion ||
+        targets.length != listed.length ||
+        !_replacementsValid(edits.assets, checkContent: true)) {
+      edits = _planImageEdits(db, root, targets, deletedLabel);
+      final size = targets.length;
+      targets.removeWhere(
+        (path, _) => !(approvedOwners[path] ?? const <String>{}).containsAll(
+          edits.affectedByPath[path] ?? const <String>{},
         ),
       );
+      if (targets.length != size) {
+        edits = _planImageEdits(db, root, targets, deletedLabel);
+      }
     }
+    if (targets.isEmpty) return ChatImageRemoval({}, {}, frozen: edits.frozen);
+    return _commitImageRemoval(db, root, targets, edits, before, version);
+  } finally {
+    db.close();
+  }
+});
 
-    final edits = <({int id, String revision, String kind, String payload})>[];
+typedef _ImageEdits = ({
+  List<_PartEdit> parts,
+  List<_ImageAssetEdit> assets,
+  Map<String, Set<String>> affectedByPath,
+  bool frozen,
+});
+
+// Called in one read snapshot. Remove protected paths from the same inventory
+// used to build the confirmation and its edits.
+_ImageEdits _planImageEdits(
+  Database db,
+  String root,
+  Map<String, _RemovalTarget> targets,
+  String deletedLabel,
+) {
+  if (targets.isEmpty) {
+    return (parts: [], assets: [], affectedByPath: {}, frozen: false);
+  }
+  final owners = {for (final target in targets.values) ...target.owners};
+  final names = jsonEncode(owners.toList());
+  final byPath = {
+    for (final target in targets.values)
+      for (final name in [target.file.path, target.realPath])
+        p.canonicalize(name): target.file.path,
+  };
+  final matched = <String, String?>{};
+  String? match(String uri) {
+    if (uri.startsWith('data:') ||
+        uri.startsWith('http:') ||
+        uri.startsWith('https:')) {
+      return null;
+    }
+    if (matched.containsKey(uri)) return matched[uri];
+    for (final name in _paths(uri, root)) {
+      final path = byPath[p.canonicalize(name)];
+      if (path != null) return matched[uri] = path;
+    }
+    return matched[uri] = null;
+  }
+
+  final contextByChat = <String, List<List<ContextOperation>>>{};
+  if (owners.isNotEmpty) {
+    for (final row in db.select(
+      r"SELECT e.id,e.payload FROM extension_entity_rows e WHERE e.kind=? AND (e.id IN (SELECT value FROM json_each(?)) OR "
+      r"(instr(e.payload,'nativeSourceConversationId')>0 AND EXISTS(SELECT 1 FROM json_each(e.payload) op WHERE "
+      r"json_extract(op.value,'$.compressionDetails.nativeSourceConversationId') IN (SELECT value FROM json_each(?)))))",
+      [ContextOperation.entityKind, names, names],
+    )) {
+      final operations = [
+        for (final value in jsonDecode(row['payload'] as String) as List)
+          ContextOperation.fromJson(value as Map<String, dynamic>),
+      ];
+      if (!operations.any(
+        (op) => !op.revoked && (op.isNative || op.carried != null),
+      )) {
+        continue;
+      }
+      for (final owner in {
+        row['id'] as String,
+        for (final op in operations) ?op.nativeSourceConversationId,
+      }) {
+        contextByChat.putIfAbsent(owner, () => []).add(operations);
+      }
+    }
+  }
+  final edits = <_PartEdit>[];
+  final affectedByPath = <String, Set<String>>{};
+  final revisionsByPath = <String, Set<String>>{},
+      groupsByPath = <String, Set<String>>{};
+  void collectEdits({required bool checkFrozen}) {
+    edits.clear();
+    affectedByPath.clear();
+    if (owners.isEmpty || targets.isEmpty) return;
     final statement = db.prepare(
-      'SELECT part_id, revision_id, kind, payload FROM message_part_rows '
-      'WHERE conversation_id IN (SELECT value FROM json_each(?)) AND '
-      "(kind IN ('image','file','tool_call') OR "
-      "(kind='text' AND (instr(payload,'![')>0 OR instr(lower(payload),'<img')>0)))",
+      'SELECT p.part_id,p.revision_id,p.conversation_id,p.kind,p.payload,coalesce(m.group_id,m.id) AS group_id FROM message_part_rows p '
+      'JOIN message_rows m ON m.id=p.revision_id WHERE p.conversation_id IN (SELECT value FROM json_each(?)) AND '
+      '($_storageAttachmentParts)',
     );
     try {
-      final rows = statement.selectCursor([jsonEncode(owners.toList())]);
+      final rows = statement.selectCursor([names]);
       while (rows.moveNext()) {
         final row = rows.current;
+        final hits = <String>{};
         final part = _detachImage(
           row['kind'] as String,
           row['payload'] as String,
-          matches,
+          (uri) {
+            final path = match(uri);
+            if (path == null || !targets.containsKey(path)) return false;
+            hits.add(path);
+            return true;
+          },
           deletedLabel,
         );
-        if (part != null) {
-          edits.add((
-            id: row['part_id'] as int,
-            revision: row['revision_id'] as String,
-            kind: part.kind,
-            payload: part.encodePayload(),
-          ));
+        if (part == null) continue;
+        final revision = row['revision_id'] as String;
+        for (final path in hits) {
+          affectedByPath
+              .putIfAbsent(path, () => {})
+              .add(row['conversation_id'] as String);
+          if (!checkFrozen) continue;
+          revisionsByPath.putIfAbsent(path, () => {}).add(revision);
+          groupsByPath
+              .putIfAbsent(path, () => {})
+              .add(row['group_id'] as String);
         }
+        edits.add((
+          id: row['part_id'] as int,
+          revision: revision,
+          kind: part.kind,
+          payload: part.encodePayload(),
+        ));
       }
     } finally {
       statement.close();
     }
-    final revisions = {for (final edit in edits) edit.revision};
-    if (_hasFrozenImageSource(db, owners, revisions, file)) {
-      return const ChatImageRemoval(false, {}, frozen: true);
+  }
+
+  collectEdits(checkFrozen: contextByChat.isNotEmpty);
+  final frozen = <String>{};
+  for (final entry in revisionsByPath.entries) {
+    final target = targets[entry.key]!;
+    if (target.owners
+        .expand((id) => contextByChat[id] ?? const <List<ContextOperation>>[])
+        .any(
+          (ops) => _hasFrozenImageSource(
+            ops,
+            groupsByPath[entry.key]!,
+            entry.value,
+            File(entry.key),
+          ),
+        )) {
+      frozen.add(entry.key);
     }
-    final assetEdits = _imageAssetEdits(db, root, matches);
-    if (assetEdits == null) return ChatImageRemoval.retained;
-    db.execute('COMMIT');
-    db.execute('BEGIN IMMEDIATE');
-    if (version() != before || !sameFile()) return ChatImageRemoval.retained;
-    final token = const Uuid().v4();
-    final stage = _imageRemovalStage(root, token);
-    if (FileSystemEntity.typeSync(stage.path, followLinks: false) !=
+  }
+  for (final path in frozen) {
+    targets.remove(path);
+  }
+  final blocked = <String>{};
+  List<_ImageAssetEdit> assetChanges() => _imageAssetEdits(
+    db,
+    root,
+    (uri) => targets.containsKey(match(uri)),
+    (uri) => blocked.add(match(uri)!),
+  );
+  var assetEdits = assetChanges();
+  if (blocked.isNotEmpty) {
+    for (final path in blocked) {
+      targets.remove(path);
+    }
+    assetEdits = assetChanges();
+  }
+  if (frozen.isNotEmpty || blocked.isNotEmpty) collectEdits(checkFrozen: false);
+  return (
+    parts: edits,
+    assets: assetEdits,
+    affectedByPath: affectedByPath,
+    frozen: frozen.isNotEmpty,
+  );
+}
+
+ChatImageRemoval _commitImageRemoval(
+  Database db,
+  String root,
+  Map<String, _RemovalTarget> targets,
+  _ImageEdits edits,
+  int before,
+  int Function() version,
+) {
+  db.execute('COMMIT');
+  db.execute('BEGIN IMMEDIATE');
+  if (version() != before ||
+      targets.values.any((t) => !t.unchanged) ||
+      !_replacementsValid(edits.assets)) {
+    return ChatImageRemoval.retained;
+  }
+  final receipts = [
+    for (final path in targets.keys)
+      {'token': const Uuid().v4(), 'source': p.relative(path, from: root)},
+  ];
+  for (final item in receipts) {
+    if (FileSystemEntity.typeSync(
+          _imageRemovalStage(root, item['token']!).path,
+          followLinks: false,
+        ) !=
         FileSystemEntityType.notFound) {
       return ChatImageRemoval.retained;
     }
-    // If the process exits before the history transaction commits, recovery
-    // restores this exact file. A committed removal only has bytes left to free.
-    db.execute('INSERT INTO chat_storage_meta_rows(key,value) VALUES (?,?)', [
-      ChatStorageMetaKeys.pendingImageRemoval,
-      jsonEncode({'token': token, 'source': p.relative(path, from: root)}),
-    ]);
-    db.execute('COMMIT');
-    db.execute('BEGIN IMMEDIATE');
-    if (version() != before || !sameFile()) return ChatImageRemoval.retained;
-    try {
-      file.renameSync(stage.path);
-    } on FileSystemException {
-      return ChatImageRemoval.retained;
+  }
+  // Persist the original destinations before any rename. A committed receipt
+  // contains only tokens, so startup can distinguish rollback from cleanup.
+  db.execute('INSERT INTO chat_storage_meta_rows(key,value) VALUES (?,?)', [
+    ChatStorageMetaKeys.pendingImageRemoval,
+    _encodeRemovalReceipt(receipts),
+  ]);
+  db.execute('COMMIT');
+  db.execute('BEGIN IMMEDIATE');
+  if (version() != before ||
+      targets.values.any((t) => !t.unchanged) ||
+      !_replacementsValid(edits.assets)) {
+    return ChatImageRemoval.retained;
+  }
+  final changed = <String>{};
+  try {
+    for (final item in receipts) {
+      File(
+        p.join(root, item['source']!),
+      ).renameSync(_imageRemovalStage(root, item['token']!).path);
     }
-    try {
-      final now = DateTime.now().microsecondsSinceEpoch;
-      for (final edit in edits) {
-        db.execute(
-          'UPDATE message_part_rows SET kind=?, payload=?, updated_at=max(updated_at,?) WHERE part_id=?',
-          [edit.kind, edit.payload, now, edit.id],
-        );
-        changed.add(edit.revision);
-      }
-      if (changed.isNotEmpty) {
-        final ids = jsonEncode(changed.toList());
-        db.execute(
-          'UPDATE message_rows SET updated_at=max(updated_at,?) WHERE id IN (SELECT value FROM json_each(?))',
-          [now, ids],
-        );
-        db.execute(
-          'INSERT OR IGNORE INTO asset_reference_dirty_rows(revision_id) SELECT value FROM json_each(?)',
-          [ids],
-        );
-      }
-      for (final edit in assetEdits) {
-        if (edit.primary == null) {
-          db.execute('DELETE FROM asset_rows WHERE id=?', [edit.id]);
-        } else {
-          db.execute(
-            'UPDATE asset_rows SET path=?,extras_json=?,thumbnail_path=? WHERE id=?',
-            [edit.primary, edit.extras, edit.thumbnail, edit.id],
-          );
-        }
-      }
+    final now = DateTime.now().microsecondsSinceEpoch;
+    for (final edit in edits.parts) {
       db.execute(
-        "INSERT INTO chat_storage_meta_rows(key,value) VALUES (?,json_array(?)) "
-        "ON CONFLICT(key) DO UPDATE SET value=json_insert(value,'\$[#]',?)",
-        [
-          ChatStorageMetaKeys.pendingImageCopies,
-          p.relative(path, from: root),
-          p.relative(path, from: root),
-        ],
+        'UPDATE message_part_rows SET kind=?, payload=?, updated_at=max(updated_at,?) WHERE part_id=?',
+        [edit.kind, edit.payload, now, edit.id],
       );
-      db.execute('UPDATE chat_storage_meta_rows SET value=? WHERE key=?', [
-        jsonEncode({'token': token}),
-        ChatStorageMetaKeys.pendingImageRemoval,
-      ]);
-      db.execute('COMMIT');
-    } catch (_) {
+      changed.add(edit.revision);
+    }
+    if (changed.isNotEmpty) {
+      final ids = jsonEncode(changed.toList());
+      db.execute(
+        'UPDATE message_rows SET updated_at=max(updated_at,?) WHERE id IN (SELECT value FROM json_each(?))',
+        [now, ids],
+      );
+      db.execute(
+        'INSERT OR IGNORE INTO asset_reference_dirty_rows(revision_id) SELECT value FROM json_each(?)',
+        [ids],
+      );
+    }
+    if (!_replacementsValid(edits.assets)) {
       db.execute('ROLLBACK');
       _finishImageRemoval(db, root);
-      rethrow;
+      return ChatImageRemoval.retained;
     }
+    for (final edit in edits.assets) {
+      if (edit.primary == null) {
+        db.execute('DELETE FROM asset_rows WHERE id=?', [edit.id]);
+      } else {
+        db.execute(
+          'UPDATE asset_rows SET path=?,extras_json=?,thumbnail_path=? WHERE id=?',
+          [edit.primary, edit.extras, edit.thumbnail, edit.id],
+        );
+      }
+    }
+    final previous = db.select(
+      'SELECT value FROM chat_storage_meta_rows WHERE key=?',
+      [ChatStorageMetaKeys.pendingImageCopies],
+    );
+    final copies = <String>{
+      if (previous.isNotEmpty)
+        ...(jsonDecode(previous.single['value'] as String) as List)
+            .cast<String>(),
+      for (final item in receipts) item['source']!,
+    };
+    db.execute(
+      'INSERT OR REPLACE INTO chat_storage_meta_rows(key,value) VALUES (?,?)',
+      [ChatStorageMetaKeys.pendingImageCopies, jsonEncode(copies.toList())],
+    );
+    db.execute('UPDATE chat_storage_meta_rows SET value=? WHERE key=?', [
+      _encodeRemovalReceipt([
+        for (final item in receipts) {'token': item['token']!},
+      ]),
+      ChatStorageMetaKeys.pendingImageRemoval,
+    ]);
+    db.execute('COMMIT');
+  } catch (_) {
+    db.execute('ROLLBACK');
     _finishImageRemoval(db, root);
-    return ChatImageRemoval(true, changed);
-  } finally {
-    db.close();
+    rethrow;
   }
+  _finishImageRemoval(db, root);
+  return ChatImageRemoval(
+    targets.keys.toSet(),
+    changed,
+    conversations: {
+      for (final owners in edits.affectedByPath.values) ...owners,
+    },
+  );
 }
+
+// One durable intent covers the whole transaction, including a single photograph.
+String _encodeRemovalReceipt(List<Map<String, Object?>> files) => jsonEncode({
+  ...files.first,
+  if (files.length > 1) 'additional': files.sublist(1),
+});
 
 File _imageRemovalStage(String root, String token) =>
     File(p.join(root, '.kelivo-pending-chat-image-$token'));
@@ -264,7 +567,7 @@ Future<bool> cleanRemovedChatImageCopies(
     for (final relative in sources) {
       final path = p.normalize(p.join(root, relative));
       if (!p.isAbsolute(relative) &&
-          ['upload', 'images'].any((d) => p.isWithin(p.join(root, d), path)) &&
+          _imageRoots.any((d) => p.isWithin(p.join(root, d), path)) &&
           await FileSystemEntity.type(path, followLinks: false) ==
               FileSystemEntityType.notFound) {
         missing.add(path);
@@ -315,64 +618,70 @@ bool _finishImageRemoval(Database db, String root) {
       [ChatStorageMetaKeys.pendingImageRemoval],
     );
     if (rows.isEmpty) return true;
-    final receipt = jsonDecode(rows.single['value'] as String) as Map;
-    final token = receipt['token'];
-    if (token is! String || !Uuid.isValidUUID(fromString: token)) return false;
-    final source = receipt['source'] as String?;
-    final stage = _imageRemovalStage(root, token);
-    final type = FileSystemEntity.typeSync(stage.path, followLinks: false);
-    if (type == FileSystemEntityType.file) {
-      if (source == null) {
-        stage.deleteSync();
-      } else {
-        final path = p.normalize(p.join(root, source));
-        if (p.isAbsolute(source) ||
-            ![
-              'upload',
-              'images',
-            ].any((dir) => p.isWithin(p.join(root, dir), path)) ||
-            FileSystemEntity.typeSync(path, followLinks: false) !=
-                FileSystemEntityType.notFound ||
-            !p.equals(
-              Directory(p.dirname(path)).resolveSymbolicLinksSync(),
-              p.join(
-                Directory(root).resolveSymbolicLinksSync(),
-                p.relative(p.dirname(path), from: root),
-              ),
-            )) {
-          return false;
-        }
-        stage.renameSync(path);
-      }
-    } else if (type != FileSystemEntityType.notFound) {
-      return false;
+    final receipt =
+        jsonDecode(rows.single['value'] as String) as Map<String, dynamic>;
+    final additional = receipt.remove('additional') as List? ?? const [];
+    final items = [receipt, ...additional.cast<Map<String, dynamic>>()];
+    final pending = [
+      for (final item in items)
+        if (!_recoverImageFile(root, item)) item,
+    ];
+    if (pending.isEmpty) {
+      db.execute('DELETE FROM chat_storage_meta_rows WHERE key=?', [
+        ChatStorageMetaKeys.pendingImageRemoval,
+      ]);
+    } else if (pending.length != items.length) {
+      db.execute('UPDATE chat_storage_meta_rows SET value=? WHERE key=?', [
+        _encodeRemovalReceipt(pending),
+        ChatStorageMetaKeys.pendingImageRemoval,
+      ]);
     }
-    db.execute('DELETE FROM chat_storage_meta_rows WHERE key=?', [
-      ChatStorageMetaKeys.pendingImageRemoval,
-    ]);
-    return true;
-  } on FileSystemException {
-    return false;
+    return pending.isEmpty;
   } finally {
     db.execute('COMMIT');
   }
 }
 
+bool _recoverImageFile(String root, Map<String, Object?> item) {
+  final token = item['token'];
+  if (token is! String || !Uuid.isValidUUID(fromString: token)) return false;
+  try {
+    final stage = _imageRemovalStage(root, token);
+    final type = FileSystemEntity.typeSync(stage.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return true;
+    if (type != FileSystemEntityType.file) return false;
+    final source = item['source'];
+    if (source == null) {
+      stage.deleteSync();
+    } else {
+      if (source is! String || p.isAbsolute(source)) return false;
+      final path = p.normalize(p.join(root, source));
+      if (!_imageRoots.any((dir) => p.isWithin(p.join(root, dir), path)) ||
+          FileSystemEntity.typeSync(path, followLinks: false) !=
+              FileSystemEntityType.notFound ||
+          !p.equals(
+            Directory(p.dirname(path)).resolveSymbolicLinksSync(),
+            p.join(
+              Directory(root).resolveSymbolicLinksSync(),
+              p.relative(p.dirname(path), from: root),
+            ),
+          )) {
+        return false;
+      }
+      stage.renameSync(path);
+    }
+    return true;
+  } on FileSystemException {
+    return false;
+  }
+}
+
 bool _hasFrozenImageSource(
-  Database db,
-  Set<String> owners,
+  List<ContextOperation> operations,
+  Set<String> groups,
   Set<String> revisions,
   File image,
 ) {
-  if (revisions.isEmpty) return false;
-  final groups = {
-    for (final row in db.select(
-      'SELECT coalesce(group_id,id) AS id FROM message_rows WHERE id IN (SELECT value FROM json_each(?))',
-      [jsonEncode(revisions.toList())],
-    ))
-      row['id'] as String,
-  };
-  final names = jsonEncode(owners.toList());
   // An imported native summary retains the frozen wire but drops its original
   // group IDs. Compare actual pixels only when this provenance is ambiguous.
   String? encoded;
@@ -394,54 +703,76 @@ bool _hasFrozenImageSource(
     return false;
   }
 
-  for (final row in db.select(
-    r"SELECT e.payload FROM extension_entity_rows e WHERE e.kind=? AND (e.id IN (SELECT value FROM json_each(?)) OR "
-    r"(instr(e.payload,'nativeSourceConversationId')>0 AND EXISTS(SELECT 1 FROM json_each(e.payload) op WHERE "
-    r"json_extract(op.value,'$.compressionDetails.nativeSourceConversationId') IN (SELECT value FROM json_each(?)))))",
-    [ContextOperation.entityKind, names, names],
-  )) {
-    final operations = [
-      for (final raw in jsonDecode(row['payload'] as String) as List)
-        ContextOperation.fromJson(raw as Map<String, dynamic>),
-    ];
-    final affected = ContextHistory.affectedOperations(
-      operations,
-      changedGroups: groups,
-    );
-    for (final op in operations) {
-      if (op.revoked) continue;
-      if (op.isNative && affected.contains(op.id)) return true;
-      if (op.isImportedNative && op.nativePayload!.output.any(hasPixels)) {
-        return true;
-      }
-      if (op.carried?.items.any(
-            (item) =>
-                revisions.contains(item.sourceMessageId) &&
-                (item.imageHandles.isNotEmpty ||
-                    (item.wire?['content'] is List &&
-                        (item.wire!['content'] as List).any(
-                          (part) =>
-                              part is Map && part['type'] == 'input_image',
-                        ))),
-          ) ==
-          true) {
-        return true;
-      }
+  final affected = ContextHistory.affectedOperations(
+    operations,
+    changedGroups: groups,
+  );
+  for (final op in operations) {
+    if (op.revoked) continue;
+    if (op.isNative && affected.contains(op.id)) return true;
+    if (op.isImportedNative && op.nativePayload!.output.any(hasPixels)) {
+      return true;
+    }
+    if (op.carried?.items.any(
+          (item) =>
+              revisions.contains(item.sourceMessageId) &&
+              (item.imageHandles.isNotEmpty ||
+                  (item.wire?['content'] is List &&
+                      (item.wire!['content'] as List).any(
+                        (part) => part is Map && part['type'] == 'input_image',
+                      ))),
+        ) ==
+        true) {
+      return true;
     }
   }
   return false;
 }
 
+typedef _Replacement = ({
+  String path,
+  String real,
+  FileStat stat,
+  int changeStamp,
+  String digest,
+});
 typedef _ImageAssetEdit = ({
   String id,
   String? primary,
+  _Replacement? replacement,
   String? extras,
   String? thumbnail,
 });
-List<_ImageAssetEdit>? _imageAssetEdits(
+
+bool _replacementsValid(
+  List<_ImageAssetEdit> edits, {
+  bool checkContent = false,
+}) {
+  for (final edit in edits) {
+    final saved = edit.replacement;
+    if (saved == null) continue;
+    try {
+      final file = File(saved.path), stat = file.statSync();
+      if (stat.type != FileSystemEntityType.file ||
+          !p.equals(file.resolveSymbolicLinksSync(), saved.real) ||
+          stat.size != saved.stat.size ||
+          stat.modified != saved.stat.modified ||
+          storageFileChangeStamp(file, stat) != saved.changeStamp ||
+          checkContent && digestBackupFile(file).sha256 != saved.digest) {
+        return false;
+      }
+    } on FileSystemException {
+      return false;
+    }
+  }
+  return true;
+}
+
+List<_ImageAssetEdit> _imageAssetEdits(
   Database db,
   String root,
   bool Function(String) matches,
+  void Function(String) keepPrimary,
 ) {
   final edits = <_ImageAssetEdit>[];
   // Asset IDs identify content. Two independent upload paths may share one ID.
@@ -467,20 +798,55 @@ List<_ImageAssetEdit>? _imageAssetEdits(
         continue;
       }
       if (primaryRemoved && remaining.isEmpty) {
-        edits.add((id: id, primary: null, extras: null, thumbnail: null));
+        edits.add((
+          id: id,
+          primary: null,
+          replacement: null,
+          extras: null,
+          thumbnail: null,
+        ));
         continue;
       }
       var primary = path;
+      _Replacement? replacement;
       if (primaryRemoved) {
-        final replacement = remaining.indexWhere(
-          (uri) => _paths(uri, root).any(
-            (alias) =>
-                FileSystemEntity.typeSync(alias, followLinks: false) ==
-                FileSystemEntityType.file,
-          ),
-        );
-        if (replacement < 0) return null;
-        primary = remaining.removeAt(replacement);
+        // Hash only when another upload will become the primary for this
+        // content ID. An independently replaced file is not a surviving copy.
+        String? sourceDigest;
+        final original = File(_paths(path, root).first);
+        for (final uri in remaining) {
+          try {
+            final physical = _paths(uri, root).firstOrNull;
+            if (physical == null) continue;
+            final file = File(physical);
+            final real = file.resolveSymbolicLinksSync();
+            final stat = file.statSync();
+            if (stat.type != FileSystemEntityType.file ||
+                stat.size != original.lengthSync()) {
+              continue;
+            }
+            final changeStamp = storageFileChangeStamp(file, stat);
+            if (changeStamp == null) continue;
+            sourceDigest ??= digestBackupFile(original).sha256;
+            if (digestBackupFile(file).sha256 != sourceDigest) continue;
+            primary = uri;
+            replacement = (
+              path: file.path,
+              real: real,
+              stat: stat,
+              changeStamp: changeStamp,
+              digest: sourceDigest,
+            );
+            break;
+          } on FileSystemException {
+            continue;
+          }
+        }
+        if (replacement == null) {
+          keepPrimary(path);
+          continue;
+        }
+        remaining.remove(primary);
       }
       if (remaining.isEmpty) {
         extras.remove('localPaths');
@@ -490,6 +856,7 @@ List<_ImageAssetEdit>? _imageAssetEdits(
       edits.add((
         id: id,
         primary: primary,
+        replacement: replacement,
         extras: jsonEncode(extras),
         thumbnail: thumbnailRemoved ? null : thumbnail,
       ));
@@ -526,35 +893,83 @@ MessagePart? _detachImage(
   } on FormatException {
     return null;
   }
-  if (event is! Map) return null;
+  if (event is! Map<String, dynamic>) return null;
   var changed = false;
-  final metadata = event['metadata'];
-  if (metadata is Map) {
-    final result = metadata['mcpResult'];
-    if (result is Map && result['imageUris'] is List) {
-      final images = result['imageUris'] as List;
-      for (var i = 0; i < images.length; i++) {
-        if (images[i] is String && matches(images[i] as String)) {
-          // Preserve ordinals used by other images' pins and exclusions.
-          images[i] = ImagePart.deleted.uri;
-          changed = true;
-        }
+  final metadata = event['metadata'] is Map<String, dynamic>
+      ? event['metadata'] as Map<String, dynamic>
+      : <String, dynamic>{};
+  final content = event['content'];
+  var result = readMcpResultMetadata(metadata);
+  final legacy =
+      result == null && content is String && hasLegacyMcpImageEncoding(content);
+  McpToolResult? envelope;
+  if (legacy) {
+    envelope = tryDecodeLegacyMcpToolResultEnvelope(content);
+    result = mcpResultMetadata(
+      envelope?.imageUris ?? parseToolResultImages(content).$2,
+    );
+  }
+  if (result?['imageUris'] case final List images) {
+    for (var i = 0; i < images.length; i++) {
+      if (images[i] is String && matches(images[i] as String)) {
+        // Preserve ordinals used by other images' pins and exclusions.
+        images[i] = ImagePart.deleted.uri;
+        changed = true;
       }
     }
-    final preview = browserPreviewImageFromToolEvent(event);
-    if (preview != null && matches(preview)) {
-      (metadata['browser'] as Map).remove('previewImage');
-      changed = true;
+  }
+  final preview = browserPreviewImageFromToolEvent(event);
+  if (preview != null && matches(preview)) {
+    (metadata['browser'] as Map).remove('previewImage');
+    changed = true;
+  }
+  if (content is String) {
+    var body = content, prefix = '';
+    final suffixStart = mcpImageSuffixOffset(result, content);
+    if (envelope != null) {
+      body = envelope.legacyBody!;
+    } else if (suffixStart != null) {
+      // Converted envelopes have a separate attachment list. Keep its source
+      // boundary even when the caption ends inside a Markdown code block.
+      final caption = content.substring(0, suffixStart);
+      prefix = _removeMarkdownImage(caption, matches, deletedLabel);
+      if (prefix != caption) changed = true;
+      result![kMcpImageSuffixOffsetKey] = prefix.length;
+      body = content.substring(suffixStart);
+    } else if (event['name'] == 'browser' && content.startsWith('{')) {
+      // Page JSON is an observation, even if its text contains Markdown.
+      final newline = content.indexOf('\n');
+      final end = newline < 0 ? content.length : newline;
+      prefix = content.substring(0, end);
+      body = content.substring(end);
+    } else if (content.contains(String.fromCharCode(kMcpStructuredImageOpen))) {
+      body = replaceLegacyMcpPrivateImageLines(
+        content,
+        (uri) => matches(uri) ? deletedLabel : null,
+      );
+      if (body != content) changed = true;
+    }
+    final next = _removeMarkdownImage(body, matches, deletedLabel);
+    if (next != body) changed = true;
+    if (changed) {
+      if (envelope != null) result![kMcpImageSuffixOffsetKey] = next.length;
+      event['content'] = envelope == null
+          ? '$prefix$next'
+          : [
+              if (next.isNotEmpty) next,
+              for (final uri in mcpResultImageUris(result))
+                uri == ImagePart.deleted.uri
+                    ? deletedLabel
+                    : '![](${encodeMarkdownImageDestination(uri)})',
+            ].join('\n');
     }
   }
-  if (event['content'] case final String content) {
-    final next = _removeMarkdownImage(content, matches, deletedLabel);
-    if (next != content) {
-      event['content'] = next;
-      changed = true;
-    }
+  if (!changed) return null;
+  if (result != null) {
+    metadata[kMcpResultMetadataKey] = result;
+    event['metadata'] = metadata;
   }
-  return changed ? ToolCallPart(jsonEncode(event)) : null;
+  return ToolCallPart(jsonEncode(event));
 }
 
 String _removeMarkdownImage(
@@ -562,19 +977,39 @@ String _removeMarkdownImage(
   bool Function(String) matches,
   String label,
 ) {
-  if (!text.contains('![') && !text.toLowerCase().contains('<img')) return text;
+  if (!text.contains('[') && !text.contains('<')) return text;
   final document = MarkdownParser(
     inlineSyntaxes: const [LocalImagePathSyntax()],
   ).parse(text);
-  final spans = <SourceSpan>[];
+  final edits = <({int start, int end, String text})>[];
   void visit(MarkdownNode node) {
     final uri = switch (node) {
-      ImageNode(:final destination) => destination,
+      ImageNode(:final destination) ||
+      LinkNode(:final destination) => destination,
       HtmlElementNode(tag: 'img', :final attributes) => attributes['src'],
+      HtmlElementNode(tag: 'a', :final attributes) => attributes['href'],
       _ => null,
     };
     if (uri != null && matches(uri)) {
-      spans.add(node.span);
+      final span = node.span;
+      final link =
+          node is LinkNode || node is HtmlElementNode && node.tag == 'a';
+      if (link &&
+          node.children.isNotEmpty &&
+          !(node is LinkNode && node.autolink) &&
+          node.children.map(toPlainText).join() != uri) {
+        // Strip only the link wrapper. Keep the authored caption, formatting
+        // and any other picture nested inside, in their original source spans.
+        final first = node.children.first.span.start,
+            last = node.children.last.span.end;
+        edits.add((start: span.start, end: first, text: ''));
+        for (final child in node.children) {
+          visit(child);
+        }
+        edits.add((start: last, end: span.end, text: ' ($label)'));
+      } else {
+        edits.add((start: span.start, end: span.end, text: label));
+      }
       return;
     }
     for (final child in node.children) {
@@ -583,8 +1018,8 @@ String _removeMarkdownImage(
   }
 
   visit(document);
-  for (final span in spans.reversed) {
-    text = text.replaceRange(span.start, span.end, label);
+  for (final edit in edits.reversed) {
+    text = text.replaceRange(edit.start, edit.end, edit.text);
   }
   return text;
 }

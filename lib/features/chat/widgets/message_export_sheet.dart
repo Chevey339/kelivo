@@ -120,12 +120,12 @@ _Parsed _imageExportPartsFromMessage(
   ChatMessage message, {
   String? textOverride,
 }) {
-  final images = <String>[];
+  final images = <ImagePart>[];
   final docs = <_DocRef>[];
   for (final part in message.parts) {
     if (part is ImagePart) {
       final uri = part.uri.trim();
-      if (uri.isNotEmpty) images.add(uri);
+      if (uri.isNotEmpty) images.add(part);
     } else if (part is FilePart) {
       docs.add(
         _DocRef(
@@ -146,6 +146,7 @@ Future<void> _writeExportBlocks(
   required bool includeThinking,
   required bool includeTools,
   required String thinkingLabel,
+  required String deletedImageLabel,
   required String Function(int) quoteMarker,
   required bool markdown,
   UiMessageText? uiText,
@@ -203,6 +204,9 @@ Future<void> _writeExportBlocks(
             : ordinary(start, end);
         if (body.isEmpty) continue;
         buf.writeln(body);
+        buf.writeln('');
+      case ImagePart() when part == ImagePart.deleted:
+        buf.writeln(deletedImageLabel);
         buf.writeln('');
       case ImagePart(:final uri):
         final trimmed = uri.trim();
@@ -285,6 +289,9 @@ Future<String> exportMessageBlocksForTesting(
     includeThinking: showThinkingAndToolCards,
     includeTools: showThinkingAndToolCards,
     thinkingLabel: 'Thinking',
+    deletedImageLabel: lookupAppLocalizations(
+      locale,
+    ).storageAttachmentImageDeleted,
     quoteMarker: lookupAppLocalizations(locale).selectionQuoteMarker,
     markdown: markdown,
     uiText: uiText,
@@ -942,6 +949,7 @@ Future<void> exportChatMessagesMarkdown(
         includeThinking: includeThinking,
         includeTools: showThinkingAndToolCards,
         thinkingLabel: thinkingLabel,
+        deletedImageLabel: l10n.storageAttachmentImageDeleted,
         quoteMarker: l10n.selectionQuoteMarker,
         uiText: captures.projections[msg.id],
         markdown: true,
@@ -1072,6 +1080,7 @@ Future<void> exportChatMessagesTxt(
         includeThinking: includeThinking,
         includeTools: showThinkingAndToolCards,
         thinkingLabel: thinkingLabel,
+        deletedImageLabel: l10n.storageAttachmentImageDeleted,
         quoteMarker: l10n.selectionQuoteMarker,
         uiText: captures.projections[msg.id],
         markdown: false,
@@ -2780,8 +2789,11 @@ class _ExportedBubble extends StatelessWidget {
     );
     final mdText = StringBuffer();
     if (parsed.text.isNotEmpty) mdText.writeln(_softBreakMd(parsed.text));
-    for (final p in parsed.images) {
-      mdText.writeln('\n![](${SandboxPathResolver.fix(p)})\n');
+    for (final image in parsed.images) {
+      final label = image == ImagePart.deleted
+          ? AppLocalizations.of(context)!.storageAttachmentImageDeleted
+          : '![](${SandboxPathResolver.fix(image.uri.trim())})';
+      mdText.writeln('\n$label\n');
     }
     for (final d in parsed.docs) {
       mdText.writeln('\n- ${d.fileName}  `(${d.mime})`');
@@ -2985,7 +2997,7 @@ Future<void> _runWithExportingOverlay(
 
 class _Parsed {
   final String text;
-  final List<String> images;
+  final List<ImagePart> images;
   final List<_DocRef> docs;
   _Parsed(this.text, this.images, this.docs);
 }

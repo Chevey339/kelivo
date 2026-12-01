@@ -11,7 +11,11 @@ import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/storage/attachment_file_lock.dart';
+import 'package:Kelivo/core/services/storage/storage_image_source.dart';
 import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
+import 'package:Kelivo/features/browser/models/browser_tool_presentation.dart';
+import 'package:Kelivo/shared/markdown/tool_result_images.dart';
+import 'package:Kelivo/utils/mcp_structured_image.dart';
 import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
@@ -61,6 +65,111 @@ void main() {
         confirmed,
         deletedLabel: 'Image deleted',
       )).deleted;
+
+  test(
+    'one mixed batch detaches both images in original and fork, but keeps the avatar and unselected duplicate',
+    () async {
+      final second = await fixture.file('upload/second.png');
+      final unused = await fixture.file('avatars/unused.png');
+      final avatar = await fixture.file('avatars/current.png');
+      final keep = await fixture.file('upload/keep.png');
+      await fixture.assistants([
+        {'id': 'owner', 'name': 'A', 'avatar': avatar.path},
+      ]);
+      final chat = ChatService(existingRepository: repo);
+      await chat.init();
+      addTearDown(chat.close);
+      await chat.runAssetReferenceMaintenance();
+      final c = await chat.createConversation(title: 'Original');
+      await chat.addMessage(
+        conversationId: c.id,
+        role: 'user',
+        parts: [
+          const TextPart('before'),
+          ImagePart(uri: uri),
+          ImagePart(uri: second.path),
+          ImagePart(uri: keep.path),
+          const TextPart('after'),
+        ],
+      );
+      final fork = (await chat.duplicateConversation(c.id))!;
+      final entries = (await StorageUsageService.readUploadFiles()).images;
+      var reviews = 0;
+      final result = (await StorageUsageService.removeChatImages(
+        entries.where((e) => e.path != keep.path),
+        deletedLabel: 'Image deleted',
+        confirm: (preview) async {
+          reviews++;
+          expect(preview.count, 3);
+          expect(preview.conversations, {c.id, fork.id});
+          return true;
+        },
+      ))!;
+      expect(reviews, 1);
+      expect(result.paths, {photo.path, second.path, unused.path});
+      expect(result.conversations, {c.id, fork.id});
+      expect(result.changedRevisions, hasLength(2));
+      for (final id in result.changedRevisions) {
+        final parts = (await repo.getMessage(id))!.parts;
+        expect(parts.first, const TextPart('before'));
+        expect(parts.last, const TextPart('after'));
+        expect(parts.sublist(1, 3), [ImagePart.deleted, ImagePart.deleted]);
+        expect((parts[3] as ImagePart).unavailable, isFalse);
+      }
+      expect(await keep.readAsBytes(), [1, 2, 3]);
+      expect(avatar.existsSync(), isTrue);
+      expect(unused.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'revalidates changes during confirmation without granting new chat owners',
+    () async {
+      final other = await fixture.file('upload/other.png');
+      await message('Original', [
+        ImagePart(uri: uri),
+        ImagePart(uri: other.path),
+      ]);
+      final files = (await StorageUsageService.readUploadFiles()).images;
+      final result = (await StorageUsageService.removeChatImages(
+        files,
+        deletedLabel: 'Image deleted',
+        confirm: (preview) async {
+          expect(preview.conversations, hasLength(1));
+          await message('New owner', [ImagePart(uri: uri)]);
+          return true;
+        },
+      ))!;
+      expect(result.paths, {other.path});
+      expect(photo.existsSync(), isTrue);
+    },
+  );
+
+  test(
+    'a failed batch commit restores every original and every message part',
+    () async {
+      final other = await fixture.file('upload/other.png');
+      final msg = await message('Both', [
+        ImagePart(uri: uri),
+        ImagePart(uri: other.path),
+      ]);
+      final files = (await StorageUsageService.readUploadFiles()).images;
+      await fixture.database.customStatement(
+        "CREATE TRIGGER stop_batch BEFORE UPDATE OF payload ON message_part_rows BEGIN SELECT RAISE(ABORT,'write failed'); END",
+      );
+      await expectLater(
+        StorageUsageService.removeChatImages(
+          files,
+          deletedLabel: 'Image deleted',
+          confirm: (_) async => true,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(await other.readAsBytes(), [1, 2, 3]);
+      expect(await photo.readAsBytes(), [1, 2, 3]);
+      expect((await repo.getMessage(msg.id))!.parts, msg.parts);
+    },
+  );
 
   test(
     'explicit removal detaches only the selected PNG in every fork and preserves other uploads and their pixels',
@@ -170,6 +279,188 @@ void main() {
   );
 
   test(
+    'old tool results detach selected images, keep sibling positions and open the source chat',
+    () async {
+      photo = await fixture.file('images/mcp_img_old.png');
+      uri = SandboxPathResolver.canonicalize(photo.path);
+      final keep = await fixture.file('images/mcp_img_keep.png');
+      final chats = <ChatMessage>[];
+      for (final content in [
+        encodeLegacyMcpToolResultEnvelope(
+          text: 'Caption\n```\nopen fence',
+          imageUris: [uri, keep.path],
+        ),
+        'Caption\n```\nopen fence\n${encodeMcpStructuredImage(photo.path)}\n${encodeMcpStructuredImage(keep.path)}',
+      ]) {
+        final msg = await message('Tool', [
+          ToolCallPart(jsonEncode({'name': 'tool', 'content': content})),
+        ]);
+        chats.add(msg);
+        final source = await findStorageImageSource(
+          path: photo.path,
+          conversationId: msg.conversationId,
+          isCurrent: () => true,
+        );
+        expect(source.messageId, msg.id);
+      }
+      final owners = {for (final msg in chats) msg.conversationId};
+      final entry = await list();
+      expect(entry.conversations.keys.toSet(), owners);
+      final result = await StorageUsageService.removeChatImages(
+        [entry],
+        deletedLabel: 'Image deleted',
+        confirm: (preview) async {
+          expect(preview.conversations, owners);
+          return true;
+        },
+      );
+      expect(result!.changedRevisions, {for (final msg in chats) msg.id});
+      for (final msg in chats) {
+        final part =
+            (await repo.getMessage(msg.id))!.parts.single as ToolCallPart;
+        final event = jsonDecode(part.payloadJson);
+        expect(event['metadata'][kMcpResultMetadataKey]['imageUris'], [
+          ImagePart.deleted.uri,
+          keep.path,
+        ]);
+        final markdown = toolResultContentForModel(event['content']);
+        expect(markdown, startsWith('Caption'));
+        final (caption, images) = parseToolResultImages(
+          event['content'],
+          metadata: event['metadata'],
+        );
+        expect(caption, 'Caption\n```\nopen fence\nImage deleted');
+        expect(images, contains(keep.path));
+        expect(
+          markdown,
+          endsWith(
+            'Image deleted\n![](${encodeMarkdownImageDestination(keep.path)})',
+          ),
+        );
+        expect(markdown, isNot(contains('mcp_img_old.png')));
+      }
+      expect(await keep.exists(), isTrue);
+      photo = keep;
+      expect(await remove(await list()), isTrue);
+      for (final msg in chats) {
+        final part =
+            (await repo.getMessage(msg.id))!.parts.single as ToolCallPart;
+        final event = jsonDecode(part.payloadJson);
+        expect(event['metadata'][kMcpResultMetadataKey]['imageUris'], [
+          ImagePart.deleted.uri,
+          ImagePart.deleted.uri,
+        ]);
+        final markdown = toolResultContentForModel(event['content']);
+        expect(markdown, endsWith('Image deleted\nImage deleted'));
+        expect(markdown, isNot(contains('mcp_img_keep.png')));
+      }
+    },
+  );
+
+  test(
+    'removing a browser screenshot preserves page details and clears its preview',
+    () async {
+      photo = await fixture.file('images/mcp_img_browser.png');
+      uri = SandboxPathResolver.canonicalize(photo.path);
+      final page = {
+        'url': 'https://example.com',
+        'title': 'Example',
+        'content': 'Literal ![]($uri)',
+      };
+      final observation = jsonEncode({'ok': true, 'page': page});
+      final msg = await message('Browse', [
+        ToolCallPart(
+          jsonEncode({
+            'name': 'browser',
+            'arguments': {'action': 'screenshot'},
+            'content': '$observation\n![]($uri)',
+            'metadata': {
+              'browser': {'previewImage': uri},
+              kMcpResultMetadataKey: mcpResultMetadata([uri]),
+            },
+          }),
+        ),
+      ]);
+      expect(await remove(await list()), isTrue);
+      final part =
+          (await repo.getMessage(msg.id))!.parts.single as ToolCallPart;
+      final event = jsonDecode(part.payloadJson);
+      final action = BrowserToolAction(
+        id: 'screenshot',
+        arguments: event['arguments'],
+        content: event['content'],
+        metadata: event['metadata'],
+      );
+      expect(event['content'], '$observation\nImage deleted');
+      expect(action.page, page);
+      expect(action.hasPage, isTrue);
+      expect(action.previewImage, isNull);
+    },
+  );
+
+  test(
+    'angle-bracket links to absolute paths with spaces count in the preview and retain their caption',
+    () async {
+      photo = await fixture.file('upload/one space.png');
+      final msg = await message('Links', [TextPart('[open](<${photo.path}>)')]);
+      final entry = await list();
+      expect(entry.conversations.keys.toSet(), {msg.conversationId});
+      final result = await StorageUsageService.removeChatImages(
+        [entry],
+        deletedLabel: 'Image deleted',
+        confirm: (preview) async {
+          expect(preview.conversations, {msg.conversationId});
+          return true;
+        },
+      );
+      expect(result!.paths, {photo.path});
+      expect((await repo.getMessage(msg.id))!.content, 'open (Image deleted)');
+    },
+  );
+
+  test(
+    'a same-size replacement with the original mtime survives confirmation',
+    () async {
+      final msg = await message('Original', [ImagePart(uri: uri)]);
+      final entry = await list();
+      final result = await StorageUsageService.removeChatImages(
+        [entry],
+        deletedLabel: 'Image deleted',
+        confirm: (_) async {
+          await photo.writeAsBytes([4, 5, 6]);
+          await photo.setLastModified(entry.modifiedAt);
+          return true;
+        },
+      );
+      expect(result!.paths, isEmpty);
+      expect(result.changedRevisions, isEmpty);
+      expect(await photo.readAsBytes(), [4, 5, 6]);
+      expect((await repo.getMessage(msg.id))!.parts, msg.parts);
+    },
+  );
+
+  test(
+    'removal preserves Markdown and HTML captions, nested pictures, code and unrelated links',
+    () async {
+      final keep = await fixture.file('upload/keep.png');
+      final keepUri = SandboxPathResolver.canonicalize(keep.path);
+      final msg = await message('Links', [
+        TextPart(
+          'Before [**view**]($uri) and <a href="$uri">photo</a>. '
+          '[![keep]($keepUri)]($uri) and [other]($keepUri). `[sample]($uri)`',
+        ),
+      ]);
+      expect(await remove(await list()), isTrue);
+      expect(
+        (await repo.getMessage(msg.id))!.content,
+        'Before **view** (Image deleted) and photo (Image deleted). '
+        '![keep]($keepUri) (Image deleted) and [other]($keepUri). `[sample]($uri)`',
+      );
+      expect(keep.existsSync(), isTrue);
+    },
+  );
+
+  test(
     'confirmation cannot authorize a newly affected chat or a replacement file',
     () async {
       final msg = await message('First', [ImagePart(uri: uri)]);
@@ -197,7 +488,9 @@ void main() {
     expect(await photo.readAsBytes(), [1, 2, 3]);
     expect((await repo.getMessage(msg.id))!.parts.single, ImagePart(uri: uri));
     await fixture.database.customStatement('DROP TRIGGER abort_removal');
-    expect(await remove(entry), isTrue);
+    // Restoring the staged file changes its status timestamp. The gallery
+    // refresh after a failed deletion supplies a fresh selection for retry.
+    expect(await remove(await list()), isTrue);
   });
 
   test(
@@ -229,6 +522,52 @@ void main() {
       await recoverStoredChatImageRemoval(fixture.root.path);
       expect(photo.existsSync(), isFalse);
       expect(stage.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'interrupted batch restores all available destinations and retries just the occupied one',
+    () async {
+      const first = '1e2b7cf8-6b01-4943-8f24-231d20870349';
+      const next = '2e2b7cf8-6b01-4943-8f24-231d20870349';
+      final other = await fixture.file('upload/other.png', [4]);
+      final held = await photo.rename(
+        '${fixture.root.path}/.kelivo-pending-chat-image-$first',
+      );
+      await other.rename(
+        '${fixture.root.path}/.kelivo-pending-chat-image-$next',
+      );
+      await photo.writeAsBytes([99]);
+      await fixture.database.customStatement(
+        'INSERT INTO chat_storage_meta_rows(key,value) VALUES (?,?)',
+        [
+          ChatStorageMetaKeys.pendingImageRemoval,
+          jsonEncode({
+            'token': first,
+            'source': 'upload/chat.png',
+            'additional': [
+              {'token': next, 'source': 'upload/other.png'},
+            ],
+          }),
+        ],
+      );
+      await recoverStoredChatImageRemoval(fixture.root.path);
+      expect(await other.readAsBytes(), [4]);
+      expect(await photo.readAsBytes(), [99]);
+      expect(await held.readAsBytes(), [1, 2, 3]);
+      final pending = await fixture.database
+          .customSelect(
+            "SELECT value FROM chat_storage_meta_rows WHERE key='${ChatStorageMetaKeys.pendingImageRemoval}'",
+          )
+          .getSingle();
+      expect(jsonDecode(pending.read<String>('value')), {
+        'token': first,
+        'source': 'upload/chat.png',
+      });
+      await photo.delete();
+      await recoverStoredChatImageRemoval(fixture.root.path);
+      expect(await photo.readAsBytes(), [1, 2, 3]);
+      expect(held.existsSync(), isFalse);
     },
   );
 
@@ -297,7 +636,64 @@ void main() {
           }),
         ],
       );
-      expect(await remove(await list()), isTrue);
+      final entries = [await list()];
+      final retained = await StorageUsageService.removeChatImages(
+        entries,
+        deletedLabel: 'Image deleted',
+        confirm: (preview) async {
+          expect(preview.conversations, {intended.conversationId});
+          await other.delete();
+          return true;
+        },
+      );
+      expect(retained!.paths, isEmpty);
+      expect(await photo.readAsBytes(), [1, 2, 3]);
+      expect(
+        (await repo.getMessage(intended.id))!.parts.single,
+        ImagePart(uri: uri, assetId: 'shared'),
+      );
+      await other.writeAsBytes([1, 2, 3]);
+      final overwritten = await StorageUsageService.removeChatImages(
+        entries,
+        deletedLabel: 'Image deleted',
+        confirm: (_) async {
+          final time = other.lastModifiedSync();
+          await other.writeAsBytes([9, 8, 7]);
+          await other.setLastModified(time);
+          return true;
+        },
+      );
+      expect(overwritten!.paths, isEmpty);
+      expect(await photo.readAsBytes(), [1, 2, 3]);
+      expect(await other.readAsBytes(), [9, 8, 7]);
+      await other.writeAsBytes([1, 2, 3]);
+
+      final nowShared = await StorageUsageService.removeChatImages(
+        entries,
+        deletedLabel: 'Image deleted',
+        confirm: (preview) async {
+          expect(preview.conversations, {intended.conversationId});
+          await repo.putMessage(
+            survivor.copyWith(
+              parts: [ImagePart(uri: uri, assetId: 'shared')],
+            ),
+          );
+          return true;
+        },
+      );
+      expect(nowShared!.paths, isEmpty);
+      expect(photo.existsSync(), isTrue);
+      await repo.putMessage(survivor);
+      final removed = await StorageUsageService.removeChatImages(
+        entries,
+        deletedLabel: 'Image deleted',
+        confirm: (preview) async {
+          expect(preview.conversations, {intended.conversationId});
+          return true;
+        },
+      );
+      expect(removed!.conversations, {intended.conversationId});
+      expect(removed.paths, {photo.path});
       final asset = await fixture.database
           .customSelect("SELECT path FROM asset_rows WHERE id='shared'")
           .getSingle();

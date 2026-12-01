@@ -16,6 +16,7 @@ class IosCheckbox extends StatefulWidget {
     this.semanticLabel,
     this.enableHaptics = true,
     this.hitTestSize = 32,
+    this.visualAlignment = Alignment.center,
     this.borderWidth = 2.0,
   });
 
@@ -25,6 +26,8 @@ class IosCheckbox extends StatefulWidget {
   // Visual configuration
   final double size; // visual circle diameter
   final double hitTestSize; // tap target size
+  /// Position of the visible circle within the tap target.
+  final AlignmentGeometry visualAlignment;
   final double borderWidth;
   final Color? activeColor;
   final Color? borderColor;
@@ -103,7 +106,8 @@ class _IosCheckboxState extends State<IosCheckbox> {
         child: SizedBox(
           width: tapSize,
           height: tapSize,
-          child: Center(
+          child: Align(
+            alignment: widget.visualAlignment,
             child: AnimatedScale(
               scale: pressScale,
               duration: MediaQuery.disableAnimationsOf(context)
