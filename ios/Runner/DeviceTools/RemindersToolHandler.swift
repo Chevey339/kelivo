@@ -144,18 +144,9 @@ final class RemindersToolHandler {
 
     if let dueRaw = (args["due"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
        !dueRaw.isEmpty {
-      let calendar = DeviceToolsSupport.isoCalendar()
-      guard let due = DeviceToolsSupport.parseTime(dueRaw, calendar: calendar) else {
+      guard Self.setDue(dueRaw, on: reminder, calendar: DeviceToolsSupport.isoCalendar()) else {
         return DeviceToolsSupport.invalidTimePayload(dueRaw)
       }
-      // EventKit requires startDateComponents whenever dueDateComponents is set.
-      // Date-only `yyyy-MM-dd` is an all-day reminder (no time components).
-      let units: Set<Calendar.Component> = DeviceToolsSupport.isDateOnly(dueRaw)
-        ? [.year, .month, .day]
-        : [.year, .month, .day, .hour, .minute, .second, .timeZone]
-      let components = calendar.dateComponents(units, from: due)
-      reminder.startDateComponents = components
-      reminder.dueDateComponents = components
     }
 
     do {
@@ -178,6 +169,27 @@ final class RemindersToolHandler {
     ]
     Self.applyDue(reminder, to: &payload, calendar: DeviceToolsSupport.isoCalendar())
     return DeviceToolsSupport.jsonString(payload)
+  }
+
+  static func setDue(_ raw: String, on reminder: EKReminder, calendar: Calendar) -> Bool {
+    guard let due = DeviceToolsSupport.parseDateInput(raw, calendar: calendar) else { return false }
+    let units: Set<Calendar.Component> = due.isDateOnly
+      ? [.year, .month, .day]
+      : [.year, .month, .day, .hour, .minute, .second, .timeZone]
+    var components = calendar.dateComponents(units, from: due.date)
+    if !due.isDateOnly {
+      // Pin the offset when the local clock would select the other occurrence of a repeated hour.
+      let zone = calendar.timeZone
+      let offset = zone.secondsFromGMT(for: due.date)
+      if let resolved = calendar.date(from: components), zone.secondsFromGMT(for: resolved) != offset {
+        components.timeZone = TimeZone(secondsFromGMT: offset)
+      }
+      reminder.addAlarm(EKAlarm(relativeOffset: 0))
+    }
+    // Set the due time zone before EventKit interprets the matching start for the zero-offset alarm.
+    reminder.dueDateComponents = components
+    reminder.startDateComponents = components
+    return true
   }
 
   func complete(args: [String: Any]) -> String {

@@ -80,39 +80,32 @@ enum DeviceToolsSupport {
     return calendar
   }
 
-  /// True when the raw string is a date-only `yyyy-MM-dd` (no time).
-  static func isDateOnly(_ raw: String) -> Bool {
-    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard text.count == 10 else { return false }
-    let parts = text.split(separator: "-")
-    return parts.count == 3
-      && parts[0].count == 4 && parts[0].allSatisfy(\.isNumber)
-      && parts[1].count == 2 && parts[1].allSatisfy(\.isNumber)
-      && parts[2].count == 2 && parts[2].allSatisfy(\.isNumber)
+  static func parseTime(_ raw: String, calendar: Calendar) -> Date? {
+    parseDateInput(raw, calendar: calendar)?.date
   }
 
   /// Parses epoch milliseconds, offset date-times, local date-times, and
   /// plain dates (interpreted at local midnight).
-  static func parseTime(_ raw: String, calendar: Calendar) -> Date? {
+  static func parseDateInput(_ raw: String, calendar: Calendar) -> (date: Date, isDateOnly: Bool)? {
     let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     if !text.isEmpty, text.allSatisfy({ $0.isNumber }), let millis = Double(text) {
-      return Date(timeIntervalSince1970: millis / 1000.0)
+      return (Date(timeIntervalSince1970: millis / 1000.0), false)
     }
 
     let isoWithFraction = ISO8601DateFormatter()
     isoWithFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    if let date = isoWithFraction.date(from: text) { return date }
+    if let date = isoWithFraction.date(from: text) { return (date, false) }
 
     let iso = ISO8601DateFormatter()
     iso.formatOptions = [.withInternetDateTime]
-    if let date = iso.date(from: text) { return date }
+    if let date = iso.date(from: text) { return (date, false) }
 
     for format in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd"] {
       let formatter = DateFormatter()
       formatter.locale = Locale(identifier: "en_US_POSIX")
       formatter.timeZone = calendar.timeZone
       formatter.dateFormat = format
-      if let date = formatter.date(from: text) { return date }
+      if let date = formatter.date(from: text) { return (date, format == "yyyy-MM-dd") }
     }
     return nil
   }

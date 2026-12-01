@@ -1,4 +1,5 @@
 import Flutter
+import EventKit
 import UIKit
 import XCTest
 import HealthKit
@@ -6,6 +7,42 @@ import ActivityKit
 import UserNotifications
 import CoreLocation
 @testable import Runner
+
+final class RemindersToolTests: XCTestCase {
+  func testDateOnlyRemindersHaveNoTimeOrAlarm() throws {
+    let store = EKEventStore()
+    let calendar = Calendar(identifier: .iso8601)
+    for raw in ["2026-12-02", "2026-12-2", "2026/12/02"] {
+      let reminder = EKReminder(eventStore: store)
+      XCTAssertTrue(RemindersToolHandler.setDue(raw, on: reminder, calendar: calendar), raw)
+      let due = try XCTUnwrap(reminder.dueDateComponents)
+      XCTAssertEqual(due.day, 2, raw)
+      XCTAssertNil(due.hour, raw)
+      XCTAssertFalse(reminder.hasAlarms, raw)
+    }
+  }
+
+  func testTimedRemindersFireAtMidnightAndBothOccurrencesOfARepeatedHour() throws {
+    var calendar = Calendar(identifier: .iso8601)
+    calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+    let store = EKEventStore()
+    let inputs = ["2027-11-07T00:00:00-07:00", "2027-11-07T01:30:00-07:00", "2027-11-07T01:30:00-08:00"]
+    for raw in inputs {
+      let expected = try XCTUnwrap(ISO8601DateFormatter().date(from: raw))
+      let reminder = EKReminder(eventStore: store)
+      XCTAssertTrue(RemindersToolHandler.setDue(raw, on: reminder, calendar: calendar), raw)
+      let start = try XCTUnwrap(reminder.startDateComponents)
+      let due = try XCTUnwrap(reminder.dueDateComponents)
+      XCTAssertEqual(calendar.date(from: start), expected, raw)
+      XCTAssertEqual(calendar.date(from: due), expected, raw)
+      let alarms = try XCTUnwrap(reminder.alarms)
+      XCTAssertEqual(alarms.count, 1, raw)
+      let alarm = try XCTUnwrap(alarms.first)
+      XCTAssertNil(alarm.absoluteDate, raw)
+      XCTAssertEqual(alarm.relativeOffset, 0, raw)
+    }
+  }
+}
 
 private final class SelectionMenuTestMessenger: NSObject, FlutterBinaryMessenger {
   var calls: [FlutterMethodCall] = []
