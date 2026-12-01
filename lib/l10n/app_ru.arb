@@ -5244,6 +5244,8 @@
   "backupForgetDisablesAutomaticHint": "Если отключить эту функцию, автоматические резервные копии также будут отключены.",
   "backupManualPasswordHint": "Введите пароль, заданный для зашифрованных резервных копий.",
   "backupManualPasswordNotSaved": "Не удалось сохранить пароль на этом устройстве. Резервное копирование продолжится.",
+  "backupEncryptionAlgorithm": "Алгоритм шифрования",
+  "backupEncryptionAlgorithmHint": "По умолчанию используется AES-256-GCM. ChaCha20-Poly1305 может ускорить создание больших резервных копий. Для их восстановления нужна версия Kelivo, поддерживающая ChaCha20-Poly1305.",
   "backupEncryptionChangePassword": "Изменить пароль резервной копии",
   "backupMacKeychainNeedsUnlock": "macOS не удалось разблокировать связку ключей «login». Откройте «Связка ключей» (Keychain Access), разблокируйте «login», затем повторите попытку в Kelivo.",
   "backupMacOpenKeychainAccess": "Открыть «Связку ключей»",

@@ -26,6 +26,7 @@ import '../../database/message_timeline_index.dart';
 import '../../database/chat_database_repository.dart';
 import '../../database/schema_migrations.dart';
 import '../../models/backup.dart';
+import '../../models/backup_encryption_algorithm.dart';
 import '../../models/chat_message.dart';
 import '../../models/message_part.dart';
 import '../../models/conversation.dart';
@@ -742,6 +743,9 @@ class DataSync {
         businessPreferences?.getBool('backup_encryption_enabled_v1') == true) {
       throw const FormatException('backup_password_required');
     }
+    final algorithm = BackupEncryptionAlgorithm.fromPreference(
+      businessPreferences?.get(BackupEncryptionAlgorithm.preferenceKey),
+    );
     final archive = await _prepareBackupArchive(
       chatService: chatService,
       verifyPayload: false,
@@ -769,6 +773,7 @@ class DataSync {
         source: archive.file,
         destination: encrypted,
         password: password,
+        algorithm: algorithm,
         onProgress: onProgress,
         cancelToken: cancelToken,
       );

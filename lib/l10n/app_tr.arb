@@ -5244,6 +5244,8 @@
   "backupForgetDisablesAutomaticHint": "Bunu kapatmak otomatik yedeklemeyi de kapatır.",
   "backupManualPasswordHint": "Şifreli yedekler için belirlediğiniz parolayı girin.",
   "backupManualPasswordNotSaved": "Parola bu cihazda kaydedilemedi. Bu yedekleme devam edecek.",
+  "backupEncryptionAlgorithm": "Şifreleme algoritması",
+  "backupEncryptionAlgorithmHint": "Varsayılan olarak AES-256-GCM kullanılır. ChaCha20-Poly1305 büyük yedeklemeleri hızlandırabilir. Bu yedekleri geri yüklemek için ChaCha20-Poly1305 destekleyen bir Kelivo sürümü kullanın.",
   "backupEncryptionChangePassword": "Yedek parolasını değiştir",
   "backupMacKeychainNeedsUnlock": "macOS oturum açma anahtarlığının kilidini açamadı. Anahtar Zinciri Erişimi'ni açın, “oturum açma” anahtarlığının kilidini açın ve ardından Kelivo'da tekrar deneyin.",
   "backupMacOpenKeychainAccess": "Anahtar Zinciri Erişimi'ni aç",

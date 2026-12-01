@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/database/business_preferences.dart';
+import 'package:Kelivo/core/models/backup_encryption_algorithm.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/backup/backup_cancel_token.dart';
 import 'package:Kelivo/core/services/backup/backup_encryption.dart';
@@ -16,6 +17,43 @@ const _password = '  private backup password 🔐  ';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'backup cipher defaults to AES and persists independently of the password',
+    () async {
+      final business = await createBusinessTestHarness();
+      final first = SettingsProvider(business.preferences);
+      addTearDown(first.dispose);
+      await first.loaded;
+      expect(
+        first.backupEncryptionAlgorithm,
+        BackupEncryptionAlgorithm.aes256Gcm,
+      );
+      await first.setBackupEncryptionPassword(_password);
+      await first.setBackupEncryptionAlgorithm(
+        BackupEncryptionAlgorithm.chacha20Poly1305,
+      );
+      final next = SettingsProvider(BusinessPreferences(business.repository));
+      addTearDown(next.dispose);
+      await next.loaded;
+      expect(
+        next.backupEncryptionAlgorithm,
+        BackupEncryptionAlgorithm.chacha20Poly1305,
+      );
+      expect(
+        await next.resolveBackupEncryptionPassword(() async => _password),
+        _password,
+      );
+      await next.setBackupEncryptionAlgorithm(
+        BackupEncryptionAlgorithm.aes256Gcm,
+      );
+      expect(
+        next.backupEncryptionAlgorithm,
+        BackupEncryptionAlgorithm.aes256Gcm,
+      );
+      expect(next.backupEncryptionEnabled, isTrue);
+    },
+  );
 
   test(
     'saves the encryption choice without persisting the session password',

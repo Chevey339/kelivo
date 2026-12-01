@@ -5244,6 +5244,8 @@
   "backupForgetDisablesAutomaticHint": "關閉後，自動備份也會關閉。",
   "backupManualPasswordHint": "請輸入設定加密備份時使用的密碼。",
   "backupManualPasswordNotSaved": "未能在本機記住密碼，本次備份會繼續。",
+  "backupEncryptionAlgorithm": "加密演算法",
+  "backupEncryptionAlgorithmHint": "預設使用 AES-256-GCM。選擇 ChaCha20-Poly1305 可加快大型備份，還原時需要使用支援該演算法的 Kelivo 版本。",
   "backupEncryptionChangePassword": "變更備份密碼",
   "backupMacKeychainNeedsUnlock": "macOS 無法解鎖登入鑰匙圈。請開啟「鑰匙串存取」，解鎖「登入」，再回到 Kelivo 重試。",
   "backupMacOpenKeychainAccess": "開啟鑰匙圈存取",

@@ -6,16 +6,19 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:pointycastle/export.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:Kelivo/core/models/backup_encryption_algorithm.dart';
 import 'package:Kelivo/core/services/backup/backup_cancel_token.dart';
 import 'package:Kelivo/core/services/backup/backup_encryption.dart';
 import 'package:Kelivo/core/services/backup/backup_task_progress.dart';
 
-// Independently generated with Node/OpenSSL argon2Sync / pbkdf2Sync + aes-256-gcm.
+// Independently generated with Node/OpenSSL using each version's KDF and AEAD.
 // Salt: 00..0f, nonce prefix: 10..17, AAD: 41-byte header + block index.
 const _fixture =
     'S0VMSVZFTkMDAAECAwQFBgcICQoLDA0ODxAREhMUFRYXAAAAAAAAADCgtAt6fQD2nKDFYUlUjFwfeaU1Tj/XjKe+YCWkK3EzeoUGXgB9UQM4R1L83lOfeBuTfuXE43GvC2URkuLlWoh7';
 const _legacyFixture =
     'S0VMSVZFTkMCAAECAwQFBgcICQoLDA0ODxAREhMUFRYXAAAAAAAAADDfv9sQMhLcGKdBs+O9GOv9+MuXeoLSOUhIh3sqp/OT1ePJ5gwXLAZaLMdjSR/ez4GfRT25MBu1ge4+HpO4y/WM';
+const _chachaFixture =
+    'S0VMSVZFTkMEAAECAwQFBgcICQoLDA0ODxAREhMUFRYXAAAAAAAAADCuDadTvdaZwBfCUhYH6pN7UnPPqpiuv+bYC+VnVUjPwnFtOpIjK2M4k4pIuloIY/eMV7+oMkW2ady5LVg4Oh68';
 const _password = '  口令🔐\u0000 secret  ';
 
 const _chunkSize = 1024 * 1024;
@@ -35,7 +38,7 @@ void main() {
 
   tearDown(() => root.delete(recursive: true));
 
-  for (final fixture in [_legacyFixture, _fixture]) {
+  for (final fixture in [_legacyFixture, _fixture, _chachaFixture]) {
     test(
       'decrypts the independent version ${base64Decode(fixture)[8]} fixture',
       () async {
@@ -69,26 +72,29 @@ void main() {
       () async {
         final bytes = List.generate(length, (i) => (i * 31 + 7) % 256);
         await source.writeAsBytes(bytes);
-        final phases = <BackupPhase>{};
-        await BackupEncryption.encryptFile(
-          source: source,
-          destination: encrypted,
-          password: _password,
-          onProgress: (progress) => phases.add(progress.phase),
-        );
-        final chunks = length == 0
-            ? 1
-            : (length + _chunkSize - 1) ~/ _chunkSize;
-        expect(await encrypted.length(), 41 + length + chunks * 16);
-        expect((await encrypted.readAsBytes())[8], 3);
-        expect(await BackupEncryption.isEncrypted(source), isFalse);
-        await BackupEncryption.decryptFile(
-          source: encrypted,
-          destination: restored,
-          password: _password,
-        );
-        expect(await restored.readAsBytes(), bytes);
-        expect(phases, contains(BackupPhase.encrypting));
+        for (final algorithm in BackupEncryptionAlgorithm.values) {
+          final phases = <BackupPhase>{};
+          await BackupEncryption.encryptFile(
+            source: source,
+            destination: encrypted,
+            password: _password,
+            algorithm: algorithm,
+            onProgress: (progress) => phases.add(progress.phase),
+          );
+          final chunks = length == 0
+              ? 1
+              : (length + _chunkSize - 1) ~/ _chunkSize;
+          expect(await encrypted.length(), 41 + length + chunks * 16);
+          expect((await encrypted.readAsBytes())[8], algorithm.archiveVersion);
+          expect(await BackupEncryption.isEncrypted(source), isFalse);
+          await BackupEncryption.decryptFile(
+            source: encrypted,
+            destination: restored,
+            password: _password,
+          );
+          expect(await restored.readAsBytes(), bytes);
+          expect(phases, contains(BackupPhase.encrypting));
+        }
       },
     );
   }
@@ -107,6 +113,7 @@ void main() {
     );
     final first = await encrypted.readAsBytes();
     final second = await restored.readAsBytes();
+    expect(first[8], 3);
     expect(first.sublist(9, 25), isNot(second.sublist(9, 25)));
     expect(first.sublist(25, 33), isNot(second.sublist(25, 33)));
   });
@@ -114,6 +121,7 @@ void main() {
   for (final mutation in [
     'password',
     'version',
+    'cipher',
     'salt',
     'nonce',
     'ciphertext',
@@ -126,6 +134,8 @@ void main() {
       switch (mutation) {
         case 'version':
           bytes[8] = 2;
+        case 'cipher':
+          bytes[8] = 4;
         case 'salt':
           bytes[9] ^= 1;
         case 'nonce':
@@ -160,7 +170,7 @@ void main() {
     () async {
       for (final bytes in [
         base64Decode(_fixture)..[8] = 1,
-        base64Decode(_fixture)..[8] = 4,
+        base64Decode(_fixture)..[8] = 5,
         base64Decode(_fixture)..[33] = 0x80,
         base64Decode(_fixture).sublist(0, 20),
       ]) {
@@ -191,6 +201,12 @@ void main() {
       digest:
           'e05b34579f3e53f830f2a6a405a297f510c5d962b7a8e29cbf17700757b64118',
     ),
+    (
+      version: 4,
+      key: '505e127f579263515448cbf900e8a19fa5d9a02373fac3dc86ff69632245e72a',
+      digest:
+          '26692385a1be1f3272a86397836da128b86ac0d01d0114b15234b82d37acbf69',
+    ),
   ]) {
     test(
       'v${vector.version} multi-chunk stream matches OpenSSL and rejects reorder and truncation',
@@ -212,17 +228,23 @@ void main() {
           ByteData.sublistView(nonce).setUint32(8, index, Endian.big);
           final aad = Uint8List(45)..setRange(0, 41, header);
           ByteData.sublistView(aad).setUint32(41, index, Endian.big);
-          final cipher = GCMBlockCipher(AESEngine())
-            ..init(true, AEADParameters(KeyParameter(key), 128, nonce, aad));
-          chunks.add(
-            cipher.process(
-              Uint8List.sublistView(
-                plaintext,
-                index * _chunkSize,
-                index == 2 ? plaintext.length : (index + 1) * _chunkSize,
-              ),
-            ),
+          final params = AEADParameters(KeyParameter(key), 128, nonce, aad);
+          final plain = Uint8List.sublistView(
+            plaintext,
+            index * _chunkSize,
+            index == 2 ? plaintext.length : (index + 1) * _chunkSize,
           );
+          if (vector.version == 4) {
+            final cipher = ChaCha20Poly1305(ChaCha7539Engine(), Poly1305())
+              ..init(true, params);
+            final chunk = Uint8List(plain.length + 16);
+            final n = cipher.processBytes(plain, 0, plain.length, chunk, 0);
+            cipher.doFinal(chunk, n);
+            chunks.add(chunk);
+          } else {
+            final cipher = GCMBlockCipher(AESEngine())..init(true, params);
+            chunks.add(cipher.process(plain));
+          }
         }
         final fixture = Uint8List.fromList([
           ...header,
@@ -261,6 +283,18 @@ void main() {
       },
     );
   }
+
+  test('a short last chunk leaves trailing bytes for the EOF check', () {
+    final bytes = List<int>.generate(32, (i) => i);
+    source.writeAsBytesSync(bytes);
+    final input = source.openSync();
+    addTearDown(input.closeSync);
+    final buffer = Uint8List(32);
+    BackupEncryption.readChunkInto(input, buffer, 17);
+    expect(buffer.take(17), bytes.take(17));
+    expect(input.positionSync(), 17);
+    expect(input.readByteSync(), 17);
+  });
 
   test('cancellation during key derivation never publishes output', () async {
     await source.writeAsString('secret');

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
@@ -115,6 +116,10 @@ void main() {
     testWidgets(
       '$platform: encryption requires matching passwords and clears when disabled',
       (tester) async {
+        const haptics = MethodChannel('haptic_feedback');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(haptics, (_) async => null);
+        addTearDown(() => messenger.setMockMethodCallHandler(haptics, null));
         final business = await createBusinessTestHarness();
         final vault = TestBackupPasswordStore();
         final settings = SettingsProvider(
@@ -138,6 +143,7 @@ void main() {
             ),
           ),
         );
+        expect(find.text('Encryption algorithm'), findsNothing);
         await tester.tap(encryption);
         await tester.pumpAndSettle();
         final actions = find.byKey(const ValueKey('backup-password-actions'));
@@ -182,6 +188,20 @@ void main() {
         expect(vault.value, '  secret  ');
         expect(settings.autoBackupEnabled, false);
         expect(tester.widget<IosSwitch>(encryption).value, isTrue);
+        expect(find.text('AES-256-GCM'), findsOneWidget);
+        await tester.tap(find.text('Encryption algorithm'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(FormSheet),
+          platform == TargetPlatform.iOS ? findsOneWidget : findsNothing,
+        );
+        await tester.tap(find.text('ChaCha20-Poly1305'));
+        await tester.pumpAndSettle();
+        expect(find.text('ChaCha20-Poly1305'), findsOneWidget);
+        expect(
+          settings.backupEncryptionAlgorithm.standardName,
+          'ChaCha20-Poly1305',
+        );
         final rememberSwitch = find.byKey(
           const ValueKey('backup-remember-password-switch'),
         );
@@ -207,6 +227,7 @@ void main() {
         expect(settings.backupEncryptionEnabled, false);
         expect(vault.value, isNull);
       },
+      variant: TargetPlatformVariant.only(platform),
     );
   }
 

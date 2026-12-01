@@ -18174,6 +18174,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Parola bu cihazda kaydedilemedi. Bu yedekleme devam edecek.';
 
   @override
+  String get backupEncryptionAlgorithm => 'Şifreleme algoritması';
+
+  @override
+  String get backupEncryptionAlgorithmHint =>
+      'Varsayılan olarak AES-256-GCM kullanılır. ChaCha20-Poly1305 büyük yedeklemeleri hızlandırabilir. Bu yedekleri geri yüklemek için ChaCha20-Poly1305 destekleyen bir Kelivo sürümü kullanın.';
+
+  @override
   String get backupEncryptionChangePassword => 'Yedek parolasını değiştir';
 
   @override

@@ -23439,6 +23439,14 @@
   "@backupManualPasswordNotSaved": {
     "description": "Notice when the user chose to remember the password during a manual backup but secure storage failed. The current backup still uses the password they entered."
   },
+  "backupEncryptionAlgorithm": "Encryption algorithm",
+  "@backupEncryptionAlgorithm": {
+    "description": "Label of the algorithm picker in backup settings. It selects the cipher for future encrypted backups and is also the picker title."
+  },
+  "backupEncryptionAlgorithmHint": "AES-256-GCM is the default. ChaCha20-Poly1305 can speed up large backups. To restore them, use a version of Kelivo that supports ChaCha20-Poly1305.",
+  "@backupEncryptionAlgorithmHint": {
+    "description": "Footer in the backup encryption algorithm picker. Explains the default and why someone might choose the faster option. Keep both algorithm names unchanged. The restore requirement applies to backups created with ChaCha20-Poly1305."
+  },
   "backupEncryptionChangePassword": "Change backup password",
   "@backupEncryptionChangePassword": {
     "description": "Action in backup encryption settings to choose a new password for future external backups while keeping encryption enabled."

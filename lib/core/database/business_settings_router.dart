@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../models/assistant.dart';
+import '../models/backup_encryption_algorithm.dart';
 import '../models/provider_balance_refresh_interval.dart';
 import '../models/world_book_grouping.dart';
 import 'business_data.dart';
@@ -127,6 +128,7 @@ final class BusinessKeyRegistry {
     'webdav_config_v1',
     's3_config_v1',
     'backup_encryption_enabled_v1',
+    BackupEncryptionAlgorithm.preferenceKey,
     'backup_auto_enabled_v1',
     'backup_auto_destination_v1',
     'backup_auto_last_destination_v1',

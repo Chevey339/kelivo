@@ -17520,6 +17520,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 기기에 비밀번호를 저장하지 못했습니다. 이번 백업은 계속 진행됩니다.';
 
   @override
+  String get backupEncryptionAlgorithm => '암호화 알고리즘';
+
+  @override
+  String get backupEncryptionAlgorithmHint =>
+      'AES-256-GCM이 기본값입니다. ChaCha20-Poly1305를 선택하면 대용량 백업 속도를 높일 수 있으며, 복원 시 해당 알고리즘을 지원하는 Kelivo 버전이 필요합니다.';
+
+  @override
   String get backupEncryptionChangePassword => '백업 비밀번호 변경';
 
   @override

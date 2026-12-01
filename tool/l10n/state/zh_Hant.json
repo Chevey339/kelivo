@@ -5244,6 +5244,8 @@
   "backupForgetDisablesAutomaticHint": "e52d950590963dbbcf5d5f8bf2fbdcc4465e6758a81efd326e4a04df908575e7",
   "backupManualPasswordHint": "3d1743e39fc6babe10761c369004d2050dbb28e73bafea87f7bd20395cf170c3",
   "backupManualPasswordNotSaved": "b670536e671e71fd97c28aee5560b7e98b1cd69648cfbf6a2d55f00ec3a5e095",
+  "backupEncryptionAlgorithm": "fb753c43aff4ee9801bda04f6c8a5a886352b36804eeaad9eb4f2ec8c30e8864",
+  "backupEncryptionAlgorithmHint": "5fc2f2435152e7c2a48c7666960b61ea4bef455fdc4950690252705afc65a21c",
   "backupEncryptionChangePassword": "7b64b792598b36dbff3514cb0450cd063e05426b9398b0e67ff12039d08a2e8d",
   "backupMacKeychainNeedsUnlock": "3d2ffb96bbc66a5048e53926d3009cfb1079e90cf585bdeee1b04faf4a5110b9",
   "backupMacOpenKeychainAccess": "c136cb097a7ae1611e49b4dd4dd6d9efcb67f81543a4bad73d484680c6d6e8b4",

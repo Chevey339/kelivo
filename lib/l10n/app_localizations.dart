@@ -31596,6 +31596,18 @@ abstract class AppLocalizations {
   /// **'The password couldn’t be saved on this device. This backup will continue.'**
   String get backupManualPasswordNotSaved;
 
+  /// Label of the algorithm picker in backup settings. It selects the cipher for future encrypted backups and is also the picker title.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption algorithm'**
+  String get backupEncryptionAlgorithm;
+
+  /// Footer in the backup encryption algorithm picker. Explains the default and why someone might choose the faster option. Keep both algorithm names unchanged. The restore requirement applies to backups created with ChaCha20-Poly1305.
+  ///
+  /// In en, this message translates to:
+  /// **'AES-256-GCM is the default. ChaCha20-Poly1305 can speed up large backups. To restore them, use a version of Kelivo that supports ChaCha20-Poly1305.'**
+  String get backupEncryptionAlgorithmHint;
+
   /// Action in backup encryption settings to choose a new password for future external backups while keeping encryption enabled.
   ///
   /// In en, this message translates to:

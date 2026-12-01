@@ -18069,6 +18069,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'The password couldn’t be saved on this device. This backup will continue.';
 
   @override
+  String get backupEncryptionAlgorithm => 'Encryption algorithm';
+
+  @override
+  String get backupEncryptionAlgorithmHint =>
+      'AES-256-GCM is the default. ChaCha20-Poly1305 can speed up large backups. To restore them, use a version of Kelivo that supports ChaCha20-Poly1305.';
+
+  @override
   String get backupEncryptionChangePassword => 'Change backup password';
 
   @override

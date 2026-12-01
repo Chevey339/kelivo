@@ -37,6 +37,7 @@ import '../services/learning_mode_store.dart';
 import '../models/api_keys.dart';
 import '../models/avatar_config.dart';
 import '../models/backup.dart';
+import '../models/backup_encryption_algorithm.dart';
 import '../models/compress_context_options.dart';
 import '../models/auto_retry_options.dart';
 import '../models/provider_group.dart';
@@ -2478,6 +2479,21 @@ class SettingsProvider extends ChangeNotifier {
   bool _backupEncryptionEnabled = false;
   String? _backupEncryptionPassword;
   bool get backupEncryptionEnabled => _backupEncryptionEnabled;
+
+  BackupEncryptionAlgorithm get backupEncryptionAlgorithm =>
+      BackupEncryptionAlgorithm.fromPreference(
+        _preferences.get(BackupEncryptionAlgorithm.preferenceKey),
+      );
+
+  Future<void> setBackupEncryptionAlgorithm(
+    BackupEncryptionAlgorithm algorithm,
+  ) async {
+    await _preferences.setString(
+      BackupEncryptionAlgorithm.preferenceKey,
+      algorithm.standardName,
+    );
+    notifyListeners();
+  }
 
   final BackupSecurePasswordStore backupPasswordStore;
   static const autoBackupEnabledKey = 'backup_auto_enabled_v1';

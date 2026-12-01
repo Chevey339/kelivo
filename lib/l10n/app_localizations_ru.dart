@@ -18380,6 +18380,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось сохранить пароль на этом устройстве. Резервное копирование продолжится.';
 
   @override
+  String get backupEncryptionAlgorithm => 'Алгоритм шифрования';
+
+  @override
+  String get backupEncryptionAlgorithmHint =>
+      'По умолчанию используется AES-256-GCM. ChaCha20-Poly1305 может ускорить создание больших резервных копий. Для их восстановления нужна версия Kelivo, поддерживающая ChaCha20-Poly1305.';
+
+  @override
   String get backupEncryptionChangePassword =>
       'Изменить пароль резервной копии';
 
