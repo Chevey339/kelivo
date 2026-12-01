@@ -912,10 +912,39 @@ bool _shouldProjectFromParts({
   );
 }
 
+/// Joins the original Markdown between timeline steps, including whitespace
+/// from parts that would be blank on their own.
+String timelineTextBetween(List<MessagePart> parts, int start, int end) {
+  if (end == start + 1) return (parts[start] as TextPart).text;
+  return parts
+      .getRange(start, end)
+      .whereType<TextPart>()
+      .map((p) => p.text)
+      .join();
+}
+
+TimelineProjectedBlock? _joinTextPieces(List<TimelineProjectedBlock> pieces) {
+  final text = StringBuffer();
+  final sources = <(int, UiTextSlice)>[];
+  final maps = <SourceTextMap>[];
+  for (final piece in pieces) {
+    if (piece.uiSource case final source?) sources.add((text.length, source));
+    if (piece.sourceMap case final map?) maps.add(map);
+    text.write(piece.text!);
+  }
+  final joined = text.toString();
+  final map = maps.length == pieces.length ? SourceTextMap.join(maps) : null;
+  final source = sources.isEmpty
+      ? null
+      : UiTextSlice.joinDisplay(joined, map, sources);
+  if (sources.isNotEmpty && source == null) return null;
+  return TimelineProjectedBlock.text(joined, uiSource: source, sourceMap: map);
+}
+
 List<TimelineProjectedBlock> _projectFromParts({
   required List<MessagePart> parts,
   List<UiTextSlice?>? textSources,
-  List<SourceTextMap?>? sourceMaps,
+  required List<SourceTextMap?> sourceMaps,
   required List<TimelineReasoningRef> reasoningSegments,
   String Function(String text)? transformText,
   ProtectedText Function(ProtectedText)? transformProtectedText,
@@ -932,6 +961,8 @@ List<TimelineProjectedBlock> _projectFromParts({
   var uiOrdinal = 0;
   var webOrdinal = 0;
   UiTextSlice? pendingText;
+  int? plainTextStart;
+  final textPieces = <TimelineProjectedBlock>[];
 
   final sourceProjection = textSources == null
       ? null
@@ -959,11 +990,10 @@ List<TimelineProjectedBlock> _projectFromParts({
         : null;
     final visual =
         mapped?.text ?? transformed?.text ?? transformText?.call(text) ?? text;
-    if (visual.trim().isEmpty) return;
+    if (visual.isEmpty) return;
     uiOrdinal += mapped?.topLevelFenceCount ?? 0;
     webOrdinal += mapped?.topLevelWebFenceCount ?? 0;
-    flushSteps();
-    blocks.add(
+    textPieces.add(
       TimelineProjectedBlock.text(
         visual,
         uiSource: mapped,
@@ -975,32 +1005,65 @@ List<TimelineProjectedBlock> _projectFromParts({
     );
   }
 
-  void flushText() {
-    final text = pendingText;
-    if (text == null) return;
-    pendingText = null;
-    emitText(text.text, text, text.sourceMap);
+  void finishTextPiece(int end) {
+    final source = pendingText;
+    if (source != null) {
+      pendingText = null;
+      emitText(source.text, source, source.sourceMap);
+    } else if (plainTextStart case final start?) {
+      plainTextStart = null;
+      final map = end == start + 1
+          ? sourceMaps[start]
+          : SourceTextMap.join(
+              sourceMaps.getRange(start, end).whereType<SourceTextMap>(),
+            );
+      emitText(timelineTextBetween(parts, start, end), null, map);
+    }
+  }
+
+  void addTextBlock(TimelineProjectedBlock block) {
+    if (block.text!.trim().isEmpty) return;
+    flushSteps();
+    blocks.add(block);
+  }
+
+  void flushText(int end) {
+    finishTextPiece(end);
+    if (textPieces.isEmpty) return;
+    final joined = textPieces.length == 1
+        ? textPieces.single
+        : _joinTextPieces(textPieces);
+    if (joined != null) {
+      addTextBlock(joined);
+    } else {
+      // An original fence needs a boundary here. Keep joining the pieces
+      // on either side so unrelated Markdown can still span part boundaries.
+      var current = textPieces.first;
+      for (final next in textPieces.skip(1)) {
+        final combined = _joinTextPieces([current, next]);
+        if (combined == null) addTextBlock(current);
+        current = combined ?? next;
+      }
+      addTextBlock(current);
+    }
+    textPieces.clear();
   }
 
   for (final (partIndex, part) in parts.indexed) {
-    if (part is! TextPart) flushText();
     switch (part) {
-      case TextPart(:final text):
+      case TextPart():
         final source = textSources?[partIndex];
         if (source == null) {
-          flushText();
-          emitText(text, null, sourceMaps?[partIndex]);
+          if (pendingText != null) finishTextPiece(partIndex);
+          plainTextStart ??= partIndex;
         } else {
           final appended = pendingText?.append(source);
-          if (appended != null) {
-            pendingText = appended;
-          } else {
-            flushText();
-            pendingText = source;
-          }
+          if (appended == null) finishTextPiece(partIndex);
+          pendingText = appended ?? source;
         }
       case ImagePart(:final uri):
         if (!timelineImagePartFlushesBlock(part)) continue;
+        flushText(partIndex);
         flushSteps();
         final imageKey = timelineImageBlockKey(
           imageId: part.id,
@@ -1023,6 +1086,7 @@ List<TimelineProjectedBlock> _projectFromParts({
         reasoningCount++;
         final ordinal = sourceOrdinal++;
         if (text.isEmpty && provided?.loading != true) continue;
+        flushText(partIndex);
         pending.add(
           TimelineProjectedStep.reasoning(
             sourceOrdinal: ordinal,
@@ -1046,6 +1110,7 @@ List<TimelineProjectedBlock> _projectFromParts({
         if (parsed == null || parsed.toolName == kBuiltinSearchToolName) {
           continue;
         }
+        flushText(partIndex);
         pending.add(
           TimelineProjectedStep.tool(
             sourceOrdinal: sourceOrdinal++,
@@ -1058,7 +1123,7 @@ List<TimelineProjectedBlock> _projectFromParts({
         break;
     }
   }
-  flushText();
+  flushText(parts.length);
   flushSteps();
   return blocks;
 }

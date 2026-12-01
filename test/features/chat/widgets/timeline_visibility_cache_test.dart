@@ -182,6 +182,7 @@ void main() {
       final visibility = TimelineVisibilityCache();
       final parts = <MessagePart>[
         const TextPart('first'),
+        const ImagePart(uri: 'file:///divider.png'),
         const TextPart('tail'),
       ];
       TimelineProjection project() => projector.project(
@@ -192,13 +193,13 @@ void main() {
       _expectMatches(visibility, project());
       parts[0] = const TextPart('edited while hidden');
       final skipped = project();
-      parts[1] = const TextPart('current tail');
+      parts[2] = const TextPart('current tail');
       final current = project();
       expect(current.previous?.target, same(skipped));
-      expect(current.unchangedBlockPrefix, 1);
+      expect(current.unchangedBlockPrefix, 2);
       final before = visibility.filteredBlockCount;
       final visible = _expectMatches(visibility, current);
-      expect(visibility.filteredBlockCount - before, 2);
+      expect(visibility.filteredBlockCount - before, 3);
       expect(visible.first.text, 'edited while hidden');
 
       final ordinary = TimelineProjection(

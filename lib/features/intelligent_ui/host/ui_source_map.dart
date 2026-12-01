@@ -2,6 +2,7 @@ import 'package:Kelivo/utils/protected_text.dart';
 import 'package:Kelivo/utils/source_text_map.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/message_part_snapshot.dart';
+import 'package:Kelivo/shared/markdown/markdown_math_mode.dart';
 import 'package:markstream/markstream_core.dart';
 
 /// Original coordinates precede thinking extraction, visual regexes and bubbles.
@@ -382,6 +383,9 @@ final class UiTextSlice {
           offset: run.joinedStart + start,
         ),
       );
+
+  /// Original slices use these coordinates to append within one run. A
+  /// display slice may span runs; its source map and fences own that mapping.
   final UiTextRun run;
   final int originalStart, originalEnd;
   final String text;
@@ -476,6 +480,76 @@ final class UiTextSlice {
       return null;
     }
     return UiTextSlice.original(run, originalStart, next.originalEnd);
+  }
+
+  /// Combines already-projected prose without granting authority to fences
+  /// formed across original run boundaries. Keep the boundary if joining
+  /// would swallow or extend a card that its own run can render.
+  static UiTextSlice? joinDisplay(
+    String text,
+    SourceTextMap? map,
+    List<(int offset, UiTextSlice source)> sources,
+  ) {
+    final first = sources.first.$2;
+    final fences = [
+      for (final (offset, source) in sources)
+        for (final item in source.fences)
+          UiMappedFence(item.fence, item.span.shift(offset)),
+    ];
+    if (fences.any((item) => item.fence.topLevel) &&
+        !_preservesCards(text, sources)) {
+      return null;
+    }
+    return UiTextSlice._(
+      first.run,
+      first.originalStart,
+      first.originalEnd,
+      text,
+      false,
+      fences,
+      sourceMap: map,
+      firstMessageOrdinal: first.firstMessageOrdinal,
+      firstWebMessageOrdinal: first.firstWebMessageOrdinal,
+    );
+  }
+
+  static bool _preservesCards(String joined, List<(int, UiTextSlice)> sources) {
+    // The same projection serves rendering, search and history. Math can
+    // change list nesting, including which fences render as top-level cards.
+    final math =
+        joined.contains(r'$') ||
+        joined.contains(r'\(') ||
+        joined.contains(r'\[');
+    final modes = math
+        ? MarkdownMathMode.values
+        : const [MarkdownMathMode.enabled];
+    final canHaveOpenMath = joined.contains(r'$$') || joined.contains(r'\[');
+    for (final mode in modes) {
+      final parser = BlockParser(options: mode.options);
+      for (final streaming in [
+        false,
+        if (canHaveOpenMath && mode.options.mathBlocks) true,
+      ]) {
+        Set<SourceSpan> codeSpans(String text) => parser
+            .parse(text, streaming: streaming)
+            .children
+            .whereType<CodeBlockNode>()
+            .map((node) => node.span)
+            .toSet();
+        final combined = codeSpans(joined);
+        for (final (offset, source) in sources) {
+          late final separate = codeSpans(source.text);
+          for (final item in source.fences) {
+            if (item.fence.topLevel &&
+                separate.contains(item.span) !=
+                    combined.contains(item.span.shift(offset))) {
+              return false;
+            }
+          }
+        }
+      }
+    }
+    return true;
   }
 
   /// Only ordinary prose goes through display regexes. Protected code retains

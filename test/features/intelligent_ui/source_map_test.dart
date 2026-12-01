@@ -20,6 +20,101 @@ const _web =
     '```kelivo-web\n{"version":1,"title":"<think>literal</think>","summary":"😀"}\n<b>Local</b>\n```';
 void main() {
   const parser = MarkdownParser();
+  test('a table spans hidden metadata alongside an original web card', () {
+    const header = '| Day | Event |\n|---|---|\n';
+    const row = '| 1 | event |\n';
+    for (final cardFirst in [true, false]) {
+      final parts = [
+        TextPart(cardFirst ? '$_web\n\n$header' : header),
+        const ToolCallPart('{"name":"builtin_search"}'),
+        TextPart(cardFirst ? row : '$row\n$_web'),
+      ];
+      final original = parts.whereType<TextPart>().map((p) => p.text).join();
+      final body = projectAssistantTimeline(
+        parts: parts,
+        liveTools: const [],
+        reasoningSegments: const [],
+        visualContent: original,
+      ).blocks.single;
+      expect(body.text, original);
+      final document = parser.parse(body.text!);
+      expect(
+        document.children.whereType<TableNode>().single.children,
+        hasLength(2),
+      );
+      final source = body.uiSource!;
+      final card = source.resolve(
+        document,
+        document.children.whereType<CodeBlockNode>().single,
+      )!;
+      expect(card.surfaceKey, cardFirst ? 'web:0:0' : 'web:2:0');
+      expect(source.messageOrdinalOf(card), 0);
+      final offset = original.indexOf('event');
+      expect(
+        source.sourceMap!.sourceRange(offset, offset + 5),
+        SourceSpan(offset, offset + 5),
+      );
+    }
+  });
+
+  test('joining text preserves an indented web card with math disabled', () {
+    const formula =
+        r'$$'
+        '\n- 1\n'
+        r'$$'
+        '\n';
+    final web = _web.split('\n').map((line) => '  $line').join('\n');
+    final blocks = projectAssistantTimeline(
+      parts: [
+        const TextPart(formula),
+        const ToolCallPart('{"name":"builtin_search"}'),
+        TextPart(web),
+      ],
+      liveTools: const [],
+      reasoningSegments: const [],
+      visualContent: '$formula$web',
+    ).blocks;
+    final card = blocks.singleWhere((block) => block.uiSource != null);
+    const withoutMath = MarkdownParser(
+      options: ParserOptions(inlineMath: false, mathBlocks: false),
+    );
+    final doc = withoutMath.parse(card.text!);
+    final fence = card.uiSource!.resolve(
+      doc,
+      doc.children.whereType<CodeBlockNode>().single,
+    );
+    expect(fence!.surfaceKey, 'web:2:0');
+  });
+
+  test(
+    'a web fence shown as literal code allows the following table to join',
+    () {
+      const header = '| Day | Event |\n|---|---|\n';
+      const row = '| 1 | event |\n';
+      const source = 'prefix\n\n$_web\n\n$header';
+      final block = projectAssistantTimeline(
+        parts: const [
+          TextPart(source),
+          ToolCallPart('{"name":"builtin_search"}'),
+          TextPart(row),
+        ],
+        liveTools: const [],
+        reasoningSegments: const [],
+        visualContent: '$source$row',
+        transformProtectedText: (text) => text.replaceAll('prefix', '```text'),
+      ).blocks.single;
+      final doc = parser.parse(block.text!);
+      expect(doc.children.whereType<TableNode>().single.children, hasLength(2));
+      expect(
+        block.uiSource!.resolve(
+          doc,
+          doc.children.whereType<CodeBlockNode>().single,
+        ),
+        isNull,
+      );
+    },
+  );
+
   for (final language in ['kelivo-ui', 'kelivo-web']) {
     test(
       '$language preserves a closed tail only when its body is unchanged',

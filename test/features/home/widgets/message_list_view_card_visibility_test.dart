@@ -1376,23 +1376,24 @@ void main() {
         ),
         showThinkingCards: false,
       );
-      final twoTextOnly = await _estimateExtent(
+      final continuousTwoLines = await _estimateExtent(
         tester,
         message: ChatMessage(
           id: 'gap-text',
           role: 'assistant',
           conversationId: 'conversation-1',
-          // Empty reasoning forces the fromParts walk (two TextParts alone
-          // concatenate into one body) without adding a visible block.
+          // Empty reasoning keeps both lines in one Markdown block.
           parts: const [
-            TextPart('before'),
+            TextPart('before\n'),
             ReasoningPart(''),
             TextPart('after'),
           ],
         ),
         showThinkingCards: false,
       );
-      expect(withHiddenThinking, closeTo(twoTextOnly, 1));
+      // A real step separates the two text bubbles even when its card is
+      // hidden. Only the gap between the visible bubbles takes up space.
+      expect(withHiddenThinking, closeTo(continuousTwoLines + 8, 1));
       final withShownThinking = await _estimateExtent(
         tester,
         message: ChatMessage(

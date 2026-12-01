@@ -1,5 +1,7 @@
 import "../../../support/business_test_harness.dart";
 import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/core/models/message_part_snapshot.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/tts_provider.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
@@ -282,6 +284,48 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('a cited table stays together across streamed text parts', (
+    tester,
+  ) async {
+    final snapshots = MessagePartSnapshotBuilder(arrivalOrdered: true);
+    final parts = <MessagePart>[
+      const ToolCallPart(
+        '{"id":"search","name":"search_web","content":"done"}',
+      ),
+      const TextPart('| Day | Event |\n|---|---|\n'),
+    ];
+    Future<void> showTable({required bool streaming, required int rows}) async {
+      await tester.pumpWidget(
+        _buildHarness(
+          child: ChatMessageWidget(
+            message: ChatMessage(
+              id: 'cited-table',
+              role: 'assistant',
+              conversationId: 'chat',
+              parts: snapshots.update(parts),
+              isStreaming: streaming,
+            ),
+            showModelIcon: false,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(MarkstreamView), findsOneWidget);
+      expect(
+        tester.widget<Table>(find.byType(Table)).children,
+        hasLength(rows),
+      );
+    }
+
+    await showTable(streaming: true, rows: 1);
+    parts.add(const TextPart('| 1 | [Event A](https://example.com/a) |'));
+    await showTable(streaming: true, rows: 2);
+    parts.addAll(const [TextPart('\n'), TextPart('| 2 | Event B |\n')]);
+    await showTable(streaming: true, rows: 3);
+    await showTable(streaming: false, rows: 3);
+    expect(markdownParagraph(tester, 'Event B').text.toPlainText(), 'Event B');
+  });
 
   testWidgets('ChatMessageWidget preserves table scroll when streaming ends', (
     tester,

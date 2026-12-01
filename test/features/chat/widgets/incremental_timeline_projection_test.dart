@@ -5,6 +5,7 @@ import 'package:Kelivo/core/models/message_part_snapshot.dart';
 import 'package:Kelivo/features/chat/widgets/incremental_timeline_projection.dart';
 import 'package:Kelivo/features/chat/widgets/timeline_projection.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:markstream/markstream_core.dart' show SourceSpan;
 
 Object describe(TimelineProjection projection) => [
   for (final block in projection.blocks)
@@ -31,6 +32,71 @@ Object describe(TimelineProjection projection) => [
 ];
 
 void main() {
+  test(
+    'merged text rewinds across hidden parts and a changing reasoning step',
+    () {
+      final builder = MessagePartSnapshotBuilder(arrivalOrdered: true);
+      final projector = IncrementalTimelineProjection();
+      final parts = <MessagePart>[
+        const TextPart('prefix'),
+        const ToolCallPart('{"id":"t","name":"shell"}'),
+        const TextPart('one'),
+        const ToolCallPart('{"name":"builtin_search"}'),
+        const TextPart('\n'),
+        const ReasoningPart(''),
+        const TextPart('two'),
+        const ImagePart(uri: 'file:///image.png'),
+        const TextPart('end'),
+      ];
+      TimelineProjection check(List<String> expected, {bool loading = false}) {
+        final snapshot = builder.update(parts);
+        final reasoning = [TimelineReasoningRef(text: '', loading: loading)];
+        final incremental = projector.project(
+          parts: snapshot,
+          liveTools: const [],
+          reasoning: reasoning,
+        );
+        final full = projectAssistantTimeline(
+          parts: snapshot,
+          liveTools: const [],
+          reasoningSegments: reasoning,
+          visualContent: parts
+              .whereType<TextPart>()
+              .map((part) => part.text)
+              .join(),
+        );
+        for (final projection in [incremental, full]) {
+          expect(
+            projection.blocks.where((b) => b.isText).map((b) => b.text),
+            expected,
+          );
+          var offset = 0;
+          for (final block in projection.blocks.where((b) => b.isText)) {
+            final end = offset + block.text!.length;
+            expect(
+              block.sourceMap!.sourceRange(0, block.text!.length),
+              SourceSpan(offset, end),
+            );
+            offset = end;
+          }
+        }
+        expect(describe(incremental), describe(full));
+        return incremental;
+      }
+
+      final original = check(['prefix', 'one\ntwo', 'end']);
+      parts[6] = const TextPart('revised');
+      check(['prefix', 'one\nrevised', 'end']);
+      check(['prefix', 'one\n', 'revised', 'end'], loading: true);
+      check(['prefix', 'one\nrevised', 'end']);
+      parts[2] = const TextPart('changed');
+      check(['prefix', 'changed\nrevised', 'end']);
+      parts.removeRange(6, parts.length);
+      check(['prefix', 'changed\n']);
+      expect(original.blocks[2].text, 'one\ntwo');
+    },
+  );
+
   test('empty reasoning is visible only while active in both projectors', () {
     final builder = MessagePartSnapshotBuilder(arrivalOrdered: true);
     final projector = IncrementalTimelineProjection();
@@ -120,6 +186,36 @@ void main() {
         expect(projection.blocks.single.steps.last.sourceOrdinal, 1);
       }
     }
+  });
+
+  test('updating the next tool reuses the completed Markdown block', () {
+    final snapshots = MessagePartSnapshotBuilder(arrivalOrdered: true);
+    final projector = IncrementalTimelineProjection();
+    final parts = <MessagePart>[
+      for (var i = 0; i < 1200; i++) TextPart('line $i\n'),
+    ];
+    final toolIndex = parts.length;
+    TimelineProjection project() => projector.project(
+      parts: snapshots.update(parts),
+      liveTools: const [],
+      reasoning: const [],
+    );
+    final body = project().blocks.single;
+    parts.addAll(const [
+      ToolCallPart('{"id":"s","name":"shell"}'),
+      TextPart('tail'),
+    ]);
+    for (final content in ['starting', 'done']) {
+      parts[toolIndex] = ToolCallPart(
+        '{"id":"s","name":"shell","content":"$content"}',
+      );
+      final updated = project();
+      expect(updated.blocks.first, same(body));
+      expect(updated.unchangedBlockPrefix, 1);
+      expect(updated.blocks[1].steps.single.tool!.content, content);
+    }
+    parts[toolIndex] = const ToolCallPart('{"id":"s","name":"builtin_search"}');
+    expect(project().blocks.single.text, '${body.text}tail');
   });
 
   test('suffix rewinds retain the no-ID overlay position', () {

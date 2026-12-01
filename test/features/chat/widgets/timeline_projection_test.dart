@@ -2,6 +2,7 @@ import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/features/chat/widgets/timeline_projection.dart';
 import 'package:Kelivo/features/chat/widgets/timeline_visibility.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:markstream/markstream_core.dart' show SourceSpan;
 
 TimelineToolRef _live({
   required String providerId,
@@ -28,6 +29,34 @@ List<TimelineToolRef> _toolsIn(TimelineProjection projected) {
 }
 
 void main() {
+  test(
+    'a visual replacement across text parts maps back to the original source',
+    () {
+      const hidden = '<think>plan</think>';
+      final projection = projectAssistantTimeline(
+        parts: const [
+          TextPart('${hidden}lin'),
+          TextPart('ked text'),
+          ToolCallPart('{"name":"search_web"}'),
+        ],
+        visualContent: 'linked text',
+        liveTools: const [],
+        reasoningSegments: const [],
+        transformProtectedText: (source) => source.replaceAll('linked', 'X'),
+      );
+      final body = projection.blocks.singleWhere((block) => block.isText);
+      expect(body.text, 'X text');
+      expect(
+        body.sourceMap!.sourceRange(0, 1),
+        SourceSpan(hidden.length, hidden.length + 6),
+      );
+      expect(
+        body.sourceMap!.sourceRange(2, 6),
+        SourceSpan(hidden.length + 7, hidden.length + 11),
+      );
+    },
+  );
+
   test(
     'an image becoming available splits consecutive tools at its call site',
     () {

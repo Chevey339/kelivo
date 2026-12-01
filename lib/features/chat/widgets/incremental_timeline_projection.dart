@@ -13,6 +13,7 @@ class IncrementalTimelineProjection {
   List<TimelineReasoningRef> _reasoning = const [];
   final _liveById = <String, TimelineToolRef>{};
   final _blocks = <TimelineProjectedBlock>[];
+  TimelineProjectedBlock? _trailingText;
   var _pending = <TimelineProjectedStep>[];
   final _cursors = <_Cursor>[];
   final _toolPositions = <String, List<int>>{};
@@ -84,6 +85,10 @@ class IncrementalTimelineProjection {
     }
     start = start.clamp(0, _cursors.length);
     final cursor = start == 0 ? const _Cursor() : _cursors[start - 1];
+    final textBeforeChange = start < _cursors.length
+        ? _cursors[start].precedingText
+        : _trailingText;
+    var unchangedBlockPrefix = cursor.blocks;
     final oldPending = cursor.blocks < _blocks.length
         ? _blocks[cursor.blocks].steps
         : _pending;
@@ -112,8 +117,9 @@ class IncrementalTimelineProjection {
     var reasoningCount = cursor.reasoning;
     var imageCount = cursor.images;
     var textOffset = cursor.textOffset;
+    var textStart = cursor.textStart;
     var sourceOrdinal = cursor.steps;
-    void flush() {
+    void flushSteps() {
       if (_pending.isEmpty) return;
       _blocks.add(
         reusablePending ??
@@ -123,26 +129,42 @@ class IncrementalTimelineProjection {
       _pending = [];
     }
 
+    TimelineProjectedBlock? flushText(int end) {
+      final first = textStart;
+      if (first == null) return null;
+      textStart = null;
+      // The old and new snapshots both close this run before the changed
+      // part. A tool or reasoning update can reuse the entire Markdown body.
+      if (end == start && textBeforeChange != null) {
+        flushSteps();
+        _blocks.add(textBeforeChange);
+        unchangedBlockPrefix = _blocks.length;
+        return textBeforeChange;
+      }
+      final text = timelineTextBetween(parts, first, end);
+      if (text.trim().isEmpty) return null;
+      flushSteps();
+      final block = TimelineProjectedBlock.text(
+        text,
+        sourceMap: SourceTextMap.identity(
+          text.length,
+          offset: textOffset - text.length,
+        ),
+      );
+      _blocks.add(block);
+      return block;
+    }
+
     var emptyToolIndex = cursor.emptyTools;
 
     for (var index = start; index < parts.length; index++) {
       projectedPartCount++;
       final part = parts[index];
+      TimelineProjectedBlock? precedingText;
       _partToolIds.add(null);
       switch (part) {
         case TextPart(:final text):
-          if (text.trim().isNotEmpty) {
-            flush();
-            _blocks.add(
-              TimelineProjectedBlock.text(
-                text,
-                sourceMap: SourceTextMap.identity(
-                  text.length,
-                  offset: textOffset,
-                ),
-              ),
-            );
-          }
+          if (text.isNotEmpty) textStart ??= index;
           textOffset += text.length;
         case ReasoningPart(:final text):
           final overlayIndex = reasoningCount++;
@@ -154,6 +176,7 @@ class IncrementalTimelineProjection {
           _reasoningPositions.add(index);
           final ordinal = sourceOrdinal++;
           if (text.isNotEmpty || overlay?.loading == true) {
+            precedingText = flushText(index);
             reusablePending = null;
             _pending.add(
               TimelineProjectedStep.reasoning(
@@ -178,6 +201,7 @@ class IncrementalTimelineProjection {
             fallbackOrdinal: toolCount,
           );
           if (parsed != null && parsed.toolName != kBuiltinSearchToolName) {
+            precedingText = flushText(index);
             final id = parsed.providerId.trim();
             (_toolPositions[id] ??= []).add(index);
             _partToolIds[index] = id;
@@ -200,7 +224,8 @@ class IncrementalTimelineProjection {
           }
         case ImagePart(:final uri):
           if (timelineImagePartFlushesBlock(part)) {
-            flush();
+            precedingText = flushText(index);
+            flushSteps();
             final key = timelineImageBlockKey(
               imageId: part.id,
               assetId: part.assetId,
@@ -226,16 +251,19 @@ class IncrementalTimelineProjection {
           reasoning: reasoningCount,
           images: imageCount,
           textOffset: textOffset,
+          textStart: textStart,
+          precedingText: precedingText,
           steps: sourceOrdinal,
         ),
       );
     }
+    _trailingText = flushText(parts.length);
     _parts = parts;
     return _projection = TimelineProjection(
       fromParts: true,
       partsArrivalOrdered: true,
       previous: _projection == null ? null : WeakReference(_projection!),
-      unchangedBlockPrefix: cursor.blocks,
+      unchangedBlockPrefix: unchangedBlockPrefix,
       blocks: List.unmodifiable([
         ..._blocks,
         if (_pending.isNotEmpty)
@@ -264,8 +292,17 @@ class _Cursor {
     this.reasoning = 0,
     this.images = 0,
     this.textOffset = 0,
+    this.textStart,
+    this.precedingText,
     this.steps = 0,
   });
+
+  /// The open Markdown block can grow or shrink on the next snapshot. Only
+  /// blocks before it count toward the stable prefix.
+  final int? textStart;
+
+  /// Cached only at a boundary, so cursors never retain growing prefixes.
+  final TimelineProjectedBlock? precedingText;
   final int blocks,
       pending,
       tools,
