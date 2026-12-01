@@ -672,11 +672,58 @@ class _ModelSelectSheetState extends State<_ModelSelectSheet> {
     return _modelIndexMap[currentKey] ?? _headerIndexMap[pk];
   }
 
-  double _currentSelectionScrollAlignment(int targetIndex) {
-    if (_listViewportHeight <= 0) {
-      return 0;
+  bool _isSectionReached(int headerIndex) {
+    if (_rows.isEmpty || _listViewportHeight <= 0) return false;
+    final positions = _itemPositionsListener.itemPositions.value;
+    if (positions.isEmpty) return false;
+
+    ItemPosition? first;
+    ItemPosition? last;
+    ItemPosition? target;
+    final lastIndex = _rows.length - 1;
+    for (final position in positions) {
+      if (position.index == 0) first = position;
+      if (position.index == lastIndex) last = position;
+      if (position.index == headerIndex) target = position;
     }
-    final topAlignment = _currentSelectionTopAlignment;
+
+    final viewportBottom = _listViewportHeight.round();
+    final firstTop = first == null
+        ? -1
+        : (first.itemLeadingEdge * _listViewportHeight).round();
+    final lastBottom = last == null
+        ? viewportBottom + 1
+        : (last.itemTrailingEdge * _listViewportHeight).round();
+    final atTop = firstTop >= 0;
+    final atBottom = lastBottom <= viewportBottom;
+
+    // The entire list fits inside the viewport, so there is nowhere to scroll.
+    if (atTop && atBottom) return true;
+
+    if (target == null) return false;
+    final targetTop = (target.itemLeadingEdge * _listViewportHeight).round();
+
+    // Target header is already aligned at the top of the viewport.
+    if (targetTop >= 0 && targetTop <= 1) return true;
+
+    // The list is already at the bottom and the target header is visible.
+    return atBottom && targetTop >= 0;
+  }
+
+  double _currentSelectionScrollAlignment(int targetIndex) {
+    return _clampedScrollAlignment(
+      targetIndex,
+      topAlignment: _currentSelectionTopAlignment,
+      maxTailAlignment: 0.72,
+    );
+  }
+
+  double _clampedScrollAlignment(
+    int targetIndex, {
+    double topAlignment = 0,
+    double maxTailAlignment = 1.0,
+  }) {
+    if (_listViewportHeight <= 0) return 0;
     if (_rows.length <= 1) return topAlignment;
 
     final remainingExtent = _estimatedRemainingExtentFrom(targetIndex);
@@ -684,7 +731,7 @@ class _ModelSelectSheetState extends State<_ModelSelectSheet> {
     if (remainingExtent >= topAlignedRequiredExtent) return topAlignment;
 
     final tailAlignment = 1.0 - (remainingExtent / _listViewportHeight);
-    return tailAlignment.clamp(topAlignment, 0.72);
+    return tailAlignment.clamp(topAlignment, maxTailAlignment);
   }
 
   double get _currentSelectionTopAlignment =>
@@ -735,10 +782,15 @@ class _ModelSelectSheetState extends State<_ModelSelectSheet> {
     }
 
     if (targetIndex == null) return;
+    if (_isSectionReached(targetIndex)) {
+      if (initial) _autoScrolled = true;
+      return;
+    }
 
     try {
       await _itemScrollController.scrollTo(
         index: targetIndex,
+        alignment: _clampedScrollAlignment(targetIndex),
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
       );
@@ -1592,60 +1644,61 @@ class _ModelSelectSheetState extends State<_ModelSelectSheet> {
     );
   }
 
-  Future<void> _jumpToProvider(String pk) async {
-    // Expand sheet first if needed
-    await _expandSheetIfNeeded(_maxSize);
+  Future<void> _jumpToSection(
+    int? Function() resolveIndex, {
+    required VoidCallback onRetry,
+  }) async {
+    if (!mounted) return;
+    final initialIdx = resolveIndex();
+    if (initialIdx == null) return;
 
-    // Use precise index jump via ScrollablePositionedList
-    final idx = _headerIndexMap[pk];
-    if (idx != null) {
-      if (!_itemScrollController.isAttached) {
-        // Retry shortly if list not yet attached
-        Future.delayed(const Duration(milliseconds: 60), () {
-          if (mounted) {
-            _jumpToProvider(pk);
-          }
-        });
-        return;
-      }
-      try {
-        await _itemScrollController.scrollTo(
-          index: idx,
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeOutCubic,
-        );
-      } catch (_) {}
+    if (!_itemScrollController.isAttached) {
+      Future.delayed(const Duration(milliseconds: 60), () {
+        if (mounted) onRetry();
+      });
+      return;
     }
+
+    if (_isSectionReached(initialIdx)) return;
+
+    // Expand sheet first to reveal more content before scrolling.
+    await _expandSheetIfNeeded(_maxSize);
+    if (!mounted || !_itemScrollController.isAttached) return;
+
+    final idx = resolveIndex();
+    if (idx == null || _isSectionReached(idx)) return;
+
+    try {
+      await _itemScrollController.scrollTo(
+        index: idx,
+        alignment: _clampedScrollAlignment(idx),
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _jumpToProvider(String pk) {
+    return _jumpToSection(
+      () => _headerIndexMap[pk],
+      onRetry: () => _jumpToProvider(pk),
+    );
   }
 
   Future<void> _jumpToFavorites() async {
     if (widget.limitProviderKey != null) return;
-    // Expand sheet first to reveal more content
-    await _expandSheetIfNeeded(_maxSize);
 
-    // If search text hides favorites section, clear it to ensure favorites are visible
+    // If search text hides favorites section, clear it so it becomes visible.
     if (_search.text.isNotEmpty) {
       setState(() => _search.clear());
       await Future.delayed(const Duration(milliseconds: 150));
+      if (!mounted) return;
     }
 
-    // Jump to favorites header index if present
-    final idx = _headerIndexMap['__fav__'];
-    if (idx != null) {
-      if (!_itemScrollController.isAttached) {
-        Future.delayed(const Duration(milliseconds: 60), () {
-          if (mounted) _jumpToFavorites();
-        });
-        return;
-      }
-      try {
-        await _itemScrollController.scrollTo(
-          index: idx,
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeOutCubic,
-        );
-      } catch (_) {}
-    }
+    await _jumpToSection(
+      () => _headerIndexMap['__fav__'],
+      onRetry: _jumpToFavorites,
+    );
   }
 }
 
