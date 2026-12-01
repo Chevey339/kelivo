@@ -17,8 +17,60 @@ class OpenAiImagesAdapter implements MediaAdapter {
 
   final bool generationOnly;
 
+  static final _highResolutionModel = RegExp(
+    r'^(?:openai/)?gpt-image-2(?:\.[56]-(?:sunburst|flare))?(?:-\d{4}-\d{2}-\d{2})?$',
+    caseSensitive: false,
+  );
+
+  static const _standardSizes = {
+    '1:1': '1024x1024',
+    '3:2': '1536x1024',
+    '2:3': '1024x1536',
+  };
+  static const _additionalRatioSizes = {
+    '16:9': '1536x864',
+    '9:16': '864x1536',
+    '4:3': '1280x960',
+    '3:4': '960x1280',
+    '21:9': '1568x672',
+  };
+
+  // OpenAI accepts pixel dimensions on a 16 px grid, up to 8,294,400 pixels.
+  // https://developers.openai.com/api/docs/guides/image-generation#size-and-quality-options
+  // With an automatic ratio, an explicit resolution uses the landscape preset.
+  static const _sizePresets = {
+    '2K': {
+      'auto': '2048x1152',
+      '1:1': '2048x2048',
+      '3:2': '2016x1344',
+      '2:3': '1344x2016',
+      '16:9': '2048x1152',
+      '9:16': '1152x2048',
+      '4:3': '2048x1536',
+      '3:4': '1536x2048',
+      '21:9': '2016x864',
+    },
+    '4K': {
+      'auto': '3840x2160',
+      '16:9': '3840x2160',
+      '9:16': '2160x3840',
+      '21:9': '3808x1632',
+    },
+  };
+
+  static final _highResolutionChoices = {
+    for (final entry in _standardSizes.entries)
+      entry.value: {'auto': entry.value, entry.key: entry.value},
+    ..._sizePresets,
+  };
+
   static bool _isGpt(String id) =>
       id.startsWith('gpt-image-') || id.startsWith('chatgpt-image-');
+
+  static bool hasModelData(String id) =>
+      id.startsWith('gpt-image-') ||
+      id.startsWith('dall-e-') ||
+      _highResolutionModel.hasMatch(id);
 
   static bool _isOfficial(ProviderConfig config) {
     final uri = Uri.tryParse(config.baseUrl);
@@ -39,10 +91,15 @@ class OpenAiImagesAdapter implements MediaAdapter {
         legacyWide ||
         id.startsWith('agnes-image-') ||
         id == 'sensenova-u1-fast';
+    final highResolution = _highResolutionModel.hasMatch(id);
     final gpt = _isGpt(id);
     final ratios = legacySquare
         ? const ['1:1']
-        : const ['auto', '1:1', '3:2', '2:3'];
+        : [
+            'auto',
+            ..._standardSizes.keys,
+            if (highResolution) ..._additionalRatioSizes.keys,
+          ];
     return MediaCapabilities(
       aspectRatios: ratios,
       customImageEndpoint:
@@ -50,16 +107,18 @@ class OpenAiImagesAdapter implements MediaAdapter {
       maxPerRequest: codex || legacyWide ? 1 : 10,
       maxReferences: canOnlyGenerate
           ? 0
-          : legacySquare || !_isGpt(id)
+          : legacySquare || !gpt
           ? 1
           : codex
           ? 5
           : 16,
-      sizes: legacySquare
-          ? const ['256x256', '512x512', '1024x1024']
-          : legacyWide
-          ? const ['1024x1024', '1792x1024', '1024x1792']
-          : const ['1024x1024', '1536x1024', '1024x1536'],
+      sizes: switch (id) {
+        'dall-e-2' => const ['256x256', '512x512', '1024x1024'],
+        'dall-e-3' => const ['1024x1024', '1792x1024', '1024x1792'],
+        _ when highResolution => _highResolutionChoices.keys.toList(),
+        _ => _standardSizes.values.toList(),
+      },
+      imageSizePresets: highResolution ? _highResolutionChoices : const {},
       qualities: gpt ? const ['auto', 'low', 'medium', 'high'] : const [],
       formats: gpt ? const ['png', 'jpeg', 'webp'] : const [],
       supportsTransparent: gpt,
@@ -77,14 +136,27 @@ class OpenAiImagesAdapter implements MediaAdapter {
     final legacyWide = model == 'dall-e-3';
     final ref = request.references;
     final editing = ref.isNotEmpty;
+    final highResolution = _highResolutionModel.hasMatch(model);
     final explicitSize = request.parameters['size'];
+    final preset = highResolution ? _sizePresets[explicitSize] : null;
+    final presetSize = preset?[request.aspectRatio];
+    if (preset != null && presetSize == null) {
+      throw MediaFailure(
+        MediaFailureKind.parameters,
+        'Size $explicitSize is unavailable for aspect ratio ${request.aspectRatio}',
+      );
+    }
     final size =
+        presetSize ??
         explicitSize ??
         switch (request.aspectRatio) {
-          '1:1' => '1024x1024',
-          '3:2' => legacyWide ? '1792x1024' : '1536x1024',
-          '2:3' => legacyWide ? '1024x1792' : '1024x1536',
-          _ => null,
+          '3:2' when legacyWide => '1792x1024',
+          '2:3' when legacyWide => '1024x1792',
+          _ =>
+            _standardSizes[request.aspectRatio] ??
+                (highResolution
+                    ? _additionalRatioSizes[request.aspectRatio]
+                    : null),
         };
     final official = _isOfficial(context.provider);
     final gpt = _isGpt(model.toLowerCase());

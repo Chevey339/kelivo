@@ -67,6 +67,76 @@ final _videoProvider = ProviderConfig(
 );
 
 void main() {
+  testWidgets('GPT Image resolution choices follow the selected aspect ratio', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final modelKey = '${_provider.id}::$_model';
+    final controller = await _pumpCreationGallery(
+      tester,
+      desktop: false,
+      seedTopic: false,
+      initial: {
+        BusinessKeyRegistry.creationComposerKey: jsonEncode({
+          'image': {
+            'model': modelKey,
+            'ratio': '1:1',
+            'parameters': {
+              modelKey: {'size': '1536x1024'},
+            },
+          },
+        }),
+      },
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> tap(String label) async {
+      final choice = find.text(label);
+      await tester.ensureVisible(choice);
+      await tester.runAsync(() async {
+        await tester.tap(choice);
+        await controller.preferences.flushPendingWrites();
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await tap('1:1 · 1 image');
+    expect(find.text('1536x1024'), findsOneWidget);
+    expect(controller.parameters['size'], '1536x1024');
+    await tester.runAsync(() async {
+      const alternate = 'gpt-image-2.5-flare';
+      await controller.settings.setProviderConfig(
+        _provider.id,
+        _provider.copyWith(models: [_model, alternate]),
+      );
+      final original = controller.model!;
+      controller.selectModel(
+        controller.models.singleWhere((choice) => choice.spec.id == alternate),
+      );
+      controller.selectRatio('16:9');
+      controller.selectModel(original);
+      await controller.preferences.flushPendingWrites();
+    });
+    await tester.pumpAndSettle();
+    expect(controller.ratioFor(null), '16:9');
+    expect(controller.parameters.containsKey('size'), isFalse);
+    expect(find.text('1536x1024'), findsNothing);
+    await tap('4K · 3840×2160');
+    expect(controller.parameters['size'], '4K');
+    await tap('9:16');
+    expect(find.text('4K · 2160×3840'), findsOneWidget);
+    expect(find.text('1024x1024'), findsNothing);
+    await tap('1:1');
+    expect(find.textContaining('4K ·'), findsNothing);
+    expect(controller.parameters.containsKey('size'), isFalse);
+    await tap('2K · 2048×2048');
+    expect(controller.parameters['size'], '2K');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'deleting a creation also removes its mounted legacy chat preview',
     (tester) async {
@@ -472,6 +542,8 @@ void main() {
       });
 
       const prompt = 'A bird perched in a garden tree';
+      controller.selectRatio('9:16');
+      controller.setParameter('size', '4K');
       controller.updatePrompt(null, prompt);
       final id = (await controller.submit(null))!;
       final topic = (await runner.repository.watchTopics().first).single;
@@ -497,6 +569,7 @@ void main() {
         hasLength(1),
       );
       final savedBatch = batches.single;
+      expect(MediaRequest.fromBatch(savedBatch).parameters['size'], '4K');
       final imageRow = (await runner.repository.itemsForBatch(
         savedBatch.id,
       )).single;
@@ -2172,6 +2245,7 @@ void main() {
 Future<MediaCreationController> _pumpCreationGallery(
   WidgetTester tester, {
   required bool desktop,
+  Map<String, Object?> initial = const {},
   int count = 2,
   String prompt = 'A wide mountain lake',
   Locale locale = const Locale('en'),
@@ -2183,7 +2257,7 @@ Future<MediaCreationController> _pumpCreationGallery(
 }) async {
   final (harness, settings, runner, controller, folder) = (await tester
       .runAsync(() async {
-        final harness = await BusinessTestHarness.create();
+        final harness = await BusinessTestHarness.create(initial: initial);
         final settings = SettingsProvider(harness.preferences);
         await settings.loaded;
         await settings.setProviderConfig(_provider.id, _provider);

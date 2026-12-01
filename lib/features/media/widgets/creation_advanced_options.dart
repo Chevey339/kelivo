@@ -41,8 +41,10 @@ class CreationAdvancedOptions extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
     final caps = model.capabilities;
+    final ratio = state.ratioFor(topicId);
     final platformOptions = state.platformOptionsFor(topicId);
     final options = state.parameters;
+    final sizes = state.imageSizesFor(model, ratio);
     final canFetch = state.canFetchFalSettings(model);
     final invalidJson = state.extraParameters == null;
 
@@ -77,7 +79,7 @@ class CreationAdvancedOptions extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 7),
-        if (caps.sizes.isEmpty &&
+        if (sizes.isEmpty &&
             caps.qualities.isEmpty &&
             caps.formats.isEmpty &&
             !caps.supportsTransparent &&
@@ -87,8 +89,13 @@ class CreationAdvancedOptions extends StatelessWidget {
             l10n.creationNoCommonOptions,
             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
-        if (caps.sizes.isNotEmpty)
-          choices('size', l10n.creationImageSize, caps.sizes, (value) => value),
+        if (sizes.isNotEmpty)
+          choices('size', l10n.creationImageSize, sizes, (value) {
+            final pixels = caps.imageSizePresets[value]?[ratio];
+            return pixels == null || pixels == value
+                ? value
+                : '$value · ${pixels.replaceFirst('x', '×')}';
+          }),
         if (caps.qualities.isNotEmpty)
           choices(
             'quality',

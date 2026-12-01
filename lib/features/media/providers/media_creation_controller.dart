@@ -431,6 +431,15 @@ class MediaCreationController extends ChangeNotifier {
         : ratios.firstOrNull ?? 'auto';
   }
 
+  List<String> imageSizesFor(MediaModelChoice choice, String ratio) {
+    final saved = _currentOptions;
+    final selected = saved.parameters[choice.key]?['size'];
+    return choice.capabilities.sizesForRatio(
+      ratio,
+      selectedSize: saved.model == choice.key ? selected : null,
+    );
+  }
+
   bool canFetchFalSettings(MediaModelChoice choice) =>
       choice.provider.usesOfficialFalQueue &&
       runner.resolver.resolve(choice.provider, mode, modelId: choice.spec.id)
@@ -536,6 +545,7 @@ class MediaCreationController extends ChangeNotifier {
   }
 
   void selectRatio(String value) => _updateOptions(ratio: value);
+
   void selectCount(int value) {
     final count = value.clamp(1, MediaGenerationRunner.maxCount);
     final choice = model;
@@ -850,6 +860,8 @@ class MediaCreationController extends ChangeNotifier {
     if (text.isEmpty && caps.requiresPrompt) return null;
     final prompt = text.isEmpty ? choice.spec.displayName : text;
     final options = parameters;
+    final ratio = ratioFor(topicId);
+    final sizes = imageSizesFor(choice, ratio);
     final request = MediaRequest(
       modelId: choice.spec.id,
       mode: mode,
@@ -861,12 +873,12 @@ class MediaCreationController extends ChangeNotifier {
           ? (options['negativePrompt'] as String).trim()
           : null,
       count: count,
-      aspectRatio: ratioFor(topicId),
+      aspectRatio: ratio,
       durationSec: durationFor(topicId),
       resolution: resolutionFor(topicId),
       references: _effectiveReferences(topicId, caps),
       parameters: {
-        if (caps.sizes.contains(options['size'])) 'size': options['size'],
+        if (sizes.contains(options['size'])) 'size': options['size'],
         if (caps.qualities.contains(options['quality']))
           'quality': options['quality'],
         if (caps.formats.contains(options['format']))
@@ -1168,13 +1180,32 @@ class MediaCreationController extends ChangeNotifier {
     String? resolution,
     Map<String, Map<String, dynamic>>? parameters,
   }) {
+    final previous = _currentOptions;
+    final choice = model;
+    final key = modelKey ?? choice?.key;
+    final nextRatio = ratio ?? previous.ratio;
+    var nextParameters = parameters ?? previous.parameters;
+    // The ratio is shared across models, but each model remembers its own size.
+    if (choice != null &&
+        (key != previous.model || nextRatio != previous.ratio)) {
+      final options = nextParameters[choice.key];
+      final preset = choice.capabilities.imageSizePresets[options?['size']];
+      if (options != null &&
+          preset != null &&
+          !preset.containsKey(ratio ?? ratioFor(null))) {
+        nextParameters = {
+          ...nextParameters,
+          choice.key: {...options}..remove('size'),
+        };
+      }
+    }
     _options[_mode] = (
-      model: modelKey ?? model?.key,
-      ratio: ratio ?? _currentOptions.ratio,
-      count: count ?? _currentOptions.count,
-      duration: duration ?? _currentOptions.duration,
-      resolution: resolution ?? _currentOptions.resolution,
-      parameters: parameters ?? _currentOptions.parameters,
+      model: key,
+      ratio: nextRatio,
+      count: count ?? previous.count,
+      duration: duration ?? previous.duration,
+      resolution: resolution ?? previous.resolution,
+      parameters: nextParameters,
     );
     notifyListeners();
     unawaited(

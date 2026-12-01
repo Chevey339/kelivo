@@ -316,8 +316,7 @@ class MediaAdapterResolver {
     return switch (adapter) {
       FalMediaAdapter() =>
         FalMediaAdapter.knownModel(provider, modelId) != null,
-      OpenAiImagesAdapter() =>
-        id.startsWith('gpt-image-') || id.startsWith('dall-e-'),
+      OpenAiImagesAdapter() => OpenAiImagesAdapter.hasModelData(id),
       OpenAiVideosAdapter() => id.startsWith('sora-'),
       KlingGatewayAdapter() || MiniMaxVideoAdapter() => true,
       OpenRouterMediaAdapter(:final model) => model != null,

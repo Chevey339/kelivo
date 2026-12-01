@@ -166,6 +166,7 @@ class MediaModelOverrides {
       referenceBounds: base.referenceBounds,
       maxCombinedInputsAndOutputs: base.maxCombinedInputsAndOutputs,
       sizes: sizes ?? base.sizes,
+      imageSizePresets: base.imageSizePresets,
       qualities: base.qualities,
       formats: formats == null
           ? base.formats

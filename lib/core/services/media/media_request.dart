@@ -208,6 +208,7 @@ class MediaCapabilities {
     this.referenceBounds,
     this.maxCombinedInputsAndOutputs,
     this.sizes = const [],
+    this.imageSizePresets = const {},
     this.qualities = const [],
     this.formats = const [],
     this.supportsNegativePrompt = false,
@@ -255,6 +256,7 @@ class MediaCapabilities {
        maxCombinedInputsAndOutputs =
            maxCombinedInputsAndOutputs ?? base.maxCombinedInputsAndOutputs,
        sizes = sizes ?? base.sizes,
+       imageSizePresets = base.imageSizePresets,
        qualities = base.qualities,
        formats = formats ?? base.formats,
        supportsNegativePrompt =
@@ -301,6 +303,9 @@ class MediaCapabilities {
   final ({int min, int max}) Function(Map<String, dynamic>)? referenceBounds;
   final int? maxCombinedInputsAndOutputs;
   final List<String> sizes, qualities, formats;
+
+  /// Concrete image dimensions for presets that depend on the aspect ratio.
+  final Map<String, Map<String, String>> imageSizePresets;
   final bool supportsNegativePrompt, supportsSeed, supportsTransparent;
   final List<MediaParameter> platformOptions;
 
@@ -322,6 +327,17 @@ class MediaCapabilities {
 
   List<String> ratiosFor(String? resolution) =>
       ratiosByResolution[resolution] ?? aspectRatios;
+
+  List<String> sizesForRatio(String ratio, {Object? selectedSize}) {
+    if (imageSizePresets.isEmpty) return sizes;
+    return sizes.where((size) {
+      final pixels = imageSizePresets[size];
+      // Saved composers can have an explicit pixel size that overrides the ratio.
+      return pixels == null ||
+          pixels.containsKey(ratio) ||
+          (size == selectedSize && pixels['auto'] == size);
+    }).toList();
+  }
 
   List<int> durationsFor({required bool hasLastFrame}) =>
       (hasLastFrame ? durationsWithLastFrame : null) ?? durations;
