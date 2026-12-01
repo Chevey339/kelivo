@@ -10,6 +10,7 @@ import 'package:Kelivo/core/providers/backup_reminder_provider.dart';
 import 'package:Kelivo/core/providers/tag_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/models/conversation.dart';
+import 'package:Kelivo/core/models/sidebar_layout.dart';
 import 'package:Kelivo/features/home/widgets/side_drawer.dart';
 import 'package:Kelivo/features/search/controllers/conversation_search_controller.dart';
 import 'package:Kelivo/features/search/pages/conversation_search_page.dart';
@@ -462,6 +463,82 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       }
     });
+  }
+
+  for (final below in [false, true]) {
+    testWidgets(
+      'dragging assistant rows reaches the far end '
+      '${below ? 'below' : 'above'} conversations',
+      (tester) async {
+        final service = createService();
+        late SettingsProvider settings;
+        late AssistantProvider assistants;
+        final drawer = InteractiveDrawerController();
+        addTearDown(drawer.dispose);
+        await tester.runAsync(() async {
+          await service.init();
+          settings = SettingsProvider(createBusinessTestPreferences());
+          await settings.loaded;
+          await settings.setMobileSidebarLayout(
+            below
+                ? SidebarPreset.assistantAtBottom.layout
+                : SidebarPreset.navigation.layout.moveBlock(
+                    SidebarBlock.user,
+                    1,
+                  ),
+          );
+          assistants = AssistantProvider(
+            preferences: createBusinessTestPreferences(),
+          );
+          await assistants.loaded;
+          for (var i = 1; i <= 12; i++) {
+            await assistants.addAssistant(name: 'Assistant $i');
+          }
+          await assistants.setCurrentAssistant(assistants.assistants[1].id);
+        });
+        addTearDown(settings.dispose);
+        addTearDown(assistants.dispose);
+        await pumpDrawer(
+          tester,
+          service,
+          mobileDrawer: drawer,
+          settingsProvider: settings,
+          assistantProvider: assistants,
+        );
+        tester.view.physicalSize = const Size(400, 620);
+        await drawer.open();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(assistants.currentAssistant!.name));
+        await tester.pumpAndSettle();
+
+        final list = find.byKey(const ValueKey('assistants-inline'));
+        final rows = find
+            .descendant(of: list, matching: find.byType(IosCardPress))
+            .hitTestable();
+        final target = below
+            ? assistants.assistants.first
+            : assistants.assistants.last;
+        final targetRow = find.descendant(
+          of: list,
+          matching: find.text(target.name),
+        );
+        expect(targetRow.hitTestable(), findsNothing);
+        await tester.dragUntilVisible(
+          targetRow.hitTestable(),
+          below ? rows.first : rows.last,
+          Offset(0, below ? 180 : -180),
+          maxIteration: 8,
+        );
+        await tester.pumpAndSettle();
+        await tester.runAsync(() => tester.tap(targetRow));
+        await tester.pumpAndSettle();
+        expect(assistants.currentAssistantId, target.id);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
   }
 
   testWidgets('assistant indicators follow conversation ownership updates', (

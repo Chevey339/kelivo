@@ -1596,6 +1596,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                     belowList: assistantBelow,
                     expanded: _assistantsExpanded,
                     list: Builder(
+                      key: const ValueKey('assistants-inline'),
                       builder: (context) => _buildAssistantsList(
                         context,
                         loadingAssistantIds: loadingAssistantIds,
@@ -4021,16 +4022,7 @@ class _MobileAssistantBlock extends StatelessWidget {
           : const Duration(milliseconds: 380),
       curve: sidebarExpandCurve,
       alignment: belowList ? Alignment.bottomCenter : Alignment.topCenter,
-      child: !expanded
-          ? const SizedBox.shrink()
-          : ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 340),
-              child: SingleChildScrollView(
-                key: const ValueKey('assistants-inline'),
-                primary: false,
-                child: list,
-              ),
-            ),
+      child: expanded ? list : const SizedBox.shrink(),
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
