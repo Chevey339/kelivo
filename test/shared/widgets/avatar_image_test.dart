@@ -5,6 +5,7 @@ import 'package:Kelivo/shared/widgets/avatar_image.dart';
 import 'package:Kelivo/utils/avatar_cache.dart';
 import 'package:Kelivo/utils/safe_resize_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodCall, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -47,6 +48,64 @@ Future<void> _waitForAvatarWidth(WidgetTester tester, int width) async {
 }
 
 void main() {
+  testWidgets(
+    'keeps the decoded file avatar visible as an Android back gesture finishes',
+    (tester) async {
+      final directory = Directory.systemTemp.createTempSync('avatar_back_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final file = File.fromUri(directory.uri.resolve('avatar.png'))
+        ..writeAsBytesSync(image.encodePng(image.Image(width: 2, height: 2)));
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          home: Center(
+            child: AvatarImage(
+              source: file.path,
+              size: 40,
+              fallback: const SizedBox(),
+            ),
+          ),
+        ),
+      );
+      await _waitForAvatarWidth(tester, 2);
+      final raw = find.byType(RawImage, skipOffstage: false);
+      final decoded = tester.widget<RawImage>(raw).image!;
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> send(MethodCall call) =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            SystemChannels.backGesture.name,
+            SystemChannels.backGesture.codec.encodeMethodCall(call),
+            (_) {},
+          );
+      for (final (method, progress) in const [
+        ('startBackGesture', 0.0),
+        ('updateBackGestureProgress', 0.35),
+      ]) {
+        await send(
+          MethodCall(method, {
+            'touchOffset': [700.0, 300.0],
+            'progress': progress,
+            'swipeEdge': 1,
+          }),
+        );
+        await tester.pump();
+      }
+      expect(navigator.currentState!.userGestureInProgress, isTrue);
+      await send(const MethodCall('commitBackGesture'));
+      do {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.widget<RawImage>(raw).image?.isCloneOf(decoded), isTrue);
+      } while (tester.binding.hasScheduledFrame);
+      expect(navigator.currentState!.canPop(), isFalse);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   testWidgets(
     'rebuilds reuse a lookup; source changes and eviction reload the image',
     (tester) async {

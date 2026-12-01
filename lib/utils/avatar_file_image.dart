@@ -28,7 +28,7 @@ class AvatarFileImage extends SafeResizeImage {
   // Keep only small metadata records. The decoded pixels belong to ImageCache.
   static final _known = <(String, int?), _FileInfo>{};
   static final _pending = <(String, int?), Future<_FileInfo?>>{};
-  late final Future<SafeResizeImageKey> _key = _resolveKey();
+  late Future<SafeResizeImageKey> _key = _resolveKey();
 
   @override
   Future<SafeResizeImageKey> obtainKey(ImageConfiguration configuration) =>
@@ -82,7 +82,13 @@ class AvatarFileImage extends SafeResizeImage {
         _pending.remove(id);
       }
     });
-    return probe.then((info) => _keyFor(info?.animation));
+    return probe.then((info) {
+      final key = _keyFor(info?.animation);
+      // Route changes can resolve this provider again. A synchronous key lets
+      // Image reuse its decoded frame immediately.
+      _key = SynchronousFuture(key);
+      return key;
+    });
   }
 
   static Future<_AnimationSize?> _animationSize(File file) async {
