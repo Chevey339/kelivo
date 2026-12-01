@@ -1,7 +1,9 @@
 import 'package:Kelivo/utils/protected_text.dart';
 import 'package:Kelivo/utils/source_text_map.dart';
 import 'package:markstream/markstream_core.dart' show SourceSpan;
+
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../../core/models/message_part.dart';
@@ -932,6 +934,8 @@ List<TimelineProjectedBlock> _projectFromParts({
   var uiOrdinal = 0;
   var webOrdinal = 0;
   UiTextSlice? pendingText;
+  String? pendingPlainText;
+  SourceTextMap? pendingPlainSourceMap;
 
   final sourceProjection = textSources == null
       ? null
@@ -982,15 +986,39 @@ List<TimelineProjectedBlock> _projectFromParts({
     emitText(text.text, text, text.sourceMap);
   }
 
+  void flushPlainText() {
+    final text = pendingPlainText;
+    if (text == null) return;
+    pendingPlainText = null;
+    final sourceMap = pendingPlainSourceMap;
+    pendingPlainSourceMap = null;
+    emitText(text, null, sourceMap);
+  }
+
+  void flushPendingText() {
+    flushPlainText();
+    flushText();
+  }
+
   for (final (partIndex, part) in parts.indexed) {
-    if (part is! TextPart) flushText();
     switch (part) {
       case TextPart(:final text):
         final source = textSources?[partIndex];
         if (source == null) {
           flushText();
-          emitText(text, null, sourceMaps?[partIndex]);
+          final sourceMap = sourceMaps?[partIndex];
+          if (pendingPlainText == null) {
+            pendingPlainText = text;
+            pendingPlainSourceMap = sourceMap;
+          } else {
+            pendingPlainText = '$pendingPlainText$text';
+            pendingPlainSourceMap =
+                pendingPlainSourceMap == null || sourceMap == null
+                ? null
+                : SourceTextMap.join([pendingPlainSourceMap!, sourceMap]);
+          }
         } else {
+          flushPlainText();
           final appended = pendingText?.append(source);
           if (appended != null) {
             pendingText = appended;
@@ -1001,6 +1029,7 @@ List<TimelineProjectedBlock> _projectFromParts({
         }
       case ImagePart(:final uri):
         if (!timelineImagePartFlushesBlock(part)) continue;
+        flushPendingText();
         flushSteps();
         final imageKey = timelineImageBlockKey(
           imageId: part.id,
@@ -1023,6 +1052,7 @@ List<TimelineProjectedBlock> _projectFromParts({
         reasoningCount++;
         final ordinal = sourceOrdinal++;
         if (text.isEmpty && provided?.loading != true) continue;
+        flushPendingText();
         pending.add(
           TimelineProjectedStep.reasoning(
             sourceOrdinal: ordinal,
@@ -1046,6 +1076,7 @@ List<TimelineProjectedBlock> _projectFromParts({
         if (parsed == null || parsed.toolName == kBuiltinSearchToolName) {
           continue;
         }
+        flushPendingText();
         pending.add(
           TimelineProjectedStep.tool(
             sourceOrdinal: sourceOrdinal++,
@@ -1058,7 +1089,7 @@ List<TimelineProjectedBlock> _projectFromParts({
         break;
     }
   }
-  flushText();
+  flushPendingText();
   flushSteps();
   return blocks;
 }

@@ -82,6 +82,70 @@ void main() {
     expect(parseTimelineToolPart(changed)!.memoToken, isNot(parsed.memoToken));
   });
 
+  test('adjacent text parts merge into one mapped block', () {
+    final projected = projectAssistantTimeline(
+      parts: const [TextPart('| left |'), TextPart(' right |')],
+      liveTools: const [],
+      reasoningSegments: const [],
+      visualContent: '| left | right |',
+      renderFromParts: true,
+      parseInlineThinking: false,
+    );
+
+    expect(projected.blocks, hasLength(1));
+    final block = projected.blocks.single;
+    expect(block.text, '| left | right |');
+    expect(block.sourceMap, isNotNull);
+    expect(block.sourceMap!.sourceRange(0, block.text!.length).start, 0);
+    expect(block.sourceMap!.sourceRange(0, block.text!.length).end, 16);
+  });
+
+  test('text parts stay split across timeline steps', () {
+    final projected = projectAssistantTimeline(
+      parts: const [
+        TextPart('before'),
+        ToolCallPart('{"id":"tool","name":"shell"}'),
+        TextPart('after'),
+      ],
+      liveTools: const [],
+      reasoningSegments: const [],
+      visualContent: '',
+      renderFromParts: true,
+      parseInlineThinking: false,
+    );
+
+    expect(projected.blocks, hasLength(3));
+    expect(projected.blocks[0].text, 'before');
+    expect(projected.blocks[1].isThinking, isTrue);
+    expect(projected.blocks[2].text, 'after');
+  });
+
+  test('invisible parts do not split adjacent text parts', () {
+    final projected = projectAssistantTimeline(
+      parts: const [
+        TextPart('before'),
+        ToolCallPart('{"id":"search","name":"builtin_search"}'),
+        ReasoningPart(''),
+        AssistantRoundEndPart(),
+        ImagePart(uri: '', generationItemId: 'generated'),
+        TextPart('after'),
+      ],
+      liveTools: const [],
+      reasoningSegments: const [],
+      visualContent: 'beforeafter',
+      partsArrivalOrdered: true,
+      renderFromParts: true,
+      parseInlineThinking: false,
+    );
+
+    expect(projected.blocks, hasLength(1));
+    final block = projected.blocks.single;
+    expect(block.text, 'beforeafter');
+    expect(block.sourceMap, isNotNull);
+    expect(block.sourceMap!.sourceRange(0, block.text!.length).start, 0);
+    expect(block.sourceMap!.sourceRange(0, block.text!.length).end, 11);
+  });
+
   test('missing reasoning metadata defaults to collapsed after tool calls', () {
     final projected = projectAssistantTimeline(
       parts: const [

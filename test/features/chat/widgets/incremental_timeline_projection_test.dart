@@ -315,6 +315,90 @@ void main() {
     },
   );
 
+  test('adjacent text parts merge and rewind without duplicate blocks', () {
+    final builder = MessagePartSnapshotBuilder(arrivalOrdered: true);
+    final projector = IncrementalTimelineProjection();
+    final parts = <MessagePart>[
+      const TextPart('| left |'),
+      const TextPart(' right |'),
+      const ToolCallPart('{"id":"tool","name":"shell"}'),
+    ];
+
+    var snapshot = builder.update(parts);
+    var projected = projector.project(
+      parts: snapshot,
+      liveTools: const [],
+      reasoning: const [],
+    );
+    expect(projected.blocks, hasLength(2));
+    expect(projected.blocks[0].text, '| left | right |');
+    final textBlock = projected.blocks[0];
+
+    parts[1] = const TextPart(' changed |');
+    snapshot = builder.update(parts, changed: {1});
+    projected = projector.project(
+      parts: snapshot,
+      liveTools: const [],
+      reasoning: const [],
+    );
+    expect(projected.blocks, hasLength(2));
+    expect(projected.blocks[0].text, '| left | changed |');
+    expect(projected.blocks[1].steps, hasLength(1));
+    final changedTextBlock = projected.blocks[0];
+
+    parts.add(const TextPart(' tail'));
+    snapshot = builder.update(parts);
+    projected = projector.project(
+      parts: snapshot,
+      liveTools: const [],
+      reasoning: const [],
+    );
+    expect(projected.blocks, hasLength(3));
+    expect(projected.blocks[0].text, '| left | changed |');
+    expect(projected.blocks[2].text, ' tail');
+    expect(projected.blocks[0], same(changedTextBlock));
+    expect(projected.blocks[0], isNot(same(textBlock)));
+  });
+
+  test('whitespace chunks are retained inside an adjacent text run', () {
+    final builder = MessagePartSnapshotBuilder(arrivalOrdered: true);
+    final projection = IncrementalTimelineProjection().project(
+      parts: builder.update(const [
+        TextPart('hello'),
+        TextPart(' '),
+        TextPart('world'),
+      ]),
+      liveTools: const [],
+      reasoning: const [],
+    );
+
+    expect(projection.blocks, hasLength(1));
+    expect(projection.blocks.single.text, 'hello world');
+  });
+
+  test('invisible parts do not split adjacent text parts', () {
+    final builder = MessagePartSnapshotBuilder(arrivalOrdered: true);
+    final projection = IncrementalTimelineProjection().project(
+      parts: builder.update(const [
+        TextPart('before'),
+        ToolCallPart('{"id":"search","name":"builtin_search"}'),
+        ReasoningPart(''),
+        AssistantRoundEndPart(),
+        ImagePart(uri: '', generationItemId: 'generated'),
+        TextPart('after'),
+      ]),
+      liveTools: const [],
+      reasoning: const [],
+    );
+
+    expect(projection.blocks, hasLength(1));
+    final block = projection.blocks.single;
+    expect(block.text, 'beforeafter');
+    expect(block.sourceMap, isNotNull);
+    expect(block.sourceMap!.sourceRange(0, block.text!.length).start, 0);
+    expect(block.sourceMap!.sourceRange(0, block.text!.length).end, 11);
+  });
+
   test(
     'live status and old reasoning changes invalidate the affected suffix',
     () {

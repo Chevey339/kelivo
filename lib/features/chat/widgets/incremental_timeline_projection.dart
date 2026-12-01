@@ -93,7 +93,19 @@ class IncrementalTimelineProjection {
           ? _blocks[cursor.blocks]
           : _projection?.blocks.last;
     }
+    final oldPendingText = cursor.pendingText;
+    TimelineProjectedBlock? reusablePendingText;
+    if (oldPendingText != null) {
+      final candidate = cursor.blocks < _blocks.length
+          ? _blocks[cursor.blocks]
+          : _projection?.blocks.last;
+      if (candidate?.isText == true && candidate!.text == oldPendingText) {
+        reusablePendingText = candidate;
+      }
+    }
     _pending = oldPending.take(cursor.pending).toList();
+    var pendingText = oldPendingText;
+    var pendingTextMap = cursor.pendingTextMap;
     _blocks.length = cursor.blocks;
     _cursors.length = start;
     while (_reasoningPositions.isNotEmpty &&
@@ -123,6 +135,34 @@ class IncrementalTimelineProjection {
       _pending = [];
     }
 
+    void flushText() {
+      final text = pendingText;
+      if (text == null) return;
+      pendingText = null;
+      final sourceMap = pendingTextMap;
+      pendingTextMap = null;
+      if (text.trim().isEmpty) {
+        reusablePendingText = null;
+        return;
+      }
+      _blocks.add(
+        reusablePendingText ??
+            TimelineProjectedBlock.text(text, sourceMap: sourceMap),
+      );
+      reusablePendingText = null;
+    }
+
+    void appendText(String text, SourceTextMap sourceMap) {
+      if (pendingText == null) {
+        pendingText = text;
+        pendingTextMap = sourceMap;
+        return;
+      }
+      if (text.isNotEmpty) reusablePendingText = null;
+      pendingText = '$pendingText$text';
+      pendingTextMap = SourceTextMap.join([pendingTextMap!, sourceMap]);
+    }
+
     var emptyToolIndex = cursor.emptyTools;
 
     for (var index = start; index < parts.length; index++) {
@@ -131,18 +171,11 @@ class IncrementalTimelineProjection {
       _partToolIds.add(null);
       switch (part) {
         case TextPart(:final text):
-          if (text.trim().isNotEmpty) {
-            flush();
-            _blocks.add(
-              TimelineProjectedBlock.text(
-                text,
-                sourceMap: SourceTextMap.identity(
-                  text.length,
-                  offset: textOffset,
-                ),
-              ),
-            );
-          }
+          if (text.trim().isNotEmpty) flush();
+          appendText(
+            text,
+            SourceTextMap.identity(text.length, offset: textOffset),
+          );
           textOffset += text.length;
         case ReasoningPart(:final text):
           final overlayIndex = reasoningCount++;
@@ -154,6 +187,7 @@ class IncrementalTimelineProjection {
           _reasoningPositions.add(index);
           final ordinal = sourceOrdinal++;
           if (text.isNotEmpty || overlay?.loading == true) {
+            flushText();
             reusablePending = null;
             _pending.add(
               TimelineProjectedStep.reasoning(
@@ -178,6 +212,7 @@ class IncrementalTimelineProjection {
             fallbackOrdinal: toolCount,
           );
           if (parsed != null && parsed.toolName != kBuiltinSearchToolName) {
+            flushText();
             final id = parsed.providerId.trim();
             (_toolPositions[id] ??= []).add(index);
             _partToolIds[index] = id;
@@ -200,6 +235,7 @@ class IncrementalTimelineProjection {
           }
         case ImagePart(:final uri):
           if (timelineImagePartFlushesBlock(part)) {
+            flushText();
             flush();
             final key = timelineImageBlockKey(
               imageId: part.id,
@@ -227,9 +263,12 @@ class IncrementalTimelineProjection {
           images: imageCount,
           textOffset: textOffset,
           steps: sourceOrdinal,
+          pendingText: pendingText,
+          pendingTextMap: pendingTextMap,
         ),
       );
     }
+    flushText();
     _parts = parts;
     return _projection = TimelineProjection(
       fromParts: true,
@@ -265,6 +304,8 @@ class _Cursor {
     this.images = 0,
     this.textOffset = 0,
     this.steps = 0,
+    this.pendingText,
+    this.pendingTextMap,
   });
   final int blocks,
       pending,
@@ -274,4 +315,6 @@ class _Cursor {
       images,
       textOffset,
       steps;
+  final String? pendingText;
+  final SourceTextMap? pendingTextMap;
 }
