@@ -64,6 +64,14 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Desktop tabs keep the footer mounted and mute its ticker when hidden.
+    // Remove the root overlay without waiting for the fade to finish.
+    if (!Visibility.of(context)) _removeOverlayImmediate();
+  }
+
+  @override
   void dispose() {
     _hoverTimer?.cancel();
     // The portal removes its overlay child when this subtree is disposed.
@@ -84,6 +92,11 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
 
   void _showPopup(_PopupTrigger trigger) {
     _hoverTimer?.cancel();
+    // A press on the footer can be released after switching tabs.
+    if (!Visibility.of(context)) return;
+    if (trigger == _PopupTrigger.activation && PlatformUtils.isDesktopTarget) {
+      _triggerFocus.requestFocus();
+    }
     final wasShowing = _isShowing;
     _openedBy = trigger;
     _ensureAnimation();
@@ -161,6 +174,8 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
 
   void _removeOverlayImmediate() {
     _hoverTimer?.cancel();
+    if (!_isShowing) return;
+    _animController?.stop();
     _openedBy = null;
     _detachScrollListener();
     void hide() {
@@ -182,7 +197,6 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
       _hidePopup();
     } else {
       // A click opens or pins the same panel, on either side of the hover delay.
-      if (PlatformUtils.isDesktopTarget) _triggerFocus.requestFocus();
       _showPopup(_PopupTrigger.activation);
     }
   }
@@ -215,21 +229,15 @@ class _TokenDisplayWidgetState extends State<TokenDisplayWidget>
     try {
       final scrollable = Scrollable.maybeOf(context);
       _scrollPosition = scrollable?.position;
-      _scrollPosition?.addListener(_onScroll);
+      _scrollPosition?.addListener(_removeOverlayImmediate);
     } catch (_) {}
   }
 
   void _detachScrollListener() {
     try {
-      _scrollPosition?.removeListener(_onScroll);
+      _scrollPosition?.removeListener(_removeOverlayImmediate);
     } catch (_) {}
     _scrollPosition = null;
-  }
-
-  void _onScroll() {
-    if (_isShowing) {
-      _removeOverlayImmediate();
-    }
   }
 
   @override

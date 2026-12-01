@@ -80,6 +80,26 @@ const _fullStats = TokenDisplayWidget(
   ),
 );
 
+Future<void> _pumpChatTab(
+  WidgetTester tester,
+  SettingsProvider settings, {
+  required bool visible,
+}) => tester.pumpWidget(
+  _harness(
+    settings: settings,
+    child: IndexedStack(
+      index: visible ? 0 : 1,
+      children: [
+        TickerMode(
+          enabled: visible,
+          child: const Center(child: _fullStats),
+        ),
+        const SizedBox.expand(),
+      ],
+    ),
+  ),
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -210,6 +230,62 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     );
   }
+
+  for (final closing in [false, true]) {
+    testWidgets(
+      'leaving the desktop chat clears a ${closing ? 'closing' : 'pinned'} token popup',
+      (tester) async {
+        final settings = _PricedSettings();
+        addTearDown(settings.dispose);
+        final footer = find.byType(TokenDisplayWidget);
+        final popup = find.byType(TokenDetailPopup, skipOffstage: false);
+        await _pumpChatTab(tester, settings, visible: true);
+        await tester.tap(footer);
+        await tester.pumpAndSettle();
+        expect(popup.hitTestable(), findsOneWidget);
+        if (closing) {
+          await tester.tapAt(const Offset(8, 8));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 45));
+          expect(popup, findsOneWidget);
+        }
+
+        await _pumpChatTab(tester, settings, visible: false);
+        await tester.pumpAndSettle();
+        expect(popup, findsNothing);
+        await _pumpChatTab(tester, settings, visible: true);
+        expect(popup, findsNothing);
+        await tester.tap(footer);
+        await tester.pumpAndSettle();
+        expect(popup.hitTestable(), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  }
+
+  testWidgets(
+    'releasing a token click after switching tabs keeps the popup closed',
+    (tester) async {
+      final settings = _PricedSettings();
+      addTearDown(settings.dispose);
+      await _pumpChatTab(tester, settings, visible: true);
+      final footer = tester.getCenter(find.byType(TokenDisplayWidget));
+      final popup = find.byType(TokenDetailPopup, skipOffstage: false);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: footer);
+      addTearDown(mouse.removePointer);
+      await mouse.down(footer);
+      await _pumpChatTab(tester, settings, visible: false);
+      await mouse.up();
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(popup, findsNothing);
+      await _pumpChatTab(tester, settings, visible: true);
+      await tester.pumpAndSettle();
+      expect(popup, findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets(
     'iOS popup stays open across repeated window metrics notifications',
