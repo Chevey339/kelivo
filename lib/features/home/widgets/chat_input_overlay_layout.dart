@@ -176,30 +176,36 @@ class _BackgroundOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Cover the clip by an extra physical pixel on each side. A fractional
+    // layer position can otherwise leave an unmasked row of wallpaper.
+    final pixel = 1 / MediaQuery.devicePixelRatioOf(context);
+    final gradientBounds = shaderRect.shift(Offset(pixel, pixel));
     return Positioned.fromRect(
-      rect: rect,
+      rect: rect.inflate(pixel),
       child: IgnorePointer(
         key: overlayKey,
         child: RepaintBoundary(
           child: ShaderMask(
             blendMode: BlendMode.dstIn,
-            shaderCallback: (_) => gradient.createShader(shaderRect),
-            // Clip inside the mask so its offscreen layer's child paint bounds
-            // also stay within the strip, despite the overflowing artwork.
-            child: ClipRect(
-              // Cover messages even while an image is loading or has alpha.
-              // For opaque wallpaper this adds no visible tint.
-              child: ColoredBox(
-                color: Theme.of(context).colorScheme.surface,
-                child: OverflowBox(
-                  alignment: Alignment.topLeft,
-                  minWidth: backgroundSize.width,
-                  maxWidth: backgroundSize.width,
-                  minHeight: backgroundSize.height,
-                  maxHeight: backgroundSize.height,
-                  child: Transform.translate(
-                    offset: -rect.topLeft,
-                    child: child,
+            shaderCallback: (_) => gradient.createShader(gradientBounds),
+            child: Padding(
+              padding: EdgeInsets.all(pixel),
+              // Bound the offscreen layer to the strip despite the overflowing artwork.
+              child: ClipRect(
+                // Cover messages even while an image is loading or has alpha.
+                // For opaque wallpaper this adds no visible tint.
+                child: ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: OverflowBox(
+                    alignment: Alignment.topLeft,
+                    minWidth: backgroundSize.width,
+                    maxWidth: backgroundSize.width,
+                    minHeight: backgroundSize.height,
+                    maxHeight: backgroundSize.height,
+                    child: Transform.translate(
+                      offset: -rect.topLeft,
+                      child: child,
+                    ),
                   ),
                 ),
               ),

@@ -341,28 +341,41 @@ void main() {
     listController.dispose();
   });
 
-  testWidgets('背景图模式下用背景覆盖顶部且不渲染纯色遮罩', (tester) async {
+  final wallpaperLayouts = ValueVariant({
+    (dpr: 1.0, top: 0.0),
+    (dpr: 2.975, top: 0.0),
+    (dpr: 2.9875, top: 0.0),
+    (dpr: 1.1875, top: 40.0), // Windows custom scaling and title bar.
+  });
+  testWidgets('壁纸渐隐遮罩覆盖裁剪边缘且保持壁纸对齐', (tester) async {
     const bottomFadeKey = Key('chat-input-overlay-bottom-fade');
     const bottomBackgroundKey = Key('chat-input-overlay-bottom-background');
     const topFadeKey = Key('chat-input-overlay-top-fade');
     const topBackgroundKey = Key('chat-input-overlay-top-background');
     const backgroundKey = Key('background');
+    final (:dpr, :top) = wallpaperLayouts.currentValue!;
+    tester.view.devicePixelRatio = dpr;
+    tester.view.physicalSize = Size(480 * dpr, 800 * dpr);
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
-          body: SizedBox(
-            width: 400,
-            height: 600,
-            child: ChatInputOverlayLayout(
-              topInset: 100,
-              backgroundImageActive: true,
-              topBackground: ColoredBox(
-                key: backgroundKey,
-                color: Colors.green,
+          body: Padding(
+            padding: EdgeInsets.only(top: top),
+            child: const SizedBox(
+              width: 400,
+              height: 600,
+              child: ChatInputOverlayLayout(
+                topInset: 100,
+                backgroundImageActive: true,
+                topBackground: ColoredBox(
+                  key: backgroundKey,
+                  color: Colors.green,
+                ),
+                content: ColoredBox(color: Colors.blue),
+                bottomOverlay: SizedBox(width: 200, height: 50),
               ),
-              content: ColoredBox(color: Colors.blue),
-              bottomOverlay: SizedBox(width: 200, height: 50),
             ),
           ),
         ),
@@ -383,24 +396,32 @@ void main() {
       of: find.byKey(bottomBackgroundKey),
       matching: find.byType(ShaderMask),
     );
-    // The composited masks themselves must fit the strips, not just their
-    // outer clips. Their full-window artwork must still share one origin.
-    expect(tester.getRect(topMask), const Rect.fromLTWH(0, 0, 400, 116));
-    expect(tester.getRect(bottomMask), const Rect.fromLTWH(0, 420, 400, 180));
-    for (final mask in [topMask, bottomMask]) {
+    final origin = Offset(0, top);
+    for (final (mask, strip) in [
+      (topMask, const Rect.fromLTWH(0, 0, 400, 116)),
+      (bottomMask, const Rect.fromLTWH(0, 420, 400, 180)),
+    ]) {
+      final visible = strip.shift(origin);
       expect(
         tester.getRect(
           find.descendant(of: mask, matching: find.byType(ClipRect)),
         ),
+        rectMoreOrLessEquals(visible),
+      );
+      expect(
         tester.getRect(mask),
+        rectMoreOrLessEquals(visible.inflate(1 / dpr)),
       );
     }
     for (final background in find.byKey(backgroundKey).evaluate()) {
       final renderBox = background.renderObject! as RenderBox;
       expect(renderBox.size, const Size(400, 600));
-      expect(renderBox.localToGlobal(Offset.zero), Offset.zero);
+      expect(
+        renderBox.localToGlobal(Offset.zero),
+        offsetMoreOrLessEquals(origin),
+      );
     }
-  });
+  }, variant: wallpaperLayouts);
 
   for (final brightness in Brightness.values) {
     testWidgets('背景图加载和透明区域不会让正文穿过覆盖层 ($brightness)', (tester) async {
