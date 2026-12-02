@@ -1410,7 +1410,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       textBase,
       topicsOnly: topicsOnly,
     );
-    final list = _buildListArea(
+    Widget buildList({bool shrinkWrap = false}) => _buildListArea(
       context,
       cs,
       textBase,
@@ -1418,6 +1418,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       topicsOnly: topicsOnly,
       useTabs: useTabs,
       loadingAssistantIds: loadingAssistantIds,
+      shrinkWrap: shrinkWrap,
     );
     final search = AnimatedSwitcher(
       duration: const Duration(milliseconds: 220),
@@ -1565,7 +1566,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                     ],
                   ),
                 ),
-                Expanded(child: list),
+                Expanded(child: buildList()),
                 if (!widget.desktopTopicsOnly) const UpdateCard(desktop: true),
                 footer,
               ],
@@ -1590,23 +1591,32 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                     creationSelected: widget.creationSelected,
                   ),
                 if (assistant != null)
-                  SidebarBlock.assistant: _MobileAssistantBlock(
-                    key: _mobileBlockKeys[SidebarBlock.assistant],
-                    header: assistant,
-                    belowList: assistantBelow,
-                    expanded: _assistantsExpanded,
-                    list: Builder(
-                      key: const ValueKey('assistants-inline'),
-                      builder: (context) => _buildAssistantsList(
-                        context,
-                        loadingAssistantIds: loadingAssistantIds,
-                        inlineMode: true,
-                      ),
+                  SidebarBlock.assistant: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      assistantBelow ? 0 : 12,
+                      16,
+                      0,
                     ),
+                    child: assistant,
                   ),
                 if (userBar != null) SidebarBlock.user: userBar,
               },
-              conversations: list,
+              assistantsExpanded: _assistantsExpanded,
+              assistantList: _MobileAssistantList(
+                key: _mobileBlockKeys[SidebarBlock.assistant],
+                belowList: assistantBelow,
+                expanded: _assistantsExpanded,
+                list: Builder(
+                  key: const ValueKey('assistants-inline'),
+                  builder: (context) => _buildAssistantsList(
+                    context,
+                    loadingAssistantIds: loadingAssistantIds,
+                    inlineMode: true,
+                  ),
+                ),
+              ),
+              buildConversations: buildList,
               updateCard: const UpdateCard(desktop: false),
               footer: _selectionMode ? footer : null,
               fade: !_selectionMode && !widget.embedded
@@ -1679,6 +1689,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     required bool assistOnly,
     required bool topicsOnly,
     required Set<String> loadingAssistantIds,
+    required bool shrinkWrap,
   }) {
     if (assistOnly) {
       return ListView(
@@ -1753,6 +1764,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             rows,
 
             controller: _listController,
+            shrinkWrap: shrinkWrap,
             padding: EdgeInsets.fromLTRB(10, topPad, 10, 16),
           );
         }
@@ -2921,12 +2933,14 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     ScrollController? controller,
     EdgeInsetsGeometry? padding,
     Widget? leading,
+    bool shrinkWrap = false,
   }) {
     // Cold start only: before ChatService init completes the lists below are
     // empty, so render tile placeholders instead of a blank area.
     if (!chatService.initialized) {
       return ListView(
         controller: controller,
+        shrinkWrap: shrinkWrap,
         padding: padding ?? EdgeInsets.zero,
         children: [
           if (leading != null) leading,
@@ -2998,6 +3012,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           listSignature,
         )),
         controller: controller,
+        shrinkWrap: shrinkWrap,
         padding: padding ?? EdgeInsets.zero,
         itemCount: prefixCount + visibleRows.length,
         itemBuilder: (context, index) {
@@ -4002,34 +4017,27 @@ class _SidebarAssistantHeaderState extends State<_SidebarAssistantHeader> {
   }
 }
 
-class _MobileAssistantBlock extends StatelessWidget {
-  const _MobileAssistantBlock({
+class _MobileAssistantList extends StatelessWidget {
+  const _MobileAssistantList({
     super.key,
-    required this.header,
     required this.belowList,
     required this.expanded,
     required this.list,
   });
 
-  final Widget header, list;
   final bool belowList, expanded;
+  final Widget list;
 
   @override
-  Widget build(BuildContext context) {
-    final content = AnimatedSize(
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(16, belowList ? 12 : 0, 16, 0),
+    child: AnimatedSize(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 380),
       curve: sidebarExpandCurve,
       alignment: belowList ? Alignment.bottomCenter : Alignment.topCenter,
       child: expanded ? list : const SizedBox.shrink(),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [if (belowList) content, header, if (!belowList) content],
-      ),
-    );
-  }
+    ),
+  );
 }

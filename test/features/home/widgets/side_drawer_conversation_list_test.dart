@@ -467,8 +467,8 @@ void main() {
 
   for (final below in [false, true]) {
     testWidgets(
-      'dragging assistant rows reaches the far end '
-      '${below ? 'below' : 'above'} conversations',
+      'short assistant list ${below ? 'below' : 'above'} topics keeps the '
+      'recent topic visible and preserves the history scroll position',
       (tester) async {
         final service = createService();
         late SettingsProvider settings;
@@ -478,26 +478,33 @@ void main() {
         await tester.runAsync(() async {
           await service.init();
           settings = SettingsProvider(createBusinessTestPreferences());
-          await settings.loaded;
-          await settings.setMobileSidebarLayout(
-            below
-                ? SidebarPreset.assistantAtBottom.layout
-                : SidebarPreset.navigation.layout.moveBlock(
-                    SidebarBlock.user,
-                    1,
-                  ),
-          );
           assistants = AssistantProvider(
             preferences: createBusinessTestPreferences(),
           );
+          await settings.loaded;
           await assistants.loaded;
-          for (var i = 1; i <= 12; i++) {
-            await assistants.addAssistant(name: 'Assistant $i');
-          }
-          await assistants.setCurrentAssistant(assistants.assistants[1].id);
+          await settings.setMobileSidebarLayout(
+            below
+                ? SidebarPreset.assistantAtBottom.layout.moveBlock(
+                    SidebarBlock.search,
+                    2,
+                  )
+                : SidebarPreset.allAtTop.layout,
+          );
+          final first = await assistants.addAssistant(name: 'Current');
+          await assistants.addAssistant(name: 'Other');
+          await assistants.setCurrentAssistant(first);
         });
         addTearDown(settings.dispose);
         addTearDown(assistants.dispose);
+        service.seedConversationsForTest([
+          for (var i = 0; i < 150; i++)
+            Conversation(
+              title: 'Topic $i',
+              assistantId: assistants.currentAssistantId,
+              updatedAt: DateTime(2026, 1, 1).subtract(Duration(minutes: i)),
+            ),
+        ]);
         await pumpDrawer(
           tester,
           service,
@@ -505,40 +512,210 @@ void main() {
           settingsProvider: settings,
           assistantProvider: assistants,
         );
-        tester.view.physicalSize = const Size(400, 620);
         await drawer.open();
         await tester.pumpAndSettle();
-        await tester.tap(find.text(assistants.currentAssistant!.name));
+        await tester.tap(find.text('Current'));
         await tester.pumpAndSettle();
+        expect(find.text('Other').hitTestable(), findsOneWidget);
+        final recent = find.text('Topic 0').hitTestable();
+        expect(recent, findsOneWidget);
+        final history = Scrollable.of(tester.element(recent)).position;
+        history.jumpTo(480);
+        await tester.pumpAndSettle();
+        expect(recent, findsNothing);
 
-        final list = find.byKey(const ValueKey('assistants-inline'));
-        final rows = find
-            .descendant(of: list, matching: find.byType(IosCardPress))
-            .hitTestable();
-        final target = below
-            ? assistants.assistants.first
-            : assistants.assistants.last;
-        final targetRow = find.descendant(
-          of: list,
-          matching: find.text(target.name),
-        );
-        expect(targetRow.hitTestable(), findsNothing);
-        await tester.dragUntilVisible(
-          targetRow.hitTestable(),
-          below ? rows.first : rows.last,
-          Offset(0, below ? 180 : -180),
-          maxIteration: 8,
-        );
+        final selector = find.text('Current').hitTestable();
+        await tester.tap(below ? selector.last : selector.first);
         await tester.pumpAndSettle();
-        await tester.runAsync(() => tester.tap(targetRow));
-        await tester.pumpAndSettle();
-        expect(assistants.currentAssistantId, target.id);
+        expect(find.text('Other'), findsNothing);
+        final topics = find.descendant(
+          of: find.byType(SideDrawer),
+          matching: find.byType(ListView),
+        );
+        final controller = tester.widget<ListView>(topics).controller!;
+        expect(controller.offset, 480);
+        for (final expand in [true, false]) {
+          await tester.fling(topics, const Offset(0, -200), 1400);
+          await tester.pump(const Duration(milliseconds: 48));
+          expect(controller.position.isScrollingNotifier.value, isTrue);
+          final beforeToggle = controller.offset;
+          await tester.tap(below ? selector.last : selector.first);
+          await tester.pumpAndSettle();
+          expect(
+            find.text('Other').hitTestable(),
+            expand ? findsOneWidget : findsNothing,
+          );
+          expect(controller.offset, greaterThanOrEqualTo(beforeToggle));
+        }
+        expect(tester.takeException(), isNull);
       },
-      variant: const TargetPlatformVariant({
-        TargetPlatform.android,
-        TargetPlatform.iOS,
-      }),
     );
+
+    for (final topicCount in [1, 1000]) {
+      testWidgets(
+        'expanded assistants scroll into $topicCount topics '
+        '${below ? 'below' : 'above'} conversations',
+        (tester) async {
+          final service = createService();
+          late SettingsProvider settings;
+          late AssistantProvider assistants;
+          final drawer = InteractiveDrawerController();
+          addTearDown(drawer.dispose);
+          await tester.runAsync(() async {
+            await service.init();
+            settings = SettingsProvider(createBusinessTestPreferences());
+            await settings.loaded;
+            await settings.setMobileSidebarLayout(
+              below
+                  ? SidebarPreset.assistantAtBottom.layout
+                  : SidebarPreset.navigation.layout.moveBlock(
+                      SidebarBlock.user,
+                      1,
+                    ),
+            );
+            assistants = AssistantProvider(
+              preferences: createBusinessTestPreferences(),
+            );
+            await assistants.loaded;
+            final assistantCount = topicCount == 1 ? 12 : 26;
+            for (var i = 1; i <= assistantCount; i++) {
+              await assistants.addAssistant(name: 'Assistant $i');
+            }
+            await assistants.setCurrentAssistant(assistants.assistants[1].id);
+            service.seedConversationsForTest([
+              for (var i = 0; i < topicCount; i++)
+                Conversation(
+                  title: 'Topic $i',
+                  assistantId: assistants.currentAssistantId,
+                  updatedAt: DateTime(
+                    2026,
+                    1,
+                    1,
+                  ).subtract(Duration(minutes: i)),
+                ),
+            ]);
+          });
+          addTearDown(settings.dispose);
+          addTearDown(assistants.dispose);
+          await pumpDrawer(
+            tester,
+            service,
+            mobileDrawer: drawer,
+            settingsProvider: settings,
+            assistantProvider: assistants,
+          );
+          if (topicCount == 1) {
+            tester.view.physicalSize = const Size(400, 620);
+          } else {
+            // A fully revealed history can be a fraction of a logical pixel
+            // short of the viewport height at this device scale.
+            tester.view.devicePixelRatio = 2.625;
+            tester.view.physicalSize = const Size(1050, 2435);
+            tester.view.padding = const FakeViewPadding(top: 82, bottom: 40);
+            addTearDown(tester.view.resetPadding);
+          }
+          await drawer.open();
+          await tester.pumpAndSettle();
+          final topic = find.text('Topic 0').hitTestable();
+          expect(topic, findsOneWidget);
+          await tester.tap(find.text(assistants.currentAssistant!.name));
+          await tester.pumpAndSettle();
+          expect(topic, findsNothing);
+
+          final list = find.byKey(const ValueKey('assistants-inline'));
+          final rows = find
+              .descendant(of: list, matching: find.byType(IosCardPress))
+              .hitTestable();
+          final target = below
+              ? assistants.assistants.first
+              : assistants.assistants.last;
+          final targetRow = find.descendant(
+            of: list,
+            matching: find.text(target.name),
+          );
+          expect(targetRow.hitTestable(), findsNothing);
+          await tester.dragUntilVisible(
+            targetRow.hitTestable(),
+            below ? rows.first : rows.last,
+            Offset(0, below ? 180 : -180),
+            maxIteration: 8,
+          );
+          await tester.pumpAndSettle();
+          if (topicCount == 1) {
+            await tester.dragUntilVisible(
+              topic,
+              targetRow,
+              Offset(0, below ? 90 : -90),
+            );
+            await tester.pumpAndSettle();
+            expect(targetRow.hitTestable(), findsOneWidget);
+            await tester.runAsync(() => tester.tap(targetRow));
+            await tester.pumpAndSettle();
+            expect(assistants.currentAssistantId, target.id);
+          } else {
+            final pane = find
+                .ancestor(of: list, matching: find.byType(Scrollable))
+                .first;
+            final outer = tester.state<ScrollableState>(pane).position;
+            await tester.dragUntilVisible(
+              topic,
+              pane,
+              Offset(0, below ? 160 : -160),
+              maxIteration: 6,
+            );
+            await tester.pumpAndSettle();
+            expect(topic, findsOneWidget);
+            expect(
+              find
+                  .byType(SideDrawer.debugChatTileType, skipOffstage: false)
+                  .evaluate()
+                  .length,
+              lessThan(40),
+            );
+            final history = find.descendant(
+              of: find.byType(SideDrawer),
+              matching: find.byType(ListView),
+            );
+            final inner = tester.widget<ListView>(history).controller!;
+            outer.jumpTo(below ? outer.minScrollExtent : outer.maxScrollExtent);
+            inner.jumpTo(below ? inner.position.maxScrollExtent : 0);
+            await tester.pumpAndSettle();
+            expect(targetRow.hitTestable(), findsNothing);
+            await tester.timedDrag(
+              history,
+              Offset(0, below ? -160 : 160),
+              const Duration(milliseconds: 350),
+            );
+            await tester.pumpAndSettle();
+            expect(targetRow.hitTestable(), findsOneWidget);
+
+            inner.jumpTo(0);
+            outer.jumpTo(below ? outer.minScrollExtent : outer.maxScrollExtent);
+            await tester.pumpAndSettle();
+            final older = find.text('Topic 14').hitTestable();
+            await tester.dragUntilVisible(
+              older,
+              history,
+              const Offset(0, -140),
+            );
+            await tester.pumpAndSettle();
+            expect(older, findsOneWidget);
+            final header = find
+                .text(assistants.currentAssistant!.name)
+                .hitTestable();
+            await tester.tap(below ? header.last : header.first);
+            await tester.pumpAndSettle();
+            expect(list, findsNothing);
+            expect(older, findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
+      );
+    }
   }
 
   testWidgets('assistant indicators follow conversation ownership updates', (
