@@ -93,7 +93,14 @@ final class KelivoFileUri {
     }
     final name = parts.last;
     final ext = p.posix.extension(name).toLowerCase();
-    if (!const {'.png', '.jpg', '.jpeg', '.gif', '.webp'}.contains(ext)) {
+    if (!const {
+      '.png',
+      '.jpg',
+      '.jpeg',
+      '.gif',
+      '.webp',
+      '.svg',
+    }.contains(ext)) {
       return null;
     }
     final id = p.posix

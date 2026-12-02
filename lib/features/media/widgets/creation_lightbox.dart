@@ -21,6 +21,8 @@ import 'package:super_drag_and_drop/super_drag_and_drop.dart' as drag;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/native_file_save.dart';
+import '../../../shared/utils/save_file_picker.dart';
+import '../../../utils/svg_image_provider.dart';
 import '../../../core/models/media_creation.dart';
 import '../../../core/services/media/media_models.dart';
 import '../../../core/services/media/media_request.dart';
@@ -1613,7 +1615,9 @@ Future<void> saveCreationArtwork(
   required bool desktop,
 }) => _runArtworkAction(context, () async {
   final path = _filePath(item);
-  if (desktop) {
+  if (item.mime == 'image/svg+xml') {
+    if (await saveHostFileWithPicker(file: File(path)) == null) return;
+  } else if (desktop) {
     final target = await FilePicker.platform.saveFile(
       fileName: p.basename(path),
     );
@@ -1648,6 +1652,7 @@ Future<void> _copyArtwork(BuildContext context, GenerationItemRow item) =>
         'image/jpeg' => Formats.jpeg,
         'image/webp' => Formats.webp,
         'image/gif' => Formats.gif,
+        'image/svg+xml' => Formats.svg,
         _ => Formats.png,
       };
       await clipboard.write([DataWriterItem()..add(format(bytes))]);
@@ -1783,17 +1788,19 @@ class CreationFileImage extends StatelessWidget {
         return Image(
           key: ValueKey(('creation-raster', file)),
           gaplessPlayback: true,
-          image: SafeResizeImage.wrap(
-            FileImage(File(file)),
-            width: width,
-            height: height,
-            fit: fit == BoxFit.cover
-                ? SafeResizeFit.cover
-                : SafeResizeFit.contain,
-            maxSourcePixels: maxCreationSourcePixels,
-            maxEdge: 4096,
-            maxPixels: viewer ? 12 * 1024 * 1024 : 2 * 1024 * 1024,
-          ),
+          image: isSvgImageSource(file)
+              ? SvgImageProvider(file)
+              : SafeResizeImage.wrap(
+                  FileImage(File(file)),
+                  width: width,
+                  height: height,
+                  fit: fit == BoxFit.cover
+                      ? SafeResizeFit.cover
+                      : SafeResizeFit.contain,
+                  maxSourcePixels: maxCreationSourcePixels,
+                  maxEdge: 4096,
+                  maxPixels: viewer ? 12 * 1024 * 1024 : 2 * 1024 * 1024,
+                ),
           frameBuilder: MediaQuery.disableAnimationsOf(context)
               ? null
               : (context, child, frame, synchronous) {

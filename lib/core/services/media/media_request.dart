@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:json_schema/json_schema.dart';
 
 import '../../models/media_creation.dart';
+import '../../models/creation_response_note.dart';
 import '../../database/app_database.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import 'fal_batch_state.dart';
@@ -80,6 +81,7 @@ class MediaRequest {
     try {
       final params = jsonDecode(batch.paramsJson) as Map<String, dynamic>;
       params.remove(FalBatchState.key);
+      params.remove(CreationResponseNote.storageKey);
       final refs = MediaReference.forBatch(batch);
       return MediaRequest(
         modelId: batch.modelId,
@@ -211,6 +213,7 @@ class MediaCapabilities {
     this.imageSizePresets = const {},
     this.qualities = const [],
     this.formats = const [],
+    this.generationOnlyFormats = const {},
     this.supportsNegativePrompt = false,
     this.supportsSeed = false,
     this.supportsTransparent = false,
@@ -259,6 +262,7 @@ class MediaCapabilities {
        imageSizePresets = base.imageSizePresets,
        qualities = base.qualities,
        formats = formats ?? base.formats,
+       generationOnlyFormats = base.generationOnlyFormats,
        supportsNegativePrompt =
            supportsNegativePrompt ?? base.supportsNegativePrompt,
        supportsSeed = supportsSeed ?? base.supportsSeed,
@@ -303,6 +307,16 @@ class MediaCapabilities {
   final ({int min, int max}) Function(Map<String, dynamic>)? referenceBounds;
   final int? maxCombinedInputsAndOutputs;
   final List<String> sizes, qualities, formats;
+  final Set<String> generationOnlyFormats;
+
+  List<String> formatsFor({required bool editing, required bool transparent}) =>
+      formats
+          .where(
+            (format) =>
+                !(editing && generationOnlyFormats.contains(format)) &&
+                !(transparent && const {'jpeg', 'gif', 'svg'}.contains(format)),
+          )
+          .toList();
 
   /// Concrete image dimensions for presets that depend on the aspect ratio.
   final Map<String, Map<String, String>> imageSizePresets;
@@ -320,17 +334,26 @@ class MediaCapabilities {
     );
   }
 
-  int outputLimit(int inputImages) => switch (maxCombinedInputsAndOutputs) {
-    final limit? => math.min(maxPerRequest, limit - inputImages),
-    null => maxPerRequest,
-  };
+  int outputLimit(int inputImages, {Object? format}) =>
+      switch (maxCombinedInputsAndOutputs) {
+        _ when format == 'svg' && generationOnlyFormats.contains(format) => 1,
+        final limit? => math.min(maxPerRequest, limit - inputImages),
+        null => maxPerRequest,
+      };
 
   List<String> ratiosFor(String? resolution) =>
       ratiosByResolution[resolution] ?? aspectRatios;
 
   List<String> sizesForRatio(String ratio, {Object? selectedSize}) {
     if (imageSizePresets.isEmpty) return sizes;
-    return sizes.where((size) {
+    final choices = [...sizes];
+    if (sizes.contains('custom') &&
+        selectedSize is String &&
+        !choices.contains(selectedSize) &&
+        imageSizePresets[selectedSize]?['auto'] == selectedSize) {
+      choices.add(selectedSize);
+    }
+    return choices.where((size) {
       final pixels = imageSizePresets[size];
       // Saved composers can have an explicit pixel size that overrides the ratio.
       return pixels == null ||
@@ -364,6 +387,7 @@ class MediaParameter {
     this.type, {
     this.choices = const [],
     this.availableWithLastFrame = true,
+    this.outputFormats = const {},
     this.minimum,
     this.maximum,
     this.step,
@@ -388,6 +412,7 @@ class MediaParameter {
   final MediaParameterType type;
   final List<Object> choices;
   final bool availableWithLastFrame;
+  final Set<String> outputFormats;
   final num? minimum, maximum, step;
   final Object? defaultValue;
   final bool required;
@@ -502,8 +527,9 @@ class MediaPreview extends MediaEvent {
 }
 
 class MediaOutput extends MediaEvent {
-  const MediaOutput(this.results);
+  const MediaOutput(this.results, {this.note});
   final List<MediaResult> results;
+  final CreationResponseNote? note;
 }
 
 class FalResultAvailable extends MediaEvent {

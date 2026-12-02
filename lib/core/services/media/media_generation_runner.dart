@@ -13,6 +13,7 @@ import '../../../utils/kelivo_file_uri.dart';
 import '../../database/app_database.dart';
 import '../../database/media_repository.dart';
 import '../../models/media_creation.dart';
+import '../../models/creation_response_note.dart';
 import '../../providers/settings_provider.dart';
 import '../api/chat_api_helpers.dart';
 import '../auth/provider_oauth_service.dart';
@@ -25,6 +26,7 @@ import 'media_adapter.dart';
 import 'fal_model_discovery.dart';
 import 'fal_batch_state.dart';
 import 'adapters/fal_media.dart';
+import 'adapters/openai_images.dart';
 import 'media_adapter_resolver.dart';
 import 'media_file_store.dart';
 import 'media_request.dart';
@@ -387,18 +389,6 @@ class MediaGenerationRunner extends ChangeNotifier {
         }
         final firstOrdinal = existing.isEmpty ? 0 : existing.last.ordinal + 1;
         _requireOpen();
-        await repository.updateBatch(
-          id,
-          GenerationBatchRowsCompanion(
-            status: const Value(GenerationStatus.queued),
-            startedAt: const Value(null),
-            finishedAt: const Value(null),
-            errorJson: const Value(null),
-            paramsJson: identical(request, saved)
-                ? const Value.absent()
-                : Value(jsonEncode(request.storedParameters)),
-          ),
-        );
         final job = _MediaJob(
           id: id,
           provider: provider,
@@ -408,6 +398,21 @@ class MediaGenerationRunner extends ChangeNotifier {
           firstOrdinal: falState?.pending?.first ?? firstOrdinal,
           retainedCount: falState?.completed ?? existing.length,
           falState: falState,
+          responseNotes: CreationResponseNote.decode(
+            jsonDecode(batch.paramsJson)[CreationResponseNote.storageKey],
+          ),
+        );
+        await repository.updateBatch(
+          id,
+          GenerationBatchRowsCompanion(
+            status: const Value(GenerationStatus.queued),
+            startedAt: const Value(null),
+            finishedAt: const Value(null),
+            errorJson: const Value(null),
+            paramsJson: identical(request, saved)
+                ? const Value.absent()
+                : Value(job.encodeParameters()),
+          ),
         );
         _queued.add(job);
         _drain();
@@ -597,7 +602,17 @@ class MediaGenerationRunner extends ChangeNotifier {
           }
           final references = job.request.inputImages.length;
           final requestCap = falOptions == null
-              ? caps.outputLimit(references)
+              ? caps.outputLimit(
+                  references,
+                  format: caps.generationOnlyFormats.isEmpty
+                      ? null
+                      : OpenAiImagesAdapter.outputFormat(
+                          context.body(job.request, {
+                            'output_format': job.request.parameters['format'],
+                            'background': job.request.parameters['background'],
+                          }),
+                        ),
+                )
               : FalMediaAdapter.requestLimit(caps, references, falOptions);
           if (pending == null && requestCap < 1 ||
               pending != null && pending.count > job.request.count - attempt) {
@@ -668,12 +683,24 @@ class MediaGenerationRunner extends ChangeNotifier {
               draftId: output.draftId,
             );
           } else {
+            final key = first.toString();
+            final removed = job.responseNotes.remove(key);
+            if (output.note case final note?) job.responseNotes[key] = note;
             await _updateActiveBatch(
               job,
-              const GenerationBatchRowsCompanion(
-                status: Value(GenerationStatus.downloading),
+              GenerationBatchRowsCompanion(
+                status: const Value(GenerationStatus.downloading),
+                paramsJson: removed != null || output.note != null
+                    ? Value(job.encodeParameters())
+                    : const Value.absent(),
               ),
             );
+            if (results.isEmpty) {
+              throw const MediaFailure(
+                MediaFailureKind.invalidResponse,
+                'The model returned text without an image',
+              );
+            }
           }
           job.endOrdinal = math.max(job.endOrdinal, first + results.length);
           for (final (index, result) in results.indexed) {
@@ -817,7 +844,10 @@ class MediaGenerationRunner extends ChangeNotifier {
               output =
                   event is FalCompletedOutput || values.length <= request.count
                   ? event
-                  : MediaOutput(values.sublist(0, request.count));
+                  : MediaOutput(
+                      values.sublist(0, request.count),
+                      note: event.note,
+                    );
             case FalResultAvailable(:final location):
               await _markFalDownload(
                 job,
@@ -845,7 +875,7 @@ class MediaGenerationRunner extends ChangeNotifier {
           }
           if (!_disposed) notifyListeners();
         }
-        if (output == null || output.results.isEmpty) {
+        if (output == null || output.results.isEmpty && output.note == null) {
           throw const MediaFailure(
             MediaFailureKind.invalidResponse,
             'Provider returned no media',
@@ -919,12 +949,7 @@ class MediaGenerationRunner extends ChangeNotifier {
       job,
       GenerationBatchRowsCompanion(
         status: status == null ? const Value.absent() : Value(status),
-        paramsJson: Value(
-          jsonEncode({
-            ...job.request.storedParameters,
-            FalBatchState.key: state.json,
-          }),
-        ),
+        paramsJson: Value(job.encodeParameters(fal: state)),
       ),
     );
     job.falState = state;
@@ -1070,7 +1095,9 @@ class _MediaJob {
     this.firstOrdinal = 0,
     int retainedCount = 0,
     this.falState,
-  }) : nextOrdinal = firstOrdinal,
+    Map<String, CreationResponseNote>? responseNotes,
+  }) : responseNotes = responseNotes ?? {},
+       nextOrdinal = firstOrdinal,
        endOrdinal = firstOrdinal + math.max(0, request.count - retainedCount);
 
   final String id;
@@ -1081,6 +1108,14 @@ class _MediaJob {
   final int firstOrdinal;
   int nextOrdinal, endOrdinal;
   FalBatchState? falState;
+  final Map<String, CreationResponseNote> responseNotes;
+
+  String encodeParameters({FalBatchState? fal}) => jsonEncode({
+    ...request.storedParameters,
+    if (fal ?? falState case final state?) FalBatchState.key: state.json,
+    if (responseNotes.isNotEmpty)
+      CreationResponseNote.storageKey: responseNotes,
+  });
   final result = Completer<GenerationStatus>();
   String? revisedPrompt;
   final token = CancelToken();

@@ -12,6 +12,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image/image.dart' as image;
 
 const _model = 'gpt-image-2';
 const _adapter = OpenAiImagesAdapter();
@@ -160,6 +161,177 @@ void main() {
           ),
         ),
       );
+    },
+  );
+
+  test(
+    'new output options follow the upstream model and the effective format',
+    () async {
+      final provider = ProviderConfig.defaultsFor('OpenAI');
+      final newer = _adapter.capabilities(provider, 'gpt-image-2.6-sunburst');
+      final older = _adapter.capabilities(provider, 'gpt-image-2.5-flare');
+      expect(newer.formats, containsAll(['gif', 'svg']));
+      expect(older.formats, isNot(contains('gif')));
+      expect(older.qualities, containsAll(['max', 'xhigh']));
+      expect(
+        older.platformOptions.map((field) => field.key),
+        isNot(contains('complexity')),
+      );
+      expect(
+        newer.formatsFor(editing: true, transparent: false),
+        isNot(contains('svg')),
+      );
+      expect(newer.formatsFor(editing: false, transparent: true), [
+        'png',
+        'webp',
+      ]);
+      expect(OpenAiImagesAdapter.customDimensions(' 1536 × 864 '), '1536x864');
+      expect(OpenAiImagesAdapter.customDimensions('512x512'), isNull);
+      expect(
+        OpenAiImagesAdapter.customDimensions('512x512', gif: true),
+        '512x512',
+      );
+      expect(OpenAiImagesAdapter.customDimensions('4096x4096'), isNull);
+
+      late Map<String, dynamic> body;
+      final client = MockClient((req) async {
+        body = jsonDecode(req.body) as Map<String, dynamic>;
+        return http.Response('{"data":[{"b64_json":"AQID"}]}', 200);
+      });
+      final context = _context('https://api.openai.com/v1', client);
+      Future<String> send(Map<String, dynamic> params) async {
+        final events = await _adapter
+            .generate(
+              context,
+              MediaRequest(
+                modelId: 'gpt-image-2.6-sunburst',
+                prompt: 'Draw',
+                mode: MediaMode.image,
+                aspectRatio: '16:9',
+                parameters: params,
+              ),
+            )
+            .toList();
+        return (events.single as MediaOutput).results.single.mime;
+      }
+
+      expect(
+        await send({
+          'size': '1K',
+          'quality': 'max',
+          'complexity': 'low',
+          'format': 'webp',
+          'moderation': 'low',
+          'output_compression': 0,
+          'frame_count': 8,
+        }),
+        'image/webp',
+      );
+      expect(body, containsPair('size', '1536x864'));
+      expect(body, containsPair('quality', 'max'));
+      expect(body, containsPair('complexity', 'low'));
+      expect(body, containsPair('moderation', 'low'));
+      expect(body, containsPair('output_compression', 0));
+      expect(body.containsKey('frame_count'), isFalse);
+      expect(
+        await send({
+          'format': 'webp',
+          'output_compression': 80,
+          'frame_count': 8,
+          'frame_duration_ms': 120,
+          'extra': {
+            'output_format': 'gif',
+            'stream': true,
+            'partial_images': 3,
+          },
+        }),
+        'image/gif',
+      );
+      expect(body, containsPair('frame_count', 8));
+      expect(body, containsPair('frame_duration_ms', 120));
+      expect(
+        body.keys,
+        isNot(
+          contains(anyOf('stream', 'partial_images', 'output_compression')),
+        ),
+      );
+      expect(
+        await send({
+          'format': 'svg',
+          'extra': {'frame_count': 4},
+        }),
+        'image/svg+xml',
+      );
+      expect(
+        body.keys,
+        isNot(contains(anyOf('frame_count', 'stream', 'partial_images'))),
+      );
+      expect(
+        await send({'format': 'gif', 'background': 'transparent'}),
+        'image/png',
+      );
+      await expectLater(
+        _adapter
+            .generate(
+              context,
+              const MediaRequest(
+                modelId: 'gpt-image-2.6-sunburst',
+                prompt: 'Edit',
+                mode: MediaMode.image,
+                references: [MediaReference('unused')],
+                parameters: {'format': 'svg'},
+              ),
+            )
+            .toList(),
+        throwsA(isA<MediaFailure>()),
+      );
+    },
+  );
+
+  test(
+    'GPT image edits send a still frame for GIF references on both transports',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('kelivo-edit-gif-');
+      addTearDown(() => dir.delete(recursive: true));
+      final animation = image.fill(
+        image.Image(width: 8, height: 8),
+        color: image.ColorRgb8(255, 0, 0),
+      );
+      animation.addFrame(image.Image(width: 8, height: 8));
+      final file = await File(
+        '${dir.path}/animation.gif',
+      ).writeAsBytes(image.encodeGif(animation));
+      for (final host in ['api.openai.com', 'gateway.example']) {
+        final client = MockClient.streaming((req, stream) async {
+          final bytes = await stream.toBytes();
+          if (host == 'api.openai.com') {
+            final body = jsonDecode(utf8.decode(bytes));
+            final uri = UriData.parse(body['images'][0]['image_url'] as String);
+            expect(uri.mimeType, 'image/png');
+            final frame = image.decodePng(uri.contentAsBytes())!;
+            expect((frame.numFrames, frame.getPixel(0, 0).r), (1, 255));
+          } else {
+            final multipart = latin1.decode(bytes);
+            expect(multipart, contains('filename="frame.png"'));
+            expect(
+              multipart.toLowerCase(),
+              contains('content-type: image/png'),
+            );
+          }
+          return http.StreamedResponse(
+            Stream.value(utf8.encode('{"data":[{"b64_json":"AQID"}]}')),
+            200,
+          );
+        });
+        final context = _context('https://$host/v1', client);
+        await _adapter
+            .generate(
+              context,
+              _image.copyWith(references: [MediaReference(file.path)]),
+            )
+            .drain<void>();
+      }
+      expect(image.decodeGif(await file.readAsBytes())!.numFrames, 2);
     },
   );
 

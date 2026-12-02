@@ -24077,6 +24077,58 @@
   "@creationImageSize": {
     "description": "Image size control in the creation generation options."
   },
+  "creationCustomImageSize": "Custom size",
+  "@creationCustomImageSize": {
+    "description": "Image size option in Creation for entering exact output dimensions in pixels."
+  },
+  "creationCustomImageSizeHint": "Width × height, e.g. 1536×864",
+  "@creationCustomImageSizeHint": {
+    "description": "Placeholder in the Creation custom image size field. Both numbers are pixel dimensions."
+  },
+  "creationInvalidImageSize": "Use multiples of 16, up to 3840 px per side and 8,294,400 pixels total. The ratio must be between 1:3 and 3:1. Still images need at least 655,360 pixels.",
+  "@creationInvalidImageSize": {
+    "description": "Validation message under a custom GPT Image size in Creation when its shape or pixel budget is unsupported."
+  },
+  "creationExtraHighQuality": "Extra high",
+  "@creationExtraHighQuality": {
+    "description": "Rendering quality option for GPT Image in Creation, above High and below Max."
+  },
+  "creationMaxQuality": "Max",
+  "@creationMaxQuality": {
+    "description": "Highest rendering quality option for GPT Image in Creation."
+  },
+  "creationOutputCompression": "Output compression",
+  "@creationOutputCompression": {
+    "description": "Percentage slider for JPEG or WebP compression in Creation."
+  },
+  "creationGifFrameCount": "GIF frames",
+  "@creationGifFrameCount": {
+    "description": "Number of animation frames to generate for GIF output in Creation."
+  },
+  "creationGifFrameDuration": "Frame duration (ms)",
+  "@creationGifFrameDuration": {
+    "description": "Delay in milliseconds between frames of an animated GIF in Creation."
+  },
+  "creationImageModeration": "Moderation level",
+  "@creationImageModeration": {
+    "description": "Controls the upstream GPT Image moderation level for generation or editing in Creation."
+  },
+  "creationGoogleSearch": "Google Search",
+  "@creationGoogleSearch": {
+    "description": "Switch in Creation allowing supported Gemini image models to look up current information with Google Search."
+  },
+  "creationImageResponse": "Response content",
+  "@creationImageResponse": {
+    "description": "Label for selecting the response modalities of a Gemini image model in Creation."
+  },
+  "creationImagesOnly": "Images only",
+  "@creationImagesOnly": {
+    "description": "Gemini response option in Creation requesting images alone."
+  },
+  "creationImagesAndText": "Images and text",
+  "@creationImagesAndText": {
+    "description": "Gemini response option in Creation requesting images and accompanying text."
+  },
   "creationQuality": "Quality",
   "@creationQuality": {
     "description": "Image rendering quality control in the creation generation options."

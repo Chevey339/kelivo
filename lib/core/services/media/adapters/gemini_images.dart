@@ -1,3 +1,6 @@
+import 'package:html/parser.dart' as html;
+
+import '../../../models/creation_response_note.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/provider_url.dart';
 import '../../api/chat_api_helpers.dart';
@@ -33,6 +36,10 @@ class GeminiImagesAdapter implements MediaAdapter {
   MediaCapabilities capabilities(ProviderConfig provider, String modelId) {
     final id = geminiMediaName(modelName(provider, modelId));
     final imagen = isImagen(id);
+    final banana21 = id.contains('nano-banana-2.1');
+    final flashImage = id.startsWith('gemini-3.1-flash-image');
+    final flashLite = id.startsWith('gemini-3.1-flash-lite-image');
+    final proImage = id.startsWith('gemini-3-pro-image');
     return MediaCapabilities(
       aspectRatios: [
         'auto',
@@ -41,13 +48,7 @@ class GeminiImagesAdapter implements MediaAdapter {
         '9:16',
         if (!imagen) ...['3:2', '2:3', '4:3', '3:4', '4:5', '5:4', '21:9'],
         if (imagen) ...['4:3', '3:4'],
-        if (id.contains('nano-banana-2.1') ||
-            id.startsWith('gemini-3.1-flash-image')) ...[
-          '1:4',
-          '4:1',
-          '1:8',
-          '8:1',
-        ],
+        if (banana21 || flashImage) ...['1:4', '4:1', '1:8', '8:1'],
       ],
       maxPerRequest: imagen ? 4 : 1,
       maxReferences: imagen
@@ -59,16 +60,32 @@ class GeminiImagesAdapter implements MediaAdapter {
           ? id.startsWith('imagen-4.0-') && !id.contains('-fast-')
                 ? const ['1K', '2K']
                 : const []
-          : id.startsWith('gemini-2.5') ||
-                id.startsWith('gemini-3.1-flash-lite-image')
+          : id.startsWith('gemini-2.5') || flashLite
           ? const []
-          : [
-              '1K',
-              '2K',
-              '4K',
-              if (id.startsWith('gemini-3.1-flash-image')) '512',
-            ],
+          : ['1K', '2K', '4K', if (flashImage) '512'],
       formats: imagen ? const ['png', 'jpeg'] : const [],
+      platformOptions: [
+        if (!imagen && isGeminiImageModel(id))
+          MediaParameter(
+            'responseModalities',
+            MediaParameterType.enumeration,
+            choices: const ['image', 'mixed'],
+            defaultValue: id.startsWith('gemini-2.5') ? 'mixed' : 'image',
+          ),
+        if (banana21 || flashImage || flashLite)
+          MediaParameter(
+            'thinkingLevel',
+            MediaParameterType.enumeration,
+            choices: ['auto', 'MINIMAL', if (banana21) 'MEDIUM', 'HIGH'],
+            defaultValue: 'auto',
+          ),
+        if (banana21 || flashImage || proImage)
+          const MediaParameter(
+            'googleSearch',
+            MediaParameterType.boolean,
+            defaultValue: false,
+          ),
+      ],
     );
   }
 
@@ -142,36 +159,66 @@ class GeminiImagesAdapter implements MediaAdapter {
         'inlineData': {'mimeType': image.mime, 'data': image.base64},
       });
     }
+    final fields = capabilities(
+      context.provider,
+      request.modelId,
+    ).platformOptions;
+    final level = request.parameters['thinkingLevel'];
+    final mixed =
+        request.parameters['responseModalities'] == 'mixed' ||
+        request.parameters['responseModalities'] == null &&
+            geminiMediaName(model).startsWith('gemini-2.5');
+    final body = context.body(request, {
+      'contents': [
+        {'role': 'user', 'parts': parts},
+      ],
+      if (request.parameters['googleSearch'] == true &&
+          fields.any((field) => field.key == 'googleSearch'))
+        'tools': [
+          {'googleSearch': {}},
+        ],
+      'generationConfig': {
+        'responseModalities': [if (mixed) 'TEXT', 'IMAGE'],
+        if (level is String &&
+            level != 'auto' &&
+            fields.any(
+              (field) =>
+                  field.key == 'thinkingLevel' && field.choices.contains(level),
+            ))
+          'thinkingConfig': {'thinkingLevel': level},
+        if (size != null || request.aspectRatio != 'auto')
+          'imageConfig': {
+            if (request.aspectRatio != 'auto')
+              'aspectRatio': request.aspectRatio,
+            if (size != null) 'imageSize': size,
+          },
+      },
+    });
     output = await context.jsonRequest(
       'POST',
       context.endpoint('$resource:generateContent', base: route.base),
       headers: headers,
-      body: context.body(request, {
-        'contents': [
-          {'role': 'user', 'parts': parts},
-        ],
-        'generationConfig': {
-          'responseModalities': [
-            if (geminiMediaName(model).startsWith('gemini-2.5')) 'TEXT',
-            'IMAGE',
-          ],
-          if (size != null || request.aspectRatio != 'auto')
-            'imageConfig': {
-              if (request.aspectRatio != 'auto')
-                'aspectRatio': request.aspectRatio,
-              if (size != null) 'imageSize': size,
-            },
-        },
-      }),
+      body: body,
     );
+    final config = body['generationConfig'];
+    final modalities = config is Map ? config['responseModalities'] : null;
+    final showText = modalities is List && modalities.contains('TEXT');
     final candidates =
         (output['candidates'] as List?)?.whereType<Map>() ?? const [];
     final images = <MediaResult>[];
+    final text = <String>[];
+    final suggestions = <String, String>{}, sources = <String, String>{};
     for (final candidate in candidates) {
+      final grounding = candidate['groundingMetadata'];
+      if (grounding is Map) _readGrounding(grounding, suggestions, sources);
       final content = candidate['content'] as Map?;
       for (final part
           in (content?['parts'] as List? ?? const []).whereType<Map>()) {
         if (part['thought'] == true) continue;
+        if (part['text'] case final String value
+            when showText && value.trim().isNotEmpty) {
+          text.add(value.trim());
+        }
         final inline = part['inlineData'] ?? part['inline_data'];
         if (inline case {'data': final String data} when data.isNotEmpty) {
           final mime = inline['mimeType'] ?? inline['mime_type'] ?? 'image/png';
@@ -214,6 +261,53 @@ class GeminiImagesAdapter implements MediaAdapter {
               .firstOrNull;
       if (reason != null) throw filteredMediaFailure('Image filtered', reason);
     }
-    yield MediaOutput(images);
+    final note = CreationResponseNote(
+      text: text.join('\n\n'),
+      suggestions: suggestions,
+      sources: sources,
+    );
+    yield MediaOutput(images, note: note.isEmpty ? null : note);
+  }
+
+  static void _readGrounding(
+    Map metadata,
+    Map<String, String> suggestions,
+    Map<String, String> sources,
+  ) {
+    final entry = metadata['searchEntryPoint'];
+    if (entry is Map && entry['renderedContent'] is String) {
+      for (final link
+          in html
+              .parseFragment(entry['renderedContent'] as String)
+              .querySelectorAll('a[href]')) {
+        final url = link.attributes['href']!;
+        if (link.text.trim().isNotEmpty && CreationResponseNote.isWebUrl(url)) {
+          suggestions[url] = link.text.trim();
+        }
+      }
+    }
+    if (suggestions.isEmpty && metadata['webSearchQueries'] is List) {
+      for (final query
+          in (metadata['webSearchQueries'] as List).whereType<String>()) {
+        if (query.isNotEmpty) {
+          final url = Uri.https('www.google.com', '/search', {'q': query});
+          suggestions[url.toString()] = query;
+        }
+      }
+    }
+    if (metadata['groundingChunks'] case final List chunks) {
+      for (final chunk in chunks.whereType<Map>()) {
+        final web = chunk['web'];
+        if (web is Map &&
+            web['uri'] is String &&
+            CreationResponseNote.isWebUrl(web['uri'] as String)) {
+          final url = web['uri'] as String;
+          sources[url] =
+              web['title'] is String && (web['title'] as String).isNotEmpty
+              ? web['title'] as String
+              : url;
+        }
+      }
+    }
   }
 }

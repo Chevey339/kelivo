@@ -144,6 +144,192 @@ void main() {
   });
 
   testWidgets(
+    'creation options switch between formats and validate exact pixel sizes',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final media = await _pumpCreationGallery(
+        tester,
+        desktop: false,
+        seedTopic: false,
+      );
+      await tester.runAsync(() async {
+        const id = 'gpt-image-2.6-sunburst';
+        await media.settings.setProviderConfig(
+          _provider.id,
+          _provider.copyWith(models: [id]),
+        );
+        media.selectModel(
+          media.models.singleWhere((choice) => choice.spec.id == id),
+        );
+        media.selectRatio('1:1');
+        await media.preferences.flushPendingWrites();
+      });
+      await tester.pumpAndSettle();
+      Future<void> tap(String label) async {
+        final control = find.text(label).last;
+        await tester.ensureVisible(control);
+        await tester.runAsync(() async {
+          await tester.tap(control);
+          await media.preferences.flushPendingWrites();
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await tap('1:1 · 1 image');
+      await tap('Extra high');
+      expect(media.parameters['quality'], 'xhigh');
+      await tap('GIF');
+      expect(find.text('GIF frames'), findsOneWidget);
+      expect(find.text('Frame duration (ms)'), findsOneWidget);
+      expect(find.text('Output compression'), findsNothing);
+      await tap('JPEG');
+      expect(find.text('Output compression'), findsOneWidget);
+      expect(find.text('GIF frames'), findsNothing);
+      await tap('Transparent');
+      expect(media.parameters['format'], 'png');
+      expect(find.text('SVG'), findsNothing);
+      await tap('Custom size');
+      expect(media.ratioFor(null), 'auto');
+      final input = find.descendant(
+        of: find.byKey(const ValueKey('customSize')),
+        matching: find.byType(EditableText),
+      );
+      await tester.showKeyboard(input);
+      Future<void> typeSize(String text) async {
+        await tester.runAsync(() async {
+          tester
+              .state<EditableTextState>(input)
+              .updateEditingValue(TextEditingValue(text: text));
+          await media.preferences.flushPendingWrites();
+        });
+        await tester.pump();
+      }
+
+      await typeSize('511x511');
+      expect(media.canSubmit(null), isFalse);
+      await typeSize('1536×864');
+      expect(media.canSubmit(null), isTrue);
+      await tester.runAsync(() async {
+        final choice = media.model!;
+        final id = choice.spec.id;
+        final provider = choice.provider;
+        await media.settings.setProviderConfig(
+          provider.id,
+          provider.copyWith(
+            modelOverrides: {
+              id: {
+                'body': [
+                  {'key': 'output_format', 'value': 'png'},
+                  {'key': 'background', 'value': 'transparent'},
+                ],
+                'media': {
+                  'maxReferences': 0,
+                  'extra': {'output_format': 'gif'},
+                },
+              },
+            },
+          ),
+        );
+        media.setParameter('background', null);
+        media.setParameter('format', null);
+        media.setParameter('customSize', '512x512');
+        media.setReferences(null, [const MediaReference('ignored.png')]);
+        expect(media.imageFormatsFor(null), ['png', 'webp']);
+        expect(
+          media.canSubmit(null),
+          isFalse,
+        ); // Transparent output defaults to PNG.
+        media.setParameter('extra', '{"background":"opaque"}');
+        expect(media.imageFormatsFor(null), contains('svg'));
+        expect(media.canSubmit(null), isTrue); // Model-level GIF default.
+        expect(
+          media.platformOptionsFor(null).map((p) => p.key),
+          contains('frame_count'),
+        );
+        media.setParameter('format', 'gif');
+        media.setParameter('extra', '{"output_format":"png"}');
+        expect(media.canSubmit(null), isFalse);
+        media.setParameter('format', null);
+        media.setParameter(
+          'extra',
+          '{"output_format":"gif","background":"opaque"}',
+        );
+        expect(media.canSubmit(null), isTrue);
+        media.setReferences(null, []);
+        await media.preferences.flushPendingWrites();
+      });
+      const banana = 'gemini-nano-banana-2.1',
+          lite = 'gemini-3.1-flash-lite-image';
+      await tester.runAsync(() async {
+        final google = ProviderConfig.defaultsFor('Gemini').copyWith(
+          id: 'gemini-fixture',
+          models: [banana, lite],
+          enabled: true,
+          apiKey: 'fixture',
+        );
+        await media.settings.setProviderConfig(google.id, google);
+        media.selectModel(
+          media.models.singleWhere((choice) => choice.spec.id == banana),
+        );
+        await media.preferences.flushPendingWrites();
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Output compression'), findsNothing);
+      expect(find.text('Google Search'), findsOneWidget);
+      await tap('Medium');
+      await tap('Images and text');
+      expect(media.parameters['thinkingLevel'], 'MEDIUM');
+      expect(media.parameters['responseModalities'], 'mixed');
+      await tester.runAsync(() async {
+        media.selectModel(
+          media.models.singleWhere((choice) => choice.spec.id == lite),
+        );
+        await media.preferences.flushPendingWrites();
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Google Search'), findsNothing);
+      expect(find.text('Medium'), findsNothing);
+      expect(media.parameters.containsKey('thinkingLevel'), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'a reopened creation topic displays generated text and search links',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1150, 820);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await _pumpCreationGallery(
+        tester,
+        desktop: true,
+        count: 1,
+        batchParameters: const {
+          '_responseNotes': {
+            '0': {
+              'text': 'A cloudless lake.',
+              'suggestions': {
+                'https://www.google.com/search?q=lake': 'Lake weather',
+              },
+              'sources': {'https://example.org/weather': 'Weather station'},
+            },
+          },
+        },
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mountain trip'));
+      await tester.pumpAndSettle();
+      expect(find.text('A cloudless lake.'), findsOneWidget);
+      expect(find.text('Lake weather'), findsOneWidget);
+      expect(find.text('Weather station'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'deleting a creation also removes its mounted legacy chat preview',
     (tester) async {
       final controller = await _pumpCreationGallery(
@@ -206,9 +392,12 @@ void main() {
           desktop: desktop,
           count: 1,
           withReferences: true,
-          batchParameters: const {
-            'aspectRatio': '9:16',
-            'size': '4K',
+          batchParameters: {
+            // Older requests could set an exact size overriding the saved ratio.
+            'aspectRatio': desktop ? '9:16' : '1:1',
+            'size': desktop ? '4K' : '1536x1024',
+            'format': 'webp',
+            'output_compression': 75,
             'count': 3,
             'quality': 'high',
             'extra': {'style': 'soft'},
@@ -256,8 +445,11 @@ void main() {
         ]);
         expect(media.draftFor(null).prompt, 'Another draft');
         expect(media.count, 3);
-        expect(media.ratioFor('topic'), '9:16');
-        expect(media.parameters['size'], '4K');
+        expect(media.ratioFor('topic'), desktop ? '9:16' : 'auto');
+        expect(media.parameters['size'], desktop ? '4K' : 'custom');
+        if (!desktop) expect(media.parameters['customSize'], '1536x1024');
+        expect(media.parameters['format'], 'webp');
+        expect(media.parameters['output_compression'], 75);
         expect(media.parameters['quality'], 'high');
         expect(media.extraParameters, {'style': 'soft'});
         expect(media.batchesFor('topic'), hasLength(1));

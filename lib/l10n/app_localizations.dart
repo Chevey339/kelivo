@@ -32478,6 +32478,84 @@ abstract class AppLocalizations {
   /// **'Image size'**
   String get creationImageSize;
 
+  /// Image size option in Creation for entering exact output dimensions in pixels.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom size'**
+  String get creationCustomImageSize;
+
+  /// Placeholder in the Creation custom image size field. Both numbers are pixel dimensions.
+  ///
+  /// In en, this message translates to:
+  /// **'Width × height, e.g. 1536×864'**
+  String get creationCustomImageSizeHint;
+
+  /// Validation message under a custom GPT Image size in Creation when its shape or pixel budget is unsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Use multiples of 16, up to 3840 px per side and 8,294,400 pixels total. The ratio must be between 1:3 and 3:1. Still images need at least 655,360 pixels.'**
+  String get creationInvalidImageSize;
+
+  /// Rendering quality option for GPT Image in Creation, above High and below Max.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra high'**
+  String get creationExtraHighQuality;
+
+  /// Highest rendering quality option for GPT Image in Creation.
+  ///
+  /// In en, this message translates to:
+  /// **'Max'**
+  String get creationMaxQuality;
+
+  /// Percentage slider for JPEG or WebP compression in Creation.
+  ///
+  /// In en, this message translates to:
+  /// **'Output compression'**
+  String get creationOutputCompression;
+
+  /// Number of animation frames to generate for GIF output in Creation.
+  ///
+  /// In en, this message translates to:
+  /// **'GIF frames'**
+  String get creationGifFrameCount;
+
+  /// Delay in milliseconds between frames of an animated GIF in Creation.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame duration (ms)'**
+  String get creationGifFrameDuration;
+
+  /// Controls the upstream GPT Image moderation level for generation or editing in Creation.
+  ///
+  /// In en, this message translates to:
+  /// **'Moderation level'**
+  String get creationImageModeration;
+
+  /// Switch in Creation allowing supported Gemini image models to look up current information with Google Search.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Search'**
+  String get creationGoogleSearch;
+
+  /// Label for selecting the response modalities of a Gemini image model in Creation.
+  ///
+  /// In en, this message translates to:
+  /// **'Response content'**
+  String get creationImageResponse;
+
+  /// Gemini response option in Creation requesting images alone.
+  ///
+  /// In en, this message translates to:
+  /// **'Images only'**
+  String get creationImagesOnly;
+
+  /// Gemini response option in Creation requesting images and accompanying text.
+  ///
+  /// In en, this message translates to:
+  /// **'Images and text'**
+  String get creationImagesAndText;
+
   /// Image rendering quality control in the creation generation options.
   ///
   /// In en, this message translates to:

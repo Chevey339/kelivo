@@ -20,6 +20,28 @@ void main() {
     includeTransparent: false,
   );
   test(
+    'a vector artwork becomes a PNG attachment and editable draft source',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('kelivo-draft-svg-');
+      addTearDown(() => dir.delete(recursive: true));
+      final svg = await File('${dir.path}/art.svg').writeAsString(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 24"><rect width="48" height="24"/></svg>',
+      );
+      final draft = (await ImageEditRenderer.prepareDraft(
+        svg.path,
+        dir,
+        original,
+        const ImageEditDocument(),
+        reuseSourceInPlace: true,
+      ))!;
+      expect(draft.source.path, endsWith('art.png'));
+      expect(draft.image!.path, draft.source.path);
+      final png = image.decodePng(await File(draft.image!.path).readAsBytes())!;
+      expect((png.width, png.height), (48, 24));
+      expect(await svg.exists(), isTrue);
+    },
+  );
+  test(
     'draft serialization retains original, edit layers and per-image quality',
     () {
       const doc = ImageEditDocument(

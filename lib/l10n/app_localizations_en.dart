@@ -18606,6 +18606,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationImageSize => 'Image size';
 
   @override
+  String get creationCustomImageSize => 'Custom size';
+
+  @override
+  String get creationCustomImageSizeHint => 'Width × height, e.g. 1536×864';
+
+  @override
+  String get creationInvalidImageSize =>
+      'Use multiples of 16, up to 3840 px per side and 8,294,400 pixels total. The ratio must be between 1:3 and 3:1. Still images need at least 655,360 pixels.';
+
+  @override
+  String get creationExtraHighQuality => 'Extra high';
+
+  @override
+  String get creationMaxQuality => 'Max';
+
+  @override
+  String get creationOutputCompression => 'Output compression';
+
+  @override
+  String get creationGifFrameCount => 'GIF frames';
+
+  @override
+  String get creationGifFrameDuration => 'Frame duration (ms)';
+
+  @override
+  String get creationImageModeration => 'Moderation level';
+
+  @override
+  String get creationGoogleSearch => 'Google Search';
+
+  @override
+  String get creationImageResponse => 'Response content';
+
+  @override
+  String get creationImagesOnly => 'Images only';
+
+  @override
+  String get creationImagesAndText => 'Images and text';
+
+  @override
   String get creationQuality => 'Quality';
 
   @override

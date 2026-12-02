@@ -1167,6 +1167,58 @@ void main() {
     },
   );
 
+  test('generated vector artwork is recalled as PNG pixels', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final root = await Directory.systemTemp.createTemp('kelivo-recall-svg-');
+    final docs = SandboxPathResolver.docsDir,
+        support = SandboxPathResolver.supportDir;
+    SandboxPathResolver.debugSetDirs(docsDir: root.path);
+    addTearDown(() async {
+      SandboxPathResolver.debugSetDirs(docsDir: docs, supportDir: support);
+      await root.delete(recursive: true);
+    });
+    final dir = await Directory(
+      '${root.path}/generations/batch',
+    ).create(recursive: true);
+    await File('${dir.path}/art.svg').writeAsString(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/></svg>',
+    );
+    const uri = 'kelivo-file:///generations/batch/art.svg';
+    final request = RequestImageContext(
+      settings: const ImageContextSettings(),
+      images: [],
+      targetMessageId: 'answer',
+      ownsCreationImage: (value) async => value == uri,
+    );
+    final handle = request.registerGeneratedImage(
+      const ImagePart(uri: uri, mime: 'image/svg+xml', generationItemId: 'art'),
+    );
+    final restored = request.readImage(handle);
+    await request.run(() async* {
+      final content = await ToolResultContent.read(
+        'view_image',
+        restored.content,
+        metadata: restored.metadata,
+        toolCallId: 'read',
+      );
+      final wire = await request.project({
+        'input': [
+          {
+            'type': 'function_call_output',
+            'call_id': 'read',
+            'output': content.responsesOutput,
+          },
+        ],
+      });
+      final parts = wire['input'][0]['output'] as List;
+      final image = parts.whereType<Map>().singleWhere(
+        (part) => part['type'] == 'input_image',
+      );
+      expect(image['image_url'], startsWith('data:image/png;base64,iVBOR'));
+      yield 0;
+    }).drain<void>();
+  });
+
   test(
     'composer paths reuse image references and leave other media untouched',
     () {

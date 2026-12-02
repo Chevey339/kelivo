@@ -18038,6 +18038,46 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationImageSize => '이미지 크기';
 
   @override
+  String get creationCustomImageSize => '사용자 지정 크기';
+
+  @override
+  String get creationCustomImageSizeHint => '너비 × 높이, 예: 1536×864';
+
+  @override
+  String get creationInvalidImageSize =>
+      '각 변은 16의 배수여야 하며 최대 3840px, 총 픽셀 수는 최대 8,294,400픽셀입니다. 가로세로 비율은 1:3에서 3:1 사이여야 합니다. 정지 이미지는 최소 655,360픽셀이 필요합니다.';
+
+  @override
+  String get creationExtraHighQuality => '매우 높음';
+
+  @override
+  String get creationMaxQuality => '최대';
+
+  @override
+  String get creationOutputCompression => '출력 압축률';
+
+  @override
+  String get creationGifFrameCount => 'GIF 프레임 수';
+
+  @override
+  String get creationGifFrameDuration => '프레임 길이(ms)';
+
+  @override
+  String get creationImageModeration => '검열 수준';
+
+  @override
+  String get creationGoogleSearch => 'Google 검색';
+
+  @override
+  String get creationImageResponse => '응답 내용';
+
+  @override
+  String get creationImagesOnly => '이미지만';
+
+  @override
+  String get creationImagesAndText => '이미지와 텍스트';
+
+  @override
   String get creationQuality => '품질';
 
   @override

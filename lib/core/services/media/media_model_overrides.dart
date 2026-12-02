@@ -168,6 +168,7 @@ class MediaModelOverrides {
       sizes: sizes ?? base.sizes,
       imageSizePresets: base.imageSizePresets,
       qualities: base.qualities,
+      generationOnlyFormats: base.generationOnlyFormats,
       formats: formats == null
           ? base.formats
           : base.customImageEndpoint

@@ -18711,6 +18711,47 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creationImageSize => 'Görsel boyutu';
 
   @override
+  String get creationCustomImageSize => 'Özel boyut';
+
+  @override
+  String get creationCustomImageSizeHint =>
+      'Genişlik × yükseklik, ör. 1536×864';
+
+  @override
+  String get creationInvalidImageSize =>
+      'Her kenar için 16\'nın katlarını kullanın, kenar başına en fazla 3840 px ve toplamda 8.294.400 piksel. Oran 1:3 ile 3:1 arasında olmalıdır. Sabit görseller en az 655.360 piksele ihtiyaç duyar.';
+
+  @override
+  String get creationExtraHighQuality => 'Ekstra yüksek';
+
+  @override
+  String get creationMaxQuality => 'Maksimum';
+
+  @override
+  String get creationOutputCompression => 'Çıktı sıkıştırma';
+
+  @override
+  String get creationGifFrameCount => 'GIF kare sayısı';
+
+  @override
+  String get creationGifFrameDuration => 'Kare süresi (ms)';
+
+  @override
+  String get creationImageModeration => 'Denetim düzeyi';
+
+  @override
+  String get creationGoogleSearch => 'Google Arama';
+
+  @override
+  String get creationImageResponse => 'Yanıt içeriği';
+
+  @override
+  String get creationImagesOnly => 'Yalnızca görseller';
+
+  @override
+  String get creationImagesAndText => 'Görseller ve metin';
+
+  @override
   String get creationQuality => 'Kalite';
 
   @override

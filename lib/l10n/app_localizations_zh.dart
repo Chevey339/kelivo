@@ -17537,6 +17537,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationImageSize => '尺寸';
 
   @override
+  String get creationCustomImageSize => '自定义尺寸';
+
+  @override
+  String get creationCustomImageSizeHint => '宽 × 高，例如 1536×864';
+
+  @override
+  String get creationInvalidImageSize =>
+      '每边须为 16 的倍数且不超过 3840 像素，总像素最多 8,294,400。宽高比须介于 1:3 和 3:1 之间，静态图片至少需要 655,360 像素。';
+
+  @override
+  String get creationExtraHighQuality => '超高';
+
+  @override
+  String get creationMaxQuality => '最高';
+
+  @override
+  String get creationOutputCompression => '输出压缩率';
+
+  @override
+  String get creationGifFrameCount => 'GIF 帧数';
+
+  @override
+  String get creationGifFrameDuration => '每帧时长（毫秒）';
+
+  @override
+  String get creationImageModeration => '审核严格度';
+
+  @override
+  String get creationGoogleSearch => 'Google 搜索';
+
+  @override
+  String get creationImageResponse => '输出内容';
+
+  @override
+  String get creationImagesOnly => '仅图片';
+
+  @override
+  String get creationImagesAndText => '图文混合';
+
+  @override
   String get creationQuality => '质量';
 
   @override
@@ -36227,6 +36267,46 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get creationImageSize => '尺寸';
+
+  @override
+  String get creationCustomImageSize => '自定义尺寸';
+
+  @override
+  String get creationCustomImageSizeHint => '宽 × 高，例如 1536×864';
+
+  @override
+  String get creationInvalidImageSize =>
+      '每边须为 16 的倍数且不超过 3840 像素，总像素最多 8,294,400。宽高比须介于 1:3 和 3:1 之间，静态图片至少需要 655,360 像素。';
+
+  @override
+  String get creationExtraHighQuality => '超高';
+
+  @override
+  String get creationMaxQuality => '最高';
+
+  @override
+  String get creationOutputCompression => '输出压缩率';
+
+  @override
+  String get creationGifFrameCount => 'GIF 帧数';
+
+  @override
+  String get creationGifFrameDuration => '每帧时长（毫秒）';
+
+  @override
+  String get creationImageModeration => '审核严格度';
+
+  @override
+  String get creationGoogleSearch => 'Google 搜索';
+
+  @override
+  String get creationImageResponse => '输出内容';
+
+  @override
+  String get creationImagesOnly => '仅图片';
+
+  @override
+  String get creationImagesAndText => '图文混合';
 
   @override
   String get creationQuality => '质量';
@@ -54993,6 +55073,46 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get creationImageSize => '圖片尺寸';
+
+  @override
+  String get creationCustomImageSize => '自訂尺寸';
+
+  @override
+  String get creationCustomImageSizeHint => '寬 × 高，例如 1536×864';
+
+  @override
+  String get creationInvalidImageSize =>
+      '每邊須為 16 的倍數且不超過 3840 像素，總像素最多 8,294,400。寬高比須介於 1:3 和 3:1 之間，靜態圖片至少需要 655,360 像素。';
+
+  @override
+  String get creationExtraHighQuality => '超高';
+
+  @override
+  String get creationMaxQuality => '最高';
+
+  @override
+  String get creationOutputCompression => '輸出壓縮率';
+
+  @override
+  String get creationGifFrameCount => 'GIF 影格數';
+
+  @override
+  String get creationGifFrameDuration => '每幀時長（毫秒）';
+
+  @override
+  String get creationImageModeration => '審核嚴格度';
+
+  @override
+  String get creationGoogleSearch => 'Google 搜尋';
+
+  @override
+  String get creationImageResponse => '輸出內容';
+
+  @override
+  String get creationImagesOnly => '僅圖片';
+
+  @override
+  String get creationImagesAndText => '圖文混合';
 
   @override
   String get creationQuality => '品質';

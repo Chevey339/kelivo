@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/database/media_repository.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
+import 'package:Kelivo/core/models/creation_response_note.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/media/media_file_store.dart';
 import 'package:Kelivo/core/services/media/media_adapter.dart';
@@ -15,6 +16,7 @@ import 'package:Kelivo/core/services/media/adapters/veo_video.dart';
 import 'package:Kelivo/core/services/media/media_request.dart';
 import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
 import 'package:Kelivo/utils/kelivo_file_uri.dart';
+import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +92,214 @@ void main() {
     await database.close();
     await root.delete(recursive: true);
   });
+
+  test(
+    'SVG batches save editable originals and raster thumbnails; edits snapshot a PNG',
+    () async {
+      const id = 'gpt-image-2.6-sunburst';
+      const svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320"><rect width="640" height="320" fill="green"/></svg>';
+      final config = provider('vector').copyWith(
+        models: [id],
+        modelOverrides: {
+          id: {
+            'body': [
+              {'key': 'output_format', 'value': 'svg'},
+            ],
+          },
+        },
+      );
+      final originalRoot = SandboxPathResolver.docsDir,
+          originalSupport = SandboxPathResolver.supportDir;
+      SandboxPathResolver.debugSetDirs(docsDir: root.path);
+      addTearDown(
+        () => SandboxPathResolver.debugSetDirs(
+          docsDir: originalRoot,
+          supportDir: originalSupport,
+        ),
+      );
+      var sent = 0;
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        clientFactory: (_, _) => MockClient((req) async {
+          sent++;
+          final body = jsonDecode(req.body);
+          expect(body, containsPair('n', 1));
+          expect(body, containsPair('output_format', 'svg'));
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {'b64_json': base64Encode(utf8.encode(svg))},
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(runner.dispose);
+      final ticket = await runner.enqueue(
+        provider: config,
+        request: const MediaRequest(
+          modelId: id,
+          mode: MediaMode.image,
+          prompt: 'A rectangle',
+          count: 2,
+        ),
+      );
+      expect(await ticket.completed, GenerationStatus.succeeded);
+      expect(sent, 2);
+      final items = await repository.itemsForBatch(ticket.batchId);
+      expect(items, hasLength(2));
+      final item = items.first;
+      File absolute(String uri) =>
+          File(KelivoFileUri.resolveToAbsolute(uri, root: root.path)!);
+      expect(item.mime, 'image/svg+xml');
+      expect((item.width, item.height), (640, 320));
+      expect(KelivoFileUri.generationImageItemId(item.path), item.id);
+      expect(await absolute(item.path).readAsString(), svg);
+      final thumbnail = image.decodePng(
+        await absolute(item.thumbnailPath!).readAsBytes(),
+      )!;
+      expect((thumbnail.width, thumbnail.height), (512, 256));
+      final ref = (await files.snapshotReferences('edit', [
+        MediaReference(item.path),
+      ], ownsImage: repository.ownsImage)).single;
+      expect(ref.path, endsWith('refs/0.png'));
+      final raster = image.decodePng(await absolute(ref.path).readAsBytes())!;
+      expect((raster.width, raster.height), (640, 320));
+    },
+  );
+
+  test('GIF generation keeps every frame in the stored original', () async {
+    const id = 'gpt-image-2.6-flare';
+    final config = provider('animation').copyWith(models: [id]);
+    final animation = image.Image(width: 8, height: 8);
+    animation.addFrame(
+      image.fill(
+        image.Image(width: 8, height: 8),
+        color: image.ColorRgb8(255, 0, 0),
+      ),
+    );
+    final gif = image.encodeGif(animation);
+    final runner = MediaGenerationRunner(
+      repository: repository,
+      files: files,
+      clientFactory: (_, _) => MockClient((req) async {
+        expect(jsonDecode(req.body), containsPair('frame_count', 2));
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'b64_json': base64Encode(gif)},
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(runner.dispose);
+    final ticket = await runner.enqueue(
+      provider: config,
+      request: const MediaRequest(
+        modelId: id,
+        mode: MediaMode.image,
+        prompt: 'Blink',
+        parameters: {
+          'format': 'gif',
+          'frame_count': 2,
+          'frame_duration_ms': 150,
+        },
+      ),
+    );
+    expect(await ticket.completed, GenerationStatus.succeeded);
+    final item = (await repository.itemsForBatch(ticket.batchId)).single;
+    expect(item.mime, 'image/gif');
+    final stored = await File(
+      KelivoFileUri.resolveToAbsolute(item.path, root: root.path)!,
+    ).readAsBytes();
+    expect(stored, gif);
+    expect(image.decodeGif(stored)!.numFrames, 2);
+  });
+
+  test(
+    'Gemini response notes survive storage, and a retry replaces the text-only result',
+    () async {
+      const id = 'gemini-nano-banana-2.1';
+      final config = ProviderConfig.defaultsFor(
+        'Gemini',
+      ).copyWith(models: [id], enabled: true, apiKey: 'fixture');
+      var sent = 0;
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        clientFactory: (_, _) => MockClient((req) async {
+          sent++;
+          return http.Response(
+            jsonEncode({
+              'candidates': [
+                {
+                  'content': {
+                    'parts': [
+                      {
+                        'text': sent == 1
+                            ? 'Please clarify the subject.'
+                            : 'A red kite.',
+                      },
+                      if (sent > 1)
+                        // Keep the response caption even when only one image was requested.
+                        for (var i = 0; i < 2; i++)
+                          {
+                            'inlineData': {
+                              'mimeType': 'image/png',
+                              'data': png,
+                            },
+                          },
+                    ],
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(runner.dispose);
+      final ticket = await runner.enqueue(
+        provider: config,
+        request: const MediaRequest(
+          modelId: id,
+          mode: MediaMode.image,
+          prompt: 'Draw',
+          parameters: {'responseModalities': 'mixed'},
+        ),
+      );
+      expect(await ticket.completed, GenerationStatus.failed);
+      Future<List<String>> readNotes() async {
+        final batch = (await repository.batch(ticket.batchId))!;
+        final stored = jsonDecode(batch.paramsJson) as Map<String, dynamic>;
+        final notes = CreationResponseNote.decode(
+          stored.remove(CreationResponseNote.storageKey),
+        );
+        final replay = MediaRequest.fromBatch(batch);
+        expect(
+          replay.parameters,
+          isNot(contains(CreationResponseNote.storageKey)),
+        );
+        expect(replay.parameters['responseModalities'], 'mixed');
+        expect(stored, replay.storedParameters);
+        return notes.values.map((note) => note.text).toList();
+      }
+
+      expect(await readNotes(), ['Please clarify the subject.']);
+      expect(
+        await (await runner.retry(ticket.batchId, config))!.completed,
+        GenerationStatus.succeeded,
+      );
+      expect(await readNotes(), ['A red kite.']);
+      expect(await repository.itemsForBatch(ticket.batchId), hasLength(1));
+      expect(sent, 2);
+    },
+  );
 
   test(
     'a saved public fal endpoint without a verified result never submits a data-only job',

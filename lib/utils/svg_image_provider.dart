@@ -284,48 +284,60 @@ class SvgImageProvider extends ImageProvider<SvgImageProvider> {
     }
   }
 
-  Future<Uint8List> pngBytes() async {
+  /// Loads the bounded, sanitized vector. The caller owns the returned picture.
+  Future<PictureInfo> loadPicture() async {
     final safe = await compute(sanitizeSvgImage, utf8.decode(await _read()));
     final picture = await vg.loadPicture(
       SvgStringLoader(safe, theme: SvgTheme(currentColor: currentColor)),
       null,
     );
+    if (!picture.size.width.isFinite ||
+        !picture.size.height.isFinite ||
+        picture.size.isEmpty) {
+      picture.picture.dispose();
+      throw const FormatException('Invalid SVG dimensions');
+    }
+    return picture;
+  }
+
+  Future<Uint8List> pngBytes({double scale = 2}) async {
+    final picture = await loadPicture();
     try {
-      if (!picture.size.width.isFinite ||
-          !picture.size.height.isFinite ||
-          picture.size.isEmpty) {
-        throw const FormatException('Invalid SVG dimensions');
-      }
-      final size = clampDecodedPixelSize(
-        width: picture.size.width * 2,
-        height: picture.size.height * 2,
-        maxEdge: 4096,
-        maxPixels: 4 * 1024 * 1024,
-      );
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder)
-        ..scale(
-          size.width / picture.size.width,
-          size.height / picture.size.height,
-        );
-      canvas.drawPicture(picture.picture);
-      final scaled = recorder.endRecording();
-      try {
-        final image = await scaled.toImage(size.width, size.height);
-        try {
-          final data = await image.toByteData(format: ui.ImageByteFormat.png);
-          return data!.buffer.asUint8List(
-            data.offsetInBytes,
-            data.lengthInBytes,
-          );
-        } finally {
-          image.dispose();
-        }
-      } finally {
-        scaled.dispose();
-      }
+      return await picturePng(picture, scale: scale);
     } finally {
       picture.picture.dispose();
+    }
+  }
+
+  static Future<Uint8List> picturePng(
+    PictureInfo picture, {
+    int maxEdge = 4096,
+    double scale = 1,
+  }) async {
+    final size = clampDecodedPixelSize(
+      width: picture.size.width * scale,
+      height: picture.size.height * scale,
+      maxEdge: maxEdge,
+      maxPixels: 4 * 1024 * 1024,
+    );
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(
+        size.width / picture.size.width,
+        size.height / picture.size.height,
+      );
+    canvas.drawPicture(picture.picture);
+    final scaled = recorder.endRecording();
+    try {
+      final image = await scaled.toImage(size.width, size.height);
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        return data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      scaled.dispose();
     }
   }
 

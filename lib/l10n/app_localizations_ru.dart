@@ -18942,6 +18942,47 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationImageSize => 'Размер изображения';
 
   @override
+  String get creationCustomImageSize => 'Свой размер';
+
+  @override
+  String get creationCustomImageSizeHint =>
+      'Ширина × высота, например 1536×864';
+
+  @override
+  String get creationInvalidImageSize =>
+      'Используйте значения, кратные 16, до 3840 px на сторону и до 8 294 400 пикселей всего. Соотношение сторон должно быть от 1:3 до 3:1. Для статичных изображений требуется не менее 655 360 пикселей.';
+
+  @override
+  String get creationExtraHighQuality => 'Очень высокое';
+
+  @override
+  String get creationMaxQuality => 'Максимальное';
+
+  @override
+  String get creationOutputCompression => 'Сжатие вывода';
+
+  @override
+  String get creationGifFrameCount => 'Кадры GIF';
+
+  @override
+  String get creationGifFrameDuration => 'Длительность кадра (мс)';
+
+  @override
+  String get creationImageModeration => 'Уровень модерации';
+
+  @override
+  String get creationGoogleSearch => 'Google Поиск';
+
+  @override
+  String get creationImageResponse => 'Содержимое ответа';
+
+  @override
+  String get creationImagesOnly => 'Только изображения';
+
+  @override
+  String get creationImagesAndText => 'Изображения и текст';
+
+  @override
   String get creationQuality => 'Качество';
 
   @override

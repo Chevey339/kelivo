@@ -5,10 +5,12 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import '../../../../utils/sandbox_path_resolver.dart';
+import '../../../models/image_generation_options.dart';
 import '../../../models/provider_oauth.dart';
 import '../../../providers/settings_provider.dart';
 import '../../api/chat_api_helpers.dart';
 import '../../api/stream/sse_framing.dart';
+import '../../tool_image.dart';
 import '../media_adapter.dart';
 import '../media_request.dart';
 
@@ -37,8 +39,9 @@ class OpenAiImagesAdapter implements MediaAdapter {
 
   // OpenAI accepts pixel dimensions on a 16 px grid, up to 8,294,400 pixels.
   // https://developers.openai.com/api/docs/guides/image-generation#size-and-quality-options
-  // With an automatic ratio, an explicit resolution uses the landscape preset.
+  // An explicit size with automatic aspect uses square 1K or widescreen 2K/4K.
   static const _sizePresets = {
+    '1K': {'auto': '1024x1024', ..._standardSizes, ..._additionalRatioSizes},
     '2K': {
       'auto': '2048x1152',
       '1:1': '2048x2048',
@@ -67,6 +70,76 @@ class OpenAiImagesAdapter implements MediaAdapter {
   static bool _isGpt(String id) =>
       id.startsWith('gpt-image-') || id.startsWith('chatgpt-image-');
 
+  static String? outputFormat(Map<String, dynamic> body) {
+    final format = body['output_format'];
+    if (format is! String) return null;
+    return body['background'] == 'transparent' &&
+            const {'jpeg', 'gif', 'svg'}.contains(format)
+        ? 'png'
+        : format;
+  }
+
+  static String? customDimensions(Object? input, {bool gif = false}) {
+    if (input is! String) return null;
+    final match = RegExp(
+      r'^(\d{1,4})\s*[xX×]\s*(\d{1,4})$',
+    ).firstMatch(input.trim());
+    if (match == null) return null;
+    final width = int.parse(match[1]!), height = int.parse(match[2]!);
+    final area = width * height;
+    if (width == 0 ||
+        height == 0 ||
+        width % 16 != 0 ||
+        height % 16 != 0 ||
+        width > 3840 ||
+        height > 3840 ||
+        width > 3 * height ||
+        height > 3 * width ||
+        (!gif && area < 655360) ||
+        area > 8294400) {
+      return null;
+    }
+    return '${width}x$height';
+  }
+
+  static const _compression = MediaParameter(
+    'output_compression',
+    MediaParameterType.integer,
+    minimum: 0,
+    maximum: 100,
+    defaultValue: 100,
+    outputFormats: {'jpeg', 'webp'},
+  );
+  static const _moderation = MediaParameter(
+    'moderation',
+    MediaParameterType.enumeration,
+    choices: ['auto', 'low'],
+    defaultValue: 'auto',
+  );
+  static const _complexity = MediaParameter(
+    'complexity',
+    MediaParameterType.enumeration,
+    choices: ['auto', ...ImageGenerationOptions.complexities],
+    defaultValue: 'auto',
+  );
+  static const _frames = MediaParameter(
+    'frame_count',
+    MediaParameterType.integer,
+    minimum: 2,
+    maximum: 16,
+    defaultValue: 9,
+    outputFormats: {'gif'},
+  );
+  static const _frameDuration = MediaParameter(
+    'frame_duration_ms',
+    MediaParameterType.integer,
+    minimum: 20,
+    maximum: 2000,
+    step: 10,
+    defaultValue: 200,
+    outputFormats: {'gif'},
+  );
+
   static bool hasModelData(String id) =>
       id.startsWith('gpt-image-') ||
       id.startsWith('dall-e-') ||
@@ -92,7 +165,9 @@ class OpenAiImagesAdapter implements MediaAdapter {
         id.startsWith('agnes-image-') ||
         id == 'sensenova-u1-fast';
     final highResolution = _highResolutionModel.hasMatch(id);
-    final gpt = _isGpt(id);
+    final extendedQuality = highResolution && id.contains('gpt-image-2.');
+    final creativeFormats = extendedQuality && id.contains('gpt-image-2.6-');
+    final gpt = _isGpt(id) || highResolution;
     final ratios = legacySquare
         ? const ['1:1']
         : [
@@ -107,7 +182,7 @@ class OpenAiImagesAdapter implements MediaAdapter {
       maxPerRequest: codex || legacyWide ? 1 : 10,
       maxReferences: canOnlyGenerate
           ? 0
-          : legacySquare || !gpt
+          : legacySquare || !_isGpt(id)
           ? 1
           : codex
           ? 5
@@ -115,13 +190,34 @@ class OpenAiImagesAdapter implements MediaAdapter {
       sizes: switch (id) {
         'dall-e-2' => const ['256x256', '512x512', '1024x1024'],
         'dall-e-3' => const ['1024x1024', '1792x1024', '1024x1792'],
-        _ when highResolution => _highResolutionChoices.keys.toList(),
+        _ when highResolution => [..._sizePresets.keys, 'custom'],
         _ => _standardSizes.values.toList(),
       },
       imageSizePresets: highResolution ? _highResolutionChoices : const {},
-      qualities: gpt ? const ['auto', 'low', 'medium', 'high'] : const [],
-      formats: gpt ? const ['png', 'jpeg', 'webp'] : const [],
+      qualities: gpt
+          ? [
+              'auto',
+              'low',
+              'medium',
+              'high',
+              if (extendedQuality) ...['xhigh', 'max'],
+            ]
+          : const [],
+      formats: gpt
+          ? [
+              'png',
+              'jpeg',
+              'webp',
+              if (creativeFormats) ...['svg', 'gif'],
+            ]
+          : const [],
+      generationOnlyFormats: creativeFormats ? const {'svg'} : const {},
       supportsTransparent: gpt,
+      platformOptions: [
+        if (creativeFormats) _complexity,
+        if (gpt) ...[_moderation, _compression],
+        if (creativeFormats) ...[_frames, _frameDuration],
+      ],
     );
   }
 
@@ -160,6 +256,10 @@ class OpenAiImagesAdapter implements MediaAdapter {
         };
     final official = _isOfficial(context.provider);
     final gpt = _isGpt(model.toLowerCase());
+    final fields = capabilities(
+      context.provider,
+      request.modelId,
+    ).platformOptions;
     final body = context.body(request, {
       'model': model,
       'prompt': request.prompt,
@@ -171,12 +271,13 @@ class OpenAiImagesAdapter implements MediaAdapter {
       },
       if (request.parameters['quality'] case final String quality)
         'quality': quality,
+      for (final field in fields)
+        if (request.parameters[field.key] case final value?
+            when value != 'auto')
+          field.key: field.parseDraft(value),
       if (request.parameters['background'] case final String background)
         'background': background,
-      if (request.parameters['background'] == 'transparent' &&
-          request.parameters['format'] == 'jpeg')
-        'output_format': 'png'
-      else if (request.parameters['format'] case final String format)
+      if (request.parameters['format'] case final String format)
         'output_format': format,
       if (legacySquare || legacyWide) 'response_format': 'b64_json',
       if (!codex && official && gpt && request.count == 1) ...{
@@ -184,6 +285,28 @@ class OpenAiImagesAdapter implements MediaAdapter {
         'partial_images': 2,
       },
     });
+    // Model defaults and per-request JSON can change the format or background.
+    final format = outputFormat(body);
+    if (format != null) body['output_format'] = format;
+    if (gpt || highResolution) {
+      if (format == 'gif' || format == 'svg') {
+        body.remove('stream');
+        body.remove('partial_images');
+      }
+      if (format != 'jpeg' && format != 'webp') {
+        body.remove('output_compression');
+      }
+      if (format != 'gif') {
+        body.remove('frame_count');
+        body.remove('frame_duration_ms');
+      }
+      if (format == 'svg' && (editing || (body['n'] ?? 1) != 1)) {
+        throw const MediaFailure(
+          MediaFailureKind.parameters,
+          'SVG requires a single image generation without references',
+        );
+      }
+    }
     final mime = switch (body['output_format']) {
       'jpeg' || 'jpg' => 'image/jpeg',
       'webp' => 'image/webp',
@@ -195,6 +318,15 @@ class OpenAiImagesAdapter implements MediaAdapter {
       editing ? 'images/edits' : 'images/generations',
       base: codex ? OAuthProvider.chatgpt.baseUrl : null,
     );
+    // GPT edits accept still references. Keep the original GIF in the gallery.
+    final stillFrames = <MediaReference, ToolImage>{
+      if (gpt || highResolution)
+        for (final reference in ref)
+          if (reference.path.toLowerCase().endsWith('.gif'))
+            reference: await ToolImage.fromBytes(
+              await readMediaReference(reference),
+            ),
+    };
     final http.BaseRequest httpRequest;
     if (editing && !(codex || official && gpt)) {
       final multipart = http.MultipartRequest('POST', url);
@@ -216,12 +348,23 @@ class OpenAiImagesAdapter implements MediaAdapter {
             'Reference file unavailable',
           );
         }
+        final field = gpt ? 'image[]' : 'image';
+        final still = stillFrames[reference];
         multipart.files.add(
-          await http.MultipartFile.fromPath(
-            gpt ? 'image[]' : 'image',
-            path,
-            contentType: MediaType.parse(mimeFromPath(path)),
-          ),
+          still == null
+              ? await http.MultipartFile.fromPath(
+                  field,
+                  path,
+                  contentType: MediaType.parse(mimeFromPath(path)),
+                )
+              : http.MultipartFile.fromBytes(
+                  field,
+                  still.bytes,
+                  filename: still.mime == 'image/png'
+                      ? 'frame.png'
+                      : 'frame.jpg',
+                  contentType: MediaType.parse(still.mime),
+                ),
         );
       }
       httpRequest = multipart;
@@ -229,7 +372,13 @@ class OpenAiImagesAdapter implements MediaAdapter {
       if (editing) {
         body['images'] = [
           for (final reference in ref)
-            {'image_url': await mediaReferenceDataUri(reference)},
+            {
+              'image_url': switch (stillFrames[reference]) {
+                final still? =>
+                  'data:${still.mime};base64,${await compute(base64Encode, still.bytes)}',
+                null => await mediaReferenceDataUri(reference),
+              },
+            },
         ];
       }
       httpRequest = http.Request('POST', url)

@@ -165,6 +165,8 @@ class AppDirectories {
         return 'jpg';
       case 'image/gif':
         return 'gif';
+      case 'image/svg+xml':
+        return 'svg';
       case 'image/webp':
         return 'webp';
       default:

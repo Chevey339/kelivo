@@ -21,6 +21,7 @@ import '../../utils/multimodal_input_utils.dart';
 import '../../utils/chat_image_result.dart';
 import '../../../utils/mcp_structured_image.dart';
 import '../../../utils/sandbox_path_resolver.dart';
+import '../../../utils/svg_image_provider.dart';
 import '../mcp/mcp_image_snapshot.dart';
 import '../tools/view_image_tool.dart';
 import 'chat_api_helpers.dart';
@@ -1019,6 +1020,14 @@ class RequestImageContext {
   Future<String?> _readPixels(ChatContextImage source, File? original) async {
     if (loader != null) return loader!(source);
     if (original != null) {
+      if (isSvgImageSource(original.path)) {
+        try {
+          final png = await SvgImageProvider(original.path).pngBytes(scale: 1);
+          return 'data:image/png;base64,${await Isolate.run(() => base64Encode(png))}';
+        } catch (_) {
+          return null;
+        }
+      }
       return tryEncodeBase64DataUrl(
         original.path,
         explicitMime: source.mediaType,

@@ -45,6 +45,7 @@ class CreationAdvancedOptions extends StatelessWidget {
     final platformOptions = state.platformOptionsFor(topicId);
     final options = state.parameters;
     final sizes = state.imageSizesFor(model, ratio);
+    final formats = state.imageFormatsFor(topicId);
     final canFetch = state.canFetchFalSettings(model);
     final invalidJson = state.extraParameters == null;
 
@@ -58,7 +59,7 @@ class CreationAdvancedOptions extends StatelessWidget {
         label: label,
         child: _Choices(
           values: values,
-          value: options[key] is String ? options[key] as String : null,
+          value: values.contains(options[key]) ? options[key] as String : null,
           display: display,
           automatic: 'auto',
           onChanged: (value) => state.setParameter(key, value),
@@ -90,12 +91,45 @@ class CreationAdvancedOptions extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
         if (sizes.isNotEmpty)
-          choices('size', l10n.creationImageSize, sizes, (value) {
-            final pixels = caps.imageSizePresets[value]?[ratio];
-            return pixels == null || pixels == value
-                ? value
-                : '$value · ${pixels.replaceFirst('x', '×')}';
-          }),
+          choices(
+            'size',
+            l10n.creationImageSize,
+            [
+              if (caps.imageSizePresets.isNotEmpty && !sizes.contains('auto'))
+                'auto',
+              ...sizes,
+            ],
+            (value) {
+              if (value == 'auto') return l10n.creationAuto;
+              if (value == 'custom') return l10n.creationCustomImageSize;
+              if (value == '512') return '512px';
+              final pixels = caps.imageSizePresets[value]?[ratio];
+              return pixels == null || pixels == value
+                  ? value
+                  : '$value · ${pixels.replaceFirst('x', '×')}';
+            },
+          ),
+        if (options['size'] == 'custom' && sizes.contains('custom'))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _OptionText(
+                  key: const ValueKey('customSize'),
+                  value: options['customSize']?.toString() ?? '',
+                  hint: l10n.creationCustomImageSizeHint,
+                  onChanged: (value) => state.setParameter('customSize', value),
+                ),
+                if (options['customSize'] != null &&
+                    state.customImageSizeFor(topicId) == null)
+                  Text(
+                    l10n.creationInvalidImageSize,
+                    style: TextStyle(fontSize: 12, color: colors.error),
+                  ),
+              ],
+            ),
+          ),
         if (caps.qualities.isNotEmpty)
           choices(
             'quality',
@@ -105,6 +139,8 @@ class CreationAdvancedOptions extends StatelessWidget {
               'low' => l10n.creationLowQuality,
               'medium' => l10n.creationMediumQuality,
               'high' => l10n.creationHighQuality,
+              'xhigh' => l10n.creationExtraHighQuality,
+              'max' => l10n.creationMaxQuality,
               _ => l10n.creationAuto,
             },
           ),
@@ -125,12 +161,12 @@ class CreationAdvancedOptions extends StatelessWidget {
             l10n.creationOutputFormat,
             [
               if (!caps.formats.contains('auto')) 'auto',
-              for (final value in caps.formats)
-                if (FalMediaAdapter.transparentEdit(model.spec.upstreamId, {
+              for (final value in formats)
+                if (!FalMediaAdapter.transparentEdit(model.spec.upstreamId, {
                       'background': options['fal:background'],
-                    })
-                    ? value == 'png' || value == 'auto'
-                    : options['background'] != 'transparent' || value != 'jpeg')
+                    }) ||
+                    value == 'png' ||
+                    value == 'auto')
                   value,
             ],
             (value) =>
@@ -356,11 +392,36 @@ class _PlatformInput extends StatelessWidget {
     final raw = state.parameters[field.storageKey];
     final value = raw ?? field.defaultValue;
     final title = switch (key) {
+      'complexity' when field.storageKey == key =>
+        l10n.modelDetailSheetImageGenerationComplexity,
+      'output_compression' when field.storageKey == key =>
+        l10n.creationOutputCompression,
+      'moderation' when field.storageKey == key => l10n.creationImageModeration,
+      'frame_count' when field.storageKey == key => l10n.creationGifFrameCount,
+      'frame_duration_ms' when field.storageKey == key =>
+        l10n.creationGifFrameDuration,
+      'googleSearch' => l10n.creationGoogleSearch,
+      'thinkingLevel' => l10n.modelSpecFormDialectGeminiThinkingLevel,
+      'responseModalities' => l10n.creationImageResponse,
       'watermark' when field.title != null => l10n.falWatermark,
       'sync_mode' when field.title != null => l10n.falSyncMode,
       'enable_safety_checker' when field.title != null => l10n.falSafetyChecker,
       'background' when field.title != null => l10n.creationBackground,
       _ => field.title ?? key.replaceAll('_', ' '),
+    };
+    String display(Object option) => switch ((key, option)) {
+      ('responseModalities', 'image') => l10n.creationImagesOnly,
+      ('responseModalities', 'mixed') => l10n.creationImagesAndText,
+      ('thinkingLevel' || 'complexity', 'auto') =>
+        l10n.modelDetailSheetImageGenerationComplexityDefault,
+      ('moderation', 'auto') => l10n.creationAuto,
+      ('thinkingLevel', 'MINIMAL') => l10n.reasoningLevelMinimal,
+      ('moderation' || 'complexity', 'low') => l10n.reasoningLevelLow,
+      ('complexity' || 'thinkingLevel', 'medium' || 'MEDIUM') =>
+        l10n.reasoningLevelMedium,
+      ('complexity' || 'thinkingLevel', 'high' || 'HIGH') =>
+        l10n.reasoningLevelHigh,
+      _ => option.toString(),
     };
     void update(Object? value) => state.setParameter(
       field.storageKey,
@@ -392,7 +453,7 @@ class _PlatformInput extends StatelessWidget {
       MediaParameterType.enumeration => _Choices<Object>(
         values: field.choices,
         value: value,
-        display: (v) => v.toString(),
+        display: display,
         onChanged: update,
       ),
       MediaParameterType.integer || MediaParameterType.number
@@ -551,7 +612,10 @@ class _NumericOption extends StatelessWidget {
     final step = (field.step ?? 1).toDouble();
     final integer = field.type == MediaParameterType.integer;
     final current = (value?.toDouble() ?? minimum).clamp(minimum, maximum);
-    if (integer) {
+    final slider =
+        field.storageKey == field.key &&
+        const {'output_compression', 'frame_duration_ms'}.contains(field.key);
+    if (integer && !slider) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -580,16 +644,19 @@ class _NumericOption extends StatelessWidget {
         Expanded(
           child: CreationSlider(
             label: field.key,
-            formatValue: (v) => v.toStringAsFixed(2),
+            formatValue: (v) => v.toStringAsFixed(integer ? 0 : 2),
             min: minimum,
             max: maximum,
             divisions: ((maximum - minimum) / step).round().clamp(1, 200),
             value: current,
-            onChanged: (position) =>
-                onChanged(double.parse(position.toStringAsFixed(2))),
+            onChanged: (position) => onChanged(
+              integer
+                  ? position.round()
+                  : double.parse(position.toStringAsFixed(2)),
+            ),
           ),
         ),
-        Text(value == null ? '—' : current.toStringAsFixed(1)),
+        Text(value == null ? '—' : current.toStringAsFixed(integer ? 0 : 1)),
       ],
     );
   }

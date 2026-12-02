@@ -26,6 +26,104 @@ void main() {
     );
   });
 
+  test(
+    'Nano Banana controls match the model and preserve the visible mixed response',
+    () async {
+      const adapter = GeminiImagesAdapter();
+      final provider = ProviderConfig.defaultsFor('Gemini');
+      const id = 'gemini-nano-banana-2.1';
+      expect(
+        adapter.capabilities(provider, 'nano-banana-2.1').aspectRatios,
+        containsAll(['1:4', '4:1', '1:8', '8:1']),
+      );
+      for (final (name, levels, search) in [
+        (id, ['auto', 'MINIMAL', 'MEDIUM', 'HIGH'], true),
+        ('nano-banana-2.1', ['auto', 'MINIMAL', 'MEDIUM', 'HIGH'], true),
+        ('gemini-3.1-flash-image', ['auto', 'MINIMAL', 'HIGH'], true),
+        ('gemini-3.1-flash-lite-image', ['auto', 'MINIMAL', 'HIGH'], false),
+        ('gemini-3-pro-image-preview', <String>[], true),
+        ('gemini-2.5-flash-image', <String>[], false),
+      ]) {
+        final fields = adapter.capabilities(provider, name).platformOptions;
+        expect(
+          fields
+              .where((f) => f.key == 'thinkingLevel')
+              .expand((f) => f.choices)
+              .toList(),
+          levels,
+        );
+        expect(fields.any((f) => f.key == 'googleSearch'), search);
+      }
+      final client = MockClient((req) async {
+        final body = jsonDecode(req.body);
+        expect(body['tools'], [
+          {'googleSearch': {}},
+        ]);
+        expect(body['generationConfig'], {
+          'responseModalities': ['TEXT', 'IMAGE'],
+          'thinkingConfig': {'thinkingLevel': 'MEDIUM'},
+          'imageConfig': {'imageSize': '2K', 'aspectRatio': '16:9'},
+        });
+        return videoJson({
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {'thought': true, 'text': 'private planning'},
+                  {'text': 'First caption.'},
+                  {
+                    'inlineData': {'mimeType': 'image/png', 'data': 'AAAA'},
+                  },
+                  {'text': 'Second caption.'},
+                ],
+              },
+              'groundingMetadata': {
+                'searchEntryPoint': {
+                  'renderedContent':
+                      '<a href="https://www.google.com/search?q=weather">Weather</a>',
+                },
+                'groundingChunks': [
+                  {
+                    'web': {
+                      'uri': 'https://example.com/weather',
+                      'title': 'Forecast',
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      });
+      final output =
+          (await adapter
+                  .generate(
+                    videoContext(provider, client),
+                    const MediaRequest(
+                      modelId: id,
+                      mode: MediaMode.image,
+                      prompt: 'Draw the weather',
+                      aspectRatio: '16:9',
+                      parameters: {
+                        'size': '2K',
+                        'thinkingLevel': 'MEDIUM',
+                        'googleSearch': true,
+                        'responseModalities': 'mixed',
+                      },
+                    ),
+                  )
+                  .toList())
+              .whereType<MediaOutput>()
+              .single;
+      expect(output.results.single.base64, 'AAAA');
+      expect(output.note!.text, 'First caption.\n\nSecond caption.');
+      expect(output.note!.sources.values, ['Forecast']);
+      expect(output.note!.suggestions, {
+        'https://www.google.com/search?q=weather': 'Weather',
+      });
+    },
+  );
+
   test('Gemini uses generateContent and extracts image parts', () async {
     const id = 'gemini-3.1-flash-image-preview';
     final provider = ProviderConfig.defaultsFor('Gemini');
@@ -81,6 +179,7 @@ void main() {
       events.whereType<MediaOutput>().single.results.single.base64,
       'AAAA',
     );
+    expect(events.whereType<MediaOutput>().single.note, isNull);
   });
 
   test(

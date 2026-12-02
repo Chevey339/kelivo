@@ -174,7 +174,8 @@ class MediaOptionsSection extends StatelessWidget {
                 child: _Choices(
                   values: {...defaults.sizes, ...caps.sizes},
                   active: caps.sizes,
-                  label: (value) => value,
+                  label: (value) =>
+                      value == 'custom' ? l10n.creationCustomImageSize : value,
                   onChange: (values) =>
                       controller.setMediaValue('sizes', values),
                 ),

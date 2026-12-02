@@ -19,6 +19,7 @@ import '../../models/media_creation.dart';
 import '../../models/request_budget.dart';
 import '../../utils/multimodal_input_utils.dart' show sniffMimeFromFile;
 import '../../../utils/safe_resize_image.dart';
+import '../../../utils/svg_image_provider.dart';
 import '../storage/attachment_file_lock.dart';
 import '../network/media_http_log.dart';
 import 'media_polling.dart';
@@ -57,6 +58,7 @@ class MediaFileStore {
     final stored = <MediaReference>[];
     for (var index = 0; index < originals.length; index++) {
       final file = originals[index];
+      final svg = isSvgImageSource(file.path);
       final original = KelivoFileUri.encodeFromAbsolute(
         file.path,
         root: batch.parent.parent.path,
@@ -69,20 +71,28 @@ class MediaFileStore {
             'The original creation image was deleted.',
           );
         }
-        stored.add(
-          MediaReference(
-            original,
-            role: references[index].role,
-            parameterKey: references[index].parameterKey,
-          ),
-        );
-        continue;
+        if (!svg) {
+          stored.add(
+            MediaReference(
+              original,
+              role: references[index].role,
+              parameterKey: references[index].parameterKey,
+            ),
+          );
+          continue;
+        }
       }
       await refs.create(recursive: true);
       final ext = p.extension(file.path).toLowerCase();
       final safeExt = RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(ext) ? ext : '.png';
-      final target = p.join(refs.path, '$index$safeExt');
-      await file.copy(target);
+      final target = p.join(refs.path, svg ? '$index.png' : '$index$safeExt');
+      if (svg) {
+        // Image editing APIs take raster inputs. Keep the vector original in the gallery.
+        final png = await SvgImageProvider(file.path).pngBytes(scale: 1);
+        await File(target).writeAsBytes(png, flush: true);
+      } else {
+        await file.copy(target);
+      }
       stored.add(
         MediaReference(
           _portable(batch, target),
@@ -190,7 +200,10 @@ class MediaFileStore {
         }
       }
       final info = mode == MediaMode.image
-          ? await _inspectImage(pending.path)
+          ? await _inspectImage(
+              pending.path,
+              allowSvg: result.mime == 'image/svg+xml',
+            )
           : null;
       if (mode == MediaMode.image && info == null) {
         throw const MediaFailure(
@@ -564,7 +577,7 @@ class MediaFileStore {
 
   static final _pendingOutput = RegExp(r'\.part(?:\.(?:mp4|mov|webm))?$');
   static final _generatedOutput = RegExp(
-    r'^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:png|jpg|webp|gif|mp4|mov|webm)$',
+    r'^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:png|jpg|webp|gif|svg|mp4|mov|webm)$',
   );
 
   Future<void> discardInterruptedWrites(
@@ -723,8 +736,27 @@ Future<void> _writeInlineMedia(
   }
 }
 
-Future<_ImageInfo?> _inspectImage(String path) async {
+Future<_ImageInfo?> _inspectImage(String path, {bool allowSvg = false}) async {
   final mime = await sniffMimeFromFile(path);
+  if (mime == null && allowSvg) {
+    final picture = await SvgImageProvider(path).loadPicture();
+    try {
+      final thumbnail = await MediaFileStore._withThumbnailDecoder(
+        () => SvgImageProvider.picturePng(
+          picture,
+          maxEdge: creationThumbnailEdge,
+        ),
+      );
+      return (
+        width: picture.size.width.ceil(),
+        height: picture.size.height.ceil(),
+        mime: 'image/svg+xml',
+        thumbnail: thumbnail,
+      );
+    } finally {
+      picture.picture.dispose();
+    }
+  }
   if (mime == null || !mime.startsWith('image/')) return null;
   final buffer = await ui.ImmutableBuffer.fromFilePath(path);
   ui.ImageDescriptor? descriptor;

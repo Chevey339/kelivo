@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -15,6 +16,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/models/media_creation.dart';
+import '../../../core/models/creation_response_note.dart';
+import '../../../utils/url_launcher_ext.dart';
 import '../../../core/models/provider_oauth.dart';
 import '../../../core/services/media/media_request.dart';
 import '../../../core/services/media/fal_batch_state.dart';
@@ -756,6 +759,9 @@ class _BatchGroupState extends State<_BatchGroup> {
             const SizedBox(height: 10),
             CreationReferenceStrip(batch: batch),
             widget.results,
+            if (p.responseNotes case final notes?)
+              for (final note in CreationResponseNote.decode(notes).values)
+                _ResponseNote(note: note),
             if (!batch.status.isActive &&
                 batch.status != GenerationStatus.succeeded)
               _BatchFailure(batch: batch, desktop: widget.desktop),
@@ -1210,6 +1216,65 @@ class _Tag extends StatelessWidget {
   );
 }
 
+class _ResponseNote extends StatelessWidget {
+  const _ResponseNote({required this.note});
+  final CreationResponseNote note;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          if (note.text.isNotEmpty) SelectableText(note.text),
+          if (note.suggestions.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SvgPicture.asset(
+                  'assets/icons/google-color.svg',
+                  width: 18,
+                  height: 18,
+                  semanticsLabel: l10n.creationGoogleSearch,
+                ),
+                for (final link in note.suggestions.entries)
+                  CreationAction(
+                    small: true,
+                    tone: CreationActionTone.tonal,
+                    onPressed: () => context.openUrl(link.key),
+                    child: Text(link.value),
+                  ),
+              ],
+            ),
+          if (note.sources.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final link in note.sources.entries)
+                  CreationAction(
+                    small: true,
+                    icon: const Icon(Lucide.ExternalLink, size: 12),
+                    onPressed: () => context.openUrl(link.key),
+                    child: Text(
+                      link.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BatchResults extends StatefulWidget {
   const _BatchResults({
     required this.batch,
@@ -1562,9 +1627,14 @@ class _BatchFailure extends StatelessWidget {
   }
 }
 
-({int count, String ratio, int? duration, String? resolution}) _parameters(
-  GenerationBatchRow row,
-) {
+({
+  int count,
+  String ratio,
+  int? duration,
+  String? resolution,
+  Object? responseNotes,
+})
+_parameters(GenerationBatchRow row) {
   try {
     final params = jsonDecode(row.paramsJson);
     if (params is Map) {
@@ -1581,12 +1651,19 @@ class _BatchFailure extends StatelessWidget {
         resolution: params['resolution'] is String
             ? params['resolution'] as String
             : null,
+        responseNotes: params[CreationResponseNote.storageKey],
       );
     }
   } on FormatException {
     // Render an older or damaged row with ordinary tile dimensions.
   }
-  return (count: 1, ratio: 'auto', duration: null, resolution: null);
+  return (
+    count: 1,
+    ratio: 'auto',
+    duration: null,
+    resolution: null,
+    responseNotes: null,
+  );
 }
 
 double _ratio(String value) {
