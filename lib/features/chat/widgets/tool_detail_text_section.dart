@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:markstream/markstream.dart';
 
 import '../../../utils/unicode_sanitizer.dart';
+import '../../../shared/markdown/chat_prose_direction.dart';
 
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 
@@ -87,6 +88,7 @@ class ToolDetailTextSection extends StatefulWidget {
 class _ToolDetailTextSectionState extends State<ToolDetailTextSection> {
   List<TextRange>? _ranges;
   late String _text;
+  late TextDirection _direction;
   final _selection = _ToolTextSelectionDelegate();
 
   @override
@@ -103,6 +105,9 @@ class _ToolDetailTextSectionState extends State<ToolDetailTextSection> {
 
   void _indexText() {
     _text = UnicodeSanitizer.sanitize(widget.text);
+    // Tool arguments, commands and output read left-to-right by default;
+    // right-to-left prose, such as an MCP result, keeps its direction.
+    _direction = chatProseDirection.forText(_text) ?? TextDirection.ltr;
     _selection.source = _text;
     _ranges = ToolDetailTextSection.shouldChunk(_text)
         ? ToolDetailTextSection.chunkRangesOf(_text)
@@ -164,7 +169,11 @@ class _ToolDetailTextSectionState extends State<ToolDetailTextSection> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: decoration,
-              child: Text(_text, style: widget.textStyle),
+              child: Text(
+                _text,
+                style: widget.textStyle,
+                textDirection: _direction,
+              ),
             ),
           ),
         ],
@@ -193,6 +202,7 @@ class _ToolDetailTextSectionState extends State<ToolDetailTextSection> {
             final child = Text(
               text,
               key: ValueKey('tool-detail-text-chunk-$index'),
+              textDirection: _direction,
               style: widget.textStyle,
             );
             return selectable

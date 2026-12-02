@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/services/haptics.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../../shared/markdown/chat_prose_direction.dart';
 
 class QuickPhrasesPage extends StatefulWidget {
   const QuickPhrasesPage({super.key, this.assistantId});
@@ -274,6 +275,8 @@ class _QuickPhrasesPageState extends State<QuickPhrasesPage> {
                                           ),
                                           const SizedBox(height: 8),
                                           Text(
+                                            textDirection: chatProseDirection
+                                                .forText(phrase.content),
                                             phrase.content,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,

@@ -8,6 +8,7 @@ import '../../core/models/quick_phrase.dart';
 import '../../core/providers/quick_phrase_provider.dart';
 import '../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../shared/markdown/chat_prose_direction.dart';
 
 class DesktopQuickPhrasesPane extends StatefulWidget {
   const DesktopQuickPhrasesPane({super.key});
@@ -235,6 +236,9 @@ class _QuickPhraseCardState extends State<_QuickPhraseCard> {
                     ),
                     const SizedBox(height: 6),
                     Text(
+                      textDirection: chatProseDirection.forText(
+                        widget.phrase.content,
+                      ),
                       widget.phrase.content,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

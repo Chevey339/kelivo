@@ -371,6 +371,13 @@ String workspaceShellOutput({
 
 Color _workspaceQuietFill(BuildContext context) => chatQuietFill(context);
 
+/// Code, paths and command output are always left-to-right, even in a
+/// right-to-left UI; otherwise punctuation jumps to the wrong end of the line.
+Widget ltrCodeBlock(Widget child) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: Align(alignment: Alignment.centerLeft, child: child),
+);
+
 String workspaceCodeFontFamily(BuildContext context) {
   try {
     final fam = context.watch<SettingsProvider>().codeFontFamily;
@@ -1137,15 +1144,17 @@ class WorkspaceStepBody extends StatelessWidget {
     final command = view.command.trim();
     final commandLine = !view.isShell || command.isEmpty
         ? null
-        : Text(
-            command.split('\n').first,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              height: 17 / 12,
-              fontFamily: workspaceCodeFontFamily(context),
-              color: fg.body,
+        : ltrCodeBlock(
+            Text(
+              command.split('\n').first,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 17 / 12,
+                fontFamily: workspaceCodeFontFamily(context),
+                color: fg.body,
+              ),
             ),
           );
     Widget column(List<Widget?> children) {
@@ -1247,6 +1256,7 @@ class _CommandTyping extends StatelessWidget {
     return SizedBox(
       height: 17,
       child: Row(
+        textDirection: TextDirection.ltr,
         children: [
           if (line.isNotEmpty) ...[
             Flexible(
@@ -1313,10 +1323,12 @@ class _OutputBox extends StatelessWidget {
       // of wrapping and pushing the lines after it out of the box.
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        textDirection: waiting ? null : TextDirection.ltr,
         children: [
           for (var i = 0; i < rowCount; i++)
             Text(
               i < shown.length ? shown[i] : '',
+              textDirection: waiting ? null : TextDirection.ltr,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -1472,7 +1484,12 @@ class _WorkspaceCommandBoxState extends State<WorkspaceCommandBox> {
     final split = widget.shell ? _programPattern.firstMatch(head) : null;
     Widget block(InlineSpan span) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      child: Text.rich(span, style: style),
+      child: Text.rich(
+        span,
+        style: style,
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.left,
+      ),
     );
     return Container(
       width: double.infinity,

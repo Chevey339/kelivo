@@ -200,7 +200,13 @@ class _InteractiveDrawerState extends State<InteractiveDrawer>
   late InteractiveDrawerController _controllerProxy;
   double _drawerWidth = 0.0;
 
-  bool get _isLeft => widget.side == DrawerSide.left;
+  // `side` is treated as the logical start/end side: in right-to-left
+  // layouts the drawer is mirrored so it opens from the
+  // same edge as the menu button.
+  bool get _isLeft {
+    final bool rtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    return (widget.side == DrawerSide.left) != rtl;
+  }
 
   @override
   void initState() {

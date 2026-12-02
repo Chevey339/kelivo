@@ -30,10 +30,11 @@ class DesktopAdaptivePanes extends StatelessWidget {
       return ClipRect(
         child: Stack(
           children: [
-            Positioned(
+            // Mirrored in right-to-left layouts.
+            PositionedDirectional(
               top: 0,
               bottom: 0,
-              left: 0,
+              start: 0,
               width: compact ? constraints.maxWidth : sidebarWidth,
               child: ExcludeFocus(
                 excluding: compact && showDetail,
@@ -43,8 +44,11 @@ class DesktopAdaptivePanes extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned.fill(
-              left: compact ? 0 : sidebarWidth,
+            PositionedDirectional(
+              top: 0,
+              bottom: 0,
+              end: 0,
+              start: compact ? 0 : sidebarWidth,
               child: ExcludeFocus(
                 excluding: compact && !showDetail,
                 child: Offstage(
@@ -58,7 +62,11 @@ class DesktopAdaptivePanes extends StatelessWidget {
                             children: [
                               IosIconButton(
                                 key: const ValueKey('desktop-pane-back'),
-                                icon: Lucide.ChevronLeft,
+                                icon:
+                                    Directionality.of(context) ==
+                                        TextDirection.rtl
+                                    ? Lucide.ChevronRight
+                                    : Lucide.ChevronLeft,
                                 tooltip: MaterialLocalizations.of(
                                   context,
                                 ).backButtonTooltip,
