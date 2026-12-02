@@ -20,6 +20,9 @@ void main() {
   final entry = find.byType(MobileSidebarSearch);
   final page = find.byType(ConversationSearchPage);
   final field = find.byType(EditableText);
+  final inputOpacity = find
+      .ancestor(of: find.byType(PlainTextInput), matching: find.byType(Opacity))
+      .first;
   final flyingCapsule = find.byElementPredicate(
     (element) =>
         element.widget is ConversationSearchCapsule &&
@@ -164,6 +167,48 @@ void main() {
     );
   }
 
+  testWidgets(
+    'Cancel shows one hint when search is opening or already open',
+    (tester) async {
+      await pumpSidebar(tester);
+      final l10n = AppLocalizations.of(tester.element(entry))!;
+      final capsuleHint = find.descendant(
+        of: find.byType(ConversationSearchCapsule),
+        matching: find.text(l10n.conversationSearchHint),
+      );
+      for (final finishOpening in [false, true]) {
+        await tester.tap(entry);
+        await tester.pump();
+        final route = ModalRoute.of(
+          tester.element(
+            find.byType(ConversationSearchPage, skipOffstage: false),
+          ),
+        )!;
+        await tester.pump(route.transitionDuration);
+        expect(flyingCapsule, findsOneWidget);
+        expect(tester.widget<Opacity>(inputOpacity).opacity, 0);
+        if (finishOpening) await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.conversationSearchCancel));
+        await tester.pump();
+        expect(flyingCapsule, finishOpening ? findsNothing : findsOneWidget);
+        expect(tester.widget<Opacity>(inputOpacity).opacity, 0);
+        expect(capsuleHint, findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(flyingCapsule, findsOneWidget);
+        expect(tester.widget<Opacity>(inputOpacity).opacity, 0);
+        expect(capsuleHint, findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(entry.hitTestable(), findsOneWidget);
+      }
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
   testWidgets('an iOS back swipe reveals the drawer and cancels the search', (
     tester,
   ) async {
@@ -220,12 +265,6 @@ void main() {
     final route = ModalRoute.of(tester.element(page))!;
     expect(route.animation!.isCompleted, isTrue);
     expect(route.popGestureInProgress, isTrue);
-    final inputOpacity = find
-        .ancestor(
-          of: find.byType(PlainTextInput),
-          matching: find.byType(Opacity),
-        )
-        .first;
     expect(tester.widget<Opacity>(inputOpacity).opacity, 0);
     await gesture.up(timeStamp: const Duration(milliseconds: 600));
     await tester.pumpAndSettle();

@@ -275,10 +275,18 @@ class _SearchField extends StatelessWidget {
       children: [
         HeroMode(
           enabled: heroEnabled,
-          child: ConversationSearchCapsule(
-            hint: hint,
-            showHint: false,
-          ).asHero(context),
+          child: AnimatedBuilder(
+            animation: route,
+            builder: (context, _) => ConversationSearchCapsule(
+              hint: hint,
+              // On cancel the on-page Hero paints the hint until its flight
+              // takes over and hides this capsule.
+              showHint:
+                  heroEnabled &&
+                  !reduceMotion &&
+                  route.status == AnimationStatus.reverse,
+            ).asHero(context),
+          ),
         ),
         Positioned.fill(
           // The Hero still draws the placeholder when a swipe reaches its
