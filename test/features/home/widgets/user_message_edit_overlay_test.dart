@@ -102,6 +102,30 @@ void main() {
     expect(cancelled, 1);
   });
 
+  testWidgets(
+    'Android keyboard gap tap keeps editing while close still cancels',
+    (tester) async {
+      var cancelled = 0;
+      addTearDown(tester.view.resetViewInsets);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await tester.pumpWidget(
+        buildHarness(visible: true, onCancel: () => cancelled++),
+      );
+
+      final keyboardTop =
+          (tester.view.physicalSize.height - tester.view.viewInsets.bottom) /
+          tester.view.devicePixelRatio;
+      await tester.tapAt(Offset(20, keyboardTop - 12));
+      await tester.pump();
+      expect(cancelled, 0);
+
+      await tester.tap(find.byIcon(Lucide.X));
+      await tester.pump();
+      expect(cancelled, 1);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   testWidgets('save-only action sits to the left of close action', (
     tester,
   ) async {
