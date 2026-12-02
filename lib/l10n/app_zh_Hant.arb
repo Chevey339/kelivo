@@ -5369,7 +5369,7 @@
   "creationPartial": "部分作品下載失敗",
   "creationRetry": "再試一次",
   "creationCopyPrompt": "複製提示詞",
-  "creationReuseSettings": "沿用生成設定",
+  "creationReuseSettings": "重用輸入",
   "creationReuseSkippedReferences": "{count, plural, other{{count} 張參考圖未能加入草稿。}}",
   "creationSaveImage": "儲存圖片",
   "creationCopyImage": "複製圖片",

@@ -18503,7 +18503,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationCopyPrompt => 'Copy prompt';
 
   @override
-  String get creationReuseSettings => 'Reuse generation settings';
+  String get creationReuseSettings => 'Reuse inputs';
 
   @override
   String creationReuseSkippedReferences(int count) {

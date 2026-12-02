@@ -17459,7 +17459,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationCopyPrompt => '复制提示词';
 
   @override
-  String get creationReuseSettings => '沿用生成设置';
+  String get creationReuseSettings => '复用输入';
 
   @override
   String creationReuseSkippedReferences(int count) {
@@ -36151,7 +36151,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get creationCopyPrompt => '复制提示词';
 
   @override
-  String get creationReuseSettings => '沿用生成设置';
+  String get creationReuseSettings => '复用输入';
 
   @override
   String creationReuseSkippedReferences(int count) {
@@ -54912,7 +54912,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get creationCopyPrompt => '複製提示詞';
 
   @override
-  String get creationReuseSettings => '沿用生成設定';
+  String get creationReuseSettings => '重用輸入';
 
   @override
   String creationReuseSkippedReferences(int count) {

@@ -23959,9 +23959,9 @@
   "@creationCopyPrompt": {
     "description": "Copies the prompt of a media generation to the clipboard."
   },
-  "creationReuseSettings": "Reuse generation settings",
+  "creationReuseSettings": "Reuse inputs",
   "@creationReuseSettings": {
-    "description": "Menu action on an image or a generation in Creation. Puts the original prompt, reference images and compatible settings into the current image draft so the user can edit them before generating."
+    "description": "Short menu label on an image or generation batch in Creation. Inputs are the original prompt, reference images and compatible settings placed in the current draft for editing before generating again."
   },
   "creationReuseSkippedReferences": "{count, plural, one{One reference image could not be added to the draft.} other{{count} reference images could not be added to the draft.}}",
   "@creationReuseSkippedReferences": {

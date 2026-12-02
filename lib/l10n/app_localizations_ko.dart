@@ -17939,7 +17939,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationCopyPrompt => '프롬프트 복사';
 
   @override
-  String get creationReuseSettings => '생성 설정 재사용';
+  String get creationReuseSettings => '입력 재사용';
 
   @override
   String creationReuseSkippedReferences(int count) {

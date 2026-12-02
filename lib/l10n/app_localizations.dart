@@ -32346,10 +32346,10 @@ abstract class AppLocalizations {
   /// **'Copy prompt'**
   String get creationCopyPrompt;
 
-  /// Menu action on an image or a generation in Creation. Puts the original prompt, reference images and compatible settings into the current image draft so the user can edit them before generating.
+  /// Short menu label on an image or generation batch in Creation. Inputs are the original prompt, reference images and compatible settings placed in the current draft for editing before generating again.
   ///
   /// In en, this message translates to:
-  /// **'Reuse generation settings'**
+  /// **'Reuse inputs'**
   String get creationReuseSettings;
 
   /// Message after reusing an image generation when some original references are missing or have no matching input field on the selected model. The other inputs have already been placed in the draft. {count} is the number of skipped images.

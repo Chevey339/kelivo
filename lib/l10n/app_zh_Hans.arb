@@ -6619,7 +6619,7 @@
   "creationPartial": "部分作品下载失败",
   "creationRetry": "再试一次",
   "creationCopyPrompt": "复制提示词",
-  "creationReuseSettings": "沿用生成设置",
+  "creationReuseSettings": "复用输入",
   "creationReuseSkippedReferences": "有 {count} 张参考图未能添加到草稿。",
   "creationSaveImage": "保存图片",
   "creationCopyImage": "复制图片",

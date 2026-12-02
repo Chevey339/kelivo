@@ -193,7 +193,7 @@ void main() {
 
   for (final desktop in [false, true]) {
     testWidgets(
-      'reuse generation settings from an artwork (desktop=$desktop)',
+      'reuse inputs from the artwork menu in a topic (desktop=$desktop)',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = desktop
@@ -239,9 +239,7 @@ void main() {
           });
         }
         await tester.pumpAndSettle();
-        await tester.runAsync(
-          () => tester.tap(find.text('Reuse generation settings')),
-        );
+        await tester.runAsync(() => tester.tap(find.text('Reuse inputs')));
         await tester.pumpAndSettle();
 
         final input = find.descendant(
@@ -350,9 +348,7 @@ void main() {
       () => tester.tap(find.byTooltip('More').hitTestable().last),
     );
     await tester.pumpAndSettle();
-    await tester.runAsync(
-      () => tester.tap(find.text('Reuse generation settings')),
-    );
+    await tester.runAsync(() => tester.tap(find.text('Reuse inputs')));
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsNothing);
     expect(media.mode, MediaMode.image);
@@ -2207,7 +2203,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('More').hitTestable().last);
           await tester.pumpAndSettle();
-          expect(find.text('Reuse generation settings'), findsNothing);
+          expect(find.text('Reuse inputs'), findsNothing);
           await tester.tap(find.text('Use as reference'));
           await tester.pumpAndSettle();
           expect(

@@ -18830,8 +18830,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationCopyPrompt => 'Копировать запрос';
 
   @override
-  String get creationReuseSettings =>
-      'Повторно использовать настройки генерации';
+  String get creationReuseSettings => 'Повторно использовать входные данные';
 
   @override
   String creationReuseSkippedReferences(int count) {
