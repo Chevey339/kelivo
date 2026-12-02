@@ -13,6 +13,7 @@ class MobileSidebarLayout extends StatelessWidget {
     required this.layout,
     required this.blocks,
     required this.conversations,
+    required this.conversationController,
     required this.assistantList,
     this.assistantsExpanded = false,
     this.header,
@@ -25,6 +26,7 @@ class MobileSidebarLayout extends StatelessWidget {
   final Map<SidebarBlock, Widget> blocks;
 
   final Widget conversations;
+  final ScrollController conversationController;
   final Widget assistantList;
   final bool assistantsExpanded;
   final Widget? header;
@@ -40,11 +42,11 @@ class MobileSidebarLayout extends StatelessWidget {
           ? Duration.zero
           : const Duration(milliseconds: 380),
       curve: sidebarExpandCurve,
-      builder: (context, fraction, _) => _buildLayout(fraction),
+      builder: (context, fraction, _) => _buildLayout(context, fraction),
     );
   }
 
-  Widget _buildLayout(double fraction) {
+  Widget _buildLayout(BuildContext context, double fraction) {
     final top = <Widget>[if (header != null) header!];
     final bottom = <Widget>[];
     var hasTopBlocks = false;
@@ -123,15 +125,27 @@ class MobileSidebarLayout extends StatelessWidget {
         ),
         LayoutId(
           id: _Region.list,
-          child: CustomScrollView(
-            primary: false,
-            // Grow upward from the bottom edge while keeping both scrollables
-            // on the same axis when Flutter reveals a focused conversation.
-            anchor: below ? 1 : 0,
-            center: below ? bottomEdge : null,
-            slivers: below
-                ? [...panes.reversed, const SliverToBoxAdapter(key: bottomEdge)]
-                : panes,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: inline.isEmpty
+                ? null
+                : (event) =>
+                      _continueScroll(event, conversationController, below),
+            child: CustomScrollView(
+              primary: false,
+              scrollBehavior: inline.isEmpty
+                  ? null
+                  : _sidebarScrollBehavior(context, atEnd: !below),
+              // Grow upward from the bottom edge while keeping both scrollables
+              // on the same axis when Flutter reveals a focused conversation.
+              anchor: below ? 1 : 0,
+              center: below ? bottomEdge : null,
+              slivers: below
+                  ? [
+                      ...panes.reversed,
+                      const SliverToBoxAdapter(key: bottomEdge),
+                    ]
+                  : panes,
+            ),
           ),
         ),
         LayoutId(
@@ -165,6 +179,8 @@ class _TopicPaneState extends State<_TopicPane> {
   @override
   Widget build(BuildContext context) {
     final scrolling = ScrollConfiguration.of(context);
+    final shared = _sidebarScrollBehavior(context, atEnd: widget.below);
+    final withoutTopicDrags = shared.copyWith(dragDevices: const {});
     return SliverLayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.viewportMainAxisExtent;
@@ -180,20 +196,13 @@ class _TopicPaneState extends State<_TopicPane> {
             remaining < _minimumListHeight(height) &&
             extent - visible > precisionErrorTolerance;
         final nested = constraints.precedingScrollExtent > 0;
-        final history = NotificationListener<OverscrollNotification>(
-          onNotification: (event) => _revealAssistants(event, context),
-          child: ScrollConfiguration(
-            behavior: nested
-                ? scrolling.copyWith(
-                    physics: const ClampingScrollPhysics(
-                      parent: RangeMaintainingScrollPhysics(),
-                    ),
-                    overscroll: false,
-                    dragDevices: partlyExposed ? const {} : null,
-                  )
-                : scrolling,
-            child: Align(alignment: Alignment.topCenter, child: widget.child),
-          ),
+        final history = ScrollConfiguration(
+          behavior: partlyExposed
+              ? withoutTopicDrags
+              : nested
+              ? shared
+              : scrolling,
+          child: Align(alignment: Alignment.topCenter, child: widget.child),
         );
         return SliverToBoxAdapter(
           child: NotificationListener<ScrollMetricsNotification>(
@@ -246,26 +255,112 @@ class _TopicPaneState extends State<_TopicPane> {
     }
     return false;
   }
+}
 
-  // Only the distance left after the topic list reaches its edge moves the pane.
-  bool _revealAssistants(
-    OverscrollNotification event,
-    BuildContext outerContext,
-  ) {
-    if (event.depth != 0 ||
-        event.metrics.axis != Axis.vertical ||
-        event.dragDetails == null ||
-        (widget.below ? event.overscroll <= 0 : event.overscroll >= 0)) {
-      return false;
+ScrollBehavior _sidebarScrollBehavior(
+  BuildContext context, {
+  required bool atEnd,
+}) {
+  final scrolling = ScrollConfiguration.of(context);
+  return scrolling.copyWith(
+    physics: _SidebarScrollPhysics(
+      atEnd: atEnd,
+      parent: scrolling.getScrollPhysics(context),
+    ),
+    overscroll: false,
+  );
+}
+
+// Clamp at the handoff so the other pane can consume the remainder. Fling
+// deceleration still comes from the platform's scroll physics.
+class _SidebarScrollPhysics extends ScrollPhysics {
+  const _SidebarScrollPhysics({required this.atEnd, super.parent});
+
+  final bool atEnd;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _SidebarScrollPhysics &&
+      other.atEnd == atEnd &&
+      other.parent == parent;
+
+  @override
+  int get hashCode => Object.hash(atEnd, parent);
+
+  @override
+  _SidebarScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SidebarScrollPhysics(atEnd: atEnd, parent: buildParent(ancestor));
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    if (atEnd
+        ? value > position.maxScrollExtent
+        : value < position.minScrollExtent) {
+      return const ClampingScrollPhysics().applyBoundaryConditions(
+        position,
+        value,
+      );
     }
-    final outer = Scrollable.of(outerContext).position;
-    final target = (outer.pixels + event.overscroll).clamp(
-      outer.minScrollExtent,
-      outer.maxScrollExtent,
-    );
-    if (target != outer.pixels) outer.jumpTo(target);
+    return super.applyBoundaryConditions(position, value);
+  }
+}
+
+bool _continueScroll(
+  ScrollNotification event,
+  ScrollController topicController,
+  bool assistantBelow,
+) {
+  if (event.depth > 1 || event.metrics.axis != Axis.vertical) return false;
+  final (distance, velocity) = switch (event) {
+    OverscrollNotification() => (event.overscroll, event.velocity),
+    ScrollEndNotification(dragDetails: final details?) => (
+      0.0,
+      -details.velocity.pixelsPerSecond.dy,
+    ),
+    _ => (0.0, 0.0),
+  };
+  // The topic list sits one viewport inside the assistant pane.
+  final fromTopics = event.depth == 1;
+  final atEnd = fromTopics ? assistantBelow : !assistantBelow;
+  final sign = atEnd ? 1 : -1;
+  if ((distance == 0 ? velocity : distance) * sign <= 0 ||
+      (atEnd ? event.metrics.extentAfter : event.metrics.extentBefore) >
+          precisionErrorTolerance) {
     return false;
   }
+  final topics = topicController.positions.singleOrNull;
+  final source = Scrollable.of(event.context!);
+  if (topics == null || (fromTopics && source.position != topics)) return false;
+  final next = fromTopics ? Scrollable.of(source.context).position : topics;
+  if (next is! ScrollPositionWithSingleContext ||
+      !next.hasContentDimensions ||
+      (atEnd ? next.extentAfter : next.extentBefore) <=
+          precisionErrorTolerance) {
+    return false;
+  }
+  if (distance != 0) {
+    next.jumpTo(
+      (next.pixels + distance).clamp(
+        next.minScrollExtent,
+        next.maxScrollExtent,
+      ),
+    );
+  }
+  if (velocity * sign > 0) {
+    final motion = next.physics.createBallisticSimulation(next, velocity);
+    if (motion != null) {
+      // A touch on a coasting list should stop it before activating a row.
+      next.beginActivity(
+        BallisticScrollActivity(
+          next,
+          motion,
+          next.context.vsync,
+          source.position.shouldIgnorePointer,
+        ),
+      );
+    }
+  }
+  return false;
 }
 
 class _AssistantPane extends SliverToBoxAdapter {

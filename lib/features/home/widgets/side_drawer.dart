@@ -1611,6 +1611,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 ),
               ),
               conversations: conversationList,
+              conversationController: _listController,
               updateCard: const UpdateCard(desktop: false),
               footer: _selectionMode ? footer : null,
               fade: !_selectionMode && !widget.embedded

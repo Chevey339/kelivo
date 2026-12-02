@@ -859,6 +859,60 @@ void main() {
               matching: find.byType(ListView),
             );
             final inner = tester.widget<ListView>(history).controller!;
+            final intoTopics = below ? -1.0 : 1.0;
+            final topicEdge = below
+                ? outer.minScrollExtent
+                : outer.maxScrollExtent;
+            Future<void> expectCoasting(
+              double Function() offset,
+              double direction,
+            ) async {
+              const frame = Duration(milliseconds: 16);
+              final released = offset();
+              for (var i = 0; i < 30 && offset() == released; i++) {
+                await tester.pump(frame);
+              }
+              final first = offset();
+              expect((first - released) * direction, greaterThan(0));
+              await tester.pump(frame);
+              expect((offset() - first) * direction, greaterThan(1));
+            }
+
+            outer.jumpTo(topicEdge - intoTopics * 200);
+            inner.jumpTo(below ? 600 : 0);
+            await tester.pumpAndSettle();
+            final beforeFling = inner.offset;
+            await tester.fling(history, Offset(0, -intoTopics * 70), 1800);
+            expect((outer.pixels - topicEdge).abs(), greaterThan(50));
+            await expectCoasting(() => inner.offset, intoTopics);
+            await tester.pump(const Duration(milliseconds: 40));
+            expect(outer.pixels, closeTo(topicEdge, 1));
+            expect((inner.offset - beforeFling) * intoTopics, greaterThan(40));
+
+            final stopPoint = tester.getCenter(history);
+            await tester.tapAt(stopPoint);
+            final stopped = inner.offset;
+            await tester.pumpAndSettle();
+            expect(inner.offset, closeTo(stopped, 1));
+            expect(selectedTopic, isNull);
+            await tester.tapAt(stopPoint);
+            await tester.pumpAndSettle();
+            expect(selectedTopic, isNotNull);
+
+            // Release just before or just after reaching the topic edge.
+            for (final distance in [160.0, 20.0]) {
+              outer.jumpTo(topicEdge);
+              await tester.pumpAndSettle();
+              inner.jumpTo(
+                below ? inner.position.maxScrollExtent - distance : distance,
+              );
+              await tester.pumpAndSettle();
+              await tester.fling(history, Offset(0, intoTopics * 70), 1800);
+              await expectCoasting(() => outer.pixels, -intoTopics);
+              await tester.pumpAndSettle(const Duration(milliseconds: 16));
+              expect((topicEdge - outer.pixels) * intoTopics, greaterThan(40));
+            }
+
             outer.jumpTo(below ? outer.minScrollExtent : outer.maxScrollExtent);
             inner.jumpTo(below ? inner.position.maxScrollExtent - 40 : 40);
             await tester.pumpAndSettle();
