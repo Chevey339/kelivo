@@ -1469,7 +1469,10 @@ List<ActionSheetItem> _artworkActions(
   final image = item.mode == MediaMode.image;
   final batch = media.batch(item.batchId);
   return [
-    if (image && canReuseSettings && batch != null)
+    if (image &&
+        canReuseSettings &&
+        batch != null &&
+        batch.mode == MediaMode.image)
       creationReuseSettingsAction(
         context,
         media,

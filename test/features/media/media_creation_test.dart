@@ -516,6 +516,52 @@ void main() {
     );
   }
 
+  testWidgets(
+    'a video last frame offers Use as reference and hides Reuse inputs',
+    (tester) async {
+      await _pumpCreationGallery(
+        tester,
+        desktop: false,
+        count: 1,
+        batchMode: MediaMode.video,
+      );
+      await tester.tap(find.text('All creations').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CreationArtworkTile));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => tester.tap(find.byTooltip('More').hitTestable().last),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Use as reference'), findsOneWidget);
+      expect(find.text('Reuse inputs'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'deleting a reused batch removes its missing reference snapshots',
+    (tester) async {
+      final media = await _pumpCreationGallery(
+        tester,
+        desktop: false,
+        count: 1,
+        withReferences: true,
+      );
+      await tester.runAsync(() async {
+        media.reuseImageSettings(null, 'batch');
+        expect(media.imageReferences(null), hasLength(2));
+        await media.deleteBatch(media.batch('batch')!);
+        await media.runner.repository.watchBatches().firstWhere(
+          (rows) => rows.isEmpty,
+        );
+        await media.preferences.flushPendingWrites();
+      });
+      await tester.pumpAndSettle();
+      expect(media.draftFor(null).prompt, 'A wide mountain lake');
+      expect(media.imageReferences(null), isEmpty);
+    },
+  );
+
   testWidgets('gallery lightbox reuses inputs with the selected image model', (
     tester,
   ) async {
@@ -710,6 +756,43 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('undo keeps later image settings and explicit mode choices', (
+    tester,
+  ) async {
+    final media = await _pumpCreationGallery(tester, desktop: false, count: 1);
+    await tester.runAsync(() async {
+      await media.settings.setProviderConfig(_videoProvider.id, _videoProvider);
+      media.setMode(MediaMode.video);
+      media.setFrame(
+        null,
+        MediaReferenceRole.firstFrame,
+        media.item('image-0')!.path,
+      );
+      final firstReuse = media.reuseImageSettings(null, 'batch');
+      media.selectCount(3);
+      expect(firstReuse.undo!(), isTrue);
+      expect(media.mode, MediaMode.video);
+      expect(media.showsFrames(null), isTrue);
+      media.setMode(MediaMode.image);
+      expect(media.count, 3);
+
+      media.setMode(MediaMode.video);
+      final secondReuse = media.reuseImageSettings(null, 'batch');
+      media.setMode(MediaMode.video);
+      media.setMode(MediaMode.image);
+      expect(secondReuse.undo!(), isTrue);
+      expect(media.mode, MediaMode.image);
+
+      media.setMode(MediaMode.video);
+      final galleryReuse = media.reuseImageSettings(null, 'batch');
+      media.reuseImageSettings('topic', 'batch');
+      expect(galleryReuse.undo!(), isTrue);
+      expect(media.mode, MediaMode.image);
+      await media.preferences.flushPendingWrites();
+    });
+    await tester.pumpAndSettle();
+  });
 
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -1405,6 +1488,24 @@ void main() {
       expect(reuse.undo!(), isFalse);
       expect(controller.draftFor(id).prompt, isEmpty);
       expect(editRow.prompt, 'Make the sky brighter');
+
+      final keptImage = (await runner.repository.itemsForBatch(newId)).single;
+      controller.setReferences(null, [
+        MediaReference(imageRow.path),
+        MediaReference(keptImage.path),
+      ]);
+      controller.setPlatformImage(null, _model, 'mask', imageRow.path);
+      final galleryReuse = controller.reuseImageSettings(null, savedBatch.id);
+      await controller.deleteItem(imageRow);
+      await runner.repository.watchItems().firstWhere(
+        (rows) => rows.every((row) => row.id != imageRow.id),
+      );
+      expect(galleryReuse.undo!(), isTrue);
+      expect(controller.draftFor(null).prompt, 'A separate idea');
+      expect(controller.imageReferences(null).map((ref) => ref.path), [
+        keptImage.path,
+      ]);
+      expect(controller.draftFor(null).platformImages, isEmpty);
 
       await controller.deleteTopic(id);
       expect(await runner.repository.batch(batches.single.id), isNull);
@@ -2948,6 +3049,7 @@ Future<MediaCreationController> _pumpCreationGallery(
   required bool desktop,
   Map<String, Object?> initial = const {},
   int count = 2,
+  MediaMode batchMode = MediaMode.image,
   String prompt = 'A wide mountain lake',
   Map<String, Object?> batchParameters = const {},
   Locale locale = const Locale('en'),
@@ -2965,18 +3067,20 @@ Future<MediaCreationController> _pumpCreationGallery(
         await settings.loaded;
         await settings.setProviderConfig(_provider.id, _provider);
         final repository = MediaRepository(harness.database);
+        final folder = await Directory.systemTemp.createTemp(
+          'creation-gallery-test',
+        );
         final runner = MediaGenerationRunner(
           repository: repository,
-          files: const MediaFileStore(),
+          files: MediaFileStore(
+            directory: () async => Directory('${folder.path}/generations'),
+          ),
           clientFactory: (_, _) => MockClient(
             (_) async =>
                 http.Response('{"error":{"message":"Fixture response"}}', 400),
           ),
         );
         await runner.initialized;
-        final folder = await Directory.systemTemp.createTemp(
-          'creation-gallery-test',
-        );
         if (seedTopic) {
           final file = await File(
             '${folder.path}/result.png',
@@ -3009,7 +3113,7 @@ Future<MediaCreationController> _pumpCreationGallery(
               messageId: Value(chatMessageId),
               providerId: _provider.id,
               modelId: _model,
-              mode: MediaMode.image,
+              mode: batchMode,
               prompt: prompt,
               paramsJson: jsonEncode(batchParameters),
               referencesJson: jsonEncode([for (final r in refs) r.toJson()]),

@@ -12,6 +12,7 @@ import '../../../core/database/business_preferences.dart';
 import '../../../core/database/business_settings_router.dart';
 import '../../../core/models/media_creation.dart';
 import '../../../core/models/model_spec.dart';
+import '../../../utils/kelivo_file_uri.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/api/chat_api_service.dart';
@@ -125,9 +126,13 @@ class MediaCreationController extends ChangeNotifier {
       notifyListeners();
     }, onError: _storageError);
     _batchesSubscription = runner.repository.watchBatches().listen((batches) {
-      _batchesById
-        ..clear()
-        ..addEntries(batches.map((batch) => MapEntry(batch.id, batch)));
+      final previous = _batchesById;
+      _batchesById = {for (final batch in batches) batch.id: batch};
+      // Reused reference snapshots live in the source batch's directory.
+      if (_drafts.isNotEmpty &&
+          previous.keys.any((id) => !_batchesById.containsKey(id))) {
+        _drafts.updateAll((_, draft) => _relinkDraftImages(draft));
+      }
       _batchesByTopic.clear();
       _batchesByMessage.clear();
       for (final batch in batches) {
@@ -186,7 +191,7 @@ class MediaCreationController extends ChangeNotifier {
   bool _itemsLoaded = false;
   bool get itemsLoaded => _itemsLoaded;
   List<GenerationItemRow> _readyItems = const [];
-  final _batchesById = <String, GenerationBatchRow>{};
+  var _batchesById = <String, GenerationBatchRow>{};
   var _itemsById = <String, GenerationItemRow>{};
   final _batchesByTopic = <String, List<GenerationBatchRow>>{};
   final _batchesByMessage = <String, List<GenerationBatchRow>>{};
@@ -201,6 +206,7 @@ class MediaCreationController extends ChangeNotifier {
   final _namingTopics = <String>{};
   final _lastSubmissionByTopic = <String, String>{};
   MediaMode _mode = MediaMode.image;
+  Object? _modeReuseToken;
   bool _disposed = false;
 
   MediaMode get mode => _mode;
@@ -614,6 +620,7 @@ class MediaCreationController extends ChangeNotifier {
 
   void setMode(MediaMode mode) {
     if (_mode == mode) return;
+    _modeReuseToken = null;
     _mode = mode;
     notifyListeners();
   }
@@ -956,7 +963,10 @@ class MediaCreationController extends ChangeNotifier {
     final request = MediaRequest.fromBatch(source);
     final previousDraft = draftFor(topicId);
     final previousMode = _mode;
+    final previousModeToken = _modeReuseToken;
     final previousImageOptions = _options[MediaMode.image];
+    final modeToken = Object();
+    _modeReuseToken = modeToken;
     _mode = MediaMode.image;
     final selected = model;
     final references = <MediaReference>[];
@@ -1020,10 +1030,14 @@ class MediaCreationController extends ChangeNotifier {
           !identical(_drafts[topicId], reusedDraft)) {
         return false;
       }
-      _drafts[topicId] = previousDraft;
+      _drafts[topicId] = _relinkDraftImages(previousDraft);
+      // A manual mode switch or a newer reuse owns the current mode.
+      if (identical(_modeReuseToken, modeToken)) {
+        _mode = previousMode;
+        _modeReuseToken = previousModeToken;
+      }
       // Other topics share these options and may have changed them since reuse.
       if (_options[MediaMode.image] == reusedOptions) {
-        if (_mode == MediaMode.image) _mode = previousMode;
         if (previousImageOptions == null) {
           _options.remove(MediaMode.image);
         } else {
@@ -1040,6 +1054,24 @@ class MediaCreationController extends ChangeNotifier {
           request.references.length - references.length - platformImages.length,
       undo: previousDraft.hasInputs ? undo : null,
     );
+  }
+
+  CreationDraft _relinkDraftImages(CreationDraft draft) {
+    final changedPaths = <String, String?>{};
+    for (final path in {
+      for (final ref in draft.references) ref.path,
+      ...draft.platformImages.values,
+    }) {
+      final itemId = KelivoFileUri.generationImageItemId(path);
+      if (itemId != null && _itemsLoaded) {
+        final currentPath = item(itemId)?.path;
+        if (currentPath != path) changedPaths[path] = currentPath;
+      } else if (KelivoFileUri.isGenerationReferenceSnapshot(path) &&
+          !SandboxPathResolver.localFileExists(path)) {
+        changedPaths[path] = null;
+      }
+    }
+    return draft.relinkImages(changedPaths);
   }
 
   static Map<String, dynamic> _reusedImageParameters(
