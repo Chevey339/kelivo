@@ -51,7 +51,7 @@ class GeminiImagesAdapter implements MediaAdapter {
         if (banana21 || flashImage) ...['1:4', '4:1', '1:8', '8:1'],
       ],
       maxPerRequest: imagen ? 4 : 1,
-      maxReferences: imagen
+      maxReferenceImages: imagen
           ? 0
           : id.startsWith('gemini-2.5')
           ? 3

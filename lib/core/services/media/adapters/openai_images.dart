@@ -180,7 +180,7 @@ class OpenAiImagesAdapter implements MediaAdapter {
       customImageEndpoint:
           !_isOfficial(provider) && !codex && !legacySquare && !legacyWide,
       maxPerRequest: codex || legacyWide ? 1 : 10,
-      maxReferences: canOnlyGenerate
+      maxReferenceImages: canOnlyGenerate
           ? 0
           : legacySquare || !_isGpt(id)
           ? 1

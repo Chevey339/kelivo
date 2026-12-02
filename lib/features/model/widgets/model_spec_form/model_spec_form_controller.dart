@@ -11,6 +11,9 @@ import 'package:flutter/widgets.dart';
 import '../../../../core/models/media_creation.dart';
 import '../../../../core/models/model_spec.dart';
 import '../../../../core/services/media/adapters/native_image_size.dart';
+import '../../../../core/services/media/adapters/openai_videos.dart';
+import '../../../../core/services/media/ark_media_models.dart';
+import '../../../../core/services/media/media_adapter.dart' show MediaAdapter;
 import '../../../../core/services/media/media_adapter_resolver.dart';
 import '../../../../core/services/media/media_model_overrides.dart';
 import '../../../../core/services/media/media_request.dart';
@@ -165,6 +168,33 @@ class ModelSpecFormController extends ChangeNotifier {
   MediaApiProtocol get mediaProtocol =>
       media.protocol.mode == mediaMode ? media.protocol : MediaApiProtocol.auto;
   String get _mediaKey => isNew ? apiModelIdController.text.trim() : _modelKey;
+
+  MediaAdapter? get automaticMediaAdapter =>
+      const MediaAdapterResolver().resolve(
+        _mediaPreviewConfig,
+        mediaMode,
+        modelId: _mediaKey,
+        protocol: MediaApiProtocol.auto,
+      );
+
+  bool get canSuggestArkVideo =>
+      mediaMode == MediaMode.video &&
+      automaticMediaAdapter is OpenAiVideosAdapter &&
+      arkMediaFamily(
+        apiModelIdController.text.trim(),
+        _mediaKey,
+        displayNameController.text,
+      ).contains('seedance-');
+
+  bool get isArkEndpoint =>
+      apiModelIdController.text.trim().toLowerCase().startsWith('ep-') &&
+      (_config.id.toLowerCase() == 'bytedance' ||
+          isArkMediaHost(Uri.tryParse(_config.baseUrl)?.host ?? '') ||
+          media.protocol == MediaApiProtocol.arkImage ||
+          media.protocol == MediaApiProtocol.arkVideo);
+
+  String? get arkEndpointDisplayFamily =>
+      isArkEndpoint ? namedArkMediaFamily(displayNameController.text) : null;
 
   ProviderConfig get _mediaPreviewConfig {
     return _config.copyWith(
@@ -350,6 +380,7 @@ class ModelSpecFormController extends ChangeNotifier {
   void resetDisplayName() {
     _displayNameTouched = false;
     draft = draft.copyWith(clearDisplayName: true);
+    if (isArkEndpoint) _reresolveBase();
     _setControllerText(
       displayNameController,
       isNew ? (draft.apiModelId ?? '') : base.displayName,
@@ -607,11 +638,9 @@ class ModelSpecFormController extends ChangeNotifier {
     if (apiModelIdController.text != value) {
       _setControllerText(apiModelIdController, value);
     }
-    if (isNew) {
-      _reresolveBase();
-      if (!_displayNameTouched) {
-        _setControllerText(displayNameController, trimmed);
-      }
+    _reresolveBase();
+    if (isNew && !_displayNameTouched) {
+      _setControllerText(displayNameController, trimmed);
     }
     _changed();
   }
@@ -625,6 +654,7 @@ class ModelSpecFormController extends ChangeNotifier {
     if (displayNameController.text != value) {
       _setControllerText(displayNameController, value);
     }
+    if (isArkEndpoint) _reresolveBase();
     _changed();
   }
 
@@ -854,10 +884,15 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   void _reresolveBase() {
-    final id = draft.apiModelId ?? '';
+    final id = draft.apiModelId ?? (isNew ? '' : _modelKey);
+    final key = isNew ? (id.isEmpty ? 'custom' : id) : _modelKey;
     final resolved = ModelSpecResolver.instance.resolve(
-      _config.copyWith(modelOverrides: const {}),
-      id.isEmpty ? 'custom' : id,
+      _config.copyWith(
+        modelOverrides: {
+          key: {if (id.isNotEmpty && id != key) 'apiModelId': id},
+        },
+      ),
+      key,
       displayName: draft.displayName ?? (id.isEmpty ? '' : id),
     );
     base = resolved.base;

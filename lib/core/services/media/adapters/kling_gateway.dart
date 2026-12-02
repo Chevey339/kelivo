@@ -26,7 +26,7 @@ class KlingGatewayAdapter implements MediaAdapter {
         return const MediaCapabilities(
           aspectRatios: ['auto'],
           sizes: ['1K', '2K'],
-          maxReferences: 3,
+          maxReferenceImages: 3,
           referenceBounds: _longImageBounds,
           platformOptions: [
             MediaParameter(
@@ -42,7 +42,7 @@ class KlingGatewayAdapter implements MediaAdapter {
         aspectRatios: standardImageRatios,
         sizes: ['2K', '4K', '8K'],
         maxPerRequest: 9,
-        maxReferences: 10,
+        maxReferenceImages: 10,
       );
     }
     final flash = model.endsWith('-flash');
@@ -57,7 +57,6 @@ class KlingGatewayAdapter implements MediaAdapter {
       aspectRatios: const ['16:9', '9:16', '1:1'],
       resolutions: ['720p', if (!flash) '1080p', if (!v4 && !turbo) '4k'],
       durations: [for (var seconds = 3; seconds <= longest; seconds++) seconds],
-      maxReferences: flash || turbo ? 1 : 2,
       frameRoles: [
         MediaReferenceRole.firstFrame,
         if (!flash && !turbo) MediaReferenceRole.lastFrame,

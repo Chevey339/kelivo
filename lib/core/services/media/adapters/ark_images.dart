@@ -49,7 +49,7 @@ class ArkImagesAdapter implements MediaAdapter {
     if (model.contains('seededit-3')) {
       return const MediaCapabilities(
         aspectRatios: ['auto'],
-        maxReferences: 1,
+        maxReferenceImages: 1,
         requiresReference: true,
         supportsSeed: true,
       );
@@ -59,7 +59,7 @@ class ArkImagesAdapter implements MediaAdapter {
     return MediaCapabilities(
       aspectRatios: standardImageRatios,
       maxPerRequest: group ? 15 : 1,
-      maxReferences: legacy
+      maxReferenceImages: legacy
           ? 0
           : group
           ? 14

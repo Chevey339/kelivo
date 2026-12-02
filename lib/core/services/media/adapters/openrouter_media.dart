@@ -25,7 +25,7 @@ class OpenRouterMediaAdapter implements MediaAdapter {
       );
       return MediaCapabilities(
         aspectRatios: native.aspectRatios,
-        maxReferences: native.maxReferences,
+        maxReferenceImages: native.maxReferenceImages,
       );
     }
     return const MediaCapabilities(aspectRatios: ['auto']);

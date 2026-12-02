@@ -18,7 +18,6 @@ class SiliconFlowVideoAdapter implements MediaAdapter {
         aspectRatios: const ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
         durations: List.generate(11, (index) => index + 5),
         resolutions: const ['768p', '480p'],
-        maxReferences: 2,
         frameRoles: const [
           MediaReferenceRole.firstFrame,
           MediaReferenceRole.lastFrame,
@@ -28,7 +27,6 @@ class SiliconFlowVideoAdapter implements MediaAdapter {
     final imageToVideo = model.contains('i2v');
     return MediaCapabilities(
       aspectRatios: const ['16:9', '9:16', '1:1'],
-      maxReferences: imageToVideo ? 1 : 0,
       frameRoles: [if (imageToVideo) MediaReferenceRole.firstFrame],
       requiresFirstFrame: imageToVideo,
     );

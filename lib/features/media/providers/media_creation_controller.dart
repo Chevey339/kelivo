@@ -426,12 +426,14 @@ class MediaCreationController extends ChangeNotifier {
         : _currentOptions.count;
   }
 
+  bool framesLockRatio(String? topicId) =>
+      model?.capabilities.framesUseAutomaticRatio == true &&
+      showsFrames(topicId) &&
+      frame(topicId, MediaReferenceRole.firstFrame) != null;
+
   List<String> ratiosFor(String? topicId) {
     final caps = model?.capabilities;
-    if (caps == null ||
-        (caps.framesUseAutomaticRatio &&
-            showsFrames(topicId) &&
-            frame(topicId, MediaReferenceRole.firstFrame) != null)) {
+    if (caps == null || framesLockRatio(topicId)) {
       return const ['auto'];
     }
     return caps.ratiosFor(resolutionFor(topicId));
@@ -733,6 +735,23 @@ class MediaCreationController extends ChangeNotifier {
         (caps.requiresFirstFrame || draftFor(topicId).videoFrames);
   }
 
+  bool addsImagesAsFrames(String? topicId) =>
+      mode == MediaMode.video &&
+      (model?.capabilities.usesReferenceImages != true || showsFrames(topicId));
+
+  MediaReferenceRole? nextImageFrame(String? topicId) {
+    if (!addsImagesAsFrames(topicId)) return null;
+    final caps = model?.capabilities;
+    if (caps != null &&
+        caps.usesReferenceImages &&
+        caps.frameRoles.contains(MediaReferenceRole.lastFrame) &&
+        frame(topicId, MediaReferenceRole.firstFrame) != null &&
+        frame(topicId, MediaReferenceRole.lastFrame) == null) {
+      return MediaReferenceRole.lastFrame;
+    }
+    return MediaReferenceRole.firstFrame;
+  }
+
   MediaReference? frame(String? topicId, MediaReferenceRole role) =>
       draftFor(topicId).references.where((ref) => ref.role == role).firstOrNull;
 
@@ -758,7 +777,8 @@ class MediaCreationController extends ChangeNotifier {
     String? topicId,
     MediaCapabilities caps,
   ) => [
-    if (caps.usesReferenceImages) ...imageReferences(topicId),
+    if (caps.usesReferenceImages && !showsFrames(topicId))
+      ...imageReferences(topicId),
     if (mode == MediaMode.video && showsFrames(topicId))
       for (final role in caps.frameRoles)
         if (frame(topicId, role) case final value?) value,
@@ -854,7 +874,8 @@ class MediaCreationController extends ChangeNotifier {
         }
       }
     }
-    if (mode == MediaMode.image || caps.usesReferenceImages) {
+    if (mode == MediaMode.image ||
+        caps.usesReferenceImages && !showsFrames(topicId)) {
       final limits = caps.referenceLimits(parameters);
       return refs.length >= limits.min && refs.length <= limits.max;
     }
@@ -872,8 +893,8 @@ class MediaCreationController extends ChangeNotifier {
     if (paths.isEmpty) return CreationReferenceResult.empty;
     final caps = model?.capabilities;
     if (caps == null) return CreationReferenceResult.unsupported;
-    if (mode == MediaMode.video && !caps.usesReferenceImages) {
-      final role = frameRole ?? MediaReferenceRole.firstFrame;
+    final role = frameRole ?? nextImageFrame(topicId);
+    if (mode == MediaMode.video && role != null) {
       if (!caps.frameRoles.contains(role)) {
         return CreationReferenceResult.unsupported;
       }
@@ -1142,7 +1163,19 @@ class MediaCreationController extends ChangeNotifier {
               )
             : null,
       );
-      if (identical(_drafts[topicId], draft)) _drafts.remove(topicId);
+      if (identical(_drafts[topicId], draft)) {
+        _drafts.remove(topicId);
+        final sent = request.references.toSet();
+        final retained = draft.references
+            .where((ref) => !sent.contains(ref))
+            .toList();
+        if (retained.isNotEmpty) {
+          _drafts[id] = CreationDraft(
+            references: retained,
+            videoFrames: draft.videoFrames,
+          );
+        }
+      }
       _submitted(id, ticket);
       if (topicId == null && titleSource != null) {
         unawaited(_nameTopic(id, prompt, promptTitle, titleSource));

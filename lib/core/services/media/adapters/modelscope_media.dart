@@ -31,7 +31,7 @@ class ModelScopeImagesAdapter implements MediaAdapter {
         'auto',
         if (id.contains('qwen-image') && !edit) ..._sizes.keys,
       ],
-      maxReferences: unified
+      maxReferenceImages: unified
           ? 10
           : edit
           ? multiple
@@ -88,7 +88,6 @@ class ModelScopeVideoAdapter implements MediaAdapter {
           : id.contains('ltx-2.3')
           ? const [1, 2, 3, 4, 5, 10]
           : const [1, 2, 3, 4, 5],
-      maxReferences: imageInput ? 1 : 0,
       frameRoles: [if (imageInput) MediaReferenceRole.firstFrame],
       requiresFirstFrame: id.contains('i2v'),
       supportsNegativePrompt: true,

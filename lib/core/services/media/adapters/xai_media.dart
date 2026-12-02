@@ -22,7 +22,7 @@ class XaiImageAdapter implements MediaAdapter {
           '9:16',
         ],
         maxPerRequest: 10,
-        maxReferences:
+        maxReferenceImages:
             apiModelId(
               provider,
               modelId,
@@ -95,7 +95,6 @@ class XaiVideoAdapter implements MediaAdapter {
       durations: List.generate(15, (index) => index + 1),
       resolutions: ['480p', '720p', if (highResolution) '1080p'],
       resolutionsWithLastFrame: acceptsLast ? const ['720p', '480p'] : null,
-      maxReferences: acceptsLast ? 2 : 1,
       frameRoles: [
         MediaReferenceRole.firstFrame,
         if (acceptsLast) MediaReferenceRole.lastFrame,

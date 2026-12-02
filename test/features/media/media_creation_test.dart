@@ -561,6 +561,192 @@ void main() {
 
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'Seedance switches reference use and preserves both sets of inputs on ${desktop ? 'desktop' : 'mobile'}',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1180, 760)
+            : const Size(393, 852);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        const full = 'doubao-seedance-2-5-260628';
+        const small = 'doubao-seedance-2-0-260128';
+        final controller = await _pumpCreationGallery(
+          tester,
+          desktop: desktop,
+          seedTopic: false,
+        );
+        await tester.runAsync(() async {
+          final cfg = ProviderConfig.defaultsFor(
+            'ByteDance',
+          ).copyWith(enabled: true, models: [full, small]);
+          await controller.settings.setProviderConfig(cfg.id, cfg);
+          controller.setMode(MediaMode.video);
+          controller.selectModel(
+            controller.models.firstWhere((m) => m.spec.id == full),
+          );
+          controller.selectRatio('9:16');
+          await controller.preferences.flushPendingWrites();
+        });
+        controller.suggestPrompt(null, 'Pan slowly');
+        final refs = List.generate(10, (i) => 'ref-$i.png');
+        expect(
+          controller.addReferencePaths(null, refs),
+          CreationReferenceResult.added,
+        );
+        expect(controller.canSubmit(null), true);
+        await tester.pumpAndSettle();
+        final imageUseButton = find.byTooltip('Image use');
+        final frames = find.text('First and last frames');
+        if (desktop) {
+          final currentUse = find.descendant(
+            of: imageUseButton,
+            matching: find.text('Reference images'),
+          );
+          expect(
+            tester.getSemantics(currentUse).flagsCollection.isButton,
+            true,
+          );
+          expect(frames, findsNothing);
+          await tester.tap(imageUseButton);
+          await tester.pumpAndSettle();
+          expect(find.text('Up to 30 references'), findsOneWidget);
+        } else {
+          final params = find.textContaining('9:16 ·');
+          await tester.tap(params.first);
+          await tester.pumpAndSettle();
+          expect(find.text('Image use'), findsOneWidget);
+          expect(find.text('Extra parameters (JSON)'), findsOneWidget);
+          expect(find.text('More options'), findsNothing);
+        }
+        await tester.ensureVisible(frames.first);
+        await tester.tap(frames.first);
+        await tester.pumpAndSettle();
+        expect(controller.showsFrames(null), true);
+        expect(controller.canSubmit(null), false);
+        controller.setFrame(null, MediaReferenceRole.lastFrame, 'end.png');
+        expect(controller.canSubmit(null), false);
+        controller.addReferencePaths(null, ['start.png']);
+        expect(controller.canSubmit(null), true);
+        expect(controller.ratioFor(null), 'auto');
+        expect(controller.enhancementReferencePaths(null), [
+          'start.png',
+          'end.png',
+        ]);
+        if (desktop) {
+          expect(
+            find.descendant(of: imageUseButton, matching: frames),
+            findsOneWidget,
+          );
+          await tester.tap(imageUseButton);
+          await tester.pumpAndSettle();
+          expect(find.text('10 images kept'), findsOneWidget);
+        }
+        final references = desktop
+            ? find.text('Reference images')
+            : find.text('Reference images  10');
+        await tester.ensureVisible(references.first);
+        await tester.tap(references.first);
+        await tester.pumpAndSettle();
+        expect(controller.ratioFor(null), '9:16');
+        expect(controller.enhancementReferencePaths(null), refs);
+        if (desktop) {
+          expect(
+            find.descendant(of: imageUseButton, matching: references),
+            findsOneWidget,
+          );
+          expect(frames, findsNothing);
+        }
+        await tester.runAsync(() async {
+          controller.selectModel(
+            controller.models.firstWhere((m) => m.spec.id == small),
+          );
+          await controller.preferences.flushPendingWrites();
+        });
+        expect(controller.canSubmit(null), false);
+        controller.setReferences(
+          null,
+          controller.imageReferences(null).take(9).toList(),
+        );
+        expect(controller.canSubmit(null), true);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
+  test(
+    'sending a first frame keeps unsent video inputs in the topic',
+    () async {
+      const full = 'doubao-seedance-2-5-260628';
+      const firstOnly = 'doubao-seedance-1-0-pro-fast-251015';
+      final harness = await createBusinessTestHarness();
+      final settings = SettingsProvider(harness.preferences);
+      await settings.loaded;
+      final provider = ProviderConfig.defaultsFor(
+        'ByteDance',
+      ).copyWith(enabled: true, models: [full, firstOnly]);
+      await settings.setProviderConfig(provider.id, provider);
+      final dir = await Directory.systemTemp.createTemp('seedance-draft');
+      final runner = MediaGenerationRunner(
+        repository: MediaRepository(harness.database),
+        files: MediaFileStore(
+          directory: () async => Directory('${dir.path}/generations'),
+        ),
+        clientFactory: (_, _) =>
+            MockClient((_) async => http.Response('{}', 400)),
+      );
+      final media = MediaCreationController(
+        runner: runner,
+        settings: settings,
+        preferences: harness.preferences,
+      );
+      addTearDown(() async {
+        media.dispose();
+        settings.dispose();
+        await runner.shutdown();
+        runner.dispose();
+        await dir.delete(recursive: true);
+      });
+
+      final file = await File(
+        '${dir.path}/frame.png',
+      ).writeAsBytes(image.encodePng(image.Image(width: 12, height: 8)));
+      media.setMode(MediaMode.video);
+      media.selectModel(media.models.singleWhere((m) => m.spec.id == full));
+      media.addReferencePaths(null, [file.path]);
+      media.setFrame(null, MediaReferenceRole.firstFrame, file.path);
+      media.setFrame(null, MediaReferenceRole.lastFrame, file.path);
+      media.selectModel(
+        media.models.singleWhere((m) => m.spec.id == firstOnly),
+      );
+      media.updatePrompt(null, 'Pan slowly');
+
+      final topic = (await media.submit(null))!;
+      final batch = (await runner.repository.batch(
+        media.lastSubmission(topic)!,
+      ))!;
+      expect(
+        MediaReference.forBatch(batch).single.role,
+        MediaReferenceRole.firstFrame,
+      );
+      expect(media.draftFor(null).references, isEmpty);
+      expect(media.draftFor(topic).references.map((ref) => ref.role), [
+        MediaReferenceRole.image,
+        MediaReferenceRole.lastFrame,
+      ]);
+      media.selectModel(media.models.singleWhere((m) => m.spec.id == full));
+      media.showFrames(topic, false);
+      media.updatePrompt(topic, 'Use the reference image');
+      expect(await media.submit(topic), topic);
+      expect(
+        media.draftFor(topic).references.single.role,
+        MediaReferenceRole.lastFrame,
+      );
+    },
+  );
+
   test(
     'fal video form and runner enforce required end frames and accept a reference-image list',
     () async {

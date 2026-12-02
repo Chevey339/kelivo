@@ -74,13 +74,12 @@ class FalMediaAdapter implements MediaAdapter {
         ? const MediaCapabilities(
             aspectRatios: ['auto', '16:9', '9:16', '1:1'],
             durations: [5, 10],
-            maxReferences: 1,
             frameRoles: [MediaReferenceRole.firstFrame],
           )
         : const MediaCapabilities(
             aspectRatios: standardImageRatios,
             maxPerRequest: 4,
-            maxReferences: 1,
+            maxReferenceImages: 1,
             supportsSeed: true,
             formats: ['jpeg', 'png'],
           );

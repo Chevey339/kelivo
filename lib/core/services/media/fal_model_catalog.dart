@@ -153,7 +153,7 @@ FalModel? resolveFalModel(String id, Object? override) {
       aspectRatios: ratios,
       fixedAspectRatio: ratio == null,
       maxPerRequest: boundedInt(field('num_images')['max'], 1),
-      maxReferences: frameModel ? (last == null ? 1 : 2) : imageLimit,
+      maxReferenceImages: frameModel ? 0 : imageLimit,
       requiresReference: minImages > 0,
       minimumReferences: minImages,
       acceptsPrompt: raw['output'] == null || fields.containsKey('prompt'),
@@ -449,7 +449,7 @@ const falModels = <String, FalModel>{
     MediaCapabilities(
       aspectRatios: standardImageRatios,
       maxPerRequest: 4,
-      maxReferences: 10,
+      maxReferenceImages: 10,
       requiresReference: true,
       supportsSeed: true,
       formats: imageFormats,
@@ -471,7 +471,7 @@ const falModels = <String, FalModel>{
     MediaCapabilities(
       aspectRatios: standardImageRatios,
       maxPerRequest: 6,
-      maxReferences: 10,
+      maxReferenceImages: 10,
       maxCombinedInputsAndOutputs: 15,
       requiresReference: true,
       supportsSeed: true,
@@ -492,7 +492,7 @@ const falModels = <String, FalModel>{
     MediaCapabilities(
       aspectRatios: standardImageRatios,
       maxPerRequest: 4,
-      maxReferences: 1,
+      maxReferenceImages: 1,
       requiresReference: true,
       supportsSeed: true,
       formats: _jpegPng,
@@ -569,7 +569,7 @@ const falModels = <String, FalModel>{
     MediaCapabilities(
       aspectRatios: _auto,
       maxPerRequest: 4,
-      maxReferences: 1,
+      maxReferenceImages: 1,
       requiresReference: true,
       supportsSeed: true,
       formats: _jpegPng,
@@ -615,7 +615,7 @@ const falModels = <String, FalModel>{
     MediaCapabilities(
       aspectRatios: _auto,
       maxPerRequest: 4,
-      maxReferences: 1,
+      maxReferenceImages: 1,
       requiresReference: true,
       supportsSeed: true,
       supportsNegativePrompt: true,
@@ -642,7 +642,6 @@ const falModels = <String, FalModel>{
     MediaCapabilities(
       aspectRatios: _auto,
       durations: [5, 10],
-      maxReferences: 2,
       frameRoles: _frames,
       requiresFirstFrame: true,
       supportsNegativePrompt: true,
@@ -671,7 +670,6 @@ const falModels = <String, FalModel>{
       aspectRatios: _auto,
       durations: _seedanceDurations,
       resolutions: ['720p', '480p', '1080p', '4k'],
-      maxReferences: 2,
       frameRoles: _frames,
       requiresFirstFrame: true,
       platformOptions: [_audio, _bitrate],
@@ -700,7 +698,6 @@ const falModels = <String, FalModel>{
       aspectRatios: _auto,
       durations: _h3Durations,
       resolutions: ['768p', '480p', '1080p'],
-      maxReferences: 2,
       frameRoles: _frames,
       requiresFirstFrame: true,
       supportsSeed: true,

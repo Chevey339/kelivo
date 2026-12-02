@@ -13,7 +13,6 @@ class NewApiVideoAdapter implements MediaAdapter {
       const MediaCapabilities(
         aspectRatios: ['16:9', '9:16', '1:1'],
         frameRoles: [MediaReferenceRole.firstFrame],
-        maxReferences: 1,
         supportsSeed: true,
         durations: [5, 10],
         resolutions: ['720p', '1080p'],

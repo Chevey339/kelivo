@@ -23822,6 +23822,66 @@
   "@creationAddReference": {
     "description": "Accessible label for the creation composer action that selects an image file as a reference."
   },
+  "creationImageUse": "Image use",
+  "@creationImageUse": {
+    "description": "Label above the reference images and video frames selector in the Create video composer."
+  },
+  "creationAutoProtocol": "Auto · {protocol}",
+  "@creationAutoProtocol": {
+    "description": "Model editor label for automatic routing. The protocol placeholder is the name of the creation API actually selected.",
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "creationProtocolFirstFrameOnly": "{protocol} (first frame only)",
+  "@creationProtocolFirstFrameOnly": {
+    "description": "Model editor name for a video API that accepts only a first frame. The protocol placeholder is the API name.",
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "creationSeedanceProtocolHint": "The name suggests a Seedance model",
+  "@creationSeedanceProtocolHint": {
+    "description": "Hint below the creation API selector for a Seedance model using a generic video gateway."
+  },
+  "creationSwitchToArk": "Use Ark / Seedance",
+  "@creationSwitchToArk": {
+    "description": "Action in the model editor to explicitly select the Ark / Seedance video API for a custom gateway."
+  },
+  "creationArkRelayHint": "Using Ark / Seedance. Your gateway must support the Ark API.",
+  "@creationArkRelayHint": {
+    "description": "Hint beside the Undo action after selecting the Ark video API on a custom gateway."
+  },
+  "creationArkEndpointNameHint": "Enter the model name, such as Seedance 2.5, to identify this endpoint.",
+  "@creationArkEndpointNameHint": {
+    "description": "Hint under the display name of an Ark endpoint whose model family is unknown."
+  },
+  "creationArkEndpointRecognized": "Recognized from the name as {model}",
+  "@creationArkEndpointRecognized": {
+    "description": "Confirmation below the display name of an Ark endpoint. The model placeholder is the recognized model family.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "creationVideoReferenceLimitHelp": "Set to zero to hide reference image mode for this video model.",
+  "@creationVideoReferenceLimitHelp": {
+    "description": "Help for the maximum number of ordinary reference images a video model can use independently of first and last frames."
+  },
+  "creationKeptImageCount": "{count} images kept",
+  "@creationKeptImageCount": {
+    "description": "Tooltip for the number of images kept in the inactive video image mode. The count placeholder is the number of retained images.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "creationApiProtocol": "Creation API protocol",
   "@creationApiProtocol": {
     "description": "Provider model settings field that selects the wire protocol used for this model in the image or video creation workbench."
@@ -24498,6 +24558,10 @@
   "creationReferenceDrop": "Drop to add reference images",
   "@creationReferenceDrop": {
     "description": "Drag overlay when dropping images into the Create workbench."
+  },
+  "creationLastFrameDrop": "Drop to set the last frame",
+  "@creationLastFrameDrop": {
+    "description": "Drop target on the desktop Create page when adding an image will fill the empty last frame of a video."
   },
   "creationFirstFrameDrop": "Drop to set the first frame",
   "@creationFirstFrameDrop": {

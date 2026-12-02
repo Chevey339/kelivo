@@ -51,7 +51,7 @@ class DashScopeImagesAdapter implements MediaAdapter {
           : (wanEdit || wanModern || _wan26Text(model) || legacy)
           ? 4
           : 1,
-      maxReferences: switch (true) {
+      maxReferenceImages: switch (true) {
         _ when wanModern => 9,
         _ when wanEdit => 4,
         _ when model.startsWith('qwen-image-2.1') => 10,

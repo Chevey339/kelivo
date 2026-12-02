@@ -16,6 +16,7 @@ import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/media/creation_prompt_enhancer.dart';
 import '../../../core/services/media/media_models.dart';
 import '../../../core/services/media/media_request.dart';
+import '../../../desktop/desktop_context_menu.dart' show DesktopContextMenuItem;
 import 'creation_picker.dart';
 import 'creation_ratio_grid.dart';
 import '../../../desktop/desktop_settings_navigation_bus.dart';
@@ -36,6 +37,7 @@ import 'creation_controls.dart';
 import '../../../shared/widgets/plain_text_input.dart';
 import 'creation_enhancement_panel.dart';
 import 'creation_lightbox.dart';
+import 'creation_menu.dart';
 import 'creation_reference_picker.dart';
 import 'creation_slider.dart';
 
@@ -134,7 +136,8 @@ class _CreationComposerState extends State<CreationComposer> {
     final model = media.model;
     if (model == null) return;
     final maximum = role == null
-        ? model.capabilities.maxReferences - media.imageReferences(id).length
+        ? model.capabilities.referenceLimits(media.parameters).max -
+              media.imageReferences(id).length
         : 1;
     if (maximum <= 0) return;
     await showCreationReferenceSources(
@@ -382,7 +385,7 @@ class _CreationComposerState extends State<CreationComposer> {
     final references = state.imageReferences(widget.topicId);
     final frames = state.showsFrames(widget.topicId);
     final caps = model?.capabilities;
-    final videoFrames = video && caps?.usesReferenceImages != true;
+    final videoFrames = state.addsImagesAsFrames(widget.topicId);
     final aspectRatio = state.ratioFor(widget.topicId);
     final selectedDuration = state.durationFor(widget.topicId);
     final hint = model == null
@@ -402,7 +405,7 @@ class _CreationComposerState extends State<CreationComposer> {
       _discardEnhancement();
     }
     final enhancement = _enhancement;
-    final limit = model?.capabilities.maxReferences ?? 0;
+    final limit = caps?.referenceLimits(state.parameters).max ?? 0;
     final radius = BorderRadius.circular(widget.desktop ? 28 : 26);
     final unavailable =
         model == null &&
@@ -470,9 +473,10 @@ class _CreationComposerState extends State<CreationComposer> {
                                 onAgain: () => _enhance(again: true),
                                 onApply: _applyEnhancement,
                               ),
-                            if (!videoFrames && references.isNotEmpty)
+                            if (!frames && references.isNotEmpty)
                               _ReferenceStrip(
                                 desktop: widget.desktop,
+                                video: video,
                                 references: references,
                                 limit: limit,
                                 model:
@@ -623,17 +627,14 @@ class _CreationComposerState extends State<CreationComposer> {
                                       size: 17,
                                       minSize: 30,
                                       tooltip: l10n.creationAddReference,
-                                      enabled:
-                                          limit > 0 &&
-                                          (videoFrames
-                                              ? caps?.frameRoles.isNotEmpty ==
-                                                    true
-                                              : references.length < limit),
+                                      enabled: videoFrames
+                                          ? caps?.frameRoles.isNotEmpty == true
+                                          : references.length < limit,
                                       onTap: () => _pickReferences(
                                         anchor,
-                                        role: videoFrames
-                                            ? MediaReferenceRole.firstFrame
-                                            : null,
+                                        role: state.nextImageFrame(
+                                          widget.topicId,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -765,16 +766,22 @@ class _CreationComposerState extends State<CreationComposer> {
                                           aspectRatio,
                                           size: 14,
                                         ),
-                                        onTap: (anchor) => _showPicker(
-                                          anchor,
-                                          width: 300,
-                                          title: l10n.creationAspectRatio,
-                                          content: (close) => _ParameterOptions(
-                                            ratio: true,
-                                            topicId: widget.topicId,
-                                            afterRatio: close,
-                                          ),
-                                        ),
+                                        onTap:
+                                            state.framesLockRatio(
+                                              widget.topicId,
+                                            )
+                                            ? null
+                                            : (anchor) => _showPicker(
+                                                anchor,
+                                                width: 300,
+                                                title: l10n.creationAspectRatio,
+                                                content: (close) =>
+                                                    _ParameterOptions(
+                                                      ratio: true,
+                                                      topicId: widget.topicId,
+                                                      afterRatio: close,
+                                                    ),
+                                              ),
                                       ),
                                       if (selectedDuration
                                           case final int duration when video)
@@ -817,6 +824,14 @@ class _CreationComposerState extends State<CreationComposer> {
                                           ),
                                         ),
                                       if (video &&
+                                          caps != null &&
+                                          caps.usesReferenceImages &&
+                                          caps.frameRoles.isNotEmpty)
+                                        _VideoImageUse(
+                                          topicId: widget.topicId,
+                                          inToolbar: true,
+                                        )
+                                      else if (video &&
                                           caps?.frameRoles.isNotEmpty == true)
                                         _FrameToggle(
                                           label:
@@ -1168,7 +1183,7 @@ class _ModelOptionsState extends State<_ModelOptions> {
                                           .capabilities
                                           .usesReferenceImages)
                                         l10n.creationModelReferenceLimit(
-                                          model.capabilities.maxReferences,
+                                          model.capabilities.maxReferenceImages,
                                         )
                                       else if (model
                                           .capabilities
@@ -1249,6 +1264,7 @@ class _ParameterOptions extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final caps = state.model?.capabilities;
     final ratios = state.ratiosFor(topicId);
+    final locked = state.framesLockRatio(topicId);
     final durations = state.durationsFor(topicId);
     final selectedDuration = state.durationFor(topicId);
     final resolutions = state.resolutionsFor(topicId);
@@ -1262,7 +1278,13 @@ class _ParameterOptions extends StatelessWidget {
             const SizedBox(height: 6),
           ],
           CreationRatioGrid(
-            values: ratios,
+            values: locked
+                ? {
+                    'auto',
+                    ...caps!.ratiosFor(state.resolutionFor(topicId)),
+                  }.toList()
+                : ratios,
+            readOnly: locked,
             selected: state.ratioFor(topicId),
             onChanged: (ratio) {
               state.selectRatio(ratio);
@@ -1322,27 +1344,32 @@ class _ParameterOptions extends StatelessWidget {
         ],
         if (frames && caps != null && caps.frameRoles.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  caps.frameRoles.contains(MediaReferenceRole.lastFrame)
-                      ? l10n.creationFirstLastFrame
-                      : l10n.creationFirstFrame,
+          if (caps.usesReferenceImages) ...[
+            Text(l10n.creationImageUse),
+            const SizedBox(height: 6),
+            _VideoImageUse(topicId: topicId),
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    caps.frameRoles.contains(MediaReferenceRole.lastFrame)
+                        ? l10n.creationFirstLastFrame
+                        : l10n.creationFirstFrame,
+                  ),
                 ),
-              ),
-              IosSwitch(
-                value: state.showsFrames(topicId),
-                onChanged: caps.requiresFirstFrame
-                    ? null
-                    : (enabled) => state.showFrames(topicId, enabled),
-                width: 40,
-                height: 24,
-                animationDuration: handoffDuration(context, 220),
-                animationCurve: handoffCurve,
-              ),
-            ],
-          ),
+                IosSwitch(
+                  value: state.showsFrames(topicId),
+                  onChanged: caps.requiresFirstFrame
+                      ? null
+                      : (enabled) => state.showFrames(topicId, enabled),
+                  width: 40,
+                  height: 24,
+                  animationDuration: handoffDuration(context, 220),
+                  animationCurve: handoffCurve,
+                ),
+              ],
+            ),
         ],
         if (advanced) ...[
           const SizedBox(height: 20),
@@ -1560,50 +1587,132 @@ class _CountInputState extends State<_CountInput> {
   );
 }
 
-class _ReferenceStrip extends StatelessWidget {
+class _ReferenceStrip extends StatefulWidget {
   const _ReferenceStrip({
     required this.desktop,
+    required this.video,
     required this.references,
     required this.limit,
     required this.model,
     required this.onRemove,
     required this.onAdd,
   });
-  final bool desktop;
+  final bool desktop, video;
   final List<MediaReference> references;
   final int limit;
   final String model;
   final ValueChanged<MediaReference> onRemove;
   final ValueChanged<BuildContext> onAdd;
   @override
+  State<_ReferenceStrip> createState() => _ReferenceStripState();
+}
+
+class _ReferenceStripState extends State<_ReferenceStrip> {
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(_ReferenceStrip old) {
+    super.didUpdateWidget(old);
+    if (old.limit != widget.limit || old.model != widget.model) {
+      _expanded = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final references = widget.references;
+    final limit = widget.limit;
+    final desktop = widget.desktop;
+    final left = limit - references.length;
     final unavailable = limit == 0;
+    final over = widget.video && left < 0;
     final style = TextStyle(
       fontSize: 11.5,
       height: 1.4,
-      color: unavailable
+      color: unavailable || over
           ? context.appColors.warning
           : cs.onSurface.withValues(alpha: .42),
     );
+    Widget tile(int i) => Padding(
+      padding: const EdgeInsetsDirectional.only(end: 6),
+      child: _ReferenceTile(
+        key: ValueKey(references[i].path),
+        ref: references[i],
+        desktop: desktop,
+        unavailable: unavailable || widget.video && i >= limit,
+        onRemove: () => widget.onRemove(references[i]),
+      ),
+    );
+    Widget more(int count, {bool dim = false}) => Padding(
+      padding: const EdgeInsetsDirectional.only(end: 6),
+      child: IosCardPress(
+        focusable: true,
+        baseColor: context.appColors.surfaceFill,
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => _expanded = true),
+        child: SizedBox.square(
+          dimension: 56,
+          child: Center(
+            child: Text(
+              '+$count',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: cs.onSurfaceVariant.withValues(alpha: dim ? .45 : 1),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final visible = desktop
+        ? 6
+        : left <= 3
+        ? 2
+        : 3;
+    final count = references.length;
+    final tiles = <Widget>[];
+    if (!widget.video || _expanded || unavailable || count <= visible) {
+      for (var i = 0; i < count; i++) {
+        tiles.add(tile(i));
+      }
+    } else if (over) {
+      final start = (limit - (desktop ? 3 : 1)).clamp(0, limit);
+      if (start > 0) tiles.add(more(start));
+      for (var i = start; i < limit; i++) {
+        tiles.add(tile(i));
+      }
+      if (desktop && count - limit <= 3) {
+        for (var i = limit; i < count; i++) {
+          tiles.add(tile(i));
+        }
+      } else {
+        tiles.add(more(count - limit, dim: true));
+      }
+    } else {
+      for (var i = 0; i < visible - 1; i++) {
+        tiles.add(tile(i));
+      }
+      tiles.add(more(count - visible + 1));
+    }
+    final summary = switch (true) {
+      _ when unavailable => l10n.creationReferenceUnsupported(widget.model),
+      _ when over => l10n.creationReferenceLimitReached(limit),
+      _ when !widget.video || left == 0 => l10n.creationReferenceSummary(
+        count,
+        limit,
+      ),
+      _ when left <= 3 => l10n.creationReferenceSlotsAvailable(left),
+      _ => l10n.creationReferenceImagesLabel,
+    };
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            for (final ref in references)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
-                child: _ReferenceTile(
-                  key: ValueKey(ref.path),
-                  ref: ref,
-                  desktop: desktop,
-                  unavailable: unavailable,
-                  onRemove: () => onRemove(ref),
-                ),
-              ),
+            ...tiles,
             if (references.length < limit)
               Builder(
                 builder: (anchor) => CustomPaint(
@@ -1613,7 +1722,7 @@ class _ReferenceStrip extends StatelessWidget {
                   child: IosCardPress(
                     focusable: true,
                     baseColor: Colors.transparent,
-                    onTap: () => onAdd(anchor),
+                    onTap: () => widget.onAdd(anchor),
                     borderRadius: BorderRadius.circular(12),
                     child: SizedBox.square(
                       dimension: 56,
@@ -1635,18 +1744,10 @@ class _ReferenceStrip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    unavailable
-                        ? l10n.creationReferenceUnsupported(model)
-                        : l10n.creationReferenceSummary(
-                            references.length,
-                            limit,
-                          ),
-                    style: style,
-                  ),
+                  Text(summary, style: style),
                   const SizedBox(height: 2),
                   Text(
-                    unavailable ? l10n.creationReferenceIgnored : model,
+                    unavailable ? l10n.creationReferenceIgnored : widget.model,
                     style: style,
                   ),
                 ],
@@ -1755,6 +1856,102 @@ class _AddRefBorder extends CustomPainter {
   bool shouldRepaint(_AddRefBorder old) => old.color != color;
 }
 
+class _VideoImageUse extends StatelessWidget {
+  const _VideoImageUse({required this.topicId, this.inToolbar = false});
+  final String? topicId;
+  final bool inToolbar;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<MediaCreationController>();
+    final l = AppLocalizations.of(context)!;
+    final caps = state.model!.capabilities;
+    final frames = state.showsFrames(topicId);
+    final retained = frames
+        ? state.imageReferences(topicId).length
+        : caps.frameRoles
+              .where((role) => state.frame(topicId, role) != null)
+              .length;
+    final referencesLabel = l.creationReferenceImagesLabel;
+    final hasLast = caps.frameRoles.contains(MediaReferenceRole.lastFrame);
+    final framesLabel = hasLast
+        ? l.creationFirstLastFrame
+        : l.creationFirstFrame;
+    if (inToolbar) {
+      final frameHint = caps.requiresLastFrame
+          ? l.creationBothFramesRequired
+          : hasLast
+          ? l.creationFirstFrameRequired
+          : l.creationFirstFrameOnly;
+      return Tooltip(
+        message: l.creationImageUse,
+        child: Semantics(
+          button: true,
+          child: _ComposerChip(
+            maxWidth: 180,
+            label: frames ? framesLabel : referencesLabel,
+            leading: Icon(
+              frames ? LucideIcons.film : LucideIcons.images,
+              size: 15,
+            ),
+            trailing: Lucide.ChevronDown,
+            onTap: (anchor) => showCreationMenu(
+              anchor,
+              preferAbove: true,
+              items: [
+                DesktopContextMenuItem(
+                  groupLabel: l.creationImageUse,
+                  icon: LucideIcons.images,
+                  label: referencesLabel,
+                  subtitle: frames && retained > 0
+                      ? l.creationKeptImageCount(retained)
+                      : l.creationModelReferenceLimit(
+                          caps.referenceLimits(state.parameters).max,
+                        ),
+                  checked: !frames,
+                  onTap: () => state.showFrames(topicId, false),
+                ),
+                DesktopContextMenuItem(
+                  icon: LucideIcons.film,
+                  label: framesLabel,
+                  subtitle: !frames && retained > 0
+                      ? l.creationKeptImageCount(retained)
+                      : frameHint,
+                  checked: frames,
+                  onTap: () => state.showFrames(topicId, true),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return Tooltip(
+      message: retained > 0
+          ? l.creationKeptImageCount(retained)
+          : l.creationImageUse,
+      child: SlidingSegmentedTabs(
+        fitLabels: true,
+        selectedForegroundColor: Theme.of(context).colorScheme.primary,
+        tabs: [
+          SegmentedTab(
+            label: frames && retained > 0
+                ? '$referencesLabel  $retained'
+                : referencesLabel,
+          ),
+          SegmentedTab(
+            label: !frames && retained > 0
+                ? '$framesLabel  $retained'
+                : framesLabel,
+          ),
+        ],
+        index: frames ? 1 : 0,
+        onChanged: (index) => state.showFrames(topicId, index == 1),
+      ),
+    );
+  }
+}
+
 class _FrameToggle extends StatelessWidget {
   const _FrameToggle({required this.label, required this.selected, this.onTap});
 
@@ -1820,6 +2017,10 @@ class _VideoFrames extends StatelessWidget {
     final hasLast = capabilities.frameRoles.contains(
       MediaReferenceRole.lastFrame,
     );
+    final missingFirst =
+        hasLast &&
+        state.frame(topicId, MediaReferenceRole.lastFrame) != null &&
+        state.frame(topicId, MediaReferenceRole.firstFrame) == null;
     final style = TextStyle(
       fontSize: 11.5,
       height: 1.4,
@@ -1836,6 +2037,7 @@ class _VideoFrames extends StatelessWidget {
                   ? l10n.creationFirstFrame
                   : l10n.creationLastFrame,
               value: state.frame(topicId, role),
+              warn: missingFirst && role == MediaReferenceRole.firstFrame,
               onPick: () => onPick(context, role),
               onRemove: () => state.setFrame(topicId, role, null),
             ),
@@ -1854,7 +2056,9 @@ class _VideoFrames extends StatelessWidget {
                       : l10n.creationFrameModelFirstOnly(
                           state.model!.spec.displayName,
                         ),
-                  style: style,
+                  style: missingFirst
+                      ? style.copyWith(color: context.appColors.warning)
+                      : style,
                 ),
                 const SizedBox(height: 2),
                 Text(l10n.creationFrameSources, style: style),
@@ -1872,10 +2076,11 @@ class _FrameSlot extends StatefulWidget {
     required this.desktop,
     required this.label,
     required this.value,
+    required this.warn,
     required this.onPick,
     required this.onRemove,
   });
-  final bool desktop;
+  final bool desktop, warn;
   final String label;
   final MediaReference? value;
   final VoidCallback onPick, onRemove;
@@ -1890,7 +2095,9 @@ class _FrameSlotState extends State<_FrameSlot> {
     final cs = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(12);
     final value = widget.value;
-    final color = _hover || _focus
+    final color = widget.warn
+        ? context.appColors.warning
+        : _hover || _focus
         ? cs.primary
         : cs.onSurface.withValues(alpha: .42);
     final remove = value != null && (!widget.desktop || _hover || _focus);
@@ -1915,7 +2122,9 @@ class _FrameSlotState extends State<_FrameSlot> {
                     baseColor: Colors.transparent,
                     onTap: widget.onPick,
                     border: Border.all(
-                      color: _hover || _focus
+                      color: widget.warn
+                          ? context.appColors.warning
+                          : _hover || _focus
                           ? cs.primary
                           : cs.onSurface.withValues(
                               alpha: value == null ? .12 : .06,

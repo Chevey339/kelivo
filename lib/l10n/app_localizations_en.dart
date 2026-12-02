@@ -18394,6 +18394,48 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reference images must total 20 MB or less.';
 
   @override
+  String get creationImageUse => 'Image use';
+
+  @override
+  String creationAutoProtocol(String protocol) {
+    return 'Auto · $protocol';
+  }
+
+  @override
+  String creationProtocolFirstFrameOnly(String protocol) {
+    return '$protocol (first frame only)';
+  }
+
+  @override
+  String get creationSeedanceProtocolHint =>
+      'The name suggests a Seedance model';
+
+  @override
+  String get creationSwitchToArk => 'Use Ark / Seedance';
+
+  @override
+  String get creationArkRelayHint =>
+      'Using Ark / Seedance. Your gateway must support the Ark API.';
+
+  @override
+  String get creationArkEndpointNameHint =>
+      'Enter the model name, such as Seedance 2.5, to identify this endpoint.';
+
+  @override
+  String creationArkEndpointRecognized(String model) {
+    return 'Recognized from the name as $model';
+  }
+
+  @override
+  String get creationVideoReferenceLimitHelp =>
+      'Set to zero to hide reference image mode for this video model.';
+
+  @override
+  String creationKeptImageCount(int count) {
+    return '$count images kept';
+  }
+
+  @override
   String get creationApiProtocol => 'Creation API protocol';
 
   @override
@@ -18929,6 +18971,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creationReferenceDrop => 'Drop to add reference images';
+
+  @override
+  String get creationLastFrameDrop => 'Drop to set the last frame';
 
   @override
   String get creationFirstFrameDrop => 'Drop to set the first frame';

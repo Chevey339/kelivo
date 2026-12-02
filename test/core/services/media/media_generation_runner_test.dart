@@ -94,6 +94,119 @@ void main() {
   });
 
   test(
+    'Ark video references keep their roles and ratio on retry and cannot mix with frames',
+    () async {
+      const id = 'doubao-seedance-2-5-260628';
+      final config = provider('ark').copyWith(
+        baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+        models: [id],
+      );
+      final original = SandboxPathResolver.docsDir;
+      final support = SandboxPathResolver.supportDir;
+      SandboxPathResolver.debugSetDirs(docsDir: root.path);
+      addTearDown(
+        () => SandboxPathResolver.debugSetDirs(
+          docsDir: original,
+          supportDir: support,
+        ),
+      );
+      final file = await File(
+        p.join(root.path, 'ref.png'),
+      ).writeAsBytes(base64Decode(png));
+      final requests = <Map<String, dynamic>>[];
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        delay: (_) async {},
+        clientFactory: (_, _) => MockClient((req) async {
+          if (req.method == 'POST') {
+            requests.add(jsonDecode(req.body) as Map<String, dynamic>);
+            if (requests.length == 1) {
+              return http.Response('{"error":{"message":"fixture"}}', 400);
+            }
+            return http.Response('{"id":"job"}', 200);
+          }
+          if (req.url.host == 'cdn.test') {
+            return http.Response.bytes([
+              0,
+              0,
+              0,
+              24,
+              ...ascii.encode('ftypisom'),
+            ], 200);
+          }
+          return http.Response(
+            '{"status":"succeeded","content":{"video_url":"https://cdn.test/movie.mp4"}}',
+            200,
+          );
+        }),
+      );
+      addTearDown(runner.shutdown);
+      MediaRequest video(List<MediaReference> refs) => MediaRequest(
+        modelId: id,
+        mode: MediaMode.video,
+        prompt: 'Pan across the product',
+        aspectRatio: '9:16',
+        references: refs,
+      );
+      final ref = MediaReference(file.path);
+      final first = MediaReference(
+        file.path,
+        role: MediaReferenceRole.firstFrame,
+      );
+      final last = MediaReference(
+        file.path,
+        role: MediaReferenceRole.lastFrame,
+      );
+      for (final invalid in [
+        [ref, first],
+        [last],
+        [first, first],
+        List.filled(31, ref),
+      ]) {
+        await expectLater(
+          runner.enqueue(provider: config, request: video(invalid)),
+          throwsA(
+            isA<MediaFailure>().having(
+              (e) => e.kind,
+              'kind',
+              MediaFailureKind.parameters,
+            ),
+          ),
+        );
+      }
+      final ticket = await runner.enqueue(
+        provider: config,
+        request: video([ref, ref]),
+      );
+      expect(await ticket.completed, GenerationStatus.failed);
+      final saved = MediaRequest.fromBatch(
+        (await repository.batch(ticket.batchId))!,
+      );
+      expect(saved.inputImages.map((r) => r.role), [
+        MediaReferenceRole.image,
+        MediaReferenceRole.image,
+      ]);
+      expect(
+        await (await runner.retry(ticket.batchId, config))!.completed,
+        GenerationStatus.succeeded,
+      );
+      expect(requests[1], requests[0]);
+      expect(requests[0]['ratio'], '9:16');
+      Iterable<Object?> roles(Map<String, dynamic> body) =>
+          (body['content'] as List).skip(1).map((part) => part['role']);
+      expect(roles(requests[0]), ['reference_image', 'reference_image']);
+      final framed = await runner.enqueue(
+        provider: config,
+        request: video([first, last]),
+      );
+      expect(await framed.completed, GenerationStatus.succeeded);
+      expect(roles(requests.last), ['first_frame', 'last_frame']);
+      expect(requests.last['ratio'], 'adaptive');
+    },
+  );
+
+  test(
     'SVG batches save editable originals and raster thumbnails; edits snapshot a PNG',
     () async {
       const id = 'gpt-image-2.6-sunburst';

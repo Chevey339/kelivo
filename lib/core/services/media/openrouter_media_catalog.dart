@@ -94,9 +94,9 @@ class OpenRouterMediaModel {
         final int n => n.clamp(1, 10),
         _ => 1,
       },
-      maxReferences: switch (fields['references']) {
-        final int n => n.clamp(0, 16),
-        _ => roles.length,
+      maxReferenceImages: switch (fields['references']) {
+        final int n when roles.isEmpty => n.clamp(0, 16),
+        _ => 0,
       },
       requiresReference: fields['requiredReference'] == true,
       sizes: list<String>('sizes'),

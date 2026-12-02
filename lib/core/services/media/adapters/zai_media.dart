@@ -100,7 +100,6 @@ class ZaiVideoAdapter implements MediaAdapter {
             entry.key: entry.value.keys.toList(),
         },
         durations: const [5, 10],
-        maxReferences: 2,
         frameRoles: const [
           MediaReferenceRole.firstFrame,
           MediaReferenceRole.lastFrame,

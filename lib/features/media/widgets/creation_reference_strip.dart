@@ -8,7 +8,7 @@ import '../../../shared/widgets/ios_tactile.dart';
 import '../../chat/pages/image_viewer_page.dart';
 import 'creation_lightbox.dart';
 
-List<MediaReference> _references(GenerationBatchRow batch) {
+List<MediaReference> creationBatchReferences(GenerationBatchRow batch) {
   try {
     return MediaReference.forBatch(batch);
   } on FormatException {
@@ -29,23 +29,14 @@ String _label(AppLocalizations l, MediaReference ref) => switch (ref.role) {
               l.creationReferenceImagesLabel,
 };
 
-class CreationReferenceStrip extends StatefulWidget {
-  const CreationReferenceStrip({super.key, required this.batch});
-  final GenerationBatchRow batch;
-  @override
-  State<CreationReferenceStrip> createState() => _CreationReferenceStripState();
-}
-
-class _CreationReferenceStripState extends State<CreationReferenceStrip> {
-  late List<MediaReference> refs = _references(widget.batch);
-  @override
-  void didUpdateWidget(CreationReferenceStrip old) {
-    super.didUpdateWidget(old);
-    if (old.batch.id != widget.batch.id ||
-        old.batch.referencesJson != widget.batch.referencesJson) {
-      refs = _references(widget.batch);
-    }
-  }
+class CreationReferenceStrip extends StatelessWidget {
+  const CreationReferenceStrip({
+    super.key,
+    required this.refs,
+    required this.label,
+  });
+  final List<MediaReference> refs;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +48,7 @@ class _CreationReferenceStripState extends State<CreationReferenceStrip> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l.creationReferenceImagesLabel,
+            label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

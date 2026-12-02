@@ -144,6 +144,10 @@ class MediaGenerationRunner extends ChangeNotifier {
   MediaCapabilities _validate(ProviderConfig provider, MediaRequest request) {
     final caps = capabilities(provider, request.mode, request.modelId);
     final referenceLimits = caps?.referenceLimits(request.parameters);
+    final images = request.inputImages;
+    final hasFrames =
+        request.mode == MediaMode.video &&
+        images.any((ref) => ref.role != MediaReferenceRole.image);
     if (caps == null ||
         !provider.enabled ||
         !provider.enabledModels.contains(request.modelId) ||
@@ -155,8 +159,9 @@ class MediaGenerationRunner extends ChangeNotifier {
                 request.aspectRatio == 'auto' &&
                 caps.framesUseAutomaticRatio &&
                 request.frame(MediaReferenceRole.firstFrame) != null)) ||
-        request.inputImages.length > referenceLimits!.max ||
-        request.inputImages.length < referenceLimits.min ||
+        (!hasFrames &&
+            (images.length > referenceLimits!.max ||
+                images.length < referenceLimits.min)) ||
         (caps.maxCombinedInputsAndOutputs ?? 32) <=
             request.inputImages.length) {
       throw const MediaFailure(
@@ -215,8 +220,10 @@ class MediaGenerationRunner extends ChangeNotifier {
             caps
                 .resolutionsFor(hasLastFrame: last)
                 .contains(request.resolution)) &&
-        (caps.usesReferenceImages
-            ? roles.every((role) => role == MediaReferenceRole.image)
+        (roles.contains(MediaReferenceRole.image)
+            ? caps.usesReferenceImages &&
+                  roles.length == 1 &&
+                  !caps.requiresFirstFrame
             : roles.length == request.inputImages.length &&
                   roles.every(caps.frameRoles.contains) &&
                   (first || !caps.requiresFirstFrame && !last) &&

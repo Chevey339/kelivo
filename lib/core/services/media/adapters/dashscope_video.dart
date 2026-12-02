@@ -52,7 +52,6 @@ class DashScopeVideoAdapter implements MediaAdapter {
             : const ['16:9', '9:16', '1:1', '4:3', '3:4'],
         durations: [for (var seconds = 3; seconds <= 15; seconds++) seconds],
         resolutions: const ['720p', '1080p'],
-        maxReferences: image ? 1 : 0,
         frameRoles: [if (image) MediaReferenceRole.firstFrame],
         requiresFirstFrame: image,
       );
@@ -98,11 +97,6 @@ class DashScopeVideoAdapter implements MediaAdapter {
         'wanx2.1-kf2v-plus' => const ['720p'],
         _ => const ['720p', '480p'],
       },
-      maxReferences: textOnly
-          ? 0
-          : last
-          ? 2
-          : 1,
       frameRoles: [
         if (!textOnly) MediaReferenceRole.firstFrame,
         if (last) MediaReferenceRole.lastFrame,

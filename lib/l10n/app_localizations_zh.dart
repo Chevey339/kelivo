@@ -17359,6 +17359,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationReferenceTooLarge => '参考图总大小不能超过 20 MB。';
 
   @override
+  String get creationImageUse => '图片用途';
+
+  @override
+  String creationAutoProtocol(String protocol) {
+    return '自动 · $protocol';
+  }
+
+  @override
+  String creationProtocolFirstFrameOnly(String protocol) {
+    return '$protocol（仅首帧）';
+  }
+
+  @override
+  String get creationSeedanceProtocolHint => '名称像 Seedance 模型';
+
+  @override
+  String get creationSwitchToArk => '改用 Ark / Seedance';
+
+  @override
+  String get creationArkRelayHint => '已改用 Ark / Seedance，中转需支持方舟接口';
+
+  @override
+  String get creationArkEndpointNameHint =>
+      '接入点 ID 看不出是哪个模型，在这里写上名称，如 Seedance 2.5';
+
+  @override
+  String creationArkEndpointRecognized(String model) {
+    return '已按名称识别为 $model';
+  }
+
+  @override
+  String get creationVideoReferenceLimitHelp => '设为 0 时，创作页将隐藏参考图模式。';
+
+  @override
+  String creationKeptImageCount(int count) {
+    return '已保留 $count 张图片';
+  }
+
+  @override
   String get creationApiProtocol => '创作接口协议';
 
   @override
@@ -17843,6 +17882,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creationReferenceDrop => '松开以添加为参考图';
+
+  @override
+  String get creationLastFrameDrop => '松开以设为尾帧';
 
   @override
   String get creationFirstFrameDrop => '松开以设为首帧';
@@ -36098,6 +36140,45 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get creationReferenceTooLarge => '参考图总大小不能超过 20 MB。';
 
   @override
+  String get creationImageUse => '图片用途';
+
+  @override
+  String creationAutoProtocol(String protocol) {
+    return '自动 · $protocol';
+  }
+
+  @override
+  String creationProtocolFirstFrameOnly(String protocol) {
+    return '$protocol（仅首帧）';
+  }
+
+  @override
+  String get creationSeedanceProtocolHint => '名称像 Seedance 模型';
+
+  @override
+  String get creationSwitchToArk => '改用 Ark / Seedance';
+
+  @override
+  String get creationArkRelayHint => '已改用 Ark / Seedance，中转需支持方舟接口';
+
+  @override
+  String get creationArkEndpointNameHint =>
+      '接入点 ID 看不出是哪个模型，在这里写上名称，如 Seedance 2.5';
+
+  @override
+  String creationArkEndpointRecognized(String model) {
+    return '已按名称识别为 $model';
+  }
+
+  @override
+  String get creationVideoReferenceLimitHelp => '设为 0 时，创作页将隐藏参考图模式。';
+
+  @override
+  String creationKeptImageCount(int count) {
+    return '已保留 $count 张图片';
+  }
+
+  @override
   String get creationApiProtocol => '创作接口协议';
 
   @override
@@ -36582,6 +36663,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get creationReferenceDrop => '松开以添加为参考图';
+
+  @override
+  String get creationLastFrameDrop => '松开以设为尾帧';
 
   @override
   String get creationFirstFrameDrop => '松开以设为首帧';
@@ -54906,6 +54990,45 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get creationReferenceTooLarge => '參考圖片總大小必須為 20 MB 或以下。';
 
   @override
+  String get creationImageUse => '圖片用途';
+
+  @override
+  String creationAutoProtocol(String protocol) {
+    return '自動 · $protocol';
+  }
+
+  @override
+  String creationProtocolFirstFrameOnly(String protocol) {
+    return '$protocol（僅首幀）';
+  }
+
+  @override
+  String get creationSeedanceProtocolHint => '名稱像 Seedance 模型';
+
+  @override
+  String get creationSwitchToArk => '改用 Ark / Seedance';
+
+  @override
+  String get creationArkRelayHint => '已改用 Ark / Seedance，中轉需支援方舟介面';
+
+  @override
+  String get creationArkEndpointNameHint =>
+      '接入點 ID 看不出是哪個模型，在這裡寫上名稱，如 Seedance 2.5';
+
+  @override
+  String creationArkEndpointRecognized(String model) {
+    return '已按名稱識別為 $model';
+  }
+
+  @override
+  String get creationVideoReferenceLimitHelp => '設為 0 時，創作頁將隱藏參考圖模式。';
+
+  @override
+  String creationKeptImageCount(int count) {
+    return '已保留 $count 張圖片';
+  }
+
+  @override
   String get creationApiProtocol => '創作 API 協定';
 
   @override
@@ -55395,6 +55518,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get creationReferenceDrop => '放開以新增為參考圖';
+
+  @override
+  String get creationLastFrameDrop => '放開以設為尾幀';
 
   @override
   String get creationFirstFrameDrop => '放開以設為首幀';

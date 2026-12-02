@@ -18719,6 +18719,48 @@ class AppLocalizationsRu extends AppLocalizations {
       'Общий размер референсных изображений не должен превышать 20 МБ.';
 
   @override
+  String get creationImageUse => 'Использование изображений';
+
+  @override
+  String creationAutoProtocol(String protocol) {
+    return 'Авто · $protocol';
+  }
+
+  @override
+  String creationProtocolFirstFrameOnly(String protocol) {
+    return '$protocol (только первый кадр)';
+  }
+
+  @override
+  String get creationSeedanceProtocolHint =>
+      'Название похоже на модель Seedance';
+
+  @override
+  String get creationSwitchToArk => 'Использовать Ark / Seedance';
+
+  @override
+  String get creationArkRelayHint =>
+      'Используется Ark / Seedance. Ваш шлюз должен поддерживать API Ark.';
+
+  @override
+  String get creationArkEndpointNameHint =>
+      'Введите название модели, например Seedance 2.5, чтобы обозначить эту конечную точку.';
+
+  @override
+  String creationArkEndpointRecognized(String model) {
+    return 'По названию распознано как $model';
+  }
+
+  @override
+  String get creationVideoReferenceLimitHelp =>
+      'Установите 0, чтобы скрыть режим референсных изображений для этой видеомодели.';
+
+  @override
+  String creationKeptImageCount(int count) {
+    return 'Сохранено изображений: $count';
+  }
+
+  @override
   String get creationApiProtocol => 'Протокол API создания';
 
   @override
@@ -19270,6 +19312,9 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get creationReferenceDrop =>
       'Отпустите, чтобы добавить референсные изображения';
+
+  @override
+  String get creationLastFrameDrop => 'Отпустите, чтобы задать последний кадр';
 
   @override
   String get creationFirstFrameDrop => 'Отпустите, чтобы задать первый кадр';

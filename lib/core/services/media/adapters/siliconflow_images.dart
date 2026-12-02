@@ -51,7 +51,7 @@ class SiliconFlowImagesAdapter implements MediaAdapter {
     final kolors = model.contains('kolors');
     return MediaCapabilities(
       aspectRatios: ['auto', ..._sizes(provider, model).keys],
-      maxReferences: edit
+      maxReferenceImages: edit
           ? (model.contains('2509') ? 3 : 1)
           : kolors
           ? 1

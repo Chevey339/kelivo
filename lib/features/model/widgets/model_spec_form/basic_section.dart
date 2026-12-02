@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/models/model_spec.dart';
 import '../../../../core/providers/settings_provider.dart';
@@ -87,6 +88,42 @@ class BasicSection extends StatelessWidget {
               inlineLabel: false,
               onChanged: controller.setDisplayName,
             ),
+            if (controller.isArkEndpoint)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 0),
+                child: Builder(
+                  builder: (context) {
+                    final recognized =
+                        controller.arkEndpointDisplayFamily != null;
+                    final color = recognized
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant;
+                    return Row(
+                      children: [
+                        Icon(
+                          recognized
+                              ? LucideIcons.circleCheck
+                              : LucideIcons.info,
+                          size: 14,
+                          color: color,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            recognized
+                                ? l10n.creationArkEndpointRecognized(
+                                    controller.displayNameController.text
+                                        .trim(),
+                                  )
+                                : l10n.creationArkEndpointNameHint,
+                            style: TextStyle(fontSize: 12, color: color),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
             const SizedBox(height: 8),
             SpecFieldHeader(
               label: l10n.modelDetailSheetModelTypeLabel,

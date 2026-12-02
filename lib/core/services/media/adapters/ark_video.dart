@@ -13,6 +13,13 @@ class ArkVideoAdapter implements MediaAdapter {
   static bool _is25(String model) =>
       model.contains('seedance-2-5') || model.contains('seedance-2.5');
 
+  static int _referenceImageLimit(String version) {
+    if (version.contains('seedance-2-5')) {
+      return version.contains('flash') ? 10 : 30;
+    }
+    return version.contains('seedance-2-0') ? 9 : 0;
+  }
+
   @override
   MediaCapabilities capabilities(ProviderConfig provider, String modelId) {
     final raw = provider.modelOverrides[modelId];
@@ -22,6 +29,7 @@ class ArkVideoAdapter implements MediaAdapter {
       raw is Map ? raw['name'] as String? : null,
     );
     final textOnly = RegExp(r'(?:^|-)t2v(?:-|$)').hasMatch(model);
+    final requiresFrame = RegExp(r'(?:^|-)i2v(?:-|$)').hasMatch(model);
     final v2 = model.contains('seedance-2');
     final pro15 = model.replaceAll('.', '-').contains('seedance-1-5');
     final version = model.replaceAll('.', '-');
@@ -53,11 +61,9 @@ class ArkVideoAdapter implements MediaAdapter {
         if (!limitedResolution) '1080p',
         if (v2 && !_is25(model) && !limitedResolution) '4k',
       ],
-      maxReferences: textOnly
+      maxReferenceImages: textOnly || requiresFrame
           ? 0
-          : last
-          ? 2
-          : 1,
+          : _referenceImageLimit(version),
       protocolFrameRoles: !textOnly && !version.contains('seedance')
           ? const [MediaReferenceRole.firstFrame, MediaReferenceRole.lastFrame]
           : null,
@@ -65,7 +71,7 @@ class ArkVideoAdapter implements MediaAdapter {
         if (!textOnly) MediaReferenceRole.firstFrame,
         if (last) MediaReferenceRole.lastFrame,
       ],
-      requiresFirstFrame: RegExp(r'(?:^|-)i2v(?:-|$)').hasMatch(model),
+      requiresFirstFrame: requiresFrame,
       framesUseAutomaticRatio: _is25(model),
     );
   }
@@ -96,12 +102,19 @@ class ArkVideoAdapter implements MediaAdapter {
             {
               'type': 'image_url',
               'image_url': {'url': await mediaReferenceDataUri(reference)},
-              'role': reference.role == MediaReferenceRole.lastFrame
-                  ? 'last_frame'
-                  : 'first_frame',
+              'role': switch (reference.role) {
+                MediaReferenceRole.firstFrame => 'first_frame',
+                MediaReferenceRole.lastFrame => 'last_frame',
+                MediaReferenceRole.image => 'reference_image',
+                MediaReferenceRole.platform => throw const MediaFailure(
+                  MediaFailureKind.parameters,
+                  'Unsupported Ark reference role',
+                ),
+              },
             },
         ],
-        if (_is25(family) && request.references.isNotEmpty)
+        if (_is25(family) &&
+            request.frame(MediaReferenceRole.firstFrame) != null)
           'ratio': 'adaptive'
         else if (request.aspectRatio != 'auto')
           'ratio': request.aspectRatio,

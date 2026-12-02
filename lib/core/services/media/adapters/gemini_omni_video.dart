@@ -19,7 +19,6 @@ class GeminiOmniVideoAdapter implements MediaAdapter {
       durations: [for (var i = 3; i <= maxSeconds; i++) i],
       durationsWithLastFrame: [for (var i = 3; i <= 10; i++) i],
       resolutions: const ['720p', '360p', '1080p', '4k'],
-      maxReferences: 2,
       frameRoles: const [
         MediaReferenceRole.firstFrame,
         MediaReferenceRole.lastFrame,

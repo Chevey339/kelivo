@@ -3,6 +3,8 @@ import 'dart:async';
 
 import '../../../shared/widgets/desktop_file_drop_target.dart';
 import 'package:flutter/material.dart';
+import '../../../core/services/media/media_request.dart'
+    show MediaReferenceRole;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -485,11 +487,14 @@ class _CreationComposerStackState extends State<CreationComposerStack> {
             children: [
               Icon(LucideIcons.imagePlus, color: colors.primary, size: 30),
               const SizedBox(height: 10),
-              Text(
-                media.mode == MediaMode.video
-                    ? l10n.creationFirstFrameDrop
-                    : l10n.creationReferenceDrop,
-              ),
+              Text(switch (context
+                  .select<MediaCreationController, MediaReferenceRole?>(
+                    (state) => state.nextImageFrame(widget.topicId),
+                  )) {
+                MediaReferenceRole.firstFrame => l10n.creationFirstFrameDrop,
+                MediaReferenceRole.lastFrame => l10n.creationLastFrameDrop,
+                _ => l10n.creationReferenceDrop,
+              }),
             ],
           ),
         ),

@@ -28,7 +28,6 @@ class VeoVideoAdapter implements MediaAdapter {
         '1080p',
         if (provider.vertexAI == true && name == 'veo-3.1-generate-001') '4k',
       ],
-      maxReferences: supportsLast ? 2 : 1,
       supportsNegativePrompt: true,
       supportsSeed: true,
       frameRoles: [

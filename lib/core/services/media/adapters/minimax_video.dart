@@ -23,7 +23,6 @@ class MiniMaxVideoAdapter implements MediaAdapter {
         if (!model.endsWith('-mg')) '480p',
         if (model == 'minimax-h3' || model.endsWith('-mg')) '2K',
       ],
-      maxReferences: 2,
       frameRoles: const [
         MediaReferenceRole.firstFrame,
         MediaReferenceRole.lastFrame,

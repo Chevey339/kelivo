@@ -190,7 +190,7 @@ class MediaCapabilities {
     this.customImageEndpoint = false,
     this.protocolFrameRoles,
     this.fixedAspectRatio = false,
-    this.maxReferences = 0,
+    this.maxReferenceImages = 0,
     this.nativeProgress = false,
     this.durations = const [],
     this.durationsWithLastFrame,
@@ -238,7 +238,7 @@ class MediaCapabilities {
        customImageEndpoint = base.customImageEndpoint,
        protocolFrameRoles = base.protocolFrameRoles,
        fixedAspectRatio = base.fixedAspectRatio,
-       maxReferences = base.maxReferences,
+       maxReferenceImages = base.maxReferenceImages,
        nativeProgress = base.nativeProgress,
        durations = base.durations,
        durationsWithLastFrame = base.durationsWithLastFrame,
@@ -280,8 +280,9 @@ class MediaCapabilities {
   bool get configurableFormat => customImageEndpoint || formats.isNotEmpty;
   int get configurableOutputs => customImageEndpoint ? 16 : maxPerRequest;
   int get configurableReferences =>
-      customImageEndpoint && maxReferences > 0 ? 16 : maxReferences;
-  final int maxReferences;
+      customImageEndpoint && maxReferenceImages > 0 ? 16 : maxReferenceImages;
+  final int maxReferenceImages;
+  int get maxReferences => math.max(maxReferenceImages, frameRoles.length);
   final bool nativeProgress;
   final List<int> durations;
   final List<int>? durationsWithLastFrame;
@@ -302,7 +303,7 @@ class MediaCapabilities {
         !(exclusivePrompts && hasPrompt && hasShots);
   }
 
-  bool get usesReferenceImages => maxReferences > 0 && frameRoles.isEmpty;
+  bool get usesReferenceImages => maxReferenceImages > 0;
   final bool requiresReference;
   final ({int min, int max}) Function(Map<String, dynamic>)? referenceBounds;
   final int? maxCombinedInputsAndOutputs;
@@ -330,7 +331,7 @@ class MediaCapabilities {
         math.max(requiresReference ? 1 : 0, minimumReferences),
         bounds?.min ?? 0,
       ),
-      max: math.min(maxReferences, bounds?.max ?? maxReferences),
+      max: math.min(maxReferenceImages, bounds?.max ?? maxReferenceImages),
     );
   }
 

@@ -17833,6 +17833,47 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationReferenceTooLarge => '참조 이미지의 총 크기는 20 MB 이하여야 합니다.';
 
   @override
+  String get creationImageUse => '이미지 용도';
+
+  @override
+  String creationAutoProtocol(String protocol) {
+    return '자동 · $protocol';
+  }
+
+  @override
+  String creationProtocolFirstFrameOnly(String protocol) {
+    return '$protocol(첫 프레임만)';
+  }
+
+  @override
+  String get creationSeedanceProtocolHint => '이름이 Seedance 모델처럼 보입니다';
+
+  @override
+  String get creationSwitchToArk => 'Ark / Seedance 사용';
+
+  @override
+  String get creationArkRelayHint =>
+      'Ark / Seedance를 사용 중입니다. 게이트웨이가 Ark API를 지원해야 합니다.';
+
+  @override
+  String get creationArkEndpointNameHint =>
+      'Seedance 2.5와 같은 모델 이름을 입력하여 이 엔드포인트를 식별하세요.';
+
+  @override
+  String creationArkEndpointRecognized(String model) {
+    return '이름에서 $model(으)로 인식됨';
+  }
+
+  @override
+  String get creationVideoReferenceLimitHelp =>
+      '0으로 설정하면 이 비디오 모델의 참조 이미지 모드가 숨겨집니다.';
+
+  @override
+  String creationKeptImageCount(int count) {
+    return '이미지 $count장 유지됨';
+  }
+
+  @override
   String get creationApiProtocol => '생성 API 프로토콜';
 
   @override
@@ -18352,6 +18393,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creationReferenceDrop => '놓아서 참조 이미지 추가';
+
+  @override
+  String get creationLastFrameDrop => '마지막 프레임으로 설정하려면 놓으세요';
 
   @override
   String get creationFirstFrameDrop => '놓아서 첫 프레임 설정';

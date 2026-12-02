@@ -32148,6 +32148,66 @@ abstract class AppLocalizations {
   /// **'Reference images must total 20 MB or less.'**
   String get creationReferenceTooLarge;
 
+  /// Label above the reference images and video frames selector in the Create video composer.
+  ///
+  /// In en, this message translates to:
+  /// **'Image use'**
+  String get creationImageUse;
+
+  /// Model editor label for automatic routing. The protocol placeholder is the name of the creation API actually selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto · {protocol}'**
+  String creationAutoProtocol(String protocol);
+
+  /// Model editor name for a video API that accepts only a first frame. The protocol placeholder is the API name.
+  ///
+  /// In en, this message translates to:
+  /// **'{protocol} (first frame only)'**
+  String creationProtocolFirstFrameOnly(String protocol);
+
+  /// Hint below the creation API selector for a Seedance model using a generic video gateway.
+  ///
+  /// In en, this message translates to:
+  /// **'The name suggests a Seedance model'**
+  String get creationSeedanceProtocolHint;
+
+  /// Action in the model editor to explicitly select the Ark / Seedance video API for a custom gateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Ark / Seedance'**
+  String get creationSwitchToArk;
+
+  /// Hint beside the Undo action after selecting the Ark video API on a custom gateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Using Ark / Seedance. Your gateway must support the Ark API.'**
+  String get creationArkRelayHint;
+
+  /// Hint under the display name of an Ark endpoint whose model family is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the model name, such as Seedance 2.5, to identify this endpoint.'**
+  String get creationArkEndpointNameHint;
+
+  /// Confirmation below the display name of an Ark endpoint. The model placeholder is the recognized model family.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognized from the name as {model}'**
+  String creationArkEndpointRecognized(String model);
+
+  /// Help for the maximum number of ordinary reference images a video model can use independently of first and last frames.
+  ///
+  /// In en, this message translates to:
+  /// **'Set to zero to hide reference image mode for this video model.'**
+  String get creationVideoReferenceLimitHelp;
+
+  /// Tooltip for the number of images kept in the inactive video image mode. The count placeholder is the number of retained images.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} images kept'**
+  String creationKeptImageCount(int count);
+
   /// Provider model settings field that selects the wire protocol used for this model in the image or video creation workbench.
   ///
   /// In en, this message translates to:
@@ -33077,6 +33137,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drop to add reference images'**
   String get creationReferenceDrop;
+
+  /// Drop target on the desktop Create page when adding an image will fill the empty last frame of a video.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to set the last frame'**
+  String get creationLastFrameDrop;
 
   /// Drag overlay in video mode when dropping a first-frame image.
   ///

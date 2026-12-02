@@ -18,7 +18,7 @@ class ChatCompletionImagesAdapter implements MediaAdapter {
     return MediaCapabilities(
       aspectRatios: const ['auto'],
       fixedAspectRatio: true,
-      maxReferences: gemini
+      maxReferenceImages: gemini
           ? const GeminiImagesAdapter()
                 .capabilities(provider, modelId)
                 .maxReferences

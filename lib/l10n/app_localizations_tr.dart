@@ -18501,6 +18501,48 @@ class AppLocalizationsTr extends AppLocalizations {
       'Referans görsellerin toplam boyutu 20 MB veya daha az olmalıdır.';
 
   @override
+  String get creationImageUse => 'Görsel kullanımı';
+
+  @override
+  String creationAutoProtocol(String protocol) {
+    return 'Otomatik · $protocol';
+  }
+
+  @override
+  String creationProtocolFirstFrameOnly(String protocol) {
+    return '$protocol (yalnızca ilk kare)';
+  }
+
+  @override
+  String get creationSeedanceProtocolHint =>
+      'Adı bir Seedance modeline işaret ediyor';
+
+  @override
+  String get creationSwitchToArk => 'Ark / Seedance kullan';
+
+  @override
+  String get creationArkRelayHint =>
+      'Ark / Seedance kullanılıyor. Ağ geçidiniz Ark API\'sini desteklemelidir.';
+
+  @override
+  String get creationArkEndpointNameHint =>
+      'Bu uç noktayı tanımlamak için model adını girin, örneğin Seedance 2.5.';
+
+  @override
+  String creationArkEndpointRecognized(String model) {
+    return 'Adından $model olarak tanındı';
+  }
+
+  @override
+  String get creationVideoReferenceLimitHelp =>
+      'Bu video modeli için referans görsel modunu gizlemek üzere sıfıra ayarlayın.';
+
+  @override
+  String creationKeptImageCount(int count) {
+    return '$count görsel korundu';
+  }
+
+  @override
   String get creationApiProtocol => 'Oluşturma API protokolü';
 
   @override
@@ -19036,6 +19078,9 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get creationReferenceDrop =>
       'Referans görselleri eklemek için bırakın';
+
+  @override
+  String get creationLastFrameDrop => 'Son kareyi ayarlamak için bırakın';
 
   @override
   String get creationFirstFrameDrop => 'İlk kare olarak ayarlamak için bırakın';

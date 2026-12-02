@@ -42,10 +42,12 @@ class CreationRatioGrid extends StatelessWidget {
     required this.values,
     required this.selected,
     required this.onChanged,
+    this.readOnly = false,
   });
   final List<String> values;
   final String selected;
   final ValueChanged<String> onChanged;
+  final bool readOnly;
   @override
   Widget build(BuildContext context) {
     if (values.isEmpty) return const SizedBox.shrink();
@@ -126,37 +128,41 @@ class CreationRatioGrid extends StatelessWidget {
                     child: Semantics(
                       checked: i == index,
                       inMutuallyExclusiveGroup: true,
-                      child: IosCardPress(
-                        focusable: true,
-                        onTap: () => onChanged(value),
-                        baseColor: Colors.transparent,
-                        borderRadius: BorderRadius.circular(9),
-                        duration: handoffDuration(context, 140),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox.square(
-                              dimension: 24,
-                              child: Center(
-                                child: CreationRatioGlyph(
-                                  value,
+                      enabled: !readOnly,
+                      child: Opacity(
+                        opacity: readOnly && i != index ? .35 : 1,
+                        child: IosCardPress(
+                          focusable: !readOnly,
+                          onTap: readOnly ? null : () => onChanged(value),
+                          baseColor: Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                          duration: handoffDuration(context, 140),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox.square(
+                                dimension: 24,
+                                child: Center(
+                                  child: CreationRatioGlyph(
+                                    value,
+                                    color: i == index
+                                        ? cs.onSurface
+                                        : cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                labels[i],
+                                textAlign: TextAlign.center,
+                                style: labelStyle.copyWith(
                                   color: i == index
                                       ? cs.onSurface
                                       : cs.onSurfaceVariant,
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              labels[i],
-                              textAlign: TextAlign.center,
-                              style: labelStyle.copyWith(
-                                color: i == index
-                                    ? cs.onSurface
-                                    : cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

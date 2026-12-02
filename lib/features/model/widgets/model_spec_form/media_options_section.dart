@@ -3,6 +3,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/models/media_creation.dart';
 import '../../../../core/services/media/media_request.dart';
+import '../../../../core/services/media/media_adapter_resolver.dart';
+import '../../../../core/services/media/adapters/openai_videos.dart';
 import '../../../../core/services/media/media_model_overrides.dart';
 import '../../../../desktop/widgets/desktop_select_dropdown.dart';
 import '../../../../shared/widgets/action_sheet.dart';
@@ -32,6 +34,7 @@ class MediaOptionsSection extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final caps = controller.mediaCapabilities;
     final defaults = controller.mediaDefaults;
+    final minReferences = defaults.referenceLimits(const {}).min;
     final video = controller.mediaMode == MediaMode.video;
     final known = controller.hasMediaModelData;
     final statusColor = known ? colors.primary : context.appColors.warning;
@@ -98,7 +101,17 @@ class MediaOptionsSection extends StatelessWidget {
             _Field(
               title: l10n.creationApiProtocol,
               help: l10n.creationApiProtocolHelp,
-              child: _protocolSelector(context, l10n),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _protocolSelector(context, l10n),
+                  if ((controller.mediaProtocol == MediaApiProtocol.auto ||
+                          controller.mediaProtocol ==
+                              MediaApiProtocol.arkVideo) &&
+                      controller.canSuggestArkVideo)
+                    _arkSuggestion(context, l10n),
+                ],
+              ),
             ),
           if (!defaults.fixedAspectRatio)
             _Field(
@@ -191,18 +204,23 @@ class MediaOptionsSection extends StatelessWidget {
                     controller.setMediaValue('maxPerRequest', value),
               ),
             ),
+          ],
+          if (!video || defaults.usesReferenceImages)
             _Field(
               title: l10n.creationReferenceLimit,
-              help: l10n.creationReferenceLimitHelp,
+              help: minReferences > 0
+                  ? null
+                  : video
+                  ? l10n.creationVideoReferenceLimitHelp
+                  : l10n.creationReferenceLimitHelp,
               child: _Count(
-                value: caps.maxReferences,
+                value: caps.maxReferenceImages,
                 maximum: defaults.configurableReferences,
-                minimum: defaults.referenceLimits(const {}).min,
+                minimum: minReferences,
                 onChanged: (value) =>
                     controller.setMediaValue('maxReferences', value),
               ),
             ),
-          ],
           _Field(
             title: l10n.creationMediaOther,
             child: SectionCard(
@@ -281,14 +299,65 @@ class MediaOptionsSection extends StatelessWidget {
     );
   }
 
+  Widget _arkSuggestion(BuildContext context, AppLocalizations l10n) {
+    final usingArk = controller.mediaProtocol == MediaApiProtocol.arkVideo;
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        spacing: 7,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Icon(
+            usingArk ? LucideIcons.circleCheck : LucideIcons.sparkles,
+            size: 14,
+            color: colors.primary,
+          ),
+          Text(
+            usingArk
+                ? l10n.creationArkRelayHint
+                : l10n.creationSeedanceProtocolHint,
+            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+          ),
+          CreationAction(
+            small: true,
+            onPressed: () => controller.setMediaValue(
+              'protocol',
+              (usingArk ? MediaApiProtocol.auto : MediaApiProtocol.arkVideo)
+                  .name,
+            ),
+            child: Text(
+              usingArk
+                  ? l10n.providerDetailPageUndoButton
+                  : l10n.creationSwitchToArk,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _protocolSelector(BuildContext context, AppLocalizations l10n) {
     final selected = controller.mediaProtocol;
+    final automatic = controller.automaticMediaAdapter;
+    final name = MediaAdapterResolver.protocolName(
+      automatic,
+      controller.apiModelIdController.text.trim(),
+    );
+    final automaticLabel = name == null
+        ? l10n.creationAuto
+        : l10n.creationAutoProtocol(
+            automatic is OpenAiVideosAdapter
+                ? l10n.creationProtocolFirstFrameOnly(name)
+                : name,
+          );
     final protocols = MediaApiProtocol.values.where(
       (protocol) =>
           protocol.mode == null || protocol.mode == controller.mediaMode,
     );
     String label(MediaApiProtocol protocol) =>
-        protocol == MediaApiProtocol.auto ? l10n.creationAuto : protocol.label;
+        protocol == MediaApiProtocol.auto ? automaticLabel : protocol.label;
     void select(MediaApiProtocol protocol) =>
         controller.setMediaValue('protocol', protocol.name);
     if (PlatformUtils.isDesktopTarget) {

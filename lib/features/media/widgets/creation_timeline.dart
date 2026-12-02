@@ -629,6 +629,15 @@ class _BatchGroup extends StatefulWidget {
 
 class _BatchGroupState extends State<_BatchGroup> {
   bool _expanded = false, _hover = false, _focus = false;
+  late List<MediaReference> _refs = creationBatchReferences(widget.batch);
+
+  @override
+  void didUpdateWidget(_BatchGroup old) {
+    super.didUpdateWidget(old);
+    if (old.batch.referencesJson != widget.batch.referencesJson) {
+      _refs = creationBatchReferences(widget.batch);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -637,6 +646,15 @@ class _BatchGroupState extends State<_BatchGroup> {
     final cs = Theme.of(context).colorScheme;
     final media = context.read<MediaCreationController>();
     final p = _parameters(batch);
+    final frameLabel =
+        _refs.any((ref) => ref.role == MediaReferenceRole.lastFrame)
+        ? l10n.creationFirstLastFrame
+        : _refs.any((ref) => ref.role == MediaReferenceRole.firstFrame)
+        ? l10n.creationFirstFrame
+        : null;
+    final referenceCount = _refs
+        .where((ref) => ref.role == MediaReferenceRole.image)
+        .length;
     final visible = !widget.desktop || _hover || _focus;
     return MouseRegion(
       onEnter: widget.desktop ? (_) => setState(() => _hover = true) : null,
@@ -691,7 +709,18 @@ class _BatchGroupState extends State<_BatchGroup> {
                               size: 15,
                             ),
                           ),
-                          if (p.ratio != 'auto') _Tag(p.ratio),
+                          if (batch.mode == MediaMode.video &&
+                              frameLabel != null)
+                            _Tag(frameLabel)
+                          else if (batch.mode == MediaMode.video &&
+                              referenceCount > 0)
+                            _Tag(
+                              '${l10n.creationReferenceImagesLabel} $referenceCount',
+                            ),
+                          if (p.ratio != 'auto')
+                            _Tag(p.ratio)
+                          else if (frameLabel != null)
+                            _Tag(l10n.creationAuto),
                           if (batch.mode == MediaMode.image)
                             _Tag(l10n.creationImagesCount(p.count)),
                           if (p.duration case final duration?)
@@ -757,7 +786,10 @@ class _BatchGroupState extends State<_BatchGroup> {
               ],
             ),
             const SizedBox(height: 10),
-            CreationReferenceStrip(batch: batch),
+            CreationReferenceStrip(
+              refs: _refs,
+              label: frameLabel ?? l10n.creationReferenceImagesLabel,
+            ),
             widget.results,
             if (p.responseNotes case final notes?)
               for (final note in CreationResponseNote.decode(notes).values)

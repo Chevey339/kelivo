@@ -58,7 +58,10 @@ class MediaModelOverrides {
           MediaApiProtocol.auto,
       aspectRatios: _values<String>(value['aspectRatios'], keepEmpty: false),
       maxPerRequest: _boundedInt(value['maxPerRequest'], 1, 16),
-      maxReferences: _boundedInt(value['maxReferences'], 0, 16),
+      maxReferences: switch (value['maxReferences']) {
+        final int n when n >= 0 => n,
+        _ => null,
+      },
       sizes: _values<String>(value['sizes']),
       durations: _values<int>(
         value['durations'],
@@ -123,20 +126,14 @@ class MediaModelOverrides {
               1,
               base.configurableOutputs,
             ),
-      maxReferences: video && !base.usesReferenceImages
-          ? (last
-                ? 2
-                : first
-                ? 1
-                : 0)
-          : (maxReferences ?? base.maxReferences).clamp(
-              base.minimumReferences > 0
-                  ? base.minimumReferences
-                  : base.requiresReference
-                  ? 1
-                  : 0,
-              base.configurableReferences,
-            ),
+      maxReferenceImages: (maxReferences ?? base.maxReferenceImages).clamp(
+        base.minimumReferences > 0
+            ? base.minimumReferences
+            : base.requiresReference && base.usesReferenceImages
+            ? 1
+            : 0,
+        base.configurableReferences,
+      ),
       nativeProgress: base.nativeProgress,
       durations: durations ?? base.durations,
       durationsWithLastFrame: base.durationsWithLastFrame

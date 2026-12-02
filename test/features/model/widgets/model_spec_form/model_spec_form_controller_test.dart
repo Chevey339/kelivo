@@ -196,6 +196,85 @@ void main() {
       );
     },
   );
+  test(
+    'an Ark endpoint name immediately updates the model type and preserves its API ID',
+    () async {
+      const endpoint = 'ep-20261128090000-test';
+      final cfg = _cfg(
+        models: [],
+      ).copyWith(baseUrl: 'https://ark.cn-beijing.volces.com/api/v3');
+      final settings = await _settings(cfg);
+      addTearDown(settings.dispose);
+      final form = ModelSpecFormController(
+        config: cfg,
+        modelKey: '',
+        isNew: true,
+      );
+      addTearDown(form.dispose);
+      form.setApiModelId(endpoint);
+      expect(form.isArkEndpoint, true);
+      expect(form.spec.type, ModelType.chat);
+      form.setDisplayName('ByteDance Seedance 2.5');
+      expect(form.spec.type, ModelType.video);
+      expect(form.hasMediaModelData, true);
+      expect(form.mediaCapabilities.maxReferenceImages, 30);
+      form.resetDisplayName();
+      expect(form.spec.type, ModelType.chat);
+      form.setDisplayName('Dola Seedance 2.5 (Flash)');
+      expect(form.mediaCapabilities.maxReferenceImages, 10);
+      expect(await form.save(settings), true);
+      final stored = settings.getProviderConfig(cfg.id);
+      final saved = ModelSpecResolver.instance.spec(stored, endpoint);
+      expect(saved.type, ModelType.video);
+      expect(saved.upstreamId, endpoint);
+      final edit = ModelSpecFormController(
+        config: stored,
+        modelKey: endpoint,
+        isNew: false,
+      );
+      addTearDown(edit.dispose);
+      edit.setDisplayName('Dreamina Seedream 4.5');
+      expect(edit.spec.type, ModelType.image);
+      edit.setType(ModelType.chat);
+      edit.setDisplayName('Seedance 2.0');
+      expect(edit.spec.type, ModelType.chat);
+    },
+  );
+
+  test(
+    'a Seedance relay offers Ark explicitly and remembers reference limits above sixteen',
+    () async {
+      const id = 'seedance-2.5';
+      final cfg = _cfg(models: [id]);
+      final settings = await _settings(cfg);
+      addTearDown(settings.dispose);
+      final form = ModelSpecFormController(
+        config: cfg,
+        modelKey: id,
+        isNew: false,
+      );
+      addTearDown(form.dispose);
+      expect(form.canSuggestArkVideo, true);
+      expect(form.mediaCapabilities.maxReferenceImages, 0);
+      form.setMediaValue('protocol', 'arkVideo');
+      expect(form.mediaCapabilities.frameRoles, hasLength(2));
+      form.setMediaValue('maxReferences', 24);
+      expect(await form.save(settings), true);
+      final reopened = ModelSpecFormController(
+        config: settings.getProviderConfig(cfg.id),
+        modelKey: id,
+        isNew: false,
+      );
+      addTearDown(reopened.dispose);
+      expect(reopened.mediaCapabilities.maxReferenceImages, 24);
+      reopened.setMediaValue('maxReferences', 0);
+      expect(reopened.mediaCapabilities.usesReferenceImages, false);
+      expect(reopened.mediaCapabilities.frameRoles, hasLength(2));
+      reopened.setMediaValue('protocol', 'auto');
+      expect(reopened.mediaCapabilities.frameRoles, hasLength(1));
+    },
+  );
+
   test('media settings save per model and reset to adapter defaults', () async {
     const id = 'gpt-image-2';
     final cfg = _cfg(

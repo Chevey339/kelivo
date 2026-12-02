@@ -26,7 +26,6 @@ class OpenAiVideosAdapter implements MediaAdapter {
         '720p',
         if (!isSora || sora.startsWith('sora-2-pro')) '1080p',
       ],
-      maxReferences: 1,
       frameRoles: const [MediaReferenceRole.firstFrame],
       nativeProgress: true,
       supportsNegativePrompt: !isSora,
