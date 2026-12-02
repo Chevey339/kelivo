@@ -14,6 +14,7 @@ import '../../core/providers/instruction_injection_provider.dart';
 import '../../shared/widgets/snackbar.dart';
 import '../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../shared/markdown/chat_prose_direction.dart';
 
 class DesktopInstructionInjectionPane extends StatefulWidget {
   const DesktopInstructionInjectionPane({super.key});
@@ -385,6 +386,7 @@ class _InstructionInjectionCardState extends State<_InstructionInjectionCard> {
                     ),
                     const SizedBox(height: 6),
                     Text(
+                      textDirection: chatProseDirection.forText(widget.prompt),
                       widget.prompt,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

@@ -5543,7 +5543,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
     );
 
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       widthFactor: fillWidth ? null : 1,
       child: ChatSurfaceTheme(palette: fg, child: card),
     );
@@ -5605,8 +5605,9 @@ class _TimelineStepShell extends StatelessWidget {
     final header = Stack(
       children: [
         headerContent,
-        Positioned(
-          left: 0,
+        // The icon column follows the reading direction.
+        PositionedDirectional(
+          start: 0,
           top: 0,
           bottom: 0,
           width: _timelineIconColumnWidth,
@@ -5676,8 +5677,8 @@ class _TimelineStepBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = visible
         ? Padding(
-            padding: EdgeInsets.only(
-              left: timelineStepContentInset,
+            padding: EdgeInsetsDirectional.only(
+              start: timelineStepContentInset,
               top: 4,
               bottom: bottomPadding,
             ),
@@ -5688,8 +5689,8 @@ class _TimelineStepBody extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         if (!isLast)
-          Positioned(
-            left: _timelineLineX,
+          PositionedDirectional(
+            start: _timelineLineX,
             top: 0,
             bottom: 0,
             child: SizedBox(
@@ -5765,7 +5766,7 @@ class _TimelineAnimatedSizeState extends State<_TimelineAnimatedSize> {
     return AnimatedSize(
       duration: const Duration(milliseconds: 300),
       curve: widget.curve,
-      alignment: Alignment.topLeft,
+      alignment: AlignmentDirectional.topStart,
       child: body,
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/markdown/markdown_with_code_highlight.dart';
 import '../../../shared/widgets/app_selection_area.dart';
+import '../../../shared/markdown/chat_prose_direction.dart';
 
 /// Renders translation results while keeping the original text for copying.
 class TranslationOutput extends StatelessWidget {
@@ -43,10 +44,15 @@ class TranslationOutput extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             child: AppSelectionArea(
-              child: MarkdownWithCodeHighlight(
-                text: source,
-                streaming: streaming,
-                baseStyle: style,
+              child: Directionality(
+                textDirection:
+                    chatProseDirection.forText(source) ??
+                    Directionality.of(context),
+                child: MarkdownWithCodeHighlight(
+                  text: source,
+                  streaming: streaming,
+                  baseStyle: style,
+                ),
               ),
             ),
           ),

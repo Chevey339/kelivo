@@ -21,6 +21,7 @@ import '../../../core/services/haptics.dart';
 import '../../model/widgets/model_select_sheet.dart' show showModelSelector;
 import '../../../theme/app_font_weights.dart';
 import '../widgets/translation_output.dart';
+import '../../../shared/markdown/chat_prose_direction.dart';
 import 'translation_languages_page.dart';
 
 class TranslatePage extends StatefulWidget {
@@ -320,20 +321,29 @@ class _TranslatePageState extends State<TranslatePage> {
               child: SizedBox(
                 height: 200,
                 child: _Card(
-                  child: TextField(
-                    controller: _src,
-                    keyboardType: TextInputType.multiline,
-                    expands: true,
-                    maxLines: null,
-                    minLines: null,
-                    decoration: InputDecoration(
-                      hintText: l10n.translatePageInputHint,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _src,
+                    builder: (context, value, _) => TextField(
+                      controller: _src,
+                      textDirection: chatProseDirection.forText(value.text),
+                      keyboardType: TextInputType.multiline,
+                      expands: true,
+                      maxLines: null,
+                      minLines: null,
+                      decoration: InputDecoration(
+                        hintText: l10n.translatePageInputHint,
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.fromLTRB(
+                          12,
+                          8,
+                          12,
+                          12,
+                        ),
+                      ),
+                      contextMenuBuilder: (context, editableTextState) =>
+                          const SizedBox.shrink(),
+                      style: TextStyle(fontSize: 15, height: 1.4),
                     ),
-                    contextMenuBuilder: (context, editableTextState) =>
-                        const SizedBox.shrink(),
-                    style: TextStyle(fontSize: 15, height: 1.4),
                   ),
                 ),
               ),
