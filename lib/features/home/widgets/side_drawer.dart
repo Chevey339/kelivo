@@ -33,6 +33,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:animations/animations.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
 import 'dart:ui' as ui;
 import '../../../shared/widgets/ios_checkbox.dart';
 import '../../../shared/widgets/ios_tactile.dart';
@@ -63,6 +64,8 @@ import 'mobile_sidebar_search.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
+
+typedef _MobileTopicLayout = Widget Function(Widget sliver, int rowCount);
 
 class SideDrawer extends StatefulWidget {
   const SideDrawer({
@@ -1410,7 +1413,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       textBase,
       topicsOnly: topicsOnly,
     );
-    final conversationList = _buildListArea(
+    Widget buildList({_MobileTopicLayout? mobileLayout}) => _buildListArea(
       context,
       cs,
       textBase,
@@ -1418,6 +1421,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       topicsOnly: topicsOnly,
       useTabs: useTabs,
       loadingAssistantIds: loadingAssistantIds,
+      mobileLayout: mobileLayout,
     );
     final search = AnimatedSwitcher(
       duration: const Duration(milliseconds: 220),
@@ -1565,74 +1569,78 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                     ],
                   ),
                 ),
-                Expanded(child: conversationList),
+                Expanded(child: buildList()),
                 if (!widget.desktopTopicsOnly) const UpdateCard(desktop: true),
                 footer,
               ],
             )
-          : MobileSidebarLayout(
-              layout: layout,
-              header: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: banner,
-              ),
-              blocks: {
-                SidebarBlock.search: Padding(
-                  key: _mobileBlockKeys[SidebarBlock.search],
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: search,
+          : buildList(
+              mobileLayout: (sliver, rowCount) => MobileSidebarLayout(
+                layout: layout,
+                header: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: banner,
                 ),
-                if (!_selectionMode)
-                  SidebarBlock.entries: MobileSidebarEntries(
-                    key: _mobileBlockKeys[SidebarBlock.entries],
-                    onOpen: _openMobileEntry,
-                    allowCreation: widget.onOpenCreation != null,
-                    creationSelected: widget.creationSelected,
+                blocks: {
+                  SidebarBlock.search: Padding(
+                    key: _mobileBlockKeys[SidebarBlock.search],
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: search,
                   ),
-                if (assistant != null)
-                  SidebarBlock.assistant: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      assistantBelow ? 0 : 12,
-                      16,
-                      0,
+                  if (!_selectionMode)
+                    SidebarBlock.entries: MobileSidebarEntries(
+                      key: _mobileBlockKeys[SidebarBlock.entries],
+                      onOpen: _openMobileEntry,
+                      allowCreation: widget.onOpenCreation != null,
+                      creationSelected: widget.creationSelected,
                     ),
-                    child: assistant,
+                  if (assistant != null)
+                    SidebarBlock.assistant: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        assistantBelow ? 0 : 12,
+                        16,
+                        0,
+                      ),
+                      child: assistant,
+                    ),
+                  if (userBar != null) SidebarBlock.user: userBar,
+                },
+                assistantsExpanded: _assistantsExpanded,
+                assistantList: Builder(
+                  key: _mobileBlockKeys[SidebarBlock.assistant],
+                  builder: (context) => _buildAssistantsList(
+                    context,
+                    loadingAssistantIds: loadingAssistantIds,
+                    inlineMode: true,
                   ),
-                if (userBar != null) SidebarBlock.user: userBar,
-              },
-              assistantsExpanded: _assistantsExpanded,
-              assistantList: Builder(
-                key: _mobileBlockKeys[SidebarBlock.assistant],
-                builder: (context) => _buildAssistantsList(
-                  context,
-                  loadingAssistantIds: loadingAssistantIds,
-                  inlineMode: true,
                 ),
-              ),
-              conversations: conversationList,
-              conversationController: _listController,
-              updateCard: const UpdateCard(desktop: false),
-              footer: _selectionMode ? footer : null,
-              fade: !_selectionMode && !widget.embedded
-                  ? IgnorePointer(
-                      child: Container(
-                        height: 20,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              cs.surface.withValues(alpha: 0),
-                              cs.surface.withValues(alpha: .8),
-                              cs.surface,
-                            ],
-                            stops: const [0, .6, 1],
+                conversationSliver: sliver,
+                semanticChildCount: rowCount,
+                assistantId: currentAssistantId,
+                conversationController: _listController,
+                updateCard: const UpdateCard(desktop: false),
+                footer: _selectionMode ? footer : null,
+                fade: !_selectionMode && !widget.embedded
+                    ? IgnorePointer(
+                        child: Container(
+                          height: 20,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                cs.surface.withValues(alpha: 0),
+                                cs.surface.withValues(alpha: .8),
+                                cs.surface,
+                              ],
+                              stops: const [0, .6, 1],
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  : null,
+                      )
+                    : null,
+              ),
             ),
     );
 
@@ -1684,6 +1692,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     required bool assistOnly,
     required bool topicsOnly,
     required Set<String> loadingAssistantIds,
+    _MobileTopicLayout? mobileLayout,
   }) {
     if (assistOnly) {
       return ListView(
@@ -1758,7 +1767,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             rows,
 
             controller: _listController,
-            shrinkWrap: !isDesktop,
+            mobileLayout: mobileLayout,
             padding: EdgeInsets.fromLTRB(10, topPad, 10, 16),
           );
         }
@@ -2916,8 +2925,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     );
   }
 
-  // Build the conversations list area.
-  // Owns scrolling via [ListView.builder] over the flattened [rows].
+  // Mobile contributes rows to the shared sidebar viewport. Desktop owns its list.
   Widget _buildConversationsList(
     BuildContext context,
     ColorScheme cs,
@@ -2927,14 +2935,24 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     ScrollController? controller,
     EdgeInsetsGeometry? padding,
     Widget? leading,
-    bool shrinkWrap = false,
+    _MobileTopicLayout? mobileLayout,
   }) {
     // Cold start only: before ChatService init completes the lists below are
     // empty, so render tile placeholders instead of a blank area.
     if (!chatService.initialized) {
+      if (mobileLayout != null) {
+        return mobileLayout(
+          SliverPadding(
+            padding: padding ?? EdgeInsets.zero,
+            sliver: const SliverToBoxAdapter(
+              child: _ConversationListSkeleton(),
+            ),
+          ),
+          1,
+        );
+      }
       return ListView(
         controller: controller,
-        shrinkWrap: shrinkWrap,
         padding: padding ?? EdgeInsets.zero,
         children: [
           if (leading != null) leading,
@@ -2942,15 +2960,6 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         ],
       );
     }
-
-    // Keep mobile history in place as topics arrive or change order.
-    final listKey = _isDesktop
-        ? ValueKey(
-            Object.hashAll(
-              rows.whereType<_SidebarTileRow>().map((row) => row.chat.id),
-            ),
-          )
-        : ValueKey(context.read<AssistantProvider>().currentAssistantId);
 
     final showDates = context.watch<SettingsProvider>().showChatListDate;
     final visibleRows = <_SidebarRow>[
@@ -2963,140 +2972,132 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
 
     final prefixCount = leading != null ? 1 : 0;
 
+    final children = SliverChildBuilderDelegate((context, index) {
+      if (leading != null && index == 0) return leading;
+      final rowIndex = index - prefixCount;
+      final row = visibleRows[rowIndex];
+      if (row is _SidebarHeaderRow) {
+        final headerLabel = switch (row.kind) {
+          _SidebarHeaderKind.pinned => AppLocalizations.of(
+            context,
+          )!.sideDrawerPinnedLabel,
+          _SidebarHeaderKind.date => _dateLabel(context, row.dateBucket!),
+        };
+        final label = Text(
+          headerLabel,
+          textAlign: TextAlign.left,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: AppFontWeights.semibold,
+            color: cs.primary,
+          ),
+        );
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 0, 6),
+          child: _isDesktop
+              ? label
+                    .animate()
+                    .fadeIn(duration: 180.ms)
+                    .moveY(
+                      begin: 4,
+                      end: 0,
+                      duration: 220.ms,
+                      curve: Curves.easeOutCubic,
+                    )
+              : label,
+        );
+      }
+
+      final tile = row as _SidebarTileRow;
+      final isPinnedSection = tile.kind == _SidebarHeaderKind.pinned;
+      Widget chatTile = _ChatTile(
+        key: ValueKey(tile.chat.id),
+        chat: tile.chat,
+        textColor: textBase,
+        loading: widget.loadingConversationIds.contains(tile.chat.id),
+        selectionMode: _selectionMode,
+        selected: _selectedConversationIds.contains(tile.chat.id),
+        onToggleSelect: () => _toggleConversationSelected(tile.chat.id),
+        onTap: () {
+          final keepOpen = context
+              .read<SettingsProvider>()
+              .keepSidebarOpenOnTopicTap;
+          final closeDrawer = keepOpen == false;
+          widget.onSelectConversation?.call(
+            tile.chat.id,
+            closeDrawer: closeDrawer,
+          );
+        },
+        onLongPress: () => _showChatMenu(context, tile.chat),
+        onSecondaryTap: (pos) => _showChatMenu(context, tile.chat, anchor: pos),
+      );
+      if (_isDesktop) {
+        final staggerDelay = SideDrawer.debugSidebarTileStaggerDelay(
+          indexInSection: tile.indexInSection,
+          pinnedSection: isPinnedSection,
+        );
+        chatTile = chatTile
+            .animate(
+              key: ValueKey(
+                isPinnedSection
+                    ? 'pin-${tile.chat.id}'
+                    : 'grp-${_sidebarDateBucketKey(tile.dateBucket)}-${tile.chat.id}',
+              ),
+            )
+            .fadeIn(duration: 220.ms, delay: staggerDelay)
+            .moveY(
+              begin: isPinnedSection ? 8 : 6,
+              end: 0,
+              duration: (isPinnedSection ? 260 : 240).ms,
+              curve: Curves.easeOutCubic,
+              delay: staggerDelay,
+            );
+      }
+
+      final isLastInSection =
+          rowIndex + 1 >= visibleRows.length ||
+          visibleRows[rowIndex + 1] is _SidebarHeaderRow;
+      final needsSectionGap = isLastInSection && (isPinnedSection || showDates);
+      if (!needsSectionGap) return chatTile;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: chatTile,
+      );
+    }, childCount: prefixCount + visibleRows.length);
+    if (mobileLayout != null) {
+      return mobileLayout(
+        SliverPadding(
+          padding: padding ?? EdgeInsets.zero,
+          sliver: SuperSliverList(
+            key: ValueKey(context.read<AssistantProvider>().currentAssistantId),
+            delegate: children,
+          ),
+        ),
+        visibleRows.length,
+      );
+    }
     return PageTransitionSwitcher(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : Duration(milliseconds: _isDesktop ? 260 : 320),
-      reverse: false,
-      transitionBuilder: (child, primary, secondary) {
-        if (_isDesktop) {
-          return FadeThroughTransition(
-            fillColor: Colors.transparent,
-            animation: primary.drive(CurveTween(curve: Curves.easeOutCubic)),
-            secondaryAnimation: secondary.drive(
-              CurveTween(curve: Curves.easeInCubic),
-            ),
-            child: child,
-          );
-        }
-        return FadeTransition(
-          opacity: ReverseAnimation(secondary),
-          child: FadeTransition(
-            opacity: primary,
-            child: AnimatedBuilder(
-              animation: primary,
-              child: child,
-              builder: (context, child) => Transform.translate(
-                offset: Offset(
-                  0,
-                  5 * (1 - sidebarExpandCurve.transform(primary.value)),
-                ),
-                child: child,
-              ),
-            ),
+          : const Duration(milliseconds: 260),
+      transitionBuilder: (child, primary, secondary) => FadeThroughTransition(
+        fillColor: Colors.transparent,
+        animation: primary.drive(CurveTween(curve: Curves.easeOutCubic)),
+        secondaryAnimation: secondary.drive(
+          CurveTween(curve: Curves.easeInCubic),
+        ),
+        child: child,
+      ),
+      child: ListView.custom(
+        key: ValueKey(
+          Object.hashAll(
+            rows.whereType<_SidebarTileRow>().map((row) => row.chat.id),
           ),
-        );
-      },
-      child: ListView.builder(
-        key: listKey,
+        ),
         controller: controller,
-        shrinkWrap: shrinkWrap,
         padding: padding ?? EdgeInsets.zero,
-        itemCount: prefixCount + visibleRows.length,
-        itemBuilder: (context, index) {
-          if (leading != null && index == 0) return leading;
-          final rowIndex = index - prefixCount;
-          final row = visibleRows[rowIndex];
-          if (row is _SidebarHeaderRow) {
-            final headerLabel = switch (row.kind) {
-              _SidebarHeaderKind.pinned => AppLocalizations.of(
-                context,
-              )!.sideDrawerPinnedLabel,
-              _SidebarHeaderKind.date => _dateLabel(context, row.dateBucket!),
-            };
-            final label = Text(
-              headerLabel,
-              textAlign: TextAlign.left,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: AppFontWeights.semibold,
-                color: cs.primary,
-              ),
-            );
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 0, 6),
-              child: _isDesktop
-                  ? label
-                        .animate()
-                        .fadeIn(duration: 180.ms)
-                        .moveY(
-                          begin: 4,
-                          end: 0,
-                          duration: 220.ms,
-                          curve: Curves.easeOutCubic,
-                        )
-                  : label,
-            );
-          }
-
-          final tile = row as _SidebarTileRow;
-          final isPinnedSection = tile.kind == _SidebarHeaderKind.pinned;
-          Widget chatTile = _ChatTile(
-            key: ValueKey(tile.chat.id),
-            chat: tile.chat,
-            textColor: textBase,
-            loading: widget.loadingConversationIds.contains(tile.chat.id),
-            selectionMode: _selectionMode,
-            selected: _selectedConversationIds.contains(tile.chat.id),
-            onToggleSelect: () => _toggleConversationSelected(tile.chat.id),
-            onTap: () {
-              final keepOpen = context
-                  .read<SettingsProvider>()
-                  .keepSidebarOpenOnTopicTap;
-              final closeDrawer = keepOpen == false;
-              widget.onSelectConversation?.call(
-                tile.chat.id,
-                closeDrawer: closeDrawer,
-              );
-            },
-            onLongPress: () => _showChatMenu(context, tile.chat),
-            onSecondaryTap: (pos) =>
-                _showChatMenu(context, tile.chat, anchor: pos),
-          );
-          if (_isDesktop) {
-            final staggerDelay = SideDrawer.debugSidebarTileStaggerDelay(
-              indexInSection: tile.indexInSection,
-              pinnedSection: isPinnedSection,
-            );
-            chatTile = chatTile
-                .animate(
-                  key: ValueKey(
-                    isPinnedSection
-                        ? 'pin-${tile.chat.id}'
-                        : 'grp-${_sidebarDateBucketKey(tile.dateBucket)}-${tile.chat.id}',
-                  ),
-                )
-                .fadeIn(duration: 220.ms, delay: staggerDelay)
-                .moveY(
-                  begin: isPinnedSection ? 8 : 6,
-                  end: 0,
-                  duration: (isPinnedSection ? 260 : 240).ms,
-                  curve: Curves.easeOutCubic,
-                  delay: staggerDelay,
-                );
-          }
-
-          final isLastInSection =
-              rowIndex + 1 >= visibleRows.length ||
-              visibleRows[rowIndex + 1] is _SidebarHeaderRow;
-          final needsSectionGap =
-              isLastInSection && (isPinnedSection || showDates);
-          if (!needsSectionGap) return chatTile;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: chatTile,
-          );
-        },
+        semanticChildCount: children.estimatedChildCount,
+        childrenDelegate: children,
       ),
     );
   }

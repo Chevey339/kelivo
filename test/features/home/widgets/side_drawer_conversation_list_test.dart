@@ -471,8 +471,7 @@ void main() {
 
   for (final below in [false, true]) {
     testWidgets(
-      'folding assistant tags keeps their place and lets drags on assistants '
-      'reach topics ${below ? 'from below' : 'from above'}',
+      'folding assistant tags keeps their place and short lists fit ${below ? 'from below' : 'from above'}',
       (tester) async {
         final service = createService();
         late SettingsProvider settings;
@@ -537,13 +536,16 @@ void main() {
         await tester.tap(find.text('Assistant 0'));
         await tester.pumpAndSettle();
         final inline = find.byKey(const ValueKey('assistants-inline'));
-        final outer = Scrollable.of(tester.element(inline)).position;
-        for (final (label, member, bottomOffset) in [
-          ('Three', 'Assistant 5', -200.0),
-          ('Two', 'Assistant 8', -116.0),
+        final position = Scrollable.of(tester.element(inline)).position;
+        for (final (label, member) in [
+          ('Three', 'Assistant 5'),
+          ('Two', 'Assistant 8'),
         ]) {
-          final header = find.text(label).hitTestable();
-          outer.jumpTo(below ? bottomOffset : 120);
+          final header = find.text(label);
+          await Scrollable.ensureVisible(
+            tester.element(header),
+            alignment: below ? 1 : .35,
+          );
           await tester.pumpAndSettle();
           final before = tester.getCenter(header).dy;
           await tester.tap(header);
@@ -555,35 +557,6 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text(member), findsNothing);
           expect(tester.getCenter(header).dy, closeTo(before, 1));
-          if (label == 'Three') {
-            final recent = find.text('Topic 0').hitTestable();
-            final history = Scrollable.of(tester.element(recent)).position;
-            await tester.timedDrag(
-              recent,
-              const Offset(0, -100),
-              const Duration(milliseconds: 400),
-            );
-            await tester.pumpAndSettle();
-            expect(history.pixels, greaterThan(40));
-            history.jumpTo(history.maxScrollExtent);
-            await tester.pumpAndSettle();
-            expect(find.text('Topic 15').hitTestable(), findsOneWidget);
-            history.jumpTo(0);
-            await tester.pumpAndSettle();
-          }
-          final afterFold = outer.pixels;
-          final row = find
-              .descendant(of: inline, matching: find.byType(IosCardPress))
-              .hitTestable();
-          await tester.timedDrag(
-            below ? row.first : row.last,
-            Offset(0, below ? 100 : -100),
-            const Duration(milliseconds: 400),
-          );
-          await tester.pumpAndSettle();
-          expect((outer.pixels - afterFold).abs(), greaterThan(40));
-          outer.jumpTo(afterFold);
-          await tester.pumpAndSettle();
           await tester.tap(header);
           await tester.pumpAndSettle();
           expect(find.text(member, skipOffstage: false), findsOneWidget);
@@ -591,12 +564,29 @@ void main() {
         service.seedConversationsForTest([
           Conversation(title: 'Only topic', assistantId: ids.first),
         ]);
-        outer.jumpTo(0);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Three').hitTestable());
+        final three = find.text('Three');
+        await Scrollable.ensureVisible(tester.element(three));
+        await tester.tap(three);
         await tester.pumpAndSettle();
         expect(find.text('Only topic').hitTestable(), findsOneWidget);
-        expect(outer.maxScrollExtent - outer.minScrollExtent, closeTo(0, 1));
+        expect(position.maxScrollExtent, closeTo(0, 1));
+        if (below) {
+          final last = find
+              .descendant(of: inline, matching: find.byType(IosCardPress))
+              .hitTestable()
+              .last;
+          final selector = find
+              .ancestor(
+                of: find.text('Assistant 0').hitTestable().last,
+                matching: find.byType(IosCardPress),
+              )
+              .first;
+          expect(
+            tester.getRect(selector).top - tester.getRect(last).bottom,
+            inInclusiveRange(0, 20),
+          );
+        }
         expect(tester.takeException(), isNull);
       },
       variant: const TargetPlatformVariant({
@@ -607,7 +597,7 @@ void main() {
 
     testWidgets(
       'short assistant list ${below ? 'below' : 'above'} topics keeps the '
-      'recent topic visible and preserves the history scroll position',
+      'topic order and restores the history scroll position',
       (tester) async {
         final service = createService();
         late SettingsProvider settings;
@@ -643,6 +633,14 @@ void main() {
               assistantId: assistants.currentAssistantId,
               updatedAt: DateTime(2026, 1, 1).subtract(Duration(minutes: i)),
             ),
+          for (var i = 0; i < 150; i++)
+            Conversation(
+              title: 'Other history $i',
+              assistantId: assistants.assistants
+                  .firstWhere((a) => a.name == 'Other')
+                  .id,
+              updatedAt: DateTime(2026, 1, 1).subtract(Duration(minutes: i)),
+            ),
         ]);
         await pumpDrawer(
           tester,
@@ -653,45 +651,33 @@ void main() {
         );
         await drawer.open();
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Current'));
-        await tester.pumpAndSettle();
-        expect(find.text('Other').hitTestable(), findsOneWidget);
         final recent = find.text('Topic 0').hitTestable();
         expect(recent, findsOneWidget);
         final history = Scrollable.of(tester.element(recent)).position;
+        final view = find.ancestor(
+          of: recent,
+          matching: find.byType(CustomScrollView),
+        );
+        expect(tester.widget<CustomScrollView>(view).semanticChildCount, 150);
         history.jumpTo(480);
         await tester.pumpAndSettle();
-        expect(recent, findsNothing);
-
-        final selector = find.text('Current').hitTestable();
         final visibleTopic = find.text('Topic 14').hitTestable();
-        void expectVisibleTopicOpaque() {
-          expect(visibleTopic, findsOneWidget);
-          final fades = find.ancestor(
-            of: visibleTopic,
-            matching: find.byType(FadeTransition),
-          );
-          expect(
-            tester
-                .widgetList<FadeTransition>(fades)
-                .map((f) => f.opacity.value),
-            everyElement(1.0),
-          );
-        }
-
         expect(visibleTopic, findsOneWidget);
+        final before = tester.getCenter(visibleTopic).dy;
+        final selector = find.text('Current').hitTestable();
+        await tester.tap(selector);
+        await tester.pumpAndSettle();
+        expect(find.text('Other').hitTestable(), findsOneWidget);
+        final adjacent = find
+            .text(below ? 'Topic 149' : 'Topic 0')
+            .hitTestable();
+        expect(adjacent, findsOneWidget);
+        expect(Scrollable.of(tester.element(adjacent)).position, same(history));
         await tester.tap(below ? selector.last : selector.first);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 380));
-        expectVisibleTopicOpaque();
         await tester.pumpAndSettle();
         expect(find.text('Other'), findsNothing);
-        final topics = find.descendant(
-          of: find.byType(SideDrawer),
-          matching: find.byType(ListView),
-        );
-        final controller = tester.widget<ListView>(topics).controller!;
-        expect(controller.offset, 480);
+        expect(tester.getCenter(visibleTopic).dy, closeTo(before, 1));
+        final offset = history.pixels;
         service.seedConversationsForTest([
           Conversation(
             title: 'New topic',
@@ -701,22 +687,67 @@ void main() {
           ...service.getAllConversations(),
         ]);
         await tester.pump();
-        expectVisibleTopicOpaque();
+        expect(visibleTopic, findsOneWidget);
+        final fades = find.ancestor(
+          of: visibleTopic,
+          matching: find.byType(FadeTransition),
+        );
+        expect(
+          tester.widgetList<FadeTransition>(fades).map((f) => f.opacity.value),
+          everyElement(1.0),
+        );
         await tester.pumpAndSettle();
-        expect(controller.offset, 480);
-        for (final expand in [true, false]) {
-          await tester.fling(topics, const Offset(0, -200), 1400);
-          await tester.pump(const Duration(milliseconds: 48));
-          expect(controller.position.isScrollingNotifier.value, isTrue);
-          final beforeToggle = controller.offset;
-          await tester.tap(below ? selector.last : selector.first);
-          await tester.pumpAndSettle();
-          expect(
-            find.text('Other').hitTestable(),
-            expand ? findsOneWidget : findsNothing,
-          );
-          expect(controller.offset, greaterThanOrEqualTo(beforeToggle));
+        expect(history.pixels, closeTo(offset, 1));
+
+        final header = below ? selector.last : selector.first;
+        await tester.tap(header);
+        await tester.pumpAndSettle();
+        await tester.tap(header);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tap(header);
+        await tester.pumpAndSettle();
+        await tester.tap(header);
+        await tester.pumpAndSettle();
+        expect(history.pixels, closeTo(offset, 1));
+
+        // Collapsing an already-scrolled-away picker keeps the visible topic
+        // under the finger, including when custom blocks return to the header.
+        await tester.tap(header);
+        await tester.pumpAndSettle();
+        history.jumpTo(1800);
+        await tester.pumpAndSettle();
+        final reading = tester
+            .widget<Text>(find.textContaining('Topic ').hitTestable().at(8))
+            .data!;
+        final topic = find.text(reading);
+        final readingY = tester.getCenter(topic).dy;
+        await tester.tap(header);
+        await tester.pump();
+        for (final ms in [60, 120, 200]) {
+          await tester.pump(Duration(milliseconds: ms));
+          expect(tester.getCenter(topic).dy, closeTo(readingY, 1));
         }
+        await tester.pumpAndSettle();
+
+        await tester.tap(header);
+        await tester.pumpAndSettle();
+        final other = find.text('Other').hitTestable();
+        final otherY = tester.getCenter(other).dy;
+        service.seedConversationsForTest([
+          Conversation(
+            title: 'Incoming topic',
+            assistantId: assistants.currentAssistantId,
+          ),
+          ...service.getAllConversations(),
+        ]);
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(other).dy, closeTo(otherY, 1));
+        await tester.runAsync(() => tester.tap(other));
+        await tester.pumpAndSettle();
+        await drawer.open();
+        await tester.pumpAndSettle();
+        expect(find.text('Other history 0').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -798,8 +829,7 @@ void main() {
           expect(topic, findsNothing);
 
           final list = find.byKey(const ValueKey('assistants-inline'));
-          final outer = Scrollable.of(tester.element(list)).position;
-          final initialRange = outer.maxScrollExtent - outer.minScrollExtent;
+          final position = Scrollable.of(tester.element(list)).position;
           final rows = find
               .descendant(of: list, matching: find.byType(IosCardPress))
               .hitTestable();
@@ -815,147 +845,99 @@ void main() {
             targetRow.hitTestable(),
             below ? rows.first : rows.last,
             Offset(0, below ? 180 : -180),
-            maxIteration: 8,
+            maxIteration: 10,
           );
           await tester.pumpAndSettle();
+          final edgeTopic = find.text('Topic ${below ? topicCount - 1 : 0}');
+          await tester.dragUntilVisible(
+            edgeTopic.hitTestable(),
+            targetRow,
+            Offset(0, below ? 90 : -90),
+            maxIteration: 10,
+          );
+          await tester.pumpAndSettle();
+          expect(
+            Scrollable.of(tester.element(edgeTopic)).position,
+            same(position),
+          );
           if (topicCount == 1) {
-            await tester.dragUntilVisible(
-              topic,
-              targetRow,
-              Offset(0, below ? 90 : -90),
-            );
-            await tester.pumpAndSettle();
             expect(targetRow.hitTestable(), findsOneWidget);
-            // A short history must report its real end even while the
-            // assistants still cover the conversation viewport.
-            expect(
-              outer.maxScrollExtent - outer.minScrollExtent,
-              closeTo(initialRange, 1),
-            );
             await tester.runAsync(() => tester.tap(targetRow));
             await tester.pumpAndSettle();
             expect(assistants.currentAssistantId, target.id);
           } else {
-            final pane = find
-                .ancestor(of: list, matching: find.byType(Scrollable))
-                .first;
-            await tester.dragUntilVisible(
-              topic,
-              pane,
-              Offset(0, below ? 160 : -160),
-              maxIteration: 6,
-            );
-            await tester.pumpAndSettle();
-            expect(topic, findsOneWidget);
             expect(
               find
                   .byType(SideDrawer.debugChatTileType, skipOffstage: false)
                   .evaluate()
                   .length,
-              lessThan(40),
+              lessThan(45),
             );
-            final history = find.descendant(
-              of: find.byType(SideDrawer),
-              matching: find.byType(ListView),
+            // Both rows must move together from the first update of a drag that
+            // starts on an already visible topic, even with assistants on screen.
+            await Scrollable.ensureVisible(
+              tester.element(edgeTopic),
+              alignment: .5,
             );
-            final inner = tester.widget<ListView>(history).controller!;
-            final intoTopics = below ? -1.0 : 1.0;
-            final topicEdge = below
-                ? outer.minScrollExtent
-                : outer.maxScrollExtent;
-            Future<void> expectCoasting(
-              double Function() offset,
-              double direction,
-            ) async {
-              const frame = Duration(milliseconds: 16);
-              final released = offset();
-              for (var i = 0; i < 30 && offset() == released; i++) {
-                await tester.pump(frame);
-              }
-              final first = offset();
-              expect((first - released) * direction, greaterThan(0));
-              await tester.pump(frame);
-              expect((offset() - first) * direction, greaterThan(1));
-            }
-
-            outer.jumpTo(topicEdge - intoTopics * 200);
-            inner.jumpTo(below ? 600 : 0);
-            await tester.pumpAndSettle();
-            final beforeFling = inner.offset;
-            await tester.fling(history, Offset(0, -intoTopics * 70), 1800);
-            expect((outer.pixels - topicEdge).abs(), greaterThan(50));
-            await expectCoasting(() => inner.offset, intoTopics);
-            await tester.pump(const Duration(milliseconds: 40));
-            expect(outer.pixels, closeTo(topicEdge, 1));
-            expect((inner.offset - beforeFling) * intoTopics, greaterThan(40));
-
-            final stopPoint = tester.getCenter(history);
-            await tester.tapAt(stopPoint);
-            final stopped = inner.offset;
-            await tester.pumpAndSettle();
-            expect(inner.offset, closeTo(stopped, 1));
-            expect(selectedTopic, isNull);
-            await tester.tapAt(stopPoint);
-            await tester.pumpAndSettle();
-            expect(selectedTopic, isNotNull);
-
-            // Release just before or just after reaching the topic edge.
-            for (final distance in [160.0, 20.0]) {
-              outer.jumpTo(topicEdge);
-              await tester.pumpAndSettle();
-              inner.jumpTo(
-                below ? inner.position.maxScrollExtent - distance : distance,
-              );
-              await tester.pumpAndSettle();
-              await tester.fling(history, Offset(0, intoTopics * 70), 1800);
-              await expectCoasting(() => outer.pixels, -intoTopics);
-              await tester.pumpAndSettle(const Duration(milliseconds: 16));
-              expect((topicEdge - outer.pixels) * intoTopics, greaterThan(40));
-            }
-
-            outer.jumpTo(below ? outer.minScrollExtent : outer.maxScrollExtent);
-            inner.jumpTo(below ? inner.position.maxScrollExtent - 40 : 40);
-            await tester.pumpAndSettle();
-            expect(targetRow.hitTestable(), findsNothing);
-            final drag = await tester.startGesture(tester.getCenter(history));
-            await drag.moveBy(Offset(0, below ? -24 : 24));
-            await tester.pump();
-            final fromEdge = below
-                ? inner.position.extentAfter
-                : inner.position.extentBefore;
-            final before = outer.pixels;
-            await drag.moveBy(Offset(0, below ? -140 : 140));
-            await tester.pump();
-            expect(inner.position.outOfRange, isFalse);
-            expect((outer.pixels - before).abs(), closeTo(140 - fromEdge, 1));
-            await drag.up();
             await tester.pumpAndSettle();
             expect(targetRow.hitTestable(), findsOneWidget);
-
-            inner.jumpTo(0);
-            outer.jumpTo(below ? outer.minScrollExtent : outer.maxScrollExtent);
+            final drag = await tester.startGesture(tester.getCenter(edgeTopic));
+            await drag.moveBy(const Offset(0, -24));
+            await tester.pump();
+            final assistantY = tester.getCenter(targetRow).dy;
+            final topicY = tester.getCenter(edgeTopic).dy;
+            await drag.moveBy(const Offset(0, -40));
+            await tester.pump();
+            expect(
+              tester.getCenter(targetRow).dy - assistantY,
+              closeTo(-40, 1),
+            );
+            expect(tester.getCenter(edgeTopic).dy - topicY, closeTo(-40, 1));
+            await drag.up();
             await tester.pumpAndSettle();
-            final older = find.text('Topic 14').hitTestable();
-            await tester.dragUntilVisible(
-              older,
-              history,
-              const Offset(0, -140),
+            await tester.fling(edgeTopic, Offset(0, below ? 90 : -90), 1500);
+            final released = position.pixels;
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 32));
+            expect(
+              (position.pixels - released) * (below ? -1 : 1),
+              greaterThan(5),
             );
             await tester.pumpAndSettle();
-            expect(older, findsOneWidget);
-            final topicPosition = tester.getCenter(older);
-            final header = find
-                .text(assistants.currentAssistant!.name)
-                .hitTestable();
-            await tester.tap(below ? header.last : header.first);
+            final viewport = find.descendant(
+              of: find.byType(SideDrawer),
+              matching: find.byType(CustomScrollView),
+            );
+            final stopPoint = tester.getCenter(viewport);
+            await tester.flingFrom(
+              stopPoint,
+              Offset(0, below ? 60 : -60),
+              1350,
+            );
             await tester.pump();
-            await tester.pump(const Duration(milliseconds: 60));
-            expect(rows, findsNothing);
-            await tester.tapAt(topicPosition);
+            await tester.pump(const Duration(milliseconds: 32));
+            await tester.tapAt(stopPoint);
+            final stopped = position.pixels;
             await tester.pumpAndSettle();
-            expect(selectedTopic, 'topic-14');
-            expect(list, findsNothing);
-            expect(older, findsOneWidget);
+            expect(position.pixels, closeTo(stopped, 1));
+            expect(selectedTopic, isNull);
+            final row = find
+                .byType(SideDrawer.debugChatTileType)
+                .hitTestable()
+                .first;
+            final title = tester
+                .widget<Text>(
+                  find
+                      .descendant(
+                        of: row,
+                        matching: find.textContaining('Topic '),
+                      )
+                      .first,
+                )
+                .data!;
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+            expect(selectedTopic, 'topic-${title.substring(6)}');
           }
           expect(tester.takeException(), isNull);
         },
