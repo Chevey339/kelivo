@@ -664,7 +664,26 @@ void main() {
         expect(recent, findsNothing);
 
         final selector = find.text('Current').hitTestable();
+        final visibleTopic = find.text('Topic 14').hitTestable();
+        void expectVisibleTopicOpaque() {
+          expect(visibleTopic, findsOneWidget);
+          final fades = find.ancestor(
+            of: visibleTopic,
+            matching: find.byType(FadeTransition),
+          );
+          expect(
+            tester
+                .widgetList<FadeTransition>(fades)
+                .map((f) => f.opacity.value),
+            everyElement(1.0),
+          );
+        }
+
+        expect(visibleTopic, findsOneWidget);
         await tester.tap(below ? selector.last : selector.first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 380));
+        expectVisibleTopicOpaque();
         await tester.pumpAndSettle();
         expect(find.text('Other'), findsNothing);
         final topics = find.descendant(
@@ -672,6 +691,18 @@ void main() {
           matching: find.byType(ListView),
         );
         final controller = tester.widget<ListView>(topics).controller!;
+        expect(controller.offset, 480);
+        service.seedConversationsForTest([
+          Conversation(
+            title: 'New topic',
+            assistantId: assistants.currentAssistantId,
+            updatedAt: DateTime(2026, 1, 2),
+          ),
+          ...service.getAllConversations(),
+        ]);
+        await tester.pump();
+        expectVisibleTopicOpaque();
+        await tester.pumpAndSettle();
         expect(controller.offset, 480);
         for (final expand in [true, false]) {
           await tester.fling(topics, const Offset(0, -200), 1400);
@@ -829,14 +860,21 @@ void main() {
             );
             final inner = tester.widget<ListView>(history).controller!;
             outer.jumpTo(below ? outer.minScrollExtent : outer.maxScrollExtent);
-            inner.jumpTo(below ? inner.position.maxScrollExtent : 0);
+            inner.jumpTo(below ? inner.position.maxScrollExtent - 40 : 40);
             await tester.pumpAndSettle();
             expect(targetRow.hitTestable(), findsNothing);
-            await tester.timedDrag(
-              history,
-              Offset(0, below ? -160 : 160),
-              const Duration(milliseconds: 350),
-            );
+            final drag = await tester.startGesture(tester.getCenter(history));
+            await drag.moveBy(Offset(0, below ? -24 : 24));
+            await tester.pump();
+            final fromEdge = below
+                ? inner.position.extentAfter
+                : inner.position.extentBefore;
+            final before = outer.pixels;
+            await drag.moveBy(Offset(0, below ? -140 : 140));
+            await tester.pump();
+            expect(inner.position.outOfRange, isFalse);
+            expect((outer.pixels - before).abs(), closeTo(140 - fromEdge, 1));
+            await drag.up();
             await tester.pumpAndSettle();
             expect(targetRow.hitTestable(), findsOneWidget);
 

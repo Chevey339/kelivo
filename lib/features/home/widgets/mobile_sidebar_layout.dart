@@ -12,7 +12,7 @@ class MobileSidebarLayout extends StatelessWidget {
     super.key,
     required this.layout,
     required this.blocks,
-    required this.buildConversations,
+    required this.conversations,
     required this.assistantList,
     this.assistantsExpanded = false,
     this.header,
@@ -24,7 +24,7 @@ class MobileSidebarLayout extends StatelessWidget {
   final SidebarLayout layout;
   final Map<SidebarBlock, Widget> blocks;
 
-  final Widget Function({required bool shrinkWrap}) buildConversations;
+  final Widget conversations;
   final Widget assistantList;
   final bool assistantsExpanded;
   final Widget? header;
@@ -34,23 +34,17 @@ class MobileSidebarLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topics = buildConversations(shrinkWrap: false);
-    final shrinkWrappedTopics = buildConversations(shrinkWrap: true);
     return TweenAnimationBuilder<double>(
       tween: Tween(end: assistantsExpanded ? 1.0 : 0.0),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 380),
       curve: sidebarExpandCurve,
-      builder: (context, fraction, _) => _buildLayout(
-        context,
-        fraction,
-        fraction == 0 ? topics : shrinkWrappedTopics,
-      ),
+      builder: (context, fraction, _) => _buildLayout(fraction),
     );
   }
 
-  Widget _buildLayout(BuildContext context, double fraction, Widget topics) {
+  Widget _buildLayout(double fraction) {
     final top = <Widget>[if (header != null) header!];
     final bottom = <Widget>[];
     var hasTopBlocks = false;
@@ -117,7 +111,7 @@ class MobileSidebarLayout extends StatelessWidget {
         key: const ValueKey('mobile-sidebar-topic-pane'),
         below: below,
         fade: fadeBottom ? fade : null,
-        child: topics,
+        child: conversations,
       ),
     ];
     return CustomMultiChildLayout(
@@ -171,7 +165,6 @@ class _TopicPaneState extends State<_TopicPane> {
   @override
   Widget build(BuildContext context) {
     final scrolling = ScrollConfiguration.of(context);
-    final withoutTopicDrags = scrolling.copyWith(dragDevices: const {});
     return SliverLayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.viewportMainAxisExtent;
@@ -186,10 +179,19 @@ class _TopicPaneState extends State<_TopicPane> {
         final partlyExposed =
             remaining < _minimumListHeight(height) &&
             extent - visible > precisionErrorTolerance;
-        final history = NotificationListener<ScrollNotification>(
+        final nested = constraints.precedingScrollExtent > 0;
+        final history = NotificationListener<OverscrollNotification>(
           onNotification: (event) => _revealAssistants(event, context),
           child: ScrollConfiguration(
-            behavior: partlyExposed ? withoutTopicDrags : scrolling,
+            behavior: nested
+                ? scrolling.copyWith(
+                    physics: const ClampingScrollPhysics(
+                      parent: RangeMaintainingScrollPhysics(),
+                    ),
+                    overscroll: false,
+                    dragDevices: partlyExposed ? const {} : null,
+                  )
+                : scrolling,
             child: Align(alignment: Alignment.topCenter, child: widget.child),
           ),
         );
@@ -245,29 +247,23 @@ class _TopicPaneState extends State<_TopicPane> {
     return false;
   }
 
-  // Transfer a drag past the history edge back to the assistant list. Android
-  // reports clamped overscroll, while iOS reports its bouncing position.
-  bool _revealAssistants(ScrollNotification event, BuildContext outerContext) {
-    if (event.depth != 0 || event.metrics.axis != Axis.vertical) return false;
-    final metrics = event.metrics;
-    if ((widget.below ? metrics.extentAfter : metrics.extentBefore) > 0) {
+  // Only the distance left after the topic list reaches its edge moves the pane.
+  bool _revealAssistants(
+    OverscrollNotification event,
+    BuildContext outerContext,
+  ) {
+    if (event.depth != 0 ||
+        event.metrics.axis != Axis.vertical ||
+        event.dragDetails == null ||
+        (widget.below ? event.overscroll <= 0 : event.overscroll >= 0)) {
       return false;
     }
-    final drag = switch (event) {
-      OverscrollNotification() => event.dragDetails,
-      ScrollUpdateNotification() when metrics.outOfRange => event.dragDetails,
-      _ => null,
-    };
-    final delta = drag?.delta.dy ?? 0.0;
-    final towardsAssistants = widget.below ? -delta : delta;
-    if (towardsAssistants > 0) {
-      final outer = Scrollable.of(outerContext).position;
-      final target = (outer.pixels - delta).clamp(
-        outer.minScrollExtent,
-        outer.maxScrollExtent,
-      );
-      if (target != outer.pixels) outer.jumpTo(target);
-    }
+    final outer = Scrollable.of(outerContext).position;
+    final target = (outer.pixels + event.overscroll).clamp(
+      outer.minScrollExtent,
+      outer.maxScrollExtent,
+    );
+    if (target != outer.pixels) outer.jumpTo(target);
     return false;
   }
 }
