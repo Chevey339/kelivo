@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../core/models/sidebar_layout.dart';
+import 'mobile_sidebar_entries.dart' show sidebarExpandCurve;
 
 class MobileSidebarLayout extends StatelessWidget {
   const MobileSidebarLayout({
@@ -32,6 +34,23 @@ class MobileSidebarLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final topics = buildConversations(shrinkWrap: false);
+    final shrinkWrappedTopics = buildConversations(shrinkWrap: true);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: assistantsExpanded ? 1.0 : 0.0),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 380),
+      curve: sidebarExpandCurve,
+      builder: (context, fraction, _) => _buildLayout(
+        context,
+        fraction,
+        fraction == 0 ? topics : shrinkWrappedTopics,
+      ),
+    );
+  }
+
+  Widget _buildLayout(BuildContext context, double fraction, Widget topics) {
     final top = <Widget>[if (header != null) header!];
     final bottom = <Widget>[];
     var hasTopBlocks = false;
@@ -55,8 +74,28 @@ class MobileSidebarLayout extends StatelessWidget {
     if (assistant != null) {
       final section = below ? bottom : top;
       final index = section.indexOf(assistant) + (below ? 0 : 1);
-      section.insert(index, assistantList);
-      if (assistantsExpanded) {
+      section.insert(
+        index,
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, below ? 12 : 0, 16, 0),
+          child: fraction == 0
+              ? const SizedBox.shrink()
+              : ClipRect(
+                  key: const ValueKey('assistants-inline'),
+                  child: Align(
+                    alignment: below
+                        ? Alignment.bottomCenter
+                        : Alignment.topCenter,
+                    heightFactor: fraction,
+                    child: IgnorePointer(
+                      ignoring: !assistantsExpanded,
+                      child: assistantList,
+                    ),
+                  ),
+                ),
+        ),
+      );
+      if (fraction > 0) {
         // Keep the selector anchored. Blocks between it and the conversations
         // scroll with the assistants in their configured order.
         final start = below ? 0 : index;
@@ -66,60 +105,19 @@ class MobileSidebarLayout extends StatelessWidget {
       }
     }
 
-    // The topic list stays mounted across expansion, including during a fling.
-    final topics = buildConversations(shrinkWrap: false);
-    final shrinkWrappedTopics = inline.isEmpty
-        ? topics
-        : buildConversations(shrinkWrap: true);
-    final scrolling = ScrollConfiguration.of(context);
-    final withoutTopicDrags = scrolling.copyWith(dragDevices: const {});
     const bottomEdge = ValueKey('mobile-sidebar-bottom-edge');
     final panes = <Widget>[
-      SliverToBoxAdapter(
+      _AssistantPane(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: inline,
         ),
       ),
-      SliverLayoutBuilder(
+      _TopicPane(
         key: const ValueKey('mobile-sidebar-topic-pane'),
-        builder: (context, constraints) {
-          final height = constraints.viewportMainAxisExtent;
-          final remaining = math.max(
-            0.0,
-            height - constraints.precedingScrollExtent,
-          );
-          final overflow = remaining < _minimumListHeight(height);
-          final partlyExposed =
-              overflow &&
-              height - constraints.remainingPaintExtent >
-                  precisionErrorTolerance;
-          return SliverToBoxAdapter(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: remaining,
-                maxHeight: overflow ? height : remaining,
-              ),
-              child: Stack(
-                fit: StackFit.passthrough,
-                children: [
-                  // Finish revealing the history before a new drag
-                  // inside it starts moving the conversations.
-                  NotificationListener<ScrollNotification>(
-                    onNotification: (event) =>
-                        _revealAssistants(event, context, below),
-                    child: ScrollConfiguration(
-                      behavior: partlyExposed ? withoutTopicDrags : scrolling,
-                      child: overflow ? shrinkWrappedTopics : topics,
-                    ),
-                  ),
-                  if (fade != null && fadeBottom)
-                    Positioned(left: 0, right: 0, bottom: 0, child: fade!),
-                ],
-              ),
-            ),
-          );
-        },
+        below: below,
+        fade: fadeBottom ? fade : null,
+        child: topics,
       ),
     ];
     return CustomMultiChildLayout(
@@ -149,24 +147,119 @@ class MobileSidebarLayout extends StatelessWidget {
       ],
     );
   }
+}
+
+class _TopicPane extends StatefulWidget {
+  const _TopicPane({
+    super.key,
+    required this.below,
+    this.fade,
+    required this.child,
+  });
+
+  final bool below;
+  final Widget? fade;
+  final Widget child;
+
+  @override
+  State<_TopicPane> createState() => _TopicPaneState();
+}
+
+class _TopicPaneState extends State<_TopicPane> {
+  double _contentExtent = double.infinity;
+
+  @override
+  Widget build(BuildContext context) {
+    final scrolling = ScrollConfiguration.of(context);
+    final withoutTopicDrags = scrolling.copyWith(dragDevices: const {});
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.viewportMainAxisExtent;
+        final remaining = math.max(
+          0.0,
+          height - constraints.precedingScrollExtent,
+        );
+        // A short history ends at its last row. A longer history can take the
+        // full viewport as the user scrolls past the assistant groups.
+        final extent = _contentExtent.clamp(remaining, height);
+        final visible = constraints.remainingPaintExtent.clamp(0.0, extent);
+        final partlyExposed =
+            remaining < _minimumListHeight(height) &&
+            extent - visible > precisionErrorTolerance;
+        final history = NotificationListener<ScrollNotification>(
+          onNotification: (event) => _revealAssistants(event, context),
+          child: ScrollConfiguration(
+            behavior: partlyExposed ? withoutTopicDrags : scrolling,
+            child: Align(alignment: Alignment.topCenter, child: widget.child),
+          ),
+        );
+        return SliverToBoxAdapter(
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (event) =>
+                _updateContentExtent(event, remaining, height),
+            child: SizedBox(
+              height: extent,
+              child: Align(
+                alignment: widget.below
+                    ? Alignment.bottomCenter
+                    : Alignment.topCenter,
+                child: SizedBox(
+                  height: visible,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      history,
+                      if (widget.fade != null)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: widget.fade!,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  bool _updateContentExtent(
+    ScrollMetricsNotification event,
+    double remaining,
+    double height,
+  ) {
+    if (event.depth != 0 || event.metrics.axis != Axis.vertical) return false;
+    final next = event.metrics.extentTotal;
+    final change =
+        next.clamp(remaining, height) - _contentExtent.clamp(remaining, height);
+    if (change.abs() > precisionErrorTolerance) {
+      setState(() => _contentExtent = next);
+    } else {
+      _contentExtent = next;
+    }
+    return false;
+  }
 
   // Transfer a drag past the history edge back to the assistant list. Android
   // reports clamped overscroll, while iOS reports its bouncing position.
-  bool _revealAssistants(
-    ScrollNotification event,
-    BuildContext outerContext,
-    bool below,
-  ) {
+  bool _revealAssistants(ScrollNotification event, BuildContext outerContext) {
     if (event.depth != 0 || event.metrics.axis != Axis.vertical) return false;
     final metrics = event.metrics;
-    if ((below ? metrics.extentAfter : metrics.extentBefore) > 0) return false;
+    if ((widget.below ? metrics.extentAfter : metrics.extentBefore) > 0) {
+      return false;
+    }
     final drag = switch (event) {
       OverscrollNotification() => event.dragDetails,
       ScrollUpdateNotification() when metrics.outOfRange => event.dragDetails,
       _ => null,
     };
     final delta = drag?.delta.dy ?? 0.0;
-    final towardsAssistants = below ? -delta : delta;
+    final towardsAssistants = widget.below ? -delta : delta;
     if (towardsAssistants > 0) {
       final outer = Scrollable.of(outerContext).position;
       final target = (outer.pixels - delta).clamp(
@@ -176,6 +269,38 @@ class MobileSidebarLayout extends StatelessWidget {
       if (target != outer.pixels) outer.jumpTo(target);
     }
     return false;
+  }
+}
+
+class _AssistantPane extends SliverToBoxAdapter {
+  const _AssistantPane({required super.child});
+
+  @override
+  RenderSliverToBoxAdapter createRenderObject(BuildContext context) =>
+      _RenderAssistantPane();
+}
+
+class _RenderAssistantPane extends RenderSliverToBoxAdapter {
+  double _previousExtent = 0;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final previous = _previousExtent;
+    final extent = geometry!.scrollExtent;
+    _previousExtent = extent;
+    if (constraints.growthDirection != GrowthDirection.reverse ||
+        previous == 0 ||
+        extent == 0 ||
+        constraints.scrollOffset <= 0) {
+      return;
+    }
+    // A bottom picker grows from its lower edge. Keep the scrolled content
+    // in place as a group below its heading changes height.
+    final correction = math.max(-constraints.scrollOffset, extent - previous);
+    if (correction.abs() > precisionErrorTolerance) {
+      geometry = SliverGeometry(scrollOffsetCorrection: correction);
+    }
   }
 }
 

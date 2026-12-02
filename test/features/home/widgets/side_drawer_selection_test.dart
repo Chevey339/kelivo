@@ -252,13 +252,10 @@ void main() {
     await tester.tap(find.text(name).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 70));
-    final scroller = find.byKey(const ValueKey('assistants-inline'));
-    final animation = find
-        .ancestor(of: scroller, matching: find.byType(AnimatedSize))
-        .first;
-    final midway = tester.getRect(animation);
+    final list = find.byKey(const ValueKey('assistants-inline'));
+    final midway = tester.getRect(list);
     await tester.pumpAndSettle();
-    final expanded = tester.getRect(animation);
+    final expanded = tester.getRect(list);
     expect(midway.width, expanded.width);
     expect(midway.left, expanded.left);
     expect(midway.height, lessThan(expanded.height));
