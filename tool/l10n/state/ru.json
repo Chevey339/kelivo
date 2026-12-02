@@ -5758,5 +5758,19 @@
   "tokenUsageMultiRequest": "699b2a4cbe8d33e8f665f66f99c2f6e1204d54baf6755fe8fd641ac4afa42012",
   "tokenUsageShowWholeTurn": "75378bae429dc502881b747e6f67ea8611cd344f4697ba77a252c410b611445d",
   "tokenUsagePreviewMobile": "a7f65904b85ecd1714aa842a36ccfbb3b6778566aca909336c4d0c3d2035ebc1",
-  "tokenUsagePreviewDesktop": "7b60e36cdcb4936043af89c66b090b66cfd8ae2eb17a78d93ad906a62f208637"
+  "tokenUsagePreviewDesktop": "7b60e36cdcb4936043af89c66b090b66cfd8ae2eb17a78d93ad906a62f208637",
+  "mediaPricingTitle": "d3c08db92cb041620a197e6a4264dae1832533065eb64dcedaf3c50eb8983ffe",
+  "mediaPricingCatalog": "f7bdb421c1036480f4769ede12e7d8612d9fff6043f33b4116c36c7394d9086f",
+  "mediaPricingUnit": "4381be41e65941da00fff2d4516b806d96932af36020ba2c90810919ee406dff",
+  "mediaPricingRate": "2f44009cb92057f566061e150a1b61119e3f5e336e914d8f4809a15e15e91459",
+  "mediaPricingRequest": "af71ed310216fa641393f8dcb207a96cd497ad5f4fe5bdb1444d71f8eb37fc2e",
+  "mediaPricingImage": "f2db34b099ab1b27313c4b07e733d5226ff21394d14ce117cc4adc6249eff896",
+  "mediaPricingVideo": "508784d0c5155136e4556175c8437be8a3a064c024d591ab266bf8e043fb3824",
+  "mediaPricingSecond": "1e30c04d1ebabe24b85b1d8d686d67bd098df28c4706325e38c2fa914c7d43db",
+  "mediaPricingMegapixel": "0df42b18e57882ca0530c7173527cf7705e20ae2a26b6bc971ccede71ed71a03",
+  "mediaPricingTokens": "5620b54f3f1ba1b473c085326209fea5308bc4e1d0546500354a0931b5e506a3",
+  "mediaPricingRefresh": "df8d5bddf2acbe6b39224fb6086f84414dbeb461bcc1b32cd6d53e33e6468762",
+  "statsMediaVideoCount": "ee82efa354aa9d8a5e16b446766446c85d08b0dc99448f0c8e32cef14c6bc07c",
+  "statsMediaSeconds": "c6d750c66ad22b127a27d3a54aa6f832c5975be43226a851d6b34f291380117b",
+  "statsMediaUnpriced": "b70faacf989e281393204f48af86f6d07a978b0ae2925cf63e7a9b020fd25283"
 }

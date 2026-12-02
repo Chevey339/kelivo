@@ -34685,6 +34685,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move it outside the loop so all three retries share the same key and the server can detect duplicates.'**
   String get tokenUsagePreviewDesktop;
+
+  /// Section title in the image and video model editor for the cost of generating media.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation pricing'**
+  String get mediaPricingTitle;
+
+  /// Automatic option in the media pricing unit menu. Uses the current models.dev reference price for this provider and model.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog reference price'**
+  String get mediaPricingCatalog;
+
+  /// Label for the billing unit selector in the media model editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing unit'**
+  String get mediaPricingUnit;
+
+  /// Amount paid per selected billing unit in the image or video model editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit price'**
+  String get mediaPricingRate;
+
+  /// Media billing unit. One successful upstream generation request, including one that returns multiple outputs.
+  ///
+  /// In en, this message translates to:
+  /// **'Per request'**
+  String get mediaPricingRequest;
+
+  /// Image model billing unit, charged for each generated image.
+  ///
+  /// In en, this message translates to:
+  /// **'Per image'**
+  String get mediaPricingImage;
+
+  /// Video model billing unit, charged for each generated video.
+  ///
+  /// In en, this message translates to:
+  /// **'Per video'**
+  String get mediaPricingVideo;
+
+  /// Video pricing unit for a second of generated video duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Per second of video'**
+  String get mediaPricingSecond;
+
+  /// Image pricing unit for one million generated output pixels.
+  ///
+  /// In en, this message translates to:
+  /// **'Per megapixel'**
+  String get mediaPricingMegapixel;
+
+  /// Media pricing unit for one million tokens. The image or video editor accepts separate input and output token rates.
+  ///
+  /// In en, this message translates to:
+  /// **'Per 1M tokens'**
+  String get mediaPricingTokens;
+
+  /// Button in the media model pricing form that updates the models.dev catalog online.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh reference price'**
+  String get mediaPricingRefresh;
+
+  /// Number of generated videos in usage statistics. The count is the actual number of outputs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 video} other{{count} videos}}'**
+  String statsMediaVideoCount(int count);
+
+  /// Generated video playback duration in usage statistics. The seconds placeholder is a formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s of video'**
+  String statsMediaSeconds(String seconds);
+
+  /// Usage statistics notice when requests from count models have no known price, including media requests with no tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 model has unpriced requests} other{{count} models have unpriced requests}}'**
+  String statsMediaUnpriced(int count);
 }
 
 class _AppLocalizationsDelegate

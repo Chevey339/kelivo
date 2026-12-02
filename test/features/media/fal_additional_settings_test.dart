@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:Kelivo/core/database/business_settings_router.dart';
 import 'package:Kelivo/core/database/media_repository.dart';
+import 'package:Kelivo/core/database/usage_ledger_repository.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/media/adapters/fal_media.dart';
@@ -12,6 +13,7 @@ import 'package:Kelivo/core/services/media/fal_batch_state.dart';
 import 'package:Kelivo/core/services/media/media_request.dart';
 import 'package:Kelivo/core/services/media/media_file_store.dart';
 import 'package:Kelivo/core/services/media/media_generation_runner.dart';
+import 'package:Kelivo/core/services/usage/usage_recorder.dart';
 import 'package:Kelivo/features/media/providers/media_creation_controller.dart';
 import 'package:Kelivo/features/media/widgets/creation_advanced_options.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -158,8 +160,9 @@ Future<MediaCreationController> _controller(
   fetch,
   MediaFileStore files = const MediaFileStore(),
   http.Client Function()? client,
+  BusinessTestHarness? harness,
 }) async {
-  final harness = await createBusinessTestHarness(
+  harness ??= await createBusinessTestHarness(
     initial: {BusinessKeyRegistry.creationAutoTitleKey: false},
   );
   final settings = SettingsProvider(harness.preferences);
@@ -559,7 +562,12 @@ void main() {
         apiKey: 'fixture',
         models: [id],
         modelOverrides: {
-          id: {'falEndpoint': desc},
+          id: {
+            'falEndpoint': desc,
+            'mediaPricing': {
+              'output': {'unit': 'megapixel', 'price': 1},
+            },
+          },
         },
       );
       final root = await Directory.systemTemp.createTemp('fal-retry');
@@ -568,8 +576,15 @@ void main() {
         image.encodePng(image.Image(width: 4, height: 4)),
       );
       var posts = 0, gets = 0;
+      final harness = await createBusinessTestHarness(
+        initial: {BusinessKeyRegistry.creationAutoTitleKey: false},
+      );
+      final ledger = UsageLedgerRepository(harness.database);
+      UsageRecorder.instance.attach(ledger);
+      addTearDown(UsageRecorder.instance.detach);
       final media = await _controller(
         provider,
+        harness: harness,
         fetch: (_, _, _) async => desc,
         files: MediaFileStore(
           directory: () async => Directory('${root.path}/generations'),
@@ -607,6 +622,13 @@ void main() {
         request: request,
       );
       expect(await first.completed, GenerationStatus.partial);
+      expect(
+        (await ledger.queryRequests(
+          dayStart: null,
+          dayEnd: null,
+        )).single.costMicros,
+        isNull,
+      );
       final repo = media.runner.repository;
       final retained = (await repo.itemsForBatch(first.batchId)).single;
       final row = (await repo.batch(first.batchId))!;
@@ -622,6 +644,12 @@ void main() {
       expect(results.map((r) => r.ordinal), [0, 1]);
       expect(results.first.id, retained.id);
       expect((posts, gets), (1, 2));
+      final usage = (await ledger.queryRequests(
+        dayStart: null,
+        dayEnd: null,
+      )).single;
+      expect(usage.costMicros, 32);
+      expect(usage.media!.count, 2);
     },
   );
 

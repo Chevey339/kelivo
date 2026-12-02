@@ -47,7 +47,9 @@ class ReplicateMediaAdapter implements MediaAdapter {
         contentType: MediaType.parse(mimeFromPath(path)),
       ),
     );
-    final data = await readMediaJson(await context.send(upload));
+    final data = await readMediaJson(
+      await context.send(upload, submission: false),
+    );
     final url = mediaResultUri((data['urls'] as Map?)?['get']);
     if (url == null) {
       throw const MediaFailure(

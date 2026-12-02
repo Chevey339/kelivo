@@ -106,8 +106,33 @@ UsagePrice? resolveUsagePrice(
     return null;
   }
   final input = pricing.input ?? 0;
+  final converted = convertModelCost(
+    ModelCost(amount: 1, currency: pricing.currency),
+    priceRate: priceRate,
+    topUpRate: topUpRate,
+    topUpCurrency: topUpCurrency,
+    currency: currency,
+  );
+  final factor = converted.amount;
+  final unit = converted.currency;
+  return UsagePrice(
+    input: input * factor,
+    output: (pricing.output ?? 0) * factor,
+    cacheRead: (pricing.cacheRead ?? input * 0.1) * factor,
+    cacheWrite: (pricing.cacheWrite ?? input * (claude ? 1.25 : 1)) * factor,
+    currency: unit,
+  );
+}
+
+ModelCost convertModelCost(
+  ModelCost cost, {
+  double priceRate = 1,
+  double? topUpRate,
+  String? topUpCurrency,
+  UsageCurrency? currency,
+}) {
   var factor = priceRate;
-  var unit = pricing.currency;
+  var unit = cost.currency;
   if (topUpRate != null && topUpRate > 0 && topUpCurrency != null) {
     factor *= topUpRate;
     unit = topUpCurrency;
@@ -117,13 +142,7 @@ UsagePrice? resolveUsagePrice(
     factor *= rate;
     unit = currency!.display;
   }
-  return UsagePrice(
-    input: input * factor,
-    output: (pricing.output ?? 0) * factor,
-    cacheRead: (pricing.cacheRead ?? input * 0.1) * factor,
-    cacheWrite: (pricing.cacheWrite ?? input * (claude ? 1.25 : 1)) * factor,
-    currency: unit,
-  );
+  return ModelCost(amount: cost.amount * factor, currency: unit);
 }
 
 ModelCost? estimateModelCost(

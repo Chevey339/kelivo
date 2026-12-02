@@ -1,4 +1,5 @@
 import 'token_usage.dart';
+import 'media_pricing.dart';
 
 /// Why a model request was made. Stored by name in the usage ledger.
 enum UsagePurpose {
@@ -51,6 +52,8 @@ final class UsageEvent {
     this.status = UsageStatus.ok,
     this.durationMs,
     this.ttftMs,
+    this.mediaRequestId,
+    this.media,
     this.costMicros,
     this.currency,
   });
@@ -67,6 +70,8 @@ final class UsageEvent {
   final UsageStatus status;
   final int? durationMs;
   final int? ttftMs;
+  final String? mediaRequestId;
+  final MediaUsage? media;
   final int? costMicros;
   final String? currency;
 
@@ -85,6 +90,8 @@ final class UsageEvent {
     status: status,
     durationMs: durationMs,
     ttftMs: ttftMs,
+    mediaRequestId: mediaRequestId,
+    media: media,
     costMicros: costMicros,
     currency: currency,
   );

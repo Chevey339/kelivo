@@ -1,6 +1,11 @@
 import 'dart:math';
+import 'dart:convert';
+
+import '../models/media_creation.dart';
+import '../models/media_pricing.dart';
 
 import 'package:drift/drift.dart';
+import 'package:collection/collection.dart';
 
 import '../models/usage_event.dart';
 import '../utils/model_cost.dart';
@@ -26,6 +31,9 @@ final class UsageDayTotal {
     required this.costMicros,
     required this.speedTokens,
     required this.speedMs,
+    this.imageCount = 0,
+    this.videoCount = 0,
+    this.videoSeconds = 0,
   });
 
   final int localDay;
@@ -46,6 +54,8 @@ final class UsageDayTotal {
   final int costMicros;
   final int speedTokens;
   final int speedMs;
+  final int imageCount, videoCount;
+  final double videoSeconds;
 
   /// The same totals with the cost restated in another currency.
   UsageDayTotal withCost(int costMicros, String currency) => UsageDayTotal(
@@ -65,6 +75,9 @@ final class UsageDayTotal {
     costMicros: costMicros,
     speedTokens: speedTokens,
     speedMs: speedMs,
+    imageCount: imageCount,
+    videoCount: videoCount,
+    videoSeconds: videoSeconds,
   );
 }
 
@@ -143,6 +156,7 @@ final class UsageRequestRow {
     required this.costMicros,
     required this.currency,
     required this.backfilled,
+    this.media,
   });
 
   final int id;
@@ -162,6 +176,7 @@ final class UsageRequestRow {
   final int? costMicros;
   final String? currency;
   final bool backfilled;
+  final MediaUsage? media;
 }
 
 final class UsageStats {
@@ -209,16 +224,20 @@ class UsageLedgerRepository {
     INSERT INTO usage_event_rows (timestamp, local_day, purpose, provider_id,
       model_id, assistant_id, conversation_id, message_id, input_tokens,
       output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
-      estimated, status, duration_ms, ttft_ms, cost_micros, currency)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+      estimated, status, duration_ms, ttft_ms, cost_micros, currency, media_request_id, media_usage_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(media_request_id) DO NOTHING;
   ''';
 
+  // Runs immediately after _insertEvent on the same connection. Replaying a
+  // recovered media receipt changes zero rows and must not increase the day.
   static const _addToDay = '''
     INSERT INTO usage_day_rows (local_day, provider_id, model_id, purpose,
       assistant_id, currency, requests, estimated_requests, input_tokens,
       output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
-      cost_micros, speed_tokens, speed_ms)
-    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      cost_micros, speed_tokens, speed_ms, image_count, video_count, video_seconds)
+    SELECT ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    WHERE changes() > 0
     ON CONFLICT (local_day, provider_id, model_id, purpose, assistant_id,
       currency) DO UPDATE SET
       requests = requests + 1,
@@ -230,7 +249,10 @@ class UsageLedgerRepository {
       reasoning_tokens = reasoning_tokens + excluded.reasoning_tokens,
       cost_micros = cost_micros + excluded.cost_micros,
       speed_tokens = speed_tokens + excluded.speed_tokens,
-      speed_ms = speed_ms + excluded.speed_ms;
+      speed_ms = speed_ms + excluded.speed_ms,
+      image_count = image_count + excluded.image_count,
+      video_count = video_count + excluded.video_count,
+      video_seconds = video_seconds + excluded.video_seconds;
   ''';
 
   /// Appends requests and their day totals in one transaction.
@@ -242,7 +264,9 @@ class UsageLedgerRepository {
         final day = event.localDay;
         final assistantId = event.assistantId?.trim() ?? '';
         final generationMs = (event.durationMs ?? 0) - (event.ttftMs ?? 0);
+        final media = event.media;
         final speedKnown =
+            media == null &&
             event.status == UsageStatus.ok &&
             usage.completionTokens > 0 &&
             generationMs > 0;
@@ -266,6 +290,8 @@ class UsageLedgerRepository {
           event.ttftMs,
           event.costMicros,
           event.costMicros == null ? null : event.currency,
+          event.mediaRequestId,
+          media == null ? null : jsonEncode(media.toJson()),
         ]);
         batch.customStatement(_addToDay, [
           day,
@@ -283,10 +309,65 @@ class UsageLedgerRepository {
           event.costMicros ?? 0,
           speedKnown ? usage.completionTokens : 0,
           speedKnown ? generationMs : 0,
+          media?.mode == MediaMode.image ? media!.count : 0,
+          media?.mode == MediaMode.video ? media!.count : 0,
+          media?.seconds ?? 0.0,
         ]);
       }
     });
   }
+
+  /// A downloaded receipt may reveal dimensions that were unavailable when
+  /// the provider first returned its files. Keep the original request and day.
+  Future<bool> recoverMediaReceipt(
+    String id,
+    MediaUsage recovered,
+    ModelCost? Function(MediaUsage) priceOf,
+  ) => _db.transaction(() async {
+    final events = _db.usageEventRows;
+    final row = await (_db.select(
+      events,
+    )..where((e) => e.mediaRequestId.equals(id))).getSingleOrNull();
+    if (row == null) return false;
+    final original = jsonDecode(row.mediaUsageJson!) as Map<String, dynamic>;
+    final merged = {
+      ...recovered.toJson(),
+      ...original,
+      if (recovered.attributes.isNotEmpty)
+        'attributes': {
+          ...recovered.attributes,
+          ...?original['attributes'] as Map?,
+        },
+      if (recovered.tokens.isNotEmpty)
+        'tokens': {...recovered.tokens, ...?original['tokens'] as Map?},
+    };
+    if (const DeepCollectionEquality().equals(merged, original)) return true;
+    final media = MediaUsage.fromJson(merged);
+    final cost = row.costMicros == null ? priceOf(media) : null;
+    final usage = media.tokenUsage;
+    await (_db.update(events)..where((e) => e.id.equals(row.id))).write(
+      UsageEventRowsCompanion(
+        mediaUsageJson: Value(jsonEncode(merged)),
+        inputTokens: Value(usage.promptTokens),
+        outputTokens: Value(usage.completionTokens),
+        cacheReadTokens: Value(usage.cachedTokens),
+        reasoningTokens: Value(usage.reasoningTokens),
+        costMicros: cost == null
+            ? const Value.absent()
+            : Value((cost.amount * 1000000).round()),
+        currency: cost == null ? const Value.absent() : Value(cost.currency),
+      ),
+    );
+    await _db.customStatement(
+      'DELETE FROM usage_day_rows WHERE local_day = ?',
+      [row.localDay],
+    );
+    await _db.customStatement(
+      AppDatabase.usageDayRebuildSql('WHERE local_day = ?'),
+      [row.localDay],
+    );
+    return true;
+  });
 
   static ({String where, List<Variable> variables}) _dayRange(
     int? dayStart,
@@ -538,6 +619,9 @@ class UsageLedgerRepository {
     costMicros: row.read<int>('cost_micros'),
     speedTokens: row.read<int>('speed_tokens'),
     speedMs: row.read<int>('speed_ms'),
+    imageCount: row.read<int>('image_count'),
+    videoCount: row.read<int>('video_count'),
+    videoSeconds: row.read<double>('video_seconds'),
   );
 
   /// One page of requests, newest day first. Pass the last row as [after] to
@@ -601,8 +685,14 @@ class UsageLedgerRepository {
           costMicros: row.readNullable<int>('cost_micros'),
           currency: row.readNullable<String>('currency'),
           backfilled: row.read<String>('source') == 'backfill',
+          media: _readMedia(row),
         ),
     ];
+  }
+
+  static MediaUsage? _readMedia(QueryRow row) {
+    final raw = row.readNullable<String>('media_usage_json');
+    return raw == null ? null : MediaUsage.fromJson(jsonDecode(raw) as Map);
   }
 
   static const _backfillPricedKey = 'usage_backfill_priced_v1';
@@ -676,6 +766,8 @@ class UsageLedgerRepository {
     required int? dayStart,
     required int? dayEnd,
     required UsagePriceLookup priceOf,
+    ModelCost? Function(String provider, String model, MediaUsage usage)?
+    mediaCostOf,
     bool onlyMissing = false,
     bool onlyBackfill = false,
     (String, String)? model,
@@ -715,7 +807,7 @@ class UsageLedgerRepository {
               + cache_read_tokens * ? + cache_write_tokens * ?
               + output_tokens * ?) AS INTEGER),
             currency = ?
-          WHERE provider_id = ? AND model_id = ? $and;
+          WHERE provider_id = ? AND model_id = ? AND media_usage_json IS NULL $and;
         ''',
           [
             price.input,
@@ -728,6 +820,38 @@ class UsageLedgerRepository {
             ...scopeValues,
           ],
         );
+      }
+      if (mediaCostOf != null && !onlyBackfill) {
+        var after = 0;
+        while (true) {
+          final page = await _db
+              .customSelect(
+                'SELECT id, provider_id, model_id, media_usage_json FROM usage_event_rows '
+                'WHERE media_request_id IS NOT NULL AND id > ? $and ORDER BY id LIMIT 256',
+                variables: [
+                  Variable<int>(after),
+                  for (final value in scopeValues) Variable(value),
+                ],
+              )
+              .get();
+          if (page.isEmpty) break;
+          await _db.batch((batch) {
+            for (final row in page) {
+              after = row.read<int>('id');
+              final cost = mediaCostOf(
+                row.read<String>('provider_id'),
+                row.read<String>('model_id'),
+                _readMedia(row)!,
+              );
+              if (cost != null) {
+                batch.customStatement(
+                  'UPDATE usage_event_rows SET cost_micros = ?, currency = ? WHERE id = ?',
+                  [(cost.amount * 1000000).round(), cost.currency, after],
+                );
+              }
+            }
+          });
+        }
       }
       await _db.customStatement('DELETE FROM usage_day_rows ${range.where};', [
         for (final v in range.variables) v.value,

@@ -30,7 +30,12 @@ void main() {
   test(
     'installation gate rejects every unpublished SQLite schema without mutation',
     () async {
-      const unpublished = <int>[4, 9, 10, 11, 42];
+      const unpublished = <int>[
+        4,
+        AppDatabase.currentSchemaVersion + 1,
+        AppDatabase.currentSchemaVersion + 2,
+        42,
+      ];
       for (final schemaVersion in unpublished) {
         expect(
           AppDatabase.publishedSchemaVersions,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../database/usage_ledger_repository.dart';
+import '../../models/media_pricing.dart';
 import '../../models/usage_event.dart';
 import '../../utils/model_cost.dart';
 
@@ -37,6 +38,20 @@ final class UsageRecorder {
   bool get isAttached => _ledger != null;
 
   void attach(UsageLedgerRepository ledger) => _ledger = ledger;
+
+  Future<bool> recoverMediaReceipt(
+    String id,
+    MediaUsage usage,
+    ModelCost? Function(MediaUsage) priceOf,
+  ) async {
+    final ledger = _ledger;
+    if (ledger == null) return false;
+    await flush();
+    if (!identical(ledger, _ledger)) return false;
+    final found = await ledger.recoverMediaReceipt(id, usage, priceOf);
+    if (found) revision.value++;
+    return found;
+  }
 
   /// Writes what is queued, then stops recording. Call before the database
   /// closes or is replaced.

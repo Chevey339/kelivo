@@ -16,6 +16,7 @@ import '../widgets/model_spec_form/advanced_section.dart';
 import '../widgets/model_spec_form/basic_section.dart';
 import '../widgets/model_spec_form/builtin_tools_section.dart';
 import '../widgets/model_spec_form/limits_pricing_section.dart';
+import '../widgets/model_spec_form/media_pricing_section.dart';
 import '../widgets/model_spec_form/modality_ability_section.dart';
 import '../widgets/model_spec_form/model_spec_form_controller.dart';
 import '../widgets/model_spec_form/reasoning_section.dart';
@@ -25,6 +26,7 @@ Future<bool?> showModelSpecEditPage(
   BuildContext context, {
   required String providerKey,
   required String modelKey,
+  bool openPricing = false,
 }) {
   return Navigator.of(context).push<bool>(
     MaterialPageRoute(
@@ -32,6 +34,7 @@ Future<bool?> showModelSpecEditPage(
         providerKey: providerKey,
         modelKey: modelKey,
         isNew: false,
+        openPricing: openPricing,
       ),
     ),
   );
@@ -58,11 +61,12 @@ class ModelSpecEditPage extends StatefulWidget {
     required this.providerKey,
     required this.modelKey,
     required this.isNew,
+    this.openPricing = false,
   });
 
   final String providerKey;
   final String modelKey;
-  final bool isNew;
+  final bool isNew, openPricing;
 
   @override
   State<ModelSpecEditPage> createState() => _ModelSpecEditPageState();
@@ -81,7 +85,9 @@ class _ModelSpecEditPageState extends State<ModelSpecEditPage> {
       modelKey: widget.modelKey,
       isNew: widget.isNew,
     );
-    if (!widget.isNew && _controller.spec.type.isMedia) _tab = 1;
+    if (!widget.openPricing && !widget.isNew && _controller.spec.type.isMedia) {
+      _tab = 1;
+    }
   }
 
   @override
@@ -236,6 +242,10 @@ class _ModelSpecEditPageState extends State<ModelSpecEditPage> {
         SectionCard(child: ModalityAbilitySection(controller: _controller)),
         IosSectionHeader(text: l10n.modelSpecFormLimitsSection),
         SectionCard(child: LimitsPricingSection(controller: _controller)),
+      ],
+      if (_controller.hasMediaSettings) ...[
+        IosSectionHeader(text: l10n.mediaPricingTitle),
+        SectionCard(child: MediaPricingSection(controller: _controller)),
       ],
     ];
   }

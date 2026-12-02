@@ -1,4 +1,5 @@
 import 'catalog_entry.dart';
+import 'media_price_catalog.dart';
 
 /// Reads the supported fields of a raw models.dev payload.
 ///
@@ -7,11 +8,13 @@ import 'catalog_entry.dart';
 ModelCatalogData parseModelsDevCatalog(
   Map<String, dynamic> raw, {
   DateTime? generatedAt,
+  MediaPriceCatalog mediaPrices = MediaPriceCatalog.empty,
 }) {
   return ModelCatalogData(
     schemaVersion: kModelCatalogSchemaVersion,
     generatedAt: generatedAt ?? DateTime.now().toUtc(),
     providers: _providersFromRaw(raw),
+    mediaPrices: mediaPrices,
   );
 }
 

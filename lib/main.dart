@@ -548,6 +548,8 @@ Future<void> main(List<String> arguments) async {
         final mediaRunner = MediaGenerationRunner(
           repository: processDatabaseLease.mediaRepository,
           files: const MediaFileStore(),
+          assistantForConversation: (id) =>
+              chatService.getConversation(id)?.assistantId,
         );
         await mediaRunner.initialized;
         try {

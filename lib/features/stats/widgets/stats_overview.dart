@@ -66,9 +66,7 @@ class StatsOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = labels.l10n;
     const gap = SizedBox(height: 12, width: 12);
-    final shareMetric = snapshot.totals.costMicros > 0
-        ? StatsMetric.cost
-        : StatsMetric.tokens;
+    final shareMetric = snapshot.totals.defaultMetric;
     final heat = StatsAggregationService.heatmap(snapshot, heatMetric, now);
     final share = StatsAggregationService.breakdown(
       snapshot,

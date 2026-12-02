@@ -9,6 +9,8 @@ import 'package:Kelivo/core/database/usage_ledger_repository.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/token_usage.dart';
+import 'package:Kelivo/core/models/media_creation.dart';
+import 'package:Kelivo/core/models/media_pricing.dart';
 import 'package:Kelivo/core/models/usage_event.dart';
 import 'package:Kelivo/core/utils/model_cost.dart';
 
@@ -172,6 +174,97 @@ void main() {
       unorderedEquals(['USD', 'CNY']),
     );
   });
+
+  test(
+    'a recovered generation is counted once and can be repriced without tokens',
+    () async {
+      final generated = UsageEvent(
+        timestamp: day,
+        purpose: UsagePurpose.media,
+        providerId: 'p1',
+        modelId: 'm1',
+        usage: const TokenUsage(),
+        mediaRequestId: 'receipt',
+        media: const MediaUsage(mode: MediaMode.image, count: 4),
+      );
+      await ledger.insertAll([generated, generated, event()]);
+      await ledger.insertAll([generated]);
+      var days = (await stats()).days;
+      expect(days.fold(0, (n, d) => n + d.requests), 2);
+      expect(days.fold(0, (n, d) => n + d.imageCount), 4);
+      await ledger.reprice(
+        dayStart: null,
+        dayEnd: null,
+        priceOf: (_, _) => null,
+        mediaCostOf: (_, _, media) =>
+            ModelCost(amount: 0.2 * media.count, currency: 'CNY'),
+      );
+      days = (await stats()).days;
+      expect(
+        days.singleWhere((e) => e.purpose == UsagePurpose.media).costMicros,
+        800000,
+      );
+      expect(days.fold(0, (n, d) => n + d.imageCount), 4);
+      expect(days.fold(0, (n, d) => n + d.requests), 2);
+    },
+  );
+
+  test(
+    'a recovered fal download fills missing dimensions on the original day exactly once',
+    () async {
+      const original = MediaUsage(
+        mode: MediaMode.image,
+        count: 1,
+        inputImages: 1,
+        inputMegapixels: 4,
+      );
+      const recovered = MediaUsage(
+        mode: MediaMode.image,
+        count: 1,
+        megapixels: 1,
+      );
+      const price = MediaPricing(
+        MediaRate(MediaPriceUnit.megapixel, .06),
+        additional: {'image.input': MediaRate(MediaPriceUnit.megapixel, .06)},
+      );
+      ModelCost priceOf(MediaUsage usage) =>
+          ModelCost(amount: price.amount(usage)!, currency: 'USD');
+      expect(
+        await ledger.recoverMediaReceipt('fal-receipt', recovered, priceOf),
+        isFalse,
+      );
+      await ledger.insertAll([
+        UsageEvent(
+          timestamp: day,
+          purpose: UsagePurpose.media,
+          providerId: 'p1',
+          modelId: 'flux',
+          usage: const TokenUsage(),
+          mediaRequestId: 'fal-receipt',
+          media: original,
+        ),
+      ]);
+      expect(
+        await ledger.recoverMediaReceipt('fal-receipt', recovered, priceOf),
+        isTrue,
+      );
+      expect(
+        await ledger.recoverMediaReceipt('fal-receipt', recovered, priceOf),
+        isTrue,
+      );
+      final row = (await ledger.queryRequests(
+        dayStart: null,
+        dayEnd: null,
+      )).single;
+      expect(row.localDay, usageLocalDay(day));
+      expect(row.media!.megapixels, 1);
+      expect(row.costMicros, 300000);
+      final total = (await stats()).days.single;
+      expect(total.requests, 1);
+      expect(total.imageCount, 1);
+      expect(total.costMicros, 300000);
+    },
+  );
 
   test('repricing rewrites costs and rebuilds the day totals', () async {
     await ledger.insertAll([

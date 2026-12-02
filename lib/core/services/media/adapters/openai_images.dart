@@ -394,9 +394,12 @@ class OpenAiImagesAdapter implements MediaAdapter {
     if (!((response.headers['content-type'] ?? '').contains(
       'text/event-stream',
     ))) {
-      yield MediaOutput(
-        parseOpenAiMediaImages(await readMediaJson(response), mime: mime),
+      final data = await readMediaJson(response);
+      context.meter?.observeResponse(
+        data,
+        openRouter: url.host == 'openrouter.ai',
       );
+      yield MediaOutput(parseOpenAiMediaImages(data, mime: mime));
       return;
     }
 
@@ -404,6 +407,10 @@ class OpenAiImagesAdapter implements MediaAdapter {
     await for (final event in parseSseEvents(boundedMediaResponse(response))) {
       if (event.data.isEmpty || event.data == '[DONE]') continue;
       final data = await compute(decodeMediaEvent, event.data);
+      context.meter?.observeResponse(
+        data,
+        openRouter: url.host == 'openrouter.ai',
+      );
       final type = (data['type'] ?? event.event ?? '').toString();
       if (type == 'error' || data['error'] != null) {
         throw mediaResponseFailure(data['error'] ?? data);

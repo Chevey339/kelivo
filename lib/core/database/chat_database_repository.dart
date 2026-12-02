@@ -1388,6 +1388,8 @@ class ChatDatabaseRepository {
       'cost_micros',
       'currency',
       'source',
+      'media_request_id',
+      'media_usage_json',
     ],
     'usage_day_rows': [
       'local_day',
@@ -1406,6 +1408,9 @@ class ChatDatabaseRepository {
       'cost_micros',
       'speed_tokens',
       'speed_ms',
+      'image_count',
+      'video_count',
+      'video_seconds',
     ],
   };
 

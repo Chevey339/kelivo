@@ -13,6 +13,13 @@ import '../../../utils/kelivo_file_uri.dart';
 import '../../database/app_database.dart';
 import '../../database/media_repository.dart';
 import '../../models/media_creation.dart';
+import '../../models/usage_event.dart';
+import '../../models/media_pricing.dart';
+import '../../utils/model_cost.dart' show ModelCost;
+import '../usage/usage_recorder.dart';
+import '../model_catalog/model_catalog_service.dart';
+import 'media_usage_meter.dart';
+import 'media_generation_cost.dart';
 import '../../models/creation_response_note.dart';
 import '../../providers/settings_provider.dart';
 import '../api/chat_api_helpers.dart';
@@ -51,6 +58,7 @@ class MediaGenerationRunner extends ChangeNotifier {
     required this.files,
     this.resolver = const MediaAdapterResolver(),
     MediaHttpClientFactory? clientFactory,
+    this.assistantForConversation,
     Future<void> Function(Duration)? delay,
     MobileBackgroundCoordinator? background,
   }) : _client = clientFactory ?? _defaultClient,
@@ -58,6 +66,7 @@ class MediaGenerationRunner extends ChangeNotifier {
        _background = background ?? MobileBackgroundCoordinator.instance;
 
   final MediaRepository repository;
+  final String? Function(String)? assistantForConversation;
   final MediaFileStore files;
   final MediaAdapterResolver resolver;
   final MediaHttpClientFactory _client;
@@ -79,6 +88,15 @@ class MediaGenerationRunner extends ChangeNotifier {
   static const maxActivePerProvider = 2;
   static const maxCount = 16;
   static const _uuid = Uuid();
+  UsageAttribution _attribution(String? conversationId, String? messageId) =>
+      UsageAttribution(
+        UsagePurpose.media,
+        conversationId: conversationId,
+        messageId: messageId,
+        assistantId: conversationId == null
+            ? null
+            : assistantForConversation?.call(conversationId),
+      );
   late final Future<void> initialized = _initialize();
 
   Future<void> _initialize() async {
@@ -335,6 +353,7 @@ class MediaGenerationRunner extends ChangeNotifier {
         provider: provider,
         request: request,
         capabilities: caps,
+        attribution: _attribution(conversationId, messageId),
         replacementVersion: repository.replacementVersion,
       );
       _queued.add(job);
@@ -401,6 +420,7 @@ class MediaGenerationRunner extends ChangeNotifier {
           provider: provider,
           request: request,
           capabilities: caps,
+          attribution: _attribution(batch.conversationId, batch.messageId),
           replacementVersion: repository.replacementVersion,
           firstOrdinal: falState?.pending?.first ?? firstOrdinal,
           retainedCount: falState?.completed ?? existing.length,
@@ -522,6 +542,9 @@ class MediaGenerationRunner extends ChangeNotifier {
             ? ''
             : apiKeyForRequest(job.provider, job.request.modelId);
         var provider = job.provider;
+        late final inputMegapixels = files.referenceMegapixels(
+          job.request.inputImages,
+        );
         var caps = job.capabilities;
         final modelId = job.request.modelId;
         var submissionValidated = false;
@@ -585,7 +608,13 @@ class MediaGenerationRunner extends ChangeNotifier {
           _checkCancelled(job);
           final pending = job.falState?.pending;
           if (pending == null) await validateSubmission();
+          final recorder = UsageRecorder.instance;
+          final meter = recorder.isAttached
+              ? MediaUsageMeter(inputMegapixels: await inputMegapixels)
+              : null;
+          final started = DateTime.now();
           final context = MediaContext(
+            meter: meter,
             provider: provider,
             client: auth,
             apiKey: apiKey,
@@ -642,6 +671,25 @@ class MediaGenerationRunner extends ChangeNotifier {
                       )
                       .length ==
                   pendingFiles) {
+            if (meter != null) {
+              final outputs = existing.where(
+                (item) =>
+                    item.ordinal >= pending.first &&
+                    item.ordinal < pending.first + pendingFiles,
+              );
+              if (outputs.isNotEmpty) {
+                await _recordMediaUsage(
+                  job,
+                  provider,
+                  _falUsageId(job.id, pending.location),
+                  null,
+                  outputs.last.createdAt,
+                  meter.recovered(job.request, outputs),
+                  UsageStatus.ok,
+                  recovered: true,
+                );
+              }
+            }
             attempt += math.min(count, pendingFiles);
             job.nextOrdinal = pending.first + pendingFiles;
             await _storeFalState(job, job.falState!.advance(attempt));
@@ -659,95 +707,142 @@ class MediaGenerationRunner extends ChangeNotifier {
                   }
                 : null,
           );
-          final output = switch ((pending, adapter)) {
-            (final receipt?, FalMediaAdapter fal) => await fal.recover(
-              context,
-              request,
-              receipt,
-            ),
-            (null, _) => await _requestWithRetry(
-              job,
-              adapter,
-              context,
-              request,
-              completed: attempt,
-            ),
-            _ => throw const MediaFailure(
-              MediaFailureKind.parameters,
-              'Restore the original fal provider to retry.',
-            ),
-          };
-          final results = output.results;
-          final first = pending?.first ?? job.nextOrdinal;
-          if (output is FalCompletedOutput && pending?.files == null) {
-            await _markFalDownload(
-              job,
-              output.location,
-              completed: attempt,
-              first: first,
-              count: count,
-              files: results.length,
-              draftId: output.draftId,
-            );
-          } else {
-            final key = first.toString();
-            final removed = job.responseNotes.remove(key);
-            if (output.note case final note?) job.responseNotes[key] = note;
-            await _updateActiveBatch(
-              job,
-              GenerationBatchRowsCompanion(
-                status: const Value(GenerationStatus.downloading),
-                paramsJson: removed != null || output.note != null
-                    ? Value(job.encodeParameters())
-                    : const Value.absent(),
+          late final MediaOutput output;
+          try {
+            output = switch ((pending, adapter)) {
+              (final receipt?, FalMediaAdapter fal) => await fal.recover(
+                context,
+                request,
+                receipt,
               ),
-            );
-            if (results.isEmpty) {
-              throw const MediaFailure(
-                MediaFailureKind.invalidResponse,
-                'The model returned text without an image',
+              (null, _) => await _requestWithRetry(
+                job,
+                adapter,
+                context,
+                request,
+                completed: attempt,
+              ),
+              _ => throw const MediaFailure(
+                MediaFailureKind.parameters,
+                'Restore the original fal provider to retry.',
+              ),
+            };
+          } catch (_) {
+            if (pending == null &&
+                job.falState?.pending == null &&
+                meter != null &&
+                meter.dispatched) {
+              await _recordMediaUsage(
+                job,
+                provider,
+                context.requestId,
+                started,
+                DateTime.now(),
+                meter.failed(request),
+                job.token.isCancelled
+                    ? UsageStatus.cancelled
+                    : UsageStatus.error,
               );
             }
+            rethrow;
           }
-          job.endOrdinal = math.max(job.endOrdinal, first + results.length);
-          for (final (index, result) in results.indexed) {
-            final ordinal = output is FalCompletedOutput
-                ? first + index
-                : job.nextOrdinal;
-            if (ordinals.contains(ordinal)) continue;
-            try {
-              _checkCancelled(job);
-              await files.store(
-                batchId: job.id,
-                ordinal: ordinal,
-                mode: result.mode ?? request.mode,
-                result: result,
-                downloadClient: raw,
-                waitForDownloadRetry: (duration) async {
-                  _checkCancelled(job);
-                  await Future.any<void>([
-                    _delay(duration),
-                    job.token.whenCancel.then<void>((error) => throw error),
-                  ]);
-                },
-                publish: (item) async {
-                  _checkCancelled(job);
-                  await repository.addItem(item);
-                },
+          final completedAt = DateTime.now();
+          final results = output.results;
+          final savedItems = <int, GenerationItemRow>{};
+          try {
+            final first = pending?.first ?? job.nextOrdinal;
+            if (output is FalCompletedOutput && pending?.files == null) {
+              await _markFalDownload(
+                job,
+                output.location,
+                completed: attempt,
+                first: first,
+                count: count,
+                files: results.length,
+                draftId: output.draftId,
               );
-              job.revisedPrompt ??= result.revisedPrompt;
-              saved++;
-              ordinals.add(ordinal);
-              while (ordinals.contains(job.nextOrdinal)) {
-                job.nextOrdinal++;
+            } else {
+              final key = first.toString();
+              final removed = job.responseNotes.remove(key);
+              if (output.note case final note?) job.responseNotes[key] = note;
+              await _updateActiveBatch(
+                job,
+                GenerationBatchRowsCompanion(
+                  status: const Value(GenerationStatus.downloading),
+                  paramsJson: removed != null || output.note != null
+                      ? Value(job.encodeParameters())
+                      : const Value.absent(),
+                ),
+              );
+              if (results.isEmpty) {
+                throw const MediaFailure(
+                  MediaFailureKind.invalidResponse,
+                  'The model returned text without an image',
+                );
               }
-            } catch (error) {
-              _checkCancelled(job);
-              final cause = classifyMediaFailure(error);
-              failure = MediaFailure(
-                MediaFailureKind.download,
-                'Could not save a generation result',
-                statusCode: cause.statusCode,
+            }
+            job.endOrdinal = math.max(job.endOrdinal, first + results.length);
+            for (final (index, result) in results.indexed) {
+              final ordinal = output is FalCompletedOutput
+                  ? first + index
+                  : job.nextOrdinal;
+              if (ordinals.contains(ordinal)) {
+                final row = existing
+                    .where((item) => item.ordinal == ordinal)
+                    .firstOrNull;
+                if (row != null) savedItems[index] = row;
+                continue;
+              }
+              try {
+                _checkCancelled(job);
+                savedItems[index] = await files.store(
+                  batchId: job.id,
+                  ordinal: ordinal,
+                  mode: result.mode ?? request.mode,
+                  result: result,
+                  downloadClient: raw,
+                  waitForDownloadRetry: (duration) async {
+                    _checkCancelled(job);
+                    await Future.any<void>([
+                      _delay(duration),
+                      job.token.whenCancel.then<void>((error) => throw error),
+                    ]);
+                  },
+                  publish: (item) async {
+                    _checkCancelled(job);
+                    await repository.addItem(item);
+                  },
+                );
+                job.revisedPrompt ??= result.revisedPrompt;
+                saved++;
+                ordinals.add(ordinal);
+                while (ordinals.contains(job.nextOrdinal)) {
+                  job.nextOrdinal++;
+                }
+              } catch (error) {
+                _checkCancelled(job);
+                final cause = classifyMediaFailure(error);
+                failure = MediaFailure(
+                  MediaFailureKind.download,
+                  'Could not save a generation result',
+                  statusCode: cause.statusCode,
+                );
+              }
+            }
+          } finally {
+            if (meter != null) {
+              final eventId = output is FalCompletedOutput
+                  ? _falUsageId(job.id, output.location)
+                  : context.requestId;
+              await _recordMediaUsage(
+                job,
+                provider,
+                eventId,
+                pending == null ? started : null,
+                completedAt,
+                meter.finish(request, results, savedItems),
+                results.isEmpty ? UsageStatus.error : UsageStatus.ok,
+                recovered: pending != null,
               );
             }
           }
@@ -827,6 +922,74 @@ class MediaGenerationRunner extends ChangeNotifier {
     }
   }
 
+  static String _falUsageId(String batchId, FalResultLocation location) =>
+      _uuid.v5(
+        Namespace.url.value,
+        '$batchId/${FalResultLocation.address(location.result)}',
+      );
+
+  Future<void> _recordMediaUsage(
+    _MediaJob job,
+    ProviderConfig provider,
+    String eventId,
+    DateTime? started,
+    DateTime completedAt,
+    MediaUsage facts,
+    UsageStatus status, {
+    bool recovered = false,
+  }) async {
+    final recorder = UsageRecorder.instance;
+    if (!recorder.isAttached ||
+        repository.replacementVersion != job.replacementVersion) {
+      return;
+    }
+    // A statistics failure must not change the result of a paid generation.
+    try {
+      await ModelCatalogService.instance.ensureLoaded();
+      if (repository.replacementVersion != job.replacementVersion ||
+          !recorder.isAttached) {
+        return;
+      }
+      ModelCost? priceOf(MediaUsage usage) => mediaGenerationCost(
+        provider,
+        job.request.modelId,
+        usage,
+        recorder.currency,
+      );
+      if (recovered) {
+        if (await recorder.recoverMediaReceipt(eventId, facts, priceOf)) return;
+        if (repository.replacementVersion != job.replacementVersion ||
+            !recorder.isAttached) {
+          return;
+        }
+      }
+      final cost = priceOf(facts);
+      recorder.record(
+        UsageEvent(
+          timestamp: completedAt,
+          purpose: job.attribution.purpose,
+          providerId: provider.id,
+          modelId: job.request.modelId,
+          assistantId: job.attribution.assistantId,
+          conversationId: job.attribution.conversationId,
+          messageId: job.attribution.messageId,
+          usage: facts.tokenUsage,
+          mediaRequestId: eventId,
+          media: facts,
+          status: status,
+          durationMs: started == null
+              ? null
+              : completedAt.difference(started).inMilliseconds,
+          costMicros: cost == null ? null : (cost.amount * 1000000).round(),
+          currency: cost?.currency,
+        ),
+      );
+      await recorder.flush();
+    } catch (error) {
+      debugPrint('[MediaGenerationRunner] Could not record usage: $error');
+    }
+  }
+
   Future<MediaOutput> _requestWithRetry(
     _MediaJob job,
     MediaAdapter adapter,
@@ -848,6 +1011,7 @@ class MediaGenerationRunner extends ChangeNotifier {
           final previous = _progress[job.id];
           switch (event) {
             case MediaOutput(results: final values):
+              context.meter?.observeOutput(values);
               output =
                   event is FalCompletedOutput || values.length <= request.count
                   ? event
@@ -1099,6 +1263,7 @@ class _MediaJob {
     required this.request,
     required this.capabilities,
     required this.replacementVersion,
+    required this.attribution,
     this.firstOrdinal = 0,
     int retainedCount = 0,
     this.falState,
@@ -1112,6 +1277,7 @@ class _MediaJob {
   final MediaRequest request;
   final MediaCapabilities capabilities;
   final int replacementVersion;
+  final UsageAttribution attribution;
   final int firstOrdinal;
   int nextOrdinal, endOrdinal;
   FalBatchState? falState;

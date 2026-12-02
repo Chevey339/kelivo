@@ -20317,4 +20317,68 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tokenUsagePreviewDesktop =>
       'Вынесите его за пределы цикла, чтобы все три повтора использовали один и тот же ключ и сервер смог обнаружить дубликаты.';
+
+  @override
+  String get mediaPricingTitle => 'Стоимость генерации';
+
+  @override
+  String get mediaPricingCatalog => 'Справочная цена каталога';
+
+  @override
+  String get mediaPricingUnit => 'Единица тарификации';
+
+  @override
+  String get mediaPricingRate => 'Цена за единицу';
+
+  @override
+  String get mediaPricingRequest => 'За запрос';
+
+  @override
+  String get mediaPricingImage => 'За изображение';
+
+  @override
+  String get mediaPricingVideo => 'За видео';
+
+  @override
+  String get mediaPricingSecond => 'За секунду видео';
+
+  @override
+  String get mediaPricingMegapixel => 'За мегапиксель';
+
+  @override
+  String get mediaPricingTokens => 'За 1 млн токенов';
+
+  @override
+  String get mediaPricingRefresh => 'Обновить справочную цену';
+
+  @override
+  String statsMediaVideoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count видео',
+      many: '$count видео',
+      few: '$count видео',
+      one: '$count видео',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsMediaSeconds(String seconds) {
+    return '$seconds с видео';
+  }
+
+  @override
+  String statsMediaUnpriced(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count модели имеют запросы без цены',
+      many: '$count моделей имеют запросы без цены',
+      few: '$count модели имеют запросы без цены',
+      one: '$count модель имеет запросы без цены',
+    );
+    return '$_temp0';
+  }
 }

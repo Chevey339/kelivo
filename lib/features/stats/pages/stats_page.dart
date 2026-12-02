@@ -1,3 +1,4 @@
+import '../../../core/services/media/media_generation_cost.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -176,6 +177,12 @@ class _StatsPageState extends State<StatsPage> {
           : usageLocalDay(_range.start!),
       dayEnd: all || _range.end == null ? null : usageLocalDay(_range.end!),
       priceOf: _priceLookup(settings),
+      mediaCostOf: (provider, model, usage) {
+        final config = settings.providerConfigs[provider];
+        return config == null
+            ? null
+            : mediaGenerationCost(config, model, usage, settings.usageCurrency);
+      },
       onlyMissing: all,
       model: missingOf,
     );
@@ -215,11 +222,13 @@ class _StatsPageState extends State<StatsPage> {
             context,
             providerKey: model.providerId,
             modelKey: model.modelId,
+            openPricing: true,
           )
         : await showModelSpecEditPage(
             context,
             providerKey: model.providerId,
             modelKey: model.modelId,
+            openPricing: true,
           );
     // Requests recorded before the model had a price take it now.
     if (saved == true && mounted) {
@@ -361,11 +370,7 @@ class _StatsPageState extends State<StatsPage> {
             },
           );
         }
-        final metric =
-            _metric ??
-            (snapshot.totals.costMicros > 0
-                ? StatsMetric.cost
-                : StatsMetric.tokens);
+        final metric = _metric ?? snapshot.totals.defaultMetric;
         return StatsOverview(
           snapshot: snapshot,
           now: DateTime.now(),

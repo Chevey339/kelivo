@@ -78,6 +78,7 @@ class SiliconFlowVideoAdapter implements MediaAdapter {
       poll: () => context.jsonRequest(
         'POST',
         context.endpoint('video/status'),
+        submission: false,
         headers: headers,
         body: {'requestId': requestId},
       ),

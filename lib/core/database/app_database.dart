@@ -857,14 +857,15 @@ class AppDatabase extends _$AppDatabase {
   // migrations. Schema 5 adds isolated GenUI state and its derived search index;
   // schema 4 was never published. Schema 6 adds media creation records.
   // Schema 7 indexes generation runs by target revision. Schema 8 adds the
-  // usage ledger and a message time index. Every version outside
+  // usage ledger and a message time index. Schema 9 records media generation usage.
+  // Every version outside
   // [publishedSchemaVersions] belongs to an unpublished or future format and
   // is rejected.
-  static const currentSchemaVersion = 8;
+  static const currentSchemaVersion = 9;
 
   /// Every schema that has ever shipped. A file at any of these can be
   /// upgraded by `SchemaMigrations`; anything else is rejected outright.
-  static const publishedSchemaVersions = <int>{1, 2, 3, 5, 6, 7, 8};
+  static const publishedSchemaVersions = <int>{1, 2, 3, 5, 6, 7, 8, 9};
 
   /// Whether a live application connection may use a file as-is: either freshly
   /// created (0) or already at the current schema.
@@ -1236,7 +1237,35 @@ FROM probe;
         schema.idxMessagesTimestamp,
       ]);
       await customStatement(usageLedgerBackfillSql());
-      await customStatement(usageDayRebuildSql());
+      await customStatement(usageDayRebuildSql('', false));
+    },
+    from8To9: (m, schema) async {
+      await _addMissingColumn(
+        m,
+        schema.usageEventRows,
+        schema.usageEventRows.mediaRequestId,
+      );
+      await _addMissingColumn(
+        m,
+        schema.usageEventRows,
+        schema.usageEventRows.mediaUsageJson,
+      );
+      await _addMissingColumn(
+        m,
+        schema.usageDayRows,
+        schema.usageDayRows.imageCount,
+      );
+      await _addMissingColumn(
+        m,
+        schema.usageDayRows,
+        schema.usageDayRows.videoCount,
+      );
+      await _addMissingColumn(
+        m,
+        schema.usageDayRows,
+        schema.usageDayRows.videoSeconds,
+      );
+      await _recreateDerivedObjects(m, [schema.idxUsageMediaRequest]);
     },
   );
 
@@ -1284,19 +1313,25 @@ FROM probe;
 
   /// Derives day rows from the requests matching [where]. Callers delete the
   /// same day rows first.
-  static String usageDayRebuildSql([String where = '']) =>
+  static String usageDayRebuildSql([String where = '', bool media = true]) =>
       '''
     INSERT INTO usage_day_rows (local_day, provider_id, model_id, purpose,
       assistant_id, currency, requests, estimated_requests, input_tokens,
       output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
-      cost_micros, speed_tokens, speed_ms)
+      cost_micros, speed_tokens, speed_ms
+      ${media ? ', image_count, video_count, video_seconds' : ''})
     SELECT local_day, provider_id, model_id, purpose, assistant_id,
       COALESCE(currency, ''), COUNT(*), SUM(estimated), SUM(input_tokens),
       SUM(output_tokens), SUM(cache_read_tokens), SUM(cache_write_tokens),
       SUM(reasoning_tokens), SUM(COALESCE(cost_micros, 0)),
-      SUM(CASE WHEN $usageSpeedKnownSql THEN output_tokens ELSE 0 END),
-      SUM(CASE WHEN $usageSpeedKnownSql
+      SUM(CASE WHEN ${media ? 'media_usage_json IS NULL AND' : ''} $usageSpeedKnownSql THEN output_tokens ELSE 0 END),
+      SUM(CASE WHEN ${media ? 'media_usage_json IS NULL AND' : ''} $usageSpeedKnownSql
         THEN duration_ms - COALESCE(ttft_ms, 0) ELSE 0 END)
+      ${media ? r'''
+      , SUM(CASE WHEN json_extract(media_usage_json, '$.mode') = 'image' THEN json_extract(media_usage_json, '$.count') ELSE 0 END)
+      , SUM(CASE WHEN json_extract(media_usage_json, '$.mode') = 'video' THEN json_extract(media_usage_json, '$.count') ELSE 0 END)
+      , SUM(COALESCE(json_extract(media_usage_json, '$.seconds'), 0))
+      ''' : ''}
     FROM usage_event_rows $where
     GROUP BY local_day, provider_id, model_id, purpose, assistant_id,
       COALESCE(currency, '');

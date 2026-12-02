@@ -25866,5 +25866,76 @@
   "tokenUsagePreviewDesktop": "Move it outside the loop so all three retries share the same key and the server can detect duplicates.",
   "@tokenUsagePreviewDesktop": {
     "description": "Example assistant response above the desktop token footer settings preview."
+  },
+  "mediaPricingTitle": "Generation pricing",
+  "@mediaPricingTitle": {
+    "description": "Section title in the image and video model editor for the cost of generating media."
+  },
+  "mediaPricingCatalog": "Catalog reference price",
+  "@mediaPricingCatalog": {
+    "description": "Automatic option in the media pricing unit menu. Uses the current models.dev reference price for this provider and model."
+  },
+  "mediaPricingUnit": "Billing unit",
+  "@mediaPricingUnit": {
+    "description": "Label for the billing unit selector in the media model editor."
+  },
+  "mediaPricingRate": "Unit price",
+  "@mediaPricingRate": {
+    "description": "Amount paid per selected billing unit in the image or video model editor."
+  },
+  "mediaPricingRequest": "Per request",
+  "@mediaPricingRequest": {
+    "description": "Media billing unit. One successful upstream generation request, including one that returns multiple outputs."
+  },
+  "mediaPricingImage": "Per image",
+  "@mediaPricingImage": {
+    "description": "Image model billing unit, charged for each generated image."
+  },
+  "mediaPricingVideo": "Per video",
+  "@mediaPricingVideo": {
+    "description": "Video model billing unit, charged for each generated video."
+  },
+  "mediaPricingSecond": "Per second of video",
+  "@mediaPricingSecond": {
+    "description": "Video pricing unit for a second of generated video duration."
+  },
+  "mediaPricingMegapixel": "Per megapixel",
+  "@mediaPricingMegapixel": {
+    "description": "Image pricing unit for one million generated output pixels."
+  },
+  "mediaPricingTokens": "Per 1M tokens",
+  "@mediaPricingTokens": {
+    "description": "Media pricing unit for one million tokens. The image or video editor accepts separate input and output token rates."
+  },
+  "mediaPricingRefresh": "Refresh reference price",
+  "@mediaPricingRefresh": {
+    "description": "Button in the media model pricing form that updates the models.dev catalog online."
+  },
+  "statsMediaVideoCount": "{count, plural, one{1 video} other{{count} videos}}",
+  "@statsMediaVideoCount": {
+    "description": "Number of generated videos in usage statistics. The count is the actual number of outputs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsMediaSeconds": "{seconds} s of video",
+  "@statsMediaSeconds": {
+    "description": "Generated video playback duration in usage statistics. The seconds placeholder is a formatted number.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "statsMediaUnpriced": "{count, plural, one{1 model has unpriced requests} other{{count} models have unpriced requests}}",
+  "@statsMediaUnpriced": {
+    "description": "Usage statistics notice when requests from count models have no known price, including media requests with no tokens.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

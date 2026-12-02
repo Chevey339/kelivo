@@ -4,6 +4,11 @@ part of 'app_database.dart';
 /// conversation and message they came from, so deleting chats never rewrites
 /// what was spent.
 @TableIndex(name: 'idx_usage_events_day', columns: {#localDay})
+@TableIndex(
+  name: 'idx_usage_media_request',
+  columns: {#mediaRequestId},
+  unique: true,
+)
 class UsageEventRows extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get timestamp =>
@@ -34,6 +39,8 @@ class UsageEventRows extends Table {
   // 'live' for a recorded request, 'backfill' for one imported from a
   // message that predates the ledger.
   TextColumn get source => text().withDefault(const Constant('live'))();
+  TextColumn get mediaRequestId => text().nullable()();
+  TextColumn get mediaUsageJson => text().nullable()();
 }
 
 /// Per-day totals of [UsageEventRows], maintained in the same transaction.
@@ -57,6 +64,9 @@ class UsageDayRows extends Table {
   // Output tokens and generation time of requests whose speed is known.
   IntColumn get speedTokens => integer().withDefault(const Constant(0))();
   IntColumn get speedMs => integer().withDefault(const Constant(0))();
+  IntColumn get imageCount => integer().withDefault(const Constant(0))();
+  IntColumn get videoCount => integer().withDefault(const Constant(0))();
+  RealColumn get videoSeconds => real().withDefault(const Constant(0))();
 
   @override
   Set<Column<Object>> get primaryKey => {

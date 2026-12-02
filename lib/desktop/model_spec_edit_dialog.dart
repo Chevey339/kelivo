@@ -8,6 +8,7 @@ import '../features/model/widgets/model_spec_form/advanced_section.dart';
 import '../features/model/widgets/model_spec_form/basic_section.dart';
 import '../features/model/widgets/model_spec_form/builtin_tools_section.dart';
 import '../features/model/widgets/model_spec_form/limits_pricing_section.dart';
+import '../features/model/widgets/model_spec_form/media_pricing_section.dart';
 import '../features/model/widgets/model_spec_form/modality_ability_section.dart';
 import '../features/model/widgets/model_spec_form/media_options_section.dart';
 import '../features/model/widgets/model_spec_form/model_spec_form_controller.dart';
@@ -23,12 +24,14 @@ Future<bool?> showDesktopModelSpecEditDialog(
   BuildContext context, {
   required String providerKey,
   required String modelKey,
+  bool openPricing = false,
 }) {
   return _openDialog(
     context,
     providerKey: providerKey,
     modelKey: modelKey,
     isNew: false,
+    openPricing: openPricing,
   );
 }
 
@@ -49,6 +52,7 @@ Future<bool?> _openDialog(
   required String providerKey,
   required String modelKey,
   required bool isNew,
+  bool openPricing = false,
 }) {
   return showGeneralDialog<bool>(
     context: context,
@@ -59,6 +63,7 @@ Future<bool?> _openDialog(
       providerKey: providerKey,
       modelKey: modelKey,
       isNew: isNew,
+      openPricing: openPricing,
     ),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
@@ -89,11 +94,12 @@ class _ModelSpecEditDialogBody extends StatefulWidget {
     required this.providerKey,
     required this.modelKey,
     required this.isNew,
+    required this.openPricing,
   });
 
   final String providerKey;
   final String modelKey;
-  final bool isNew;
+  final bool isNew, openPricing;
 
   @override
   State<_ModelSpecEditDialogBody> createState() =>
@@ -114,7 +120,9 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
       modelKey: widget.modelKey,
       isNew: widget.isNew,
     );
-    if (!widget.isNew && _controller.spec.type.isMedia) {
+    if (widget.openPricing) {
+      _section = _SpecSection.limits;
+    } else if (!widget.isNew && _controller.spec.type.isMedia) {
       _section = _SpecSection.media;
     }
   }
@@ -257,7 +265,15 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
       _SpecSection.media => MediaOptionsSection(controller: _controller),
       _SpecSection.reasoning => ReasoningSection(controller: _controller),
       _SpecSection.strategy => StrategySection(controller: _controller),
-      _SpecSection.limits => LimitsPricingSection(controller: _controller),
+      _SpecSection.limits => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!_controller.spec.type.isMedia)
+            LimitsPricingSection(controller: _controller),
+          if (_controller.hasMediaSettings)
+            MediaPricingSection(controller: _controller),
+        ],
+      ),
       _SpecSection.advanced => AdvancedSection(controller: _controller),
       _SpecSection.tools => BuiltinToolsSection(controller: _controller),
     };
@@ -268,6 +284,7 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
       return const [
         _SpecSection.basic,
         _SpecSection.media,
+        _SpecSection.limits,
         _SpecSection.advanced,
       ];
     }
@@ -299,7 +316,10 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
       _SpecSection.media => l10n.creationParameters,
       _SpecSection.reasoning => l10n.modelSpecFormReasoningSection,
       _SpecSection.strategy => l10n.modelSpecFormStrategySection,
-      _SpecSection.limits => l10n.modelSpecFormLimitsPricingSection,
+      _SpecSection.limits =>
+        _controller.spec.type.isMedia
+            ? l10n.mediaPricingTitle
+            : l10n.modelSpecFormLimitsPricingSection,
       _SpecSection.advanced => l10n.modelDetailSheetAdvancedTab,
       _SpecSection.tools => l10n.modelDetailSheetBuiltinToolsTab,
     };

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Kelivo/core/services/model_catalog/catalog_entry.dart';
+import 'package:Kelivo/core/services/model_catalog/media_price_catalog.dart';
 import 'package:Kelivo/core/services/model_catalog/model_catalog_trim.dart';
 
 const String _defaultOutput = 'assets/model_catalog/models_dev.json';
@@ -11,7 +12,7 @@ const String _defaultUrl = 'https://models.dev/api.json';
 ///
 /// Usage:
 ///   dart run tool/update_model_catalog.dart
-///       [--input <path>]
+///       [--input <path>] [--media-input <v2 path>]
 ///       [--output assets/model_catalog/models_dev.json]
 ///       [--url https://models.dev/api.json]
 Future<void> main(List<String> args) async {
@@ -24,7 +25,14 @@ Future<void> main(List<String> args) async {
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('raw catalog must be a JSON object');
     }
-    final catalog = parseModelsDevCatalog(decoded);
+    final mediaText = options.mediaInput == null
+        ? await _download(mediaPriceCatalogUrl)
+        : await File(options.mediaInput!).readAsString();
+    final prices = MediaPriceCatalog.fromUpstream(jsonDecode(mediaText) as Map);
+    if (prices.length == 0) {
+      throw const FormatException('empty media price catalog');
+    }
+    final catalog = parseModelsDevCatalog(decoded, mediaPrices: prices);
     final encoded = jsonEncode(catalog.toJson());
     final output = File(options.output);
     output.parent.createSync(recursive: true);
@@ -44,17 +52,18 @@ Future<void> main(List<String> args) async {
 class _Options {
   const _Options({
     this.input,
+    this.mediaInput,
     this.output = _defaultOutput,
     this.url = _defaultUrl,
   });
 
-  final String? input;
+  final String? input, mediaInput;
   final String output;
   final String url;
 }
 
 _Options _parseArgs(List<String> args) {
-  String? input;
+  String? input, mediaInput;
   var output = _defaultOutput;
   var url = _defaultUrl;
   for (var i = 0; i < args.length; i++) {
@@ -68,6 +77,8 @@ _Options _parseArgs(List<String> args) {
     switch (args[i]) {
       case '--input':
         input = takeValue('--input');
+      case '--media-input':
+        mediaInput = takeValue('--media-input');
       case '--output':
         output = takeValue('--output');
       case '--url':
@@ -80,13 +91,18 @@ _Options _parseArgs(List<String> args) {
         throw FormatException('Unknown argument: ${args[i]}');
     }
   }
-  return _Options(input: input, output: output, url: url);
+  return _Options(
+    input: input,
+    mediaInput: mediaInput,
+    output: output,
+    url: url,
+  );
 }
 
 void _usage(IOSink sink) {
   sink.writeln(
     'Usage: dart run tool/update_model_catalog.dart '
-    '[--input <path>] '
+    '[--input <path>] [--media-input <v2 path>] '
     '[--output $_defaultOutput] '
     '[--url $_defaultUrl]',
   );

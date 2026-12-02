@@ -31,6 +31,8 @@ class StatsAggregationService {
     ];
     var cost = 0;
     var requests = 0;
+    var images = 0, videos = 0;
+    var videoSeconds = 0.0;
     var input = 0;
     var output = 0;
     var cacheRead = 0;
@@ -43,6 +45,9 @@ class StatsAggregationService {
     for (final day in days) {
       final priced = day.currency == display;
       requests += day.requests;
+      images += day.imageCount;
+      videos += day.videoCount;
+      videoSeconds += day.videoSeconds;
       input += day.inputTokens;
       output += day.outputTokens;
       cacheRead += day.cacheReadTokens;
@@ -89,6 +94,9 @@ class StatsAggregationService {
         costMicros: cost,
         previousCostMicros: stats.previousCostMicros,
         requests: requests,
+        imageCount: images,
+        videoCount: videos,
+        videoSeconds: videoSeconds,
         inputTokens: input,
         outputTokens: output,
         cacheReadTokens: cacheRead,

@@ -7060,5 +7060,19 @@
   "tokenUsageMultiRequest": "多次请求的回复",
   "tokenUsageShowWholeTurn": "显示整轮累计",
   "tokenUsagePreviewMobile": "服务端就能识别并去重。",
-  "tokenUsagePreviewDesktop": "把它提到循环外，三次重试共用同一个键，服务端就能识别并去重。"
+  "tokenUsagePreviewDesktop": "把它提到循环外，三次重试共用同一个键，服务端就能识别并去重。",
+  "mediaPricingTitle": "生成定价",
+  "mediaPricingCatalog": "目录参考价",
+  "mediaPricingUnit": "计价单位",
+  "mediaPricingRate": "单价",
+  "mediaPricingRequest": "每次请求",
+  "mediaPricingImage": "每张图片",
+  "mediaPricingVideo": "每条视频",
+  "mediaPricingSecond": "每秒视频",
+  "mediaPricingMegapixel": "每百万像素",
+  "mediaPricingTokens": "每百万 token",
+  "mediaPricingRefresh": "刷新参考价",
+  "statsMediaVideoCount": "{count} 条视频",
+  "statsMediaSeconds": "{seconds} 秒视频",
+  "statsMediaUnpriced": "{count} 个模型有未定价的请求"
 }

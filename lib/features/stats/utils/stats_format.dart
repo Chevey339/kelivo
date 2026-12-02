@@ -43,3 +43,7 @@ String formatStatsMetric(num value, StatsMetric metric, String currency) =>
       StatsMetric.tokens => formatStatsTokens(value),
       StatsMetric.requests => formatStatsCount(value),
     };
+
+String formatMediaSeconds(double value) => value == value.roundToDouble()
+    ? value.toInt().toString()
+    : value.toStringAsFixed(1);

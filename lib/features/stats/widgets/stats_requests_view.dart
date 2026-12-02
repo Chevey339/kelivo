@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/usage_ledger_repository.dart';
 import '../../../core/models/usage_event.dart';
+import '../../../core/models/media_creation.dart';
 import '../../../theme/app_font_weights.dart';
 import '../models/stats_models.dart';
 import '../utils/stats_format.dart';
@@ -195,7 +196,8 @@ class _StatsRequestsViewState extends State<StatsRequestsView> {
 
   String? _speed(UsageRequestRow row) {
     final generationMs = (row.durationMs ?? 0) - (row.ttftMs ?? 0);
-    if (row.backfilled ||
+    if (row.media != null ||
+        row.backfilled ||
         row.status != UsageStatus.ok ||
         generationMs <= 0 ||
         row.outputTokens <= 0) {
@@ -206,10 +208,24 @@ class _StatsRequestsViewState extends State<StatsRequestsView> {
     );
   }
 
+  String? _mediaOutput(UsageRequestRow row) {
+    final media = row.media;
+    if (media == null) return null;
+    final l10n = widget.labels.l10n;
+    if (media.mode == MediaMode.image) {
+      return l10n.creationImagesCount(media.count);
+    }
+    return [
+      l10n.statsMediaVideoCount(media.count),
+      if (media.seconds case final seconds?)
+        l10n.statsMediaSeconds(formatMediaSeconds(seconds)),
+    ].join(' · ');
+  }
+
   String _cost(UsageRequestRow row) {
     final micros = row.costMicros;
     if (micros == null) return widget.labels.l10n.statsPageUnpriced;
-    return '${row.estimated ? '≈ ' : ''}'
+    return '${row.estimated || row.media != null && row.media!.reportedUsd == null ? '≈ ' : ''}'
         '${formatStatsCost(micros, row.currency ?? '')}';
   }
 
@@ -280,6 +296,7 @@ class _StatsRequestsViewState extends State<StatsRequestsView> {
                 [
                   labels.provider(row.providerId),
                   ?row.conversationTitle,
+                  ?_mediaOutput(row),
                 ].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -288,14 +305,24 @@ class _StatsRequestsViewState extends State<StatsRequestsView> {
             ],
           ),
         ),
-        cell('$approx${formatStatsTokens(row.inputTokens)}', _widths[2]),
+        cell(
+          row.media != null && row.inputTokens == 0
+              ? null
+              : '$approx${formatStatsTokens(row.inputTokens)}',
+          _widths[2],
+        ),
         cell(
           row.cacheReadTokens > 0
               ? formatStatsTokens(row.cacheReadTokens)
               : null,
           _widths[3],
         ),
-        cell('$approx${formatStatsTokens(row.outputTokens)}', _widths[4]),
+        cell(
+          row.media != null && row.outputTokens == 0
+              ? null
+              : '$approx${formatStatsTokens(row.outputTokens)}',
+          _widths[4],
+        ),
         cell(
           row.durationMs == null || row.backfilled
               ? null
@@ -303,7 +330,10 @@ class _StatsRequestsViewState extends State<StatsRequestsView> {
           _widths[5],
         ),
         cell(speed, _widths[6]),
-        cell(row.costMicros == null ? null : _cost(row), _widths[7]),
+        cell(
+          row.media != null || row.costMicros != null ? _cost(row) : null,
+          _widths[7],
+        ),
       ],
     );
   }
@@ -340,8 +370,10 @@ class _StatsRequestsViewState extends State<StatsRequestsView> {
             _time(context, row.timestamp),
             labels.purpose(row.purpose),
             ?status,
-            '$approx${formatStatsTokens(row.inputTokens)} → '
-                '$approx${formatStatsTokens(row.outputTokens)}',
+            ?_mediaOutput(row),
+            if (row.media == null || row.inputTokens + row.outputTokens > 0)
+              '$approx${formatStatsTokens(row.inputTokens)} → '
+                  '$approx${formatStatsTokens(row.outputTokens)}',
           ].join(' · '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

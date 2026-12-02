@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:Kelivo/core/services/model_catalog/media_price_catalog.dart';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -544,6 +545,9 @@ void main() {
       final svc = service(
         clientFactory: () => MockClient((request) async {
           httpCalls += 1;
+          if (request.url.toString() == mediaPriceCatalogUrl) {
+            return http.Response(_rawMediaPrices, 200);
+          }
           expect(request.url, kModelCatalogRemoteUri);
           return http.Response(_rawModelsDevPayload, 200);
         }),
@@ -555,7 +559,7 @@ void main() {
 
       final changed = await svc.refresh(force: true);
       expect(changed, isTrue);
-      expect(httpCalls, 1);
+      expect(httpCalls, 2);
       expect(svc.version, 2);
       expect(svc.isBundled, isFalse);
       expect(svc.refreshing, isFalse);
@@ -568,7 +572,62 @@ void main() {
           jsonDecode(await cache.readAsString()) as Map<String, dynamic>;
       expect(cached['schemaVersion'], kModelCatalogSchemaVersion);
       expect((cached['providers'] as Map)['acme'], isNotNull);
+      expect(svc.mediaPrice(_cfg(), 'draw')?.output.price, 0.2);
+      expect(
+        parseTrimmedCatalog(
+          cached,
+        ).mediaPrices.lookup(['acme'], 'draw')?.output.price,
+        0.2,
+      );
     });
+
+    test(
+      'a failed media feed preserves its prices and accepts new models',
+      () async {
+        var media = http.Response(_rawMediaPrices, 200);
+        final svc = service(
+          clientFactory: () => MockClient(
+            (request) async => request.url.toString() == mediaPriceCatalogUrl
+                ? media
+                : http.Response(_rawModelsDevPayload, 200),
+          ),
+        );
+        expect(await svc.refresh(force: true), isTrue);
+        now = now.add(const Duration(days: 2));
+        media = http.Response('{}', 200);
+        expect(await svc.refresh(force: true), isTrue);
+        expect(svc.generatedAt, now);
+        expect(svc.lastError, isNull);
+        expect(svc.mediaPriceError, isNotNull);
+        final offline = service();
+        await offline.ensureLoaded();
+        expect(offline.generatedAt, now);
+        expect(offline.mediaPrice(_cfg(), 'draw')?.output.price, .2);
+      },
+    );
+
+    test(
+      'a failed model feed preserves models and accepts new media prices',
+      () async {
+        final svc = service(
+          clientFactory: () => MockClient(
+            (request) async => request.url.toString() == mediaPriceCatalogUrl
+                ? http.Response(_rawMediaPrices, 200)
+                : http.Response('', 503),
+          ),
+        );
+        await svc.ensureLoaded();
+        final generatedAt = svc.generatedAt;
+        expect(await svc.refresh(force: true), isFalse);
+        expect(svc.lastError, isNotNull);
+        expect(svc.mediaPriceError, isNull);
+        final offline = service();
+        await offline.ensureLoaded();
+        expect(offline.generatedAt, generatedAt);
+        expect(offline.data!.providers, contains('openai'));
+        expect(offline.mediaPrice(_cfg(), 'draw')?.output.price, .2);
+      },
+    );
 
     test('invalid JSON sets lastError and leaves data', () async {
       final svc = service(
@@ -634,8 +693,14 @@ void main() {
 
     test('reads the currently loaded catalog after refresh', () async {
       final svc = service(
-        clientFactory: () =>
-            MockClient((_) async => http.Response(_rawModelsDevPayload, 200)),
+        clientFactory: () => MockClient(
+          (request) async => http.Response(
+            request.url.toString() == mediaPriceCatalogUrl
+                ? _rawMediaPrices
+                : _rawModelsDevPayload,
+            200,
+          ),
+        ),
       );
       svc.debugSetData(
         ModelCatalogData(
@@ -832,3 +897,6 @@ final String _trimmedFixtureJson = jsonEncode(
     },
   }, generatedAt: DateTime.utc(2026, 1, 1)).toJson(),
 );
+
+const _rawMediaPrices =
+    '{"acme":{"models":{"draw":{"type":"image","canonical_id":"acme/draw","cost":{"image":{"output":{"unit":"image","price":0.2}}}}}}}';

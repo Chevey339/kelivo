@@ -5,12 +5,15 @@ import 'dart:io';
 
 import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/database/media_repository.dart';
+import 'package:Kelivo/core/database/usage_ledger_repository.dart';
+import 'package:Kelivo/core/services/usage/usage_recorder.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/models/creation_response_note.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/media/media_file_store.dart';
 import 'package:Kelivo/core/services/media/media_adapter.dart';
 import 'package:Kelivo/core/services/media/media_generation_runner.dart';
+import 'package:Kelivo/core/utils/model_cost.dart' show ModelCost;
 import 'package:Kelivo/core/services/media/media_adapter_resolver.dart';
 import 'package:Kelivo/core/services/media/adapters/veo_video.dart';
 import 'package:Kelivo/core/services/media/media_request.dart';
@@ -92,6 +95,13 @@ void main() {
     await database.close();
     await root.delete(recursive: true);
   });
+
+  UsageLedgerRepository attachLedger() {
+    final ledger = UsageLedgerRepository(database);
+    UsageRecorder.instance.attach(ledger);
+    addTearDown(UsageRecorder.instance.detach);
+    return ledger;
+  }
 
   test(
     'Ark video references keep their roles and ratio on retry and cannot mix with frames',
@@ -337,10 +347,20 @@ void main() {
   test(
     'Gemini response notes survive storage, and a retry replaces the text-only result',
     () async {
+      final ledger = attachLedger();
       const id = 'gemini-nano-banana-2.1';
-      final config = ProviderConfig.defaultsFor(
-        'Gemini',
-      ).copyWith(models: [id], enabled: true, apiKey: 'fixture');
+      final config = ProviderConfig.defaultsFor('Gemini').copyWith(
+        models: [id],
+        enabled: true,
+        apiKey: 'fixture',
+        modelOverrides: {
+          id: {
+            'mediaPricing': {
+              'output': {'unit': 'millionTokens', 'price': 10},
+            },
+          },
+        },
+      );
       var sent = 0;
       final runner = MediaGenerationRunner(
         repository: repository,
@@ -349,6 +369,10 @@ void main() {
           sent++;
           return http.Response(
             jsonEncode({
+              'usageMetadata': {
+                'candidatesTokenCount': 100,
+                'thoughtsTokenCount': 20,
+              },
               'candidates': [
                 {
                   'content': {
@@ -404,6 +428,29 @@ void main() {
       }
 
       expect(await readNotes(), ['Please clarify the subject.']);
+      expect(
+        (await ledger.queryRequests(
+          dayStart: null,
+          dayEnd: null,
+        )).single.costMicros,
+        1200,
+      );
+      await ledger.reprice(
+        dayStart: null,
+        dayEnd: null,
+        priceOf: (_, _) => null,
+        mediaCostOf: (_, _, media) => ModelCost(
+          amount: media.tokenUsage.completionTokens * 5 / 1000000,
+          currency: 'USD',
+        ),
+      );
+      expect(
+        (await ledger.queryRequests(
+          dayStart: null,
+          dayEnd: null,
+        )).single.costMicros,
+        600,
+      );
       expect(
         await (await runner.retry(ticket.batchId, config))!.completed,
         GenerationStatus.succeeded,
@@ -821,13 +868,122 @@ void main() {
   );
 
   test(
+    'a failed Replicate reference upload is not a generation request',
+    () async {
+      final ledger = attachLedger();
+      const id = 'bytedance/seedance-1-pro';
+      final config = ProviderConfig.defaultsFor(
+        'Replicate',
+      ).copyWith(enabled: true, models: [id]);
+      final originalDocs = SandboxPathResolver.docsDir,
+          originalSupport = SandboxPathResolver.supportDir;
+      SandboxPathResolver.debugSetDirs(docsDir: root.path);
+      addTearDown(
+        () => SandboxPathResolver.debugSetDirs(
+          docsDir: originalDocs,
+          supportDir: originalSupport,
+        ),
+      );
+      final reference = File(p.join(root.path, 'reference.png'));
+      await reference.writeAsBytes([
+        ...base64Decode(png),
+        ...List.filled(300000, 0),
+      ]);
+      final paths = <String>[];
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        clientFactory: (_, _) => MockClient((req) async {
+          paths.add(req.url.path);
+          return http.Response('unauthorized', 401);
+        }),
+      );
+      addTearDown(runner.dispose);
+      final ticket = await runner.enqueue(
+        provider: config,
+        request: MediaRequest(
+          modelId: id,
+          mode: MediaMode.video,
+          prompt: 'pan',
+          durationSec: 5,
+          resolution: '1080p',
+          aspectRatio: '16:9',
+          references: [
+            MediaReference(reference.path, role: MediaReferenceRole.firstFrame),
+          ],
+        ),
+      );
+      expect(await ticket.completed, GenerationStatus.failed);
+      expect(paths, ['/v1/files']);
+      expect(await ledger.queryRequests(dayStart: null, dayEnd: null), isEmpty);
+      expect(
+        await files.referenceMegapixels([MediaReference(reference.path)]),
+        closeTo(12 * 8 / 1000000, 1e-12),
+      );
+    },
+  );
+
+  test(
+    'provider output counts survive a failed download, while a rejected generation has no fee',
+    () async {
+      final ledger = attachLedger();
+      final config = provider('fixture').copyWith(
+        modelOverrides: {
+          model: {
+            'mediaPricing': {
+              'output': {'unit': 'item', 'price': 0.3},
+            },
+          },
+        },
+      );
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        delay: (_) async {},
+        clientFactory: (_, _) => MockClient((request) async {
+          if (request.method == 'GET') return http.Response('gone', 404);
+          final body = jsonDecode(request.body) as Map;
+          if (body['prompt'] == 'rejected') {
+            return http.Response('{"error":{"message":"rejected"}}', 400);
+          }
+          return http.Response(
+            '{"data":[{"url":"https://cdn.test/one.png"},{"url":"https://cdn.test/two.png"}]}',
+            200,
+          );
+        }),
+      );
+      addTearDown(runner.dispose);
+      for (final prompt in ['overdelivered', 'rejected']) {
+        final ticket = await runner.enqueue(
+          provider: config,
+          request: MediaRequest(
+            modelId: model,
+            mode: MediaMode.image,
+            prompt: prompt,
+          ),
+        );
+        expect(await ticket.completed, GenerationStatus.failed);
+      }
+      final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(rows, hasLength(2));
+      expect(rows.first.costMicros, isNull);
+      expect(rows.first.media?.count, 0);
+      expect(rows.last.media?.count, 2);
+      expect(rows.last.costMicros, 600000);
+    },
+  );
+
+  test(
     'one logical batch retries a rate limit, splits the count and saves files',
     () async {
+      final ledger = attachLedger();
       final counts = <int>[];
       final delays = <Duration>[];
       final runner = MediaGenerationRunner(
         repository: repository,
         files: files,
+        assistantForConversation: (id) =>
+            id == 'chat-id' ? 'drawing-assistant' : null,
         delay: (value) async => delays.add(value),
         clientFactory: (_, _) => MockClient((sent) async {
           expect(sent.url.path, '/v1/images/generations');
@@ -851,13 +1007,32 @@ void main() {
       final subscription = runner.mediaOutputsSaved.listen(saved.add);
       addTearDown(subscription.cancel);
       final ticket = await runner.enqueue(
-        provider: provider('first'),
+        provider: provider('first').copyWith(
+          modelOverrides: {
+            model: {
+              'mediaPricing': {
+                'output': {'unit': 'request', 'price': 0.2},
+                'currency': 'CNY',
+              },
+            },
+          },
+        ),
         request: request,
+        conversationId: 'chat-id',
+        messageId: 'tool-message',
       );
       expect(await ticket.completed, GenerationStatus.succeeded);
       await Future<void>.delayed(Duration.zero);
       expect(saved, ['first']);
       expect(counts, [10, 10, 2]);
+      await UsageRecorder.instance.flush();
+      final requests = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(requests.map((r) => r.media?.count), unorderedEquals([10, 2]));
+      expect(requests.map((r) => r.costMicros), [200000, 200000]);
+      expect(requests.map((r) => r.currency), ['CNY', 'CNY']);
+      final day = (await database.select(database.usageDayRows).get()).single;
+      expect(day.assistantId, 'drawing-assistant');
+      expect(day.imageCount, 12);
       expect(delays, [const Duration(seconds: 3)]);
       final stored = await repository.itemsForBatch(ticket.batchId);
       expect(stored.length, 12);
@@ -1071,12 +1246,16 @@ void main() {
   test(
     'New API retries an interrupted result download without resubmitting its billable job',
     () async {
+      final ledger = attachLedger();
       const id = 'private-video';
       final cfg = provider('custom-new-api').copyWith(
         models: [id],
         modelOverrides: {
           id: {
             'type': 'video',
+            'mediaPricing': {
+              'output': {'unit': 'second', 'price': 0.05},
+            },
             'media': {'protocol': 'newApiVideo'},
           },
         },
@@ -1137,6 +1316,13 @@ void main() {
       ]);
       final item = (await repository.itemsForBatch(ticket.batchId)).single;
       expect(item.durationMs, 5000);
+      await UsageRecorder.instance.flush();
+      final row = (await ledger.queryRequests(
+        dayStart: null,
+        dayEnd: null,
+      )).single;
+      expect(row.media?.seconds, 5);
+      expect(row.costMicros, 250000);
       expect(item.mime, 'video/mp4');
       expect(
         await File(

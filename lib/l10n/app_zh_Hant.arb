@@ -5758,5 +5758,19 @@
   "tokenUsageMultiRequest": "多次請求的回覆",
   "tokenUsageShowWholeTurn": "顯示整輪累計",
   "tokenUsagePreviewMobile": "伺服器就能識別並去重。",
-  "tokenUsagePreviewDesktop": "把它提到迴圈外，三次重試共用同一個鍵，伺服器就能識別並去重。"
+  "tokenUsagePreviewDesktop": "把它提到迴圈外，三次重試共用同一個鍵，伺服器就能識別並去重。",
+  "mediaPricingTitle": "生成定價",
+  "mediaPricingCatalog": "目錄參考價",
+  "mediaPricingUnit": "計價單位",
+  "mediaPricingRate": "單價",
+  "mediaPricingRequest": "每次請求",
+  "mediaPricingImage": "每張圖片",
+  "mediaPricingVideo": "每條影片",
+  "mediaPricingSecond": "每秒影片",
+  "mediaPricingMegapixel": "每百萬像素",
+  "mediaPricingTokens": "每百萬 token",
+  "mediaPricingRefresh": "重新整理參考價",
+  "statsMediaVideoCount": "{count} 條影片",
+  "statsMediaSeconds": "{seconds} 秒影片",
+  "statsMediaUnpriced": "{count} 個模型有未定價的請求"
 }

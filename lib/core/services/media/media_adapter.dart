@@ -16,6 +16,7 @@ import '../custom_request_merger.dart';
 import '../network/media_http_log.dart';
 import '../network/request_logger.dart';
 import 'media_request.dart';
+import 'media_usage_meter.dart';
 
 abstract interface class MediaAdapter {
   MediaCapabilities capabilities(ProviderConfig provider, String modelId);
@@ -193,6 +194,7 @@ class MediaContext {
     required this.requestId,
     this.delay = Future<void>.delayed,
     this.log,
+    this.meter,
   });
 
   final ProviderConfig provider;
@@ -202,6 +204,7 @@ class MediaContext {
   final String requestId;
   final Future<void> Function(Duration) delay;
   final MediaRequestLog? log;
+  final MediaUsageMeter? meter;
 
   Uri endpoint(String path, {String? base}) {
     final root = Uri.parse(base ?? provider.baseUrl);
@@ -270,10 +273,14 @@ class MediaContext {
   Future<http.StreamedResponse> send(
     http.BaseRequest request, {
     Map<String, dynamic>? diagnosticBody,
+    bool submission = true,
   }) async {
     final cancellation = cancelToken.cancelError;
     if (cancellation != null) throw cancellation;
     request.followRedirects = false;
+    if (submission && request.method == 'POST') {
+      meter?.observeRequest(diagnosticBody);
+    }
     log?.start(request, diagnosticBody);
     MediaHttpLog.describeRequest(request, diagnosticBody);
     final response = await client.send(request);
@@ -302,13 +309,16 @@ class MediaContext {
     required Map<String, String> headers,
     Map<String, dynamic>? body,
     bool allowZeroErrorCode = false,
+    bool submission = true,
   }) async {
     final request = http.Request(method, url)..headers.addAll(headers);
     if (body != null) request.bodyBytes = await encodeMediaJson(body);
-    return readMediaJson(
-      await send(request, diagnosticBody: body),
+    final data = await readMediaJson(
+      await send(request, diagnosticBody: body, submission: submission),
       allowZeroErrorCode: allowZeroErrorCode,
     );
+    meter?.observeResponse(data, openRouter: url.host == 'openrouter.ai');
+    return data;
   }
 }
 

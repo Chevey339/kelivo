@@ -108,6 +108,23 @@ class MediaFileStore {
     await _referenceFiles(references);
   }
 
+  Future<double?> referenceMegapixels(
+    Iterable<MediaReference> references,
+  ) async {
+    if (references.isEmpty) return null;
+    try {
+      var pixels = 0;
+      for (final file in await _referenceFiles(references.toList())) {
+        final (width, height) = await _rasterDimensions(file.path);
+        pixels += width * height;
+      }
+      return pixels / 1000000;
+    } catch (_) {
+      // A reference can be accepted upstream even if the local codec cannot read it.
+      return null;
+    }
+  }
+
   Future<List<File>> _referenceFiles(List<MediaReference> references) async {
     var bytes = 0;
     final originals = <File>[];
@@ -758,17 +775,7 @@ Future<_ImageInfo?> _inspectImage(String path, {bool allowSvg = false}) async {
     }
   }
   if (mime == null || !mime.startsWith('image/')) return null;
-  final buffer = await ui.ImmutableBuffer.fromFilePath(path);
-  ui.ImageDescriptor? descriptor;
-  late final int width, height;
-  try {
-    descriptor = await ui.ImageDescriptor.encoded(buffer);
-    width = descriptor.width;
-    height = descriptor.height;
-  } finally {
-    descriptor?.dispose();
-    buffer.dispose();
-  }
+  final (width, height) = await _rasterDimensions(path);
   if (width < 1 || height < 1) return null;
   final thumbnail = width > maxCreationSourcePixels ~/ height
       ? null
@@ -776,6 +783,18 @@ Future<_ImageInfo?> _inspectImage(String path, {bool allowSvg = false}) async {
           () => _thumbnailPng(path, width, height),
         );
   return (width: width, height: height, mime: mime, thumbnail: thumbnail);
+}
+
+Future<(int, int)> _rasterDimensions(String path) async {
+  final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+  ui.ImageDescriptor? descriptor;
+  try {
+    descriptor = await ui.ImageDescriptor.encoded(buffer);
+    return (descriptor.width, descriptor.height);
+  } finally {
+    descriptor?.dispose();
+    buffer.dispose();
+  }
 }
 
 Future<Uint8List?> _thumbnailPng(String path, int width, int height) async {

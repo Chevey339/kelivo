@@ -19344,4 +19344,62 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tokenUsagePreviewDesktop =>
       '반복문 밖으로 옮겨 세 번의 재시도가 같은 키를 공유하게 하면 서버에서 중복을 식별하고 제거할 수 있습니다.';
+
+  @override
+  String get mediaPricingTitle => '생성 가격';
+
+  @override
+  String get mediaPricingCatalog => '카탈로그 참조 가격';
+
+  @override
+  String get mediaPricingUnit => '과금 단위';
+
+  @override
+  String get mediaPricingRate => '단가';
+
+  @override
+  String get mediaPricingRequest => '요청당';
+
+  @override
+  String get mediaPricingImage => '이미지당';
+
+  @override
+  String get mediaPricingVideo => '동영상당';
+
+  @override
+  String get mediaPricingSecond => '동영상 초당';
+
+  @override
+  String get mediaPricingMegapixel => '메가픽셀당';
+
+  @override
+  String get mediaPricingTokens => '1M 토큰당';
+
+  @override
+  String get mediaPricingRefresh => '참조 가격 새로고침';
+
+  @override
+  String statsMediaVideoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '동영상 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsMediaSeconds(String seconds) {
+    return '동영상 $seconds초';
+  }
+
+  @override
+  String statsMediaUnpriced(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '가격이 책정되지 않은 요청이 있는 모델 $count개',
+    );
+    return '$_temp0';
+  }
 }

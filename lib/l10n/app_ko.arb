@@ -5758,5 +5758,19 @@
   "tokenUsageMultiRequest": "여러 요청이 있는 답변",
   "tokenUsageShowWholeTurn": "전체 턴 누적 표시",
   "tokenUsagePreviewMobile": "그러면 서버에서 중복을 식별하고 제거할 수 있습니다.",
-  "tokenUsagePreviewDesktop": "반복문 밖으로 옮겨 세 번의 재시도가 같은 키를 공유하게 하면 서버에서 중복을 식별하고 제거할 수 있습니다."
+  "tokenUsagePreviewDesktop": "반복문 밖으로 옮겨 세 번의 재시도가 같은 키를 공유하게 하면 서버에서 중복을 식별하고 제거할 수 있습니다.",
+  "mediaPricingTitle": "생성 가격",
+  "mediaPricingCatalog": "카탈로그 참조 가격",
+  "mediaPricingUnit": "과금 단위",
+  "mediaPricingRate": "단가",
+  "mediaPricingRequest": "요청당",
+  "mediaPricingImage": "이미지당",
+  "mediaPricingVideo": "동영상당",
+  "mediaPricingSecond": "동영상 초당",
+  "mediaPricingMegapixel": "메가픽셀당",
+  "mediaPricingTokens": "1M 토큰당",
+  "mediaPricingRefresh": "참조 가격 새로고침",
+  "statsMediaVideoCount": "{count, plural, other{동영상 {count}개}}",
+  "statsMediaSeconds": "동영상 {seconds}초",
+  "statsMediaUnpriced": "{count, plural, other{가격이 책정되지 않은 요청이 있는 모델 {count}개}}"
 }

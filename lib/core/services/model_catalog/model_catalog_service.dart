@@ -13,6 +13,8 @@ import '../../providers/settings_provider.dart';
 import '../../../utils/app_directories.dart';
 import '../network/dio_http_client.dart';
 import 'catalog_entry.dart';
+import 'media_price_catalog.dart';
+import '../../models/media_pricing.dart';
 import 'model_catalog_trim.dart';
 
 const String kModelCatalogAssetPath = 'assets/model_catalog/models_dev.json';
@@ -140,6 +142,7 @@ class ModelCatalogService extends ChangeNotifier {
   int _version = 0;
   bool _refreshing = false;
   String? _lastError;
+  String? _mediaPriceError;
   bool _isBundled = true;
   bool _autoUpdate = true;
   bool _prefsLoaded = false;
@@ -154,6 +157,7 @@ class ModelCatalogService extends ChangeNotifier {
   int get version => _version;
   bool get refreshing => _refreshing;
   String? get lastError => _lastError;
+  String? get mediaPriceError => _mediaPriceError;
   DateTime? get generatedAt => _data?.generatedAt;
   bool get isBundled => _isBundled;
   bool get autoUpdate => _autoUpdate;
@@ -407,6 +411,19 @@ class ModelCatalogService extends ChangeNotifier {
     );
   }
 
+  MediaPricing? mediaPrice(ProviderConfig config, String upstreamId) {
+    final data = _data;
+    if (data == null) {
+      unawaited(ensureLoaded());
+      return null;
+    }
+    return data.mediaPrices.lookup(
+      catalogProviderIdsFor(config),
+      upstreamId,
+      canonical: lookup(config, upstreamId)?.model.canonical,
+    );
+  }
+
   CatalogModel? listPrice(String modelId) {
     if (_data == null) {
       unawaited(ensureLoaded());
@@ -501,40 +518,67 @@ class ModelCatalogService extends ChangeNotifier {
 
   Future<bool> _refresh({required bool force}) async {
     try {
-      await _ensurePrefsLoaded();
+      await ensureLoaded();
       if (!force && !isStale) {
         return false;
       }
 
       _setRefreshing(true);
-      final body = await _downloadRemote();
       final generatedAt = _now().toUtc();
-      final result = await Isolate.run(
-        () => _trimAndParseRemote(body, generatedAt),
-      );
-      if (!_isValidCatalog(result.data)) {
-        throw const FormatException('catalog has no providers or models');
+      final (models, mediaPrices) = await (
+        _downloadCatalog(
+          _remoteUri,
+          (body) => _parseRemoteModels(body, generatedAt),
+          (error) => _lastError = error,
+        ),
+        _downloadCatalog(
+          Uri.parse(mediaPriceCatalogUrl),
+          _parseRemoteMediaPrices,
+          (error) => _mediaPriceError = error,
+        ),
+      ).wait;
+      final base = models ?? _data;
+      if (base == null || (models == null && mediaPrices == null)) {
+        _setRefreshing(false);
+        return false;
       }
-      await _writeCacheAtomically(result.json);
-      _lastError = null;
+      final data = ModelCatalogData(
+        schemaVersion: base.schemaVersion,
+        generatedAt: base.generatedAt,
+        providers: base.providers,
+        mediaPrices:
+            mediaPrices ?? _data?.mediaPrices ?? MediaPriceCatalog.empty,
+      );
+      await _writeCacheAtomically(await _encodeCatalog(data));
       _refreshing = false;
-      _replaceData(result.data, bundled: false);
-      return true;
+      _replaceData(data, bundled: models == null && _isBundled);
+      return models != null;
     } catch (error) {
-      _lastError = error.toString();
+      _mediaPriceError = _lastError = error.toString();
       _setRefreshing(false);
       return false;
     }
   }
 
-  Future<String> _downloadRemote() async {
+  Future<T?> _downloadCatalog<T>(
+    Uri uri,
+    Future<T> Function(String) parse,
+    void Function(String?) setError,
+  ) async {
     final client = _clientFactory();
     try {
-      final response = await client.get(_remoteUri);
+      final response = await client
+          .get(uri)
+          .timeout(kModelCatalogRefreshTimeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw HttpException('HTTP ${response.statusCode}', uri: _remoteUri);
+        throw HttpException('HTTP ${response.statusCode}', uri: uri);
       }
-      return response.body;
+      final data = await parse(response.body);
+      setError(null);
+      return data;
+    } catch (error) {
+      setError(error.toString());
+      return null;
     } finally {
       client.close();
     }
@@ -755,21 +799,36 @@ bool _samePrice(CatalogModel a, CatalogModel b) =>
     a.costCacheRead == b.costCacheRead &&
     a.costCacheWrite == b.costCacheWrite;
 
-class _RemoteCatalogResult {
-  const _RemoteCatalogResult({required this.json, required this.data});
+Future<String> _encodeCatalog(ModelCatalogData data) =>
+    Isolate.run(() => jsonEncode(data.toJson()));
 
-  final String json;
-  final ModelCatalogData data;
-}
-
-_RemoteCatalogResult _trimAndParseRemote(String body, DateTime generatedAt) {
+Future<ModelCatalogData> _parseRemoteModels(
+  String body,
+  DateTime generatedAt,
+) => Isolate.run(() {
   final decoded = jsonDecode(body);
   if (decoded is! Map<String, dynamic>) {
     throw const FormatException('models.dev payload is not an object');
   }
   final data = parseModelsDevCatalog(decoded, generatedAt: generatedAt);
-  return _RemoteCatalogResult(json: jsonEncode(data.toJson()), data: data);
-}
+  if (!_isValidCatalog(data)) {
+    throw const FormatException('catalog has no providers or models');
+  }
+  return data;
+});
+
+Future<MediaPriceCatalog> _parseRemoteMediaPrices(String body) =>
+    Isolate.run(() {
+      final media = jsonDecode(body);
+      if (media is! Map) {
+        throw const FormatException('invalid media price catalog');
+      }
+      final prices = MediaPriceCatalog.fromUpstream(media);
+      if (prices.length == 0) {
+        throw const FormatException('media catalog has no prices');
+      }
+      return prices;
+    });
 
 Future<ModelCatalogData> _parseTrimmedInIsolate(String json) {
   return Isolate.run(() {

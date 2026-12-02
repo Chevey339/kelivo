@@ -5758,5 +5758,19 @@
   "tokenUsageMultiRequest": "Ответы с несколькими запросами",
   "tokenUsageShowWholeTurn": "Показывать итог за весь ход",
   "tokenUsagePreviewMobile": "Тогда сервер сможет обнаружить дубликаты.",
-  "tokenUsagePreviewDesktop": "Вынесите его за пределы цикла, чтобы все три повтора использовали один и тот же ключ и сервер смог обнаружить дубликаты."
+  "tokenUsagePreviewDesktop": "Вынесите его за пределы цикла, чтобы все три повтора использовали один и тот же ключ и сервер смог обнаружить дубликаты.",
+  "mediaPricingTitle": "Стоимость генерации",
+  "mediaPricingCatalog": "Справочная цена каталога",
+  "mediaPricingUnit": "Единица тарификации",
+  "mediaPricingRate": "Цена за единицу",
+  "mediaPricingRequest": "За запрос",
+  "mediaPricingImage": "За изображение",
+  "mediaPricingVideo": "За видео",
+  "mediaPricingSecond": "За секунду видео",
+  "mediaPricingMegapixel": "За мегапиксель",
+  "mediaPricingTokens": "За 1 млн токенов",
+  "mediaPricingRefresh": "Обновить справочную цену",
+  "statsMediaVideoCount": "{count, plural, one{{count} видео} few{{count} видео} many{{count} видео} other{{count} видео}}",
+  "statsMediaSeconds": "{seconds} с видео",
+  "statsMediaUnpriced": "{count, plural, one{{count} модель имеет запросы без цены} few{{count} модели имеют запросы без цены} many{{count} моделей имеют запросы без цены} other{{count} модели имеют запросы без цены}}"
 }

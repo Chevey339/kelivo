@@ -15312,6 +15312,28 @@ class $UsageEventRowsTable extends UsageEventRows
     requiredDuringInsert: false,
     defaultValue: const Constant('live'),
   );
+  static const VerificationMeta _mediaRequestIdMeta = const VerificationMeta(
+    'mediaRequestId',
+  );
+  @override
+  late final GeneratedColumn<String> mediaRequestId = GeneratedColumn<String>(
+    'media_request_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mediaUsageJsonMeta = const VerificationMeta(
+    'mediaUsageJson',
+  );
+  @override
+  late final GeneratedColumn<String> mediaUsageJson = GeneratedColumn<String>(
+    'media_usage_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -15335,6 +15357,8 @@ class $UsageEventRowsTable extends UsageEventRows
     costMicros,
     currency,
     source,
+    mediaRequestId,
+    mediaUsageJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -15494,6 +15518,24 @@ class $UsageEventRowsTable extends UsageEventRows
         source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
       );
     }
+    if (data.containsKey('media_request_id')) {
+      context.handle(
+        _mediaRequestIdMeta,
+        mediaRequestId.isAcceptableOrUnknown(
+          data['media_request_id']!,
+          _mediaRequestIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('media_usage_json')) {
+      context.handle(
+        _mediaUsageJsonMeta,
+        mediaUsageJson.isAcceptableOrUnknown(
+          data['media_usage_json']!,
+          _mediaUsageJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -15589,6 +15631,14 @@ class $UsageEventRowsTable extends UsageEventRows
         DriftSqlType.string,
         data['${effectivePrefix}source'],
       )!,
+      mediaRequestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_request_id'],
+      ),
+      mediaUsageJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_usage_json'],
+      ),
     );
   }
 
@@ -15623,6 +15673,8 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
   final int? costMicros;
   final String? currency;
   final String source;
+  final String? mediaRequestId;
+  final String? mediaUsageJson;
   const UsageEventRow({
     required this.id,
     required this.timestamp,
@@ -15645,6 +15697,8 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
     this.costMicros,
     this.currency,
     required this.source,
+    this.mediaRequestId,
+    this.mediaUsageJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -15686,6 +15740,12 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
       map['currency'] = Variable<String>(currency);
     }
     map['source'] = Variable<String>(source);
+    if (!nullToAbsent || mediaRequestId != null) {
+      map['media_request_id'] = Variable<String>(mediaRequestId);
+    }
+    if (!nullToAbsent || mediaUsageJson != null) {
+      map['media_usage_json'] = Variable<String>(mediaUsageJson);
+    }
     return map;
   }
 
@@ -15724,6 +15784,12 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
           ? const Value.absent()
           : Value(currency),
       source: Value(source),
+      mediaRequestId: mediaRequestId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mediaRequestId),
+      mediaUsageJson: mediaUsageJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mediaUsageJson),
     );
   }
 
@@ -15754,6 +15820,8 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
       costMicros: serializer.fromJson<int?>(json['costMicros']),
       currency: serializer.fromJson<String?>(json['currency']),
       source: serializer.fromJson<String>(json['source']),
+      mediaRequestId: serializer.fromJson<String?>(json['mediaRequestId']),
+      mediaUsageJson: serializer.fromJson<String?>(json['mediaUsageJson']),
     );
   }
   @override
@@ -15781,6 +15849,8 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
       'costMicros': serializer.toJson<int?>(costMicros),
       'currency': serializer.toJson<String?>(currency),
       'source': serializer.toJson<String>(source),
+      'mediaRequestId': serializer.toJson<String?>(mediaRequestId),
+      'mediaUsageJson': serializer.toJson<String?>(mediaUsageJson),
     };
   }
 
@@ -15806,6 +15876,8 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
     Value<int?> costMicros = const Value.absent(),
     Value<String?> currency = const Value.absent(),
     String? source,
+    Value<String?> mediaRequestId = const Value.absent(),
+    Value<String?> mediaUsageJson = const Value.absent(),
   }) => UsageEventRow(
     id: id ?? this.id,
     timestamp: timestamp ?? this.timestamp,
@@ -15830,6 +15902,12 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
     costMicros: costMicros.present ? costMicros.value : this.costMicros,
     currency: currency.present ? currency.value : this.currency,
     source: source ?? this.source,
+    mediaRequestId: mediaRequestId.present
+        ? mediaRequestId.value
+        : this.mediaRequestId,
+    mediaUsageJson: mediaUsageJson.present
+        ? mediaUsageJson.value
+        : this.mediaUsageJson,
   );
   UsageEventRow copyWithCompanion(UsageEventRowsCompanion data) {
     return UsageEventRow(
@@ -15874,6 +15952,12 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
           : this.costMicros,
       currency: data.currency.present ? data.currency.value : this.currency,
       source: data.source.present ? data.source.value : this.source,
+      mediaRequestId: data.mediaRequestId.present
+          ? data.mediaRequestId.value
+          : this.mediaRequestId,
+      mediaUsageJson: data.mediaUsageJson.present
+          ? data.mediaUsageJson.value
+          : this.mediaUsageJson,
     );
   }
 
@@ -15900,7 +15984,9 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
           ..write('ttftMs: $ttftMs, ')
           ..write('costMicros: $costMicros, ')
           ..write('currency: $currency, ')
-          ..write('source: $source')
+          ..write('source: $source, ')
+          ..write('mediaRequestId: $mediaRequestId, ')
+          ..write('mediaUsageJson: $mediaUsageJson')
           ..write(')'))
         .toString();
   }
@@ -15928,6 +16014,8 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
     costMicros,
     currency,
     source,
+    mediaRequestId,
+    mediaUsageJson,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -15953,7 +16041,9 @@ class UsageEventRow extends DataClass implements Insertable<UsageEventRow> {
           other.ttftMs == this.ttftMs &&
           other.costMicros == this.costMicros &&
           other.currency == this.currency &&
-          other.source == this.source);
+          other.source == this.source &&
+          other.mediaRequestId == this.mediaRequestId &&
+          other.mediaUsageJson == this.mediaUsageJson);
 }
 
 class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
@@ -15978,6 +16068,8 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
   final Value<int?> costMicros;
   final Value<String?> currency;
   final Value<String> source;
+  final Value<String?> mediaRequestId;
+  final Value<String?> mediaUsageJson;
   const UsageEventRowsCompanion({
     this.id = const Value.absent(),
     this.timestamp = const Value.absent(),
@@ -16000,6 +16092,8 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
     this.costMicros = const Value.absent(),
     this.currency = const Value.absent(),
     this.source = const Value.absent(),
+    this.mediaRequestId = const Value.absent(),
+    this.mediaUsageJson = const Value.absent(),
   });
   UsageEventRowsCompanion.insert({
     this.id = const Value.absent(),
@@ -16023,6 +16117,8 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
     this.costMicros = const Value.absent(),
     this.currency = const Value.absent(),
     this.source = const Value.absent(),
+    this.mediaRequestId = const Value.absent(),
+    this.mediaUsageJson = const Value.absent(),
   }) : timestamp = Value(timestamp),
        localDay = Value(localDay),
        purpose = Value(purpose),
@@ -16050,6 +16146,8 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
     Expression<int>? costMicros,
     Expression<String>? currency,
     Expression<String>? source,
+    Expression<String>? mediaRequestId,
+    Expression<String>? mediaUsageJson,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -16073,6 +16171,8 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
       if (costMicros != null) 'cost_micros': costMicros,
       if (currency != null) 'currency': currency,
       if (source != null) 'source': source,
+      if (mediaRequestId != null) 'media_request_id': mediaRequestId,
+      if (mediaUsageJson != null) 'media_usage_json': mediaUsageJson,
     });
   }
 
@@ -16098,6 +16198,8 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
     Value<int?>? costMicros,
     Value<String?>? currency,
     Value<String>? source,
+    Value<String?>? mediaRequestId,
+    Value<String?>? mediaUsageJson,
   }) {
     return UsageEventRowsCompanion(
       id: id ?? this.id,
@@ -16121,6 +16223,8 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
       costMicros: costMicros ?? this.costMicros,
       currency: currency ?? this.currency,
       source: source ?? this.source,
+      mediaRequestId: mediaRequestId ?? this.mediaRequestId,
+      mediaUsageJson: mediaUsageJson ?? this.mediaUsageJson,
     );
   }
 
@@ -16192,6 +16296,12 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
     if (source.present) {
       map['source'] = Variable<String>(source.value);
     }
+    if (mediaRequestId.present) {
+      map['media_request_id'] = Variable<String>(mediaRequestId.value);
+    }
+    if (mediaUsageJson.present) {
+      map['media_usage_json'] = Variable<String>(mediaUsageJson.value);
+    }
     return map;
   }
 
@@ -16218,7 +16328,9 @@ class UsageEventRowsCompanion extends UpdateCompanion<UsageEventRow> {
           ..write('ttftMs: $ttftMs, ')
           ..write('costMicros: $costMicros, ')
           ..write('currency: $currency, ')
-          ..write('source: $source')
+          ..write('source: $source, ')
+          ..write('mediaRequestId: $mediaRequestId, ')
+          ..write('mediaUsageJson: $mediaUsageJson')
           ..write(')'))
         .toString();
   }
@@ -16416,6 +16528,42 @@ class $UsageDayRowsTable extends UsageDayRows
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _imageCountMeta = const VerificationMeta(
+    'imageCount',
+  );
+  @override
+  late final GeneratedColumn<int> imageCount = GeneratedColumn<int>(
+    'image_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _videoCountMeta = const VerificationMeta(
+    'videoCount',
+  );
+  @override
+  late final GeneratedColumn<int> videoCount = GeneratedColumn<int>(
+    'video_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _videoSecondsMeta = const VerificationMeta(
+    'videoSeconds',
+  );
+  @override
+  late final GeneratedColumn<double> videoSeconds = GeneratedColumn<double>(
+    'video_seconds',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     localDay,
@@ -16434,6 +16582,9 @@ class $UsageDayRowsTable extends UsageDayRows
     costMicros,
     speedTokens,
     speedMs,
+    imageCount,
+    videoCount,
+    videoSeconds,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -16579,6 +16730,27 @@ class $UsageDayRowsTable extends UsageDayRows
         speedMs.isAcceptableOrUnknown(data['speed_ms']!, _speedMsMeta),
       );
     }
+    if (data.containsKey('image_count')) {
+      context.handle(
+        _imageCountMeta,
+        imageCount.isAcceptableOrUnknown(data['image_count']!, _imageCountMeta),
+      );
+    }
+    if (data.containsKey('video_count')) {
+      context.handle(
+        _videoCountMeta,
+        videoCount.isAcceptableOrUnknown(data['video_count']!, _videoCountMeta),
+      );
+    }
+    if (data.containsKey('video_seconds')) {
+      context.handle(
+        _videoSecondsMeta,
+        videoSeconds.isAcceptableOrUnknown(
+          data['video_seconds']!,
+          _videoSecondsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -16659,6 +16831,18 @@ class $UsageDayRowsTable extends UsageDayRows
         DriftSqlType.int,
         data['${effectivePrefix}speed_ms'],
       )!,
+      imageCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}image_count'],
+      )!,
+      videoCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}video_count'],
+      )!,
+      videoSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}video_seconds'],
+      )!,
     );
   }
 
@@ -16685,6 +16869,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
   final int costMicros;
   final int speedTokens;
   final int speedMs;
+  final int imageCount;
+  final int videoCount;
+  final double videoSeconds;
   const UsageDayRow({
     required this.localDay,
     required this.providerId,
@@ -16702,6 +16889,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
     required this.costMicros,
     required this.speedTokens,
     required this.speedMs,
+    required this.imageCount,
+    required this.videoCount,
+    required this.videoSeconds,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -16722,6 +16912,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
     map['cost_micros'] = Variable<int>(costMicros);
     map['speed_tokens'] = Variable<int>(speedTokens);
     map['speed_ms'] = Variable<int>(speedMs);
+    map['image_count'] = Variable<int>(imageCount);
+    map['video_count'] = Variable<int>(videoCount);
+    map['video_seconds'] = Variable<double>(videoSeconds);
     return map;
   }
 
@@ -16743,6 +16936,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
       costMicros: Value(costMicros),
       speedTokens: Value(speedTokens),
       speedMs: Value(speedMs),
+      imageCount: Value(imageCount),
+      videoCount: Value(videoCount),
+      videoSeconds: Value(videoSeconds),
     );
   }
 
@@ -16768,6 +16964,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
       costMicros: serializer.fromJson<int>(json['costMicros']),
       speedTokens: serializer.fromJson<int>(json['speedTokens']),
       speedMs: serializer.fromJson<int>(json['speedMs']),
+      imageCount: serializer.fromJson<int>(json['imageCount']),
+      videoCount: serializer.fromJson<int>(json['videoCount']),
+      videoSeconds: serializer.fromJson<double>(json['videoSeconds']),
     );
   }
   @override
@@ -16790,6 +16989,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
       'costMicros': serializer.toJson<int>(costMicros),
       'speedTokens': serializer.toJson<int>(speedTokens),
       'speedMs': serializer.toJson<int>(speedMs),
+      'imageCount': serializer.toJson<int>(imageCount),
+      'videoCount': serializer.toJson<int>(videoCount),
+      'videoSeconds': serializer.toJson<double>(videoSeconds),
     };
   }
 
@@ -16810,6 +17012,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
     int? costMicros,
     int? speedTokens,
     int? speedMs,
+    int? imageCount,
+    int? videoCount,
+    double? videoSeconds,
   }) => UsageDayRow(
     localDay: localDay ?? this.localDay,
     providerId: providerId ?? this.providerId,
@@ -16827,6 +17032,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
     costMicros: costMicros ?? this.costMicros,
     speedTokens: speedTokens ?? this.speedTokens,
     speedMs: speedMs ?? this.speedMs,
+    imageCount: imageCount ?? this.imageCount,
+    videoCount: videoCount ?? this.videoCount,
+    videoSeconds: videoSeconds ?? this.videoSeconds,
   );
   UsageDayRow copyWithCompanion(UsageDayRowsCompanion data) {
     return UsageDayRow(
@@ -16866,6 +17074,15 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
           ? data.speedTokens.value
           : this.speedTokens,
       speedMs: data.speedMs.present ? data.speedMs.value : this.speedMs,
+      imageCount: data.imageCount.present
+          ? data.imageCount.value
+          : this.imageCount,
+      videoCount: data.videoCount.present
+          ? data.videoCount.value
+          : this.videoCount,
+      videoSeconds: data.videoSeconds.present
+          ? data.videoSeconds.value
+          : this.videoSeconds,
     );
   }
 
@@ -16887,7 +17104,10 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
           ..write('reasoningTokens: $reasoningTokens, ')
           ..write('costMicros: $costMicros, ')
           ..write('speedTokens: $speedTokens, ')
-          ..write('speedMs: $speedMs')
+          ..write('speedMs: $speedMs, ')
+          ..write('imageCount: $imageCount, ')
+          ..write('videoCount: $videoCount, ')
+          ..write('videoSeconds: $videoSeconds')
           ..write(')'))
         .toString();
   }
@@ -16910,6 +17130,9 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
     costMicros,
     speedTokens,
     speedMs,
+    imageCount,
+    videoCount,
+    videoSeconds,
   );
   @override
   bool operator ==(Object other) =>
@@ -16930,7 +17153,10 @@ class UsageDayRow extends DataClass implements Insertable<UsageDayRow> {
           other.reasoningTokens == this.reasoningTokens &&
           other.costMicros == this.costMicros &&
           other.speedTokens == this.speedTokens &&
-          other.speedMs == this.speedMs);
+          other.speedMs == this.speedMs &&
+          other.imageCount == this.imageCount &&
+          other.videoCount == this.videoCount &&
+          other.videoSeconds == this.videoSeconds);
 }
 
 class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
@@ -16950,6 +17176,9 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
   final Value<int> costMicros;
   final Value<int> speedTokens;
   final Value<int> speedMs;
+  final Value<int> imageCount;
+  final Value<int> videoCount;
+  final Value<double> videoSeconds;
   final Value<int> rowid;
   const UsageDayRowsCompanion({
     this.localDay = const Value.absent(),
@@ -16968,6 +17197,9 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
     this.costMicros = const Value.absent(),
     this.speedTokens = const Value.absent(),
     this.speedMs = const Value.absent(),
+    this.imageCount = const Value.absent(),
+    this.videoCount = const Value.absent(),
+    this.videoSeconds = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   UsageDayRowsCompanion.insert({
@@ -16987,6 +17219,9 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
     this.costMicros = const Value.absent(),
     this.speedTokens = const Value.absent(),
     this.speedMs = const Value.absent(),
+    this.imageCount = const Value.absent(),
+    this.videoCount = const Value.absent(),
+    this.videoSeconds = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : localDay = Value(localDay),
        providerId = Value(providerId),
@@ -17011,6 +17246,9 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
     Expression<int>? costMicros,
     Expression<int>? speedTokens,
     Expression<int>? speedMs,
+    Expression<int>? imageCount,
+    Expression<int>? videoCount,
+    Expression<double>? videoSeconds,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -17030,6 +17268,9 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
       if (costMicros != null) 'cost_micros': costMicros,
       if (speedTokens != null) 'speed_tokens': speedTokens,
       if (speedMs != null) 'speed_ms': speedMs,
+      if (imageCount != null) 'image_count': imageCount,
+      if (videoCount != null) 'video_count': videoCount,
+      if (videoSeconds != null) 'video_seconds': videoSeconds,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -17051,6 +17292,9 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
     Value<int>? costMicros,
     Value<int>? speedTokens,
     Value<int>? speedMs,
+    Value<int>? imageCount,
+    Value<int>? videoCount,
+    Value<double>? videoSeconds,
     Value<int>? rowid,
   }) {
     return UsageDayRowsCompanion(
@@ -17070,6 +17314,9 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
       costMicros: costMicros ?? this.costMicros,
       speedTokens: speedTokens ?? this.speedTokens,
       speedMs: speedMs ?? this.speedMs,
+      imageCount: imageCount ?? this.imageCount,
+      videoCount: videoCount ?? this.videoCount,
+      videoSeconds: videoSeconds ?? this.videoSeconds,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -17125,6 +17372,15 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
     if (speedMs.present) {
       map['speed_ms'] = Variable<int>(speedMs.value);
     }
+    if (imageCount.present) {
+      map['image_count'] = Variable<int>(imageCount.value);
+    }
+    if (videoCount.present) {
+      map['video_count'] = Variable<int>(videoCount.value);
+    }
+    if (videoSeconds.present) {
+      map['video_seconds'] = Variable<double>(videoSeconds.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -17150,6 +17406,9 @@ class UsageDayRowsCompanion extends UpdateCompanion<UsageDayRow> {
           ..write('costMicros: $costMicros, ')
           ..write('speedTokens: $speedTokens, ')
           ..write('speedMs: $speedMs, ')
+          ..write('imageCount: $imageCount, ')
+          ..write('videoCount: $videoCount, ')
+          ..write('videoSeconds: $videoSeconds, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -17343,6 +17602,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_usage_events_day',
     'CREATE INDEX idx_usage_events_day ON usage_event_rows (local_day)',
   );
+  late final Index idxUsageMediaRequest = Index(
+    'idx_usage_media_request',
+    'CREATE UNIQUE INDEX idx_usage_media_request ON usage_event_rows (media_request_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -17414,6 +17677,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxGenerationItemsFavorite,
     idxGenerationItemsModeCreated,
     idxUsageEventsDay,
+    idxUsageMediaRequest,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -28114,6 +28378,8 @@ typedef $$UsageEventRowsTableCreateCompanionBuilder =
       Value<int?> costMicros,
       Value<String?> currency,
       Value<String> source,
+      Value<String?> mediaRequestId,
+      Value<String?> mediaUsageJson,
     });
 typedef $$UsageEventRowsTableUpdateCompanionBuilder =
     UsageEventRowsCompanion Function({
@@ -28138,6 +28404,8 @@ typedef $$UsageEventRowsTableUpdateCompanionBuilder =
       Value<int?> costMicros,
       Value<String?> currency,
       Value<String> source,
+      Value<String?> mediaRequestId,
+      Value<String?> mediaUsageJson,
     });
 
 class $$UsageEventRowsTableFilterComposer
@@ -28252,6 +28520,16 @@ class $$UsageEventRowsTableFilterComposer
 
   ColumnFilters<String> get source => $composableBuilder(
     column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaRequestId => $composableBuilder(
+    column: $table.mediaRequestId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaUsageJson => $composableBuilder(
+    column: $table.mediaUsageJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -28369,6 +28647,16 @@ class $$UsageEventRowsTableOrderingComposer
     column: $table.source,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get mediaRequestId => $composableBuilder(
+    column: $table.mediaRequestId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaUsageJson => $composableBuilder(
+    column: $table.mediaUsageJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$UsageEventRowsTableAnnotationComposer
@@ -28462,6 +28750,16 @@ class $$UsageEventRowsTableAnnotationComposer
 
   GeneratedColumn<String> get source =>
       $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaRequestId => $composableBuilder(
+    column: $table.mediaRequestId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get mediaUsageJson => $composableBuilder(
+    column: $table.mediaUsageJson,
+    builder: (column) => column,
+  );
 }
 
 class $$UsageEventRowsTableTableManager
@@ -28518,6 +28816,8 @@ class $$UsageEventRowsTableTableManager
                 Value<int?> costMicros = const Value.absent(),
                 Value<String?> currency = const Value.absent(),
                 Value<String> source = const Value.absent(),
+                Value<String?> mediaRequestId = const Value.absent(),
+                Value<String?> mediaUsageJson = const Value.absent(),
               }) => UsageEventRowsCompanion(
                 id: id,
                 timestamp: timestamp,
@@ -28540,6 +28840,8 @@ class $$UsageEventRowsTableTableManager
                 costMicros: costMicros,
                 currency: currency,
                 source: source,
+                mediaRequestId: mediaRequestId,
+                mediaUsageJson: mediaUsageJson,
               ),
           createCompanionCallback:
               ({
@@ -28564,6 +28866,8 @@ class $$UsageEventRowsTableTableManager
                 Value<int?> costMicros = const Value.absent(),
                 Value<String?> currency = const Value.absent(),
                 Value<String> source = const Value.absent(),
+                Value<String?> mediaRequestId = const Value.absent(),
+                Value<String?> mediaUsageJson = const Value.absent(),
               }) => UsageEventRowsCompanion.insert(
                 id: id,
                 timestamp: timestamp,
@@ -28586,6 +28890,8 @@ class $$UsageEventRowsTableTableManager
                 costMicros: costMicros,
                 currency: currency,
                 source: source,
+                mediaRequestId: mediaRequestId,
+                mediaUsageJson: mediaUsageJson,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -28639,6 +28945,9 @@ typedef $$UsageDayRowsTableCreateCompanionBuilder =
       Value<int> costMicros,
       Value<int> speedTokens,
       Value<int> speedMs,
+      Value<int> imageCount,
+      Value<int> videoCount,
+      Value<double> videoSeconds,
       Value<int> rowid,
     });
 typedef $$UsageDayRowsTableUpdateCompanionBuilder =
@@ -28659,6 +28968,9 @@ typedef $$UsageDayRowsTableUpdateCompanionBuilder =
       Value<int> costMicros,
       Value<int> speedTokens,
       Value<int> speedMs,
+      Value<int> imageCount,
+      Value<int> videoCount,
+      Value<double> videoSeconds,
       Value<int> rowid,
     });
 
@@ -28748,6 +29060,21 @@ class $$UsageDayRowsTableFilterComposer
 
   ColumnFilters<int> get speedMs => $composableBuilder(
     column: $table.speedMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get imageCount => $composableBuilder(
+    column: $table.imageCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get videoCount => $composableBuilder(
+    column: $table.videoCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get videoSeconds => $composableBuilder(
+    column: $table.videoSeconds,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -28840,6 +29167,21 @@ class $$UsageDayRowsTableOrderingComposer
     column: $table.speedMs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get imageCount => $composableBuilder(
+    column: $table.imageCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get videoCount => $composableBuilder(
+    column: $table.videoCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get videoSeconds => $composableBuilder(
+    column: $table.videoSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$UsageDayRowsTableAnnotationComposer
@@ -28918,6 +29260,21 @@ class $$UsageDayRowsTableAnnotationComposer
 
   GeneratedColumn<int> get speedMs =>
       $composableBuilder(column: $table.speedMs, builder: (column) => column);
+
+  GeneratedColumn<int> get imageCount => $composableBuilder(
+    column: $table.imageCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get videoCount => $composableBuilder(
+    column: $table.videoCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get videoSeconds => $composableBuilder(
+    column: $table.videoSeconds,
+    builder: (column) => column,
+  );
 }
 
 class $$UsageDayRowsTableTableManager
@@ -28967,6 +29324,9 @@ class $$UsageDayRowsTableTableManager
                 Value<int> costMicros = const Value.absent(),
                 Value<int> speedTokens = const Value.absent(),
                 Value<int> speedMs = const Value.absent(),
+                Value<int> imageCount = const Value.absent(),
+                Value<int> videoCount = const Value.absent(),
+                Value<double> videoSeconds = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => UsageDayRowsCompanion(
                 localDay: localDay,
@@ -28985,6 +29345,9 @@ class $$UsageDayRowsTableTableManager
                 costMicros: costMicros,
                 speedTokens: speedTokens,
                 speedMs: speedMs,
+                imageCount: imageCount,
+                videoCount: videoCount,
+                videoSeconds: videoSeconds,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -29005,6 +29368,9 @@ class $$UsageDayRowsTableTableManager
                 Value<int> costMicros = const Value.absent(),
                 Value<int> speedTokens = const Value.absent(),
                 Value<int> speedMs = const Value.absent(),
+                Value<int> imageCount = const Value.absent(),
+                Value<int> videoCount = const Value.absent(),
+                Value<double> videoSeconds = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => UsageDayRowsCompanion.insert(
                 localDay: localDay,
@@ -29023,6 +29389,9 @@ class $$UsageDayRowsTableTableManager
                 costMicros: costMicros,
                 speedTokens: speedTokens,
                 speedMs: speedMs,
+                imageCount: imageCount,
+                videoCount: videoCount,
+                videoSeconds: videoSeconds,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

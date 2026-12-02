@@ -3,6 +3,7 @@ import '../../../../support/fal_catalog_fixture.dart';
 import 'dart:convert';
 import 'package:Kelivo/core/services/media/adapters/fal_media.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
+import 'package:Kelivo/core/models/media_pricing.dart';
 import 'package:flutter/material.dart';
 import 'package:Kelivo/core/services/media/fal_model_discovery.dart';
 import 'package:http/testing.dart';
@@ -512,6 +513,43 @@ void main() {
     expect(controller.spec.type, ModelType.image);
     expect(controller.sourceOf(ModelSpecField.type), SpecSource.override);
   });
+
+  test(
+    'resetting the model type or enabling chat image output clears a video-only rate',
+    () async {
+      const id = 'gpt-image-2';
+      final config = _cfg(
+        models: [id],
+        overrides: {
+          id: {
+            'type': 'video',
+            'mediaPricing': {
+              'output': {'unit': 'second', 'price': .5},
+            },
+          },
+        },
+      );
+      final settings = await _settings(config);
+      final form = ModelSpecFormController(
+        config: config,
+        modelKey: id,
+        isNew: false,
+      );
+      addTearDown(form.dispose);
+      expect(form.mediaPriceUnit, MediaPriceUnit.second);
+      form.reset(ModelSpecField.type);
+      expect(form.spec.type, ModelType.image);
+      expect(form.mediaPriceUnit, isNull);
+      expect(await form.save(settings), isTrue);
+      final stored = settings.getProviderConfig(config.id).modelOverrides[id];
+      expect(stored is Map && stored.containsKey('mediaPricing'), isFalse);
+      form.setType(ModelType.video);
+      form.selectMediaPriceUnit(MediaPriceUnit.second);
+      form.setType(ModelType.chat);
+      form.setOutput([Modality.text, Modality.image]);
+      expect(form.mediaPriceUnit, isNull);
+    },
+  );
 
   test('reset restores the base value and drops the field from toJson', () {
     final cfg = _cfg();

@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../support/recovery_snapshot_fixture.dart';
 import 'package:Kelivo/core/database/startup_failure_report.dart';
 import 'package:Kelivo/core/database/startup_recovery_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,7 @@ class _InterruptRetirement implements RestoreDurability {
 }
 
 void main() {
+  setUpRecoverySnapshotPaths();
   late Directory root;
   setUp(
     () async =>

@@ -351,6 +351,45 @@ void main() {
     }
   });
 
+  test(
+    'schema 8 chat charges and day totals survive the media ledger upgrade',
+    () async {
+      final file = databasePath();
+      final legacy = GeneratedHelper().databaseForVersion(
+        NativeDatabase(file),
+        8,
+      );
+      try {
+        await legacy.customStatement('PRAGMA user_version = 8');
+        await legacy.customStatement('''
+        INSERT INTO usage_event_rows(timestamp, local_day, purpose, provider_id, model_id, input_tokens, cost_micros, currency)
+        VALUES (1, 20261130, 'chat', 'p', 'm', 123, 456, 'USD')
+      ''');
+        await legacy.customStatement('''
+        INSERT INTO usage_day_rows(local_day, purpose, provider_id, model_id, assistant_id, currency, requests, input_tokens, cost_micros)
+        VALUES (20261130, 'chat', 'p', 'm', '', 'USD', 1, 123, 456)
+      ''');
+      } finally {
+        await legacy.close();
+      }
+      await SchemaMigrations.upgradeFileInPlace(file);
+      final db = AppDatabase.open(file: file);
+      try {
+        final event = await db.select(db.usageEventRows).getSingle();
+        expect(
+          (event.inputTokens, event.costMicros, event.currency),
+          (123, 456, 'USD'),
+        );
+        expect((event.mediaRequestId, event.mediaUsageJson), (null, null));
+        final day = await db.select(db.usageDayRows).getSingle();
+        expect((day.requests, day.inputTokens, day.costMicros), (1, 123, 456));
+        expect((day.imageCount, day.videoCount, day.videoSeconds), (0, 0, 0.0));
+      } finally {
+        await db.close();
+      }
+    },
+  );
+
   test('upgrading is idempotent and does not rewrite a current file', () async {
     final file = await createV1Database();
     await SchemaMigrations.upgradeFileInPlace(file);
