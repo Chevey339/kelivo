@@ -18883,6 +18883,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationReuseSettings => 'Повторно использовать входные данные';
 
   @override
+  String get creationReuseDraftReplaced =>
+      'Введённые данные черновика заменены';
+
+  @override
+  String get creationReuseUndo => 'Отменить';
+
+  @override
+  String get creationReuseUndoUnavailable =>
+      'Черновик изменён. Отмена больше недоступна.';
+
+  @override
   String creationReuseSkippedReferences(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

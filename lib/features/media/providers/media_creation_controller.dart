@@ -55,6 +55,11 @@ class CreationDraft {
   final bool videoFrames;
   final Map<(String, String), String> platformImages;
 
+  bool get hasInputs =>
+      prompt.trim().isNotEmpty ||
+      references.isNotEmpty ||
+      platformImages.isNotEmpty;
+
   CreationDraft relinkImages(Map<String, String?> changedPaths) {
     if (!references.any((ref) => changedPaths.containsKey(ref.path)) &&
         !platformImages.values.any(changedPaths.containsKey)) {
@@ -939,14 +944,19 @@ class MediaCreationController extends ChangeNotifier {
     _drafts[topicId] = draftFor(topicId).copyWith(prompt: value);
   }
 
-  /// Replaces the visible draft with a past image request and returns the
-  /// number of reference images that could not be restored.
-  int reuseImageSettings(String? topicId, String batchId) {
+  /// An undo is available when reuse displaced inputs in the target draft.
+  ({int skippedReferences, bool Function()? undo}) reuseImageSettings(
+    String? topicId,
+    String batchId,
+  ) {
     final source = batch(batchId);
     if (source == null || source.mode != MediaMode.image) {
       throw StateError('Image generation is unavailable');
     }
     final request = MediaRequest.fromBatch(source);
+    final previousDraft = draftFor(topicId);
+    final previousMode = _mode;
+    final previousImageOptions = _options[MediaMode.image];
     _mode = MediaMode.image;
     final selected = model;
     final references = <MediaReference>[];
@@ -967,11 +977,12 @@ class MediaCreationController extends ChangeNotifier {
         platformImages[(selected.key, ref.parameterKey!)] = ref.path;
       }
     }
-    _drafts[topicId] = const CreationDraft().copyWith(
+    final reusedDraft = const CreationDraft().copyWith(
       prompt: request.prompt,
       references: references,
       platformImages: platformImages,
     );
+    _drafts[topicId] = reusedDraft;
     final caps = selected?.capabilities;
     final resolution =
         caps != null && caps.resolutions.contains(request.resolution)
@@ -999,9 +1010,36 @@ class MediaCreationController extends ChangeNotifier {
           ),
       },
     );
-    return request.references.length -
-        references.length -
-        platformImages.length;
+    final reusedOptions = _options[MediaMode.image];
+    final historyVersion = runner.repository.replacementVersion;
+    bool undo() {
+      if (_disposed ||
+          submitting(topicId) ||
+          _deletingTopics.contains(topicId) ||
+          runner.repository.replacementVersion != historyVersion ||
+          !identical(_drafts[topicId], reusedDraft)) {
+        return false;
+      }
+      _drafts[topicId] = previousDraft;
+      // Other topics share these options and may have changed them since reuse.
+      if (_options[MediaMode.image] == reusedOptions) {
+        if (_mode == MediaMode.image) _mode = previousMode;
+        if (previousImageOptions == null) {
+          _options.remove(MediaMode.image);
+        } else {
+          _options[MediaMode.image] = previousImageOptions;
+        }
+        _persistOptions();
+      }
+      notifyListeners();
+      return true;
+    }
+
+    return (
+      skippedReferences:
+          request.references.length - references.length - platformImages.length,
+      undo: previousDraft.hasInputs ? undo : null,
+    );
   }
 
   static Map<String, dynamic> _reusedImageParameters(
@@ -1464,6 +1502,10 @@ class MediaCreationController extends ChangeNotifier {
       parameters: nextParameters,
     );
     notifyListeners();
+    _persistOptions();
+  }
+
+  void _persistOptions() {
     unawaited(
       preferences
           .setString(

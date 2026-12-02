@@ -17508,6 +17508,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationReuseSettings => '复用输入';
 
   @override
+  String get creationReuseDraftReplaced => '已替换草稿内容';
+
+  @override
+  String get creationReuseUndo => '撤销';
+
+  @override
+  String get creationReuseUndoUnavailable => '草稿已更改，无法撤销这次复用。';
+
+  @override
   String creationReuseSkippedReferences(int count) {
     return '有 $count 张参考图未能添加到草稿。';
   }
@@ -36335,6 +36344,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get creationReuseSettings => '复用输入';
+
+  @override
+  String get creationReuseDraftReplaced => '已替换草稿内容';
+
+  @override
+  String get creationReuseUndo => '撤销';
+
+  @override
+  String get creationReuseUndoUnavailable => '草稿已更改，无法撤销这次复用。';
 
   @override
   String creationReuseSkippedReferences(int count) {
@@ -55233,6 +55251,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get creationReuseSettings => '重用輸入';
+
+  @override
+  String get creationReuseDraftReplaced => '已替換草稿內容';
+
+  @override
+  String get creationReuseUndo => '復原';
+
+  @override
+  String get creationReuseUndoUnavailable => '草稿已變更，無法復原這次重用。';
 
   @override
   String creationReuseSkippedReferences(int count) {

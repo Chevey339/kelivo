@@ -32424,6 +32424,24 @@ abstract class AppLocalizations {
   /// **'Reuse inputs'**
   String get creationReuseSettings;
 
+  /// Creation notification after Reuse inputs replaces an unsent prompt or attached images in the target draft. Appears alongside the Undo button.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft inputs replaced'**
+  String get creationReuseDraftReplaced;
+
+  /// Button on the Creation notification after Reuse inputs replaces a nonempty draft. Restores the previous inputs in that same draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get creationReuseUndo;
+
+  /// Creation notification when the user taps Undo after the reused draft was edited, sent, or replaced again. The more recent draft is kept.
+  ///
+  /// In en, this message translates to:
+  /// **'The draft has changed. Undo is no longer available.'**
+  String get creationReuseUndoUnavailable;
+
   /// Message after reusing an image generation when some original references are missing or have no matching input field on the selected model. The other inputs have already been placed in the draft. {count} is the number of skipped images.
   ///
   /// In en, this message translates to:

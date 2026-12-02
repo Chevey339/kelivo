@@ -392,6 +392,7 @@ void main() {
           desktop: desktop,
           count: 1,
           withReferences: true,
+          withNotifications: true,
           batchParameters: {
             // Older requests could set an exact size overriding the saved ratio.
             'aspectRatio': desktop ? '9:16' : '1:1',
@@ -408,6 +409,7 @@ void main() {
         media.setReferences('topic', [
           MediaReference(media.item('image-0')!.path),
         ]);
+        final previousDraft = media.draftFor('topic');
         await tester.tap(find.text('Mountain trip').first);
         await tester.pumpAndSettle();
         final tile = find.byType(CreationArtworkTile);
@@ -454,9 +456,24 @@ void main() {
         expect(media.extraParameters, {'style': 'soft'});
         expect(media.batchesFor('topic'), hasLength(1));
         expect(
-          AppSnackBarManager().activeToasts.first.notification.message,
-          'One reference image could not be added to the draft.',
+          find.text('One reference image could not be added to the draft.'),
+          findsOneWidget,
         );
+        await tester.runAsync(() async {
+          await tester.tap(find.text('Undo'));
+          await media.preferences.flushPendingWrites();
+        });
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<EditableText>(input).controller.text,
+          'Old prompt',
+        );
+        expect(media.draftFor('topic'), same(previousDraft));
+        expect(media.draftFor(null).prompt, 'Another draft');
+        expect(media.ratioFor('topic'), 'auto');
+        expect(media.count, 1);
+        expect(media.parameters, isEmpty);
+        expect(media.batchesFor('topic'), hasLength(1));
         await tester.enterText(input, 'A wide mountain lake at sunset');
         expect(
           media.draftFor('topic').prompt,
@@ -550,6 +567,10 @@ void main() {
     expect(media.parameters, isEmpty);
     expect(media.draftFor(null).prompt, 'A wide mountain lake');
     expect(media.draftFor('topic').prompt, 'Keep the topic draft');
+    expect(
+      AppSnackBarManager().activeToasts.first.notification.onAction,
+      isNull,
+    );
     expect(media.imageReferences(null), hasLength(2));
     expect(media.canSubmit(null), isFalse);
     media.setReferences(null, media.imageReferences(null).take(1).toList());
@@ -558,6 +579,137 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'gallery undo restores a reference-only video draft after the lightbox closes',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final media = await _pumpCreationGallery(
+        tester,
+        desktop: false,
+        count: 1,
+        withNotifications: true,
+      );
+      await tester.runAsync(() async {
+        await media.settings.setProviderConfig(
+          _videoProvider.id,
+          _videoProvider,
+        );
+        media.selectCount(4);
+        media.selectRatio('3:2');
+        media.setParameter('quality', 'low');
+        media.setMode(MediaMode.video);
+        media.setFrame(
+          null,
+          MediaReferenceRole.firstFrame,
+          media.item('image-0')!.path,
+        );
+        await media.preferences.flushPendingWrites();
+      });
+      final draft = media.draftFor(null);
+      final options = media.preferences.getString(
+        BusinessKeyRegistry.creationComposerKey,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All creations').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CreationArtworkTile));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => tester.tap(find.byTooltip('More').hitTestable().last),
+      );
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => tester.tap(find.text('Reuse inputs')));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
+      expect(find.text('Draft inputs replaced'), findsOneWidget);
+      expect(media.mode, MediaMode.image);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Undo'));
+        await media.preferences.flushPendingWrites();
+      });
+      await tester.pumpAndSettle();
+      expect(media.mode, MediaMode.video);
+      expect(media.draftFor(null), same(draft));
+      expect(
+        media.preferences.getString(BusinessKeyRegistry.creationComposerKey),
+        options,
+      );
+      expect(media.batchesFor('topic'), hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'reuse leaves empty drafts silent and undo respects later edits',
+    (tester) async {
+      final media = await _pumpCreationGallery(
+        tester,
+        desktop: true,
+        withNotifications: true,
+      );
+      final context = tester.element(find.byType(CreationComposer));
+      final action = creationReuseSettingsAction(
+        context,
+        media,
+        media.batch('batch')!,
+        null,
+      );
+      Future<void> reuse() async {
+        await tester.runAsync(() async {
+          action.onTap();
+          await media.preferences.flushPendingWrites();
+        });
+        await tester.pumpAndSettle();
+      }
+
+      media.updatePrompt(null, '  ');
+      media.updatePrompt('topic', 'Separate topic draft');
+      await reuse();
+      expect(media.draftFor(null).prompt, 'A wide mountain lake');
+      expect(find.text('Undo'), findsNothing);
+      expect(find.text('Draft inputs replaced'), findsNothing);
+
+      media.updatePrompt(null, '');
+      media.setPlatformImage(
+        null,
+        media.model!.key,
+        'mask_url',
+        media.item('image-0')!.path,
+      );
+      final previous = media.draftFor(null);
+      await reuse();
+      await tester.runAsync(() async {
+        media.selectCount(4);
+        await tester.tap(find.text('Undo'));
+        await media.preferences.flushPendingWrites();
+      });
+      await tester.pumpAndSettle();
+      expect(media.draftFor(null), same(previous));
+      expect(media.count, 4);
+
+      await reuse();
+      final input = find.descendant(
+        of: find.byType(CreationComposer),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(input, 'Keep this newer edit');
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(media.draftFor(null).prompt, 'Keep this newer edit');
+      expect(media.draftFor('topic').prompt, 'Separate topic draft');
+      expect(
+        find.text('The draft has changed. Undo is no longer available.'),
+        findsOneWidget,
+      );
+      AppSnackBarManager().dismissAll();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -1234,7 +1386,10 @@ void main() {
         ),
         isEmpty,
       );
-      expect(controller.reuseImageSettings(id, editRow.id), 0);
+      final earlierReuse = controller.reuseImageSettings(id, savedBatch.id);
+      final reuse = controller.reuseImageSettings(id, editRow.id);
+      expect(earlierReuse.undo!(), isFalse);
+      expect(reuse.skippedReferences, 0);
       controller.updatePrompt(id, 'Make the sky blue');
       await controller.submit(id);
       final newId = controller.lastSubmission(id)!;
@@ -1247,6 +1402,8 @@ void main() {
       final reused = MediaRequest.fromBatch(regenerated);
       expect(reused.prompt, 'Make the sky blue');
       expect(reused.references.single.path, imageRow.path);
+      expect(reuse.undo!(), isFalse);
+      expect(controller.draftFor(id).prompt, isEmpty);
       expect(editRow.prompt, 'Make the sky brighter');
 
       await controller.deleteTopic(id);
@@ -2799,6 +2956,7 @@ Future<MediaCreationController> _pumpCreationGallery(
   List<ImagePart> chatAttachments = const [],
   int laterBatches = 0,
   bool withReferences = false,
+  bool withNotifications = false,
 }) async {
   final (harness, settings, runner, controller, folder) = (await tester
       .runAsync(() async {
@@ -2945,6 +3103,9 @@ Future<MediaCreationController> _pumpCreationGallery(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,
+        builder: withNotifications
+            ? (_, child) => AppSnackBarOverlay(child: child!)
+            : null,
         home: chatMessageId != null
             ? Scaffold(
                 body: ChatCreationImages(

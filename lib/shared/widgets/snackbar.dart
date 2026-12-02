@@ -73,18 +73,16 @@ class AppSnackBarManager extends ChangeNotifier {
     );
 
     _activeToasts.insert(0, entry);
-    notifyListeners();
-
     entry.animationController.forward();
-
-    // Auto dismiss
-    Timer(notification.duration, () {
-      _dismiss(entry);
-    });
+    entry._dismissTimer = Timer(notification.duration, () => _dismiss(entry));
+    notifyListeners();
   }
 
   void _dismiss(NotificationEntry entry) async {
-    if (!_activeToasts.contains(entry)) return;
+    final timer = entry._dismissTimer;
+    if (timer == null) return;
+    entry._dismissTimer = null;
+    timer.cancel();
 
     // Start exit animation
     await entry.animationController.reverse();
@@ -108,6 +106,7 @@ class AppSnackBarManager extends ChangeNotifier {
 }
 
 class NotificationEntry {
+  Timer? _dismissTimer;
   final Key key;
   final AppNotification notification;
   final AnimationController animationController;

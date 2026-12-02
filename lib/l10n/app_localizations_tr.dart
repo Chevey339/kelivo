@@ -18661,6 +18661,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creationReuseSettings => 'Girdileri yeniden kullan';
 
   @override
+  String get creationReuseDraftReplaced => 'Taslak girdileri değiştirildi';
+
+  @override
+  String get creationReuseUndo => 'Geri al';
+
+  @override
+  String get creationReuseUndoUnavailable =>
+      'Taslak değişti. Geri alma artık kullanılamıyor.';
+
+  @override
   String creationReuseSkippedReferences(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

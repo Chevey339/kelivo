@@ -18556,6 +18556,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationReuseSettings => 'Reuse inputs';
 
   @override
+  String get creationReuseDraftReplaced => 'Draft inputs replaced';
+
+  @override
+  String get creationReuseUndo => 'Undo';
+
+  @override
+  String get creationReuseUndoUnavailable =>
+      'The draft has changed. Undo is no longer available.';
+
+  @override
   String creationReuseSkippedReferences(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

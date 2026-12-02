@@ -17990,6 +17990,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationReuseSettings => '입력 재사용';
 
   @override
+  String get creationReuseDraftReplaced => '초안 입력이 교체되었습니다';
+
+  @override
+  String get creationReuseUndo => '실행 취소';
+
+  @override
+  String get creationReuseUndoUnavailable => '초안이 변경되어 실행 취소를 사용할 수 없습니다.';
+
+  @override
   String creationReuseSkippedReferences(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

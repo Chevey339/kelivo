@@ -24031,6 +24031,18 @@
   "@creationReuseSettings": {
     "description": "Short menu label on an image or generation batch in Creation. Inputs are the original prompt, reference images and compatible settings placed in the current draft for editing before generating again."
   },
+  "creationReuseDraftReplaced": "Draft inputs replaced",
+  "@creationReuseDraftReplaced": {
+    "description": "Creation notification after Reuse inputs replaces an unsent prompt or attached images in the target draft. Appears alongside the Undo button."
+  },
+  "creationReuseUndo": "Undo",
+  "@creationReuseUndo": {
+    "description": "Button on the Creation notification after Reuse inputs replaces a nonempty draft. Restores the previous inputs in that same draft."
+  },
+  "creationReuseUndoUnavailable": "The draft has changed. Undo is no longer available.",
+  "@creationReuseUndoUnavailable": {
+    "description": "Creation notification when the user taps Undo after the reused draft was edited, sent, or replaced again. The more recent draft is kept."
+  },
   "creationReuseSkippedReferences": "{count, plural, one{One reference image could not be added to the draft.} other{{count} reference images could not be added to the draft.}}",
   "@creationReuseSkippedReferences": {
     "description": "Message after reusing an image generation when some original references are missing or have no matching input field on the selected model. The other inputs have already been placed in the draft. {count} is the number of skipped images.",
