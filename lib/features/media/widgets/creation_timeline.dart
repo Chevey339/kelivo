@@ -827,6 +827,8 @@ class _BatchGroupState extends State<_BatchGroup> {
         label: l10n.creationRepeat,
         onTap: _repeat,
       ),
+      if (batch.mode == MediaMode.image)
+        creationReuseSettingsAction(context, media, batch, batch.topicId),
       ActionSheetItem(
         icon: Lucide.Copy,
         label: l10n.creationCopyPrompt,

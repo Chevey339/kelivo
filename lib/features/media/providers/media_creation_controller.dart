@@ -829,6 +829,113 @@ class MediaCreationController extends ChangeNotifier {
     _drafts[topicId] = draftFor(topicId).copyWith(prompt: value);
   }
 
+  /// Replaces the visible draft with a past image request and returns the
+  /// number of reference images that could not be restored.
+  int reuseImageSettings(String? topicId, String batchId) {
+    final source = batch(batchId);
+    if (source == null || source.mode != MediaMode.image) {
+      throw StateError('Image generation is unavailable');
+    }
+    final request = MediaRequest.fromBatch(source);
+    _mode = MediaMode.image;
+    final selected = model;
+    final references = <MediaReference>[];
+    final platformImages = <(String, String), String>{};
+    for (final ref in request.references) {
+      if (ref.unavailable || !SandboxPathResolver.localFileExists(ref.path)) {
+        continue;
+      }
+      if (ref.role == MediaReferenceRole.image) {
+        references.add(ref);
+      } else if (ref.role == MediaReferenceRole.platform &&
+          selected != null &&
+          selected.capabilities.platformOptions.any(
+            (field) =>
+                field.type == MediaParameterType.image &&
+                field.key == ref.parameterKey,
+          )) {
+        platformImages[(selected.key, ref.parameterKey!)] = ref.path;
+      }
+    }
+    _drafts[topicId] = const CreationDraft().copyWith(
+      prompt: request.prompt,
+      references: references,
+      platformImages: platformImages,
+    );
+    final caps = selected?.capabilities;
+    final resolution =
+        caps != null && caps.resolutions.contains(request.resolution)
+        ? request.resolution
+        : resolutionFor(topicId);
+    final ratios = caps?.ratiosFor(resolution);
+    final ratio = ratios == null || ratios.contains(request.aspectRatio)
+        ? request.aspectRatio
+        : ratios.firstOrNull ?? 'auto';
+    _updateOptions(
+      ratio: ratio,
+      resolution: resolution,
+      count: request.count.clamp(1, MediaGenerationRunner.maxCount),
+      parameters: {
+        ..._currentOptions.parameters,
+        if (selected != null)
+          selected.key: _reusedImageParameters(
+            request,
+            selected.capabilities,
+            ratio,
+            sameModel:
+                selected.provider.id == source.providerId &&
+                selected.spec.id == source.modelId,
+          ),
+      },
+    );
+    return request.references.length -
+        references.length -
+        platformImages.length;
+  }
+
+  static Map<String, dynamic> _reusedImageParameters(
+    MediaRequest request,
+    MediaCapabilities caps,
+    String ratio, {
+    required bool sameModel,
+  }) {
+    final previous = request.parameters;
+    final options = <String, dynamic>{
+      if (caps.sizesForRatio(ratio).contains(previous['size']))
+        'size': previous['size'],
+      if (caps.qualities.contains(previous['quality']))
+        'quality': previous['quality'],
+      if (caps.formats.contains(previous['format']))
+        'format': previous['format'],
+      if (caps.supportsTransparent && previous['background'] is String)
+        'background': previous['background'],
+      if (caps.supportsSeed && previous['seed'] is int)
+        'seed': previous['seed'],
+      if (caps.supportsNegativePrompt && request.negativePrompt != null)
+        'negativePrompt': request.negativePrompt,
+      if (previous['extra'] case final Map extra
+          when sameModel && extra.isNotEmpty)
+        'extra': jsonEncode(extra),
+    };
+    for (final field in caps.platformOptions) {
+      final value = previous[field.storageKey];
+      if (value == null ||
+          field.type == MediaParameterType.image ||
+          field.readOnly ||
+          field.constant) {
+        continue;
+      }
+      final draft = switch (field.type) {
+        MediaParameterType.array ||
+        MediaParameterType.object ||
+        MediaParameterType.json => jsonEncode(value),
+        _ => value,
+      };
+      if (field.acceptsDraft(draft)) options[field.storageKey] = draft;
+    }
+    return options;
+  }
+
   List<String> enhancementReferencePaths(String? topicId) {
     final caps = model?.capabilities;
     if (caps == null) return const [];

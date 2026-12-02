@@ -18830,6 +18830,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationCopyPrompt => 'Копировать запрос';
 
   @override
+  String get creationReuseSettings =>
+      'Повторно использовать настройки генерации';
+
+  @override
+  String creationReuseSkippedReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count референсного изображения не удалось добавить в черновик.',
+      many: '$count референсных изображений не удалось добавить в черновик.',
+      few: '$count референсных изображения не удалось добавить в черновик.',
+      one: '$count референсное изображение не удалось добавить в черновик.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get creationSaveImage => 'Сохранить изображение';
 
   @override

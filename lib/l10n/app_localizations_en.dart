@@ -18503,6 +18503,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationCopyPrompt => 'Copy prompt';
 
   @override
+  String get creationReuseSettings => 'Reuse generation settings';
+
+  @override
+  String creationReuseSkippedReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reference images could not be added to the draft.',
+      one: 'One reference image could not be added to the draft.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get creationSaveImage => 'Save image';
 
   @override

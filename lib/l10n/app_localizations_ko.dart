@@ -17939,6 +17939,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationCopyPrompt => '프롬프트 복사';
 
   @override
+  String get creationReuseSettings => '생성 설정 재사용';
+
+  @override
+  String creationReuseSkippedReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개의 참조 이미지를 초안에 추가하지 못했습니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get creationSaveImage => '이미지 저장';
 
   @override

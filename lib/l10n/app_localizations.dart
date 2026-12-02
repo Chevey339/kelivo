@@ -32346,6 +32346,18 @@ abstract class AppLocalizations {
   /// **'Copy prompt'**
   String get creationCopyPrompt;
 
+  /// Menu action on an image or a generation in Creation. Puts the original prompt, reference images and compatible settings into the current image draft so the user can edit them before generating.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse generation settings'**
+  String get creationReuseSettings;
+
+  /// Message after reusing an image generation when some original references are missing or have no matching input field on the selected model. The other inputs have already been placed in the draft. {count} is the number of skipped images.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{One reference image could not be added to the draft.} other{{count} reference images could not be added to the draft.}}'**
+  String creationReuseSkippedReferences(int count);
+
   /// Save a creation to a local file or the photo library.
   ///
   /// In en, this message translates to:

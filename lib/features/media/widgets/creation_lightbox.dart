@@ -595,6 +595,9 @@ class _CreationLightboxState extends State<_CreationLightbox> {
               draftTopicId: widget.draftTopicId,
               includePrimary: compactTools,
               onEdit: _toggleEdit,
+              canReuseSettings:
+                  widget.draftTopicId != null || widget.canOpenTopic,
+              onSettingsReused: () => Navigator.of(context).pop(),
               onUseAsReference: () {
                 if (widget.fromChat) {
                   Navigator.of(context).pop();
@@ -1455,12 +1458,23 @@ List<ActionSheetItem> _artworkActions(
   required String? draftTopicId,
   required VoidCallback onEdit,
   required VoidCallback onDelete,
+  bool canReuseSettings = true,
+  VoidCallback? onSettingsReused,
   VoidCallback? onSendToChat,
   VoidCallback? onUseAsReference,
 }) {
   final l10n = AppLocalizations.of(context)!;
   final image = item.mode == MediaMode.image;
+  final batch = media.batch(item.batchId);
   return [
+    if (image && canReuseSettings && batch != null)
+      creationReuseSettingsAction(
+        context,
+        media,
+        batch,
+        draftTopicId,
+        onApplied: onSettingsReused,
+      ),
     if (includePrimary) ...[
       if (media.editingModel(item) != null)
         ActionSheetItem(
@@ -1490,7 +1504,7 @@ List<ActionSheetItem> _artworkActions(
         label: l10n.creationCopyImage,
         onTap: () => _copyArtwork(context, item),
       ),
-    if (media.batch(item.batchId) case final batch?)
+    if (batch != null)
       ActionSheetItem(
         icon: Lucide.Copy,
         label: l10n.creationCopyPrompt,
@@ -1528,6 +1542,31 @@ List<ActionSheetItem> _artworkActions(
       onTap: onDelete,
     ),
   ];
+}
+
+ActionSheetItem creationReuseSettingsAction(
+  BuildContext context,
+  MediaCreationController media,
+  GenerationBatchRow batch,
+  String? topicId, {
+  VoidCallback? onApplied,
+}) {
+  final l10n = AppLocalizations.of(context)!;
+  return ActionSheetItem(
+    icon: Lucide.SlidersHorizontal,
+    label: l10n.creationReuseSettings,
+    onTap: () => _runArtworkAction(context, () async {
+      final skipped = media.reuseImageSettings(topicId, batch.id);
+      if (skipped > 0) {
+        showAppSnackBar(
+          context,
+          type: NotificationType.warning,
+          message: l10n.creationReuseSkippedReferences(skipped),
+        );
+      }
+      onApplied?.call();
+    }),
+  );
 }
 
 Future<void> _runArtworkAction(

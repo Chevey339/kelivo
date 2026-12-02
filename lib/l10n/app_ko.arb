@@ -5369,6 +5369,8 @@
   "creationPartial": "일부 결과를 저장하지 못했습니다",
   "creationRetry": "다시 시도",
   "creationCopyPrompt": "프롬프트 복사",
+  "creationReuseSettings": "생성 설정 재사용",
+  "creationReuseSkippedReferences": "{count, plural, other{{count}개의 참조 이미지를 초안에 추가하지 못했습니다.}}",
   "creationSaveImage": "이미지 저장",
   "creationCopyImage": "이미지 복사",
   "creationShare": "공유",

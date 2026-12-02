@@ -21,6 +21,7 @@ import 'package:Kelivo/features/settings/widgets/storage_contents_list.dart';
 import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
 import 'package:Kelivo/features/workspace/widgets/files/file_browser.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/features/media/pages/media_creation_page.dart';
 import 'package:Kelivo/features/media/providers/media_creation_controller.dart';
 import 'package:Kelivo/features/media/widgets/creation_composer.dart';
@@ -33,7 +34,12 @@ import 'package:Kelivo/features/media/widgets/creation_topic_card.dart';
 import 'package:Kelivo/features/media/widgets/creation_waiting_card.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart'
+    show
+        PointerDeviceKind,
+        kSecondaryMouseButton,
+        kLongPressTimeout,
+        kPressTimeout;
 import 'package:super_drag_and_drop/super_drag_and_drop.dart' as drag;
 import 'package:Kelivo/features/media/widgets/creation_controls.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -187,6 +193,92 @@ void main() {
 
   for (final desktop in [false, true]) {
     testWidgets(
+      'reuse generation settings from an artwork (desktop=$desktop)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1120, 760)
+            : const Size(390, 844);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final media = await _pumpCreationGallery(
+          tester,
+          desktop: desktop,
+          count: 1,
+          withReferences: true,
+          batchParameters: const {
+            'aspectRatio': '9:16',
+            'size': '4K',
+            'count': 3,
+            'quality': 'high',
+            'extra': {'style': 'soft'},
+          },
+        );
+        media.suggestPrompt(null, 'Another draft');
+        media.suggestPrompt('topic', 'Old prompt');
+        media.setReferences('topic', [
+          MediaReference(media.item('image-0')!.path),
+        ]);
+        await tester.tap(find.text('Mountain trip').first);
+        await tester.pumpAndSettle();
+        final tile = find.byType(CreationArtworkTile);
+        final point = tester.getTopLeft(tile) + const Offset(24, 24);
+        if (desktop) {
+          await tester.runAsync(
+            () => tester.tapAt(
+              point,
+              kind: PointerDeviceKind.mouse,
+              buttons: kSecondaryMouseButton,
+            ),
+          );
+        } else {
+          await tester.runAsync(() async {
+            final touch = await tester.startGesture(point);
+            await Future<void>.delayed(kLongPressTimeout + kPressTimeout);
+            await touch.up();
+          });
+        }
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => tester.tap(find.text('Reuse generation settings')),
+        );
+        await tester.pumpAndSettle();
+
+        final input = find.descendant(
+          of: find.byType(CreationComposer),
+          matching: find.byType(EditableText),
+        );
+        expect(
+          tester.widget<EditableText>(input).controller.text,
+          'A wide mountain lake',
+        );
+        expect(media.imageReferences('topic').map((r) => r.path), [
+          'kelivo-file:///generations/batch/refs/0.png',
+          'kelivo-file:///generations/batch/refs/1.png',
+        ]);
+        expect(media.draftFor(null).prompt, 'Another draft');
+        expect(media.count, 3);
+        expect(media.ratioFor('topic'), '9:16');
+        expect(media.parameters['size'], '4K');
+        expect(media.parameters['quality'], 'high');
+        expect(media.extraParameters, {'style': 'soft'});
+        expect(media.batchesFor('topic'), hasLength(1));
+        expect(
+          AppSnackBarManager().activeToasts.first.notification.message,
+          'One reference image could not be added to the draft.',
+        );
+        await tester.enterText(input, 'A wide mountain lake at sunset');
+        expect(
+          media.draftFor('topic').prompt,
+          'A wide mountain lake at sunset',
+        );
+        AppSnackBarManager().dismissAll();
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
       'tapping a reference opens its image and returns to the topic (desktop=$desktop)',
       (tester) async {
         tester.view.devicePixelRatio = 1;
@@ -216,6 +308,68 @@ void main() {
       },
     );
   }
+
+  testWidgets('gallery lightbox reuses inputs with the selected image model', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final media = await _pumpCreationGallery(
+      tester,
+      desktop: false,
+      count: 1,
+      withReferences: true,
+      batchParameters: const {
+        'aspectRatio': '9:16',
+        'count': 2,
+        'size': '4K',
+        'quality': 'high',
+        'extra': {'source_only': true},
+      },
+    );
+    await tester.runAsync(() async {
+      await media.settings.setProviderConfig(
+        _provider.id,
+        _provider.copyWith(models: [_model, 'dall-e-2']),
+      );
+      media.selectModel(
+        media.models.singleWhere((choice) => choice.spec.id == 'dall-e-2'),
+      );
+      media.setMode(MediaMode.video);
+      media.suggestPrompt('topic', 'Keep the topic draft');
+      await media.preferences.flushPendingWrites();
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All creations').hitTestable().first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CreationArtworkTile));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => tester.tap(find.byTooltip('More').hitTestable().last),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => tester.tap(find.text('Reuse generation settings')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
+    expect(media.mode, MediaMode.image);
+    expect(media.model!.spec.id, 'dall-e-2');
+    expect(media.ratioFor(null), '1:1');
+    expect(media.count, 2);
+    expect(media.parameters, isEmpty);
+    expect(media.draftFor(null).prompt, 'A wide mountain lake');
+    expect(media.draftFor('topic').prompt, 'Keep the topic draft');
+    expect(media.imageReferences(null), hasLength(2));
+    expect(media.canSubmit(null), isFalse);
+    media.setReferences(null, media.imageReferences(null).take(1).toList());
+    expect(media.canSubmit(null), isTrue);
+    AppSnackBarManager().dismissAll();
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -706,6 +860,21 @@ void main() {
         ),
         isEmpty,
       );
+      expect(controller.reuseImageSettings(id, editRow.id), 0);
+      controller.updatePrompt(id, 'Make the sky blue');
+      await controller.submit(id);
+      final newId = controller.lastSubmission(id)!;
+      final regenerated = await runner.repository
+          .watchBatches()
+          .map((rows) => rows.singleWhere((row) => row.id == newId))
+          .firstWhere((row) => !row.status.isActive)
+          .timeout(const Duration(seconds: 5));
+      expect(regenerated.status, GenerationStatus.succeeded);
+      final reused = MediaRequest.fromBatch(regenerated);
+      expect(reused.prompt, 'Make the sky blue');
+      expect(reused.references.single.path, imageRow.path);
+      expect(editRow.prompt, 'Make the sky brighter');
+
       await controller.deleteTopic(id);
       expect(await runner.repository.batch(batches.single.id), isNull);
       expect(await runner.repository.itemsForBatch(batches.single.id), isEmpty);
@@ -2038,6 +2207,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('More').hitTestable().last);
           await tester.pumpAndSettle();
+          expect(find.text('Reuse generation settings'), findsNothing);
           await tester.tap(find.text('Use as reference'));
           await tester.pumpAndSettle();
           expect(
@@ -2248,6 +2418,7 @@ Future<MediaCreationController> _pumpCreationGallery(
   Map<String, Object?> initial = const {},
   int count = 2,
   String prompt = 'A wide mountain lake',
+  Map<String, Object?> batchParameters = const {},
   Locale locale = const Locale('en'),
   bool seedTopic = true,
   String? chatMessageId,
@@ -2308,7 +2479,7 @@ Future<MediaCreationController> _pumpCreationGallery(
               modelId: _model,
               mode: MediaMode.image,
               prompt: prompt,
-              paramsJson: '{}',
+              paramsJson: jsonEncode(batchParameters),
               referencesJson: jsonEncode([for (final r in refs) r.toJson()]),
               status: GenerationStatus.succeeded,
               source: chatMessageId == null

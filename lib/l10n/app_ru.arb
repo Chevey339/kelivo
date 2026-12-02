@@ -5369,6 +5369,8 @@
   "creationPartial": "Некоторые результаты не удалось сохранить",
   "creationRetry": "Повторить",
   "creationCopyPrompt": "Копировать запрос",
+  "creationReuseSettings": "Повторно использовать настройки генерации",
+  "creationReuseSkippedReferences": "{count, plural, one{{count} референсное изображение не удалось добавить в черновик.} few{{count} референсных изображения не удалось добавить в черновик.} many{{count} референсных изображений не удалось добавить в черновик.} other{{count} референсного изображения не удалось добавить в черновик.}}",
   "creationSaveImage": "Сохранить изображение",
   "creationCopyImage": "Копировать изображение",
   "creationShare": "Поделиться",

@@ -23959,6 +23959,19 @@
   "@creationCopyPrompt": {
     "description": "Copies the prompt of a media generation to the clipboard."
   },
+  "creationReuseSettings": "Reuse generation settings",
+  "@creationReuseSettings": {
+    "description": "Menu action on an image or a generation in Creation. Puts the original prompt, reference images and compatible settings into the current image draft so the user can edit them before generating."
+  },
+  "creationReuseSkippedReferences": "{count, plural, one{One reference image could not be added to the draft.} other{{count} reference images could not be added to the draft.}}",
+  "@creationReuseSkippedReferences": {
+    "description": "Message after reusing an image generation when some original references are missing or have no matching input field on the selected model. The other inputs have already been placed in the draft. {count} is the number of skipped images.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "creationSaveImage": "Save image",
   "@creationSaveImage": {
     "description": "Save a creation to a local file or the photo library."

@@ -18608,6 +18608,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creationCopyPrompt => 'İstemi kopyala';
 
   @override
+  String get creationReuseSettings => 'Üretim ayarlarını yeniden kullan';
+
+  @override
+  String creationReuseSkippedReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count referans görseli taslağa eklenemedi.',
+      one: 'Bir referans görseli taslağa eklenemedi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get creationSaveImage => 'Görseli kaydet';
 
   @override

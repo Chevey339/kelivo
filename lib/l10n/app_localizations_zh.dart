@@ -17459,6 +17459,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationCopyPrompt => '复制提示词';
 
   @override
+  String get creationReuseSettings => '沿用生成设置';
+
+  @override
+  String creationReuseSkippedReferences(int count) {
+    return '有 $count 张参考图未能添加到草稿。';
+  }
+
+  @override
   String get creationSaveImage => '保存图片';
 
   @override
@@ -36141,6 +36149,14 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get creationCopyPrompt => '复制提示词';
+
+  @override
+  String get creationReuseSettings => '沿用生成设置';
+
+  @override
+  String creationReuseSkippedReferences(int count) {
+    return '有 $count 张参考图未能添加到草稿。';
+  }
 
   @override
   String get creationSaveImage => '保存图片';
@@ -54894,6 +54910,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get creationCopyPrompt => '複製提示詞';
+
+  @override
+  String get creationReuseSettings => '沿用生成設定';
+
+  @override
+  String creationReuseSkippedReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 張參考圖未能加入草稿。',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get creationSaveImage => '儲存圖片';
