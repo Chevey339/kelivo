@@ -198,7 +198,11 @@ class SlidingSegmentedTabs extends StatelessWidget {
               child: IntrinsicWidth(child: buildTrack()),
             );
     }
-    final style = DefaultTextStyle.of(context).style.merge(textStyle);
+    var style = DefaultTextStyle.of(context).style.merge(textStyle);
+    // Text applies the system bold setting after merging the label style.
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.copyWith(fontWeight: FontWeight.bold);
+    }
     final painter = TextPainter(
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),

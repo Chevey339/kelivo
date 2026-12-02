@@ -1,5 +1,6 @@
 import "../../../support/business_test_harness.dart";
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +12,7 @@ import 'package:Kelivo/features/stats/models/stats_models.dart';
 import 'package:Kelivo/features/stats/pages/stats_page.dart';
 import 'package:Kelivo/features/stats/services/stats_aggregation_service.dart';
 import 'package:Kelivo/features/stats/widgets/stats_heatmap.dart';
+import 'package:Kelivo/features/stats/widgets/stats_segmented.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 
 import '../services/stats_aggregation_service_test.dart' show day;
@@ -69,6 +71,7 @@ Future<void> _pump(
   StatsSnapshot snapshot,
   Size size, {
   bool showAppBar = true,
+  Locale locale = const Locale('en'),
 }) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -77,7 +80,7 @@ Future<void> _pump(
     ChangeNotifierProvider(
       create: (_) => SettingsProvider(createBusinessTestPreferences()),
       child: MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: showAppBar
@@ -96,6 +99,49 @@ void main() {
     day(0, model: 'm2', currency: ''),
     day(0, purpose: UsagePurpose.title, input: 20, output: 2, cost: 40000),
   ];
+
+  for (final locale in const [Locale('en'), Locale('zh')]) {
+    testWidgets('phone date ranges are readable and selectable in $locale', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _snapshot(const []),
+        const Size(360, 800),
+        locale: locale,
+      );
+      await tester.pumpAndSettle();
+
+      final ranges = find.byType(StatsSegmented<StatsDateRangePreset>);
+      final l10n = AppLocalizations.of(tester.element(ranges))!;
+      final today = find.text(l10n.statsPageRangeToday);
+      for (final label in [
+        l10n.statsPageRangeLast30Days,
+        l10n.statsPageRangeThisMonth,
+        l10n.statsPageRangeToday,
+        l10n.statsPageRangeLast7Days,
+        l10n.statsPageRangeAllTime,
+      ]) {
+        final text = find.descendant(of: ranges, matching: find.text(label));
+        expect(text.hitTestable(), findsOneWidget, reason: label);
+        expect(
+          tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+          isFalse,
+          reason: label,
+        );
+        if (locale.languageCode == 'zh') {
+          expect(tester.getCenter(text).dy, tester.getCenter(today).dy);
+        }
+      }
+
+      await tester.tap(find.text(l10n.statsPageRangeThisMonth));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<StatsSegmented<StatsDateRangePreset>>(ranges).selected,
+        StatsDateRangePreset.thisMonth,
+      );
+    });
+  }
 
   testWidgets('every slice is listed once the legend is expanded', (
     tester,

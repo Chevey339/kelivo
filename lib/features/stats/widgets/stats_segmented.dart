@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/segmented_tabs.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../../shared/widgets/sliding_segmented_tabs.dart'
+    show SlidingSegmentedTabs;
+import '../../../theme/app_font_weights.dart';
+import '../../../theme/app_semantic_colors.dart';
 
 /// The app's segmented control at the size the statistics cards use.
 class StatsSegmented<T> extends StatelessWidget {
@@ -12,6 +15,7 @@ class StatsSegmented<T> extends StatelessWidget {
     required this.labelOf,
     required this.onChanged,
     this.expand = false,
+    this.fitLabels = false,
     this.iconOf,
   });
 
@@ -20,24 +24,50 @@ class StatsSegmented<T> extends StatelessWidget {
   final String Function(T value) labelOf;
   final ValueChanged<T> onChanged;
   final bool expand;
+
+  /// Fill the available width, wrapping the segments when their labels need it.
+  final bool fitLabels;
   final IconData? Function(T value)? iconOf;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final foreground = Theme.of(context).colorScheme.onSurface;
+    final background = context.appColors.surfaceCardFill;
+    final selectedFill = foreground.withValues(alpha: 0.12);
+    final inactive = foreground.withValues(alpha: 0.62);
+    final tabs = [
+      for (final value in values)
+        SegmentedTab(label: labelOf(value), icon: iconOf?.call(value)),
+    ];
+    final index = values.indexOf(selected);
+    void select(int index) => onChanged(values[index]);
+
+    if (fitLabels) {
+      return SlidingSegmentedTabs(
+        tabs: tabs,
+        index: index,
+        onChanged: select,
+        fitLabels: true,
+        height: 36,
+        trackPadding: 4,
+        borderRadius: 12,
+        labelStyle: TextStyle(fontWeight: AppFontWeights.semibold),
+        backgroundColor: background,
+        selectedColor: selectedFill,
+        selectedForegroundColor: foreground,
+        foregroundColor: inactive,
+      );
+    }
     return SegmentedTabs(
-      tabs: [
-        for (final value in values)
-          SegmentedTab(label: labelOf(value), icon: iconOf?.call(value)),
-      ],
-      index: values.indexOf(selected),
-      onChanged: (index) => onChanged(values[index]),
+      tabs: tabs,
+      index: index,
+      onChanged: select,
       expand: expand,
       height: 36,
-      backgroundColor: context.appColors.surfaceCardFill,
-      selectedColor: cs.onSurface.withValues(alpha: 0.12),
-      selectedForegroundColor: cs.onSurface,
-      foregroundColor: cs.onSurface.withValues(alpha: 0.62),
+      backgroundColor: background,
+      selectedColor: selectedFill,
+      selectedForegroundColor: foreground,
+      foregroundColor: inactive,
     );
   }
 }

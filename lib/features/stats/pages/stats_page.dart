@@ -295,7 +295,7 @@ class _StatsPageState extends State<StatsPage> {
           iconOf: (preset) =>
               preset == StatsDateRangePreset.custom ? Lucide.Calendar : null,
           onChanged: _setPreset,
-          expand: compact,
+          fitLabels: compact,
         );
         final header = Padding(
           padding: const EdgeInsets.only(bottom: 12),
