@@ -115,7 +115,7 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
       container: true,
       label: l.tokenUsageDetails,
       child: Container(
-        width: 264,
+        width: MediaQuery.textScalerOf(context).scale(264),
         decoration: BoxDecoration(
           color: dark && !context.appColors.layered
               ? cs.surfaceContainer

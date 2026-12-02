@@ -5745,5 +5745,7 @@
   "tokenUsageMultiRequest": "여러 요청이 있는 답변",
   "tokenUsageShowWholeTurn": "전체 턴 누적 표시",
   "tokenUsagePreviewMobile": "그러면 서버에서 중복을 식별하고 제거할 수 있습니다.",
-  "tokenUsagePreviewDesktop": "반복문 밖으로 옮겨 세 번의 재시도가 같은 키를 공유하게 하면 서버에서 중복을 식별하고 제거할 수 있습니다."
+  "tokenUsagePreviewDesktop": "반복문 밖으로 옮겨 세 번의 재시도가 같은 키를 공유하게 하면 서버에서 중복을 식별하고 제거할 수 있습니다.",
+  "displaySettingsPageUiFontSizeTitle": "UI 글꼴 크기",
+  "displaySettingsPageInputFontSizeTitle": "입력창 글꼴 크기"
 }

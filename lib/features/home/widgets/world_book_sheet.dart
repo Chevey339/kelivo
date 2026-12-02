@@ -12,6 +12,7 @@ import 'package:Kelivo/theme/app_semantic_colors.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../world_book/widgets/world_book_selection_groups.dart';
 import '../../world_book/widgets/world_book_group_actions.dart';
+import '../../../utils/ui_scale.dart';
 
 class WorldBookSheet extends StatelessWidget {
   const WorldBookSheet({
@@ -151,7 +152,7 @@ class _SheetTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return SizedBox(
-      height: 52,
+      height: scaledDim(context, 52),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
