@@ -1752,6 +1752,8 @@
   "displaySettingsPageThemeColorTitle": "Цвет темы",
   "desktopSettingsFontsTitle": "Шрифты",
   "linuxHideTitleBarTitle": "Скрыть системный заголовок окна",
+  "macosDockIconFollowsAppearance": "Синхронизировать значок в Dock с оформлением системы",
+  "macosDockIconFollowsAppearanceDescription": "Пока Kelivo запущен, его значок в Dock переключается между светлым и тёмным оформлением вместе с macOS.",
   "desktopShowWindowPinButton": "Показывать кнопку закрепления окна",
   "desktopShowWindowPinButtonDescription": "Закрепление сохраняется, пока вы не открепите окно или не выйдете из Kelivo, даже если скроете кнопку.",
   "desktopPinWindow": "Держать окно поверх других",

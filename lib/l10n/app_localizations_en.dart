@@ -5906,6 +5906,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linuxHideTitleBarTitle => 'Hide system title bar';
 
   @override
+  String get macosDockIconFollowsAppearance =>
+      'Match Dock icon to system appearance';
+
+  @override
+  String get macosDockIconFollowsAppearanceDescription =>
+      'While Kelivo is running, its Dock icon switches between light and dark with macOS.';
+
+  @override
   String get desktopShowWindowPinButton => 'Show window pin button';
 
   @override

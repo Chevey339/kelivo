@@ -978,6 +978,14 @@ class SettingsSearchIndex {
         keywords: 'always on top pin 置顶 置頂 图钉 圖釘',
       );
     }
+    if (!kIsWeb && platform == TargetPlatform.macOS) {
+      add(
+        'macosDockIconFollowsAppearance',
+        SettingsSearchDestination.display,
+        (l) => l.macosDockIconFollowsAppearance,
+        keywords: 'dock icon dark light 程序坞 程式塢 深色 浅色 淺色',
+      );
+    }
     if (!kIsWeb && platform == TargetPlatform.linux) {
       add(
         'linuxHideTitleBarTitle',

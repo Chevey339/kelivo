@@ -5963,6 +5963,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get linuxHideTitleBarTitle => 'Sistem başlık çubuğunu gizle';
 
   @override
+  String get macosDockIconFollowsAppearance =>
+      'Dock simgesini sistem görünümüyle eşleştir';
+
+  @override
+  String get macosDockIconFollowsAppearanceDescription =>
+      'Kelivo çalışırken Dock simgesi macOS ile birlikte açık ve koyu arasında geçiş yapar.';
+
+  @override
   String get desktopShowWindowPinButton => 'Pencere sabitleme düğmesini göster';
 
   @override

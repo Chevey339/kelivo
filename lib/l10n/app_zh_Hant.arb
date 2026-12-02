@@ -1752,6 +1752,8 @@
   "displaySettingsPageThemeColorTitle": "主題顏色",
   "desktopSettingsFontsTitle": "字體設定",
   "linuxHideTitleBarTitle": "隱藏系統標題列",
+  "macosDockIconFollowsAppearance": "Dock 圖示跟隨系統外觀",
+  "macosDockIconFollowsAppearanceDescription": "Kelivo 執行時，Dock 圖示會隨 macOS 在淺色和深色之間切換。",
   "desktopShowWindowPinButton": "顯示視窗置頂按鈕",
   "desktopShowWindowPinButtonDescription": "視窗置頂會持續到你手動取消或退出 Kelivo，隱藏按鈕後仍然有效。",
   "desktopPinWindow": "保持視窗置頂",

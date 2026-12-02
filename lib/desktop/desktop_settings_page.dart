@@ -18,7 +18,8 @@ import 'desktop_window_controller.dart';
 import '../features/provider/widgets/oauth_connection_info.dart';
 import '../features/provider/widgets/oauth_model_switch.dart';
 import '../features/provider/pages/oauth_provider_detail_page.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';

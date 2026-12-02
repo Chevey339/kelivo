@@ -1752,6 +1752,8 @@
   "displaySettingsPageThemeColorTitle": "f75b94eddbba32b41a92b18a8b477660184a8411d755afb3b477caed673ca577",
   "desktopSettingsFontsTitle": "e57a249ddd4c2bd438fdb3b1e8a4229528af6d097f7ceceba9bb53c3b8cc0659",
   "linuxHideTitleBarTitle": "5ad4a16764ee4a787c32bbb9d03aaff1bf861014eff1e65120320ad65d05c814",
+  "macosDockIconFollowsAppearance": "0fe41adb3f19728289b721e733ea519df2b845ef0c8ea3445b0ef81e6808cb71",
+  "macosDockIconFollowsAppearanceDescription": "63ce628b0f7bb67f3b048cd4263d3258ebaa1054d718514d2ed6ec1cf4d54c41",
   "desktopShowWindowPinButton": "fcfd9e6f80d61b0d0b9fe9cf5c27526fdfa907aaafe2bf87f82005e71720f4a1",
   "desktopShowWindowPinButtonDescription": "e586c21330196d2c5367a9300c0bb818af542e42d1d3f97f0fbd207fe5cf5086",
   "desktopPinWindow": "8801463cb54b9f11e9b939575beb16da5d7ac3e13c4f81204d785297f5ef3138",

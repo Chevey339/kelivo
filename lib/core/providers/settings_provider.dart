@@ -1415,6 +1415,11 @@ class SettingsProvider extends ChangeNotifier {
             );
     _desktopAutoSwitchTopics =
         prefs.getBool(_displayDesktopAutoSwitchTopicsKey) ?? false;
+    _macosDockIconFollowsAppearance =
+        localPreferences.getBool(
+          BusinessKeyRegistry.macosDockIconFollowsAppearanceKey,
+        ) ??
+        false;
     _linuxHideTitleBar =
         LinuxWindowService.isSupported &&
         (localPreferences.getBool(LinuxWindowService.hideTitleBarKey) ?? false);
@@ -6497,6 +6502,19 @@ Requirements:
     );
   }
 
+  bool _macosDockIconFollowsAppearance = false;
+  bool get macosDockIconFollowsAppearance => _macosDockIconFollowsAppearance;
+  Future<void> setMacosDockIconFollowsAppearance(bool value) async {
+    if (_macosDockIconFollowsAppearance == value) return;
+    _macosDockIconFollowsAppearance = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(
+      BusinessKeyRegistry.macosDockIconFollowsAppearanceKey,
+      value,
+    );
+  }
+
   bool _linuxHideTitleBar = false;
   bool get linuxHideTitleBar => _linuxHideTitleBar;
   Future<void> setLinuxHideTitleBar(bool value) async {
@@ -7237,6 +7255,7 @@ Requirements:
     copy._collapseLongUserMessageChars = _collapseLongUserMessageChars;
     copy._desktopAutoSwitchTopics = _desktopAutoSwitchTopics;
     copy._linuxHideTitleBar = _linuxHideTitleBar;
+    copy._macosDockIconFollowsAppearance = _macosDockIconFollowsAppearance;
     copy._desktopShowWindowPinButton = _desktopShowWindowPinButton;
     copy._desktopAutostartEnabled = _desktopAutostartEnabled;
     copy._desktopAutostartSupported = _desktopAutostartSupported;

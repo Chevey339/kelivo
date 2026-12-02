@@ -5645,6 +5645,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linuxHideTitleBarTitle => '隐藏系统标题栏';
 
   @override
+  String get macosDockIconFollowsAppearance => 'Dock 图标跟随系统外观';
+
+  @override
+  String get macosDockIconFollowsAppearanceDescription =>
+      'Kelivo 运行时，Dock 图标会随 macOS 在浅色和深色之间切换。';
+
+  @override
   String get desktopShowWindowPinButton => '显示窗口置顶按钮';
 
   @override
@@ -24375,6 +24382,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get linuxHideTitleBarTitle => '隐藏系统标题栏';
+
+  @override
+  String get macosDockIconFollowsAppearance => 'Dock 图标跟随系统外观';
+
+  @override
+  String get macosDockIconFollowsAppearanceDescription =>
+      'Kelivo 运行时，Dock 图标会随 macOS 在浅色和深色之间切换。';
 
   @override
   String get desktopShowWindowPinButton => '显示窗口置顶按钮';
@@ -43121,6 +43135,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get linuxHideTitleBarTitle => '隱藏系統標題列';
+
+  @override
+  String get macosDockIconFollowsAppearance => 'Dock 圖示跟隨系統外觀';
+
+  @override
+  String get macosDockIconFollowsAppearanceDescription =>
+      'Kelivo 執行時，Dock 圖示會隨 macOS 在淺色和深色之間切換。';
 
   @override
   String get desktopShowWindowPinButton => '顯示視窗置頂按鈕';

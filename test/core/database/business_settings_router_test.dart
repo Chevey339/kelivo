@@ -57,6 +57,12 @@ void main() {
         );
         expect(
           BusinessKeyRegistry.classify(
+            BusinessKeyRegistry.macosDockIconFollowsAppearanceKey,
+          ),
+          BusinessKeyDisposition.localOnly,
+        );
+        expect(
+          BusinessKeyRegistry.classify(
             BusinessKeyRegistry.desktopShowWindowPinButtonKey,
           ),
           BusinessKeyDisposition.localOnly,

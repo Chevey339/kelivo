@@ -1752,6 +1752,8 @@
   "displaySettingsPageThemeColorTitle": "테마 색상",
   "desktopSettingsFontsTitle": "글꼴",
   "linuxHideTitleBarTitle": "시스템 제목 표시줄 숨기기",
+  "macosDockIconFollowsAppearance": "Dock 아이콘을 시스템 외관에 맞추기",
+  "macosDockIconFollowsAppearanceDescription": "Kelivo가 실행되는 동안 Dock 아이콘이 macOS에 따라 라이트와 다크 사이에서 전환됩니다.",
   "desktopShowWindowPinButton": "창 고정 버튼 표시",
   "desktopShowWindowPinButtonDescription": "창 고정은 직접 해제하거나 Kelivo를 종료할 때까지 유지되며, 버튼을 숨겨도 계속 적용됩니다.",
   "desktopPinWindow": "창을 항상 위에 유지",

@@ -1752,6 +1752,8 @@
   "displaySettingsPageThemeColorTitle": "Tema Rengi",
   "desktopSettingsFontsTitle": "Yazı Tipleri",
   "linuxHideTitleBarTitle": "Sistem başlık çubuğunu gizle",
+  "macosDockIconFollowsAppearance": "Dock simgesini sistem görünümüyle eşleştir",
+  "macosDockIconFollowsAppearanceDescription": "Kelivo çalışırken Dock simgesi macOS ile birlikte açık ve koyu arasında geçiş yapar.",
   "desktopShowWindowPinButton": "Pencere sabitleme düğmesini göster",
   "desktopShowWindowPinButtonDescription": "Sabitleme, düğmeyi gizleseniz bile siz sabitlemeyi kaldırana veya Kelivo'dan çıkana kadar sürer.",
   "desktopPinWindow": "Pencereyi üstte tut",

@@ -82,6 +82,10 @@ void main() {
         platform == TargetPlatform.linux,
         reason: 'The title bar setting is Linux-only.',
       );
+      expect(
+        ids(platform).contains('macosDockIconFollowsAppearance'),
+        platform == TargetPlatform.macOS,
+      );
     }
     expect(ios, contains('scheduledTasks'));
     expect(ios, isNot(contains('hotkeys')));

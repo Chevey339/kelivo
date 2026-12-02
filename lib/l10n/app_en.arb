@@ -2927,6 +2927,14 @@
   "displaySettingsPageThemeColorTitle": "Theme Color",
   "desktopSettingsFontsTitle": "Fonts",
   "linuxHideTitleBarTitle": "Hide system title bar",
+  "macosDockIconFollowsAppearance": "Match Dock icon to system appearance",
+  "@macosDockIconFollowsAppearance": {
+    "description": "Label for an opt-in switch in macOS display settings that changes the Kelivo app icon in the Dock with the system's light or dark appearance."
+  },
+  "macosDockIconFollowsAppearanceDescription": "While Kelivo is running, its Dock icon switches between light and dark with macOS.",
+  "@macosDockIconFollowsAppearanceDescription": {
+    "description": "Tooltip for the macOS Dock icon switch in display settings. It explains that the icon follows the operating system appearance while the app is running."
+  },
   "desktopShowWindowPinButton": "Show window pin button",
   "@desktopShowWindowPinButton": {
     "description": "Switch in Windows and macOS display settings controlling the visibility of the button that keeps the Kelivo window above other windows."

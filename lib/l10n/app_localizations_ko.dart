@@ -5749,6 +5749,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get linuxHideTitleBarTitle => '시스템 제목 표시줄 숨기기';
 
   @override
+  String get macosDockIconFollowsAppearance => 'Dock 아이콘을 시스템 외관에 맞추기';
+
+  @override
+  String get macosDockIconFollowsAppearanceDescription =>
+      'Kelivo가 실행되는 동안 Dock 아이콘이 macOS에 따라 라이트와 다크 사이에서 전환됩니다.';
+
+  @override
   String get desktopShowWindowPinButton => '창 고정 버튼 표시';
 
   @override

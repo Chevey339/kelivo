@@ -2139,6 +2139,8 @@
   "desktopSettingsFontsTitle": "字体设置",
   "displaySettingsPageTrayTitle": "托盘",
   "linuxHideTitleBarTitle": "隐藏系统标题栏",
+  "macosDockIconFollowsAppearance": "Dock 图标跟随系统外观",
+  "macosDockIconFollowsAppearanceDescription": "Kelivo 运行时，Dock 图标会随 macOS 在浅色和深色之间切换。",
   "desktopShowWindowPinButton": "显示窗口置顶按钮",
   "desktopShowWindowPinButtonDescription": "窗口置顶会持续到你手动取消或退出 Kelivo，隐藏按钮后仍然有效。",
   "desktopPinWindow": "保持窗口置顶",

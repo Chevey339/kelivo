@@ -10633,6 +10633,18 @@ abstract class AppLocalizations {
   /// **'Hide system title bar'**
   String get linuxHideTitleBarTitle;
 
+  /// Label for an opt-in switch in macOS display settings that changes the Kelivo app icon in the Dock with the system's light or dark appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Match Dock icon to system appearance'**
+  String get macosDockIconFollowsAppearance;
+
+  /// Tooltip for the macOS Dock icon switch in display settings. It explains that the icon follows the operating system appearance while the app is running.
+  ///
+  /// In en, this message translates to:
+  /// **'While Kelivo is running, its Dock icon switches between light and dark with macOS.'**
+  String get macosDockIconFollowsAppearanceDescription;
+
   /// Switch in Windows and macOS display settings controlling the visibility of the button that keeps the Kelivo window above other windows.
   ///
   /// In en, this message translates to:

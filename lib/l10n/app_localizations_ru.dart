@@ -5995,6 +5995,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get linuxHideTitleBarTitle => 'Скрыть системный заголовок окна';
 
   @override
+  String get macosDockIconFollowsAppearance =>
+      'Синхронизировать значок в Dock с оформлением системы';
+
+  @override
+  String get macosDockIconFollowsAppearanceDescription =>
+      'Пока Kelivo запущен, его значок в Dock переключается между светлым и тёмным оформлением вместе с macOS.';
+
+  @override
   String get desktopShowWindowPinButton => 'Показывать кнопку закрепления окна';
 
   @override

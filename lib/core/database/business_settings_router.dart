@@ -42,6 +42,9 @@ final class BusinessKeyRegistry {
   static const conversationSearchRecentKey = 'conversation_search_recent_v1';
   static const desktopShowWindowPinButtonKey =
       'desktop_show_window_pin_button_v1';
+  // The macOS AppDelegate reads this device preference at launch.
+  static const macosDockIconFollowsAppearanceKey =
+      'macos_dock_icon_follows_appearance_v1';
 
   static const localOnlyKeys = <String>{
     'window_width_v1',
@@ -52,6 +55,7 @@ final class BusinessKeyRegistry {
     'window_physical_pos_y_v1',
     'window_maximized_v1',
     'linux_hide_title_bar_v1',
+    macosDockIconFollowsAppearanceKey,
     desktopShowWindowPinButtonKey,
     'desktop_autostart_hidden_v1',
     'desktop_hotkeys_commands_v1',

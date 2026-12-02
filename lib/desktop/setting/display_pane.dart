@@ -20,6 +20,11 @@ class _DisplaySettingsBody extends StatelessWidget {
                 title: l10n.settingsPageDisplay,
                 children: [
                   const _ColorModeRow(),
+                  if (!kIsWeb &&
+                      defaultTargetPlatform == TargetPlatform.macOS) ...[
+                    const _RowDivider(),
+                    const _MacDockIconRow(),
+                  ],
                   const _RowDivider(),
                   const _ThemeColorRow(),
                   const _RowDivider(),
@@ -943,6 +948,22 @@ class _TopicPositionRow extends StatelessWidget {
     return _LabeledRow(
       label: l10n.desktopDisplaySettingsTopicPositionTitle,
       trailing: const _TopicPositionDropdown(),
+    );
+  }
+}
+
+class _MacDockIconRow extends StatelessWidget {
+  const _MacDockIconRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
+    return _ToggleRow(
+      label: l10n.macosDockIconFollowsAppearance,
+      tip: l10n.macosDockIconFollowsAppearanceDescription,
+      value: settings.macosDockIconFollowsAppearance,
+      onChanged: settings.setMacosDockIconFollowsAppearance,
     );
   }
 }
