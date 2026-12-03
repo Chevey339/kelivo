@@ -579,6 +579,47 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
   });
 
+  testWidgets(
+    'warm recovery preserves the Android home navigator Back policy',
+    (tester) async {
+      final policy = <bool>[];
+      late BuildContext home;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          onNavigationNotification: (notification) {
+            policy.add(notification.canHandlePop);
+            return true;
+          },
+          builder: (_, child) => SafeLaunchHost(child: child!),
+          home: Builder(
+            builder: (context) {
+              home = context;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(policy, contains(false));
+      final menu = SafeLaunchHost.show(
+        home,
+        access: () async => _Data(),
+        onStart: (_) async {},
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, l.safeLaunchDeleteChat);
+      await tap(tester, 'Conversation 0');
+      await tap(tester, l.sideDrawerCancel);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tap(tester, l.safeLaunchNewChat);
+      await menu;
+      expect(policy, isNot(contains(true)));
+    },
+  );
+
   test(
     'database access does not enter chat and only one selection wins',
     () async {

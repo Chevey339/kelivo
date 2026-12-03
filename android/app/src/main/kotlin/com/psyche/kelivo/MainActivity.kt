@@ -129,13 +129,19 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        forwardCachedProcessTextLaunch(reusedEngine, savedInstanceState, intent, processTextChannel)
+        forwardCachedProcessTextLaunch(
+            reusedEngine, savedInstanceState, intent, processTextChannel, kelivo.safeLaunch::deferText,
+        )
         (kelivo.engine.plugins.get(FlutterLocalNotificationsPlugin::class.java) as? FlutterLocalNotificationsPlugin)?.let {
             forwardCachedNotificationLaunch(reusedEngine, savedInstanceState, intent, it)
         }
-        kelivo.backgroundRuntime.receiveConversation(intent)
+        kelivo.backgroundRuntime.receiveConversation(intent, kelivo.safeLaunch.recovering)
         receivedShare = savedInstanceState?.getBoolean("kelivo.receivedShare") == true
-        if (!receivedShare) receivedShare = incomingShareHandler?.receive(intent) == true
+        if (!receivedShare) {
+            receivedShare = incomingShareHandler?.receive(
+                intent, fresh = freshCachedLaunch(reusedEngine, savedInstanceState, intent),
+            ) == true
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -163,7 +169,7 @@ class MainActivity : FlutterActivity() {
         selectionMenu = AndroidSelectionMenu(flutterEngine.dartExecutor.binaryMessenger) {
             findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)
         }
-        incomingShareHandler = IncomingShareHandler(this, flutterEngine.dartExecutor.binaryMessenger)
+        incomingShareHandler = IncomingShareHandler(this, flutterEngine.dartExecutor.binaryMessenger, kelivo.safeLaunch)
          OAuthHandler.configure(this, flutterEngine.dartExecutor.binaryMessenger)
          kelivo.backgroundRuntime.attachActivity(this)
          deviceLocalToolsHandler = kelivo.deviceTools.also { it.attachActivity(this) }
@@ -226,10 +232,11 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        kelivo.backgroundRuntime.receiveConversation(intent)
+        kelivo.backgroundRuntime.receiveConversation(intent, kelivo.safeLaunch.recovering)
         setIntent(intent)
         receivedShare = incomingShareHandler?.receive(intent) == true
         val text = takeProcessText(intent) ?: return
+        if (kelivo.safeLaunch.deferText(text)) return
         val ch = processTextChannel
         if (ch != null) {
             ch.invokeMethod("onProcessText", text)
@@ -651,6 +658,9 @@ internal fun fileSaveMimeType(fileName: String): String =
         .getMimeTypeFromExtension(File(fileName).extension.lowercase(Locale.ROOT))
         ?: "application/octet-stream"
 
+private fun freshCachedLaunch(reusedEngine: Boolean, state: Bundle?, intent: Intent) =
+    reusedEngine && state == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+
 /** Cold launches are read by HomePage; a retained HomePage instead needs an
  * event when Android creates its replacement Activity. Consume the extra so
  * restoring that Activity or querying initial text cannot deliver it twice. */
@@ -659,11 +669,11 @@ internal fun forwardCachedProcessTextLaunch(
     savedState: Bundle?,
     intent: Intent,
     channel: MethodChannel?,
+    defer: (String) -> Boolean = { false },
 ) {
-    if (reusedEngine && savedState == null && channel != null &&
-        intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
-        takeProcessText(intent)?.let { channel.invokeMethod("onProcessText", it) }
-    }
+    if (channel == null || !freshCachedLaunch(reusedEngine, savedState, intent)) return
+    val text = takeProcessText(intent) ?: return
+    if (!defer(text)) channel.invokeMethod("onProcessText", text)
 }
 
 internal fun takeProcessText(intent: Intent?): String? {
@@ -682,8 +692,7 @@ internal fun forwardCachedNotificationLaunch(
     intent: Intent,
     plugin: FlutterLocalNotificationsPlugin,
 ) {
-    if (reusedEngine && savedState == null &&
-        intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+    if (freshCachedLaunch(reusedEngine, savedState, intent)) {
         plugin.onNewIntent(intent)
     }
 }

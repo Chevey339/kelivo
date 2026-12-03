@@ -68,6 +68,17 @@ class SafeLaunchShortcut {
   static Future<void> backgroundAndroidTask() =>
       _channel.invokeMethod<void>('background');
 
+  static Future<({String text, List<String> shareIds})>
+  takeAndroidDraftInput() async {
+    final input = await _channel.invokeMapMethod<String, dynamic>(
+      'takeDraftInput',
+    );
+    return (
+      text: input?['text'] as String? ?? '',
+      shareIds: (input?['shareIds'] as List?)?.cast<String>() ?? const [],
+    );
+  }
+
   static bool takePending() {
     final pending = _pending;
     _pending = false;

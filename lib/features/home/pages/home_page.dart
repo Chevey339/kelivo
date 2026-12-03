@@ -1,5 +1,6 @@
 import '../../../core/database/business_preferences.dart';
 import '../../../core/database/business_repository.dart';
+import '../../../core/models/conversation.dart';
 import '../../safe_launch/safe_launch.dart';
 import '../../safe_launch/safe_launch_page.dart';
 import '../../../core/providers/update_provider.dart';
@@ -206,7 +207,9 @@ class _HomePageState extends State<HomePage>
   IncomingShareService? _incomingShares;
   late Future<void> _chatReady;
   bool _readingIncomingShares = false;
-  bool _incomingShareChanged = false;
+  bool _readWholeShareInbox = false;
+  final _recoveryShares = <({Conversation target, Set<String> ids})>[];
+  int _shareRecoveryGeneration = 0;
 
   // ============================================================================
   // Page Controller (manages all business logic and state)
@@ -586,7 +589,14 @@ class _HomePageState extends State<HomePage>
       SafeLaunchShortcut.listen(_requestSafeMenu);
       unawaited(
         initial.then<void>(
-          (_) {},
+          (_) {
+            if (mounted &&
+                widget.safeChat != null &&
+                !_safeMenuOpen &&
+                identical(_chatReady, initial)) {
+              return _finishAndroidSafeDraft(_controller.currentConversation);
+            }
+          },
           onError: (Object error, StackTrace stack) {
             if (!mounted || !identical(_chatReady, initial)) return;
             debugPrint('Chat startup failed: $error\n$stack');
@@ -882,16 +892,23 @@ class _HomePageState extends State<HomePage>
   }
 
   bool _safeMenuOpen = false;
+  late bool _waitingForSafeDraft =
+      PlatformUtils.isAndroid && widget.safeChat != null;
   // An explicit Android text selection made during recovery belongs to the new draft.
   StringBuffer? _recoveryProcessText;
 
   void _requestSafeMenu({SafeChatStart? failedStart}) {
     if (_safeMenuOpen || !mounted) return;
     _safeMenuOpen = true;
+    _shareRecoveryGeneration++;
+    _readWholeShareInbox = false;
+    _recoveryShares.clear();
+    _waitingForSafeDraft = PlatformUtils.isAndroid;
     _chatNavigationSerial++;
     _controller.setSafeLaunchMenuOpen(true);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      Conversation? fresh;
       try {
         await SafeLaunchHost.show(
           context,
@@ -904,6 +921,7 @@ class _HomePageState extends State<HomePage>
           onStart: (id) async {
             await (_chatReady = _controller.startSafeChat(id));
             if (!mounted) return;
+            fresh = _controller.currentConversation;
             _drawerController.jumpTo(0);
             _openChatSurface();
           },
@@ -912,13 +930,28 @@ class _HomePageState extends State<HomePage>
         if (mounted) {
           _safeMenuOpen = false;
           _controller.setSafeLaunchMenuOpen(false);
-          final selected = _recoveryProcessText;
-          _recoveryProcessText = null;
-          if (selected != null) _handleProcessText(selected.toString());
+          await _finishAndroidSafeDraft(fresh);
         }
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _finishAndroidSafeDraft(Conversation? fresh) async {
+    if (!PlatformUtils.isAndroid || fresh == null) return;
+    final input = await SafeLaunchShortcut.takeAndroidDraftInput();
+    if (!mounted) return;
+    final selected = _recoveryProcessText ?? StringBuffer();
+    selected.write(input.text);
+    _recoveryProcessText = null;
+    _waitingForSafeDraft = _safeMenuOpen;
+    if (selected.isNotEmpty) _handleProcessText(selected.toString());
+    if (input.shareIds.isNotEmpty) {
+      _recoveryShares.add((target: fresh, ids: input.shareIds.toSet()));
+    }
+    if (_recoveryShares.isNotEmpty) {
+      await _drainIncomingShares();
+    }
   }
 
   void _initIncomingShares() {
@@ -949,19 +982,35 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  Future<void> _readIncomingShares() async {
+  void _readIncomingShares() {
+    if (_safeMenuOpen || _waitingForSafeDraft) return;
+    _readWholeShareInbox = true;
+    unawaited(_drainIncomingShares());
+  }
+
+  Future<void> _drainIncomingShares() async {
     final service = _incomingShares;
-    if (service == null || !mounted || _safeMenuOpen) return;
-    _incomingShareChanged = true;
+    if (service == null || !mounted || _safeMenuOpen || _waitingForSafeDraft) {
+      return;
+    }
     if (_readingIncomingShares) return;
     _readingIncomingShares = true;
     try {
       await _chatReady;
       if (!mounted || _safeMenuOpen) return;
       final drafts = context.read<ChatService>().composerDrafts;
-      while (mounted && !_safeMenuOpen && _incomingShareChanged) {
-        _incomingShareChanged = false;
-        final pendingShares = await service.pending();
+      while (mounted &&
+          !_safeMenuOpen &&
+          !_waitingForSafeDraft &&
+          (_readWholeShareInbox || _recoveryShares.isNotEmpty)) {
+        final recovery = _recoveryShares.isEmpty
+            ? null
+            : _recoveryShares.removeAt(0);
+        if (recovery == null) _readWholeShareInbox = false;
+        final generation = _shareRecoveryGeneration;
+        bool current() =>
+            !_safeMenuOpen && generation == _shareRecoveryGeneration;
+        final pendingShares = await service.pending(onlyIds: recovery?.ids);
         final shares = <IncomingShare>[];
         for (final share in pendingShares) {
           if (await drafts?.hasShareReceipt(share.id) == true) {
@@ -971,18 +1020,20 @@ class _HomePageState extends State<HomePage>
             shares.add(share);
           }
         }
-        if (!mounted || _safeMenuOpen || shares.isEmpty) continue;
+        if (!mounted || !current() || shares.isEmpty) continue;
         final hasContent = shares.any(
           (share) => share.text.trim().isNotEmpty || share.files.isNotEmpty,
         );
         if (hasContent) {
-          final homeRoute = _homeRoute;
-          Navigator.of(
-            context,
-          ).popUntil((route) => route == homeRoute || route.isFirst);
-          _drawerController.close();
-          await WidgetsBinding.instance.endOfFrame;
-          if (!mounted || _safeMenuOpen) return;
+          if (recovery == null) {
+            final homeRoute = _homeRoute;
+            Navigator.of(
+              context,
+            ).popUntil((route) => route == homeRoute || route.isFirst);
+            _drawerController.close();
+            await WidgetsBinding.instance.endOfFrame;
+            if (!mounted || !current()) continue;
+          }
           final ChatInputData input;
           try {
             input = await service.prepare(
@@ -993,9 +1044,9 @@ class _HomePageState extends State<HomePage>
             await service.acknowledge(shares);
             continue;
           }
-          if (!mounted || _safeMenuOpen) {
+          if (!mounted || !current()) {
             await service.discardPrepared(input);
-            return;
+            continue;
           }
           var accepted = false;
           var completed = false;
@@ -1005,6 +1056,7 @@ class _HomePageState extends State<HomePage>
             accepted = await _controller.acceptIncomingShareDraft(
               input,
               shareIds: shares.map((share) => share.id),
+              destination: recovery?.target,
             );
             completed = true;
           } finally {
@@ -1015,6 +1067,9 @@ class _HomePageState extends State<HomePage>
               await service.discardPrepared(input);
             }
           }
+          // Recovery can dismiss the ordinary draft conflict dialog. Its
+          // null result did not reject the share on behalf of the user.
+          if (!accepted && (!mounted || !current())) continue;
         }
         if (shares.any((share) => share.failedFiles > 0)) {
           _showIncomingShareFailure();
@@ -1035,7 +1090,7 @@ class _HomePageState extends State<HomePage>
     if (!mounted) return;
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    if (_safeMenuOpen) {
+    if (_safeMenuOpen || _waitingForSafeDraft) {
       (_recoveryProcessText ??= StringBuffer()).write(trimmed);
       return;
     }

@@ -299,6 +299,20 @@ class BackgroundRuntimeTest {
         assertEquals("warm", m.events.single { it.method == "openConversation" }.arguments)
     }
 
+    @Test fun recoveryDiscardsStaleNotificationTargetsButLaterTapsStillNavigate() {
+        val (runtime, m) = setup()
+        fun tap(id: String) = Intent().putExtra(BackgroundRuntime.CONVERSATION_EXTRA, id)
+        runtime.receiveConversation(tap("before-crash"))
+        runtime.discardPendingConversation()
+        val restored = tap("restored-intent")
+        runtime.receiveConversation(restored, recovering = true)
+        runtime.receiveConversation(restored)
+        m.call("takePendingConversation") { assertNull(it) }
+        runtime.receiveConversation(tap("during-recovery"), recovering = true)
+        runtime.receiveConversation(tap("after-recovery"))
+        assertEquals("after-recovery", m.events.single { it.method == "openConversation" }.arguments)
+    }
+
     @Test fun workspaceWorkCompletesAfterDetachAndAllowsANewActivityToBind() {
         val m = Messenger()
         val plugin = WorkspacePlugin(app)

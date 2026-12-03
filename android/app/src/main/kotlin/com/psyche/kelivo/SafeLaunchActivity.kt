@@ -10,7 +10,9 @@ import android.os.Bundle
 class SafeLaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        (application as KelivoApplication).safeLaunch.request()
+        val app = application as KelivoApplication
+        app.backgroundRuntime.discardPendingConversation()
+        app.safeLaunch.request()
         val main = ComponentName(this, MainActivity::class.java)
         val tasks = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         // Relaunching the singleTask MainActivity would close a picker above it.

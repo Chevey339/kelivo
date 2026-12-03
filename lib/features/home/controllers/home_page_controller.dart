@@ -3742,12 +3742,15 @@ class HomePageController extends ChangeNotifier {
   Future<bool> openIncomingShareDraft(
     ChatInputData input, {
     Iterable<String> shareIds = const [],
+    Conversation? destination,
   }) async {
     final drafts = _composerDrafts;
     if (drafts != null) {
-      // Incoming shares have their own destination: the assistant's new entry.
-      // Navigating there saves the source conversation independently.
-      final target = await createNewConversationAnimated(preserveDraft: true);
+      // Ordinary shares use the assistant's new entry. Recovery has already
+      // created a separate conversation to avoid opening that earlier draft.
+      final target =
+          destination ??
+          await createNewConversationAnimated(preserveDraft: true);
       if (!_context.mounted || target == null || drafts.suspended) {
         throw StateError('composer_not_ready');
       }
@@ -3877,7 +3880,8 @@ class HomePageController extends ChangeNotifier {
     final approvedMedia = _mediaController.draftMediaIdentity;
     // Keep even an edited-message draft until the actual replacement below.
     // Conversation creation and both animations may yield while it is edited.
-    final target = await createNewConversationAnimated(preserveDraft: true);
+    final target =
+        destination ?? await createNewConversationAnimated(preserveDraft: true);
     await WidgetsBinding.instance.endOfFrame;
     if (!_context.mounted ||
         !_mediaController.isAttached ||
@@ -3918,13 +3922,18 @@ class HomePageController extends ChangeNotifier {
   Future<bool> acceptIncomingShareDraft(
     ChatInputData input, {
     Iterable<String> shareIds = const [],
+    Conversation? destination,
   }) async {
     if (_composerDrafts != null) {
-      return openIncomingShareDraft(input, shareIds: shareIds);
+      return openIncomingShareDraft(
+        input,
+        shareIds: shareIds,
+        destination: destination,
+      );
     }
     if (!_context.mounted || !await confirmIncomingShare()) return false;
     if (!_context.mounted) return false;
-    return openIncomingShareDraft(input);
+    return openIncomingShareDraft(input, destination: destination);
   }
 
   Future<void> moveSharedDraft() async {

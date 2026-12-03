@@ -2208,6 +2208,21 @@ void main() {
           reply.content,
         );
         expect(drafts.newEntry(target)!.id, draft.id);
+        expect(
+          await controller.acceptIncomingShareDraft(
+            const ChatInputData(text: 'shared during recovery'),
+            shareIds: ['recovered-share'],
+            destination: fresh,
+          ),
+          isTrue,
+        );
+        expect(controller.currentConversation?.id, fresh.id);
+        expect(controller.messages, isEmpty);
+        expect(
+          (await drafts.load(fresh.id)).active.text,
+          'shared during recovery',
+        );
+        expect(await drafts.hasShareReceipt('recovered-share'), isTrue);
         expect((await drafts.load(draft.id)).active.text, 'unsent');
         expect(await repository.getConversation(fresh.id), isNotNull);
         expect(settings.newChatOnLaunch, isFalse);

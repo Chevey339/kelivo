@@ -17,8 +17,36 @@ class SafeLaunchShortcut {
     private var activity: Activity? = null
     private var unregisterBack: (() -> Unit)? = null
 
+    private class DraftInput {
+        val text = StringBuilder()
+        val shareIds = mutableListOf<String>()
+    }
+
+    private var draft: DraftInput? = null
+    val recovering get() = draft != null
+    var generation = 0L
+        private set
+
     fun request() {
+        if (draft == null) {
+            generation++
+            draft = DraftInput()
+        }
         if (ready) channel.invokeMethod("show", null) else pending = true
+    }
+
+    // Explicit deliveries can precede the Flutter home page by minutes.
+    // Files stay in the normal share inbox; only their IDs are held here.
+    fun deferText(text: String): Boolean {
+        val input = draft ?: return false
+        input.text.append(text)
+        return true
+    }
+
+    fun deferShare(id: String): Boolean {
+        val input = draft ?: return false
+        input.shareIds.add(id)
+        return true
     }
 
     fun configure(messenger: BinaryMessenger) {
@@ -34,6 +62,13 @@ class SafeLaunchShortcut {
                 "setRecoveryBack" -> {
                     setRecoveryBack(call.arguments == true)
                     result.success(null)
+                }
+                "takeDraftInput" -> {
+                    val input = draft
+                    draft = null
+                    result.success(input?.let {
+                        mapOf("text" to it.text.toString(), "shareIds" to it.shareIds)
+                    })
                 }
                 "background" -> {
                     activity?.moveTaskToBack(true)

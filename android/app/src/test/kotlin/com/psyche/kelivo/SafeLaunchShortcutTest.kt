@@ -62,4 +62,24 @@ class SafeLaunchShortcutTest {
         assertFalse(shortcut.handleBack())
         assertEquals(listOf("back"), messenger.sent)
     }
+
+    @Test fun draftInputWaitsForTheNewComposerAcrossColdStartupAndRepeatedShortcuts() {
+        val shortcut = SafeLaunchShortcut()
+        val messenger = Messenger()
+        assertFalse(shortcut.deferText("ordinary"))
+        shortcut.request()
+        assertTrue(shortcut.deferText("first "))
+        shortcut.configure(messenger)
+        assertEquals(true, messenger.call("takeInitial"))
+        shortcut.request()
+        assertTrue(shortcut.deferShare("new-file"))
+        assertTrue(shortcut.deferText("second"))
+        assertEquals(
+            mapOf("text" to "first second", "shareIds" to listOf("new-file")),
+            messenger.call("takeDraftInput"),
+        )
+        assertNull(messenger.call("takeDraftInput"))
+        assertFalse(shortcut.deferShare("later"))
+        assertFalse(shortcut.deferText("later"))
+    }
 }

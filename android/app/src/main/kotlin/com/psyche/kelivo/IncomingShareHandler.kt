@@ -21,7 +21,11 @@ import java.util.concurrent.CancellationException
 
 /** Keeps granted content URIs out of Flutter and copies their bytes while the
  * sending activity's grant is still valid. Pending deliveries survive startup. */
-class IncomingShareHandler(context: Context, messenger: BinaryMessenger) {
+class IncomingShareHandler(
+    context: Context,
+    messenger: BinaryMessenger,
+    private val safeLaunch: SafeLaunchShortcut? = null,
+) {
     private val context = context.applicationContext
     private val root = File(context.filesDir, "incoming_shares")
     private val main = Handler(Looper.getMainLooper())
@@ -40,10 +44,13 @@ class IncomingShareHandler(context: Context, messenger: BinaryMessenger) {
                     result.success(null)
                 }
                 "getPendingShares" -> execute(result) {
-                    root.listFiles().orEmpty().sortedBy { it.name }.mapNotNull { directory ->
-                        val manifest = File(directory, "share.json")
-                        if (!manifest.isFile) null else toMap(JSONObject(manifest.readText()))
-                    }
+                    val only = (call.arguments as? List<*>)?.toSet()
+                    root.listFiles().orEmpty().asSequence()
+                        .filter { only == null || it.name in only }.sortedBy { it.name }
+                        .mapNotNull { directory ->
+                            val manifest = File(directory, "share.json")
+                            if (!manifest.isFile) null else toMap(JSONObject(manifest.readText()))
+                        }.toList()
                 }
                 "acknowledgeShares" -> execute(result) {
                     val ids = call.arguments as? List<*> ?: emptyList<Any>()
@@ -59,13 +66,15 @@ class IncomingShareHandler(context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    fun receive(intent: Intent?): Boolean {
+    fun receive(intent: Intent?, fresh: Boolean = true): Boolean {
         if (intent == null || intent.action !in supportedActions) return false
         // VIEW is only a local document opening action, never a web/OAuth link.
         if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme !in setOf("content", "file")) return false
         val copy = Intent(intent)
+        val id = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
+        val generation = safeLaunch?.generation
+        val deferred = if (fresh) safeLaunch?.deferShare(id) == true else safeLaunch?.recovering == true
         executor.execute {
-            val id = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
             val directory = File(root, id)
             try {
                 directory.mkdirs()
@@ -81,7 +90,7 @@ class IncomingShareHandler(context: Context, messenger: BinaryMessenger) {
                 if (!temporary.renameTo(File(directory, "share.json"))) {
                     throw IOException("Unable to save shared content")
                 }
-                emit("changed", null)
+                if (!deferred) emit("changed", null) { safeLaunch?.generation == generation }
             } catch (_: CancellationException) {
                 directory.deleteRecursively()
             } catch (_: Exception) {
@@ -96,17 +105,20 @@ class IncomingShareHandler(context: Context, messenger: BinaryMessenger) {
         return true
     }
 
-    private fun emit(method: String, value: Any?) {
-        main.post { activeHandler?.takeUnless { it.disposed }?.channel?.invokeMethod(method, value) }
+    private fun emit(method: String, value: Any?, current: () -> Boolean = { true }) {
+        main.post {
+            if (current()) activeHandler?.takeUnless { it.disposed }?.channel?.invokeMethod(method, value)
+        }
     }
 
     private fun execute(result: MethodChannel.Result, block: () -> Any?) {
         executor.execute {
             try {
                 val value = block()
-                main.post { if (!disposed) result.success(value) }
+                // The requesting Dart isolate outlives this activity and still awaits its reply.
+                main.post { result.success(value) }
             } catch (_: Exception) {
-                main.post { if (!disposed) result.error("share_failed", "Unable to read shared content", null) }
+                main.post { result.error("share_failed", "Unable to read shared content", null) }
             }
         }
     }

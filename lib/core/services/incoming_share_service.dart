@@ -125,8 +125,11 @@ class IncomingShareService {
     unawaited(refreshProgress());
   }
 
-  Future<List<IncomingShare>> pending() async {
-    final values = await _channel.invokeListMethod<dynamic>('getPendingShares');
+  Future<List<IncomingShare>> pending({Set<String>? onlyIds}) async {
+    final values = await _channel.invokeListMethod<dynamic>(
+      'getPendingShares',
+      onlyIds?.toList(),
+    );
     return [
       for (final value in values ?? const [])
         IncomingShare.fromMap(value as Map),

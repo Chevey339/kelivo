@@ -183,10 +183,16 @@ class _SafeLaunchHostState extends State<SafeLaunchHost> {
               excluding: _showingTask,
               child: HeroControllerScope.none(
                 child: ScaffoldMessenger(
-                  child: Navigator(
-                    key: _navigator,
-                    onGenerateRoute: (_) =>
-                        MaterialPageRoute<void>(builder: (_) => page),
+                  // Android routes recovery Back through its dedicated callback.
+                  // Keep the ordinary navigator's system Back policy intact.
+                  child: NotificationListener<NavigationNotification>(
+                    onNotification: (_) =>
+                        Theme.of(context).platform == TargetPlatform.android,
+                    child: Navigator(
+                      key: _navigator,
+                      onGenerateRoute: (_) =>
+                          MaterialPageRoute<void>(builder: (_) => page),
+                    ),
                   ),
                 ),
               ),

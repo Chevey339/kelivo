@@ -116,7 +116,7 @@ class BackgroundRuntime(private val context: Context) {
                         "takePendingConversation" -> {
                             dartReady = true
                             val id = prefs.getString(PENDING_CONVERSATION, null)
-                            prefs.edit().remove(PENDING_CONVERSATION).apply()
+                            discardPendingConversation()
                             result.success(id)
                         }
                         "requestPermission" -> {
@@ -243,9 +243,14 @@ class BackgroundRuntime(private val context: Context) {
         if (!shouldRunService()) stopTasks()
     }
 
-    fun receiveConversation(intent: Intent?) {
+    fun discardPendingConversation() {
+        prefs.edit().remove(PENDING_CONVERSATION).apply()
+    }
+
+    fun receiveConversation(intent: Intent?, recovering: Boolean = false) {
         val id = intent?.getStringExtra(CONVERSATION_EXTRA)?.takeIf { it.isNotBlank() } ?: return
         intent.removeExtra(CONVERSATION_EXTRA)
+        if (recovering) return
         if (!dartReady) prefs.edit().putString(PENDING_CONVERSATION, id).apply()
         else channel?.invokeMethod("openConversation", id)
     }
