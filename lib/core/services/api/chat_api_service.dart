@@ -577,12 +577,11 @@ class ChatApiService {
           ),
         ),
       );
-      yield* (meter == null
-              ? rounds
-              : rounds.map((chunk) {
-                  meter.add(chunk);
-                  return chunk;
-                }))
+      yield* rounds
+          .where((chunk) {
+            meter?.add(chunk);
+            return chunk is! AssistantRoundEnd || chunk.hasClientTools;
+          })
           .handleError((Object error, StackTrace stack) {
             streamFailed = true;
             // Errors forwarded by yield* do not enter the surrounding catch.
