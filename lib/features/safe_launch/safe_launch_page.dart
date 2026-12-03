@@ -4,7 +4,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/database/chat_database_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/ios_settings_rows.dart';
-import '../../shared/widgets/section_card.dart';
+import '../../shared/widgets/ios_tactile.dart';
+import '../../theme/app_font_weights.dart';
+import '../../theme/app_semantic_colors.dart';
+import '../media/widgets/creation_controls.dart';
 import 'safe_launch.dart';
 
 enum _Menu { actions, assistants, conversations }
@@ -109,6 +112,11 @@ class _SafeLaunchPageState extends State<SafeLaunchPage> {
     ).showSnackBar(SnackBar(content: Text(l.sideDrawerDeleteSnackbar(title))));
   }
 
+  Future<void> _export() async {
+    final data = await widget.access();
+    if (mounted) await data.export(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -116,139 +124,269 @@ class _SafeLaunchPageState extends State<SafeLaunchPage> {
     final assistants = _menu == _Menu.assistants;
     final retry = _retry;
     final showProgress = _busy && ModalRoute.isCurrentOf(context) != false;
-    final title = isRoot
-        ? l.safeLaunchTitle
-        : assistants
-        ? l.safeLaunchChooseAssistant
-        : l.safeLaunchDeleteChat;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !isRoot && !_busy) _back();
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(title),
-          automaticallyImplyLeading: false,
-          leading: isRoot
-              ? null
-              : IconButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  icon: const BackButtonIcon(),
-                  onPressed: _busy ? null : _back,
-                ),
-          bottom: showProgress
-              ? const PreferredSize(
-                  preferredSize: Size.fromHeight(2),
-                  child: LinearProgressIndicator(minHeight: 2),
-                )
-              : null,
-        ),
-        bottomNavigationBar: retry == null
-            ? null
-            : SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l.backupProgressFailed,
+        body: CreationSurface(
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!isRoot)
+                      CreationMobileBar(
+                        leading: IosIconButton(
+                          icon: LucideIcons.arrowLeft,
+                          minSize: 44,
+                          enabled: !_busy,
+                          tooltip: MaterialLocalizations.of(
+                            context,
+                          ).backButtonTooltip,
+                          onTap: _back,
+                        ),
+                        title: Text(
+                          assistants
+                              ? l.safeLaunchChooseAssistant
+                              : l.safeLaunchDeleteChat,
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                            fontSize: 16,
+                            fontWeight: AppFontWeights.semibold,
                           ),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => _run(retry),
-                        child: Text(l.retry),
+                    if (showProgress)
+                      const LinearProgressIndicator(minHeight: 2),
+                    Expanded(
+                      child: isRoot
+                          ? _actions(context, l)
+                          : _picker(context, l, assistants),
+                    ),
+                    if (retry != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l.backupProgressFailed,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ),
+                            CreationAction(
+                              onPressed: () => _run(retry),
+                              child: Text(l.retry),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (isRoot) ...[
-                Text(l.safeLaunchHint),
-                const SizedBox(height: 16),
-                SectionCard(
-                  dividers: true,
-                  children: [
-                    IosNavRow(
-                      icon: LucideIcons.plus,
-                      label: l.safeLaunchNewChat,
-                      onTap: _busy
-                          ? null
-                          : () => _run(() => widget.onStart(null)),
-                    ),
-                    IosNavRow(
-                      icon: LucideIcons.users,
-                      label: l.safeLaunchChooseAssistant,
-                      onTap: _busy ? null : () => _open(_Menu.assistants),
-                    ),
-                    IosNavRow(
-                      icon: LucideIcons.archive,
-                      label: l.safeLaunchExport,
-                      onTap: _busy
-                          ? null
-                          : () => _run(() async {
-                              final data = await widget.access();
-                              if (context.mounted) await data.export(context);
-                            }),
-                    ),
-                    IosNavRow(
-                      icon: LucideIcons.trash2,
-                      label: l.safeLaunchDeleteChat,
-                      destructive: true,
-                      onTap: _busy ? null : () => _open(_Menu.conversations),
-                    ),
                   ],
                 ),
-              ] else ...[
-                if (_entries.isEmpty && !_busy && _retry == null)
-                  Text(
-                    assistants
-                        ? l.safeLaunchNoAssistants
-                        : l.chatHistoryPageNoConversations,
-                  ),
-                for (final entry in _entries)
-                  Builder(
-                    builder: (context) {
-                      final name = entry.title.isNotEmpty
-                          ? entry.title
-                          : assistants
-                          ? l.assistantProviderDefaultAssistantName
-                          : l.chatServiceDefaultConversationTitle;
-                      final date = entry.updatedAt?.toLocal();
-                      final local = MaterialLocalizations.of(context);
-                      return IosNavRow(
-                        label: name,
-                        subtitle: date == null
-                            ? null
-                            : '${local.formatShortDate(date)}  ${local.formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
-                        onTap: _busy
-                            ? null
-                            : () => _run(
-                                () => assistants
-                                    ? widget.onStart(entry.id)
-                                    : _delete(entry, name),
-                              ),
-                      );
-                    },
-                  ),
-                if (_more && _retry == null)
-                  TextButton(
-                    onPressed: _busy ? null : () => _run(_load),
-                    child: Text(l.safeLaunchMore),
-                  ),
-              ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _actions(BuildContext context, AppLocalizations l) {
+    final cs = Theme.of(context).colorScheme;
+    final chatActions = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          LucideIcons.shieldCheck300,
+          size: 48,
+          color: cs.onSurface.withValues(alpha: .50),
+        ),
+        const SizedBox(height: 16),
+        Semantics(
+          header: true,
+          child: Text(
+            l.safeLaunchTitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 20, fontWeight: AppFontWeights.semibold),
+          ),
+        ),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Text(
+            l.safeLaunchHint,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: cs.onSurfaceVariant,
+              fontSize: 13,
+              height: 1.6,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            CreationAction(
+              tone: CreationActionTone.primary,
+              pill: true,
+              minHeight: 44,
+              icon: const Icon(LucideIcons.plus),
+              onPressed: _busy ? null : () => _run(() => widget.onStart(null)),
+              child: Text(l.safeLaunchNewChat),
+            ),
+            CreationAction(
+              tone: CreationActionTone.tonal,
+              pill: true,
+              minHeight: 44,
+              icon: const Icon(LucideIcons.usersRound),
+              onPressed: _busy ? null : () => _open(_Menu.assistants),
+              child: Text(l.safeLaunchChooseAssistant),
+            ),
+          ],
+        ),
+      ],
+    );
+    final dataActions = DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.appColors.surfaceCard,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: context.appColors.hairline),
+        boxShadow: [
+          BoxShadow(
+            color: cs.shadow.withValues(alpha: .07),
+            offset: const Offset(0, 8),
+            blurRadius: 28,
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: OverflowBar(
+          alignment: MainAxisAlignment.spaceEvenly,
+          overflowAlignment: OverflowBarAlignment.center,
+          spacing: 8,
+          children: [
+            CreationAction(
+              pill: true,
+              minHeight: 44,
+              icon: const Icon(LucideIcons.archive),
+              onPressed: _busy ? null : () => _run(_export),
+              child: Text(l.safeLaunchExport),
+            ),
+            CreationAction(
+              pill: true,
+              minHeight: 44,
+              icon: Icon(LucideIcons.trash2, color: cs.error),
+              onPressed: _busy ? null : () => _open(_Menu.conversations),
+              child: Text(l.safeLaunchDeleteChat),
+            ),
+          ],
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, viewport) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: viewport.maxHeight),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: chatActions,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: dataActions,
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _picker(BuildContext context, AppLocalizations l, bool assistants) {
+    if (_entries.isEmpty && !_more) {
+      if (_busy || _retry != null) return const SizedBox.shrink();
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            assistants
+                ? l.safeLaunchNoAssistants
+                : l.chatHistoryPageNoConversations,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+    final local = MaterialLocalizations.of(context);
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      itemCount: _entries.length + (_more && _retry == null ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == _entries.length) {
+          return Center(
+            child: CreationAction(
+              pill: true,
+              minHeight: 44,
+              onPressed: _busy ? null : () => _run(_load),
+              child: Text(l.safeLaunchMore),
+            ),
+          );
+        }
+        final entry = _entries[index];
+        final name = entry.title.isNotEmpty
+            ? entry.title
+            : assistants
+            ? l.assistantProviderDefaultAssistantName
+            : l.chatServiceDefaultConversationTitle;
+        final date = entry.updatedAt?.toLocal();
+        return IosNavRow(
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: context.appColors.surfaceFill,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(
+              assistants ? LucideIcons.userRound : LucideIcons.messageSquare,
+              size: 18,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          label: name,
+          labelWeight: AppFontWeights.medium,
+          subtitle: date == null
+              ? null
+              : '${local.formatShortDate(date)}  ${local.formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
+          onTap: _busy
+              ? null
+              : () => _run(
+                  () => assistants
+                      ? widget.onStart(entry.id)
+                      : _delete(entry, name),
+                ),
+        );
+      },
     );
   }
 }

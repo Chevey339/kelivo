@@ -105,6 +105,30 @@ void main() {
     },
   );
 
+  testWidgets(
+    'chat and backup actions remain reachable with large text on a short screen',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 420);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await show(tester);
+      expect(opened, 0);
+      await tester.ensureVisible(find.text(l.safeLaunchNewChat));
+      await tester.pump();
+      await tap(tester, l.safeLaunchNewChat);
+      await tester.ensureVisible(find.text(l.safeLaunchExport));
+      await tester.pump();
+      await tap(tester, l.safeLaunchExport);
+      expect(starts, [null]);
+      expect(data.exports, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('paginates titles and requires confirmation before deleting', (
     tester,
   ) async {

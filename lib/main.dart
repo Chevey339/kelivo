@@ -245,11 +245,14 @@ Future<void> main(List<String> arguments) async {
     () async {
       SafeLaunchStartup? safeStartup;
       void showSafeMenu(SafeLaunchStartup startup) {
+        final palette = ThemePalettes.defaultPalette;
         runApp(
           MaterialApp(
             debugShowCheckedModeBanner: false,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: buildLightThemeForScheme(palette.light),
+            darkTheme: buildDarkThemeForScheme(palette.dark),
             home: SafeLaunchPage(
               access: startup.access,
               onStart: startup.start,
