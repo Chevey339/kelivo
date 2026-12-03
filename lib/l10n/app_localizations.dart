@@ -3502,7 +3502,7 @@ abstract class AppLocalizations {
   /// **'Repair and restart'**
   String get startupRecoveryRepairButton;
 
-  /// Title of the iOS Home Screen quick action and the lightweight recovery menu that opens without restoring a chat.
+  /// Short title of the Android and iOS home screen shortcut and the recovery menu that opens without restoring a chat.
   ///
   /// In en, this message translates to:
   /// **'Safe Launch'**

@@ -69,6 +69,7 @@ class MainActivity : FlutterActivity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (selectionMenu?.handleBack() == true) return
+        if (kelivo.safeLaunch.handleBack()) return
         super.onBackPressed()
     }
 
@@ -149,6 +150,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        kelivo.safeLaunch.attach(this)
         // open_filex clears its handler on Activity detach but only registers
         // it on engine creation. Rebind the retained plugin for each new host.
         openFileChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "open_file")
@@ -240,6 +242,7 @@ class MainActivity : FlutterActivity() {
         // The shared engine can move to another Activity before this one is
         // destroyed. Remove these handlers during detach, before its new host
         // registers replacements on the same messenger.
+        kelivo.safeLaunch.detach(this)
         kelivo.messageInput.detachActivity(this)
         promptInput?.dispose()
         promptInput = null

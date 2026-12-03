@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="safe_launch"
+        android:icon="@drawable/ic_safe_launch"
+        android:shortcutShortLabel="@string/safe_launch_title">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.psyche.kelivo"
+            android:targetClass="com.psyche.kelivo.SafeLaunchActivity" />
+    </shortcut>
+</shortcuts>

@@ -849,7 +849,7 @@
   "startupRecoveryRepairButton": "Repair and restart",
   "safeLaunchTitle": "Safe Launch",
   "@safeLaunchTitle": {
-    "description": "Title of the iOS Home Screen quick action and the lightweight recovery menu that opens without restoring a chat."
+    "description": "Short title of the Android and iOS home screen shortcut and the recovery menu that opens without restoring a chat."
   },
   "safeLaunchHint": "Start a new chat or manage your data without opening previous conversations.",
   "@safeLaunchHint": {

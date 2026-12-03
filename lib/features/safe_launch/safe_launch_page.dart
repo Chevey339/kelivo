@@ -70,9 +70,20 @@ class SafeLaunchHost extends StatefulWidget {
 }
 
 class _SafeLaunchHostState extends State<SafeLaunchHost> {
+  final _navigator = GlobalKey<NavigatorState>();
   SafeLaunchPage? _page;
   Completer<void>? _dismissed;
   bool _showingTask = false;
+
+  void _syncAndroidBack() {
+    unawaited(
+      SafeLaunchShortcut.setAndroidBackHandler(
+        _page != null && !_showingTask
+            ? () => _navigator.currentState?.maybePop()
+            : null,
+      ),
+    );
+  }
 
   Future<void> show(
     NavigatorState navigator,
@@ -103,10 +114,12 @@ class _SafeLaunchHostState extends State<SafeLaunchHost> {
             _page = null;
             _dismissed = null;
           });
+          _syncAndroidBack();
           dismissed.complete();
         },
       ),
     );
+    _syncAndroidBack();
     return dismissed.future;
   }
 
@@ -128,15 +141,24 @@ class _SafeLaunchHostState extends State<SafeLaunchHost> {
       });
       final blocker = waiting;
       if (blocker == null) break;
-      if (!_showingTask) setState(() => _showingTask = true);
+      if (!_showingTask) {
+        setState(() => _showingTask = true);
+        _syncAndroidBack();
+      }
       await blocker.popped;
       await WidgetsBinding.instance.endOfFrame;
     }
-    if (mounted && _showingTask) setState(() => _showingTask = false);
+    if (mounted && _showingTask) {
+      setState(() => _showingTask = false);
+      _syncAndroidBack();
+    }
   }
 
   @override
   void dispose() {
+    if (_page != null) {
+      unawaited(SafeLaunchShortcut.setAndroidBackHandler(null));
+    }
     _dismissed?.complete();
     super.dispose();
   }
@@ -162,6 +184,7 @@ class _SafeLaunchHostState extends State<SafeLaunchHost> {
               child: HeroControllerScope.none(
                 child: ScaffoldMessenger(
                   child: Navigator(
+                    key: _navigator,
                     onGenerateRoute: (_) =>
                         MaterialPageRoute<void>(builder: (_) => page),
                   ),
@@ -305,7 +328,12 @@ class _SafeLaunchPageState extends State<SafeLaunchPage> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !isRoot && !_busy) _back();
+        if (didPop || _busy) return;
+        if (!isRoot) {
+          _back();
+        } else if (Theme.of(context).platform == TargetPlatform.android) {
+          unawaited(SafeLaunchShortcut.backgroundAndroidTask());
+        }
       },
       child: Scaffold(
         body: CreationSurface(

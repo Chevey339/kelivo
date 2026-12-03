@@ -11,6 +11,7 @@ import io.flutter.embedding.engine.dart.DartExecutor
 
 /** One Dart isolate and database owner per process, independent of its UI. */
 class KelivoApplication : Application() {
+    val safeLaunch = SafeLaunchShortcut()
     val backgroundRuntime by lazy { BackgroundRuntime(this) }
     val scheduledTasks by lazy { ScheduledTasks(this) }
     val workspace by lazy { WorkspacePlugin(this) }
@@ -30,6 +31,7 @@ class KelivoApplication : Application() {
         }
         FlutterEngine(this, engineArgs).also { engine ->
             val messenger = engine.dartExecutor.binaryMessenger
+            safeLaunch.configure(messenger)
             messageInput = NativeMessageInputPlugin(this, messenger)
             backgroundRuntime.configure(messenger)
             scheduledTasks.configure(messenger)

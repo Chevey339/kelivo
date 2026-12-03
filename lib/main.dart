@@ -249,9 +249,9 @@ Future<void> main(List<String> arguments) async {
 
       try {
         WidgetsFlutterBinding.ensureInitialized();
-        if (Platform.isIOS) {
-          await IosSafeLaunchShortcut.install();
-          if (IosSafeLaunchShortcut.takePending()) {
+        if (PlatformUtils.isMobile) {
+          await SafeLaunchShortcut.install();
+          if (SafeLaunchShortcut.takePending()) {
             final startup = safeStartup = SafeLaunchStartup();
             showSafeMenu(startup);
             await startup.requested;
@@ -558,8 +558,8 @@ Future<void> main(List<String> arguments) async {
           }
         }
         // Desktop exit hook: stop producers, drain writes, then close SQLite.
-        if (Platform.isIOS &&
-            IosSafeLaunchShortcut.takePending() &&
+        if (PlatformUtils.isMobile &&
+            SafeLaunchShortcut.takePending() &&
             safeStartup == null) {
           safeStartup = SafeLaunchStartup();
           showSafeMenu(safeStartup);
@@ -571,7 +571,7 @@ Future<void> main(List<String> arguments) async {
         final lease = processDatabaseLease;
         final preferences = businessPreferences;
         Future<void> openApp(SafeChatStart? safeChat) async {
-          if (safeChat != null) IosSafeLaunchShortcut.takePending();
+          if (safeChat != null) SafeLaunchShortcut.takePending();
           UsageRecorder.instance
             ..isTemporaryConversation = chatService.isTemporaryConversation
             ..attach(lease.chatRepository.usageLedger);
@@ -1544,7 +1544,7 @@ class MyApp extends StatelessWidget {
                       child: ExternalBackupAutoScheduler(
                         child: UpdateRestartOverlay(
                           child: AppOverlays(
-                            child: Platform.isIOS
+                            child: PlatformUtils.isMobile
                                 ? SafeLaunchHost(child: child!)
                                 : child ?? const SizedBox.shrink(),
                           ),

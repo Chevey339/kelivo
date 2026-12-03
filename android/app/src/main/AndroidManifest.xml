@@ -65,6 +65,7 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -88,6 +89,14 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- The launcher's CLEAR_TASK applies only to this short-lived activity. -->
+        <activity
+            android:name=".SafeLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <activity
             android:name=".OAuthAuthorizationActivity"
             android:exported="false"

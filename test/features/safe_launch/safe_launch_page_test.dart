@@ -480,20 +480,20 @@ void main() {
         return true;
       });
       addTearDown(() {
-        IosSafeLaunchShortcut.listen(null);
+        SafeLaunchShortcut.listen(null);
         channel.setMethodCallHandler(null);
         messenger.setMockMethodCallHandler(channel, null);
       });
-      await IosSafeLaunchShortcut.install();
-      expect(IosSafeLaunchShortcut.takePending(), isTrue);
-      expect(IosSafeLaunchShortcut.takePending(), isFalse);
+      await SafeLaunchShortcut.install();
+      expect(SafeLaunchShortcut.takePending(), isTrue);
+      expect(SafeLaunchShortcut.takePending(), isFalse);
       var shown = 0;
       await messenger.handlePlatformMessage(
         channel.name,
         channel.codec.encodeMethodCall(const MethodCall('show')),
         null,
       );
-      IosSafeLaunchShortcut.listen(() => shown++);
+      SafeLaunchShortcut.listen(() => shown++);
       expect(shown, 1);
       await messenger.handlePlatformMessage(
         channel.name,
@@ -501,9 +501,83 @@ void main() {
         null,
       );
       expect(shown, 2);
-      expect(IosSafeLaunchShortcut.takePending(), isFalse);
+      expect(SafeLaunchShortcut.takePending(), isFalse);
     },
   );
+
+  testWidgets('Android back follows the visible recovery menu and dialog', (
+    tester,
+  ) async {
+    const channel = MethodChannel('app.safe_launch');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return call.method == 'takeInitial' ? false : null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      channel.setMethodCallHandler(null);
+    });
+    Future<void> back() async {
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('back')),
+        null,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await SafeLaunchShortcut.install();
+    data = _Data();
+    late BuildContext home;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, child) => SafeLaunchHost(child: child!),
+        home: Builder(
+          builder: (context) {
+            home = context;
+            return const Scaffold(body: Text('Home'));
+          },
+        ),
+      ),
+    );
+    var underlyingClosed = false;
+    unawaited(
+      showDialog<void>(
+        context: home,
+        builder: (_) => const AlertDialog(content: Text('Underlying dialog')),
+      ).then((_) => underlyingClosed = true),
+    );
+    await tester.pumpAndSettle();
+    final menu = SafeLaunchHost.show(
+      home,
+      access: () async => data,
+      onStart: (_) async {},
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, l.safeLaunchDeleteChat);
+    await tap(tester, 'Conversation 0');
+    await back();
+    expect(data.deleted, isEmpty);
+    expect(find.text('Conversation 0'), findsOneWidget);
+    await back();
+    expect(find.text(l.safeLaunchNewChat), findsOneWidget);
+    await back();
+    expect(calls.last.method, 'background');
+    expect(underlyingClosed, isFalse);
+    await tap(tester, l.safeLaunchNewChat);
+    await menu;
+    expect(
+      calls.where((c) => c.method == 'setRecoveryBack').map((c) => c.arguments),
+      [true, false],
+    );
+    expect(underlyingClosed, isTrue);
+    expect(find.text('Home'), findsOneWidget);
+  });
 
   test(
     'database access does not enter chat and only one selection wins',

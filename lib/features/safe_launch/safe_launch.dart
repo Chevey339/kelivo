@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -31,14 +32,17 @@ class SafeChatStart {
   }
 }
 
-class IosSafeLaunchShortcut {
-  static const _channel = MethodChannel('app.safe_launch');
+class SafeLaunchShortcut {
+  static const _channel = OptionalMethodChannel('app.safe_launch');
   static bool _pending = false;
   static VoidCallback? _listener;
+  static VoidCallback? _onBack;
 
   static Future<void> install() async {
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'show') {
+      if (call.method == 'back') {
+        _onBack?.call();
+      } else if (call.method == 'show') {
         final listener = _listener;
         if (listener == null) {
           _pending = true;
@@ -47,14 +51,22 @@ class IosSafeLaunchShortcut {
         }
       }
     });
-    try {
-      if (await _channel.invokeMethod<bool>('takeInitial') == true) {
-        _pending = true;
-      }
-    } on MissingPluginException {
-      // A Flutter engine without the application delegate can still start normally.
+    if (await _channel.invokeMethod<bool>('takeInitial') == true) {
+      _pending = true;
     }
   }
+
+  static Future<void> setAndroidBackHandler(VoidCallback? handler) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    final changed = (_onBack == null) != (handler == null);
+    _onBack = handler;
+    if (changed) {
+      await _channel.invokeMethod<void>('setRecoveryBack', handler != null);
+    }
+  }
+
+  static Future<void> backgroundAndroidTask() =>
+      _channel.invokeMethod<void>('background');
 
   static bool takePending() {
     final pending = _pending;

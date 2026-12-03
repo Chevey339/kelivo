@@ -262,6 +262,20 @@ def native_messages():
 
 
 def sync_shortcut_title(locale, title, check):
+    android_folder = {'en': 'values', 'zh_Hans': 'values-zh',
+                      'zh_Hant': 'values-b+zh+Hant'}.get(locale, f'values-{locale}')
+    android_path = ROOT/f'android/app/src/main/res/{android_folder}/safe_launch.xml'
+    resources = ET.Element('resources')
+    ET.SubElement(resources, 'string', name='safe_launch_title').text = (
+        title.replace('\\', '\\\\').replace("'", "\\'").replace('"', '\\"'))
+    ET.indent(resources, space='    ')
+    content = ET.tostring(resources, encoding='unicode') + '\n'
+    if not android_path.exists() or android_path.read_text(encoding='utf-8') != content:
+        if check:
+            raise RuntimeError(f'{locale}: Android shortcut title is stale; run sync')
+        android_path.parent.mkdir(parents=True, exist_ok=True)
+        android_path.write_text(content, encoding='utf-8')
+
     folder = {'zh_Hans': 'zh-Hans', 'zh_Hant': 'zh-Hant'}.get(locale, locale)
     path = ROOT/f'ios/Runner/{folder}.lproj/InfoPlist.strings'
     key = 'Safe Launch'  # Static shortcut title in Runner/Info.plist.
