@@ -38,22 +38,25 @@ class AppSnackBarManager extends ChangeNotifier {
   List<NotificationEntry> get activeToasts => List.unmodifiable(_activeToasts);
 
   void show(BuildContext context, AppNotification notification) {
-    final navigator =
+    final overlay = context.findAncestorStateOfType<_AppSnackBarOverlayState>();
+    final TickerProvider? vsync =
+        overlay ??
         Navigator.maybeOf(context, rootNavigator: true) ??
         rootNavigatorKey.currentState;
-    if (navigator == null) {
+    if (vsync == null) {
       throw FlutterError(
         'No Navigator is available to show an app notification.',
       );
     }
     final entry = NotificationEntry(
       key: UniqueKey(),
+      owner: overlay,
       notification: notification,
       animationController: AnimationController(
         duration: MediaQuery.maybeDisableAnimationsOf(context) == true
             ? Duration.zero
             : const Duration(milliseconds: 300),
-        vsync: navigator,
+        vsync: vsync,
       ),
       slideAnimation: null,
       fadeAnimation: null,
@@ -85,11 +88,24 @@ class AppSnackBarManager extends ChangeNotifier {
     timer.cancel();
 
     // Start exit animation
-    await entry.animationController.reverse();
-
-    _activeToasts.remove(entry);
+    try {
+      await entry.animationController.reverse().orCancel;
+    } on TickerCanceled {
+      return; // Its presentation host was removed during the exit animation.
+    }
+    if (!_activeToasts.remove(entry)) return;
     entry.animationController.dispose();
     notifyListeners();
+  }
+
+  void _releaseHost(TickerProvider owner) {
+    _activeToasts.removeWhere((entry) {
+      if (!identical(entry._owner, owner)) return false;
+      entry._dismissTimer?.cancel();
+      entry._dismissTimer = null;
+      entry.animationController.dispose();
+      return true;
+    });
   }
 
   void dismissAt(int index) {
@@ -106,6 +122,7 @@ class AppSnackBarManager extends ChangeNotifier {
 }
 
 class NotificationEntry {
+  final TickerProvider? _owner;
   Timer? _dismissTimer;
   final Key key;
   final AppNotification notification;
@@ -115,6 +132,7 @@ class NotificationEntry {
 
   NotificationEntry({
     required this.key,
+    this._owner,
     required this.notification,
     required this.animationController,
     this.slideAnimation,
@@ -131,7 +149,8 @@ class AppSnackBarOverlay extends StatefulWidget {
   State<AppSnackBarOverlay> createState() => _AppSnackBarOverlayState();
 }
 
-class _AppSnackBarOverlayState extends State<AppSnackBarOverlay> {
+class _AppSnackBarOverlayState extends State<AppSnackBarOverlay>
+    with TickerProviderStateMixin {
   final AppSnackBarManager _manager = AppSnackBarManager();
 
   @override
@@ -143,6 +162,7 @@ class _AppSnackBarOverlayState extends State<AppSnackBarOverlay> {
   @override
   void dispose() {
     _manager.removeListener(_onToastsChanged);
+    _manager._releaseHost(this);
     super.dispose();
   }
 
@@ -152,6 +172,10 @@ class _AppSnackBarOverlayState extends State<AppSnackBarOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final entries = _manager._activeToasts
+        .where((entry) => entry._owner == null || identical(entry._owner, this))
+        .take(AppSnackBarManager._maxVisible)
+        .toList(growable: false);
     return Stack(
       children: [
         widget.child,
@@ -165,15 +189,8 @@ class _AppSnackBarOverlayState extends State<AppSnackBarOverlay> {
               child: Stack(
                 alignment: Alignment.topCenter,
                 children: [
-                  for (
-                    int i = math.min(
-                      _manager.activeToasts.length - 1,
-                      AppSnackBarManager._maxVisible - 1,
-                    );
-                    i >= 0;
-                    i--
-                  )
-                    _buildToast(context, i),
+                  for (var i = entries.length - 1; i >= 0; i--)
+                    _buildToast(entries[i], i),
                 ],
               ),
             ),
@@ -183,8 +200,7 @@ class _AppSnackBarOverlayState extends State<AppSnackBarOverlay> {
     );
   }
 
-  Widget _buildToast(BuildContext context, int index) {
-    final entry = _manager.activeToasts[index];
+  Widget _buildToast(NotificationEntry entry, int index) {
     final isTop = index == 0;
     final visualIndex = math.min(index, AppSnackBarManager._maxVisible - 1);
     final isVisible = index < AppSnackBarManager._maxVisible;

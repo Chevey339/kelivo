@@ -50,6 +50,7 @@ class ScheduledTaskPreparationBinding {
     await service.updateNotificationPrivacy(
       settings.mobileBackground.privacyMode,
     );
+    if (_disposed) return;
     await service.configurePreparation(
       ScheduledTaskTextExecutor(
         chat: chat,
@@ -96,6 +97,7 @@ class ScheduledTaskPreparationBinding {
             ),
       ),
     );
+    if (_disposed) return;
     _sources.addAll([
       chat,
       settings,

@@ -145,10 +145,21 @@ class ScheduledTasksService extends ChangeNotifier {
     }
   }
 
+  int _navigationGeneration = 0;
+
+  void discardPendingNotificationNavigation() {
+    _navigationGeneration++;
+    NotificationService.takePendingScheduledRunId();
+    _prepared?.discardPendingNotificationNavigation();
+  }
+
   Future<void> _openScheduledRun(String id) async {
+    final generation = _navigationGeneration;
     try {
       final conversationId = await _prepared?.notificationTapped(id);
-      if (conversationId != null) {
+      if (conversationId != null &&
+          generation == _navigationGeneration &&
+          !_disposed) {
         NotificationService.openConversation(
           conversationId,
           messageId: '$id:result',

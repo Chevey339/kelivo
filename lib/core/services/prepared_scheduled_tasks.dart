@@ -123,6 +123,11 @@ class PreparedScheduledTasks extends ChangeNotifier {
     _timer = null;
     _onRun = null;
     unawaited(_cancellation?.cancel());
+    discardPendingNotificationNavigation();
+  }
+
+  /// A newer user navigation supersedes a tap even if its task still has to publish.
+  void discardPendingNotificationNavigation() {
     for (final pending in _pendingNotificationTaps.values) {
       pending.complete(null);
     }

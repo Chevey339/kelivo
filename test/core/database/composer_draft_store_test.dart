@@ -61,6 +61,35 @@ void main() {
   );
 
   test(
+    'cold deletion releases only the selected conversation draft directory',
+    () async {
+      final files = <String, File>{};
+      for (final id in ['remove', 'keep']) {
+        await store.load(id);
+        final dir = await store.directoryFor(id);
+        final file = files[id] = await File(
+          '${dir.path}/draft.png',
+        ).writeAsString(id);
+        store.setInput(
+          id,
+          ComposerDraftInput(images: [DraftImage(path: file.path)]),
+        );
+      }
+      await store.flush();
+      store.dispose();
+      store = ComposerDraftStore(
+        db,
+        directory: () async => Directory('${root.path}/files'),
+      );
+      expect(store.draftIds, isEmpty);
+      await store.delete('remove');
+      expect(await files['remove']!.parent.exists(), isFalse);
+      expect(await files['keep']!.readAsString(), 'keep');
+      expect((await store.load('keep')).active.images, hasLength(1));
+    },
+  );
+
+  test(
     'restoring a missing draft document never adopts an unrelated same-named upload',
     () async {
       SandboxPathResolver.debugSetDirs(docsDir: root.path);

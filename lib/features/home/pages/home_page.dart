@@ -204,7 +204,7 @@ class _HomePageState extends State<HomePage>
   double _lastViewInsetBottom = 0;
   StreamSubscription<String>? _processTextSub;
   IncomingShareService? _incomingShares;
-  late final Future<void> _chatReady;
+  late Future<void> _chatReady;
   bool _readingIncomingShares = false;
   bool _incomingShareChanged = false;
 
@@ -578,9 +578,23 @@ class _HomePageState extends State<HomePage>
     _controller.addListener(_onControllerChanged);
     _drawerController.addListener(_onDrawerValueChanged);
 
-    _chatReady = _controller.initChat(safeStart: widget.safeChat);
+    final initial = _chatReady = _controller.initChat(
+      safeStart: widget.safeChat,
+    );
+    widget.safeChat?.trackInitialization(initial);
     if (Platform.isIOS) {
       IosSafeLaunchShortcut.listen(_requestSafeMenu);
+      unawaited(
+        initial.then<void>(
+          (_) {},
+          onError: (Object error, StackTrace stack) {
+            if (!mounted || !identical(_chatReady, initial)) return;
+            debugPrint('Chat startup failed: $error\n$stack');
+            final failed = widget.safeChat;
+            if (failed != null) _requestSafeMenu(failedStart: failed);
+          },
+        ),
+      );
     }
     _navigationSub = ChatActionBus.instance.navigationStream.listen(
       _handleChatNavigation,
@@ -866,39 +880,28 @@ class _HomePageState extends State<HomePage>
 
   bool _safeMenuOpen = false;
 
-  void _requestSafeMenu() {
+  void _requestSafeMenu({SafeChatStart? failedStart}) {
     if (_safeMenuOpen || !mounted) return;
     _safeMenuOpen = true;
     _chatNavigationSerial++;
     _controller.setSafeLaunchMenuOpen(true);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final navigator = Navigator.of(context);
-      final home = ModalRoute.of(context);
       try {
-        await navigator.push<void>(
-          MaterialPageRoute(
-            builder: (_) => SafeLaunchPage(
-              access: () async {
-                await _chatReady;
-                if (!mounted) throw StateError('home_closed');
-                return SafeLaunchData(
-                  context.read<ChatService>(),
-                  context.read<BusinessRepository>(),
-                  context.read<BusinessPreferences>(),
-                );
-              },
-              onStart: (id) async {
-                await _chatReady;
-                if (!mounted) return;
-                await _controller.startSafeChat(id);
-                if (!mounted) return;
-                _drawerController.jumpTo(0);
-                _openChatSurface();
-                navigator.popUntil((route) => route == home || route.isFirst);
-              },
-            ),
+        await SafeLaunchHost.show(
+          context,
+          failedStart: failedStart,
+          access: () async => SafeLaunchData(
+            context.read<ChatService>(),
+            context.read<BusinessRepository>(),
+            context.read<BusinessPreferences>(),
           ),
+          onStart: (id) async {
+            await (_chatReady = _controller.startSafeChat(id));
+            if (!mounted) return;
+            _drawerController.jumpTo(0);
+            _openChatSurface();
+          },
         );
       } finally {
         if (mounted) {

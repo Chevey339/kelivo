@@ -1,14 +1,178 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/database/chat_database_repository.dart';
+import '../../core/services/backup/backup_activity.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/ios_settings_rows.dart';
 import '../../shared/widgets/ios_tactile.dart';
 import '../../theme/app_font_weights.dart';
 import '../../theme/app_semantic_colors.dart';
+import '../../shared/widgets/snackbar.dart';
+import '../../theme/palettes.dart';
+import '../../theme/theme_factory.dart';
 import '../media/widgets/creation_controls.dart';
 import 'safe_launch.dart';
+
+class SafeLaunchApp extends StatelessWidget {
+  const SafeLaunchApp({super.key, required this.startup});
+  final SafeLaunchStartup startup;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ThemePalettes.defaultPalette;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: buildLightThemeForScheme(palette.light),
+      darkTheme: buildDarkThemeForScheme(palette.dark),
+      builder: (_, child) => AppSnackBarOverlay(child: child!),
+      home: Builder(
+        builder: (menu) => SafeLaunchPage(
+          access: startup.access,
+          onStart: (id) async {
+            final data = await startup.access();
+            if (!menu.mounted) return;
+            await data.preferences.load();
+            // Admission may have replaced this menu with the restore/retry UI.
+            if (menu.mounted) await startup.start(id);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// The recovery navigator is a sibling of the ordinary app navigator. A
+/// finishing task can dismiss its own dialog without popping the recovery UI.
+class SafeLaunchHost extends StatefulWidget {
+  const SafeLaunchHost({super.key, required this.child});
+  final Widget child;
+
+  static Future<void> show(
+    BuildContext context, {
+    required Future<SafeLaunchData> Function() access,
+    required Future<void> Function(String?) onStart,
+    SafeChatStart? failedStart,
+  }) => context.findAncestorStateOfType<_SafeLaunchHostState>()!.show(
+    Navigator.of(context),
+    ModalRoute.of(context),
+    access,
+    onStart,
+    failedStart,
+  );
+
+  @override
+  State<SafeLaunchHost> createState() => _SafeLaunchHostState();
+}
+
+class _SafeLaunchHostState extends State<SafeLaunchHost> {
+  SafeLaunchPage? _page;
+  Completer<void>? _dismissed;
+  bool _showingTask = false;
+
+  Future<void> show(
+    NavigatorState navigator,
+    Route<dynamic>? home,
+    Future<SafeLaunchData> Function() access,
+    Future<void> Function(String?) onStart,
+    SafeChatStart? failedStart,
+  ) {
+    final existing = _dismissed;
+    if (existing != null) return existing.future;
+    final dismissed = _dismissed = Completer<void>();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(
+      () => _page = SafeLaunchPage(
+        access: access,
+        beforeDelete: () =>
+            _finishBlockingRoutes(navigator, home, unwind: false),
+        failedStart: failedStart,
+        onStart: (id) async {
+          // A restore/export may still need its native picker or password.
+          await _finishBlockingRoutes(navigator, home, unwind: false);
+          if (!mounted) return;
+          await onStart(id);
+          if (!mounted) return;
+          await _finishBlockingRoutes(navigator, home, unwind: true);
+          if (!mounted) return;
+          setState(() {
+            _page = null;
+            _dismissed = null;
+          });
+          dismissed.complete();
+        },
+      ),
+    );
+    return dismissed.future;
+  }
+
+  Future<void> _finishBlockingRoutes(
+    NavigatorState navigator,
+    Route<dynamic>? home, {
+    required bool unwind,
+  }) async {
+    while (mounted && navigator.mounted) {
+      Route<dynamic>? waiting;
+      navigator.popUntil((route) {
+        if (route == home || route.isFirst) return true;
+        if (route.popDisposition == RoutePopDisposition.doNotPop ||
+            (route is PopupRoute<dynamic> && BackupActivity.isActive)) {
+          waiting = route;
+          return true;
+        }
+        return !unwind;
+      });
+      final blocker = waiting;
+      if (blocker == null) break;
+      if (!_showingTask) setState(() => _showingTask = true);
+      await blocker.popped;
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (mounted && _showingTask) setState(() => _showingTask = false);
+  }
+
+  @override
+  void dispose() {
+    _dismissed?.complete();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = _page;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: page != null && !_showingTask,
+          child: ExcludeFocus(
+            excluding: page != null && !_showingTask,
+            child: widget.child,
+          ),
+        ),
+        if (page != null)
+          Offstage(
+            offstage: _showingTask,
+            child: ExcludeFocus(
+              excluding: _showingTask,
+              child: HeroControllerScope.none(
+                child: ScaffoldMessenger(
+                  child: Navigator(
+                    onGenerateRoute: (_) =>
+                        MaterialPageRoute<void>(builder: (_) => page),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
 
 enum _Menu { actions, assistants, conversations }
 
@@ -17,9 +181,13 @@ class SafeLaunchPage extends StatefulWidget {
     super.key,
     required this.access,
     required this.onStart,
+    this.failedStart,
+    this.beforeDelete,
   });
   final Future<SafeLaunchData> Function() access;
   final Future<void> Function(String? assistantId) onStart;
+  final SafeChatStart? failedStart;
+  final Future<void> Function()? beforeDelete;
 
   @override
   State<SafeLaunchPage> createState() => _SafeLaunchPageState();
@@ -32,6 +200,13 @@ class _SafeLaunchPageState extends State<SafeLaunchPage> {
   bool _more = false;
   bool _busy = false;
   Future<void> Function()? _retry;
+
+  @override
+  void initState() {
+    super.initState();
+    final failed = widget.failedStart;
+    if (failed != null) _retry = () => widget.onStart(failed.assistantId);
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -52,6 +227,7 @@ class _SafeLaunchPageState extends State<SafeLaunchPage> {
   Future<void> _load({bool reset = false}) async {
     if (reset) _entries.clear();
     final data = await widget.access();
+    if (!mounted) return;
     final rows = await data.repository.safeLaunchEntries(
       assistants: _menu == _Menu.assistants,
       offset: _entries.length,
@@ -103,6 +279,8 @@ class _SafeLaunchPageState extends State<SafeLaunchPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    await widget.beforeDelete?.call();
+    if (!mounted) return;
     final data = await widget.access();
     await data.deleteConversation(entry.id);
     if (!mounted) return;

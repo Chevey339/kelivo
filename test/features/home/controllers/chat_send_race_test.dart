@@ -2220,6 +2220,76 @@ void main() {
     },
   );
 
+  testWidgets(
+    'safe launch can start after the previous conversation draft failed to open',
+    (tester) async {
+      final controller = await pumpHarness(tester, withComposer: true);
+      await tester.runAsync(() async {
+        await settings.setNewChatOnLaunch(false);
+        final target = await assistantProvider.addAssistant(
+          name: 'Recovery assistant',
+        );
+        final old = await service.createConversation(title: 'Damaged draft');
+        await repository.database.customStatement(
+          'INSERT INTO extension_entity_rows (kind,id,sort_order,payload,updated_at) VALUES (?,?,0,?,0)',
+          ['composerDraft', old.id, '[]'],
+        );
+        await expectLater(controller.initChat(), throwsA(isA<TypeError>()));
+        controller.setSafeLaunchMenuOpen(true);
+        await controller.startSafeChat(target);
+        expect(controller.currentConversation!.assistantId, target);
+        expect(controller.currentConversation!.id, isNot(old.id));
+        expect(controller.messages, isEmpty);
+        final stored = await repository.database
+            .customSelect(
+              "SELECT payload FROM extension_entity_rows WHERE kind='composerDraft' AND payload='[]'",
+            )
+            .get();
+        expect(stored, hasLength(1));
+        controller.setSafeLaunchMenuOpen(false);
+      });
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'safe launch supersedes a pending startup history read without waiting or restoring it later',
+    (tester) async {
+      final controller = await pumpHarness(tester);
+      await tester.runAsync(() async {
+        await settings.setNewChatOnLaunch(false);
+        final old = await service.createConversation(title: 'Previous chat');
+        await service.addMessage(
+          conversationId: old.id,
+          role: 'assistant',
+          content: 'old reply',
+        );
+        service.holdTimelineFor = old.id;
+        final initial = controller.initChat();
+        try {
+          await service.timelineRead.future.timeout(const Duration(seconds: 5));
+          controller.setSafeLaunchMenuOpen(true);
+          await controller
+              .startSafeChat(null)
+              .timeout(const Duration(seconds: 5));
+          final fresh = controller.currentConversation!.id;
+          expect(fresh, isNot(old.id));
+          expect(controller.isLoadingWindow, isFalse);
+          controller.setSafeLaunchMenuOpen(false);
+          service.releaseTimeline.complete();
+          await initial;
+          expect(controller.currentConversation!.id, fresh);
+          expect(controller.messages, isEmpty);
+        } finally {
+          if (!service.releaseTimeline.isCompleted) {
+            service.releaseTimeline.complete();
+          }
+        }
+      });
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('orphaned assistant history still accepts a composer send', (
     tester,
   ) async {

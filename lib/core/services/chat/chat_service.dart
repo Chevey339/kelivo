@@ -2358,6 +2358,26 @@ class ChatService extends ChangeNotifier {
     _scheduleDueAssetMaintenance();
   }
 
+  // Await only storage initialization, even when restoring the home UI failed.
+  Future<void> _settleRecoveryStorage() async {
+    final opening = _initFuture;
+    if (opening == null) return;
+    try {
+      await opening;
+    } catch (_) {
+      // Recovery can still use the admitted repository after chat initialization fails.
+    }
+  }
+
+  Future<void> deleteConversationForRecovery(String id) async {
+    await _settleRecoveryStorage();
+    if (_initialized) {
+      await deleteConversation(id);
+    } else {
+      await _existingRepository!.deleteConversation(id);
+    }
+  }
+
   Future<void> deleteConversation(String id) async {
     _temporaryImageSettings.remove(id);
     _temporaryCompressionSettings.remove(id);
@@ -3220,13 +3240,11 @@ class ChatService extends ChangeNotifier {
     File destinationFile, {
     BackupProgressSink? onProgress,
     BackupCancelToken? cancelToken,
+    bool recovery = false,
     Duration timeout = const Duration(minutes: 10),
   }) async {
-    // Only the recovery menu exports before chat starts. An ordinary backup
-    // still waits for initialization and any in-flight chat migrations.
-    final recoveryFile = safeLaunch && !_initialized && _initFuture == null
-        ? _existingRepository?.databaseFile
-        : null;
+    if (recovery) await _settleRecoveryStorage();
+    final recoveryFile = recovery ? _existingRepository?.databaseFile : null;
     if (!_initialized && recoveryFile == null) await init();
     await flushAcceptedUiState();
     final sourcePath = (recoveryFile ?? _databaseFile).path;

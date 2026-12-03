@@ -107,6 +107,14 @@ Future<void> exportLocalBackup(
   Future<void> Function()? onSaved,
 }) async {
   final l10n = AppLocalizations.of(context)!;
+  if (BackupActivity.isActive || BackupActivity.externalActive) {
+    showAppSnackBar(
+      context,
+      message: l10n.localSnapshotBusyMessage,
+      type: NotificationType.info,
+    );
+    return;
+  }
   await runBackupTask(
     context,
     title: l10n.backupPageExportToFile,

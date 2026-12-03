@@ -244,22 +244,8 @@ Future<void> main(List<String> arguments) async {
   await runZoned(
     () async {
       SafeLaunchStartup? safeStartup;
-      void showSafeMenu(SafeLaunchStartup startup) {
-        final palette = ThemePalettes.defaultPalette;
-        runApp(
-          MaterialApp(
-            debugShowCheckedModeBanner: false,
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            theme: buildLightThemeForScheme(palette.light),
-            darkTheme: buildDarkThemeForScheme(palette.dark),
-            home: SafeLaunchPage(
-              access: startup.access,
-              onStart: startup.start,
-            ),
-          ),
-        );
-      }
+      void showSafeMenu(SafeLaunchStartup startup) =>
+          runApp(SafeLaunchApp(startup: startup));
 
       try {
         WidgetsFlutterBinding.ensureInitialized();
@@ -582,55 +568,59 @@ Future<void> main(List<String> arguments) async {
           existingRepository: processDatabaseLease.chatRepository,
           safeLaunch: safeStartup != null,
         );
-        SafeChatStart? safeChat;
-        if (safeStartup != null) {
-          safeStartup.ready.complete(
-            SafeLaunchData(
-              chatService,
-              processDatabaseLease.businessRepository,
-              businessPreferences,
-            ),
+        final lease = processDatabaseLease;
+        final preferences = businessPreferences;
+        Future<void> openApp(SafeChatStart? safeChat) async {
+          if (safeChat != null) IosSafeLaunchShortcut.takePending();
+          UsageRecorder.instance
+            ..isTemporaryConversation = chatService.isTemporaryConversation
+            ..attach(lease.chatRepository.usageLedger);
+          final mediaRunner = MediaGenerationRunner(
+            repository: lease.mediaRepository,
+            files: const MediaFileStore(),
+            assistantForConversation: (id) =>
+                chatService.getConversation(id)?.assistantId,
           );
-          safeChat = await safeStartup.enter.future;
-          // No saved shortcut is carried into the newly opened home page.
-          IosSafeLaunchShortcut.takePending();
-          await businessPreferences.load();
+          try {
+            await mediaRunner.initialized;
+            try {
+              await mediaRunner.recoverBatchDeletions();
+            } on FileSystemException catch (error) {
+              stderr.writeln('[CreationCleanup] ${error.message}');
+            }
+            _installExitFlush(preferences, chatService, mediaRunner);
+            ScheduledTasksService.configureDevice(preferences);
+            // Best-effort trim of archived restore runs after a few cold starts.
+            unawaited(_pruneRestoreArchive(appDataDirectory));
+            unawaited(ModelCatalogService.instance.maybeAutoRefresh());
+            // Enable edge-to-edge to allow content under system bars (Android)
+            SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+            // Start app (Flutter log capture is toggleable and off by default)
+            runApp(
+              MyApp(
+                databaseLease: lease,
+                safeChat: safeChat,
+                mediaRunner: mediaRunner,
+                chatService: chatService,
+                businessPreferences: preferences,
+                appDataDirectory: appDataDirectory,
+                restoreOutcome: restoreOutcome?.state,
+              ),
+            );
+          } catch (_) {
+            mediaRunner.dispose();
+            rethrow;
+          }
         }
-        UsageRecorder.instance
-          ..isTemporaryConversation = chatService.isTemporaryConversation
-          ..attach(processDatabaseLease.chatRepository.usageLedger);
-        final mediaRunner = MediaGenerationRunner(
-          repository: processDatabaseLease.mediaRepository,
-          files: const MediaFileStore(),
-          assistantForConversation: (id) =>
-              chatService.getConversation(id)?.assistantId,
-        );
-        await mediaRunner.initialized;
-        try {
-          await mediaRunner.recoverBatchDeletions();
-        } on FileSystemException catch (error) {
-          stderr.writeln('[CreationCleanup] ${error.message}');
+
+        if (safeStartup != null) {
+          safeStartup.admit(
+            SafeLaunchData(chatService, lease.businessRepository, preferences),
+            openApp,
+          );
+        } else {
+          await openApp(null);
         }
-        _installExitFlush(businessPreferences, chatService, mediaRunner);
-        ScheduledTasksService.configureDevice(businessPreferences);
-        // Best-effort trim of archived restore runs after a few cold starts.
-        unawaited(_pruneRestoreArchive(appDataDirectory));
-        unawaited(ModelCatalogService.instance.maybeAutoRefresh());
-        // Enable edge-to-edge to allow content under system bars (Android)
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-        // Start app (Flutter log capture is toggleable and off by default)
-        runApp(
-          MyApp(
-            databaseLease: processDatabaseLease,
-            safeChat: safeChat,
-            mediaRunner: mediaRunner,
-            chatService: chatService,
-            businessPreferences: businessPreferences,
-            appDataDirectory: appDataDirectory,
-            restoreOutcome: restoreOutcome?.state,
-          ),
-        );
-        safeStartup?.opened.complete();
       } catch (error, stackTrace) {
         if (!DesktopStartupService.isDesktop && safeStartup == null) {
           Error.throwWithStackTrace(error, stackTrace);
@@ -1554,7 +1544,9 @@ class MyApp extends StatelessWidget {
                       child: ExternalBackupAutoScheduler(
                         child: UpdateRestartOverlay(
                           child: AppOverlays(
-                            child: child ?? const SizedBox.shrink(),
+                            child: Platform.isIOS
+                                ? SafeLaunchHost(child: child!)
+                                : child ?? const SizedBox.shrink(),
                           ),
                         ),
                       ),

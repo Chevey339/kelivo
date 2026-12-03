@@ -53,6 +53,7 @@ class _SnapshotChat extends ChatService {
     File destinationFile, {
     BackupProgressSink? onProgress,
     BackupCancelToken? cancelToken,
+    bool recovery = false,
     Duration timeout = const Duration(minutes: 10),
   }) => ChatDatabaseRepository.createConsistentSnapshot(
     sourceFile: file,

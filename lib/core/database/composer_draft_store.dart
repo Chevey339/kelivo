@@ -1156,15 +1156,17 @@ class ComposerDraftStore extends ChangeNotifier {
     final hadPrivateFiles = _drafts.containsKey(id) || _ids.contains(id);
     _deleted.add(id);
     invalidateOperations(id);
+    late final bool hadStoredDraft;
     try {
-      await _serialize(
+      hadStoredDraft = await _serialize(
         () => _writeTransaction(() async {
           if (deleteConversation != null) await deleteConversation();
-          await _deleteRow(kind, id);
+          final removed = await _deleteRow(kind, id);
           await _db.customStatement(
             'DELETE FROM extension_entity_rows WHERE kind = ? AND owner_id = ?',
             [entryKind, id],
           );
+          return removed != 0;
         }),
       );
     } catch (_) {
@@ -1180,7 +1182,7 @@ class ComposerDraftStore extends ChangeNotifier {
     errors.remove(id);
     submitting.remove(id);
     // Share receipts intentionally outlive deletion until the native inbox ack.
-    if (hadPrivateFiles) {
+    if (hadPrivateFiles || hadStoredDraft) {
       try {
         await removePrivateDirectory(id);
       } on FileSystemException {
@@ -1257,10 +1259,9 @@ class ComposerDraftStore extends ChangeNotifier {
       DateTime.now().microsecondsSinceEpoch,
     ],
   );
-  Future<void> _deleteRow(String type, String id) => _db.customStatement(
-    'DELETE FROM extension_entity_rows WHERE kind = ? AND id = ?',
-    [type, id],
-  );
+  Future<int> _deleteRow(String type, String id) => (_db.delete(
+    _db.extensionEntityRows,
+  )..where((row) => row.kind.equals(type) & row.id.equals(id))).go();
 
   @override
   void dispose() {

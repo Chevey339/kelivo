@@ -128,10 +128,17 @@ class BackupReminderProvider extends ChangeNotifier {
     }
   }
 
+  /// Recovery exports can record completion without loading the reminder UI
+  /// or writing its schedule.
+  static Future<void> persistLastBackup(
+    BusinessPreferences preferences,
+    DateTime time,
+  ) => preferences.setString(_lastBackupAtKey, time.toIso8601String());
+
   Future<void> recordBackupCompleted({DateTime? now}) async {
     _lastBackupAt = now ?? DateTime.now();
     _snoozedForSession = false;
-    await _persist();
+    await persistLastBackup(preferences, _lastBackupAt!);
     evaluateDue(_lastBackupAt!, notify: false);
     notifyListeners();
   }

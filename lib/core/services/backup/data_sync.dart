@@ -729,6 +729,7 @@ class DataSync {
   Future<File> prepareBackupFile(
     WebDavConfig cfg, {
     String? password,
+    bool recovery = false,
     BackupProgressSink? onProgress,
     BackupCancelToken? cancelToken,
   }) async {
@@ -758,6 +759,7 @@ class DataSync {
       snapshotDatabase: (destination) =>
           chatService.createBackupDatabaseSnapshot(
             destination,
+            recovery: recovery,
             onProgress: onProgress,
             cancelToken: cancelToken,
           ),

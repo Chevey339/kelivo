@@ -1013,6 +1013,26 @@ void main() {
     );
   }
 
+  test(
+    'safe launch discards an older notification jump without cancelling publication or a later tap',
+    () async {
+      await scheduler.save(task(once: true));
+      await settle();
+      final id = run().id;
+      preparation.busy = true;
+      now = DateTime(2026, 9, 19, 21);
+      final obsolete = scheduler.notificationTapped(id);
+      await waitForTap();
+      scheduler.discardPendingNotificationNavigation();
+      expect(await obsolete, isNull);
+      expect(preparation.published, isEmpty);
+      preparation.busy = false;
+      await scheduler.check();
+      expect(preparation.published, {'$id:result': 'reply v1'});
+      expect(await scheduler.notificationTapped(id), isNotNull);
+    },
+  );
+
   for (final action in ['delete', 'dispose']) {
     test('$action clears a notification tap waiting for publication', () async {
       await scheduler.save(task(once: true));

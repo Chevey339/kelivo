@@ -19,6 +19,29 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'warm recovery export keeps its encryption policy when unrelated chat settings are damaged',
+    () async {
+      final db = await createBusinessTestHarness();
+      await db.preferences.setString('compression_defaults_v1', '[]');
+      await db.preferences.setBool(_enabledKey, true);
+      final ordinary = SettingsProvider(db.preferences);
+      addTearDown(ordinary.dispose);
+      await expectLater(ordinary.loaded, throwsA(isA<TypeError>()));
+      final recovered = await SettingsProvider.forBackupExport(
+        db.preferences,
+        current: ordinary,
+      );
+      addTearDown(recovered.dispose);
+      expect(recovered, isNot(same(ordinary)));
+      expect(recovered.backupEncryptionEnabled, isTrue);
+      expect(
+        await recovered.resolveBackupEncryptionPassword(() async => _password),
+        _password,
+      );
+    },
+  );
+
+  test(
     'recovery export reads the saved password policy without seeding providers',
     () async {
       final db = await createBusinessTestHarness();
