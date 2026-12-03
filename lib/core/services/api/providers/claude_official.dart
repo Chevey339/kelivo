@@ -708,7 +708,7 @@ Stream<StreamChunk> sendClaudeStream(
       }
     },
     takeCalls: () => pendingCalls,
-    continueWithoutCalls: () => pauseTurn && lastAssistantBlocks.isNotEmpty,
+    resumeServerTools: () => pauseTurn && lastAssistantBlocks.isNotEmpty,
     executeAfterRound: !stream,
     emitCalls: !stream,
     onToolCall: onToolCall,

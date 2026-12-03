@@ -256,18 +256,77 @@ void main() {
     expect(events, isEmpty);
   });
 
+  test('a retry after an input-only response is still a chat request', () {
+    final m = meter();
+    m.dispatched();
+    m.add(const Usage(TokenUsage(promptTokens: 8), startsRequest: true));
+    m.dispatched();
+    m.add(
+      const Usage(
+        TokenUsage(promptTokens: 10, completionTokens: 1),
+        startsRequest: true,
+      ),
+    );
+    m.add(const TextDelta(id: 't', text: 'done'));
+    m.finish(UsageStatus.ok);
+
+    expect(events.map((e) => (e.purpose, e.usage.promptTokens)), [
+      (UsagePurpose.chat, 8),
+      (UsagePurpose.chat, 10),
+    ]);
+  });
+
+  test('a server-tool continuation counts as a tool round', () {
+    final m = meter();
+    m.dispatched();
+    m.add(
+      const Usage(
+        TokenUsage(promptTokens: 100, completionTokens: 20),
+        startsRequest: true,
+      ),
+    );
+    m.add(const AssistantRoundEnd.serverTools());
+    m.dispatched();
+    m.add(
+      const Usage(
+        TokenUsage(promptTokens: 150, completionTokens: 30),
+        startsRequest: true,
+      ),
+    );
+    m.add(const TextDelta(id: 't', text: 'done'));
+    m.finish(UsageStatus.ok);
+
+    expect(events.map((e) => e.purpose), [
+      UsagePurpose.chat,
+      UsagePurpose.toolRound,
+    ]);
+  });
+
   test('a utility purpose keeps its name across rounds', () {
     final m = meter(purpose: UsagePurpose.title);
-    for (var i = 0; i < 2; i++) {
-      m.add(
-        const Usage(
-          TokenUsage(promptTokens: 10, completionTokens: 1),
-          startsRequest: true,
-        ),
-      );
-    }
+    m.add(
+      const Usage(
+        TokenUsage(promptTokens: 10, completionTokens: 1),
+        startsRequest: true,
+      ),
+    );
+    m.add(const AssistantRoundEnd());
+    m.add(
+      const Usage(
+        TokenUsage(promptTokens: 10, completionTokens: 1),
+        startsRequest: true,
+      ),
+    );
+    m.add(const AssistantRoundEnd.serverTools());
+    m.add(
+      const Usage(
+        TokenUsage(promptTokens: 10, completionTokens: 1),
+        startsRequest: true,
+      ),
+    );
     m.finish(UsageStatus.ok);
     expect(events.map((e) => e.purpose), [
+      UsagePurpose.title,
       UsagePurpose.title,
       UsagePurpose.title,
     ]);

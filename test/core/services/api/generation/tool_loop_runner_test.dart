@@ -213,6 +213,26 @@ void main() {
     expect(chunks.whereType<Finish>(), hasLength(1));
   });
 
+  test('runProviderToolRounds marks server-tool continuations', () async {
+    var sends = 0;
+    final chunks = await runProviderToolRounds(
+      sendRound: () async* {
+        sends += 1;
+        yield TextDelta(id: 't', text: 'pause-$sends');
+      },
+      takeCalls: () => const <EmitToolCall>[],
+      resumeServerTools: () => sends < 2,
+      executeAfterRound: false,
+      append: (_) {},
+      finish: () => emitFinish(ids: StreamChunkIds('finish')),
+    ).toList();
+
+    expect(sends, 2);
+    final end = chunks.whereType<AssistantRoundEnd>().single;
+    expect(end.hasClientTools, isFalse);
+    expect(chunks.whereType<Finish>(), hasLength(1));
+  });
+
   test(
     'three tool-call rounds keep the latest usage and do not double-count repeats',
     () async {
