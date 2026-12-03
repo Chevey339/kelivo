@@ -18,6 +18,7 @@ import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/model_tag_wrap.dart';
+import 'package:Kelivo/shared/widgets/plain_text_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -120,8 +121,8 @@ Future<void> _tapProviderGear(
   await tester.pumpAndSettle();
   final search = find.byWidgetPredicate(
     (w) =>
-        w is TextField &&
-        w.decoration?.hintText == l10n.modelSelectSheetSearchHint,
+        w is PlainTextInput &&
+        w.placeholder == l10n.modelSelectSheetDesktopSearchHint,
   );
   await tester.enterText(search, providerKey);
   await tester.pumpAndSettle();

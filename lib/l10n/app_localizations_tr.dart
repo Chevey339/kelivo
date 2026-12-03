@@ -4439,13 +4439,57 @@ class AppLocalizationsTr extends AppLocalizations {
   String get modelSpecFormAdvancedSection => 'İstek';
 
   @override
+  String get modelSelectSheetDesktopSearchHint =>
+      'Model adı, ID veya sağlayıcı ara…';
+
+  @override
+  String get modelSelectSheetCollapseAll => 'Tüm grupları daralt';
+
+  @override
+  String get modelSelectSheetExpandAll => 'Tüm grupları genişlet';
+
+  @override
+  String get modelSelectSheetSort => 'Sırala';
+
+  @override
+  String get modelSelectSheetDragToReorder => 'Sıralamak için sürükleyin';
+
+  @override
+  String get modelSelectSheetNoMatches => 'Eşleşen model yok';
+
+  @override
+  String get modelSelectSheetNoMatchesHint =>
+      'Aramanızı temizlemeyi veya yetenek filtresini değiştirmeyi deneyin.';
+
+  @override
+  String get modelSelectSheetResetFilters => 'Filtreleri temizle';
+
+  @override
+  String get modelSelectSheetKeyMove => 'Taşı';
+
+  @override
+  String get modelSelectSheetKeyFold => 'Grubu daralt';
+
+  @override
+  String get modelSelectSheetRightClick => 'Sağ tık';
+
+  @override
+  String get modelSelectSheetEditParameters => 'Parametreleri düzenle';
+
+  @override
+  String modelSelectSheetAssistantModel(String model) {
+    return 'Asistan: $model';
+  }
+
+  @override
   String get modelSelectSheetSearchHint => 'Model veya sağlayıcı ara';
 
   @override
   String get modelSelectSheetFavoritesSection => 'Favoriler';
 
   @override
-  String get modelSelectSheetFollowAssistant => 'Asistanı takip et';
+  String get modelSelectSheetFollowAssistant =>
+      'Asistanın varsayılan modelini takip et';
 
   @override
   String get modelSelectSheetFavoriteTooltip => 'Favori';

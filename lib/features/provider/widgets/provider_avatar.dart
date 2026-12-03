@@ -11,12 +11,15 @@ class ProviderAvatar extends StatelessWidget {
     required this.providerKey,
     required this.displayName,
     this.size = 28,
+    this.framed = true,
+    this.iconScale = .7,
     this.onTap,
   });
 
   final String providerKey;
   final String displayName;
-  final double size;
+  final double size, iconScale;
+  final bool framed;
   final VoidCallback? onTap;
 
   @override
@@ -32,20 +35,24 @@ class ProviderAvatar extends StatelessWidget {
       avatar: cfg.avatar,
       name: cfg.name.isNotEmpty ? cfg.name : displayName,
       size: size,
+      iconScale: iconScale,
+      withBackground: framed,
     );
 
-    final portrait = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: cs.onSurface.withValues(alpha: isDark ? 0.24 : 0.12),
-          width: 0.5,
-        ),
-      ),
-      child: avatar,
-    );
+    final portrait = framed
+        ? Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: cs.onSurface.withValues(alpha: isDark ? 0.24 : 0.12),
+                width: 0.5,
+              ),
+            ),
+            child: avatar,
+          )
+        : avatar;
 
     final child = cfg.isOAuth
         ? Stack(

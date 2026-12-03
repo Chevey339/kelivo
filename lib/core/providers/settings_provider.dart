@@ -4266,6 +4266,27 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setStringList(_pinnedModelsKey, _pinnedModels.toList());
   }
 
+  /// Reorders the displayed favorites in their existing slots. Favorites hidden
+  /// by the picker's provider, model type or capability filter keep their place.
+  Future<void> reorderPinnedModels(List<String> visibleOrder) async {
+    final visible = visibleOrder.toSet();
+    if (visible.length != visibleOrder.length ||
+        !_pinnedModels.containsAll(visible)) {
+      return;
+    }
+    var index = 0;
+    final ordered = [
+      for (final key in _pinnedModels)
+        if (visible.contains(key)) visibleOrder[index++] else key,
+    ];
+    if (listEquals(ordered, _pinnedModels.toList())) return;
+    _pinnedModels
+      ..clear()
+      ..addAll(ordered);
+    notifyListeners();
+    await _preferences.setStringList(_pinnedModelsKey, ordered);
+  }
+
   // Selected model for chat
   String? _currentModelProvider;
   String? _currentModelId;

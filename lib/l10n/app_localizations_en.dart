@@ -4407,13 +4407,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelSpecFormAdvancedSection => 'Request';
 
   @override
+  String get modelSelectSheetDesktopSearchHint =>
+      'Search model name, ID or provider…';
+
+  @override
+  String get modelSelectSheetCollapseAll => 'Collapse all groups';
+
+  @override
+  String get modelSelectSheetExpandAll => 'Expand all groups';
+
+  @override
+  String get modelSelectSheetSort => 'Sort';
+
+  @override
+  String get modelSelectSheetDragToReorder => 'Drag to reorder';
+
+  @override
+  String get modelSelectSheetNoMatches => 'No matching models';
+
+  @override
+  String get modelSelectSheetNoMatchesHint =>
+      'Try clearing your search or changing the capability filter.';
+
+  @override
+  String get modelSelectSheetResetFilters => 'Clear filters';
+
+  @override
+  String get modelSelectSheetKeyMove => 'Move';
+
+  @override
+  String get modelSelectSheetKeyFold => 'Fold group';
+
+  @override
+  String get modelSelectSheetRightClick => 'Right-click';
+
+  @override
+  String get modelSelectSheetEditParameters => 'Edit parameters';
+
+  @override
+  String modelSelectSheetAssistantModel(String model) {
+    return 'Assistant: $model';
+  }
+
+  @override
   String get modelSelectSheetSearchHint => 'Search models or providers';
 
   @override
   String get modelSelectSheetFavoritesSection => 'Favorites';
 
   @override
-  String get modelSelectSheetFollowAssistant => 'Follow assistant';
+  String get modelSelectSheetFollowAssistant =>
+      'Follow assistant default model';
 
   @override
   String get modelSelectSheetFavoriteTooltip => 'Favorite';

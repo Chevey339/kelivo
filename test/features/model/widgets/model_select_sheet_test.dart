@@ -1,18 +1,19 @@
 import "../../../support/business_test_harness.dart";
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/models/provider_oauth.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
+import 'package:Kelivo/features/model/pages/model_spec_edit_page.dart';
 import 'package:Kelivo/features/model/widgets/model_select_sheet.dart';
-import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/model_tag_wrap.dart';
@@ -97,6 +98,7 @@ Future<void> _pumpModelSelector(
   String? initialProviderKey,
   String? initialModelId,
   CreationModelSlot? creationSlot,
+  bool allowInherit = false,
   TextScaler textScaler = TextScaler.noScaling,
   ValueChanged<ModelSelection?>? onSelected,
   NotificationListenerCallback<ScrollUpdateNotification>? onScrollUpdate,
@@ -131,6 +133,7 @@ Future<void> _pumpModelSelector(
                     context,
                     limitProviderKey: limitProviderKey,
                     creationSlot: creationSlot,
+                    allowInherit: allowInherit,
                     initialProviderKey: initialProviderKey,
                     initialModelId: initialModelId,
                   );
@@ -148,34 +151,18 @@ Future<void> _pumpModelSelector(
   await tester.tap(find.byKey(const ValueKey('open-model-selector')));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
-  await tester.runAsync(() async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-  });
+
   await tester.pump(const Duration(milliseconds: 500));
 }
 
 bool _providerTabSelected(WidgetTester tester, String providerKey) {
   final semantics = tester.widget<Semantics>(
-    find.descendant(
-      of: find.byKey(ValueKey('model-selector-provider-tab-$providerKey')),
-      matching: find.byType(Semantics),
-    ),
+    find.byKey(ValueKey('model-selector-provider-tab-$providerKey')),
   );
   return semantics.properties.selected ?? false;
 }
 
-bool _hasInvisibleAncestor(WidgetTester tester, Finder finder) {
-  final element = tester.element(finder);
-  var hidden = false;
-  element.visitAncestorElements((ancestor) {
-    final widget = ancestor.widget;
-    if (widget is Visibility && !widget.visible) hidden = true;
-    if (widget is Offstage && widget.offstage) hidden = true;
-    if (widget is Opacity && widget.opacity == 0) hidden = true;
-    return !hidden;
-  });
-  return hidden;
-}
+Finder get _modelList => find.byKey(const ValueKey('model-selector-scroll'));
 
 /// Fill of a painted surface inside the sheet, whichever widget paints it.
 Color _surfaceColor(WidgetTester tester, String key) {
@@ -237,7 +224,7 @@ void main() {
       final settings = await _settingsWithOnlyTestProviders(tester);
       await _pumpModelSelector(tester, settings: settings);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(TextField));
+      await tester.tap(find.byType(EditableText));
       tester.view.viewInsets = const FakeViewPadding(bottom: 174);
       await tester.pumpAndSettle();
       final header = find.byKey(const ValueKey('model-selector-header'));
@@ -451,9 +438,7 @@ void main() {
         );
         await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
-        final stickyRect = tester.getRect(
-          find.byKey(const ValueKey('model-selector-sticky-provider')),
-        );
+        final viewport = tester.getRect(_modelList);
         final modelText = find.text('provider-6-model-02');
         expect(modelText, findsOneWidget);
 
@@ -466,7 +451,7 @@ void main() {
 
         expect(
           modelRect.top,
-          greaterThanOrEqualTo(stickyRect.bottom),
+          greaterThanOrEqualTo(viewport.top),
           reason:
               'Explicit initial model should drive first-open positioning, '
               'not the global current model.',
@@ -484,56 +469,38 @@ void main() {
   );
 
   testWidgets(
-    'mobile model selector keeps active provider sticky and bottom tab visible',
+    'mobile provider dock follows scrolling and brings the active tab into view',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       try {
-        final settings = await _settingsWithProviders(tester);
+        final settings = await _settingsWithOnlyTestProviders(tester);
         await _pumpModelSelector(tester, settings: settings);
-        expect(find.byType(ScrollablePositionedList), findsOneWidget);
+        expect(_modelList, findsOneWidget);
 
         for (var i = 0; i < 8; i++) {
-          await tester.drag(
-            find.byType(ScrollablePositionedList),
-            const Offset(0, -260),
-          );
+          await tester.drag(_modelList, const Offset(0, -260));
           await tester.pump(const Duration(milliseconds: 120));
         }
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
-        final stickyTextFinder = find.descendant(
-          of: find.byKey(const ValueKey('model-selector-sticky-provider')),
-          matching: find.byType(Text),
+        final active = settings.providersOrder.singleWhere(
+          (key) =>
+              find
+                  .byKey(ValueKey('model-selector-provider-tab-$key'))
+                  .evaluate()
+                  .isNotEmpty &&
+              _providerTabSelected(tester, key),
         );
-        expect(stickyTextFinder, findsOneWidget);
-
-        final stickyBox = tester.widget<DecoratedBox>(
-          find.byKey(const ValueKey('model-selector-sticky-provider')),
-        );
-        expect((stickyBox.decoration as BoxDecoration).border, isNull);
-
-        final stickyTitle = tester.widget<Text>(stickyTextFinder).data!;
-        final providerIndex = RegExp(
-          r'Provider (\d+) Long Name',
-        ).firstMatch(stickyTitle)!.group(1)!;
-        expect(providerIndex, isNot('0'));
-
+        expect(active, isNot('provider-0'));
         final chipRect = tester.getRect(
-          find.byKey(
-            ValueKey('model-selector-provider-tab-provider-$providerIndex'),
-          ),
+          find.byKey(ValueKey('model-selector-provider-tab-$active')),
         );
         expect(chipRect.left, greaterThanOrEqualTo(0));
         expect(chipRect.right, lessThanOrEqualTo(390));
-        expect(_providerTabSelected(tester, 'provider-0'), isTrue);
-        expect(
-          _providerTabSelected(tester, 'provider-$providerIndex'),
-          isFalse,
-        );
       } finally {
         await _dismissModelSelector(tester);
         debugDefaultTargetPlatformOverride = null;
@@ -544,51 +511,10 @@ void main() {
     timeout: const Timeout(Duration(seconds: 20)),
   );
 
-  testWidgets(
-    'mobile model selector auto-scroll keeps current model below sticky provider header',
-    (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      try {
-        final settings = await _settingsWithProviders(tester);
-        await settings.setCurrentModel('provider-6', 'provider-6-model-02');
-        await _pumpModelSelector(tester, settings: settings);
-        await tester.pumpAndSettle(const Duration(milliseconds: 100));
-
-        final stickyRect = tester.getRect(
-          find.byKey(const ValueKey('model-selector-sticky-provider')),
-        );
-        final modelText = find.text('provider-6-model-02');
-        expect(modelText, findsOneWidget);
-
-        final modelTile = find.ancestor(
-          of: modelText,
-          matching: find.byType(IosCardPress),
-        );
-        expect(modelTile, findsOneWidget);
-        final modelRect = tester.getRect(modelTile);
-
-        expect(
-          modelRect.top,
-          greaterThanOrEqualTo(stickyRect.bottom),
-          reason: 'Current model should not be hidden by the sticky provider.',
-        );
-      } finally {
-        await _dismissModelSelector(tester);
-        debugDefaultTargetPlatformOverride = null;
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      }
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
-
-  // In the grouped list the card fits at 590 even though its bottom padding
-  // is clipped. At 550 the card itself is clipped. The limited list fits whole.
+  // At 590 the third row fits above the bottom fade. A shorter sheet clips it.
   for (final (height, limited, shouldScroll) in const [
     (590.0, false, false),
-    (550.0, false, true),
+    (475.0, false, true),
     (844.0, true, false),
   ]) {
     final behavior = shouldScroll
@@ -611,7 +537,7 @@ void main() {
           limitProviderKey: limited ? 'provider-0' : null,
           onScrollUpdate: (notification) {
             final list = notification.context
-                ?.findAncestorWidgetOfExactType<ScrollablePositionedList>();
+                ?.findAncestorWidgetOfExactType<CustomScrollView>();
             if (list != null) offsets.add(notification.metrics.pixels);
             return false;
           },
@@ -622,9 +548,7 @@ void main() {
             of: find.text(modelId),
             matching: find.byType(IosCardPress),
           );
-          final viewport = tester.getRect(
-            find.byType(ScrollablePositionedList),
-          );
+          final viewport = tester.getRect(_modelList);
           expect(
             tester.getRect(card).bottom,
             lessThanOrEqualTo(viewport.bottom),
@@ -657,7 +581,7 @@ void main() {
         );
         await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
-        final listRect = tester.getRect(find.byType(ScrollablePositionedList));
+        final listRect = tester.getRect(_modelList);
         final modelText = find.text('provider-long-model-19');
         expect(modelText, findsOneWidget);
 
@@ -691,69 +615,64 @@ void main() {
   );
 
   for (final limited in [false, true]) {
-    testWidgets('mobile model selector fully reveals a wrapped last selection '
-        '(limited=$limited)', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      try {
-        final settings = await _settingsWithLongSingleProvider(tester);
-        addTearDown(settings.dispose);
-        for (final key in settings.providerConfigs.keys.toList()) {
-          if (key != 'provider-long') {
-            await settings.removeProviderConfig(key);
+    testWidgets(
+      'mobile model selector keeps a long last selection visible and accessible '
+      '(limited=$limited)',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        try {
+          final settings = await _settingsWithLongSingleProvider(tester);
+          addTearDown(settings.dispose);
+          for (final key in settings.providerConfigs.keys.toList()) {
+            if (key != 'provider-long') {
+              await settings.removeProviderConfig(key);
+            }
           }
-        }
-        const modelId = 'provider-long-model-19';
-        const name =
-            'openrouter/vendor-organization/long-context-multimodal-reasoning-'
-            'extended-thinking-instruct-preview-128k-2026-11-04-experimental-'
-            'with-tools-and-structured-output';
-        final config = settings.getProviderConfig('provider-long');
-        await settings.setProviderConfig(
-          'provider-long',
-          config.copyWith(
-            modelOverrides: const {
-              modelId: {'name': name},
-            },
-          ),
-        );
-        await _pumpModelSelector(
-          tester,
-          settings: settings,
-          limitProviderKey: limited ? 'provider-long' : null,
-        );
-        await tester.pumpAndSettle(const Duration(milliseconds: 100));
+          const modelId = 'provider-long-model-19';
+          const name =
+              'openrouter/vendor-organization/long-context-multimodal-reasoning-'
+              'extended-thinking-instruct-preview-128k-2026-11-04-experimental-'
+              'with-tools-and-structured-output';
+          final config = settings.getProviderConfig('provider-long');
+          await settings.setProviderConfig(
+            'provider-long',
+            config.copyWith(
+              modelOverrides: const {
+                modelId: {'name': name},
+              },
+            ),
+          );
+          await _pumpModelSelector(
+            tester,
+            settings: settings,
+            limitProviderKey: limited ? 'provider-long' : null,
+          );
+          await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
-        final nameFinder = find.text(name);
-        expect(nameFinder, findsOneWidget);
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.descendant(of: nameFinder, matching: find.byType(RichText)),
-        );
-        expect(paragraph.didExceedMaxLines, isFalse);
-        final listRect = tester.getRect(find.byType(ScrollablePositionedList));
-        final tileRect = tester.getRect(
-          find.ancestor(of: nameFinder, matching: find.byType(IosCardPress)),
-        );
-        final visibleTop = limited
-            ? listRect.top
-            : tester
-                  .getRect(
-                    find.byKey(
-                      const ValueKey('model-selector-sticky-provider'),
-                    ),
-                  )
-                  .bottom;
-        expect(tileRect.top, greaterThanOrEqualTo(visibleTop));
-        expect(tileRect.bottom, lessThanOrEqualTo(listRect.bottom));
-        expect(tester.takeException(), isNull);
-      } finally {
-        await _dismissModelSelector(tester);
-        debugDefaultTargetPlatformOverride = null;
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      }
-    }, timeout: const Timeout(Duration(seconds: 20)));
+          final nameFinder = find.text(name);
+          expect(nameFinder, findsOneWidget);
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: nameFinder, matching: find.byType(RichText)),
+          );
+          expect(paragraph.text.toPlainText(), contains(name));
+          final listRect = tester.getRect(_modelList);
+          final tileRect = tester.getRect(
+            find.ancestor(of: nameFinder, matching: find.byType(IosCardPress)),
+          );
+          expect(tileRect.top, greaterThanOrEqualTo(listRect.top));
+          expect(tileRect.bottom, lessThanOrEqualTo(listRect.bottom));
+          expect(tester.takeException(), isNull);
+        } finally {
+          await _dismissModelSelector(tester);
+          debugDefaultTargetPlatformOverride = null;
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        }
+      },
+      timeout: const Timeout(Duration(seconds: 20)),
+    );
   }
 
   testWidgets(
@@ -768,7 +687,7 @@ void main() {
         await _pumpModelSelector(tester, settings: settings);
         await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
-        final listRect = tester.getRect(find.byType(ScrollablePositionedList));
+        final listRect = tester.getRect(_modelList);
         final modelText = find.text('provider-6-model-03');
         expect(modelText, findsOneWidget);
 
@@ -796,109 +715,30 @@ void main() {
     timeout: const Timeout(Duration(seconds: 20)),
   );
 
-  testWidgets(
-    'mobile model selector keeps provider headers visible with compact overlay',
-    (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      try {
-        final settings = await _settingsWithProviders(tester);
-        await _pumpModelSelector(tester, settings: settings);
-        await tester.pumpAndSettle(const Duration(milliseconds: 100));
-
-        final stickyRect = tester.getRect(
-          find.byKey(const ValueKey('model-selector-sticky-provider')),
-        );
-        final seamCoverRect = tester.getRect(
-          find.byKey(const ValueKey('model-selector-top-seam-cover')),
-        );
-
-        expect(stickyRect.height, lessThan(38));
-        expect(seamCoverRect.height, 1);
-
-        final currentProviderHeaderInList = find.descendant(
-          of: find.byType(ScrollablePositionedList),
-          matching: find.text('Provider 0 Long Name'),
-        );
-        expect(currentProviderHeaderInList, findsOneWidget);
-        expect(
-          _hasInvisibleAncestor(tester, currentProviderHeaderInList),
-          isFalse,
-        );
-
-        final nextProviderHeaderInList = find.descendant(
-          of: find.byType(ScrollablePositionedList),
-          matching: find.text('Provider 1 Long Name'),
-        );
-        expect(nextProviderHeaderInList, findsOneWidget);
-        expect(
-          _hasInvisibleAncestor(tester, nextProviderHeaderInList),
-          isFalse,
-        );
-
-        final listRect = tester.getRect(find.byType(ScrollablePositionedList));
-        final nextHeaderRect = tester.getRect(nextProviderHeaderInList);
-        expect(nextHeaderRect.top, greaterThanOrEqualTo(listRect.top));
-        expect(nextHeaderRect.bottom, lessThanOrEqualTo(listRect.bottom));
-      } finally {
-        await _dismissModelSelector(tester);
-        debugDefaultTargetPlatformOverride = null;
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      }
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
+  testWidgets('mobile dock opens a collapsed provider and reveals its models', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final settings = await _settingsWithOnlyTestProviders(tester);
+    await _pumpModelSelector(tester, settings: settings);
+    await tester.tap(find.byTooltip('Collapse all groups'));
+    await tester.pumpAndSettle();
+    expect(find.text('provider-0-model-00'), findsNothing);
+    final tab = find.byKey(
+      const ValueKey('model-selector-provider-tab-provider-4'),
+    );
+    await tester.ensureVisible(tab);
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(find.text('provider-4-model-00').hitTestable(), findsOneWidget);
+    expect(_providerTabSelected(tester, 'provider-4'), isTrue);
+    await _dismissModelSelector(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets(
-    'mobile model selector does not reserve sticky space above favorites',
-    (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      try {
-        final settings = await _settingsWithProviders(tester);
-        await settings.togglePinModel('provider-0', 'provider-0-model-00');
-        await _pumpModelSelector(tester, settings: settings);
-        await tester.pumpAndSettle(const Duration(milliseconds: 100));
-
-        await tester.tap(find.byIcon(Lucide.Bookmark));
-        await tester.pump(const Duration(milliseconds: 500));
-        await tester.pumpAndSettle(const Duration(milliseconds: 100));
-
-        expect(
-          find.byKey(const ValueKey('model-selector-sticky-provider')),
-          findsNothing,
-        );
-        final seamCoverRect = tester.getRect(
-          find.byKey(const ValueKey('model-selector-top-seam-cover')),
-        );
-        expect(seamCoverRect.height, 1);
-
-        final favoritesHeader = find.descendant(
-          of: find.byType(ScrollablePositionedList),
-          matching: find.text('Favorites'),
-        );
-        expect(favoritesHeader, findsOneWidget);
-        expect(_hasInvisibleAncestor(tester, favoritesHeader), isFalse);
-
-        final listRect = tester.getRect(find.byType(ScrollablePositionedList));
-        final favoritesRect = tester.getRect(favoritesHeader);
-        expect(favoritesRect.top, lessThan(listRect.top + 20));
-        expect(favoritesRect.bottom, greaterThan(listRect.top));
-      } finally {
-        await _dismissModelSelector(tester);
-        debugDefaultTargetPlatformOverride = null;
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      }
-    },
-    timeout: const Timeout(Duration(seconds: 20)),
-  );
-
-  testWidgets(
-    'mobile model selector omits sticky provider header when limited to one provider',
+    'a provider-limited mobile picker opens on the current model without a dock',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       tester.view.physicalSize = const Size(390, 844);
@@ -914,7 +754,7 @@ void main() {
         await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
         expect(
-          find.byKey(const ValueKey('model-selector-sticky-provider')),
+          find.byKey(const ValueKey('model-selector-bottom-tabs')),
           findsNothing,
         );
         expect(find.text('provider-6-model-02'), findsOneWidget);
@@ -985,10 +825,13 @@ void main() {
           await tester.pumpAndSettle();
 
           final nameFinder = find.text(pinned ? '$name | $providerName' : name);
-          final paragraph = tester.renderObject<RenderParagraph>(
-            find.descendant(of: nameFinder, matching: find.byType(RichText)),
+          expect(
+            find.ancestor(
+              of: nameFinder,
+              matching: find.byTooltip('$name\n$modelId'),
+            ),
+            findsOneWidget,
           );
-          expect(paragraph.didExceedMaxLines, isFalse);
           final tile = find.ancestor(
             of: nameFinder,
             matching: find.byType(IosCardPress),
@@ -1075,8 +918,6 @@ void main() {
             'model-selector-header',
             'model-selector-list',
             'model-selector-bottom-tabs',
-            'model-selector-sticky-provider',
-            'model-selector-top-seam-cover',
           ]) {
             expect(
               _surfaceColor(tester, key),
@@ -1096,6 +937,240 @@ void main() {
       timeout: const Timeout(Duration(seconds: 20)),
     );
   }
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    final desktop = platform == TargetPlatform.macOS;
+    testWidgets(
+      'search, capability counts, favorites and reset compose on $platform',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1100, 800)
+            : const Size(390, 844);
+        addTearDown(tester.view.reset);
+        final settings = await _settingsWithOnlyTestProviders(tester);
+        for (final key in settings.providerConfigs.keys.toList()) {
+          await settings.removeProviderConfig(key);
+        }
+        await settings.setProviderConfig(
+          'garden',
+          _providerConfig('garden', 'Garden', ['alias', 'text-only']).copyWith(
+            modelOverrides: const {
+              'alias': {
+                'name': 'Orchid',
+                'apiModelId': 'orchid-upstream',
+                'input': ['text', 'image'],
+                'abilities': ['reasoning', 'tool'],
+              },
+              'text-only': {
+                'name': 'Daisy',
+                'input': ['text'],
+                'abilities': <String>[],
+              },
+            },
+          ),
+        );
+        await settings.setProvidersOrder(['garden']);
+        await settings.togglePinModel('garden', 'alias');
+        ModelSelection? selection;
+        await _pumpModelSelector(
+          tester,
+          settings: settings,
+          allowInherit: true,
+          onSelected: (value) => selection = value,
+        );
+        await tester.enterText(find.byType(EditableText), 'Garden');
+        await tester.pumpAndSettle();
+        final vision = find.byKey(const ValueKey('model-filter-vision'));
+        expect(
+          find.descendant(of: vision, matching: find.text('1')),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(vision);
+        await tester.tap(vision);
+        await tester.pumpAndSettle();
+        expect(find.text('Daisy'), findsNothing);
+        await tester.enterText(find.byType(EditableText), 'GARDEN');
+        await tester.pumpAndSettle();
+        expect(find.text('Orchid').hitTestable(), findsOneWidget);
+        await tester.enterText(find.byType(EditableText), 'absent-id');
+        await tester.pumpAndSettle();
+        expect(find.text('No matching models'), findsOneWidget);
+        expect(find.text('Follow assistant default model'), findsNothing);
+        await tester.tap(find.text('Clear filters'));
+        await tester.pumpAndSettle();
+        expect(find.text('Daisy'), findsOneWidget);
+        final favorites = find.byKey(const ValueKey('model-filter-favorites'));
+        await tester.ensureVisible(favorites);
+        await tester.tap(favorites);
+        await tester.pumpAndSettle();
+        expect(find.text('Daisy'), findsNothing);
+        expect(find.text('Orchid'), findsOneWidget);
+        await tester.enterText(find.byType(EditableText), 'UPSTREAM');
+        await tester.pumpAndSettle();
+        expect(find.text('Orchid'), findsOneWidget);
+        await tester.tap(
+          find.byTooltip(
+            MaterialLocalizations.of(
+              tester.element(_modelList),
+            ).clearButtonTooltip,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          isEmpty,
+        );
+        await tester.tap(find.text('Follow assistant default model'));
+        await tester.pumpAndSettle();
+        expect(selection?.isInherit, isTrue);
+        expect(_modelList, findsNothing);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+
+    testWidgets(
+      'favorite handle reorders and persists visible pins on $platform',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1100, 800)
+            : const Size(390, 844);
+        addTearDown(tester.view.reset);
+        final prefs = createBusinessTestPreferences();
+        final settings = SettingsProvider(prefs);
+        await settings.loaded;
+        const pk = 'reorder';
+        await settings.setProviderConfig(
+          pk,
+          _providerConfig(pk, 'Library', [
+            'one',
+            'hidden',
+            'two',
+            'three',
+          ]).copyWith(disabledModels: {'hidden'}),
+        );
+        await settings.setCurrentModel(pk, 'one');
+        for (final id in ['one', 'hidden', 'two', 'three']) {
+          await settings.togglePinModel(pk, id);
+        }
+        await _pumpModelSelector(tester, settings: settings);
+        if (!desktop) {
+          expect(
+            find.byKey(const ValueKey('model-grip-reorder::one')),
+            findsNothing,
+          );
+          await tester.tap(find.text('Sort'));
+          await tester.pumpAndSettle();
+        }
+        final grip = find.byKey(const ValueKey('model-grip-reorder::one'));
+        final end = tester.getCenter(
+          find.byKey(const ValueKey('model-grip-reorder::three')),
+        );
+        final gesture = await tester.createGesture(
+          kind: desktop ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
+        );
+        await gesture.addPointer(location: tester.getCenter(grip));
+        await gesture.moveTo(tester.getCenter(grip));
+        await tester.pump();
+        await gesture.down(tester.getCenter(grip));
+        await tester.pump();
+        final origin = tester.getCenter(grip);
+        for (var dy = 10.0; dy <= end.dy - origin.dy + 50; dy += 10) {
+          await gesture.moveTo(origin + Offset(0, dy));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pumpAndSettle();
+        await gesture.up();
+        await tester.pumpAndSettle();
+        await gesture.removePointer();
+        const ordered = [
+          'reorder::two',
+          'reorder::hidden',
+          'reorder::three',
+          'reorder::one',
+        ];
+        expect(settings.pinnedModels.toList(), ordered);
+        expect(prefs.getStringList('pinned_models_v1'), ordered);
+        final navigator = tester.state<NavigatorState>(
+          find.byType(Navigator).first,
+        );
+        navigator.pop();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('open-model-selector')));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getCenter(find.text('two | Library')).dy,
+          lessThan(tester.getCenter(find.text('one | Library')).dy),
+        );
+        final row = find.text('two | Library');
+        if (desktop) {
+          await tester.tap(
+            row,
+            buttons: kSecondaryMouseButton,
+            kind: PointerDeviceKind.mouse,
+          );
+        } else {
+          await tester.longPress(row);
+        }
+        await tester.pumpAndSettle();
+        expect(
+          desktop
+              ? find.byKey(const ValueKey('model-spec-edit-dialog'))
+              : find.byType(ModelSpecEditPage),
+          findsOneWidget,
+        );
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(_modelList, findsOneWidget);
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  testWidgets(
+    'desktop search arrows fold and enter selects the highlighted model',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1100, 800);
+      addTearDown(tester.view.reset);
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      ModelSelection? picked;
+      await _pumpModelSelector(
+        tester,
+        settings: settings,
+        onSelected: (value) => picked = value,
+      );
+      final field = find.byType(EditableText);
+      await tester.enterText(field, 'no matches');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('provider-0-model-00'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked?.providerKey, 'provider-0');
+      expect(picked?.modelId, 'provider-0-model-01');
+      await tester.tap(find.byKey(const ValueKey('open-model-selector')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(_modelList, findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets('desktop model selector pins hearts to a shared right edge', (
     tester,
@@ -1147,7 +1222,7 @@ void main() {
       await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
       expect(find.text('1M'), findsOneWidget);
-      expect(find.text('262.1k'), findsOneWidget);
+      expect(find.text('262.1K'), findsOneWidget);
 
       final wideHeart = tester.getRect(
         find.byKey(const ValueKey('desktop-model-favorite-capsule::wide-ctx')),

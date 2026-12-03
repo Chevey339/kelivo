@@ -354,8 +354,23 @@ class ModelCapsulesRow extends StatelessWidget {
     this.borderOpacity = 0.25,
     this.itemSpacing = 4,
     this.alignment = WrapAlignment.start,
-  });
+  }) : _mobilePicker = null;
 
+  /// Single-line, borderless badges for the model picker.
+  const ModelCapsulesRow.picker({
+    super.key,
+    required this.model,
+    required bool mobile,
+  }) : iconSize = 12,
+       pillPadding = EdgeInsets.zero,
+       bgOpacityDark = .15,
+       bgOpacityLight = .12,
+       borderOpacity = 0,
+       itemSpacing = mobile ? 3 : 4,
+       alignment = WrapAlignment.end,
+       _mobilePicker = mobile;
+
+  final bool? _mobilePicker;
   final ModelSpec model;
   final double iconSize;
   final EdgeInsets pillPadding;
@@ -381,7 +396,35 @@ class ModelCapsulesRow extends StatelessWidget {
         l10n?.modelDetailSheetReasoningAbility ?? 'Reasoning';
     final contextLabel = l10n?.modelSpecFormContextWindow ?? 'Context window';
 
-    Widget pillCapsule(Widget icon, Color color) {
+    Widget pillCapsule(Widget icon, Color color, {required bool contextBadge}) {
+      if (_mobilePicker case final mobile?) {
+        final textColor = cs.onSurface.withValues(alpha: isDark ? .68 : .64);
+        final bg = contextBadge
+            ? cs.onSurface.withValues(alpha: isDark ? .07 : .055)
+            : color.withValues(
+                alpha: color == cs.primary
+                    ? (isDark ? .14 : .10)
+                    : (isDark ? .15 : .12),
+              );
+        return Container(
+          height: mobile ? 19 : 20,
+          width: contextBadge ? null : (mobile ? 19 : 22),
+          padding: contextBadge
+              ? EdgeInsets.symmetric(horizontal: mobile ? 5 : 6)
+              : null,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: contextBadge
+              ? DefaultTextStyle.merge(
+                  style: TextStyle(color: textColor),
+                  child: icon,
+                )
+              : icon,
+        );
+      }
       final bg = isDark
           ? color.withValues(alpha: bgOpacityDark)
           : color.withValues(alpha: bgOpacityLight);
@@ -401,24 +444,28 @@ class ModelCapsulesRow extends StatelessWidget {
       required String label,
       required Widget icon,
       required Color color,
+      bool contextBadge = false,
     }) {
       return Tooltip(
         message: label,
         child: Semantics(
           label: label,
-          child: ExcludeSemantics(child: pillCapsule(icon, color)),
+          child: ExcludeSemantics(
+            child: pillCapsule(icon, color, contextBadge: contextBadge),
+          ),
         ),
       );
     }
 
     final caps = <Widget>[];
 
+    final visionColor = _mobilePicker == null ? cs.secondary : cs.tertiary;
     if (model.input.contains(Modality.image)) {
       caps.add(
         labeledCapsule(
           label: '$inputLabel: $imageLabel',
-          icon: Icon(Lucide.Eye, size: iconSize, color: cs.secondary),
-          color: cs.secondary,
+          icon: Icon(Lucide.Eye, size: iconSize, color: visionColor),
+          color: visionColor,
         ),
       );
     }
@@ -487,7 +534,8 @@ class ModelCapsulesRow extends StatelessWidget {
               ),
             );
           case ModelAbility.reasoning:
-            caps.add(
+            caps.insert(
+              _mobilePicker == null ? caps.length : 0,
               labeledCapsule(
                 label: reasoningLabel,
                 icon: SvgPicture.asset(
@@ -526,15 +574,19 @@ class ModelCapsulesRow extends StatelessWidget {
 
     final contextWindow = model.contextWindow;
     if (contextWindow != null && !model.type.isMedia) {
+      final count = formatTokenCount(contextWindow);
       caps.add(
         labeledCapsule(
           label: contextLabel,
+          contextBadge: true,
           icon: Text(
-            formatTokenCount(contextWindow),
+            _mobilePicker == null ? count : count.toUpperCase(),
             style: TextStyle(
-              fontSize: iconSize,
+              fontSize: _mobilePicker == null ? iconSize : 11,
               height: 1,
-              color: cs.onSurface.withValues(alpha: 0.82),
+              color: _mobilePicker == null
+                  ? cs.onSurface.withValues(alpha: .82)
+                  : null,
               fontWeight: AppFontWeights.medium,
             ),
           ),
@@ -545,6 +597,13 @@ class ModelCapsulesRow extends StatelessWidget {
 
     if (caps.isEmpty) return const SizedBox.shrink();
 
+    if (_mobilePicker != null) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: itemSpacing,
+        children: caps,
+      );
+    }
     return Wrap(
       spacing: itemSpacing,
       runSpacing: itemSpacing,

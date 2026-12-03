@@ -4228,13 +4228,54 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelSpecFormAdvancedSection => '请求';
 
   @override
-  String get modelSelectSheetSearchHint => '搜索模型或服务商';
+  String get modelSelectSheetDesktopSearchHint => '搜索模型名称、ID 或供应商…';
+
+  @override
+  String get modelSelectSheetCollapseAll => '折叠全部分组';
+
+  @override
+  String get modelSelectSheetExpandAll => '展开全部分组';
+
+  @override
+  String get modelSelectSheetSort => '排序';
+
+  @override
+  String get modelSelectSheetDragToReorder => '拖动排序';
+
+  @override
+  String get modelSelectSheetNoMatches => '没有找到匹配的模型';
+
+  @override
+  String get modelSelectSheetNoMatchesHint => '试试清除搜索关键词或切换能力筛选';
+
+  @override
+  String get modelSelectSheetResetFilters => '清除筛选条件';
+
+  @override
+  String get modelSelectSheetKeyMove => '移动';
+
+  @override
+  String get modelSelectSheetKeyFold => '折叠分组';
+
+  @override
+  String get modelSelectSheetRightClick => '右键';
+
+  @override
+  String get modelSelectSheetEditParameters => '编辑参数';
+
+  @override
+  String modelSelectSheetAssistantModel(String model) {
+    return '当前助手：$model';
+  }
+
+  @override
+  String get modelSelectSheetSearchHint => '搜索模型或供应商';
 
   @override
   String get modelSelectSheetFavoritesSection => '收藏';
 
   @override
-  String get modelSelectSheetFollowAssistant => '跟随助手';
+  String get modelSelectSheetFollowAssistant => '跟随助手默认模型';
 
   @override
   String get modelSelectSheetFavoriteTooltip => '收藏';
@@ -23090,13 +23131,54 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get modelSpecFormAdvancedSection => '请求';
 
   @override
-  String get modelSelectSheetSearchHint => '搜索模型或服务商';
+  String get modelSelectSheetDesktopSearchHint => '搜索模型名称、ID 或供应商…';
+
+  @override
+  String get modelSelectSheetCollapseAll => '折叠全部分组';
+
+  @override
+  String get modelSelectSheetExpandAll => '展开全部分组';
+
+  @override
+  String get modelSelectSheetSort => '排序';
+
+  @override
+  String get modelSelectSheetDragToReorder => '拖动排序';
+
+  @override
+  String get modelSelectSheetNoMatches => '没有找到匹配的模型';
+
+  @override
+  String get modelSelectSheetNoMatchesHint => '试试清除搜索关键词或切换能力筛选';
+
+  @override
+  String get modelSelectSheetResetFilters => '清除筛选条件';
+
+  @override
+  String get modelSelectSheetKeyMove => '移动';
+
+  @override
+  String get modelSelectSheetKeyFold => '折叠分组';
+
+  @override
+  String get modelSelectSheetRightClick => '右键';
+
+  @override
+  String get modelSelectSheetEditParameters => '编辑参数';
+
+  @override
+  String modelSelectSheetAssistantModel(String model) {
+    return '当前助手：$model';
+  }
+
+  @override
+  String get modelSelectSheetSearchHint => '搜索模型或供应商';
 
   @override
   String get modelSelectSheetFavoritesSection => '收藏';
 
   @override
-  String get modelSelectSheetFollowAssistant => '跟随助手';
+  String get modelSelectSheetFollowAssistant => '跟随助手默认模型';
 
   @override
   String get modelSelectSheetFavoriteTooltip => '收藏';
@@ -41962,13 +42044,54 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get modelSpecFormAdvancedSection => '請求';
 
   @override
+  String get modelSelectSheetDesktopSearchHint => '搜尋模型名稱、ID 或供應商…';
+
+  @override
+  String get modelSelectSheetCollapseAll => '摺疊全部分組';
+
+  @override
+  String get modelSelectSheetExpandAll => '展開全部分組';
+
+  @override
+  String get modelSelectSheetSort => '排序';
+
+  @override
+  String get modelSelectSheetDragToReorder => '拖曳排序';
+
+  @override
+  String get modelSelectSheetNoMatches => '沒有找到符合的模型';
+
+  @override
+  String get modelSelectSheetNoMatchesHint => '試試清除搜尋關鍵字或切換能力篩選';
+
+  @override
+  String get modelSelectSheetResetFilters => '清除篩選條件';
+
+  @override
+  String get modelSelectSheetKeyMove => '移動';
+
+  @override
+  String get modelSelectSheetKeyFold => '摺疊分組';
+
+  @override
+  String get modelSelectSheetRightClick => '右鍵';
+
+  @override
+  String get modelSelectSheetEditParameters => '編輯參數';
+
+  @override
+  String modelSelectSheetAssistantModel(String model) {
+    return '目前助手：$model';
+  }
+
+  @override
   String get modelSelectSheetSearchHint => '搜尋模型或供應商';
 
   @override
   String get modelSelectSheetFavoritesSection => '收藏';
 
   @override
-  String get modelSelectSheetFollowAssistant => '跟隨助手';
+  String get modelSelectSheetFollowAssistant => '跟隨助手預設模型';
 
   @override
   String get modelSelectSheetFavoriteTooltip => '收藏';

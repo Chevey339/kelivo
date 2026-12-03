@@ -2160,9 +2160,22 @@
   "modelSpecFormPricingCacheWrite": "Cache write",
   "modelSpecFormCurrency": "Currency",
   "modelSpecFormAdvancedSection": "Request",
+  "modelSelectSheetDesktopSearchHint": "Search model name, ID or provider…",
+  "modelSelectSheetCollapseAll": "Collapse all groups",
+  "modelSelectSheetExpandAll": "Expand all groups",
+  "modelSelectSheetSort": "Sort",
+  "modelSelectSheetDragToReorder": "Drag to reorder",
+  "modelSelectSheetNoMatches": "No matching models",
+  "modelSelectSheetNoMatchesHint": "Try clearing your search or changing the capability filter.",
+  "modelSelectSheetResetFilters": "Clear filters",
+  "modelSelectSheetKeyMove": "Move",
+  "modelSelectSheetKeyFold": "Fold group",
+  "modelSelectSheetRightClick": "Right-click",
+  "modelSelectSheetEditParameters": "Edit parameters",
+  "modelSelectSheetAssistantModel": "Assistant: {model}",
   "modelSelectSheetSearchHint": "Search models or providers",
   "modelSelectSheetFavoritesSection": "Favorites",
-  "modelSelectSheetFollowAssistant": "Follow assistant",
+  "modelSelectSheetFollowAssistant": "Follow assistant default model",
   "modelSelectSheetFavoriteTooltip": "Favorite",
   "modelSelectSheetChatType": "Chat",
   "modelSelectSheetEmbeddingType": "Embedding",
@@ -12888,14 +12901,58 @@
   "@modelSpecFormAdvancedSection": {
     "description": "Section header label 'Request' for the advanced tab of the model spec form, grouping request options."
   },
+  "@modelSelectSheetDesktopSearchHint": {
+    "description": "Placeholder in the desktop model selector search field. ID means the model identifier."
+  },
+  "@modelSelectSheetCollapseAll": {
+    "description": "Tooltip on the model selector button that collapses the favorites and provider sections."
+  },
+  "@modelSelectSheetExpandAll": {
+    "description": "Tooltip on the model selector button that expands the favorites and provider sections."
+  },
+  "@modelSelectSheetSort": {
+    "description": "Mobile model selector action beside Favorites that reveals drag handles to change favorite model order."
+  },
+  "@modelSelectSheetDragToReorder": {
+    "description": "Desktop model selector action beside Favorites and accessible label for the favorite reorder handles on both platforms."
+  },
+  "@modelSelectSheetNoMatches": {
+    "description": "Title of the empty model list when no model matches the search or capability filter."
+  },
+  "@modelSelectSheetNoMatchesHint": {
+    "description": "Help beneath the empty search result in the model selector."
+  },
+  "@modelSelectSheetResetFilters": {
+    "description": "Action in the empty model selector that clears the query and shows all capabilities."
+  },
+  "@modelSelectSheetKeyMove": {
+    "description": "Desktop model selector keyboard hint for moving the highlighted result with the up and down arrows."
+  },
+  "@modelSelectSheetKeyFold": {
+    "description": "Desktop model selector keyboard hint for collapsing or expanding a provider or favorites group with the left and right arrows."
+  },
+  "@modelSelectSheetRightClick": {
+    "description": "Mouse gesture shown as a keycap in the desktop model selector footer."
+  },
+  "@modelSelectSheetEditParameters": {
+    "description": "Desktop model selector footer hint for opening the selected model parameter editor with a secondary click."
+  },
+  "@modelSelectSheetAssistantModel": {
+    "description": "Secondary text on the desktop model selector follow-assistant action. {model} is the display name of the model the chat would inherit.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "@modelSelectSheetSearchHint": {
-    "description": "Search field hint text in the model selection sheet, prompting to search models or providers."
+    "description": "Placeholder in the mobile model selector for searching models or providers."
   },
   "@modelSelectSheetFavoritesSection": {
     "description": "Header label and tooltip for the favorites group in the model selection sheet."
   },
   "@modelSelectSheetFollowAssistant": {
-    "description": "Row label in the model selection sheet for inheriting the assistant's model choice."
+    "description": "Button in the conversation model selector that removes the model pinned to this conversation and follows the assistant default model."
   },
   "@modelSelectSheetFavoriteTooltip": {
     "description": "Tooltip on the favorite/pin icon button for a model in the model selection sheet."
