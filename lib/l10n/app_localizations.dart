@@ -3502,6 +3502,54 @@ abstract class AppLocalizations {
   /// **'Repair and restart'**
   String get startupRecoveryRepairButton;
 
+  /// Title of the iOS Home Screen quick action and the lightweight recovery menu that opens without restoring a chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe Launch'**
+  String get safeLaunchTitle;
+
+  /// Introductory text on the Safe Launch menu explaining that chat messages are not opened automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new chat or manage your data without opening previous conversations.'**
+  String get safeLaunchHint;
+
+  /// Safe Launch action that starts a fresh chat with the current assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new chat'**
+  String get safeLaunchNewChat;
+
+  /// Safe Launch action and picker title for selecting an assistant by name and starting a fresh chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with another assistant'**
+  String get safeLaunchChooseAssistant;
+
+  /// Safe Launch action and list title for finding a conversation by title and deleting it after confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete a conversation'**
+  String get safeLaunchDeleteChat;
+
+  /// Safe Launch action that saves a restorable local backup including conversations, settings and files, using the existing encryption preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Export a full backup'**
+  String get safeLaunchExport;
+
+  /// Empty assistant picker in Safe Launch on a new installation.
+  ///
+  /// In en, this message translates to:
+  /// **'No assistants yet. You can start a new chat from Safe Launch.'**
+  String get safeLaunchNoAssistants;
+
+  /// Button to load another page of conversation titles or assistant names in Safe Launch.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get safeLaunchMore;
+
   /// Action tile that exports a copy of the user's data to a safe location during startup recovery.
   ///
   /// In en, this message translates to:

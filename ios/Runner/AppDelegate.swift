@@ -11,6 +11,7 @@
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+   private let safeLaunch = SafeLaunchShortcut()
    private let fileSaveHandler = NativeFileSaveHandler()
    private let backgroundGenerationHandler = MobileBackgroundHandler()
    private let oauthHandler = IosOAuthHandler()
@@ -27,6 +28,8 @@
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    let openingSafeLaunch = (launchOptions?[.shortcutItem] as? UIApplicationShortcutItem)
+      .map { safeLaunch.receive($0) } ?? false
     applyBackupPolicy()
     GeneratedPluginRegistrant.register(with: self)
     if let registrar = registrar(forPlugin: "BrowserGlass") {
@@ -58,6 +61,7 @@
       browserScroll.register(messenger: controller.binaryMessenger, window: window) {
         ($0 as? InAppWebView)?.browserNativeViewId
       }
+      safeLaunch.register(messenger: controller.binaryMessenger)
       incomingShareHandler.register(messenger: controller.binaryMessenger)
       let clipboardChannel = FlutterMethodChannel(name: "app.clipboard", binaryMessenger: controller.binaryMessenger)
       clipboardChannel.setMethodCallHandler { (call: FlutterMethodCall, result: @escaping FlutterResult) in
@@ -164,7 +168,21 @@
         }
       }
     }
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    // UIKit must not deliver a cold shortcut a second time after activation.
+    return openingSafeLaunch ? false : launched
+  }
+
+  override func application(
+    _ application: UIApplication,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    if safeLaunch.receive(shortcutItem) {
+      completionHandler(true)
+    } else {
+      super.application(application, performActionFor: shortcutItem, completionHandler: completionHandler)
+    }
   }
 
   override func applicationDidBecomeActive(_ application: UIApplication) {
@@ -216,6 +234,39 @@
       return true
     }
     return super.application(app, open: url, options: options)
+  }
+}
+
+/// Retain a cold action until Dart installs its handler. A warm action goes
+/// straight to the running app. Neither case persists into another launch.
+final class SafeLaunchShortcut {
+  private var pending = false
+  private var ready = false
+  private var channel: FlutterMethodChannel?
+
+  func receive(_ item: UIApplicationShortcutItem) -> Bool {
+    guard item.type == "kelivo.safeLaunch" else { return false }
+    if ready, let channel {
+      channel.invokeMethod("show", arguments: nil)
+    } else {
+      pending = true
+    }
+    return true
+  }
+
+  func register(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "app.safe_launch", binaryMessenger: messenger)
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self, call.method == "takeInitial" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self.ready = true
+      let initial = self.pending
+      self.pending = false
+      result(initial)
+    }
   }
 }
 

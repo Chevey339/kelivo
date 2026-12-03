@@ -1,3 +1,4 @@
+import 'package:Kelivo/features/safe_launch/safe_launch.dart';
 import 'package:Kelivo/core/models/chat_input_data.dart';
 import 'package:Kelivo/core/models/composer_draft.dart';
 import 'dart:convert';
@@ -590,6 +591,119 @@ void main() {
         await root.delete(recursive: true);
       }
     });
+
+    test(
+      'safe launch can list, back up and delete without initializing chat',
+      () async {
+        final file = File(p.join(root.path, 'business_test.sqlite'));
+        final repository = ChatDatabaseRepository(
+          businessDatabase,
+          databaseFile: file,
+        );
+        final chat = ChatService(
+          existingRepository: repository,
+          safeLaunch: true,
+        );
+        final preferences = BusinessPreferences(businessRepository);
+        final safe = SafeLaunchData(chat, businessRepository, preferences);
+        await businessDatabase.customStatement(
+          'INSERT INTO assistant_rows (id,sort_order,payload,updated_at) VALUES (?,?,?,?)',
+          [
+            'a',
+            0,
+            jsonEncode({'name': 'Assistant A', 'prompt': 'x' * 10000}),
+            0,
+          ],
+        );
+        final title = 'a' * 400;
+        for (final id in ['keep', 'remove']) {
+          await repository.putConversation(Conversation(id: id, title: title));
+          await repository.putMessage(
+            ChatMessage(
+              id: 'image-$id',
+              role: 'assistant',
+              conversationId: id,
+              content: '![image](data:image/png;base64,AAAA)',
+            ),
+          );
+        }
+        final rows = await repository.safeLaunchEntries(
+          assistants: false,
+          offset: 0,
+          limit: 1,
+        );
+        expect(rows.single.title, 'a' * 160);
+        expect(rows.single.updatedAt, isNotNull);
+        expect(
+          (await repository.safeLaunchEntries(
+            assistants: true,
+            offset: 0,
+            limit: 10,
+          )).single.title,
+          'Assistant A',
+        );
+        expect(preferences.isLoaded, isFalse);
+        final upload = Directory(p.join(root.path, 'upload'))
+          ..createSync(recursive: true);
+        await File(p.join(upload.path, 'original.png')).writeAsBytes([1, 2, 3]);
+        final sync = DataSync(
+          chatService: chat,
+          businessRepository: businessRepository,
+          businessPreferences: preferences,
+        );
+        await preferences.load();
+        await preferences.setBool('backup_encryption_enabled_v1', true);
+        await expectLater(
+          sync.prepareBackupFile(const WebDavConfig()),
+          throwsFormatException,
+        );
+        final backup = await sync.prepareBackupFile(
+          const WebDavConfig(),
+          password: 'recovery-password',
+        );
+        addTearDown(() => DataSync.cleanupTemporaryBackupFile(backup));
+        final zip = File(p.join(root.path, 'reopened.zip'));
+        await BackupEncryption.decryptFile(
+          source: backup,
+          destination: zip,
+          password: 'recovery-password',
+        );
+        final archive = ZipDecoder().decodeBytes(await zip.readAsBytes());
+        try {
+          expect(archive.findFile('upload/original.png')!.readBytes(), [
+            1,
+            2,
+            3,
+          ]);
+          final copy = File(p.join(root.path, 'reopened.sqlite'));
+          await copy.writeAsBytes(
+            archive.findFile('database/kelivo.db')!.readBytes()!,
+          );
+          final archived = ChatDatabaseRepository.open(file: copy);
+          try {
+            expect(
+              (await archived.getMessagesByIds(['image-keep', 'image-remove'])),
+              hasLength(2),
+            );
+          } finally {
+            await archived.close();
+          }
+        } finally {
+          archive.clearSync();
+        }
+        await safe.deleteConversation('remove');
+        expect(await repository.getConversation('remove'), isNull);
+        expect(await repository.getConversation('keep'), isNotNull);
+        expect(
+          (await repository.getMessagesByIds([
+            'image-keep',
+            'image-remove',
+          ])).single.id,
+          'image-keep',
+        );
+        expect(chat.initialized, isFalse);
+      },
+    );
 
     for (final crossVolume in [false, true]) {
       test(

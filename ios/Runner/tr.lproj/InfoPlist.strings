@@ -11,3 +11,4 @@
 "NSSpeechRecognitionUsageDescription" = "Kelivo, kaydetmeyi seçtiğiniz sesi metne dönüştürmek için sistem konuşma tanımayı kullanır. Verileriniz sistem tarafından işlenir; Kelivo bu bilgileri toplamaz.";
 "NSPhotoLibraryAddUsageDescription" = "Görselleri fotoğraf kitaplığınıza kaydetmeye izin verin. Verileriniz yerel olarak kaydedilir.";
 "NSPhotoLibraryUsageDescription" = "Avatar seçmek için fotoğraflarınıza erişime izin verin.";
+"Safe Launch" = "Güvenli Başlatma";

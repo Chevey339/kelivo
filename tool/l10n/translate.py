@@ -261,6 +261,20 @@ def native_messages():
     return result
 
 
+def sync_shortcut_title(locale, title, check):
+    folder = {'zh_Hans': 'zh-Hans', 'zh_Hant': 'zh-Hant'}.get(locale, locale)
+    path = ROOT/f'ios/Runner/{folder}.lproj/InfoPlist.strings'
+    key = 'Safe Launch'  # Static shortcut title in Runner/Info.plist.
+    existing = path.read_text(encoding='utf-8') if path.exists() else ''
+    if path.exists() and read_strings(path).get(key) == title:
+        return
+    if check:
+        raise RuntimeError(f'{locale}: iOS shortcut title is stale; run sync')
+    existing = re.sub(r'^"Safe Launch" = .*?;\n?', '', existing, flags=re.MULTILINE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(existing + f'"{key}" = {json.dumps(title, ensure_ascii=False)};\n', encoding='utf-8')
+
+
 def native_sync(locale, client, interval, check=False):
     if locale == 'zh_Hant':
         return client
@@ -277,6 +291,7 @@ def native_sync(locale, client, interval, check=False):
             actual = {}
             for prefix, path in zip(['ios.', 'share.'], paths):
                 actual.update({prefix+key: value for key, value in read_strings(path).items()})
+            actual.pop('ios.Safe Launch', None)  # Checked against the app translation separately.
             actual.update({'android.'+item.attrib['name']: (item.text or '').replace("\\'", "'").replace('\\"', '"')
                            for item in ET.parse(paths[2]).getroot()})
             require_values(actual, [item['key'] for item in items])
@@ -437,6 +452,10 @@ def main():
             write(state_path, {key: state[key] for key in keys(en) if key in state})
             if not args.no_generate:
                 client = native_sync(locale, client, args.interval)
+    if args.command in ('sync', 'check') and not args.no_generate:
+        titles = {'en': en, 'zh_Hans': zh, **{locale: read(ARB/f'app_{locale}.arb') for locale in locales}}
+        for locale, messages in titles.items():
+            sync_shortcut_title(locale, messages['safeLaunchTitle'], args.command == 'check')
     if failures:
         raise RuntimeError('\n'.join(failures))
     if args.command == 'sync' and not args.no_generate:

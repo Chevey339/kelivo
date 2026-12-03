@@ -219,6 +219,8 @@ class SandboxPathMigrationResult {
   final int skippedParts;
 }
 
+typedef SafeLaunchEntry = ({String id, String title, DateTime? updatedAt});
+
 class ChatDatabaseRepository {
   ChatDatabaseRepository(
     this._db, {
@@ -288,6 +290,37 @@ class ChatDatabaseRepository {
       });
 
   final File? _databaseFile;
+
+  /// Recovery lists must never materialize message bodies, previews or avatars.
+  Future<List<SafeLaunchEntry>> safeLaunchEntries({
+    required bool assistants,
+    required int offset,
+    required int limit,
+  }) async {
+    final sql = assistants
+        ? '''SELECT id, CASE WHEN json_valid(payload) THEN
+               substr(json_extract(payload, '\$.name'), 1, 160) END AS title,
+               NULL AS updated_at FROM assistant_rows ORDER BY sort_order, id'''
+        : '''SELECT id, substr(title, 1, 160) AS title, updated_at
+             FROM conversation_rows ORDER BY updated_at DESC, id''';
+    final rows = await _db
+        .customSelect(
+          '$sql LIMIT ? OFFSET ?',
+          variables: [Variable.withInt(limit), Variable.withInt(offset)],
+        )
+        .get();
+    return [
+      for (final row in rows)
+        (
+          id: row.read<String>('id'),
+          title: row.readNullable<String>('title') ?? '',
+          updatedAt: assistants
+              ? null
+              : _dateTimeFromSqlite(row.data['updated_at']),
+        ),
+    ];
+  }
+
   File? get databaseFile => _databaseFile;
   final ChatDatabaseObserver _observer;
 

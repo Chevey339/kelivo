@@ -364,7 +364,8 @@ class _IosCardPressState extends State<IosCardPress> {
 
   void _handleTap() {
     if (widget.onTap == null) return;
-    if (widget.haptics && context.read<SettingsProvider>().hapticsOnCardTap) {
+    if (widget.haptics &&
+        context.read<SettingsProvider?>()?.hapticsOnCardTap == true) {
       Haptics.soft();
     }
     widget.onTap!.call();

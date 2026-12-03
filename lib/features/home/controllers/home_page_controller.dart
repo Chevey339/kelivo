@@ -1,3 +1,4 @@
+import '../../safe_launch/safe_launch.dart' show SafeChatStart;
 import '../../../shared/utils/attachment_read_labels.dart';
 import '../../../core/models/context_compression_task.dart'
     show CompressionRequestPreview;
@@ -273,6 +274,7 @@ class HomePageController extends ChangeNotifier {
   bool _chatInitialized = false;
   bool _openingNotificationConversation = false;
   String? _pendingNotificationConversationId;
+  bool _safeLaunchMenuOpen = false;
 
   // Sidebar state (tablet/desktop)
   bool _tabletSidebarOpen = true;
@@ -1215,6 +1217,7 @@ class HomePageController extends ChangeNotifier {
       _context.mounted && _homeRouteVisible ? currentConversation?.id : null;
 
   void _handleNotificationConversationTap(String conversationId) {
+    if (_safeLaunchMenuOpen) return;
     _pendingNotificationConversationId = conversationId;
     if (_context.mounted) {
       final homeRoute = _readHomeRoute();
@@ -1481,13 +1484,44 @@ class HomePageController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> initChat() async {
+  void setSafeLaunchMenuOpen(bool open) {
+    _safeLaunchMenuOpen = open;
+    if (!open) return;
+    _pendingNotificationConversationId = null;
+    _switchSerial++;
+    _warmupSerial++;
+    _startupWarmupDeferred = false;
+    _cancelMessageJump();
+    _chatController.cancelPendingWindowLoad();
+  }
+
+  Future<void> startSafeChat(String? assistantId) async {
+    final assistants = _context.read<AssistantProvider>();
+    if (assistantId != null) await assistants.setCurrentAssistant(assistantId);
+    if (!_context.mounted) return;
+    await _flushComposerDraft();
+    final conversation = await _createNewConversation(
+      assistantId: assistants.currentAssistantId,
+      fresh: true,
+    );
+    if (conversation == null) throw StateError('safe_launch_new_conversation');
+    await _activateComposerDraft();
+    _convoFadeController.value = 1;
+  }
+
+  Future<void> initChat({SafeChatStart? safeStart}) async {
     final prefs = _context.read<SettingsProvider>();
     final assistantProvider = _context.read<AssistantProvider>();
     try {
       // The two startups are independent of each other.
       await Future.wait([assistantProvider.loaded, _chatService.init()]);
-      if (prefs.newChatOnLaunch) {
+      if (safeStart != null) {
+        _pendingNotificationConversationId = null;
+        await startSafeChat(safeStart.assistantId);
+      } else if (_safeLaunchMenuOpen) {
+        // The shortcut was tapped while normal startup was still in flight.
+        // Let the recovery menu choose the first conversation.
+      } else if (prefs.newChatOnLaunch) {
         await _createNewConversation();
       } else {
         final conversations = _chatService.getAllConversations();
@@ -1513,10 +1547,12 @@ class HomePageController extends ChangeNotifier {
           // the skeleton instead of a blank list.
           notifyListeners();
           await Future.wait([restoreAssistant, loadWindow]);
-          _restoreMessageUiState();
-          _scrollCtrl.positionAtBottomOnOpen();
-          notifyListeners();
-          _scheduleStartupWarmup();
+          if (!_safeLaunchMenuOpen) {
+            _restoreMessageUiState();
+            _scrollCtrl.positionAtBottomOnOpen();
+            notifyListeners();
+            _scheduleStartupWarmup();
+          }
         } else {
           // No conversations exist — create a new empty one so the UI
           // correctly shows the temporary-chat toggle button instead of
@@ -1549,6 +1585,7 @@ class HomePageController extends ChangeNotifier {
       }
     } finally {
       _startupConversationPending = false;
+      if (safeStart != null) _pendingNotificationConversationId = null;
       notifyListeners();
       if (_chatInitialized) {
         unawaited(_openPendingNotificationConversation());
@@ -2177,6 +2214,7 @@ class HomePageController extends ChangeNotifier {
 
   Future<Conversation?> _createNewConversation({
     bool preserveDraft = false,
+    bool fresh = false,
     String? assistantId,
   }) async {
     if (_composerDrafts == null) {
@@ -2186,6 +2224,7 @@ class HomePageController extends ChangeNotifier {
     final previousId = currentConversation?.id;
     final conversation = await _viewModel.createNewConversation(
       assistantId: assistantId,
+      fresh: fresh,
     );
     if (conversation == null || currentConversation?.id != conversation.id) {
       return conversation;

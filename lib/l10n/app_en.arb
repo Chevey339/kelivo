@@ -847,6 +847,38 @@
   },
   "startupRecoveryMoreOptions": "More recovery options",
   "startupRecoveryRepairButton": "Repair and restart",
+  "safeLaunchTitle": "Safe Launch",
+  "@safeLaunchTitle": {
+    "description": "Title of the iOS Home Screen quick action and the lightweight recovery menu that opens without restoring a chat."
+  },
+  "safeLaunchHint": "Start a new chat or manage your data without opening previous conversations.",
+  "@safeLaunchHint": {
+    "description": "Introductory text on the Safe Launch menu explaining that chat messages are not opened automatically."
+  },
+  "safeLaunchNewChat": "Start a new chat",
+  "@safeLaunchNewChat": {
+    "description": "Safe Launch action that starts a fresh chat with the current assistant."
+  },
+  "safeLaunchChooseAssistant": "Start with another assistant",
+  "@safeLaunchChooseAssistant": {
+    "description": "Safe Launch action and picker title for selecting an assistant by name and starting a fresh chat."
+  },
+  "safeLaunchDeleteChat": "Delete a conversation",
+  "@safeLaunchDeleteChat": {
+    "description": "Safe Launch action and list title for finding a conversation by title and deleting it after confirmation."
+  },
+  "safeLaunchExport": "Export a full backup",
+  "@safeLaunchExport": {
+    "description": "Safe Launch action that saves a restorable local backup including conversations, settings and files, using the existing encryption preference."
+  },
+  "safeLaunchNoAssistants": "No assistants yet. You can start a new chat from Safe Launch.",
+  "@safeLaunchNoAssistants": {
+    "description": "Empty assistant picker in Safe Launch on a new installation."
+  },
+  "safeLaunchMore": "Load more",
+  "@safeLaunchMore": {
+    "description": "Button to load another page of conversation titles or assistant names in Safe Launch."
+  },
   "startupRecoveryExportButton": "Export a copy of my data",
   "startupRecoveryResetButton": "Start with an empty chat list",
   "startupRecoveryBusy": "Working…",

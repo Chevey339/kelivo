@@ -157,8 +157,11 @@ class _BackupEncryptionTileState extends State<BackupEncryptionTile> {
   }
 }
 
-Future<String?> backupPasswordForExport(BuildContext context) =>
-    _resolvePassword(context, offerRemember: true);
+Future<String?> backupPasswordForExport(
+  BuildContext context, {
+  SettingsProvider? settings,
+}) =>
+    _resolvePassword(context, offerRemember: true, settingsOverride: settings);
 
 Future<String?> backupPasswordForRemembering(BuildContext context) =>
     _resolvePassword(context, offerRemember: false);
@@ -166,8 +169,9 @@ Future<String?> backupPasswordForRemembering(BuildContext context) =>
 Future<String?> _resolvePassword(
   BuildContext context, {
   required bool offerRemember,
+  SettingsProvider? settingsOverride,
 }) async {
-  final settings = context.read<SettingsProvider>();
+  final settings = settingsOverride ?? context.read<SettingsProvider>();
   var remember = false;
   final password = await settings.resolveBackupEncryptionPassword(() async {
     if (!context.mounted) return null;

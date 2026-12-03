@@ -12,6 +12,7 @@ final class BusinessStartupGate {
   static Future<BusinessPreferences> migrateAndLoad({
     required BusinessRepository repository,
     required LegacyBusinessPreferences legacyPreferences,
+    bool loadPreferences = true,
   }) async {
     // A failed migration must reach the startup failure screen. Exposing the
     // rolled-back database would let providers seed new default identities
@@ -21,7 +22,7 @@ final class BusinessStartupGate {
       legacyPreferences: legacyPreferences,
     ).run();
     final preferences = BusinessPreferences(repository);
-    await preferences.load();
+    if (loadPreferences) await preferences.load();
     return preferences;
   }
 }

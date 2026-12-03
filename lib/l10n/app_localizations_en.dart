@@ -1866,6 +1866,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startupRecoveryRepairButton => 'Repair and restart';
 
   @override
+  String get safeLaunchTitle => 'Safe Launch';
+
+  @override
+  String get safeLaunchHint =>
+      'Start a new chat or manage your data without opening previous conversations.';
+
+  @override
+  String get safeLaunchNewChat => 'Start a new chat';
+
+  @override
+  String get safeLaunchChooseAssistant => 'Start with another assistant';
+
+  @override
+  String get safeLaunchDeleteChat => 'Delete a conversation';
+
+  @override
+  String get safeLaunchExport => 'Export a full backup';
+
+  @override
+  String get safeLaunchNoAssistants =>
+      'No assistants yet. You can start a new chat from Safe Launch.';
+
+  @override
+  String get safeLaunchMore => 'Load more';
+
+  @override
   String get startupRecoveryExportButton => 'Export a copy of my data';
 
   @override

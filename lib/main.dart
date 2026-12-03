@@ -14,6 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'dart:async';
+
+import 'features/safe_launch/safe_launch.dart';
+import 'features/safe_launch/safe_launch_page.dart';
 import 'dart:ui' show AppExitResponse;
 import 'l10n/app_localizations.dart';
 import 'features/home/pages/home_page.dart';
@@ -240,8 +243,31 @@ void _wireWorkspaceServices(BuildContext ctx) {
 Future<void> main(List<String> arguments) async {
   await runZoned(
     () async {
+      SafeLaunchStartup? safeStartup;
+      void showSafeMenu(SafeLaunchStartup startup) {
+        runApp(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: SafeLaunchPage(
+              access: startup.access,
+              onStart: startup.start,
+            ),
+          ),
+        );
+      }
+
       try {
         WidgetsFlutterBinding.ensureInitialized();
+        if (Platform.isIOS) {
+          await IosSafeLaunchShortcut.install();
+          if (IosSafeLaunchShortcut.takePending()) {
+            final startup = safeStartup = SafeLaunchStartup();
+            showSafeMenu(startup);
+            await startup.requested;
+          }
+        }
         // Balance polling follows the badge's visibility after each frame.
         VisibilityDetectorController.instance.updateInterval = Duration.zero;
         await DesktopStartupService.prepareLaunch(arguments);
@@ -267,6 +293,7 @@ Future<void> main(List<String> arguments) async {
         }
         final appDataDirectory = await AppDirectories.getAppDataDirectory();
         final upgradeProgress = _DatabaseUpgradePresentation();
+        final onUpgrade = safeStartup == null ? upgradeProgress.show : null;
         final retained = await AppDirectories.documentsDirectoryFor(
           appDataDirectory,
         );
@@ -275,15 +302,17 @@ Future<void> main(List<String> arguments) async {
             await PrivateDataStorage.prepare(
               source: retained,
               target: appDataDirectory,
-              onUpgradeStage: upgradeProgress.show,
-              onCopying: () => runApp(
-                _StartupProgressApp.restore(
-                  progress: ValueNotifier<RestoreStartupProgress>((
-                    stage: RestoreStartupStage.protectingData,
-                    detail: null,
-                  )),
-                ),
-              ),
+              onUpgradeStage: onUpgrade,
+              onCopying: safeStartup != null
+                  ? null
+                  : () => runApp(
+                      _StartupProgressApp.restore(
+                        progress: ValueNotifier<RestoreStartupProgress>((
+                          stage: RestoreStartupStage.protectingData,
+                          detail: null,
+                        )),
+                      ),
+                    ),
             );
             upgradeProgress.finish();
           } catch (error, stackTrace) {
@@ -318,7 +347,7 @@ Future<void> main(List<String> arguments) async {
                 detail: null,
               ))
             : null;
-        if (restoreProgress != null) {
+        if (restoreProgress != null && safeStartup == null) {
           await _showStartupWindow();
           runApp(_StartupProgressApp.restore(progress: restoreProgress));
         }
@@ -334,9 +363,7 @@ Future<void> main(List<String> arguments) async {
                   appDataDirectory: appDataDirectory,
                   businessLease: businessLease,
                   diagnostics: restoreDiagnostics,
-                  onUpgradeStage: restoreProgress == null
-                      ? upgradeProgress.show
-                      : null,
+                  onUpgradeStage: restoreProgress == null ? onUpgrade : null,
                   onStage: restoreProgress == null
                       ? null
                       : (stage) => restoreProgress.value = (
@@ -379,7 +406,9 @@ Future<void> main(List<String> arguments) async {
             );
             if (retry == null) return;
             await retry.future;
-            if (restoreProgress != null) {
+            if (safeStartup != null) {
+              showSafeMenu(safeStartup);
+            } else if (restoreProgress != null) {
               restoreProgress.value = (
                 stage: RestoreStartupStage.checkingBackup,
                 detail: null,
@@ -426,7 +455,7 @@ Future<void> main(List<String> arguments) async {
               recoverInterruptedUpgrade: (directory) =>
                   DatabaseInstallationGate.recoverPreMigrationBackups(
                     directory,
-                    onUpgradeStage: upgradeProgress.show,
+                    onUpgradeStage: onUpgrade,
                   ),
             );
             if (migrationDecision.needsMigration) {
@@ -446,7 +475,7 @@ Future<void> main(List<String> arguments) async {
             final installationReceipt =
                 await DatabaseInstallationGate.ensureReady(
                   appDataDirectory: appDataDirectory,
-                  onUpgradeStage: upgradeProgress.show,
+                  onUpgradeStage: onUpgrade,
                   allowDatabaseIdentityChange:
                       restoreOutcome?.selectedComponents.contains(
                         RestoreComponent.database,
@@ -481,6 +510,7 @@ Future<void> main(List<String> arguments) async {
                   await BusinessStartupGate.migrateAndLoad(
                     repository: databaseLease.businessRepository,
                     legacyPreferences: legacyPreferences,
+                    loadPreferences: safeStartup == null,
                   );
               if (Platform.isWindows) {
                 await BackupPartials.installationId(loadedBusinessPreferences);
@@ -539,9 +569,30 @@ Future<void> main(List<String> arguments) async {
           }
         }
         // Desktop exit hook: stop producers, drain writes, then close SQLite.
+        if (Platform.isIOS &&
+            IosSafeLaunchShortcut.takePending() &&
+            safeStartup == null) {
+          safeStartup = SafeLaunchStartup();
+          showSafeMenu(safeStartup);
+        }
         final chatService = ChatService(
           existingRepository: processDatabaseLease.chatRepository,
+          safeLaunch: safeStartup != null,
         );
+        SafeChatStart? safeChat;
+        if (safeStartup != null) {
+          safeStartup.ready.complete(
+            SafeLaunchData(
+              chatService,
+              processDatabaseLease.businessRepository,
+              businessPreferences,
+            ),
+          );
+          safeChat = await safeStartup.enter.future;
+          // No saved shortcut is carried into the newly opened home page.
+          IosSafeLaunchShortcut.takePending();
+          await businessPreferences.load();
+        }
         UsageRecorder.instance
           ..isTemporaryConversation = chatService.isTemporaryConversation
           ..attach(processDatabaseLease.chatRepository.usageLedger);
@@ -568,6 +619,7 @@ Future<void> main(List<String> arguments) async {
         runApp(
           MyApp(
             databaseLease: processDatabaseLease,
+            safeChat: safeChat,
             mediaRunner: mediaRunner,
             chatService: chatService,
             businessPreferences: businessPreferences,
@@ -575,8 +627,9 @@ Future<void> main(List<String> arguments) async {
             restoreOutcome: restoreOutcome?.state,
           ),
         );
+        safeStartup?.opened.complete();
       } catch (error, stackTrace) {
-        if (!DesktopStartupService.isDesktop) {
+        if (!DesktopStartupService.isDesktop && safeStartup == null) {
           Error.throwWithStackTrace(error, stackTrace);
         }
         stderr.writeln('[DesktopStartup] $error\n$stackTrace');
@@ -585,7 +638,9 @@ Future<void> main(List<String> arguments) async {
           _RestoreFailureApp(
             report: StartupFailureReport.capture(
               stage: StartupFailureStage.databaseAdmission,
-              step: 'desktop_initialization',
+              step: safeStartup == null
+                  ? 'desktop_initialization'
+                  : 'safe_launch',
               error: error,
               stackTrace: stackTrace,
             ),
@@ -905,8 +960,10 @@ class MyApp extends StatelessWidget {
     required this.businessPreferences,
     required this.appDataDirectory,
     this.restoreOutcome,
+    this.safeChat,
   });
 
+  final SafeChatStart? safeChat;
   final ChatDatabaseLease databaseLease;
   final ChatService chatService;
   final MediaGenerationRunner mediaRunner;
@@ -1380,7 +1437,7 @@ class MyApp extends StatelessWidget {
                 navigatorObservers: <NavigatorObserver>[routeObserver],
                 home: RestoreOutcomeNotice(
                   outcome: restoreOutcome,
-                  child: _selectHome(),
+                  child: _selectHome(safeChat),
                 ),
                 builder: (ctx, child) {
                   final appTheme = Theme.of(ctx);
@@ -1520,14 +1577,14 @@ class MyApp extends StatelessWidget {
   }
 }
 
-Widget _selectHome() {
+Widget _selectHome(SafeChatStart? safeChat) {
   // Mobile remains the default platform. Desktop is an added platform.
   if (kIsWeb) return const HomePage();
   final isDesktop =
       defaultTargetPlatform == TargetPlatform.macOS ||
       defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.linux;
-  return isDesktop ? const DesktopHomePage() : const HomePage();
+  return isDesktop ? const DesktopHomePage() : HomePage(safeChat: safeChat);
 }
 
 // Overrides logic is implemented within SettingsProvider now.

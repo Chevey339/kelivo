@@ -86,10 +86,27 @@ Future<bool> runBackupTask(
 }
 
 Future<void> runLocalFileBackup(BuildContext context) async {
-  final l10n = AppLocalizations.of(context)!;
   final backup = context.read<BackupProvider>();
   final reminder = context.read<BackupReminderProvider>();
   final config = context.read<SettingsProvider>().webDavConfig;
+  await exportLocalBackup(
+    context,
+    prepare: (handle) async => backup.exportToFile(
+      config,
+      password: await backupPasswordForExport(context),
+      onProgress: handle.report,
+      cancelToken: handle.cancelToken,
+    ),
+    onSaved: reminder.recordBackupCompleted,
+  );
+}
+
+Future<void> exportLocalBackup(
+  BuildContext context, {
+  required Future<File> Function(BackupTaskHandle handle) prepare,
+  Future<void> Function()? onSaved,
+}) async {
+  final l10n = AppLocalizations.of(context)!;
   await runBackupTask(
     context,
     title: l10n.backupPageExportToFile,
@@ -97,12 +114,7 @@ Future<void> runLocalFileBackup(BuildContext context) async {
       backupRestoreErrorMessage(l10n, error),
     ),
     task: (handle) async {
-      final file = await backup.exportToFile(
-        config,
-        password: await backupPasswordForExport(context),
-        onProgress: handle.report,
-        cancelToken: handle.cancelToken,
-      );
+      final file = await prepare(handle);
       await DataSync.completeLocalFileExport(
         exported: file,
         persist: (file) async {
@@ -160,7 +172,7 @@ Future<void> runLocalFileBackup(BuildContext context) async {
               onProgress: handle.report,
             );
           }
-          await reminder.recordBackupCompleted();
+          await onSaved?.call();
         },
       );
     },

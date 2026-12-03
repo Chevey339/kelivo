@@ -1,3 +1,4 @@
+import 'package:Kelivo/features/safe_launch/safe_launch.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart'
     show ReasoningSegmentData;
 import 'package:Kelivo/core/database/app_database.dart';
@@ -2157,6 +2158,67 @@ void main() {
       if (exception != null) throw exception;
     });
   }
+
+  testWidgets(
+    'safe launch opens a blank persistent chat and preserves the old image and draft',
+    (tester) async {
+      final controller = await pumpHarness(tester, withComposer: true);
+      await tester.runAsync(() async {
+        await settings.setNewChatOnLaunch(false);
+        final originalAssistant = assistantProvider.currentAssistantId;
+        final target = await assistantProvider.addAssistant(
+          name: 'Safe assistant',
+        );
+        await assistantProvider.updateAssistant(
+          assistantProvider
+              .getById(target)!
+              .copyWith(
+                presetMessages: [
+                  PresetMessage(role: 'assistant', content: 'old preset'),
+                ],
+              ),
+        );
+        await assistantProvider.setCurrentAssistant(originalAssistant!);
+        final old = await service.createConversation(
+          title: 'Image history',
+          assistantId: originalAssistant,
+        );
+        final reply = await service.addMessage(
+          conversationId: old.id,
+          role: 'assistant',
+          content: '![image](data:image/png;base64,AAAA)',
+        );
+        final draft = await service.createDraftConversation(
+          assistantId: target,
+          reuseNewEntry: true,
+        );
+        final drafts = service.composerDrafts!;
+        await drafts.load(draft.id, assistantId: target);
+        drafts.setInput(draft.id, const ComposerDraftInput(text: 'unsent'));
+        await drafts.flush();
+
+        await controller.initChat(safeStart: SafeChatStart(target));
+        final fresh = controller.currentConversation!;
+        expect(fresh.id, isNot(anyOf(old.id, draft.id)));
+        expect(fresh.assistantId, target);
+        expect(assistantProvider.currentAssistantId, target);
+        expect(controller.messages, isEmpty);
+        expect(
+          (await repository.getMessagesByIds([reply.id])).single.content,
+          reply.content,
+        );
+        expect(drafts.newEntry(target)!.id, draft.id);
+        expect((await drafts.load(draft.id)).active.text, 'unsent');
+        expect(await repository.getConversation(fresh.id), isNotNull);
+        expect(settings.newChatOnLaunch, isFalse);
+        await controller.startSafeChat(null);
+        expect(controller.currentConversation!.id, isNot(fresh.id));
+        expect(controller.currentConversation!.assistantId, target);
+        expect(controller.messages, isEmpty);
+      });
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('orphaned assistant history still accepts a composer send', (
     tester,

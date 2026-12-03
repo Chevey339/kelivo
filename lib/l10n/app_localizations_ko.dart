@@ -1825,6 +1825,31 @@ class AppLocalizationsKo extends AppLocalizations {
   String get startupRecoveryRepairButton => '복구 후 재시작';
 
   @override
+  String get safeLaunchTitle => '안전 실행';
+
+  @override
+  String get safeLaunchHint => '이전 대화를 열지 않고 새 대화를 시작하거나 데이터를 관리할 수 있습니다.';
+
+  @override
+  String get safeLaunchNewChat => '새 대화 시작';
+
+  @override
+  String get safeLaunchChooseAssistant => '다른 어시스턴트로 시작';
+
+  @override
+  String get safeLaunchDeleteChat => '대화 삭제';
+
+  @override
+  String get safeLaunchExport => '전체 백업 내보내기';
+
+  @override
+  String get safeLaunchNoAssistants =>
+      '아직 어시스턴트가 없습니다. 안전 실행에서 새 대화를 시작할 수 있습니다.';
+
+  @override
+  String get safeLaunchMore => '더 보기';
+
+  @override
   String get startupRecoveryExportButton => '내 데이터 사본 내보내기';
 
   @override

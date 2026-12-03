@@ -1,3 +1,7 @@
+import '../../../core/database/business_preferences.dart';
+import '../../../core/database/business_repository.dart';
+import '../../safe_launch/safe_launch.dart';
+import '../../safe_launch/safe_launch_page.dart';
 import '../../../core/providers/update_provider.dart';
 import '../../media/pages/media_creation_page.dart';
 import '../../media/providers/media_creation_controller.dart';
@@ -108,7 +112,8 @@ import 'package:Kelivo/theme/app_semantic_colors.dart';
 enum HomeSurface { chat, creation }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.safeChat});
+  final SafeChatStart? safeChat;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -573,7 +578,10 @@ class _HomePageState extends State<HomePage>
     _controller.addListener(_onControllerChanged);
     _drawerController.addListener(_onDrawerValueChanged);
 
-    _chatReady = _controller.initChat();
+    _chatReady = _controller.initChat(safeStart: widget.safeChat);
+    if (Platform.isIOS) {
+      IosSafeLaunchShortcut.listen(_requestSafeMenu);
+    }
     _navigationSub = ChatActionBus.instance.navigationStream.listen(
       _handleChatNavigation,
     );
@@ -626,6 +634,7 @@ class _HomePageState extends State<HomePage>
 
   @override
   void dispose() {
+    if (Platform.isIOS) IosSafeLaunchShortcut.listen(null);
     unawaited(_navigationSub?.cancel());
     try {
       WidgetsBinding.instance.removeObserver(this);
@@ -855,6 +864,52 @@ class _HomePageState extends State<HomePage>
     });
   }
 
+  bool _safeMenuOpen = false;
+
+  void _requestSafeMenu() {
+    if (_safeMenuOpen || !mounted) return;
+    _safeMenuOpen = true;
+    _chatNavigationSerial++;
+    _controller.setSafeLaunchMenuOpen(true);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      final home = ModalRoute.of(context);
+      try {
+        await navigator.push<void>(
+          MaterialPageRoute(
+            builder: (_) => SafeLaunchPage(
+              access: () async {
+                await _chatReady;
+                if (!mounted) throw StateError('home_closed');
+                return SafeLaunchData(
+                  context.read<ChatService>(),
+                  context.read<BusinessRepository>(),
+                  context.read<BusinessPreferences>(),
+                );
+              },
+              onStart: (id) async {
+                await _chatReady;
+                if (!mounted) return;
+                await _controller.startSafeChat(id);
+                if (!mounted) return;
+                _drawerController.jumpTo(0);
+                _openChatSurface();
+                navigator.popUntil((route) => route == home || route.isFirst);
+              },
+            ),
+          ),
+        );
+      } finally {
+        if (mounted) {
+          _safeMenuOpen = false;
+          _controller.setSafeLaunchMenuOpen(false);
+        }
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   void _initIncomingShares() {
     if (!PlatformUtils.isMobile) return;
     _incomingShares = IncomingShareService()
@@ -867,7 +922,11 @@ class _HomePageState extends State<HomePage>
     });
     _mediaController.cancelShareImport = () =>
         unawaited(_incomingShares!.cancelImport());
-    WidgetsBinding.instance.addPostFrameCallback((_) => _readIncomingShares());
+    if (widget.safeChat == null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _readIncomingShares(),
+      );
+    }
   }
 
   void _showIncomingShareFailure() {
@@ -881,15 +940,15 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _readIncomingShares() async {
     final service = _incomingShares;
-    if (service == null || !mounted) return;
+    if (service == null || !mounted || _safeMenuOpen) return;
     _incomingShareChanged = true;
     if (_readingIncomingShares) return;
     _readingIncomingShares = true;
     try {
       await _chatReady;
-      if (!mounted) return;
+      if (!mounted || _safeMenuOpen) return;
       final drafts = context.read<ChatService>().composerDrafts;
-      while (mounted && _incomingShareChanged) {
+      while (mounted && !_safeMenuOpen && _incomingShareChanged) {
         _incomingShareChanged = false;
         final pendingShares = await service.pending();
         final shares = <IncomingShare>[];
@@ -901,7 +960,7 @@ class _HomePageState extends State<HomePage>
             shares.add(share);
           }
         }
-        if (!mounted || shares.isEmpty) continue;
+        if (!mounted || _safeMenuOpen || shares.isEmpty) continue;
         final hasContent = shares.any(
           (share) => share.text.trim().isNotEmpty || share.files.isNotEmpty,
         );
@@ -912,7 +971,7 @@ class _HomePageState extends State<HomePage>
           ).popUntil((route) => route == homeRoute || route.isFirst);
           _drawerController.close();
           await WidgetsBinding.instance.endOfFrame;
-          if (!mounted) return;
+          if (!mounted || _safeMenuOpen) return;
           final ChatInputData input;
           try {
             input = await service.prepare(
@@ -923,10 +982,13 @@ class _HomePageState extends State<HomePage>
             await service.acknowledge(shares);
             continue;
           }
+          if (!mounted || _safeMenuOpen) {
+            await service.discardPrepared(input);
+            return;
+          }
           var accepted = false;
           var completed = false;
           try {
-            if (!mounted) return;
             // Check the current draft at delivery time: preparing a large
             // attachment may take long enough for the user to keep typing.
             accepted = await _controller.acceptIncomingShareDraft(
@@ -1053,6 +1115,7 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _handleChatNavigation(ChatNavigationAction action) async {
     if (!mounted ||
+        _safeMenuOpen ||
         _controller.isDesktopPlatform && _homeRoute?.isCurrent == false) {
       return;
     }

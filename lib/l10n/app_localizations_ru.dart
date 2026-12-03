@@ -1897,6 +1897,32 @@ class AppLocalizationsRu extends AppLocalizations {
   String get startupRecoveryRepairButton => 'Исправить и перезапустить';
 
   @override
+  String get safeLaunchTitle => 'Безопасный запуск';
+
+  @override
+  String get safeLaunchHint =>
+      'Начните новый чат или управляйте данными, не открывая предыдущие чаты.';
+
+  @override
+  String get safeLaunchNewChat => 'Начать новый чат';
+
+  @override
+  String get safeLaunchChooseAssistant => 'Начать с другим ассистентом';
+
+  @override
+  String get safeLaunchDeleteChat => 'Удалить чат';
+
+  @override
+  String get safeLaunchExport => 'Экспортировать полную резервную копию';
+
+  @override
+  String get safeLaunchNoAssistants =>
+      'Ассистентов пока нет. Вы можете начать новый чат из Безопасного запуска.';
+
+  @override
+  String get safeLaunchMore => 'Загрузить ещё';
+
+  @override
   String get startupRecoveryExportButton => 'Экспортировать копию моих данных';
 
   @override

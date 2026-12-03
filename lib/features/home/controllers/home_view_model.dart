@@ -1276,7 +1276,10 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Returns this request's new or reused entry even if navigation changes
   /// while its preset messages are being persisted.
-  Future<Conversation?> createNewConversation({String? assistantId}) async {
+  Future<Conversation?> createNewConversation({
+    String? assistantId,
+    bool fresh = false,
+  }) async {
     // Flush current conversation progress before creating new
     await _chatActions.flushConversationProgress(currentConversation);
     if (!_contextProvider.mounted) return null;
@@ -1298,11 +1301,19 @@ class HomeViewModel extends ChangeNotifier {
     final existingEntryId = _chatService.composerDrafts
         ?.newEntry(targetAssistantId)
         ?.id;
-    final conversation = await _chatService.createDraftConversation(
-      title: getTitleForLocale(_contextProvider),
-      assistantId: targetAssistantId,
-      reuseNewEntry: true,
-    );
+    final title = getTitleForLocale(_contextProvider);
+    // A safe launch owns a new history entry, so both its draft and the
+    // assistant's previous unsent draft remain reachable.
+    final conversation = fresh
+        ? await _chatService.createConversation(
+            title: title,
+            assistantId: targetAssistantId,
+          )
+        : await _chatService.createDraftConversation(
+            title: title,
+            assistantId: targetAssistantId,
+            reuseNewEntry: true,
+          );
 
     final restoringEntry = existingEntryId == conversation.id;
     if (restoringEntry) {
@@ -1318,7 +1329,7 @@ class HomeViewModel extends ChangeNotifier {
     );
     notifyListeners();
 
-    if (restoringEntry) return conversation;
+    if (restoringEntry || fresh) return conversation;
 
     // Inject assistant preset messages into new conversation (ordered)
     try {

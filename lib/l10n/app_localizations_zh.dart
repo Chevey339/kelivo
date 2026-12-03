@@ -1785,6 +1785,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get startupRecoveryRepairButton => '修复并重启';
 
   @override
+  String get safeLaunchTitle => '安全启动';
+
+  @override
+  String get safeLaunchHint => '在这里可以新建对话或管理数据，无需打开旧对话。';
+
+  @override
+  String get safeLaunchNewChat => '直接新建对话';
+
+  @override
+  String get safeLaunchChooseAssistant => '选择助手并新建对话';
+
+  @override
+  String get safeLaunchDeleteChat => '删除对话';
+
+  @override
+  String get safeLaunchExport => '导出完整备份';
+
+  @override
+  String get safeLaunchNoAssistants => '暂无助手，可以返回安全启动页直接新建对话。';
+
+  @override
+  String get safeLaunchMore => '加载更多';
+
+  @override
   String get startupRecoveryExportButton => '导出我的数据副本';
 
   @override
@@ -20621,6 +20645,30 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get startupRecoveryRepairButton => '修复并重启';
+
+  @override
+  String get safeLaunchTitle => '安全启动';
+
+  @override
+  String get safeLaunchHint => '在这里可以新建对话或管理数据，无需打开旧对话。';
+
+  @override
+  String get safeLaunchNewChat => '直接新建对话';
+
+  @override
+  String get safeLaunchChooseAssistant => '选择助手并新建对话';
+
+  @override
+  String get safeLaunchDeleteChat => '删除对话';
+
+  @override
+  String get safeLaunchExport => '导出完整备份';
+
+  @override
+  String get safeLaunchNoAssistants => '暂无助手，可以返回安全启动页直接新建对话。';
+
+  @override
+  String get safeLaunchMore => '加载更多';
 
   @override
   String get startupRecoveryExportButton => '导出我的数据副本';
@@ -39465,6 +39513,30 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get startupRecoveryRepairButton => '修復並重新啟動';
+
+  @override
+  String get safeLaunchTitle => '安全啟動';
+
+  @override
+  String get safeLaunchHint => '在此可新建對話或管理資料，無需開啟舊對話。';
+
+  @override
+  String get safeLaunchNewChat => '直接新建對話';
+
+  @override
+  String get safeLaunchChooseAssistant => '選擇助手並新建對話';
+
+  @override
+  String get safeLaunchDeleteChat => '刪除對話';
+
+  @override
+  String get safeLaunchExport => '匯出完整備份';
+
+  @override
+  String get safeLaunchNoAssistants => '尚無助手，可返回安全啟動頁直接新建對話。';
+
+  @override
+  String get safeLaunchMore => '載入更多';
 
   @override
   String get startupRecoveryExportButton => '匯出我的資料副本';

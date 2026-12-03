@@ -1878,6 +1878,32 @@ class AppLocalizationsTr extends AppLocalizations {
   String get startupRecoveryRepairButton => 'Onar ve yeniden başlat';
 
   @override
+  String get safeLaunchTitle => 'Güvenli Başlatma';
+
+  @override
+  String get safeLaunchHint =>
+      'Önceki sohbetleri açmadan yeni bir sohbet başlatın veya verilerinizi yönetin.';
+
+  @override
+  String get safeLaunchNewChat => 'Yeni sohbet başlat';
+
+  @override
+  String get safeLaunchChooseAssistant => 'Başka bir asistanla başlat';
+
+  @override
+  String get safeLaunchDeleteChat => 'Bir sohbeti sil';
+
+  @override
+  String get safeLaunchExport => 'Tam yedek dışa aktar';
+
+  @override
+  String get safeLaunchNoAssistants =>
+      'Henüz asistan yok. Güvenli Başlatma\'dan yeni bir sohbet başlatabilirsiniz.';
+
+  @override
+  String get safeLaunchMore => 'Daha fazla yükle';
+
+  @override
   String get startupRecoveryExportButton =>
       'Verilerimin bir kopyasını dışa aktar';
 

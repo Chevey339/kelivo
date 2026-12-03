@@ -11,3 +11,4 @@
 "NSSpeechRecognitionUsageDescription" = "Kelivo는 사용자가 녹음하기로 선택한 오디오를 텍스트로 변환하기 위해 시스템 음성 인식을 사용합니다. 데이터는 시스템에서 처리되며 Kelivo는 이 정보를 수집하지 않습니다.";
 "NSPhotoLibraryAddUsageDescription" = "사진 보관함에 이미지를 저장할 수 있도록 허용합니다. 데이터는 로컬에 저장됩니다.";
 "NSPhotoLibraryUsageDescription" = "아바타를 선택하기 위해 사진에 접근할 수 있도록 허용합니다.";
+"Safe Launch" = "안전 실행";

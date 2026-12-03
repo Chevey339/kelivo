@@ -88,6 +88,17 @@
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
     <true/>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>kelivo.safeLaunch</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Safe Launch</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>shield</string>
+		</dict>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>
