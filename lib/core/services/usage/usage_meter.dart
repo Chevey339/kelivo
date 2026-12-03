@@ -42,7 +42,7 @@ final class UsageMeter {
   bool _usageEstimated = false;
   bool _roundEnded = false;
   bool _finished = false;
-  int _written = 0;
+  bool _isToolRound = false;
   UsagePrice? _price;
   bool _priceResolved = false;
 
@@ -110,6 +110,7 @@ final class UsageMeter {
 
   /// Moves on to the request after the one just written.
   void _advance(_Round? next) {
+    if (_roundEnded) _isToolRound = true;
     _carried
       ..absorb(_round.output)
       ..absorb(_results);
@@ -186,10 +187,9 @@ final class UsageMeter {
     }
     final first = round.firstAt;
     final end = round.lastAt ?? _clock.elapsedMicroseconds;
-    final purpose = _written > 0 && attribution.purpose == UsagePurpose.chat
+    final purpose = _isToolRound && attribution.purpose == UsagePurpose.chat
         ? UsagePurpose.toolRound
         : attribution.purpose;
-    _written++;
     emit(
       UsageEvent(
         timestamp: round.endedAt ?? _now(),
