@@ -24,6 +24,7 @@ import '../../../core/services/media/fal_model_discovery.dart';
 import '../../../core/services/media/media_adapter_resolver.dart';
 import '../../../core/services/media/media_generation_runner.dart';
 import '../../../core/services/media/media_models.dart';
+import '../../../core/services/media/media_model_overrides.dart';
 import '../../../core/services/media/media_request.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../core/services/model_spec/model_list_metadata_cache.dart';
@@ -418,13 +419,13 @@ class MediaCreationController extends ChangeNotifier {
     final refs = imageReferences(topicId).length;
     final inputs = _currentFalInputs(choice);
     return inputs == null
-        ? choice.capabilities.outputLimit(
+        ? capabilities!.outputLimit(
             refs,
-            format: choice.capabilities.generationOnlyFormats.isEmpty
+            format: capabilities!.generationOnlyFormats.isEmpty
                 ? null
                 : _formatsFor(topicId).output,
           )
-        : FalMediaAdapter.requestLimit(choice.capabilities, refs, inputs);
+        : FalMediaAdapter.requestLimit(capabilities!, refs, inputs);
   }
 
   int get count {
@@ -443,7 +444,7 @@ class MediaCreationController extends ChangeNotifier {
       frame(topicId, MediaReferenceRole.firstFrame) != null;
 
   List<String> ratiosFor(String? topicId) {
-    final caps = model?.capabilities;
+    final caps = capabilities;
     if (caps == null || framesLockRatio(topicId)) {
       return const ['auto'];
     }
@@ -568,8 +569,7 @@ class MediaCreationController extends ChangeNotifier {
   }
 
   List<MediaParameter> platformOptionsFor(String? topicId) {
-    final options =
-        model?.capabilities.platformOptions ?? const <MediaParameter>[];
+    final options = capabilities?.platformOptions ?? const <MediaParameter>[];
     final hasLastFrame =
         showsFrames(topicId) &&
         frame(topicId, MediaReferenceRole.lastFrame) != null;
@@ -586,7 +586,7 @@ class MediaCreationController extends ChangeNotifier {
   }
 
   List<int> durationsFor(String? topicId) =>
-      model?.capabilities.durationsFor(
+      capabilities?.durationsFor(
         hasLastFrame:
             showsFrames(topicId) &&
             frame(topicId, MediaReferenceRole.lastFrame) != null,
@@ -600,7 +600,7 @@ class MediaCreationController extends ChangeNotifier {
   }
 
   List<String> resolutionsFor(String? topicId) {
-    final caps = model?.capabilities;
+    final caps = capabilities;
     if (caps == null) return const [];
     final candidates = caps.resolutionsFor(
       hasLastFrame:
@@ -659,6 +659,66 @@ class MediaCreationController extends ChangeNotifier {
 
   Map<String, dynamic> get parameters =>
       _currentOptions.parameters[model?.key] ?? const {};
+
+  /// Capabilities with the composer's live mode switch applied.
+  MediaCapabilities? get capabilities {
+    final choice = model;
+    final base = choice?.capabilities;
+    if (base == null || mode != MediaMode.video) return base;
+    final flag = parameters['referenceMode'];
+    if (flag == 'reference' || flag == true) {
+      return const MediaModelOverrides(
+        referenceMode: true,
+        firstFrame: false,
+        lastFrame: false,
+      ).apply(base, video: true);
+    }
+    if (flag == 'none' || flag == false) {
+      return const MediaModelOverrides(
+        referenceMode: false,
+        firstFrame: false,
+        lastFrame: false,
+      ).apply(base, video: true);
+    }
+    if (flag == 'frames') {
+      return const MediaModelOverrides(
+        referenceMode: false,
+        firstFrame: true,
+        lastFrame: true,
+      ).apply(base, video: true);
+    }
+    return base;
+  }
+
+  /// One of `frames`, `reference` or `none`.
+  String get composerMode {
+    final caps = capabilities;
+    if (caps == null || mode != MediaMode.video) return 'frames';
+    if (caps.usesReferenceImages) return 'reference';
+    if (caps.frameRoles.isNotEmpty) return 'frames';
+    return 'none';
+  }
+
+  void setComposerMode(String value) => setParameter('referenceMode', value);
+
+  /// Modes the current model can actually use, in cycle order.
+  List<String> get composerModeOptions {
+    final base = model?.capabilities;
+    if (mode != MediaMode.video || base == null) return const [];
+    if (base.requiresFirstFrame || base.requiresLastFrame) return const [];
+    final frames = base.frameRoles.isNotEmpty;
+    final reference = base.referenceMode;
+    final options = [if (frames) 'frames', if (reference) 'reference', 'none'];
+    return options.length > 1 ? options : const [];
+  }
+
+  /// Cycles through the modes this model supports.
+  void cycleComposerMode() {
+    final options = composerModeOptions;
+    if (options.isEmpty) return;
+    final index = options.indexOf(composerMode);
+    setComposerMode(options[(index + 1) % options.length]);
+  }
 
   void setParameter(String field, Object? value) {
     final selected = model;
@@ -739,12 +799,24 @@ class MediaCreationController extends ChangeNotifier {
     topicId,
   ).references.where((ref) => ref.role == MediaReferenceRole.image).toList();
 
+  /// Image, video and audio references, in draft order (frames excluded).
+  List<MediaReference> mediaReferences(String? topicId) => draftFor(topicId)
+      .references
+      .where(
+        (ref) =>
+            ref.role != MediaReferenceRole.firstFrame &&
+            ref.role != MediaReferenceRole.lastFrame,
+      )
+      .toList();
+
   bool showsFrames(String? topicId) {
-    final caps = model?.capabilities;
+    final caps = capabilities;
     return mode == MediaMode.video &&
         caps != null &&
         caps.frameRoles.isNotEmpty &&
-        (caps.requiresFirstFrame || draftFor(topicId).videoFrames);
+        (caps.requiresFirstFrame ||
+            draftFor(topicId).videoFrames ||
+            composerMode == 'frames');
   }
 
   bool addsImagesAsFrames(String? topicId) =>
@@ -816,25 +888,48 @@ class MediaCreationController extends ChangeNotifier {
   /// Adds a remote URL as a reference of the given role (reference image /
   /// video / audio) without snapshotting to a local managed file. Only
   /// meaningful for video generation where remote reference media is allowed.
-  void addReferenceUrl(
-    String? topicId,
-    String url,
-    MediaReferenceRole role,
-  ) {
+  void addReferenceUrl(String? topicId, String url, MediaReferenceRole role) {
     if (mode != MediaMode.video) return;
     final draft = draftFor(topicId);
+    final references = draft.references;
+    if (role == MediaReferenceRole.image) {
+      final existing = references.where((ref) => ref.role == role).toList();
+      if (existing.any((ref) => ref.path == url)) return;
+      final limit = capabilities?.maxReferences ?? 0;
+      if (limit > 0 && existing.length >= limit) return;
+      _drafts[topicId] = draft.copyWith(
+        references: [
+          ...references,
+          MediaReference(url, role: role),
+        ],
+      );
+      notifyListeners();
+      return;
+    }
     _drafts[topicId] = draft.copyWith(
       references: [
-        for (final ref in draft.references)
+        for (final ref in references)
           if (ref.role != role) ref,
         MediaReference(url, role: role),
       ],
     );
+    notifyListeners();
+  }
+
+  void removeReference(String? topicId, MediaReference reference) {
+    final draft = draftFor(topicId);
+    _drafts[topicId] = draft.copyWith(
+      references: [
+        for (final ref in draft.references)
+          if (!identical(ref, reference)) ref,
+      ],
+    );
+    notifyListeners();
   }
 
   bool canSubmit(String? topicId) {
     final selected = model;
-    final caps = selected?.capabilities;
+    final caps = capabilities;
     final options = parameters;
     final extra = extraParameters;
     if (selected == null ||
@@ -931,7 +1026,7 @@ class MediaCreationController extends ChangeNotifier {
     MediaReferenceRole? frameRole,
   }) {
     if (paths.isEmpty) return CreationReferenceResult.empty;
-    final caps = model?.capabilities;
+    final caps = capabilities;
     if (caps == null) return CreationReferenceResult.unsupported;
     final role = frameRole ?? nextImageFrame(topicId);
     if (mode == MediaMode.video && role != null) {
@@ -1167,7 +1262,7 @@ class MediaCreationController extends ChangeNotifier {
   }
 
   List<String> enhancementReferencePaths(String? topicId) {
-    final caps = model?.capabilities;
+    final caps = capabilities;
     if (caps == null) return const [];
     return {
       for (final reference in _effectiveReferences(topicId, caps))
@@ -1192,7 +1287,7 @@ class MediaCreationController extends ChangeNotifier {
     final choice = model;
     final draft = draftFor(topicId);
     if (choice == null) return null;
-    final caps = choice.capabilities;
+    final caps = capabilities!;
     final text = draft.prompt.trim();
     if (text.isEmpty && caps.requiresPrompt) return null;
     final prompt = text.isEmpty ? choice.spec.displayName : text;
@@ -1453,8 +1548,8 @@ class MediaCreationController extends ChangeNotifier {
     }
     final choices = modelsFor(MediaMode.image).where(
       (choice) =>
-          choice.capabilities.maxReferences > 0 &&
-          !choice.capabilities.platformOptions.any((field) => field.required),
+          capabilities!.maxReferences > 0 &&
+          !capabilities!.platformOptions.any((field) => field.required),
     );
     final current = _options[MediaMode.image]?.model;
     final original = batch(item.batchId);

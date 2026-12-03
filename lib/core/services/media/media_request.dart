@@ -64,7 +64,10 @@ class MediaReference {
       for (final v in values)
         if (v is Map &&
             v['path'] is String &&
-            (KelivoFileUri.isGenerationReference(v['path'] as String, batch.id) ||
+            (KelivoFileUri.isGenerationReference(
+                  v['path'] as String,
+                  batch.id,
+                ) ||
                 _isStoredUrlReference(v)))
           MediaReference.fromJson(Map<String, dynamic>.from(v))
         else
@@ -250,6 +253,7 @@ class MediaCapabilities {
     this.maxCombinedInputsAndOutputs,
     this.referenceVideo = false,
     this.referenceAudio = false,
+    this.referenceMode = false,
     this.sizes = const [],
     this.imageSizePresets = const {},
     this.qualities = const [],
@@ -280,6 +284,7 @@ class MediaCapabilities {
        protocolFrameRoles = base.protocolFrameRoles,
        fixedAspectRatio = base.fixedAspectRatio,
        maxReferenceImages = base.maxReferenceImages,
+       referenceMode = base.referenceMode,
        nativeProgress = base.nativeProgress,
        durations = base.durations,
        durationsWithLastFrame = base.durationsWithLastFrame,
@@ -346,7 +351,7 @@ class MediaCapabilities {
         !(exclusivePrompts && hasPrompt && hasShots);
   }
 
-  bool get usesReferenceImages => maxReferenceImages > 0;
+  bool get usesReferenceImages => referenceMode || maxReferenceImages > 0;
   final bool requiresReference;
   final ({int min, int max}) Function(Map<String, dynamic>)? referenceBounds;
   final int? maxCombinedInputsAndOutputs;
@@ -366,6 +371,7 @@ class MediaCapabilities {
   final Map<String, Map<String, String>> imageSizePresets;
   final bool supportsNegativePrompt, supportsSeed, supportsTransparent;
   final bool referenceVideo, referenceAudio;
+  final bool referenceMode;
   final List<MediaParameter> platformOptions;
 
   ({int min, int max}) referenceLimits(Map<String, dynamic> options) {

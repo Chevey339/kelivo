@@ -17445,6 +17445,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationResolution => '分辨率';
 
   @override
+  String get creationReferenceMode => '参考模式';
+
+  @override
+  String get creationReferenceModeHelp => '用多张参考图替代首帧/尾帧。';
+
+  @override
+  String get creationReferenceModeEnable => '启用参考模式';
+
+  @override
+  String get creationReferenceUrlSection => '参考媒体 URL';
+
+  @override
+  String get creationReferenceUrlHint => '粘贴图片、视频或音频的直链';
+
+  @override
+  String get creationModeNone => '不使用参考';
+
+  @override
   String get creationFirstLastFrame => '首尾帧';
 
   @override
@@ -17556,12 +17574,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creationReferenceImagesLabel => '参考图';
-
-  @override
-  String get creationReferenceVideo => '参考视频';
-
-  @override
-  String get creationReferenceAudio => '参考音频';
 
   @override
   String get creationReferenceDeleted => '这张参考图已删除';
@@ -17915,27 +17927,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creationPasteReference => '从剪贴板粘贴';
-
-  @override
-  String get creationPasteReferenceUrl => '粘贴参考 URL';
-
-  @override
-  String get creationReferenceUrlDialogTitle => '添加参考 URL';
-
-  @override
-  String get actionCancel => '取消';
-
-  @override
-  String get actionConfirm => '确定';
-
-  @override
-  String get creationAddImage => '图片';
-
-  @override
-  String get creationAddVideo => '视频';
-
-  @override
-  String get creationAddAudio => '音频';
 
   @override
   String get creationRecentImages => '最近的图片';
@@ -18891,6 +18882,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String statsMediaUnpriced(int count) {
     return '$count 个模型有未定价的请求';
   }
+
+  @override
+  String get creationReferenceVideo => '参考视频';
+
+  @override
+  String get creationReferenceAudio => '参考音频';
+
+  @override
+  String get creationPasteReferenceUrl => '粘贴参考 URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => '添加参考 URL';
+
+  @override
+  String get actionCancel => '取消';
+
+  @override
+  String get actionConfirm => '确定';
+
+  @override
+  String get creationAddImage => '图片';
+
+  @override
+  String get creationAddVideo => '视频';
+
+  @override
+  String get creationAddAudio => '音频';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -36334,6 +36352,24 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get creationResolution => '分辨率';
 
   @override
+  String get creationReferenceMode => '参考模式';
+
+  @override
+  String get creationReferenceModeHelp => '用多张参考图替代首帧/尾帧。';
+
+  @override
+  String get creationReferenceModeEnable => '启用参考模式';
+
+  @override
+  String get creationReferenceUrlSection => '参考媒体 URL';
+
+  @override
+  String get creationReferenceUrlHint => '粘贴图片、视频或音频的直链';
+
+  @override
+  String get creationModeNone => '不使用参考';
+
+  @override
   String get creationFirstLastFrame => '首尾帧';
 
   @override
@@ -37753,6 +37789,33 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String statsMediaUnpriced(int count) {
     return '$count 个模型有未定价的请求';
   }
+
+  @override
+  String get creationReferenceVideo => '参考视频';
+
+  @override
+  String get creationReferenceAudio => '参考音频';
+
+  @override
+  String get creationPasteReferenceUrl => '粘贴参考 URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => '添加参考 URL';
+
+  @override
+  String get actionCancel => '取消';
+
+  @override
+  String get actionConfirm => '确定';
+
+  @override
+  String get creationAddImage => '图片';
+
+  @override
+  String get creationAddVideo => '视频';
+
+  @override
+  String get creationAddAudio => '音频';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -55265,6 +55328,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get creationResolution => '解析度';
 
   @override
+  String get creationReferenceMode => '參考模式';
+
+  @override
+  String get creationReferenceModeHelp => '使用多張參考圖取代首幀/尾幀。';
+
+  @override
+  String get creationReferenceModeEnable => '啟用參考模式';
+
+  @override
+  String get creationReferenceUrlSection => '參考媒體 URL';
+
+  @override
+  String get creationReferenceUrlHint => '貼上圖片、影片或音訊的直連網址';
+
+  @override
+  String get creationModeNone => '不使用參考';
+
+  @override
   String get creationFirstLastFrame => '首尾幀';
 
   @override
@@ -56700,4 +56781,31 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String statsMediaUnpriced(int count) {
     return '$count 個模型有未定價的請求';
   }
+
+  @override
+  String get creationReferenceVideo => '參考影片';
+
+  @override
+  String get creationReferenceAudio => '參考音訊';
+
+  @override
+  String get creationPasteReferenceUrl => '貼上參考 URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => '新增參考 URL';
+
+  @override
+  String get actionCancel => '取消';
+
+  @override
+  String get actionConfirm => '確定';
+
+  @override
+  String get creationAddImage => '圖片';
+
+  @override
+  String get creationAddVideo => '影片';
+
+  @override
+  String get creationAddAudio => '音訊';
 }

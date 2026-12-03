@@ -140,8 +140,15 @@ class _CreationComposerState extends State<CreationComposer> {
               media.imageReferences(id).length
         : 1;
     final supportsUrlReference =
-        model.capabilities.referenceVideo || model.capabilities.referenceAudio;
-    if (maximum <= 0 && !supportsUrlReference) return;
+        (media.mode != MediaMode.video || media.composerMode == 'reference') &&
+        (media.capabilities?.referenceVideo == true ||
+            media.capabilities?.referenceAudio == true ||
+            media.capabilities?.usesReferenceImages == true);
+    if (maximum <= 0 &&
+        !supportsUrlReference &&
+        media.mode == MediaMode.video) {
+      return;
+    }
     await showCreationReferenceSources(
       context,
       desktop: widget.desktop,
@@ -156,7 +163,9 @@ class _CreationComposerState extends State<CreationComposer> {
       onUrlSelected: !supportsUrlReference
           ? null
           : (selectedRole, url) {
-              if (!mounted || widget.topicId != id || model.key != media.model?.key) {
+              if (!mounted ||
+                  widget.topicId != id ||
+                  model.key != media.model?.key) {
                 return;
               }
               _controller.addReferenceUrl(id, url, selectedRole);
@@ -489,13 +498,12 @@ class _CreationComposerState extends State<CreationComposer> {
                                 video: video,
                                 references: references,
                                 limit: limit,
+                                imageCount: references.length,
                                 model:
                                     model?.spec.displayName ??
                                     l10n.creationSelectModel,
-                                onRemove: (ref) => state.setReferences(
-                                  widget.topicId,
-                                  [...references]..remove(ref),
-                                ),
+                                onRemove: (ref) =>
+                                    state.removeReference(widget.topicId, ref),
                                 onAdd: (anchor) => _pickReferences(anchor),
                               ),
                             if (frames && caps != null)
@@ -1272,7 +1280,7 @@ class _ParameterOptions extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<MediaCreationController>();
     final l10n = AppLocalizations.of(context)!;
-    final caps = state.model?.capabilities;
+    final caps = state.capabilities;
     final ratios = state.ratiosFor(topicId);
     final locked = state.framesLockRatio(topicId);
     final durations = state.durationsFor(topicId);
@@ -1603,6 +1611,7 @@ class _ReferenceStrip extends StatefulWidget {
     required this.video,
     required this.references,
     required this.limit,
+    required this.imageCount,
     required this.model,
     required this.onRemove,
     required this.onAdd,
@@ -1610,6 +1619,7 @@ class _ReferenceStrip extends StatefulWidget {
   final bool desktop, video;
   final List<MediaReference> references;
   final int limit;
+  final int imageCount;
   final String model;
   final ValueChanged<MediaReference> onRemove;
   final ValueChanged<BuildContext> onAdd;
@@ -1802,7 +1812,23 @@ class _ReferenceTileState extends State<_ReferenceTile> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                CreationFileImage(widget.ref.path, cacheWidth: 140),
+                if (widget.ref.role == MediaReferenceRole.image)
+                  CreationFileImage(widget.ref.path, cacheWidth: 140)
+                else
+                  ColoredBox(
+                    color: cs.surfaceContainerHighest,
+                    child: Center(
+                      child: Icon(
+                        switch (widget.ref.role) {
+                          MediaReferenceRole.video => LucideIcons.film,
+                          MediaReferenceRole.audio => LucideIcons.music,
+                          _ => LucideIcons.image,
+                        },
+                        size: 20,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 if (widget.unavailable)
                   ColoredBox(color: cs.surface.withValues(alpha: .55)),
                 PositionedDirectional(

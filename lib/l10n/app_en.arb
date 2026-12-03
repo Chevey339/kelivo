@@ -22949,14 +22949,22 @@
   "@storageImagesConfirmRemoval": {
     "description": "Confirmation before deleting selected images from this device. count is the number eligible for removal and chats is the number of distinct affected conversations, including forks. Chat text is retained. Keep count and chats numeric in each plural form, including one for values like 21 in Russian.",
     "placeholders": {
-      "count": {"type": "int"},
-      "chats": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "chats": {
+        "type": "int"
+      }
     }
   },
   "storageImagesKeptCount": "{count, plural, one{{count} selected image will be kept.} other{{count} selected images will be kept.}}",
   "@storageImagesKeptCount": {
     "description": "Additional line in the image deletion confirmation when some selected images are protected or no longer match the selected files. count is the number skipped. Keep its numeric placeholder even in the one form.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "storageAttachmentImageCopiesPending": "Image deleted. Kelivo will retry cleaning up its conversation copies.",
   "@storageAttachmentImageCopiesPending": {
@@ -23947,6 +23955,30 @@
   "@creationResolution": {
     "description": "Title of the resolution picker in the video creation composer."
   },
+  "creationReferenceMode": "Reference mode",
+  "@creationReferenceMode": {
+    "description": "Switch that turns a video model into multi-reference-image mode."
+  },
+  "creationReferenceModeHelp": "Use multiple reference images instead of first and last frames.",
+  "@creationReferenceModeHelp": {
+    "description": "Explanation shown under the reference mode switch."
+  },
+  "creationReferenceModeEnable": "Enable reference mode",
+  "@creationReferenceModeEnable": {
+    "description": "Switch label inside the reference mode section of the model generation settings."
+  },
+  "creationReferenceUrlSection": "Reference media URLs",
+  "@creationReferenceUrlSection": {
+    "description": "Section title in the composer more-options sheet for adding reference media URLs."
+  },
+  "creationReferenceUrlHint": "Paste a direct image, video or audio URL",
+  "@creationReferenceUrlHint": {
+    "description": "Placeholder of the reference media URL field."
+  },
+  "creationModeNone": "No reference",
+  "@creationModeNone": {
+    "description": "Composer mode that detaches both first/last frames and reference images."
+  },
   "creationFirstLastFrame": "First and last frames",
   "@creationFirstLastFrame": {
     "description": "Switch for choosing first and last video reference frames."
@@ -24097,8 +24129,6 @@
     "description": "Shares a generated image file."
   },
   "creationReferenceImagesLabel": "Reference images",
-  "creationReferenceVideo": "Reference video",
-  "creationReferenceAudio": "Reference audio",
   "@creationReferenceImagesLabel": {
     "description": "Caption above the reference image thumbnails in a creation topic."
   },
@@ -24597,19 +24627,6 @@
   "@creationPasteReference": {
     "description": "Reference source action that reads a local image from the clipboard."
   },
-  "creationPasteReferenceUrl": "Paste reference URL",
-  "@creationPasteReferenceUrl": {
-    "description": "Reference source action that accepts a remote URL (e.g. reference video or audio) instead of a local file."
-  },
-  "creationReferenceUrlDialogTitle": "Add reference URL",
-  "@creationReferenceUrlDialogTitle": {
-    "description": "Dialog title when the user pastes a remote reference media URL."
-  },
-  "actionCancel": "Cancel",
-  "actionConfirm": "Confirm",
-  "creationAddImage": "Image",
-  "creationAddVideo": "Video",
-  "creationAddAudio": "Audio",
   "creationRecentImages": "Recent images",
   "@creationRecentImages": {
     "description": "Picker title for recent images from creations and chat."
@@ -25996,5 +26013,41 @@
         "type": "int"
       }
     }
+  },
+  "creationReferenceVideo": "Reference video",
+  "creationReferenceAudio": "Reference audio",
+  "creationPasteReferenceUrl": "Paste reference URL",
+  "@creationPasteReferenceUrl": {
+    "description": "Reference source action that accepts a remote URL (e.g. reference video or audio) instead of a local file."
+  },
+  "creationReferenceUrlDialogTitle": "Add reference URL",
+  "@creationReferenceUrlDialogTitle": {
+    "description": "Dialog title when the user pastes a remote reference media URL."
+  },
+  "actionCancel": "Cancel",
+  "actionConfirm": "Confirm",
+  "creationAddImage": "Image",
+  "creationAddVideo": "Video",
+  "creationAddAudio": "Audio",
+  "@creationReferenceVideo": {
+    "description": "Label for the video reference role, shown in the creation advanced options role switch and the reference strip; names a video used as a reference input."
+  },
+  "@creationReferenceAudio": {
+    "description": "Label for the audio reference role, shown in the creation advanced options role switch and the reference strip; names an audio clip used as a reference input."
+  },
+  "@actionCancel": {
+    "description": "Generic 'Cancel' button text, used here in the reference picker dialog to dismiss without confirming."
+  },
+  "@actionConfirm": {
+    "description": "Generic 'Confirm' button text, used here in the reference picker dialog to accept the selection."
+  },
+  "@creationAddImage": {
+    "description": "Chip label in the reference picker for choosing the image media role when adding a reference by URL."
+  },
+  "@creationAddVideo": {
+    "description": "Chip label in the reference picker for choosing the video media role when adding a reference by URL."
+  },
+  "@creationAddAudio": {
+    "description": "Chip label in the reference picker for choosing the audio media role when adding a reference by URL."
   }
 }

@@ -31,10 +31,8 @@ import '../providers/media_creation_controller.dart';
 import 'creation_lightbox.dart';
 
 typedef ReferencePathsCallback = void Function(List<String> paths);
-typedef ReferenceUrlCallback = void Function(
-  MediaReferenceRole role,
-  String url,
-);
+typedef ReferenceUrlCallback =
+    void Function(MediaReferenceRole role, String url);
 
 Future<void> showCreationReferenceSources(
   BuildContext context, {
@@ -65,12 +63,11 @@ Future<void> showCreationReferenceSources(
       String label,
       bool selected,
       VoidCallback onTap,
-    ) =>
-        FilterChip(
-          label: Text(label),
-          selected: selected,
-          onSelected: (_) => onTap(),
-        );
+    ) => FilterChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+    );
     var role = MediaReferenceRole.video;
     final urlController = TextEditingController();
     final submitted = await showDialog<bool>(
@@ -110,8 +107,7 @@ Future<void> showCreationReferenceSources(
                 autofocus: true,
                 keyboardType: TextInputType.url,
                 decoration: const InputDecoration(hintText: 'https://'),
-                onSubmitted: (value) =>
-                    Navigator.of(dialogContext).pop(true),
+                onSubmitted: (value) => Navigator.of(dialogContext).pop(true),
               ),
             ],
           ),

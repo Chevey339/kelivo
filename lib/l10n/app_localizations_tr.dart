@@ -18599,6 +18599,26 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creationResolution => 'Çözünürlük';
 
   @override
+  String get creationReferenceMode => 'Referans modu';
+
+  @override
+  String get creationReferenceModeHelp =>
+      'İlk ve son kareler yerine birden fazla referans görseli kullanın.';
+
+  @override
+  String get creationReferenceModeEnable => 'Referans modunu etkinleştir';
+
+  @override
+  String get creationReferenceUrlSection => 'Referans medya URL\'leri';
+
+  @override
+  String get creationReferenceUrlHint =>
+      'Doğrudan bir görsel, video veya ses URL\'si yapıştırın';
+
+  @override
+  String get creationModeNone => 'Referans yok';
+
+  @override
   String get creationFirstLastFrame => 'İlk ve son kareler';
 
   @override
@@ -18718,12 +18738,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationReferenceImagesLabel => 'Referans görselleri';
-
-  @override
-  String get creationReferenceVideo => 'Reference video';
-
-  @override
-  String get creationReferenceAudio => 'Reference audio';
 
   @override
   String get creationReferenceDeleted => 'Bu referans görsel silindi';
@@ -19113,27 +19127,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationPasteReference => 'Görsel yapıştır';
-
-  @override
-  String get creationPasteReferenceUrl => 'Paste reference URL';
-
-  @override
-  String get creationReferenceUrlDialogTitle => 'Add reference URL';
-
-  @override
-  String get actionCancel => 'Cancel';
-
-  @override
-  String get actionConfirm => 'Confirm';
-
-  @override
-  String get creationAddImage => 'Image';
-
-  @override
-  String get creationAddVideo => 'Video';
-
-  @override
-  String get creationAddAudio => 'Audio';
 
   @override
   String get creationRecentImages => 'Son görseller';
@@ -20186,4 +20179,31 @@ class AppLocalizationsTr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get creationReferenceVideo => 'Referans video';
+
+  @override
+  String get creationReferenceAudio => 'Referans ses';
+
+  @override
+  String get creationPasteReferenceUrl => 'Referans URL\'si yapıştır';
+
+  @override
+  String get creationReferenceUrlDialogTitle => 'Referans URL\'si ekle';
+
+  @override
+  String get actionCancel => 'İptal';
+
+  @override
+  String get actionConfirm => 'Onayla';
+
+  @override
+  String get creationAddImage => 'Görsel';
+
+  @override
+  String get creationAddVideo => 'Video';
+
+  @override
+  String get creationAddAudio => 'Ses';
 }

@@ -32298,6 +32298,42 @@ abstract class AppLocalizations {
   /// **'Resolution'**
   String get creationResolution;
 
+  /// Switch that turns a video model into multi-reference-image mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference mode'**
+  String get creationReferenceMode;
+
+  /// Explanation shown under the reference mode switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Use multiple reference images instead of first and last frames.'**
+  String get creationReferenceModeHelp;
+
+  /// Switch label inside the reference mode section of the model generation settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable reference mode'**
+  String get creationReferenceModeEnable;
+
+  /// Section title in the composer more-options sheet for adding reference media URLs.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference media URLs'**
+  String get creationReferenceUrlSection;
+
+  /// Placeholder of the reference media URL field.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a direct image, video or audio URL'**
+  String get creationReferenceUrlHint;
+
+  /// Composer mode that detaches both first/last frames and reference images.
+  ///
+  /// In en, this message translates to:
+  /// **'No reference'**
+  String get creationModeNone;
+
   /// Switch for choosing first and last video reference frames.
   ///
   /// In en, this message translates to:
@@ -32519,18 +32555,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reference images'**
   String get creationReferenceImagesLabel;
-
-  /// No description provided for @creationReferenceVideo.
-  ///
-  /// In en, this message translates to:
-  /// **'Reference video'**
-  String get creationReferenceVideo;
-
-  /// No description provided for @creationReferenceAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Reference audio'**
-  String get creationReferenceAudio;
 
   /// Accessible label for a reference thumbnail whose original was deleted from Creation.
   ///
@@ -33203,48 +33227,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paste image'**
   String get creationPasteReference;
-
-  /// Reference source action that accepts a remote URL (e.g. reference video or audio) instead of a local file.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste reference URL'**
-  String get creationPasteReferenceUrl;
-
-  /// Dialog title when the user pastes a remote reference media URL.
-  ///
-  /// In en, this message translates to:
-  /// **'Add reference URL'**
-  String get creationReferenceUrlDialogTitle;
-
-  /// No description provided for @actionCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get actionCancel;
-
-  /// No description provided for @actionConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm'**
-  String get actionConfirm;
-
-  /// No description provided for @creationAddImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Image'**
-  String get creationAddImage;
-
-  /// No description provided for @creationAddVideo.
-  ///
-  /// In en, this message translates to:
-  /// **'Video'**
-  String get creationAddVideo;
-
-  /// No description provided for @creationAddAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Audio'**
-  String get creationAddAudio;
 
   /// Picker title for recent images from creations and chat.
   ///
@@ -34889,6 +34871,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{1 model has unpriced requests} other{{count} models have unpriced requests}}'**
   String statsMediaUnpriced(int count);
+
+  /// Label for the video reference role, shown in the creation advanced options role switch and the reference strip; names a video used as a reference input.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference video'**
+  String get creationReferenceVideo;
+
+  /// Label for the audio reference role, shown in the creation advanced options role switch and the reference strip; names an audio clip used as a reference input.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference audio'**
+  String get creationReferenceAudio;
+
+  /// Reference source action that accepts a remote URL (e.g. reference video or audio) instead of a local file.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste reference URL'**
+  String get creationPasteReferenceUrl;
+
+  /// Dialog title when the user pastes a remote reference media URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Add reference URL'**
+  String get creationReferenceUrlDialogTitle;
+
+  /// Generic 'Cancel' button text, used here in the reference picker dialog to dismiss without confirming.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get actionCancel;
+
+  /// Generic 'Confirm' button text, used here in the reference picker dialog to accept the selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get actionConfirm;
+
+  /// Chip label in the reference picker for choosing the image media role when adding a reference by URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get creationAddImage;
+
+  /// Chip label in the reference picker for choosing the video media role when adding a reference by URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get creationAddVideo;
+
+  /// Chip label in the reference picker for choosing the audio media role when adding a reference by URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get creationAddAudio;
 }
 
 class _AppLocalizationsDelegate
