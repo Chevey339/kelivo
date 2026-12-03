@@ -643,6 +643,136 @@ void main() {
   }
 
   testWidgets(
+    'tapping a provider tab keeps a short iOS model list still',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      for (final key in settings.providerConfigs.keys.toList()) {
+        await settings.removeProviderConfig(key);
+      }
+      await settings.setProviderConfig(
+        'provider-a',
+        _providerConfig('provider-a', 'Provider A', const ['model-a']),
+      );
+      await settings.setProviderConfig(
+        'provider-b',
+        _providerConfig('provider-b', 'Provider B', const ['model-b']),
+      );
+      await settings.setProvidersOrder(const ['provider-a', 'provider-b']);
+      await settings.setCurrentModel('provider-b', 'model-b');
+
+      final offsets = <double>[];
+      await _pumpModelSelector(
+        tester,
+        settings: settings,
+        onScrollUpdate: (notification) {
+          final list = notification.context
+              ?.findAncestorWidgetOfExactType<ScrollablePositionedList>();
+          if (list != null) offsets.add(notification.metrics.pixels);
+          return false;
+        },
+      );
+      await tester.pumpAndSettle();
+      try {
+        final header = find.byKey(const ValueKey('model-selector-header'));
+        final headerTopBefore = tester.getTopLeft(header).dy;
+        offsets.clear();
+
+        await tester.tap(
+          find.byKey(const ValueKey('model-selector-provider-tab-provider-b')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.getTopLeft(header).dy, closeTo(headerTopBefore, 0.5));
+        expect(offsets, everyElement(isZero));
+        expect(find.text('model-b'), findsOneWidget);
+      } finally {
+        await _dismissModelSelector(tester);
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'tapping the last provider tab settles without bouncing on repeat taps',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      for (final key in settings.providerConfigs.keys.toList()) {
+        await settings.removeProviderConfig(key);
+      }
+      final models = [for (var i = 0; i < 12; i++) 'model-$i'];
+      await settings.setProviderConfig(
+        'provider-a',
+        _providerConfig('provider-a', 'Provider A', models),
+      );
+      await settings.setProviderConfig(
+        'provider-b',
+        _providerConfig('provider-b', 'Provider B', const ['last-model']),
+      );
+      await settings.setProvidersOrder(const ['provider-a', 'provider-b']);
+      await settings.setCurrentModel('provider-a', 'model-0');
+
+      final offsets = <double>[];
+      await _pumpModelSelector(
+        tester,
+        settings: settings,
+        onScrollUpdate: (notification) {
+          final list = notification.context
+              ?.findAncestorWidgetOfExactType<ScrollablePositionedList>();
+          if (list != null) offsets.add(notification.metrics.pixels);
+          return false;
+        },
+      );
+      await tester.pumpAndSettle();
+      try {
+        final tab = find.byKey(
+          const ValueKey('model-selector-provider-tab-provider-b'),
+        );
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.pumpAndSettle();
+
+        final listRect = tester.getRect(find.byType(ScrollablePositionedList));
+        final lastCard = find.ancestor(
+          of: find.text('last-model'),
+          matching: find.byType(IosCardPress),
+        );
+        expect(lastCard, findsOneWidget);
+        final cardRect = tester.getRect(lastCard);
+        final minTop = listRect.top + listRect.height * 0.4;
+        expect(cardRect.top, greaterThan(minTop));
+        expect(cardRect.bottom, lessThanOrEqualTo(listRect.bottom));
+
+        offsets.clear();
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.pumpAndSettle();
+        expect(offsets, isEmpty);
+      } finally {
+        await _dismissModelSelector(tester);
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
     'mobile model selector keeps bottom current model fully visible without top alignment',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
