@@ -58,6 +58,8 @@ import '../../../core/providers/assistant_provider.dart';
 import 'package:intl/intl.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../utils/kelivo_file_uri.dart';
+import '../../../utils/app_directories.dart';
+import '../../../utils/inline_image_file.dart';
 import '../../../utils/safe_resize_image.dart';
 import '../../../utils/utf16_safe_cut.dart';
 import '../../../shared/widgets/avatar_image.dart';
@@ -218,15 +220,19 @@ Uint8List? _decodeDataUriBytes(String path) {
     bytes = null;
   }
 
+  // Large historical data URIs already have a widget-owned provider. Never
+  // pin an oversized key/byte buffer globally after the chat is closed.
+  final cost = path.length + (bytes?.length ?? 0);
+  if (cost > _dataUriBytesCacheMaxBytes) return bytes;
   _dataUriBytesCache[path] = bytes;
-  _dataUriBytesCacheBytes += bytes?.length ?? 0;
-  // Evict oldest entries first. The entry just added is always kept (even if
-  // it alone exceeds the byte budget) so its MemoryImage key stays stable.
+  _dataUriBytesCacheBytes += cost;
+  // Include both the encoded key and the decoded compressed file bytes.
   while (_dataUriBytesCache.length > 1 &&
       (_dataUriBytesCache.length > _dataUriBytesCacheLimit ||
           _dataUriBytesCacheBytes > _dataUriBytesCacheMaxBytes)) {
-    final evicted = _dataUriBytesCache.remove(_dataUriBytesCache.keys.first);
-    _dataUriBytesCacheBytes -= evicted?.length ?? 0;
+    final oldest = _dataUriBytesCache.keys.first;
+    final evicted = _dataUriBytesCache.remove(oldest);
+    _dataUriBytesCacheBytes -= oldest.length + (evicted?.length ?? 0);
   }
   return bytes;
 }
@@ -364,19 +370,22 @@ ImageProvider? _assistantInlineImageProvider(String src) {
   return null;
 }
 
+bool _needsChatImageFile(String uri) =>
+    uri.length > inlineImageBlockSize && uri.startsWith('data:');
+
 class _AssistantInlineImage extends StatefulWidget {
   const _AssistantInlineImage({
     required this.uri,
     required this.imageKey,
-    required this.group,
-    required this.initialIndex,
+    required this.openViewer,
+    required this.historicalFile,
     this.onAspectResolved,
   });
 
   final String uri;
   final String imageKey;
-  final List<String> group;
-  final int initialIndex;
+  final VoidCallback openViewer;
+  final Future<String?> Function(String) historicalFile;
   final void Function(String imageKey, double aspectRatio)? onAspectResolved;
 
   @override
@@ -384,8 +393,39 @@ class _AssistantInlineImage extends StatefulWidget {
 }
 
 class _AssistantInlineImageState extends State<_AssistantInlineImage> {
-  late ImageProvider? _provider = _assistantInlineImageProvider(widget.uri);
-  late String _sourceId = sha256.convert(utf8.encode(widget.uri)).toString();
+  ImageProvider? _provider;
+  bool _loadingFile = false;
+  late String _sourceId = _sourceIdentity();
+
+  bool get _largeInline => _needsChatImageFile(widget.uri);
+
+  String _sourceIdentity() => _largeInline
+      ? 'inline-${widget.uri.length}-${widget.uri.hashCode}'
+      : sha256.convert(utf8.encode(widget.uri)).toString();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSource();
+  }
+
+  void _loadSource() {
+    _loadingFile = _largeInline;
+    _provider = _largeInline ? null : _assistantInlineImageProvider(widget.uri);
+    if (_largeInline) unawaited(_loadHistoricalImage(widget.uri));
+  }
+
+  // An interrupted reply from an earlier release may still contain data:
+  // inline. Decode it on disk, including when the user opens the original.
+  Future<void> _loadHistoricalImage(String source) async {
+    final path = await widget.historicalFile(source);
+    if (!mounted || widget.uri != source) return;
+    setState(() {
+      _loadingFile = false;
+      _provider = path == null ? null : FileImage(File(path));
+    });
+  }
+
   PageStorageBucket? _storage;
   double? _aspect;
   ImageStream? _stream;
@@ -414,8 +454,8 @@ class _AssistantInlineImageState extends State<_AssistantInlineImage> {
     super.didUpdateWidget(oldWidget);
     final changed = oldWidget.uri != widget.uri;
     if (changed) {
-      _provider = _assistantInlineImageProvider(widget.uri);
-      _sourceId = sha256.convert(utf8.encode(widget.uri)).toString();
+      _sourceId = _sourceIdentity();
+      _loadSource();
     }
     _syncAspect(sourceChanged: changed);
   }
@@ -460,28 +500,30 @@ class _AssistantInlineImageState extends State<_AssistantInlineImage> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = _provider ??= _assistantInlineImageProvider(widget.uri);
+    final provider = _provider ??= _largeInline
+        ? null
+        : _assistantInlineImageProvider(widget.uri);
     return GestureDetector(
       key: ValueKey('assistant-inline-image:${widget.imageKey}'),
-      onTap: widget.group.isEmpty
-          ? null
-          : () => ImageViewerPage(
-              images: widget.group,
-              initialIndex: widget.initialIndex.clamp(
-                0,
-                widget.group.length - 1,
-              ),
-            ).open(context),
+      onTap: _loadingFile ? null : widget.openViewer,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final displayWidth = constraints.maxWidth;
           final dpr = MediaQuery.devicePixelRatioOf(context);
           final cacheWidth = displayWidth.isFinite
               ? math.max(1, (displayWidth * dpr).ceil())
-              : null;
+              : kToolImageMaxDecodeEdge;
           final resized = provider == null
               ? null
-              : ResizeImage.resizeIfNeeded(cacheWidth, null, provider);
+              : SafeResizeImage.display(
+                  provider,
+                  width: cacheWidth,
+                  height: kToolImageMaxDecodeEdge,
+                  fit: SafeResizeFit.contain,
+                  maxEdge: kToolImageMaxDecodeEdge,
+                  maxPixels: kToolImageMaxDecodePixels,
+                  maxSourcePixels: maxCreationSourcePixels,
+                );
           // Share Image's decoded stream; measuring must neither decode a
           // second full-size copy nor keep animated images playing offscreen.
           if (resized != null) _listenForAspect(resized);
@@ -489,7 +531,9 @@ class _AssistantInlineImageState extends State<_AssistantInlineImage> {
               ? displayWidth / _aspect!
               : 36.0;
           final image = provider == null
-              ? const Icon(Lucide.ImageOff)
+              ? (_loadingFile
+                    ? const SizedBox.shrink()
+                    : const Icon(Lucide.ImageOff))
               : Image(
                   image: resized!,
                   width: displayWidth.isFinite ? displayWidth : null,
@@ -1442,6 +1486,66 @@ class ChatMessageWidget extends StatefulWidget {
 }
 
 class _ChatMessageWidgetState extends State<ChatMessageWidget> {
+  final _historicalImageFiles = <String, Future<String?>>{};
+
+  Future<String?> _historicalImageFile(String uri) {
+    final existing = _historicalImageFiles[uri];
+    if (existing != null) return existing;
+    late final Future<String?> load;
+    load = AppDirectories.cacheChatImageUri(uri)
+        .onError<Exception>((_, _) => null)
+        .then((path) {
+          if (path == null && identical(_historicalImageFiles[uri], load)) {
+            _historicalImageFiles.remove(uri);
+          }
+          return path;
+        });
+    return _historicalImageFiles[uri] = load;
+  }
+
+  Future<void> _openChatImages(
+    List<String> group,
+    int selected, {
+    List<Object>? heroTags,
+    ({ImageProvider provider, Size size})? initialPreview,
+  }) async {
+    final owner = widget.message.id;
+    final sources = <String>[];
+    final tags = heroTags == null ? null : <Object>[];
+    var index = 0;
+    for (var i = 0; i < group.length; i++) {
+      final uri = group[i];
+      String? path = uri;
+      if (_needsChatImageFile(uri)) {
+        final existing = _historicalImageFile(uri);
+        path = await existing;
+        if (path != null && !await File(path).exists()) {
+          if (identical(_historicalImageFiles[uri], existing)) {
+            _historicalImageFiles.remove(uri);
+          }
+          path = await _historicalImageFile(uri);
+        }
+      }
+      if (!mounted || widget.message.id != owner) return;
+      if (i == selected) {
+        if (path == null) return;
+        index = sources.length;
+      }
+      if (path != null) {
+        sources.add(path);
+        if (heroTags != null) tags!.add(heroTags[i]);
+      }
+    }
+    if (sources.isNotEmpty) {
+      await ImageViewerPage(
+        images: sources,
+        initialIndex: index,
+        heroTags: tags,
+        initialPreview: initialPreview,
+      ).open(context);
+    }
+  }
+
   final DateFormat _dateFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
   final ScrollController _reasoningScroll = ScrollController();
   bool _tickActive = false;
@@ -1519,6 +1623,14 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
   @override
   void didUpdateWidget(covariant ChatMessageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_historicalImageFiles.isNotEmpty &&
+        !identical(oldWidget.message.parts, widget.message.parts)) {
+      final images = widget.message.parts
+          .whereType<ImagePart>()
+          .map((part) => part.uri)
+          .toSet();
+      _historicalImageFiles.removeWhere((uri, _) => !images.contains(uri));
+    }
     _reconcileUiOwner();
     _syncTicker();
     // Auto-collapse when inline <think> transitions from loading -> finished
@@ -2639,17 +2751,17 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
           viewablePaths.add(fixed);
           heroTags.add(heroTag);
         }
-        final provider = available
-            ? _previewImageProvider(
-                fixed,
-                logicalWidth: 112,
-                logicalHeight: 112,
-                devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                fit: BoxFit.cover,
-              )
-            : null;
-        items.add(
-          IosCardPress(
+        Widget tile(String? source) {
+          final provider = source != null && source.isNotEmpty
+              ? _previewImageProvider(
+                  source,
+                  logicalWidth: 112,
+                  logicalHeight: 112,
+                  devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  fit: BoxFit.cover,
+                )
+              : null;
+          return IosCardPress(
             key: ValueKey(
               '$roleKey-message-attachment:${widget.message.id}:$partIndex',
             ),
@@ -2663,14 +2775,14 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                     final size = provider == null
                         ? null
                         : _cachedPreviewSize(context, provider);
-                    ImageViewerPage(
-                      images: viewablePaths,
-                      initialIndex: viewIndex,
+                    _openChatImages(
+                      viewablePaths,
+                      viewIndex,
                       heroTags: size == null ? null : heroTags,
                       initialPreview: size == null
                           ? null
                           : (provider: provider!, size: size),
-                    ).open(context);
+                    );
                   },
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
@@ -2693,7 +2805,16 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                       ),
                     ),
             ),
-          ),
+          );
+        }
+
+        items.add(
+          _needsChatImageFile(fixed)
+              ? FutureBuilder<String?>(
+                  future: _historicalImageFile(fixed),
+                  builder: (_, result) => tile(result.data),
+                )
+              : tile(fixed),
         );
         continue;
       }
@@ -3179,8 +3300,8 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
         child: _AssistantInlineImage(
           uri: resolved,
           imageKey: imageKey,
-          group: group,
-          initialIndex: index >= 0 ? index : 0,
+          openViewer: () => _openChatImages(group, index >= 0 ? index : 0),
+          historicalFile: _historicalImageFile,
           onAspectResolved: widget.onInlineImageAspect,
         ),
       ),

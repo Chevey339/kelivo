@@ -1,4 +1,5 @@
 import '../../network/provider_http_exception.dart';
+import '../../network/inline_response.dart';
 import '../request_history_context.dart';
 import '../request_image_context.dart';
 import '../../../utils/provider_url.dart';
@@ -89,11 +90,11 @@ bool shouldAttachVertexMediaAuth(Uri uri) {
   return false;
 }
 
-Future<String> downloadRemoteAsBase64(
+Stream<List<int>> downloadGoogleMedia(
   http.Client client,
   ProviderConfig config,
   String url,
-) async {
+) async* {
   final uri = Uri.parse(url);
   final req = http.Request('GET', uri);
   // Attach Vertex auth only for allowlisted Google media hosts.
@@ -111,14 +112,13 @@ Future<String> downloadRemoteAsBase64(
   }
   final resp = await client.send(req);
   if (resp.statusCode < 200 || resp.statusCode >= 300) {
-    final err = await resp.stream.bytesToString();
+    final err = await boundedInlineResponse(
+      resp.stream,
+      contentLength: resp.contentLength,
+    ).transform(const Utf8Decoder(allowMalformed: true)).join();
     throw ProviderHttpException(resp, err);
   }
-  final bytes = await resp.stream.fold<List<int>>(<int>[], (acc, b) {
-    acc.addAll(b);
-    return acc;
-  });
-  return base64Encode(bytes);
+  yield* boundedInlineResponse(resp.stream, contentLength: resp.contentLength);
 }
 
 // Returns OAuth token for Vertex AI when serviceAccountJson is configured; otherwise null.
@@ -214,7 +214,11 @@ Stream<StreamChunk> sendGoogleVertexClaudeStream({
       protocol: NativeInputProtocol.claude,
     ),
     userImagePaths: userImagePaths,
-    downloadRemoteImage: (url) => downloadRemoteAsBase64(client, config, url),
+    downloadRemoteImage: (url) => downloadGoogleMedia(
+      client,
+      config,
+      url,
+    ).transform(base64.encoder).join(),
   );
   final initialMessages = await history.build(nonSystemMessages);
 

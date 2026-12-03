@@ -478,12 +478,29 @@ void main() {
       expect(chunks.isGenerationDone, isTrue);
     });
 
-    test('preserves unknown non-thought model parts in replay', () async {
+    test('replays unknown parts and exact inline image fragments', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() async {
         await server.close(force: true);
       });
 
+      final encoded = base64Encode(List<int>.filled(80 * 1024, 71));
+      final originalImageParts = [
+        {
+          'inlineData': {
+            'mimeType': 'image/png',
+            'data': encoded.substring(0, 70001),
+          },
+          'thoughtSignature': 'sig-image',
+        },
+        {
+          'inline_data': {
+            'mime_type': 'image/png',
+            'data': encoded.substring(70001),
+          },
+        },
+      ];
+      List<Map>? replayedImages;
       var requestCount = 0;
       server.listen((request) async {
         requestCount++;
@@ -501,6 +518,7 @@ void main() {
               {
                 'futureToolPart': {'id': 'future-tool-1', 'payload': 'preserve me'},
               },
+              ...originalImageParts,
               _functionCallPart(name: 'fetch_markdown', args: {'url': 'https://example.com'}, thoughtSignature: 'sig-fetch-markdown'),
             ], finishReason: 'STOP'))}\n\n',
           );
@@ -516,6 +534,12 @@ void main() {
           final futurePartIndex = modelParts.indexWhere(
             (p) => p.containsKey('futureToolPart'),
           );
+          replayedImages = modelParts
+              .where(
+                (p) =>
+                    p.containsKey('inlineData') || p.containsKey('inline_data'),
+              )
+              .toList();
           final functionCallIndex = modelParts.indexWhere(
             (p) => p.containsKey('functionCall'),
           );
@@ -573,6 +597,7 @@ void main() {
 
       expect(requestCount, 2);
       expect(chunks.isGenerationDone, isTrue);
+      expect(replayedImages, originalImageParts);
     });
 
     test('preserves signed toolCall and functionCall parts in order', () async {

@@ -41,6 +41,7 @@ import '../../../core/services/api/providers/openai/responses_history.dart';
 import '../../../core/services/api/providers/claude/claude_history.dart';
 import '../../../core/services/api/reasoning/reasoning_selection.dart';
 import '../../../core/services/api/retry_policy.dart';
+import '../../../core/services/api/stream/stream_image_files.dart';
 import '../../../core/services/api/stream/stream_chunk.dart';
 import '../../../core/services/api/stream/stream_chunk_handler.dart';
 import '../../../core/services/api/tool_call_cancellation.dart';
@@ -1128,7 +1129,8 @@ class ChatActions {
       final mime = semi < 0 ? header : header.substring(0, semi);
       final saved = await AppDirectories.saveBase64Image(
         mime.isEmpty ? 'image/png' : mime,
-        part.uri.substring(comma + 1),
+        part.uri,
+        start: comma + 1,
       );
       if (saved == null || saved.isEmpty) {
         out.add(part);
@@ -2926,7 +2928,7 @@ class ChatActions {
         historyContext?.dispose();
         return;
       }
-      final stream = ChatApiService.sendMessageStream(
+      final providerStream = ChatApiService.sendMessageStream(
         historyContext: historyContext,
         attribution: UsageAttribution(
           ctx.scheduled ? UsagePurpose.scheduled : UsagePurpose.chat,
@@ -2961,6 +2963,26 @@ class ChatActions {
         onRequestDispatched: () {
           state.recordRequestDispatch();
           _scheduleStreamingCheckpoint(state);
+        },
+      );
+
+      final stream = materializeChatImages(
+        providerStream,
+        onStored: (image, uri) async {
+          // Progress frames can be replaced before the next checkpoint. Let the
+          // existing attachment GC reclaim only frames no conversation retains.
+          try {
+            await chatService.chatRepositoryOrNull?.registerAsset(
+              id: 'asset_${image.hash}',
+              contentHash: image.hash,
+              path: uri,
+              byteSize: image.size,
+            );
+          } catch (error) {
+            // The published image is usable. Its normal message attachment
+            // synchronization can retry registration after the checkpoint.
+            debugPrint('Could not register streamed image: $error');
+          }
         },
       );
 

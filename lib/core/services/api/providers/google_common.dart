@@ -1,4 +1,5 @@
 import '../../network/provider_http_exception.dart';
+import '../../network/inline_response.dart';
 import '../request_history_context.dart';
 import '../request_image_context.dart';
 import '../../../utils/provider_url.dart';
@@ -13,6 +14,7 @@ import '../../../models/token_usage.dart';
 import '../../../providers/model_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/multimodal_input_utils.dart';
+import '../../../../utils/inline_image_file.dart';
 import '../../../../utils/app_directories.dart';
 import '../../../../utils/markdown_media_sanitizer.dart';
 import '../../../../utils/mcp_structured_image.dart';
@@ -245,6 +247,68 @@ Map<String, dynamic>? _googleApiPart(Map part) {
   if (out.length == 1 && out['text'] == '') return null;
   return out;
 }
+
+/// A function call can arrive after any number of inline image frames. Keep
+/// their exact wire fragments for that possible follow-up without pinning
+/// every frame in the model transcript while the round is streaming.
+class _GoogleRoundImages {
+  Directory? _directory;
+  File? _file;
+  RandomAccessFile? _writer;
+  final _fragments = <({Map inline, int start, int end})>[];
+
+  Future<void> store(Map<String, dynamic> part) async {
+    final key = part['inlineData'] != null ? 'inlineData' : 'inline_data';
+    final inline = part[key];
+    if (inline is! Map || inline['data'] is! String) return;
+    final data = inline['data'] as String;
+    if (data.isEmpty) return;
+    final dir = _directory ??= await Directory.systemTemp.createTemp(
+      'kelivo-gemini-round-',
+    );
+    final file = _file ??= File.fromUri(dir.uri.resolve('parts'));
+    final writer = _writer ??= await file.open(mode: FileMode.write);
+    final start = _fragments.isEmpty ? 0 : _fragments.last.end;
+    for (final block in inlineImageBlocks(data)) {
+      await writer.writeString(block);
+    }
+    final metadata = Map<String, dynamic>.from(inline)..remove('data');
+    part[key] = metadata;
+    _fragments.add((
+      inline: metadata,
+      start: start,
+      end: await writer.position(),
+    ));
+  }
+
+  Future<void> restore() async {
+    for (final fragment in _fragments) {
+      fragment.inline['data'] = await _file!
+          .openRead(fragment.start, fragment.end)
+          .transform(utf8.decoder)
+          .join();
+    }
+  }
+
+  Future<void> close() async {
+    try {
+      await _writer?.close();
+    } finally {
+      await _directory?.delete(recursive: true);
+    }
+  }
+}
+
+Future<InlineImageFile> _downloadChatImage(
+  http.Client client,
+  ProviderConfig config,
+  String uri,
+  String mime,
+) async => writeImageBytes(
+  downloadGoogleMedia(client, config, uri),
+  await AppDirectories.getImagesDirectory(),
+  AppDirectories.extFromMime(mime),
+);
 
 /// Gemini reports prompt-level blocks (safety filters etc.) in-band as
 /// `promptFeedback.blockReason` on a frame without candidates; surface those
@@ -690,8 +754,8 @@ Stream<StreamChunk> sendGoogleStream(
           final errorBody = await resp.stream.bytesToString();
           throw ProviderHttpException(resp, errorBody);
         }
-        final txt = await decodeUtf8Stream(resp.stream);
-        final obj = jsonDecode(txt) as Map<String, dynamic>;
+        final obj =
+            await decodeInlineResponseJson(resp.stream) as Map<String, dynamic>;
         try {
           final u = (obj['usageMetadata'] as Map?)?.cast<String, dynamic>();
           if (u != null) {
@@ -747,27 +811,58 @@ Stream<StreamChunk> sendGoogleStream(
         }
         final buf = StringBuffer();
         final reasoningBuf = StringBuffer();
+        var segmentIds = ids;
+        Stream<StreamChunk> flushText({bool finalSegment = false}) async* {
+          if (buf.isNotEmpty || reasoningBuf.isNotEmpty) {
+            yield* emitDelta(
+              ids: segmentIds,
+              content: buf.toString(),
+              reasoning: reasoningBuf.toString(),
+              usage: finalSegment ? totalUsage : null,
+              totalTokens: finalSegment ? totalUsage?.totalTokens ?? 0 : 0,
+            );
+            buf.clear();
+            reasoningBuf.clear();
+          }
+        }
+
         for (final p in parts) {
           if (p is! Map) continue;
           final text = p['text'];
-          if (text is! String || text.isEmpty) continue;
-          final thought = p['thought'] as bool? ?? false;
-          if (thought) {
-            reasoningBuf.write(text);
-          } else {
-            buf.write(text);
+          if (text is String && text.isNotEmpty) {
+            (p['thought'] == true ? reasoningBuf : buf).write(text);
+          }
+          final inline = p['inlineData'] ?? p['inline_data'];
+          final remote = p['fileData'] ?? p['file_data'];
+          final media = inline ?? remote;
+          if (media is Map && p['thought'] != true) {
+            final mime = (media['mimeType'] ?? media['mime_type'] ?? '')
+                .toString();
+            if (mime.startsWith('image/')) {
+              InlineImageFile? image;
+              if (inline is Map && inline['data'] is String) {
+                image = await AppDirectories.storeInlineImage(
+                  Stream.fromIterable(
+                    inlineImageBlocks(inline['data'] as String),
+                  ),
+                  mime,
+                );
+              } else if (remote is Map) {
+                final uri =
+                    remote['fileUri'] ?? remote['file_uri'] ?? remote['uri'];
+                if (uri is String && RequestImageContext.isRemoteHttpUrl(uri)) {
+                  image = await _downloadChatImage(client, config, uri, mime);
+                }
+              }
+              if (image != null) {
+                yield* flushText();
+                yield* emitImages([(uri: image.uri, mimeType: mime)], ids: ids);
+                segmentIds = StreamChunkIds(ids.next('after-image'));
+              }
+            }
           }
         }
-        final reasoningStr = reasoningBuf.toString();
-        if (reasoningStr.isNotEmpty || buf.isNotEmpty) {
-          yield* emitDelta(
-            ids: ids,
-            content: buf.toString(),
-            reasoning: reasoningStr,
-            usage: totalUsage,
-            totalTokens: totalUsage?.totalTokens ?? 0,
-          );
-        }
+        yield* flushText(finalSegment: true);
         if (functionCallParts.isNotEmpty && onToolCall != null) {
           pendingCalls = [
             for (var idx = 0; idx < functionCallParts.length; idx++)
@@ -1197,88 +1292,88 @@ Stream<StreamChunk> sendGoogleStream(
         return input;
       }
 
-      Future<String> takeBufferedImageMarkdown() async {
-        final pending = decoder.takeBufferedImage();
-        if (pending == null) return '';
-        final path = await AppDirectories.saveBase64Image(
-          pending.mimeType,
-          pending.data,
-        );
-        if (path == null || path.isEmpty) return '';
-        final uri = SandboxPathResolver.canonicalize(path);
-        final sb = StringBuffer()
-          ..write('\n\n![image](')
-          ..write(uri)
-          ..write(')');
-        if (pending.trailingText.isNotEmpty) {
-          sb.write(pending.trailingText);
-        }
-        return sb.toString();
-      }
-
-      await for (final event in parseSseEventStrings(sse)) {
-        final data = event.data;
-        if (data.isEmpty) continue;
-        // Gemini can deliver {"error":{code,message,status}}, a prompt-level
-        // block, or a candidate-level failure in-band on a 2xx
-        // stream; raise before the malformed-chunk guard below can swallow it.
-        throwIfInBandStreamError(data);
-        _throwIfGeminiPromptBlocked(data);
-        _throwIfGeminiStreamCandidateFailed(data);
-        final decoded = decoder.accept(event);
-        for (final remote in decoder.takePendingRemoteImages()) {
-          try {
-            final b64 = await downloadRemoteAsBase64(
-              client,
-              config,
-              remote.uri,
-            );
-            for (final chunk in decoder.ingestImageData(
-              remote.mimeType,
-              b64,
-              thoughtSigKey: remote.thoughtSigKey,
-              thoughtSigVal: remote.thoughtSigVal,
-            )) {
-              yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
+      final roundImages = _GoogleRoundImages();
+      try {
+        await for (final event in parseSseEventStrings(sse)) {
+          final data = event.data;
+          if (data.isEmpty) continue;
+          // Gemini can deliver {"error":{code,message,status}}, a prompt-level
+          // block, or a candidate-level failure in-band on a 2xx
+          // stream; raise before the malformed-chunk guard below can swallow it.
+          throwIfInBandStreamError(data);
+          _throwIfGeminiPromptBlocked(data);
+          _throwIfGeminiStreamCandidateFailed(data);
+          final start = decoder.roundModelParts.length;
+          final decoded = decoder.accept(event);
+          for (final part in decoder.roundModelParts.skip(start)) {
+            if (part.containsKey('inlineData') ||
+                part.containsKey('inline_data')) {
+              await roundImages.store(part);
             }
-          } catch (_) {}
-        }
-        for (final chunk in decoder.takeOrphanedTrailingText()) {
-          yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
-        }
-        for (final chunk in decoded.chunks) {
-          yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
-          if (chunk is ToolCallEnd &&
-              decoder.isClientFunctionCall(chunk.id) &&
-              onToolCall != null) {
-            final call = decoder.functionCallById(chunk.id)!;
-            if (call.result == null) {
-              final emitCall = emitToolCall(
-                id: call.id,
-                name: call.name,
-                arguments: call.args,
-                metadata: {
-                  'google': {'part': call.part},
-                },
+          }
+          for (final remote in decoder.takePendingRemoteImages()) {
+            try {
+              final image = await _downloadChatImage(
+                client,
+                config,
+                remote.uri,
+                remote.mimeType,
               );
-              await for (final resultChunk in executeClientTools(
-                calls: [emitCall],
-                onToolCall: onToolCall,
-                usage: decoder.usage,
-                totalTokens: decoder.usage?.totalTokens ?? 0,
+              for (final chunk in decoder.ingestImageData(
+                remote.mimeType,
+                image.uri,
+                thoughtSigKey: remote.thoughtSigKey,
+                thoughtSigVal: remote.thoughtSigVal,
               )) {
-                if (resultChunk is ToolCallResult) {
-                  call.result = ClientToolResult(
-                    (resultChunk.output ?? '').toString(),
-                    metadata: resultChunk.metadata,
-                  );
+                yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
+              }
+            } on InlineResponseTooLarge {
+              rethrow;
+            } catch (_) {}
+          }
+          for (final chunk in decoder.takeOrphanedTrailingText()) {
+            yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
+          }
+          for (final chunk in decoded.chunks) {
+            yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
+            if (chunk is ToolCallEnd &&
+                decoder.isClientFunctionCall(chunk.id) &&
+                onToolCall != null) {
+              final call = decoder.functionCallById(chunk.id)!;
+              if (call.result == null) {
+                final emitCall = emitToolCall(
+                  id: call.id,
+                  name: call.name,
+                  arguments: call.args,
+                  metadata: {
+                    'google': {'part': call.part},
+                  },
+                );
+                await for (final resultChunk in executeClientTools(
+                  calls: [emitCall],
+                  onToolCall: onToolCall,
+                  usage: decoder.usage,
+                  totalTokens: decoder.usage?.totalTokens ?? 0,
+                )) {
+                  if (resultChunk is ToolCallResult) {
+                    call.result = ClientToolResult(
+                      (resultChunk.output ?? '').toString(),
+                      metadata: resultChunk.metadata,
+                    );
+                  }
+                  yield resultChunk;
                 }
-                yield resultChunk;
               }
             }
           }
+          if (decoded.completed || decoder.canFinishNow) break;
         }
-        if (decoded.completed || decoder.canFinishNow) break;
+        if (decoder.functionCalls.isNotEmpty &&
+            !decoder.retryMalformedResponse) {
+          await roundImages.restore();
+        }
+      } finally {
+        await roundImages.close();
       }
       for (final chunk in decoder.onClosed()) {
         yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
@@ -1305,25 +1400,6 @@ Stream<StreamChunk> sendGoogleStream(
         throw const HttpException(
           'Gemini response generation failed (MALFORMED_RESPONSE)',
         );
-      }
-
-      // Flush any buffered inline image that never became Image* events.
-      if (!decoder.emittedImageEvents) {
-        final pendingImage = await takeBufferedImageMarkdown();
-        if (pendingImage.isNotEmpty) {
-          logImageFallback(
-            provider: config.id,
-            model: modelId,
-            reason: 'google_decoder_missed_image',
-          );
-          final sanitized = await sanitizeTextIfNeeded(pendingImage);
-          yield* emitDelta(
-            ids: StreamChunkIds(sourceId),
-            content: sanitized,
-            usage: usage,
-            totalTokens: totalTokens,
-          );
-        }
       }
 
       if (calls.isEmpty) {

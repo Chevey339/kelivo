@@ -1,9 +1,9 @@
 import 'dart:io';
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../core/services/storage/windows_data_directory.dart';
+import 'inline_image_file.dart';
 
 /// Platform-specific application data directory utilities.
 ///
@@ -174,6 +174,39 @@ class AppDirectories {
     }
   }
 
+  static Future<InlineImageFile> storeInlineImage(
+    Stream<String> encoded,
+    String mime, {
+    String prefix = 'img',
+  }) async => writeInlineImage(
+    encoded,
+    await getImagesDirectory(),
+    extFromMime(mime),
+    prefix: prefix,
+  );
+
+  /// Historical messages still own the original data URI in the database.
+  /// The file used by the thumbnail and viewer is a disposable cache entry.
+  static Future<String?> cacheChatImageUri(String source) async {
+    final comma = source.indexOf(',');
+    if (!source.startsWith('data:') ||
+        comma < 7 ||
+        !source.startsWith(';base64,', comma - 7)) {
+      return null;
+    }
+    final mime = source.substring(5, source.indexOf(';'));
+    final cache = Directory(
+      p.join((await getSystemCacheDirectory()).path, 'chat-images'),
+    );
+    final image = await writeInlineImage(
+      Stream.fromIterable(inlineImageBlocks(source, start: comma + 1)),
+      cache,
+      extFromMime(mime),
+      stagingDirectory: cache,
+    );
+    return image.file.path;
+  }
+
   /// Save base64 image data to images directory.
   /// [prefix] is used for filename (e.g. 'img', 'mcp_img').
   /// Returns the saved file path, or null if failed.
@@ -181,28 +214,21 @@ class AppDirectories {
     String mime,
     String base64Data, {
     String prefix = 'img',
+    int start = 0,
+    int? end,
   }) async {
     try {
-      final dir = await getImagesDirectory();
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
-      }
-      final cleaned = base64Data.replaceAll(RegExp(r'\s'), '');
-      List<int> bytes;
-      // Support both standard base64 and URL-safe base64
-      if (cleaned.contains('-') || cleaned.contains('_')) {
-        bytes = base64Url.decode(cleaned);
-      } else {
-        bytes = base64Decode(cleaned);
-      }
-      final ext = extFromMime(mime);
-      final path =
-          '${dir.path}/${prefix}_${DateTime.now().microsecondsSinceEpoch}.$ext';
-      final file = File(path);
-      await file.writeAsBytes(bytes, flush: true);
-      return path;
-    } catch (e) {
-      debugPrint('Failed to save image: $e');
+      final image = await storeInlineImage(
+        Stream.fromIterable(
+          inlineImageBlocks(base64Data, start: start, end: end),
+        ),
+        mime,
+        prefix: prefix,
+      );
+      return image.file.path;
+    } on FormatException {
+      return null;
+    } on FileSystemException {
       return null;
     }
   }

@@ -231,10 +231,8 @@ void main() {
       'iVBORw0KGgoAAA=',
     );
     expect(decoder.onClosed().whereType<ImageEnd>(), isNotEmpty);
-    final pending = decoder.takeBufferedImage()!;
-    expect(pending.data, 'iVBORw0KGgoAAA=');
     expect(decoder.receivedImage, isTrue);
-    expect(decoder.takeBufferedImage(), isNull);
+    expect(decoder.onClosed(), isEmpty);
   });
 
   test('holds same-event text after fileData as image trailing text', () {
@@ -259,7 +257,7 @@ void main() {
     expect(decoder.takePendingRemoteImages(), isNotEmpty);
     decoder.ingestImageData('image/png', 'iVBORw0KGgo=');
     expect(decoder.takeOrphanedTrailingText(), isEmpty);
-    expect(decoder.takeBufferedImage()!.trailingText, ' a caption');
+    expect(decoder.onClosed().whereType<TextDelta>().single.text, ' a caption');
   });
 
   test('promotes held fileData caption when the download never arrives', () {
@@ -306,14 +304,14 @@ void main() {
 
     final remote = decoder.takePendingRemoteImages().single;
     expect(remote.uri, 'https://example.com/a.png');
-    decoder.ingestImageData(
+    final chunks = decoder.ingestImageData(
       remote.mimeType,
       'iVBORw0KGgo=',
       thoughtSigKey: remote.thoughtSigKey,
       thoughtSigVal: remote.thoughtSigVal,
     );
     expect(decoder.imageThoughtSigs.single['v'], 'img-sig');
-    expect(decoder.takeBufferedImage()!.data, 'iVBORw0KGgo=');
+    expect(chunks.whereType<ImageDelta>().single.data, 'iVBORw0KGgo=');
   });
 
   test('marks MALFORMED_RESPONSE for retry when there are no tool calls', () {

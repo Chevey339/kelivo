@@ -26,19 +26,6 @@ class GoogleFunctionCall {
   final Map<String, dynamic> part;
 }
 
-/// Buffered inline image the provider must persist to disk.
-class GooglePendingImage {
-  const GooglePendingImage({
-    required this.mimeType,
-    required this.data,
-    this.trailingText = '',
-  });
-
-  final String mimeType;
-  final String data;
-  final String trailingText;
-}
-
 /// `fileData` URI the provider must download before the image can be buffered.
 class GoogleRemoteImage {
   const GoogleRemoteImage({
@@ -91,7 +78,7 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
   final List<Map<String, dynamic>> builtinCitations;
 
   String imageMime = 'image/png';
-  String pendingImageData = '';
+  bool _previousImageComplete = false;
   String pendingImageTrailingText = '';
   bool bufferingInlineImage = false;
 
@@ -103,8 +90,6 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
   bool _imageEnded = false;
   int _syntheticPartIndex = 0;
   bool _closed = false;
-
-  bool get emittedImageEvents => _imageStarted;
 
   bool isClientFunctionCall(String id) =>
       functionCalls.any((call) => call.id == id);
@@ -145,23 +130,20 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
 
   List<StreamChunk> bufferInlineImage(String mime, String data) {
     imageMime = mime.isNotEmpty ? mime : 'image/png';
-    final hasExisting = pendingImageData.isNotEmpty;
-    final prevLooksComplete = hasExisting && pendingImageData.endsWith('=');
+    final hasExisting = bufferingInlineImage;
+    final prevLooksComplete = hasExisting && _previousImageComplete;
     final newFrame = hasExisting && _looksLikeImageStart(data);
-    final replaced = prevLooksComplete || newFrame;
-    if (replaced) {
-      pendingImageData = data;
-    } else {
-      pendingImageData += data;
-    }
+    final isFile = data.startsWith('kelivo-file:');
+    final replaced = isFile || prevLooksComplete || newFrame;
+    _previousImageComplete = isFile || data.endsWith('=');
     bufferingInlineImage = true;
     receivedImage = true;
-    return _imageChunks(replaced: replaced, appended: replaced ? '' : data);
+    return _imageChunks(replaced: replaced, data: data);
   }
 
   /// Text held after a `fileData` URI when the provider failed to download it.
   List<StreamChunk> takeOrphanedTrailingText() {
-    if (bufferingInlineImage || pendingImageData.isNotEmpty) {
+    if (bufferingInlineImage) {
       return const <StreamChunk>[];
     }
     if (pendingImageTrailingText.isEmpty) return const <StreamChunk>[];
@@ -169,19 +151,6 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
     pendingImageTrailingText = '';
     _holdTextForImage = false;
     return <StreamChunk>[TextDelta(id: _ids.text(), text: text)];
-  }
-
-  GooglePendingImage? takeBufferedImage() {
-    if (!bufferingInlineImage || pendingImageData.isEmpty) return null;
-    final image = GooglePendingImage(
-      mimeType: imageMime,
-      data: pendingImageData,
-      trailingText: pendingImageTrailingText,
-    );
-    bufferingInlineImage = false;
-    pendingImageData = '';
-    pendingImageTrailingText = '';
-    return image;
   }
 
   List<StreamChunk> citationChunks() {
@@ -480,7 +449,7 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
 
   List<StreamChunk> _imageChunks({
     required bool replaced,
-    required String appended,
+    required String data,
   }) {
     final chunks = <StreamChunk>[];
     _imageId ??= _ids.next('image');
@@ -489,9 +458,9 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
       chunks.add(ImageStart(id: _imageId!, mimeType: imageMime));
     }
     if (replaced) {
-      chunks.add(ImageSnapshot(id: _imageId!, data: pendingImageData));
-    } else if (appended.isNotEmpty) {
-      chunks.add(ImageDelta(id: _imageId!, data: appended));
+      chunks.add(ImageSnapshot(id: _imageId!, data: data));
+    } else if (data.isNotEmpty) {
+      chunks.add(ImageDelta(id: _imageId!, data: data));
     }
     return chunks;
   }
@@ -501,7 +470,12 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
       return const <StreamChunk>[];
     }
     _imageEnded = true;
-    return <StreamChunk>[ImageEnd(_imageId!)];
+    final caption = pendingImageTrailingText;
+    pendingImageTrailingText = '';
+    return <StreamChunk>[
+      ImageEnd(_imageId!),
+      if (caption.isNotEmpty) TextDelta(id: _ids.text(), text: caption),
+    ];
   }
 
   void _rememberImageSig(String key, dynamic value) {

@@ -1,3 +1,4 @@
+import '../../../utils/inline_image_file.dart' show clearStaleImageStages;
 import '../../database/media_repository.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../../features/chat/models/conversation_find_candidate.dart';
@@ -2497,11 +2498,12 @@ class ChatService extends ChangeNotifier {
     return count;
   }
 
-  Future<List<({String path, String kind})>>
-  _extractLocalAttachmentsFromMessage(ChatMessage message) async {
+  Future<List<({String path, String kind})>> _extractLocalAttachments(
+    List<MessagePart> parts,
+  ) async {
     final fromParts = <String, ({String path, String kind})>{};
     final previews = <String>{};
-    for (final part in message.parts) {
+    for (final part in parts) {
       if (part is ImagePart) {
         // Unavailable placeholders stay in history for UI but must not enter
         // asset sync — missing files would otherwise dirty/throw forever.
@@ -2578,6 +2580,11 @@ class ChatService extends ChangeNotifier {
   );
 
   Future<void> _backfillAssetReferences(Directory appDataDir) async {
+    try {
+      await clearStaleImageStages(appDataDir);
+    } on FileSystemException catch (error) {
+      debugPrint('Could not clear abandoned image writes: $error');
+    }
     final targetRoot = p.normalize(appDataDir.absolute.path);
     final maintenance = await _repo.readAssetMaintenanceState(
       version: _assetReferenceBackfillVersion,
@@ -2611,7 +2618,11 @@ class ChatService extends ChangeNotifier {
       for (final message in messages) {
         cursor = message.id;
         try {
-          final synchronized = await _synchronizeMessageAssets(message);
+          final synchronized = await _synchronizeAssetParts(
+            message.id,
+            message.conversationId,
+            message.parts,
+          );
           if (!synchronized && !loggedMalformedAttachment) {
             debugPrint(
               'Asset reference backfill left malformed attachment revisions '
@@ -2687,14 +2698,19 @@ class ChatService extends ChangeNotifier {
     await runAssetReferenceMaintenance();
   }
 
-  Future<bool> _synchronizeMessageAssets(ChatMessage message) async {
-    if (isTemporaryConversation(message.conversationId)) return true;
-    if (message.parts.any(
-      (part) => part is MalformedPart && part.isAttachmentKind,
-    )) {
+  Future<bool> _synchronizeMessageAssets(ChatMessage message) =>
+      _synchronizeAssetParts(message.id, message.conversationId, message.parts);
+
+  Future<bool> _synchronizeAssetParts(
+    String revisionId,
+    String conversationId,
+    List<MessagePart> parts,
+  ) async {
+    if (isTemporaryConversation(conversationId)) return true;
+    if (parts.any((part) => part is MalformedPart && part.isAttachmentKind)) {
       // Parsing is insufficient to build an authoritative replacement set.
       // Preserve existing message_asset_rows and keep the revision retryable.
-      await _repo.markMessageAssetReferencesDirty(message.id);
+      await _repo.markMessageAssetReferencesDirty(revisionId);
       return false;
     }
     final appDataDir = await AppDirectories.getContentDirectory();
@@ -2703,9 +2719,7 @@ class ChatService extends ChangeNotifier {
       p.normalize(p.join(appDataDir.absolute.path, 'images')),
     ];
     final registrations = <MessageAssetRegistration>[];
-    for (final attachment in await _extractLocalAttachmentsFromMessage(
-      message,
-    )) {
+    for (final attachment in await _extractLocalAttachments(parts)) {
       final normalizedPath = p.normalize(File(attachment.path).absolute.path);
       if (!allowedRoots.any((root) => p.isWithin(root, normalizedPath))) {
         continue;
@@ -2713,7 +2727,7 @@ class ChatService extends ChangeNotifier {
       final file = File(normalizedPath);
       if (await FileSystemEntity.type(file.path, followLinks: false) !=
           FileSystemEntityType.file) {
-        await _repo.markMessageAssetReferencesDirty(message.id);
+        await _repo.markMessageAssetReferencesDirty(revisionId);
         throw StateError('asset_file_unavailable');
       }
       final contentHash = await _assetContentHash(file);
@@ -2728,8 +2742,8 @@ class ChatService extends ChangeNotifier {
       );
     }
     await _repo.replaceMessageAssetReferences(
-      conversationId: message.conversationId,
-      revisionId: message.id,
+      conversationId: conversationId,
+      revisionId: revisionId,
       assets: registrations,
     );
     return true;
@@ -4060,20 +4074,42 @@ class ChatService extends ChangeNotifier {
     final cached = <String, ChatMessage>{};
     for (final id in owners) {
       _bumpContextRevision(id);
+      if (_compressionHistoryCache?.id == id) _compressionHistoryCache = null;
       for (final message in _messagesCache[id] ?? const <ChatMessage>[]) {
         if (revisions.contains(message.id)) cached[message.id] = message;
       }
     }
     for (final id in revisions) {
       _toolEventsCache.remove(id);
+      _providerArtifactsCache[id]?.remove(responsesTurnArtifactKind);
     }
     if (cached.isNotEmpty) {
-      for (final message in await _repo.getMessagesByIds(
-        cached.keys.toList(),
-      )) {
-        if (identical(_cachedMessage(message.id), cached[message.id])) {
-          _replaceCachedMessage(message);
+      final (messages, artifacts) = await (
+        _repo.getMessagesByIds(cached.keys.toList()),
+        _repo.getProviderArtifactsForMessages(
+          cached.keys.toSet(),
+          responsesTurnArtifactKind,
+        ),
+      ).wait;
+      if (!_initialized) return;
+      for (final message in messages) {
+        final original = cached[message.id]!;
+        if (!identical(_cachedMessage(message.id), original)) continue;
+        final current = _providerArtifactsCache[message.id];
+        final snapshot = {...original.providerArtifactSnapshot, ...?current}
+          ..remove(responsesTurnArtifactKind);
+        // A newer cache load or generation may have published since this read.
+        final native =
+            current?[responsesTurnArtifactKind] ?? artifacts[message.id];
+        if (native != null) {
+          snapshot[responsesTurnArtifactKind] = native;
+          (_providerArtifactsCache[message.id] ??=
+                  {})[responsesTurnArtifactKind] =
+              native;
         }
+        original.hydrateProviderArtifacts(snapshot);
+        message.hydrateProviderArtifacts(snapshot);
+        _replaceCachedMessage(message);
       }
     }
     if (!_initialized || _removedImageRevisions.isClosed) return;

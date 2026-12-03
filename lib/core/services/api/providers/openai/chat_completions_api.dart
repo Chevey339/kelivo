@@ -1,3 +1,4 @@
+import '../../../network/inline_response.dart';
 import '../../../../models/carried_original.dart';
 import '../../../network/provider_http_exception.dart';
 import '../../../../models/image_context.dart';
@@ -1002,15 +1003,18 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
         resp2.stream.transform(utf8.decoder),
       );
       final roundDecoder = ChatCompletionsStreamDecoder(
+        retainAssistantContent: false,
         wantsImageOutput: wantsImageOutput,
         needsReasoningEcho: needsReasoningEcho,
         allowReasoningSnapshots: reasoningDetailsAllowSnapshots,
         initialUsage: usage,
         sourceId: 'round-${round++}',
       );
-      yield* decodeSseEvents(
-        parseSseEventStrings(s2, recoverAdjacentJsonDataRecords: true),
-        roundDecoder,
+      yield* roundDecoder.captureToolReplay(
+        decodeSseEvents(
+          parseSseEventStrings(s2, recoverAdjacentJsonDataRecords: true),
+          roundDecoder,
+        ),
       );
       usage = roundDecoder.usage ?? usage;
       // Add this round. `=` would drop earlier rounds when usage is absent.
@@ -1153,8 +1157,7 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
         throw ProviderHttpException(resp2, errorBody);
       }
       lastObj =
-          jsonDecode(await decodeUtf8Stream(resp2.stream))
-              as Map<String, dynamic>;
+          await decodeInlineResponseJson(resp2.stream) as Map<String, dynamic>;
       if (openaiCallsFromCompletionMessage(
         openaiFirstChoiceMessage(lastObj),
       ).isNotEmpty) {

@@ -1,86 +1,74 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:uuid/uuid.dart';
 import './app_directories.dart';
+import 'inline_image_file.dart';
 import './sandbox_path_resolver.dart';
 
 class MarkdownMediaSanitizer {
-  static final Uuid _uuid = const Uuid();
-  static final RegExp _imgRe = RegExp(
-    r'!\[[^\]]*\]\((data:image\/[a-zA-Z0-9.+-]+;base64,[a-zA-Z0-9+/=\r\n]+)\)',
+  static final RegExp imageHeader = RegExp(
+    r'(!\[[^\]]*\]\()data:(image/[a-zA-Z0-9.+-]+);base64,',
     multiLine: true,
   );
 
-  static Future<String> replaceInlineBase64Images(String markdown) async {
-    // // Fast path: only proceed when it's clearly a base64 data image
-    // if (!(markdown.contains('data:image/') && markdown.contains(';base64,'))) {
-    //   return markdown;
-    // }
+  // Spaces can introduce a Markdown title; CR/LF are accepted inside base64.
+  static final imagePayloadDelimiter = RegExp(r'[^A-Za-z0-9+/=_\r\n-]');
+  static bool isImageUrlTerminator(String char) =>
+      char == ')' || char == ' ' || char == '\t';
+
+  /// Reference inventory needs local links in the same text, but embedded
+  /// bytes cannot identify a filesystem path.
+  static String withoutImageBytes(String text) {
+    if (!text.contains('data:image/')) return text;
+    final output = StringBuffer();
+    var start = 0;
+    for (final match in _dataImagePrefix.allMatches(text)) {
+      if (match.start < start) continue;
+      output.write(text.substring(start, match.start));
+      output.write('data:,');
+      final end = text.indexOf(imagePayloadDelimiter, match.end);
+      start = end < 0 ? text.length : end;
+    }
+    if (start == 0) return text;
+    return (output..write(text.substring(start))).toString();
+  }
+
+  static final _dataImagePrefix = RegExp(r'data:image/[a-zA-Z0-9.+-]+;base64,');
+
+  static Future<String> replaceInlineBase64Images(
+    String markdown, {
+    void Function(String uri, String header)? onStored,
+  }) async {
     if (!markdown.contains('data:image')) return markdown;
-
-    final matches = _imgRe.allMatches(markdown).toList();
-    if (matches.isEmpty) return markdown;
-
-    // Ensure target directory
-    final dir = await AppDirectories.getImagesDirectory();
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
+    final output = StringBuffer();
+    var last = 0;
+    for (final match in imageHeader.allMatches(markdown)) {
+      if (match.start < last) continue;
+      final separator = markdown.indexOf(imagePayloadDelimiter, match.end);
+      final close = separator < 0 ? markdown.length : separator;
+      final urlStart = match.start + match.group(1)!.length;
+      String? uri;
+      if (separator >= 0 && isImageUrlTerminator(markdown[separator])) {
+        try {
+          final saved = await AppDirectories.storeInlineImage(
+            Stream.fromIterable(
+              inlineImageBlocks(markdown, start: match.end, end: close),
+            ),
+            match.group(2)!,
+          );
+          uri = saved.uri;
+          onStored?.call(uri, markdown.substring(urlStart, match.end));
+        } on FormatException {
+          // Keep small literal examples. Never put a corrupt binary body back
+          // into a message or a native provider artifact.
+        }
+      }
+      if (uri == null && close - match.end <= inlineImageBlockSize) continue;
+      output.write(markdown.substring(last, urlStart));
+      output.write(uri ?? 'data:,');
+      last = close; // Preserve the closing parenthesis or the optional title.
     }
-
-    final sb = StringBuffer();
-    int last = 0;
-    for (final m in matches) {
-      sb.write(markdown.substring(last, m.start));
-      final dataUrl = m.group(1)!;
-      String ext = AppDirectories.extFromMime(_mimeOf(dataUrl));
-
-      // Extract base64 payload
-      final b64Index = dataUrl.indexOf('base64,');
-      if (b64Index < 0) {
-        sb.write(markdown.substring(m.start, m.end));
-        last = m.end;
-        continue;
-      }
-      final payload = dataUrl.substring(b64Index + 7);
-
-      // // Skip very small payloads to avoid overhead (likely tiny icons)
-      // if (payload.length < 4096) {
-      //   sb.write(markdown.substring(m.start, m.end));
-      //   last = m.end;
-      //   continue;
-      // }
-
-      // Decode in a background isolate (pure Dart decode)
-      final normalized = payload.replaceAll('\n', '');
-      List<int> bytes;
-      try {
-        bytes = await compute(_decodeBase64, normalized);
-      } catch (_) {
-        // Skip malformed base64 to avoid crashing streaming responses; keep original markup.
-        sb.write(markdown.substring(m.start, m.end));
-        last = m.end;
-        continue;
-      }
-
-      // Deterministic filename by content hash to prevent duplicates
-      // Same base64 -> same filename across runs
-      final digest = _uuid.v5(Namespace.url.value, normalized);
-      final file = File('${dir.path}/img_$digest.$ext');
-      if (!await file.exists()) {
-        await file.writeAsBytes(bytes, flush: true);
-      }
-
-      // Replace only the URL part inside the parentheses
-      final uri = SandboxPathResolver.canonicalize(file.path);
-      final replaced = markdown
-          .substring(m.start, m.end)
-          .replaceFirst(dataUrl, uri);
-      sb.write(replaced);
-      last = m.end;
-    }
-    sb.write(markdown.substring(last));
-    return sb.toString();
+    if (last == 0) return markdown;
+    return (output..write(markdown.substring(last))).toString();
   }
 
   // Replace Markdown image links pointing to local file paths with inline base64 data URLs.
@@ -146,8 +134,7 @@ class MarkdownMediaSanitizer {
           last = m.end;
           continue;
         }
-        final bytes = await f.readAsBytes();
-        final b64 = base64Encode(bytes);
+        final b64 = await f.openRead().transform(base64.encoder).join();
         final mime = _guessMimeFromPath(resolved);
         final dataUrl = 'data:$mime;base64,$b64';
         final replaced = markdown
@@ -170,20 +157,6 @@ class MarkdownMediaSanitizer {
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.webp')) return 'image/webp';
     if (lower.endsWith('.gif')) return 'image/gif';
-    return 'image/png';
-  }
-
-  static List<int> _decodeBase64(String b64) =>
-      base64Decode(b64.replaceAll('\n', ''));
-
-  static String _mimeOf(String dataUrl) {
-    try {
-      final start = dataUrl.indexOf(':');
-      final semi = dataUrl.indexOf(';');
-      if (start >= 0 && semi > start) {
-        return dataUrl.substring(start + 1, semi);
-      }
-    } catch (_) {}
     return 'image/png';
   }
 }

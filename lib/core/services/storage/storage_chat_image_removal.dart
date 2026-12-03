@@ -236,6 +236,7 @@ Future<ChatImageRemoval?> _startStorageImageRemoval({
 
 typedef _ImageEdits = ({
   List<_PartEdit> parts,
+  List<({String revision, String payload})> artifacts,
   List<_ImageAssetEdit> assets,
   Map<String, Set<String>> affectedByPath,
   bool frozen,
@@ -250,7 +251,13 @@ _ImageEdits _planImageEdits(
   String deletedLabel,
 ) {
   if (targets.isEmpty) {
-    return (parts: [], assets: [], affectedByPath: {}, frozen: false);
+    return (
+      parts: [],
+      artifacts: [],
+      assets: [],
+      affectedByPath: {},
+      frozen: false,
+    );
   }
   final owners = {for (final target in targets.values) ...target.owners};
   final names = jsonEncode(owners.toList());
@@ -300,13 +307,59 @@ _ImageEdits _planImageEdits(
     }
   }
   final edits = <_PartEdit>[];
+  final artifactEdits = <({String revision, String payload})>[];
   final affectedByPath = <String, Set<String>>{};
   final revisionsByPath = <String, Set<String>>{},
       groupsByPath = <String, Set<String>>{};
   void collectEdits({required bool checkFrozen}) {
     edits.clear();
+    artifactEdits.clear();
     affectedByPath.clear();
     if (owners.isEmpty || targets.isEmpty) return;
+    void recordOwners(
+      Set<String> hits,
+      String revision,
+      String chat,
+      String group,
+    ) {
+      for (final path in hits) {
+        affectedByPath.putIfAbsent(path, () => {}).add(chat);
+        if (!checkFrozen) continue;
+        revisionsByPath.putIfAbsent(path, () => {}).add(revision);
+        groupsByPath.putIfAbsent(path, () => {}).add(group);
+      }
+    }
+
+    for (final row in db.select(
+      "SELECT a.payload, a.revision_id, a.conversation_id, coalesce(m.group_id,m.id) AS group_id "
+      "FROM provider_artifact_rows a JOIN message_rows m ON m.id=a.revision_id "
+      "WHERE a.kind='responses_turn' AND a.conversation_id IN (SELECT value FROM json_each(?)) "
+      """AND instr(a.payload,'"imageFiles":')>0 AND json_valid(a.payload)""",
+      [names],
+    )) {
+      final hits = <String>{};
+      bool selected(String uri) {
+        final path = match(uri);
+        if (path == null || !targets.containsKey(path)) return false;
+        hits.add(path);
+        return true;
+      }
+
+      final next = detachResponsesImages(
+        row['payload'] as String,
+        selected,
+        (text) => _removeMarkdownImage(text, selected, deletedLabel),
+      );
+      if (next == null) continue;
+      final revision = row['revision_id'] as String;
+      recordOwners(
+        hits,
+        revision,
+        row['conversation_id'] as String,
+        row['group_id'] as String,
+      );
+      artifactEdits.add((revision: revision, payload: next));
+    }
     final statement = db.prepare(
       'SELECT p.part_id,p.revision_id,p.conversation_id,p.kind,p.payload,coalesce(m.group_id,m.id) AS group_id FROM message_part_rows p '
       'JOIN message_rows m ON m.id=p.revision_id WHERE p.conversation_id IN (SELECT value FROM json_each(?)) AND '
@@ -330,16 +383,12 @@ _ImageEdits _planImageEdits(
         );
         if (part == null) continue;
         final revision = row['revision_id'] as String;
-        for (final path in hits) {
-          affectedByPath
-              .putIfAbsent(path, () => {})
-              .add(row['conversation_id'] as String);
-          if (!checkFrozen) continue;
-          revisionsByPath.putIfAbsent(path, () => {}).add(revision);
-          groupsByPath
-              .putIfAbsent(path, () => {})
-              .add(row['group_id'] as String);
-        }
+        recordOwners(
+          hits,
+          revision,
+          row['conversation_id'] as String,
+          row['group_id'] as String,
+        );
         edits.add((
           id: row['part_id'] as int,
           revision: revision,
@@ -389,6 +438,7 @@ _ImageEdits _planImageEdits(
   if (frozen.isNotEmpty || blocked.isNotEmpty) collectEdits(checkFrozen: false);
   return (
     parts: edits,
+    artifacts: artifactEdits,
     assets: assetEdits,
     affectedByPath: affectedByPath,
     frozen: frozen.isNotEmpty,
@@ -448,6 +498,13 @@ ChatImageRemoval _commitImageRemoval(
       db.execute(
         'UPDATE message_part_rows SET kind=?, payload=?, updated_at=max(updated_at,?) WHERE part_id=?',
         [edit.kind, edit.payload, now, edit.id],
+      );
+      changed.add(edit.revision);
+    }
+    for (final edit in edits.artifacts) {
+      db.execute(
+        "UPDATE provider_artifact_rows SET payload=?, updated_at=max(updated_at,?) WHERE revision_id=? AND kind='responses_turn'",
+        [edit.payload, now, edit.revision],
       );
       changed.add(edit.revision);
     }

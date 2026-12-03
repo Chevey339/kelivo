@@ -9,6 +9,8 @@ import 'package:Kelivo/core/services/api/stream/sse_event.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_decoder.dart';
 import 'package:Kelivo/core/services/api/stream/stream_trace.dart';
+import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/core/services/api/stream/stream_chunk_handler.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,15 +70,19 @@ void main() {
     final replayed = _replay(
       'google/thinking-image',
       decoder,
-      extras: (events) {
-        final image = decoder.takeBufferedImage();
+      extras: (chunks) {
+        final handler = StreamChunkHandler();
+        for (final chunk in chunks) {
+          handler.handle(chunk);
+        }
+        final image = handler.parts.whereType<ImagePart>().single;
+        final bytes = UriData.parse(image.uri).contentAsBytes();
         return <String, dynamic>{
-          if (image != null)
-            'bufferedImage': <String, dynamic>{
-              'mimeType': image.mimeType,
-              'byteCount': _bytes(image.data).length,
-              'sha256': sha256.convert(_bytes(image.data)).toString(),
-            },
+          'bufferedImage': <String, dynamic>{
+            'mimeType': image.mime,
+            'byteCount': bytes.length,
+            'sha256': sha256.convert(bytes).toString(),
+          },
           'receivedImage': decoder.receivedImage,
           'imageThoughtSigs': [
             for (final sig in decoder.imageThoughtSigs)
@@ -215,7 +221,7 @@ class _Replay {
 _Replay _replay(
   String path,
   StreamChunkDecoder decoder, {
-  Map<String, dynamic> Function(List<SseEvent> events)? extras,
+  Map<String, dynamic> Function(List<StreamChunk> chunks)? extras,
 }) {
   final fixtureDir = Directory('test/fixtures/stream-traces/$path');
   final events = loadSseEventsJsonl(
@@ -238,7 +244,7 @@ _Replay _replay(
   final snapshot = streamTraceSnapshot(
     chunks: chunks,
     completed: completed,
-    extras: extras?.call(events),
+    extras: extras?.call(chunks),
   );
   final expectedFile = File('${fixtureDir.path}/expected.json');
   if (Platform.environment[_updateEnv] == 'true') {
@@ -309,12 +315,4 @@ dynamic _hashReasoningDetails(dynamic details) {
     };
   }
   return details;
-}
-
-List<int> _bytes(String data) {
-  try {
-    return base64Decode(data);
-  } catch (_) {
-    return utf8.encode(data);
-  }
 }

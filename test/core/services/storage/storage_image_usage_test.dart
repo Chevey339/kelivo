@@ -1,3 +1,6 @@
+import 'package:Kelivo/core/database/chat_database_repository.dart';
+import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Kelivo/core/services/api/providers/openai/responses_history.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,6 +27,101 @@ void main() {
     await fixture.dispose();
     debugDefaultTargetPlatformOverride = null;
   });
+
+  test(
+    'native replay-only files and local links next to historical data images survive cleanup',
+    () async {
+      final local = await fixture.file('images/local.png');
+      final bytes = base64Encode(List<int>.filled(120000, 62));
+      final legacy =
+          '![old](data:image/png;base64,$bytes) ![local](${local.path})';
+      expect(
+        MarkdownMediaSanitizer.withoutImageBytes(legacy),
+        '![old](data:,) ![local](${local.path})',
+      );
+      await fixture.message([TextPart(legacy)]);
+      final record =
+          await ResponsesTurnRecorder((
+            providerId: 'p',
+            baseUrl: 'https://example.org',
+            modelId: 'm',
+          )).recordNativeOutput([
+            {
+              'type': 'openrouter:image_generation',
+              'imageUrl': 'https://example.org/preview',
+              'imageB64': 'YWJj',
+              'outputFormat': 'webp',
+            },
+          ], []);
+      await fixture.database.customStatement(
+        "INSERT INTO provider_artifact_rows (conversation_id, revision_id, kind, payload, created_at, updated_at) "
+        "SELECT conversation_id, id, 'responses_turn', ?, 1, 1 FROM message_rows",
+        [record.payload],
+      );
+      final id =
+          (await fixture.database
+                  .customSelect('SELECT conversation_id FROM message_rows')
+                  .getSingle())
+              .read<String>('conversation_id');
+      final chat = ChatService(
+        existingRepository: ChatDatabaseRepository(fixture.database),
+      );
+      addTearDown(chat.close);
+      await chat.init();
+      await chat.runAssetReferenceMaintenance();
+      final original = (await chat.loadMessages(id)).single;
+      expect(
+        chat.getProviderArtifactForMessage(original, responsesTurnArtifactKind),
+        record.payload,
+      );
+      final entries = await StorageUsageService.listUploadEntries(images: true);
+      expect(entries, hasLength(2));
+      expect(entries.every((entry) => entry.isInUse == true), isTrue);
+      expect(
+        await StorageUsageService.deleteUploadFiles(
+          entries.map((entry) => entry.path),
+          images: true,
+        ),
+        0,
+      );
+      final files = (await StorageUsageService.readUploadFiles()).images;
+      final native = files.singleWhere((file) => file.path.endsWith('.webp'));
+      final removal = await StorageUsageService.removeChatImages(
+        [native],
+        deletedLabel: 'Image deleted',
+        confirm: (preview) async {
+          expect(preview.conversations, hasLength(1));
+          return true;
+        },
+      );
+      expect(removal!.changedRevisions, hasLength(1));
+      final row = await fixture.database
+          .customSelect(
+            "SELECT payload FROM provider_artifact_rows WHERE kind='responses_turn'",
+          )
+          .getSingle();
+      await chat.refreshRemovedChatImage(
+        removal.conversations,
+        removal.changedRevisions,
+      );
+      expect(
+        chat.getProviderArtifactForMessage(original, responsesTurnArtifactKind),
+        row.read<String>('payload'),
+      );
+      expect(
+        chat.getProviderArtifact(original.id, responsesTurnArtifactKind),
+        row.read<String>('payload'),
+      );
+      final cleaned = jsonDecode(row.read<String>('payload'));
+      expect(cleaned.containsKey('imageFiles'), isFalse);
+      expect(cleaned['rounds'][0]['output'][0], {
+        'type': 'openrouter:image_generation',
+        'imageUrl': 'https://example.org/preview',
+        'outputFormat': 'webp',
+      });
+      expect(await local.exists(), isTrue);
+    },
+  );
 
   test(
     'classifies actual references and includes appearance images once',

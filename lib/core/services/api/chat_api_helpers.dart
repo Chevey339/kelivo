@@ -33,7 +33,7 @@ Future<String> decodeUtf8Stream(
   http.ByteStream stream, {
   bool allowMalformed = true,
 }) async {
-  return utf8.decode(await stream.toBytes(), allowMalformed: allowMalformed);
+  return stream.transform(Utf8Decoder(allowMalformed: allowMalformed)).join();
 }
 
 const String _aihubmixAppCode = 'ZKRT3588';
@@ -381,8 +381,7 @@ Future<String> _encodeBase64File(String path, {bool withPrefix = false}) async {
     throw FileSystemException('rejected local path', path);
   }
   final file = File(resolved);
-  final bytes = await file.readAsBytes();
-  final b64 = base64Encode(bytes);
+  final b64 = await file.openRead().transform(base64.encoder).join();
   if (withPrefix) {
     final mime = mimeFromPath(resolved);
     return 'data:$mime;base64,$b64';
@@ -717,6 +716,13 @@ ResponseIncompleteException? throwIfInBandStreamError(
   } catch (_) {
     return null;
   }
+  return checkInBandResponseError(decoded, deferIncomplete: deferIncomplete);
+}
+
+ResponseIncompleteException? checkInBandResponseError(
+  Object? decoded, {
+  bool deferIncomplete = false,
+}) {
   if (decoded is! Map) return null;
   final type = (decoded['type'] ?? '').toString();
   if (type == 'error') {

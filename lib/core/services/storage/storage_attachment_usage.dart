@@ -9,8 +9,10 @@ import 'package:uuid/uuid.dart';
 
 import '../../database/app_database.dart';
 import '../../database/chat_database_repository.dart'
-    show assetLocalPaths, ChatStorageMetaKeys;
+    show assetLocalPaths, attachmentReferencePayloadSql, ChatStorageMetaKeys;
 import '../backup/backup_file_digest.dart';
+import '../api/providers/openai/responses_image_payload.dart'
+    show detachResponsesImages;
 import '../workspace/workspace_file_coordinator.dart';
 import '../workspace/workspace_session_sync.dart'
     show deleteSessionAttachmentCopies;
@@ -27,6 +29,7 @@ import '../../../shared/markdown/markdown_image_sources.dart';
 import '../../../shared/markdown/tool_result_images.dart';
 import '../../../utils/app_directories.dart';
 import '../../../utils/kelivo_file_uri.dart';
+import '../../../utils/markdown_media_sanitizer.dart';
 import '../../../utils/mcp_structured_image.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 
@@ -37,10 +40,10 @@ enum StorageImageKind {
   tool,
   avatar;
 
-  // Chat providers use a microsecond timestamp, Markdown uses a UUIDv5, and
+  // Generated images use a content hash, older files use timestamps or UUIDv5, and
   // older chat uploads used a millisecond timestamp followed by an index.
   static final _chatFileName = RegExp(
-    r'^img_(?:[0-9]{16}|[0-9]{13}_[0-9]+|[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.[^.]+$',
+    r'^img_(?:[0-9a-f]{64}|[0-9]{16}|[0-9]{13}_[0-9]+|[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.[^.]+$',
   );
 
   // Writer-assigned locations are available as soon as the directory is listed.
@@ -705,8 +708,8 @@ _AttachmentReferences _readReferences(
     // Read every version and fork one row at a time. Tool payloads can be large.
     final parts = database.prepare(
       kindsOnly
-          ? 'SELECT p.kind, p.payload, p.conversation_id FROM message_part_rows p WHERE $_storageAttachmentParts'
-          : 'SELECT p.kind, p.payload, m.conversation_id, c.title '
+          ? 'SELECT p.kind, $attachmentReferencePayloadSql AS payload, p.conversation_id FROM message_part_rows p WHERE $_storageAttachmentParts'
+          : 'SELECT p.kind, $attachmentReferencePayloadSql AS payload, m.conversation_id, c.title '
                 'FROM message_part_rows p JOIN message_rows m ON m.id = p.revision_id '
                 'JOIN conversation_rows c ON c.id = m.conversation_id '
                 'WHERE $_storageAttachmentParts',
@@ -729,7 +732,10 @@ _AttachmentReferences _readReferences(
           }
         }
         final uris = row['kind'] == 'text'
-            ? markdownImageSources(raw, includeLinks: true).toSet()
+            ? markdownImageSources(
+                MarkdownMediaSanitizer.withoutImageBytes(raw),
+                includeLinks: true,
+              ).where((uri) => !uri.startsWith('data:')).toSet()
             : row['kind'] == 'tool_call'
             ? storageToolAttachmentUris(
                 payload,
@@ -753,6 +759,29 @@ _AttachmentReferences _readReferences(
       }
     } finally {
       parts.close();
+    }
+    // A native Responses result may carry alternate image fields that aren't
+    // shown as message attachments. Only pull the small list of owned files.
+    for (final row in database.select(r'''
+      SELECT c.id, c.title, f.value AS uri FROM provider_artifact_rows a
+      JOIN conversation_rows c ON c.id = a.conversation_id
+      JOIN json_each(CASE WHEN instr(a.payload, '"imageFiles":') > 0
+        AND json_valid(a.payload) THEN a.payload ELSE '{}' END, '$.imageFiles') f
+      WHERE a.kind='responses_turn' AND f.type='text'
+    ''')) {
+      final uri = row['uri'] as String;
+      final parts = KelivoFileUri.decodeToSegments(uri);
+      if (parts == null ||
+          parts.length != 2 ||
+          parts.first != 'images' ||
+          StorageImageKind.fromLocation('images', parts.last) !=
+              StorageImageKind.chat) {
+        continue;
+      }
+      result.chat.add(uri);
+      if (!kindsOnly) {
+        associate(uri, row['id'] as String, row['title'] as String);
+      }
     }
     if (kindsOnly) return result;
     for (final row in database.select(

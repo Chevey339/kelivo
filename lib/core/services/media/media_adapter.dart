@@ -17,6 +17,9 @@ import '../network/media_http_log.dart';
 import '../network/request_logger.dart';
 import 'media_request.dart';
 import 'media_usage_meter.dart';
+import '../network/inline_response.dart';
+
+export '../network/inline_response.dart' show maxMediaResponseBytes;
 
 abstract interface class MediaAdapter {
   MediaCapabilities capabilities(ProviderConfig provider, String modelId);
@@ -328,9 +331,6 @@ Future<Uint8List> encodeMediaJson(Map<String, dynamic> body) =>
 Uint8List _mediaJsonBytes(Map<String, dynamic> body) =>
     utf8.encode(jsonEncode(body));
 
-// A 128 MiB inline result expands to about 171 MiB in base64. Share the same
-// response budget across ordinary JSON and streamed generation events.
-const maxMediaResponseBytes = 180 * 1024 * 1024;
 Stream<List<int>> boundedMediaResponse(http.StreamedResponse response) async* {
   const failure = MediaFailure(
     MediaFailureKind.invalidResponse,

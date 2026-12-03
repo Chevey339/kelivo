@@ -77,6 +77,39 @@ void main() {
     });
 
     test(
+      'startup attachment repair projects out inline bytes and leaves the message intact',
+      () async {
+        final inline = 'data:image/png;base64,${'AAAA' * (256 * 1024)}';
+        final message = (await repository.getMessage('streaming'))!.copyWith(
+          parts: [
+            const TextPart('caption'),
+            ImagePart(uri: inline, mime: 'image/png'),
+            const FilePart(
+              uri: 'kelivo-file:///upload/note.txt',
+              name: 'note.txt',
+            ),
+          ],
+        );
+        await repository.updateStreamingCheckpoint(message, []);
+        await repository.resetStaleStreamingState();
+        final pending = await repository.getMessagesForAssetReferenceBackfill(
+          afterMessageId: '',
+          includeLegacyCandidates: false,
+        );
+        final parts = pending.singleWhere((row) => row.id == message.id).parts;
+        expect(parts.whereType<TextPart>(), isEmpty);
+        expect(parts.whereType<ImagePart>().single.uri.length, lessThan(32));
+        expect(
+          parts.whereType<FilePart>().single.uri,
+          'kelivo-file:///upload/note.txt',
+        );
+        final stored = await repository.getMessage(message.id);
+        expect(stored!.parts.whereType<ImagePart>().single.uri, inline);
+        expect(stored.content, 'caption');
+      },
+    );
+
+    test(
       'text checkpoints batch only dirty parts and retry rolled-back changes',
       () async {
         final tools = List.generate(

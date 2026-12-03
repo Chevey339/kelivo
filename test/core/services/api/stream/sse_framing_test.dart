@@ -1,3 +1,4 @@
+import 'package:Kelivo/core/services/network/inline_response.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -7,6 +8,62 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'bounds unterminated lines and multi-line events, resetting after an event',
+    () {
+      final line = SseEventParser(maxEventChars: 16);
+      line.add('data: 12345678');
+      expect(() => line.add('9012'), throwsA(isA<InlineResponseTooLarge>()));
+      final multiline = SseEventParser(maxEventChars: 16);
+      multiline.add('data: abcdefgh\n');
+      expect(
+        () => multiline.add('data: abcdefgh\n'),
+        throwsA(isA<InlineResponseTooLarge>()),
+      );
+      final fragmented = SseEventParser(maxEventChars: 32);
+      fragmented.add('data: ${'a' * 22}\n');
+      fragmented.add('data: 12345');
+      expect(
+        () => fragmented.add('67890'),
+        throwsA(isA<InlineResponseTooLarge>()),
+      );
+      final adjacent = SseEventParser(
+        maxEventChars: 32,
+        recoverAdjacentJsonDataRecords: true,
+      );
+      expect(
+        adjacent.add(
+          'data: {"a":"123456789012"}\ndata: {"b":"123456789012"}\n\n',
+        ),
+        hasLength(2),
+      );
+      final valid = SseEventParser(maxEventChars: 16);
+      expect(valid.add('data: abcdefgh\n\ndata: abcdefgh\n\n'), hasLength(2));
+    },
+  );
+
+  test(
+    'one-shot image responses decode UTF-8 across chunks and reject oversized JSON',
+    () async {
+      final bytes = utf8.encode('{"text":"图","data":"AQID"}');
+      final output = await decodeInlineResponseJson(
+        Stream.fromIterable([
+          for (final byte in bytes) [byte],
+        ]),
+      );
+      expect(output, {'text': '图', 'data': 'AQID'});
+      await expectLater(
+        decodeInlineResponseJson(
+          Stream.fromIterable([
+            [123, 125],
+          ]),
+          maxBytes: 1,
+        ),
+        throwsA(isA<InlineResponseTooLarge>()),
+      );
+    },
+  );
+
   Future<List<SseEvent>> parse(
     String text, {
     bool recoverAdjacentJsonDataRecords = false,

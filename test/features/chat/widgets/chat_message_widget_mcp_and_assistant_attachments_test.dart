@@ -1,3 +1,7 @@
+import 'package:flutter/services.dart';
+import 'dart:io';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import '../../../support/claude_test_api.dart' show FakePathProviderPlatform;
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'dart:convert';
 
@@ -626,6 +630,102 @@ more text
     },
   );
 
+  testWidgets(
+    'opening a historical image resolves every large image in its gallery to a file',
+    (tester) async {
+      const tts = MethodChannel('flutter_tts');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        tts,
+        (call) async => call.method == 'getLanguages' ? ['en-US'] : null,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(tts, null));
+      final root = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('kelivo-gallery-'),
+      );
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = FakePathProviderPlatform(root!.path);
+      addTearDown(() async {
+        PathProviderPlatform.instance = previous;
+        await root.delete(recursive: true);
+      });
+      final small = UriData.parse(_tinyPngDataUri).contentAsBytes();
+      final images = [
+        for (final n in [1, 2])
+          'data:image/png;base64,${base64Encode([...small, ...List<int>.filled(70 * 1024, n)])}',
+      ];
+      await tester.pumpWidget(
+        _harness(
+          ChatMessageWidget(
+            showModelIcon: false,
+            message: ChatMessage(
+              id: 'old',
+              role: 'assistant',
+              conversationId: 'c',
+              parts: [for (final uri in images) ImagePart(uri: uri)],
+            ),
+          ),
+        ),
+      );
+      final buttons = find.byWidgetPredicate(
+        (w) =>
+            w is GestureDetector &&
+            w.key.toString().contains('assistant-inline-image:'),
+      );
+      expect(buttons, findsWidgets);
+      for (
+        var i = 0;
+        i < 150 && tester.widget<GestureDetector>(buttons.first).onTap == null;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(tester.widget<GestureDetector>(buttons.first).onTap, isNotNull);
+      // The OS or the storage page can evict a preview between viewing the chat and opening its gallery.
+      final cleared = await tester.runAsync(() async {
+        final dir = Directory('${root.path}/cache/chat-images');
+        final files = await dir
+            .list()
+            .where((file) => file is File && file.path.endsWith('.png'))
+            .toList();
+        for (final file in files) {
+          await file.delete();
+        }
+        return files.length;
+      });
+      expect(cleared, greaterThan(0));
+      await tester.tap(buttons.first);
+      for (
+        var i = 0;
+        i < 100 && find.byType(ImageViewerPage).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      final page = tester.widget<ImageViewerPage>(find.byType(ImageViewerPage));
+      expect(page.images, hasLength(2));
+      expect(
+        page.images.every((src) => src.startsWith('${root.path}/cache/')),
+        isTrue,
+      );
+      for (var i = 0; i < 2; i++) {
+        expect(
+          await tester.runAsync(() => File(page.images[i]).readAsBytes()),
+          UriData.parse(images[i]).contentAsBytes(),
+        );
+      }
+      expect(Directory('${root.path}/images').existsSync(), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+
   testWidgets('assistant data URI ImagePart uses MemoryImage', (tester) async {
     const messageId = 'assistant-data-image';
     const dataUri =
@@ -755,7 +855,10 @@ more text
         find.descendant(of: attachmentsFinder, matching: find.byType(Image)),
         findsNothing,
       );
-      expect(imagesWithUrl(tester, imageUrl), hasLength(1));
+      final inlineImage = imagesWithUrl(tester, imageUrl).single;
+      final inlineProvider = inlineImage.image as SafeResizeImage;
+      expect(inlineProvider.maxEdge, kToolImageMaxDecodeEdge);
+      expect(inlineProvider.maxPixels, kToolImageMaxDecodePixels);
     },
   );
 

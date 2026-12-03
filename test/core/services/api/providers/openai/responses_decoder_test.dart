@@ -503,7 +503,7 @@ void main() {
         'output_format': 'png',
       }),
     );
-    decoder.accept(
+    final finalFrame = decoder.accept(
       _event({
         'type': 'response.completed',
         'response': {
@@ -520,10 +520,12 @@ void main() {
       }),
     );
 
-    final image = decoder.takeImages().single;
-    expect(image.index, 2);
-    expect(image.base64, 'final-bytes');
-    expect(image.outputFormat, 'jpeg');
+    final image = finalFrame.chunks.whereType<ImageSnapshot>().single;
+    expect(image.data, 'final-bytes');
+    expect(
+      finalFrame.chunks.whereType<ImageStart>().single.mimeType,
+      'image/jpeg',
+    );
     expect(decoder.emittedImageEvents, isTrue);
   });
 

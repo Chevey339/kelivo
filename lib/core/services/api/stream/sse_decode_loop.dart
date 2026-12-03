@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../chat_api_helpers.dart';
 import 'sse_event.dart';
 import 'stream_chunk.dart';
@@ -13,13 +14,16 @@ Stream<StreamChunk> decodeSseEvents(
   Stream<SseEvent> events,
   StreamChunkDecoder decoder, {
   bool deferIncomplete = false,
+  FutureOr<DecodeResult> Function(SseEvent)? accept,
 }) async* {
   await for (final event in events) {
     final data = event.data;
     final incomplete = data.isNotEmpty && data != '[DONE]'
         ? throwIfInBandStreamError(data, deferIncomplete: deferIncomplete)
         : null;
-    final decoded = decoder.accept(event);
+    final decoded = accept == null
+        ? decoder.accept(event)
+        : await accept(event);
     for (final chunk in decoded.chunks) {
       yield chunk;
     }
