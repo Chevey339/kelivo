@@ -139,11 +139,13 @@ class _CreationComposerState extends State<CreationComposer> {
         ? model.capabilities.referenceLimits(media.parameters).max -
               media.imageReferences(id).length
         : 1;
-    if (maximum <= 0) return;
+    final supportsUrlReference =
+        model.capabilities.referenceVideo || model.capabilities.referenceAudio;
+    if (maximum <= 0 && !supportsUrlReference) return;
     await showCreationReferenceSources(
       context,
       desktop: widget.desktop,
-      limit: maximum,
+      limit: maximum > 0 ? maximum : 1,
       frameRole: role,
       onSelected: (paths) {
         if (!mounted || widget.topicId != id || model.key != media.model?.key) {
@@ -151,6 +153,14 @@ class _CreationComposerState extends State<CreationComposer> {
         }
         addCreationReferences(this.context, media, id, paths, frameRole: role);
       },
+      onUrlSelected: !supportsUrlReference
+          ? null
+          : (selectedRole, url) {
+              if (!mounted || widget.topicId != id || model.key != media.model?.key) {
+                return;
+              }
+              _controller.addReferenceUrl(id, url, selectedRole);
+            },
     );
   }
 

@@ -18046,6 +18046,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationReferenceImagesLabel => '참조 이미지';
 
   @override
+  String get creationReferenceVideo => 'Reference video';
+
+  @override
+  String get creationReferenceAudio => 'Reference audio';
+
+  @override
   String get creationReferenceDeleted => '이 참조 이미지는 삭제되었습니다';
 
   @override
@@ -18421,6 +18427,27 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creationPasteReference => '이미지 붙여넣기';
+
+  @override
+  String get creationPasteReferenceUrl => 'Paste reference URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => 'Add reference URL';
+
+  @override
+  String get actionCancel => 'Cancel';
+
+  @override
+  String get actionConfirm => 'Confirm';
+
+  @override
+  String get creationAddImage => 'Image';
+
+  @override
+  String get creationAddVideo => 'Video';
+
+  @override
+  String get creationAddAudio => 'Audio';
 
   @override
   String get creationRecentImages => '최근 이미지';

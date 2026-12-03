@@ -64,6 +64,8 @@ class ArkVideoAdapter implements MediaAdapter {
       maxReferenceImages: textOnly || requiresFrame
           ? 0
           : _referenceImageLimit(version),
+      referenceVideo: _is25(model),
+      referenceAudio: _is25(model),
       protocolFrameRoles: !textOnly && !version.contains('seedance')
           ? const [MediaReferenceRole.firstFrame, MediaReferenceRole.lastFrame]
           : null,
@@ -99,19 +101,33 @@ class ArkVideoAdapter implements MediaAdapter {
         'content': [
           {'type': 'text', 'text': request.prompt},
           for (final reference in request.references)
-            {
-              'type': 'image_url',
-              'image_url': {'url': await mediaReferenceDataUri(reference)},
-              'role': switch (reference.role) {
-                MediaReferenceRole.firstFrame => 'first_frame',
-                MediaReferenceRole.lastFrame => 'last_frame',
-                MediaReferenceRole.image => 'reference_image',
-                MediaReferenceRole.platform => throw const MediaFailure(
-                  MediaFailureKind.parameters,
-                  'Unsupported Ark reference role',
-                ),
+            if (reference.role == MediaReferenceRole.video)
+              {
+                'type': 'video_url',
+                'video_url': {'url': reference.path},
+                'role': 'reference_video',
+              }
+            else if (reference.role == MediaReferenceRole.audio)
+              {
+                'type': 'audio_url',
+                'audio_url': {'url': reference.path},
+                'role': 'reference_audio',
+              }
+            else
+              {
+                'type': 'image_url',
+                'image_url': {'url': await mediaReferenceDataUri(reference)},
+                'role': switch (reference.role) {
+                  MediaReferenceRole.firstFrame => 'first_frame',
+                  MediaReferenceRole.lastFrame => 'last_frame',
+                  MediaReferenceRole.image => 'reference_image',
+                  MediaReferenceRole.platform => throw const MediaFailure(
+                    MediaFailureKind.parameters,
+                    'Unsupported Ark reference role',
+                  ),
+                  _ => 'reference_image',
+                },
               },
-            },
         ],
         if (_is25(family) &&
             request.frame(MediaReferenceRole.firstFrame) != null)

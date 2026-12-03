@@ -18615,6 +18615,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationReferenceImagesLabel => 'Reference images';
 
   @override
+  String get creationReferenceVideo => 'Reference video';
+
+  @override
+  String get creationReferenceAudio => 'Reference audio';
+
+  @override
   String get creationReferenceDeleted => 'This reference image was deleted';
 
   @override
@@ -19001,6 +19007,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creationPasteReference => 'Paste image';
+
+  @override
+  String get creationPasteReferenceUrl => 'Paste reference URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => 'Add reference URL';
+
+  @override
+  String get actionCancel => 'Cancel';
+
+  @override
+  String get actionConfirm => 'Confirm';
+
+  @override
+  String get creationAddImage => 'Image';
+
+  @override
+  String get creationAddVideo => 'Video';
+
+  @override
+  String get creationAddAudio => 'Audio';
 
   @override
   String get creationRecentImages => 'Recent images';

@@ -32520,6 +32520,18 @@ abstract class AppLocalizations {
   /// **'Reference images'**
   String get creationReferenceImagesLabel;
 
+  /// No description provided for @creationReferenceVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference video'**
+  String get creationReferenceVideo;
+
+  /// No description provided for @creationReferenceAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference audio'**
+  String get creationReferenceAudio;
+
   /// Accessible label for a reference thumbnail whose original was deleted from Creation.
   ///
   /// In en, this message translates to:
@@ -33191,6 +33203,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paste image'**
   String get creationPasteReference;
+
+  /// Reference source action that accepts a remote URL (e.g. reference video or audio) instead of a local file.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste reference URL'**
+  String get creationPasteReferenceUrl;
+
+  /// Dialog title when the user pastes a remote reference media URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Add reference URL'**
+  String get creationReferenceUrlDialogTitle;
+
+  /// No description provided for @actionCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get actionCancel;
+
+  /// No description provided for @actionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get actionConfirm;
+
+  /// No description provided for @creationAddImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get creationAddImage;
+
+  /// No description provided for @creationAddVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get creationAddVideo;
+
+  /// No description provided for @creationAddAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get creationAddAudio;
 
   /// Picker title for recent images from creations and chat.
   ///

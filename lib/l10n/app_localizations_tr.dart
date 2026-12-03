@@ -18720,6 +18720,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creationReferenceImagesLabel => 'Referans görselleri';
 
   @override
+  String get creationReferenceVideo => 'Reference video';
+
+  @override
+  String get creationReferenceAudio => 'Reference audio';
+
+  @override
   String get creationReferenceDeleted => 'Bu referans görsel silindi';
 
   @override
@@ -19107,6 +19113,27 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationPasteReference => 'Görsel yapıştır';
+
+  @override
+  String get creationPasteReferenceUrl => 'Paste reference URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => 'Add reference URL';
+
+  @override
+  String get actionCancel => 'Cancel';
+
+  @override
+  String get actionConfirm => 'Confirm';
+
+  @override
+  String get creationAddImage => 'Image';
+
+  @override
+  String get creationAddVideo => 'Video';
+
+  @override
+  String get creationAddAudio => 'Audio';
 
   @override
   String get creationRecentImages => 'Son görseller';

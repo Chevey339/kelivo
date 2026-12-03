@@ -794,6 +794,10 @@ class MediaCreationController extends ChangeNotifier {
     if (mode == MediaMode.video && showsFrames(topicId))
       for (final role in caps.frameRoles)
         if (frame(topicId, role) case final value?) value,
+    if (caps.referenceVideo)
+      for (final ref in referenceUrls(topicId, MediaReferenceRole.video)) ref,
+    if (caps.referenceAudio)
+      for (final ref in referenceUrls(topicId, MediaReferenceRole.audio)) ref,
     for (final option in caps.platformOptions)
       if (option.type == MediaParameterType.image)
         if (platformImage(topicId, option.key) case final path?)
@@ -803,6 +807,30 @@ class MediaCreationController extends ChangeNotifier {
             parameterKey: option.key,
           ),
   ];
+
+  List<MediaReference> referenceUrls(
+    String? topicId,
+    MediaReferenceRole role,
+  ) => draftFor(topicId).references.where((ref) => ref.role == role).toList();
+
+  /// Adds a remote URL as a reference of the given role (reference image /
+  /// video / audio) without snapshotting to a local managed file. Only
+  /// meaningful for video generation where remote reference media is allowed.
+  void addReferenceUrl(
+    String? topicId,
+    String url,
+    MediaReferenceRole role,
+  ) {
+    if (mode != MediaMode.video) return;
+    final draft = draftFor(topicId);
+    _drafts[topicId] = draft.copyWith(
+      references: [
+        for (final ref in draft.references)
+          if (ref.role != role) ref,
+        MediaReference(url, role: role),
+      ],
+    );
+  }
 
   bool canSubmit(String? topicId) {
     final selected = model;

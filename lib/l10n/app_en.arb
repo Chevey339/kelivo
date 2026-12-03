@@ -24097,6 +24097,8 @@
     "description": "Shares a generated image file."
   },
   "creationReferenceImagesLabel": "Reference images",
+  "creationReferenceVideo": "Reference video",
+  "creationReferenceAudio": "Reference audio",
   "@creationReferenceImagesLabel": {
     "description": "Caption above the reference image thumbnails in a creation topic."
   },
@@ -24595,6 +24597,19 @@
   "@creationPasteReference": {
     "description": "Reference source action that reads a local image from the clipboard."
   },
+  "creationPasteReferenceUrl": "Paste reference URL",
+  "@creationPasteReferenceUrl": {
+    "description": "Reference source action that accepts a remote URL (e.g. reference video or audio) instead of a local file."
+  },
+  "creationReferenceUrlDialogTitle": "Add reference URL",
+  "@creationReferenceUrlDialogTitle": {
+    "description": "Dialog title when the user pastes a remote reference media URL."
+  },
+  "actionCancel": "Cancel",
+  "actionConfirm": "Confirm",
+  "creationAddImage": "Image",
+  "creationAddVideo": "Video",
+  "creationAddAudio": "Audio",
   "creationRecentImages": "Recent images",
   "@creationRecentImages": {
     "description": "Picker title for recent images from creations and chat."

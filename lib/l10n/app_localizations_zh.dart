@@ -17558,6 +17558,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationReferenceImagesLabel => '参考图';
 
   @override
+  String get creationReferenceVideo => '参考视频';
+
+  @override
+  String get creationReferenceAudio => '参考音频';
+
+  @override
   String get creationReferenceDeleted => '这张参考图已删除';
 
   @override
@@ -17909,6 +17915,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creationPasteReference => '从剪贴板粘贴';
+
+  @override
+  String get creationPasteReferenceUrl => '粘贴参考 URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => '添加参考 URL';
+
+  @override
+  String get actionCancel => '取消';
+
+  @override
+  String get actionConfirm => '确定';
+
+  @override
+  String get creationAddImage => '图片';
+
+  @override
+  String get creationAddVideo => '视频';
+
+  @override
+  String get creationAddAudio => '音频';
 
   @override
   String get creationRecentImages => '最近的图片';

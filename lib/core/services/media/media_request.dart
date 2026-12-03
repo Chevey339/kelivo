@@ -10,7 +10,7 @@ import '../../database/app_database.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import 'fal_batch_state.dart';
 
-enum MediaReferenceRole { image, firstFrame, lastFrame, platform }
+enum MediaReferenceRole { image, firstFrame, lastFrame, platform, video, audio }
 
 class MediaReference {
   const MediaReference(
@@ -24,6 +24,15 @@ class MediaReference {
   final MediaReferenceRole role;
   final String? parameterKey;
   final bool unavailable;
+
+  /// True when this reference is a remote (https) URL rather than a local
+  /// managed file. Used for URL-only reference kinds (e.g. reference video /
+  /// audio for video generation), which must not be snapshot to a
+  /// kelivo-file:// URI.
+  bool get isUrlReference {
+    final uri = Uri.tryParse(path);
+    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
+  }
 
   Map<String, Object?> toJson() => {
     'path': path,
@@ -55,11 +64,22 @@ class MediaReference {
       for (final v in values)
         if (v is Map &&
             v['path'] is String &&
-            KelivoFileUri.isGenerationReference(v['path'] as String, batch.id))
+            (KelivoFileUri.isGenerationReference(v['path'] as String, batch.id) ||
+                _isStoredUrlReference(v)))
           MediaReference.fromJson(Map<String, dynamic>.from(v))
         else
           throw const FormatException('Invalid stored creation reference'),
     ];
+  }
+
+  /// A stored URL reference (reference video / audio) passes the persistence
+  /// check when it is a well-formed remote URL, without requiring a managed
+  /// kelivo-file:// snapshot.
+  static bool _isStoredUrlReference(Map<dynamic, dynamic> v) {
+    final role = v['role'];
+    if (role != 'video' && role != 'audio') return false;
+    final uri = Uri.tryParse(v['path'] as String);
+    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
   }
 }
 
@@ -178,8 +198,27 @@ class MediaRequest {
   MediaReference? frame(MediaReferenceRole role) =>
       references.where((reference) => reference.role == role).firstOrNull;
 
+  /// Local image references (plain images plus first/last frames). URL-only
+  /// reference kinds (platform params, reference video / audio) are excluded.
   Iterable<MediaReference> get inputImages => references.where(
-    (reference) => reference.role != MediaReferenceRole.platform,
+    (reference) => switch (reference.role) {
+      MediaReferenceRole.image ||
+      MediaReferenceRole.firstFrame ||
+      MediaReferenceRole.lastFrame => true,
+      MediaReferenceRole.platform ||
+      MediaReferenceRole.video ||
+      MediaReferenceRole.audio => false,
+    },
+  );
+
+  /// Remote URL references used as video reference material.
+  Iterable<MediaReference> get inputVideos => references.where(
+    (reference) => reference.role == MediaReferenceRole.video,
+  );
+
+  /// Remote URL references used as audio reference material.
+  Iterable<MediaReference> get inputAudio => references.where(
+    (reference) => reference.role == MediaReferenceRole.audio,
   );
 }
 
@@ -209,6 +248,8 @@ class MediaCapabilities {
     this.requiresReference = false,
     this.referenceBounds,
     this.maxCombinedInputsAndOutputs,
+    this.referenceVideo = false,
+    this.referenceAudio = false,
     this.sizes = const [],
     this.imageSizePresets = const {},
     this.qualities = const [],
@@ -258,6 +299,8 @@ class MediaCapabilities {
        referenceBounds = base.referenceBounds,
        maxCombinedInputsAndOutputs =
            maxCombinedInputsAndOutputs ?? base.maxCombinedInputsAndOutputs,
+       referenceVideo = base.referenceVideo,
+       referenceAudio = base.referenceAudio,
        sizes = sizes ?? base.sizes,
        imageSizePresets = base.imageSizePresets,
        qualities = base.qualities,
@@ -322,6 +365,7 @@ class MediaCapabilities {
   /// Concrete image dimensions for presets that depend on the aspect ratio.
   final Map<String, Map<String, String>> imageSizePresets;
   final bool supportsNegativePrompt, supportsSeed, supportsTransparent;
+  final bool referenceVideo, referenceAudio;
   final List<MediaParameter> platformOptions;
 
   ({int min, int max}) referenceLimits(Map<String, dynamic> options) {

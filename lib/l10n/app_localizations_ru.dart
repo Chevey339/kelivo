@@ -18945,6 +18945,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationReferenceImagesLabel => 'Референсные изображения';
 
   @override
+  String get creationReferenceVideo => 'Reference video';
+
+  @override
+  String get creationReferenceAudio => 'Reference audio';
+
+  @override
   String get creationReferenceDeleted =>
       'Это референсное изображение было удалено';
 
@@ -19342,6 +19348,27 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creationPasteReference => 'Вставить изображение';
+
+  @override
+  String get creationPasteReferenceUrl => 'Paste reference URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => 'Add reference URL';
+
+  @override
+  String get actionCancel => 'Cancel';
+
+  @override
+  String get actionConfirm => 'Confirm';
+
+  @override
+  String get creationAddImage => 'Image';
+
+  @override
+  String get creationAddVideo => 'Video';
+
+  @override
+  String get creationAddAudio => 'Audio';
 
   @override
   String get creationRecentImages => 'Недавние изображения';
