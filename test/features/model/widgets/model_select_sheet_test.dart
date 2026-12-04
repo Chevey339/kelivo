@@ -1054,6 +1054,7 @@ void main() {
             'three',
           ]).copyWith(disabledModels: {'hidden'}),
         );
+        await settings.setProvidersOrder([pk]);
         await settings.setCurrentModel(pk, 'one');
         for (final id in ['one', 'hidden', 'two', 'three']) {
           await settings.togglePinModel(pk, id);
@@ -1067,22 +1068,35 @@ void main() {
         expect(find.text('one | Library'), findsNothing);
         await tester.tap(favoritesHeader);
         await tester.pumpAndSettle();
-        if (!desktop) {
-          expect(
-            find.byKey(const ValueKey('model-grip-reorder::one')),
-            findsNothing,
-          );
-          await tester.tap(find.text('Sort'));
-          await tester.pumpAndSettle();
-        }
         final grip = find.byKey(const ValueKey('model-grip-reorder::one'));
-        final end = tester.getCenter(
-          find.byKey(const ValueKey('model-grip-reorder::three')),
-        );
+        final firstName = find.text('one | Library');
+        final end = tester.getCenter(find.text('three | Library'));
         final gesture = await tester.createGesture(
           kind: desktop ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
         );
-        await gesture.addPointer(location: tester.getCenter(grip));
+        await gesture.addPointer(location: Offset.zero);
+        if (desktop) {
+          final nameX = tester.getTopLeft(find.text('one')).dx;
+          expect(tester.getTopLeft(firstName).dx, closeTo(nameX, .01));
+          expect(grip.hitTestable(), findsNothing);
+
+          await tester.tap(find.text('Drag to reorder'));
+          await tester.pumpAndSettle();
+          expect(grip.hitTestable(), findsOneWidget);
+          expect(tester.getTopLeft(firstName).dx, closeTo(nameX, .01));
+          await tester.tap(find.text('Done'));
+          await tester.pumpAndSettle();
+          expect(grip.hitTestable(), findsNothing);
+
+          await gesture.moveTo(tester.getCenter(firstName));
+          await tester.pump();
+          expect(grip.hitTestable(), findsOneWidget);
+          expect(tester.getTopLeft(firstName).dx, closeTo(nameX, .01));
+        } else {
+          expect(grip, findsNothing);
+          await tester.tap(find.text('Sort'));
+          await tester.pumpAndSettle();
+        }
         await gesture.moveTo(tester.getCenter(grip));
         await tester.pump();
         await gesture.down(tester.getCenter(grip));

@@ -220,6 +220,7 @@ class _PickerModelTile extends StatefulWidget {
 }
 
 class _PickerModelTileState extends State<_PickerModelTile> {
+  static const _iconSize = 22.0;
   bool _hovered = false;
 
   Widget _grip(int index) {
@@ -233,7 +234,7 @@ class _PickerModelTileState extends State<_PickerModelTile> {
         child: Semantics(
           label: label,
           child: SizedBox(
-            width: desktop ? 16 : 40,
+            width: desktop ? _iconSize : 40,
             height: desktop ? 24 : 40,
             child: Icon(
               Lucide.GripVertical,
@@ -278,6 +279,13 @@ class _PickerModelTileState extends State<_PickerModelTile> {
         ],
       ),
     );
+    final modelIcon = CurrentModelIcon(
+      providerKey: m.providerKey,
+      modelId: m.id,
+      size: _iconSize,
+      iconScale: 16 / _iconSize,
+      withBackground: false,
+    );
     final row = IosCardPress(
       onTap: canPick
           ? () => Navigator.of(context).pop(ModelSelection(m.providerKey, m.id))
@@ -291,25 +299,22 @@ class _PickerModelTileState extends State<_PickerModelTile> {
       pressedBlendStrength: desktop ? 0 : (context._dark ? .10 : .08),
       borderRadius: BorderRadius.circular(desktop ? 10 : 12),
       padding: EdgeInsetsDirectional.only(
-        start: desktop ? (widget.favoriteIndex != null ? 6 : 10) : 8,
+        start: desktop ? 10 : 8,
         end: desktop ? 6 : 2,
       ),
       child: Row(
         children: [
-          if (widget.favoriteIndex case final int index when desktop) ...[
-            Opacity(
-              opacity: _hovered || widget.sorting ? .85 : 0,
-              child: _grip(index),
-            ),
-            const SizedBox(width: 4),
-          ],
-          CurrentModelIcon(
-            providerKey: m.providerKey,
-            modelId: m.id,
-            size: 22,
-            iconScale: 16 / 22,
-            withBackground: false,
-          ),
+          if (widget.favoriteIndex case final int index when desktop)
+            IndexedStack(
+              alignment: Alignment.center,
+              index: _hovered || widget.sorting ? 1 : 0,
+              children: [
+                modelIcon,
+                Opacity(opacity: .85, child: _grip(index)),
+              ],
+            )
+          else
+            modelIcon,
           SizedBox(width: desktop ? 6 : 8),
           Expanded(
             child: desktop && widget.sorting && widget.favoriteIndex != null
