@@ -30,6 +30,25 @@ void main() {
   });
 
   group('overlay surface themes', () {
+    test('rebuilding a palette preserves theme equality', () {
+      final palette = ThemePalettes.defaultPalette;
+      expect(
+        buildLightThemeForScheme(palette.light),
+        buildLightThemeForScheme(palette.light),
+      );
+      final dark = buildDarkThemeForScheme(palette.dark, layeredSurfaces: true);
+      expect(
+        dark,
+        buildDarkThemeForScheme(palette.dark, layeredSurfaces: true),
+      );
+      final colors = dark.extension<AppSemanticColors>()!;
+      final copy = colors.copyWith(chartSeries: colors.chartSeries.toList());
+      expect(copy, colors);
+      expect(copy.hashCode, colors.hashCode);
+      expect(colors.copyWith(chartSeries: []), isNot(colors));
+      expect(colors.copyWith(layered: false), isNot(colors));
+    });
+
     test('legacy dark overlays use page surface', () {
       final theme = buildDarkThemeForScheme(ThemePalettes.defaultPalette.dark);
       final scheme = theme.colorScheme;

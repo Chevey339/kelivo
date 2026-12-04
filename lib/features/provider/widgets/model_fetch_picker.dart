@@ -470,9 +470,11 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final surface = context.overlaySurface;
     final neutral = ThemePalettes.defaultPalette;
-    final color = surface == neutral.light.surface
+    // A theme tween can vary the floating-point channels of the same ARGB color.
+    final argb = surface.toARGB32();
+    final color = argb == neutral.light.surface.toARGB32()
         ? Colors.white
-        : surface == neutral.dark.surface
+        : argb == neutral.dark.surface.toARGB32()
         ? const Color(0xff1e1e20)
         : surface;
     return DecoratedBox(

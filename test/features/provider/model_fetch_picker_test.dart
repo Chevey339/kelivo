@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -14,6 +15,8 @@ import 'package:Kelivo/core/services/model_spec/model_spec_resolver.dart';
 import 'package:Kelivo/features/provider/widgets/model_fetch_picker.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/configurable_avatar.dart';
+import 'package:Kelivo/theme/palettes.dart';
+import 'package:Kelivo/theme/theme_factory.dart';
 
 import '../../support/business_test_harness.dart';
 
@@ -109,6 +112,98 @@ List<String> _ids(SettingsProvider s) => s.getProviderConfig(_pk).models;
 void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
     final desktop = platform == TargetPlatform.macOS;
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      testWidgets(
+        'model toggles keep the panel surface stable on $platform in $mode',
+        (tester) async {
+          final settings = await _settings();
+          addTearDown(settings.dispose);
+          final palette = ThemePalettes.defaultPalette;
+          final panelColor = mode == ThemeMode.dark
+              ? const Color(0xff1e1e20)
+              : Colors.white;
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = desktop
+              ? const Size(1100, 840)
+              : const Size(390, 844);
+          addTearDown(tester.view.reset);
+          var fetches = 0;
+          final picker = Center(
+            child: SizedBox(
+              width: desktop ? 680 : 390,
+              height: 616,
+              child: ModelFetchPicker(
+                providerKey: _pk,
+                providerDisplayName: 'My provider',
+                desktop: desktop,
+                fetch: (_) async {
+                  fetches++;
+                  return _catalog;
+                },
+              ),
+            ),
+          );
+          Widget app(VisualDensity density) =>
+              ChangeNotifierProvider<SettingsProvider>.value(
+                value: settings,
+                child: Consumer<SettingsProvider>(
+                  child: Scaffold(body: picker),
+                  builder: (_, _, child) => MaterialApp(
+                    theme: buildLightThemeForScheme(
+                      palette.light,
+                    ).copyWith(visualDensity: density),
+                    darkTheme: buildDarkThemeForScheme(
+                      palette.dark,
+                    ).copyWith(visualDensity: density),
+                    themeMode: mode,
+                    localizationsDelegates:
+                        AppLocalizations.localizationsDelegates,
+                    supportedLocales: AppLocalizations.supportedLocales,
+                    home: child,
+                  ),
+                ),
+              );
+          await tester.pumpWidget(app(VisualDensity.standard));
+          await tester.pumpAndSettle();
+          final panel = find
+              .descendant(
+                of: find.byType(ModelFetchPicker),
+                matching: find.byType(Material),
+              )
+              .first;
+          final row = _model('deepseek/beta');
+          final originalRow = tester.element(row);
+          Future<void> toggleAndCheck(bool added) async {
+            await tester.tap(
+              row,
+              kind: desktop ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
+            );
+            await tester.pump();
+            expect(_ids(settings).contains('deepseek/beta'), added);
+            for (
+              var elapsed = 0;
+              elapsed < kThemeAnimationDuration.inMilliseconds;
+              elapsed += 5
+            ) {
+              await tester.pump(const Duration(milliseconds: 5));
+              expect(
+                tester.widget<Material>(panel).color!.toARGB32(),
+                panelColor.toARGB32(),
+              );
+            }
+          }
+
+          await toggleAndCheck(true);
+          // A real theme transition may already be running when the next tap arrives.
+          await tester.pumpWidget(app(VisualDensity.compact));
+          await toggleAndCheck(false);
+          expect(tester.element(row), same(originalRow));
+          expect(fetches, 1);
+        },
+        variant: TargetPlatformVariant.only(platform),
+      );
+    }
+
     testWidgets(
       'row, group and filtered bulk edits are immediate on $platform',
       (tester) async {

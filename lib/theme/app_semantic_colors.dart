@@ -1,4 +1,5 @@
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:Kelivo/theme/surface_ladder.dart';
 
@@ -185,6 +186,47 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       layered: t < 0.5 ? layered : other.layered,
     );
   }
+
+  // MaterialApp compares ThemeData when settings change. An equivalent palette
+  // must compare equal so editing a provider does not animate the entire theme.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AppSemanticColors &&
+          other.runtimeType == runtimeType &&
+          surfaceFill == other.surfaceFill &&
+          surfaceCard == other.surfaceCard &&
+          surfaceCardFill == other.surfaceCardFill &&
+          hairline == other.hairline &&
+          hairlineStrong == other.hairlineStrong &&
+          success == other.success &&
+          successContainer == other.successContainer &&
+          onSuccessContainer == other.onSuccessContainer &&
+          warning == other.warning &&
+          warningContainer == other.warningContainer &&
+          onWarningContainer == other.onWarningContainer &&
+          searchHighlight == other.searchHighlight &&
+          layered == other.layered &&
+          listEquals(chartSeries, other.chartSeries);
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    surfaceFill,
+    surfaceCard,
+    surfaceCardFill,
+    hairline,
+    hairlineStrong,
+    success,
+    successContainer,
+    onSuccessContainer,
+    warning,
+    warningContainer,
+    onWarningContainer,
+    searchHighlight,
+    layered,
+    Object.hashAll(chartSeries),
+  );
 }
 
 /// Inline surface overrides intentionally do not extend InheritedTheme.
