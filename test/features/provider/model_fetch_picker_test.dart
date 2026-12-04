@@ -1,0 +1,369 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:Kelivo/core/providers/model_provider.dart';
+import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/desktop/model_fetch_dialog.dart';
+import 'package:Kelivo/features/provider/widgets/model_fetch_picker.dart';
+import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/widgets/configurable_avatar.dart';
+
+import '../../support/business_test_harness.dart';
+
+const _pk = 'fetch-provider';
+final _catalog = [
+  ModelSpec(
+    id: 'deepseek/alpha',
+    displayName: 'Alpha',
+    abilities: [ModelAbility.reasoning],
+    contextWindow: 128000,
+  ),
+  ModelSpec(
+    id: 'deepseek/beta',
+    displayName: 'Beta',
+    abilities: [ModelAbility.reasoning, ModelAbility.tool],
+  ),
+  ModelSpec(
+    id: 'openai/gpt-4o',
+    displayName: 'Camera',
+    input: [Modality.text, Modality.image],
+  ),
+  ModelSpec(
+    id: 'bge-embedding',
+    displayName: 'Embedding',
+    type: ModelType.embedding,
+  ),
+  ModelSpec(id: 'flux-image', displayName: 'Artwork', type: ModelType.image),
+];
+
+Future<SettingsProvider> _settings() async {
+  final s = SettingsProvider(createBusinessTestPreferences());
+  await s.loaded;
+  await s.setProviderConfig(
+    _pk,
+    ProviderConfig(
+      id: _pk,
+      enabled: true,
+      name: 'My provider',
+      apiKey: '',
+      baseUrl: 'https://api.replicate.com/v1',
+      providerType: ProviderKind.openai,
+      models: const ['manual-only', 'deepseek/alpha'],
+    ),
+  );
+  return s;
+}
+
+Widget _app(SettingsProvider settings, Widget child) =>
+    ChangeNotifierProvider<SettingsProvider>.value(
+      value: settings,
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: child),
+      ),
+    );
+
+Future<void> _pump(
+  WidgetTester tester,
+  SettingsProvider settings,
+  bool desktop, {
+  Future<List<ModelSpec>> Function(ProviderConfig)? fetch,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = desktop
+      ? const Size(1100, 840)
+      : const Size(390, 844);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    _app(
+      settings,
+      Center(
+        child: SizedBox(
+          width: desktop ? 680 : 390,
+          height: 616,
+          child: ModelFetchPicker(
+            providerKey: _pk,
+            providerDisplayName: 'My provider',
+            desktop: desktop,
+            fetch: fetch ?? ((_) async => _catalog),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder _model(String id) => find.byKey(ValueKey('fetch-model-$id'));
+Finder _chip(String id) => find.byKey(ValueKey('fetch-filter-$id'));
+List<String> _ids(SettingsProvider s) => s.getProviderConfig(_pk).models;
+
+void main() {
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    final desktop = platform == TargetPlatform.macOS;
+    testWidgets(
+      'row, group and filtered bulk edits are immediate on $platform',
+      (tester) async {
+        final settings = await _settings();
+        await _pump(tester, settings, desktop);
+        final l = AppLocalizations.of(tester.element(_chip('all')))!;
+        final search = find.byType(EditableText);
+        await tester.enterText(search, 'deepseek/');
+        await tester.pumpAndSettle();
+        expect(find.text(l.modelFetchFilteredSummary(1, 2)), findsOneWidget);
+        await tester.tap(_model('deepseek/beta'));
+        await tester.pumpAndSettle();
+        expect(
+          _ids(settings),
+          containsAll(['manual-only', 'deepseek/alpha', 'deepseek/beta']),
+        );
+        await tester.tap(find.text(l.providerDetailPageRemoveGroupTooltip));
+        await tester.pumpAndSettle();
+        expect(_ids(settings), ['manual-only']);
+        await tester.tap(find.text(l.mcpAssistantSheetSelectAll));
+        await tester.pumpAndSettle();
+        expect(
+          _ids(settings),
+          containsAll(['deepseek/alpha', 'deepseek/beta']),
+        );
+        await tester.tap(_model('deepseek/alpha'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.modelFetchInvertTooltip));
+        await tester.pumpAndSettle();
+        expect(_ids(settings), ['manual-only', 'deepseek/alpha']);
+        await tester.tap(_chip('added'));
+        await tester.pumpAndSettle();
+        expect(_model('deepseek/beta'), findsNothing);
+        await tester.tap(find.text(l.modelFetchRemoveAll));
+        await tester.pumpAndSettle();
+        expect(_ids(settings), ['manual-only']);
+        expect(find.text(l.modelSelectSheetNoMatches), findsOneWidget);
+        await tester.tap(find.text(l.modelSelectSheetResetFilters));
+        await tester.pumpAndSettle();
+        expect(_model('deepseek/beta'), findsOneWidget);
+        await tester.ensureVisible(_chip('vision'));
+        await tester.tap(_chip('vision'));
+        await tester.pumpAndSettle();
+        expect(_model('openai/gpt-4o'), findsOneWidget);
+        expect(_model('deepseek/beta'), findsNothing);
+        await tester.ensureVisible(_chip('embedding'));
+        await tester.tap(_chip('embedding'));
+        await tester.pumpAndSettle();
+        expect(_model('bge-embedding'), findsOneWidget);
+        await tester.ensureVisible(_chip('image'));
+        await tester.tap(_chip('image'));
+        await tester.pumpAndSettle();
+        expect(_model('flux-image'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+
+    testWidgets(
+      'brand groups fold and expand without changing selections on $platform',
+      (tester) async {
+        final settings = await _settings();
+        await _pump(tester, settings, desktop);
+        final l = AppLocalizations.of(tester.element(_chip('all')))!;
+        final group = find.byKey(const ValueKey('fetch-group-DeepSeek'));
+        final before = _ids(settings).toList();
+        await tester.tap(group);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 55));
+        expect(_model('deepseek/alpha'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(_model('deepseek/alpha'), findsNothing);
+        await tester.tap(find.byTooltip(l.modelSelectSheetCollapseAll));
+        await tester.pumpAndSettle();
+        expect(_model('openai/gpt-4o'), findsNothing);
+        await tester.tap(find.byTooltip(l.modelSelectSheetExpandAll));
+        await tester.pumpAndSettle();
+        expect(_model('deepseek/beta'), findsOneWidget);
+        expect(_ids(settings), before);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+
+    testWidgets(
+      'long names and API IDs fit a narrow $platform catalog at large text',
+      (tester) async {
+        final settings = await _settings();
+        final longName = 'DeepSeek ${'extended-context-' * 5}revision-B';
+        final longId = 'deepseek/${'1234567890' * 9}release-A';
+        tester.platformDispatcher.localeTestValue = const Locale('ru');
+        tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+        addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pump(
+          tester,
+          settings,
+          desktop,
+          fetch: (_) async => [
+            ModelSpec(
+              id: longId,
+              displayName: longName,
+              input: [Modality.text, Modality.image],
+              abilities: [ModelAbility.tool, ModelAbility.reasoning],
+              contextWindow: 1000000,
+            ),
+          ],
+        );
+        tester.view.physicalSize = const Size(320, 660);
+        await tester.pumpAndSettle();
+        final tile = _model(longId);
+        final paragraphs = tester.renderObjectList<RenderParagraph>(
+          find.descendant(of: tile, matching: find.byType(RichText)),
+        );
+        for (final label in [longName, longId]) {
+          final paragraph = paragraphs.firstWhere(
+            (p) => p.text.toPlainText().contains(label),
+          );
+          final end =
+              paragraph.text.toPlainText().indexOf(label) + label.length;
+          final suffix = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: end - 1, extentOffset: end),
+          );
+          expect(suffix, isNotEmpty);
+          expect(
+            suffix.last.bottom,
+            lessThanOrEqualTo(paragraph.size.height + 1),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+
+    testWidgets('provider entry opens the native fetch surface on $platform', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = desktop
+          ? const Size(1280, 800)
+          : const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final settings = await _settings();
+      await tester.pumpWidget(
+        _app(
+          settings,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => desktop
+                  ? showModelFetchDialog(
+                      context,
+                      providerKey: _pk,
+                      providerDisplayName: 'My provider',
+                    )
+                  : showModelFetchSheet(
+                      context,
+                      providerKey: _pk,
+                      providerDisplayName: 'My provider',
+                    ),
+              child: const Text('Open fetch'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open fetch'));
+      await tester.pumpAndSettle();
+      final picker = find.byType(ModelFetchPicker);
+      expect(
+        tester.getSize(picker).height,
+        closeTo(desktop ? 616 : 844 * .74, .1),
+      );
+      expect(find.byType(BottomSheet), desktop ? findsNothing : findsOneWidget);
+      expect(find.byKey(const ValueKey('model-fetch-list')), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), 'no-match');
+      await tester.pumpAndSettle();
+      if (desktop) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(ModelFetchPicker), findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          '',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      } else {
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      }
+      await tester.pumpAndSettle();
+      expect(picker, findsNothing);
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets(
+    'request failures can retry, refresh and dismiss during a request',
+    (tester) async {
+      final settings = await _settings();
+      var calls = 0;
+      final pending = Completer<List<ModelSpec>>();
+      await _pump(
+        tester,
+        settings,
+        false,
+        fetch: (_) async {
+          calls++;
+          if (calls == 1) {
+            throw const HttpException('HTTP 401 Unauthorized · GET /v1/models');
+          }
+          if (calls == 2) return _catalog;
+          return pending.future;
+        },
+      );
+      final l = AppLocalizations.of(tester.element(_chip('all')))!;
+      expect(find.text(l.modelFetchFailed), findsOneWidget);
+      expect(find.textContaining('HTTP 401'), findsOneWidget);
+      expect(calls, 1);
+      await tester.tap(find.text(l.modelFetchRefresh));
+      await tester.pumpAndSettle();
+      expect(_model('deepseek/alpha'), findsOneWidget);
+      expect(calls, 2);
+      await tester.tap(find.byTooltip(l.modelFetchRefresh));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      pending.complete(_catalog);
+      await tester.pump();
+      expect(calls, 3);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'desktop keyboard selects offscreen models in a large lazy catalog',
+    (tester) async {
+      final settings = await _settings();
+      final models = [
+        for (var i = 0; i < 1000; i++)
+          ModelSpec(id: 'deepseek/model-$i', displayName: 'Series model $i'),
+      ];
+      await _pump(tester, settings, true, fetch: (_) async => models);
+      expect(find.byType(ConfigurableAvatar).evaluate().length, lessThan(80));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(_model('deepseek/model-999').hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(_ids(settings), contains('deepseek/model-999'));
+      await tester.enterText(find.byType(EditableText), 'model-712');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(_ids(settings), contains('deepseek/model-712'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(_model('deepseek/model-712'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+}

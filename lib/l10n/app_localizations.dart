@@ -7261,6 +7261,72 @@ abstract class AppLocalizations {
   /// **'Custom Body'**
   String get modelDetailSheetCustomBodyTitle;
 
+  /// Title of the provider model discovery dialog and mobile sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch models'**
+  String get modelFetchTitle;
+
+  /// Placeholder in the search field of the provider model discovery picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Search model names or API IDs'**
+  String get modelFetchSearchHint;
+
+  /// Filter chip for fetched models already in this provider’s configured model list.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get modelFetchAdded;
+
+  /// Filter chip for fetched models not yet in this provider’s configured model list.
+  ///
+  /// In en, this message translates to:
+  /// **'Not added'**
+  String get modelFetchNotAdded;
+
+  /// Refresh action and retry button in the provider model discovery picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch again'**
+  String get modelFetchRefresh;
+
+  /// Heading shown when the provider’s model list request fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t fetch models'**
+  String get modelFetchFailed;
+
+  /// Recovery hint below a failed request for a provider’s model list.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the API key, the provider URL, and your connection.'**
+  String get modelFetchFailureHint;
+
+  /// Compact mobile footer showing how many models from the fetched catalog are added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {added} / {total}'**
+  String modelFetchSummary(int added, int total);
+
+  /// Desktop footer showing the count of added models in the fetched catalog and that changes take effect immediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {added} / {total} models · Changes saved immediately'**
+  String modelFetchDesktopSummary(int added, int total);
+
+  /// Footer when searching or filtering fetched models. Both counts refer to the matching models.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} matches · {added} added'**
+  String modelFetchFilteredSummary(int added, int total);
+
+  /// Footer action in the Added filter to remove all matching fetched models from the provider list.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all'**
+  String get modelFetchRemoveAll;
+
   /// Tooltip/button text to invert the current selection in the model fetch dialog and chat selection bar.
   ///
   /// In en, this message translates to:
@@ -8671,13 +8737,13 @@ abstract class AppLocalizations {
   /// **'Other'**
   String get providerDetailPageOtherModelsGroupTitle;
 
-  /// Tooltip on the group toggle when all models in the group are already added; clicking removes them.
+  /// Text action in a model discovery group header when all matching models are added. Removes only those matches.
   ///
   /// In en, this message translates to:
   /// **'Remove group'**
   String get providerDetailPageRemoveGroupTooltip;
 
-  /// Tooltip on the group toggle when not all models are added; clicking adds the whole group.
+  /// Text action in a model discovery group header. Adds all matching models in the group to this provider.
   ///
   /// In en, this message translates to:
   /// **'Add group'**

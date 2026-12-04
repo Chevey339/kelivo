@@ -3894,6 +3894,45 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelDetailSheetCustomBodyTitle => '사용자 지정 본문';
 
   @override
+  String get modelFetchTitle => '모델 가져오기';
+
+  @override
+  String get modelFetchSearchHint => '모델 이름 또는 API ID 검색';
+
+  @override
+  String get modelFetchAdded => '추가됨';
+
+  @override
+  String get modelFetchNotAdded => '추가 안 됨';
+
+  @override
+  String get modelFetchRefresh => '다시 가져오기';
+
+  @override
+  String get modelFetchFailed => '모델을 가져오지 못했습니다';
+
+  @override
+  String get modelFetchFailureHint => 'API 키, 공급자 URL, 네트워크 연결을 확인하세요.';
+
+  @override
+  String modelFetchSummary(int added, int total) {
+    return '추가됨 $added / $total';
+  }
+
+  @override
+  String modelFetchDesktopSummary(int added, int total) {
+    return '추가됨 $added / $total개 모델 · 변경 사항 즉시 저장됨';
+  }
+
+  @override
+  String modelFetchFilteredSummary(int added, int total) {
+    return '$total개 일치 · $added개 추가됨';
+  }
+
+  @override
+  String get modelFetchRemoveAll => '모두 제거';
+
+  @override
   String get modelFetchInvertTooltip => '반전';
 
   @override

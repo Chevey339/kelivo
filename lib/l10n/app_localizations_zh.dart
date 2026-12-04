@@ -3824,6 +3824,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelDetailSheetCustomBodyTitle => '自定义 Body';
 
   @override
+  String get modelFetchTitle => '获取模型';
+
+  @override
+  String get modelFetchSearchHint => '搜索模型名称或 API ID';
+
+  @override
+  String get modelFetchAdded => '已添加';
+
+  @override
+  String get modelFetchNotAdded => '未添加';
+
+  @override
+  String get modelFetchRefresh => '重新获取';
+
+  @override
+  String get modelFetchFailed => '无法获取模型列表';
+
+  @override
+  String get modelFetchFailureHint => '请检查 API 密钥、供应商地址和网络连接。';
+
+  @override
+  String modelFetchSummary(int added, int total) {
+    return '已添加 $added / $total';
+  }
+
+  @override
+  String modelFetchDesktopSummary(int added, int total) {
+    return '已添加 $added / $total 个模型 · 点选即生效';
+  }
+
+  @override
+  String modelFetchFilteredSummary(int added, int total) {
+    return '筛选 $total 项 · 已添 $added';
+  }
+
+  @override
+  String get modelFetchRemoveAll => '全部移除';
+
+  @override
   String get modelFetchInvertTooltip => '反选';
 
   @override
@@ -4589,10 +4628,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerDetailPageOtherModelsGroupTitle => '其他模型';
 
   @override
-  String get providerDetailPageRemoveGroupTooltip => '移除本组';
+  String get providerDetailPageRemoveGroupTooltip => '移除整组';
 
   @override
-  String get providerDetailPageAddGroupTooltip => '添加本组';
+  String get providerDetailPageAddGroupTooltip => '添加整组';
 
   @override
   String get providerDetailPageFilterHint => '输入模型名称筛选';
@@ -22727,6 +22766,45 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get modelDetailSheetCustomBodyTitle => '自定义 Body';
 
   @override
+  String get modelFetchTitle => '获取模型';
+
+  @override
+  String get modelFetchSearchHint => '搜索模型名称或 API ID';
+
+  @override
+  String get modelFetchAdded => '已添加';
+
+  @override
+  String get modelFetchNotAdded => '未添加';
+
+  @override
+  String get modelFetchRefresh => '重新获取';
+
+  @override
+  String get modelFetchFailed => '无法获取模型列表';
+
+  @override
+  String get modelFetchFailureHint => '请检查 API 密钥、供应商地址和网络连接。';
+
+  @override
+  String modelFetchSummary(int added, int total) {
+    return '已添加 $added / $total';
+  }
+
+  @override
+  String modelFetchDesktopSummary(int added, int total) {
+    return '已添加 $added / $total 个模型 · 点选即生效';
+  }
+
+  @override
+  String modelFetchFilteredSummary(int added, int total) {
+    return '筛选 $total 项 · 已添 $added';
+  }
+
+  @override
+  String get modelFetchRemoveAll => '全部移除';
+
+  @override
   String get modelFetchInvertTooltip => '反选';
 
   @override
@@ -23492,10 +23570,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get providerDetailPageOtherModelsGroupTitle => '其他模型';
 
   @override
-  String get providerDetailPageRemoveGroupTooltip => '移除本组';
+  String get providerDetailPageRemoveGroupTooltip => '移除整组';
 
   @override
-  String get providerDetailPageAddGroupTooltip => '添加本组';
+  String get providerDetailPageAddGroupTooltip => '添加整组';
 
   @override
   String get providerDetailPageFilterHint => '输入模型名称筛选';
@@ -41640,6 +41718,45 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get modelDetailSheetCustomBodyTitle => '自訂 Body';
 
   @override
+  String get modelFetchTitle => '取得模型';
+
+  @override
+  String get modelFetchSearchHint => '搜尋模型名稱或 API ID';
+
+  @override
+  String get modelFetchAdded => '已新增';
+
+  @override
+  String get modelFetchNotAdded => '未新增';
+
+  @override
+  String get modelFetchRefresh => '重新取得';
+
+  @override
+  String get modelFetchFailed => '無法取得模型';
+
+  @override
+  String get modelFetchFailureHint => '請檢查 API 金鑰、供應商網址和網路連線。';
+
+  @override
+  String modelFetchSummary(int added, int total) {
+    return '已新增 $added / $total';
+  }
+
+  @override
+  String modelFetchDesktopSummary(int added, int total) {
+    return '已新增 $added / $total 個模型 · 變更立即儲存';
+  }
+
+  @override
+  String modelFetchFilteredSummary(int added, int total) {
+    return '$total 筆符合 · 已新增 $added';
+  }
+
+  @override
+  String get modelFetchRemoveAll => '全部移除';
+
+  @override
   String get modelFetchInvertTooltip => '反選';
 
   @override
@@ -42405,10 +42522,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get providerDetailPageOtherModelsGroupTitle => '其他模型';
 
   @override
-  String get providerDetailPageRemoveGroupTooltip => '移除本組';
+  String get providerDetailPageRemoveGroupTooltip => '移除整組';
 
   @override
-  String get providerDetailPageAddGroupTooltip => '新增本組';
+  String get providerDetailPageAddGroupTooltip => '新增整組';
 
   @override
   String get providerDetailPageFilterHint => '輸入模型名稱篩選';

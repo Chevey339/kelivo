@@ -3989,6 +3989,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelDetailSheetCustomBodyTitle => 'Custom Body';
 
   @override
+  String get modelFetchTitle => 'Fetch models';
+
+  @override
+  String get modelFetchSearchHint => 'Search model names or API IDs';
+
+  @override
+  String get modelFetchAdded => 'Added';
+
+  @override
+  String get modelFetchNotAdded => 'Not added';
+
+  @override
+  String get modelFetchRefresh => 'Fetch again';
+
+  @override
+  String get modelFetchFailed => 'Couldn’t fetch models';
+
+  @override
+  String get modelFetchFailureHint =>
+      'Check the API key, the provider URL, and your connection.';
+
+  @override
+  String modelFetchSummary(int added, int total) {
+    return 'Added $added / $total';
+  }
+
+  @override
+  String modelFetchDesktopSummary(int added, int total) {
+    return 'Added $added / $total models · Changes saved immediately';
+  }
+
+  @override
+  String modelFetchFilteredSummary(int added, int total) {
+    return '$total matches · $added added';
+  }
+
+  @override
+  String get modelFetchRemoveAll => 'Remove all';
+
+  @override
   String get modelFetchInvertTooltip => 'Invert';
 
   @override

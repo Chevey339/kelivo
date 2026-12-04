@@ -138,6 +138,7 @@ void main() {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
         var status = 200;
+        var missingList = false;
         final List<Map<String, Object>> rows = [
           if (kind == ProviderKind.google)
             {
@@ -149,7 +150,8 @@ void main() {
           else
             {
               'id': model,
-              'display_name': displayName,
+              (kind == ProviderKind.openai ? 'name' : 'display_name'):
+                  displayName,
               'context_length': '262144',
               'max_completion_tokens': 16384,
               'pricing': {'completion': '0.0000025'},
@@ -166,7 +168,8 @@ void main() {
           request.response.headers.contentType = ContentType.json;
           request.response.write(
             jsonEncode({
-              (kind == ProviderKind.google ? 'models' : 'data'): rows,
+              if (!missingList)
+                (kind == ProviderKind.google ? 'models' : 'data'): rows,
             }),
           );
           await request.response.close();
@@ -181,10 +184,7 @@ void main() {
         );
         final listed = (await ProviderManager.listModels(cfg)).single;
         expect(listed.id, model);
-        expect(
-          listed.displayName,
-          kind == ProviderKind.openai ? model : displayName,
-        );
+        expect(listed.displayName, displayName);
         expect(listed.contextWindow, 262144);
         expect(listed.maxOutput, 16384);
         expect(
@@ -204,10 +204,27 @@ void main() {
         expect(cfg.modelOverrides, isEmpty);
         rows.clear();
         status = 503;
-        expect(await ProviderManager.listModels(cfg), isEmpty);
+        await expectLater(
+          ProviderManager.listModels(cfg),
+          throwsA(
+            isA<HttpException>().having(
+              (e) => e.message,
+              'diagnostic',
+              contains('HTTP 503'),
+            ),
+          ),
+        );
         expect(resolver.spec(cfg, model).contextWindow, 262144);
 
         status = 200;
+        missingList = true;
+        await expectLater(
+          ProviderManager.listModels(cfg),
+          throwsFormatException,
+        );
+        expect(resolver.spec(cfg, model).contextWindow, 262144);
+
+        missingList = false;
         expect(await ProviderManager.listModels(cfg), isEmpty);
         expect(resolver.spec(cfg, model).contextWindow, isNull);
       },

@@ -1,0 +1,501 @@
+import 'dart:async';
+import 'dart:io' show HttpException;
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
+
+import '../../../core/providers/model_provider.dart';
+import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/logging/log_redactor.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/configurable_avatar.dart';
+import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/model_tag_wrap.dart';
+import '../../../shared/widgets/optional_shader_mask.dart';
+import '../../../shared/widgets/plain_text_input.dart';
+import '../../../shared/widgets/snackbar.dart';
+import '../../../shared/widgets/sliding_segmented_tabs.dart'
+    show handoffCurve, handoffDuration;
+import '../../../theme/app_font_weights.dart';
+import '../../../theme/app_semantic_colors.dart';
+import '../../../theme/palettes.dart';
+import '../../../utils/brand_assets.dart';
+import '../../../utils/model_grouping.dart';
+import 'provider_avatar.dart';
+
+part 'model_fetch_controls.dart';
+part 'model_fetch_list.dart';
+
+Future<void> showModelFetchSheet(
+  BuildContext context, {
+  required String providerKey,
+  required String providerDisplayName,
+}) => showModalBottomSheet<void>(
+  context: context,
+  useSafeArea: true,
+  isScrollControlled: true,
+  backgroundColor: Colors.transparent,
+  barrierColor: Colors.black.withValues(
+    alpha: Theme.of(context).brightness == Brightness.dark ? .54 : .30,
+  ),
+  elevation: 0,
+  builder: (context) => AnimatedPadding(
+    duration: handoffDuration(context, 180),
+    curve: Curves.easeOutCubic,
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SizedBox(
+      height: MediaQuery.sizeOf(context).height * .74,
+      child: ModelFetchPicker(
+        providerKey: providerKey,
+        providerDisplayName: providerDisplayName,
+        desktop: false,
+      ),
+    ),
+  ),
+);
+
+enum _FetchFilter {
+  all,
+  added,
+  notAdded,
+  reasoning,
+  vision,
+  embedding,
+  image;
+
+  bool accepts(ModelSpec m, bool included) => switch (this) {
+    all => true,
+    added => included,
+    notAdded => !included,
+    reasoning => m.supportsReasoning,
+    vision => m.supportsImageInput,
+    embedding => m.isEmbedding,
+    image => m.type == ModelType.image,
+  };
+
+  String label(AppLocalizations l) => switch (this) {
+    all => l.creationFilterAll,
+    added => l.modelFetchAdded,
+    notAdded => l.modelFetchNotAdded,
+    reasoning => l.modelDetailSheetReasoningAbility,
+    vision => l.providerDetailPageCapsVision,
+    embedding => l.modelDetailSheetEmbeddingType,
+    image => l.providerDetailPageCapsImage,
+  };
+}
+
+class _FetchMatches {
+  _FetchMatches(
+    Map<String, List<ModelSpec>> catalog,
+    Set<String> added,
+    String query,
+    _FetchFilter filter,
+  ) {
+    for (final entry in catalog.entries) {
+      for (final model in entry.value) {
+        if (query.isNotEmpty &&
+            !model.displayName.toLowerCase().contains(query) &&
+            !model.id.toLowerCase().contains(query) &&
+            !model.upstreamId.toLowerCase().contains(query)) {
+          continue;
+        }
+        final included = added.contains(model.id);
+        for (final chip in _FetchFilter.values) {
+          if (chip.accepts(model, included)) counts[chip] = counts[chip]! + 1;
+        }
+        if (!filter.accepts(model, included)) continue;
+        (groups[entry.key] ??= []).add(model);
+        if (included) {
+          addedCount++;
+          addedByGroup[entry.key] = (addedByGroup[entry.key] ?? 0) + 1;
+        }
+        total++;
+      }
+    }
+  }
+  final counts = {for (final chip in _FetchFilter.values) chip: 0};
+  final groups = <String, List<ModelSpec>>{};
+  final addedByGroup = <String, int>{};
+  int total = 0, addedCount = 0;
+  Iterable<ModelSpec> get models => groups.values.expand((m) => m);
+}
+
+class ModelFetchPicker extends StatefulWidget {
+  const ModelFetchPicker({
+    super.key,
+    required this.providerKey,
+    required this.providerDisplayName,
+    required this.desktop,
+    this.fetch = ProviderManager.listModels,
+  });
+  final String providerKey, providerDisplayName;
+  final bool desktop;
+  final Future<List<ModelSpec>> Function(ProviderConfig) fetch;
+
+  @override
+  State<ModelFetchPicker> createState() => _ModelFetchPickerState();
+}
+
+class _ModelFetchPickerState extends State<ModelFetchPicker> {
+  final _search = TextEditingController();
+  late final _focus = FocusNode(onKeyEvent: _key);
+  final _list = GlobalKey<_FetchListState>();
+  List<ModelSpec> _items = const [];
+  List<ModelSpec>? _groupedItems;
+  Locale? _groupLocale;
+  Map<String, List<ModelSpec>> _catalog = {};
+  _FetchFilter _filter = _FetchFilter.all;
+  Set<String> _folded = {}, _filteredFolds = {};
+  bool _loading = false;
+  String? _error;
+  bool get _filtering =>
+      _search.text.trim().isNotEmpty || _filter != _FetchFilter.all;
+  Set<String> get _folds => _filtering ? _filteredFolds : _folded;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (_loading) return;
+    final cfg = context.read<SettingsProvider>().getProviderConfig(
+      widget.providerKey,
+      defaultName: widget.providerDisplayName,
+    );
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final models = await widget.fetch(cfg);
+      if (!mounted) return;
+      final unique = {
+        for (final m in models)
+          if (m.id.trim().isNotEmpty) m.id: m,
+      };
+      setState(() {
+        _items = unique.values.toList();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = LogRedactor.redactText(
+          e is HttpException ? e.message : e.toString(),
+        );
+        _loading = false;
+      });
+    }
+  }
+
+  // The provider updates its in-memory config synchronously. Read it at the
+  // time of the gesture so rapid taps and edits outside this sheet compose.
+  Future<void> _toggle(
+    Iterable<ModelSpec> models, {
+    bool invert = false,
+  }) async {
+    final settings = context.read<SettingsProvider>();
+    final current = settings.getProviderConfig(
+      widget.providerKey,
+      defaultName: widget.providerDisplayName,
+    );
+    final ids = models.map((m) => m.id).toSet();
+    if (ids.isEmpty) return;
+    final next = current.models.toSet();
+    if (invert) {
+      for (final id in ids) {
+        if (!next.remove(id)) next.add(id);
+      }
+    } else if (next.containsAll(ids)) {
+      next.removeAll(ids);
+    } else {
+      next.addAll(ids);
+    }
+    try {
+      await settings.setProviderConfig(
+        widget.providerKey,
+        current.copyWith(models: next.toList()),
+      );
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          message: AppLocalizations.of(
+            context,
+          )!.modelDetailSheetSaveFailedMessage,
+          type: NotificationType.error,
+        );
+      }
+    }
+  }
+
+  void _changeFilter(_FetchFilter filter, {bool clear = false}) {
+    if (clear) _search.clear();
+    setState(() {
+      _filter = filter;
+      _filteredFolds = {};
+    });
+    _list.currentState?.reset();
+  }
+
+  void _fold(Set<String> groups) {
+    final next = {..._folds};
+    if (next.containsAll(groups)) {
+      next.removeAll(groups);
+    } else {
+      next.addAll(groups);
+    }
+    setState(() {
+      if (_filtering) {
+        _filteredFolds = next;
+      } else {
+        _folded = next;
+      }
+    });
+  }
+
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (!widget.desktop ||
+        e is KeyUpEvent ||
+        !_search.value.composing.isCollapsed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isAltPressed ||
+        HardwareKeyboard.instance.isControlPressed) {
+      return KeyEventResult.ignored;
+    }
+    final k = e.logicalKey, list = _list.currentState;
+    if (HardwareKeyboard.instance.isShiftPressed &&
+        k != LogicalKeyboardKey.tab) {
+      return KeyEventResult.ignored;
+    }
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
+      list?.move(k == LogicalKeyboardKey.arrowDown ? 1 : -1);
+    } else if (k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.numpadEnter ||
+        k == LogicalKeyboardKey.space &&
+            (!_focus.hasFocus || list?.navigating == true)) {
+      list?.toggleActive();
+    } else if (k == LogicalKeyboardKey.tab) {
+      final filters = _FetchFilter.values;
+      _changeFilter(
+        filters[(_filter.index +
+                (HardwareKeyboard.instance.isShiftPressed ? -1 : 1)) %
+            filters.length],
+      );
+      _focus.requestFocus();
+    } else if (k == LogicalKeyboardKey.escape) {
+      if (_search.text.isNotEmpty) {
+        _changeFilter(_filter, clear: true);
+      } else {
+        Navigator.of(context).maybePop();
+      }
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context);
+    final cfg = context.select<SettingsProvider, ProviderConfig>(
+      (s) => s.getProviderConfig(
+        widget.providerKey,
+        defaultName: widget.providerDisplayName,
+      ),
+    );
+    if (!identical(_groupedItems, _items) || _groupLocale != locale) {
+      final grouped = <String, List<ModelSpec>>{};
+      for (final m in _items) {
+        final group = ModelGrouping.groupFor(
+          m,
+          embeddingsLabel: l.providerDetailPageEmbeddingsGroupTitle,
+          otherLabel: l.providerDetailPageOtherModelsGroupTitle,
+        );
+        (grouped[group] ??= []).add(m);
+      }
+      final keys = grouped.keys.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      _catalog = {for (final key in keys) key: grouped[key]!};
+      _groupedItems = _items;
+      _groupLocale = locale;
+    }
+    final added = cfg.models.toSet(), query = _search.text.trim();
+    final matches = _FetchMatches(
+      _catalog,
+      added,
+      query.toLowerCase(),
+      _filter,
+    );
+    final desktop = widget.desktop;
+    final allFolded =
+        matches.groups.isNotEmpty && _folds.containsAll(matches.groups.keys);
+    final panel = LayoutBuilder(
+      builder: (context, bounds) {
+        final ready = !_loading && _error == null;
+        return Column(
+          children: [
+            if (!desktop)
+              SizedBox(
+                height: 18,
+                child: Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: context._strongFill,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(
+                  0,
+                  (bounds.maxHeight - (desktop ? 0 : 18)) * .60,
+                ),
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                child: _FetchControls(
+                  desktop: desktop,
+                  providerKey: widget.providerKey,
+                  providerName: cfg.name.isEmpty
+                      ? widget.providerDisplayName
+                      : cfg.name,
+                  endpoint: ProviderManager.modelListPath(cfg),
+                  search: _search,
+                  focus: _focus,
+                  filter: _filter,
+                  counts: matches.counts,
+                  loading: _loading,
+                  onSearch: (_) => _changeFilter(_filter),
+                  onClear: () => _changeFilter(_filter, clear: true),
+                  onFilter: _changeFilter,
+                  allFolded: allFolded,
+                  onFold: ready && matches.groups.isNotEmpty
+                      ? () => _fold(matches.groups.keys.toSet())
+                      : null,
+                  onRefresh: _load,
+                ),
+              ),
+            ),
+            Expanded(
+              child: switch ((_loading, _error)) {
+                (true, _) => const Center(child: CupertinoActivityIndicator()),
+                (_, final String error) => _FetchStateView(
+                  error: error,
+                  action: _load,
+                ),
+                _ when matches.total == 0 => _FetchStateView(
+                  filtered: _filtering,
+                  action: _filtering
+                      ? () => _changeFilter(_FetchFilter.all, clear: true)
+                      : _load,
+                ),
+                _ => _FetchList(
+                  key: _list,
+                  desktop: desktop,
+                  groups: matches.groups,
+                  addedByGroup: matches.addedByGroup,
+                  added: added,
+                  folded: _folds,
+                  config: cfg,
+                  query: query,
+                  onFold: (g) => _fold({g}),
+                  onToggle: _toggle,
+                ),
+              },
+            ),
+            if (ready && matches.total > 0 && bounds.maxHeight > 125)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: bounds.maxHeight * .34),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: _FetchFooter(
+                    desktop: desktop,
+                    filter: _filter,
+                    filtering: _filtering,
+                    total: matches.total,
+                    added: matches.addedCount,
+                    onSelect: () => _toggle(matches.models),
+                    onInvert: () => _toggle(matches.models, invert: true),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+    final radius = desktop
+        ? BorderRadius.circular(18)
+        : const BorderRadius.vertical(top: Radius.circular(24));
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final surface = context.overlaySurface;
+    final neutral = ThemePalettes.defaultPalette;
+    final color = surface == neutral.light.surface
+        ? Colors.white
+        : surface == neutral.dark.surface
+        ? const Color(0xff1e1e20)
+        : surface;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: desktop ? (dark ? .62 : .20) : (dark ? .55 : .12),
+            ),
+            blurRadius: desktop ? (dark ? 80 : 72) : (dark ? 40 : 36),
+            offset: Offset(0, desktop ? (dark ? 28 : 24) : (dark ? -12 : -10)),
+          ),
+          if (desktop && !dark)
+            const BoxShadow(
+              color: Color(0x0f000000),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+        ],
+      ),
+      child: Material(
+        color: color,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        textStyle: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(letterSpacing: 0),
+        child: SafeArea(
+          top: false,
+          bottom: !desktop,
+          child: desktop
+              ? TextFieldTapRegion(
+                  child: Focus(
+                    onKeyEvent: (node, e) => _focus.hasPrimaryFocus
+                        ? KeyEventResult.ignored
+                        : _key(node, e),
+                    child: panel,
+                  ),
+                )
+              : panel,
+        ),
+      ),
+    );
+  }
+}

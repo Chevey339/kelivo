@@ -4043,6 +4043,46 @@ class AppLocalizationsRu extends AppLocalizations {
   String get modelDetailSheetCustomBodyTitle => 'Пользовательское тело запроса';
 
   @override
+  String get modelFetchTitle => 'Получение моделей';
+
+  @override
+  String get modelFetchSearchHint => 'Поиск по названию модели или API ID';
+
+  @override
+  String get modelFetchAdded => 'Добавлено';
+
+  @override
+  String get modelFetchNotAdded => 'Не добавлено';
+
+  @override
+  String get modelFetchRefresh => 'Получить снова';
+
+  @override
+  String get modelFetchFailed => 'Не удалось получить модели';
+
+  @override
+  String get modelFetchFailureHint =>
+      'Проверьте API-ключ, URL провайдера и подключение.';
+
+  @override
+  String modelFetchSummary(int added, int total) {
+    return 'Добавлено $added / $total';
+  }
+
+  @override
+  String modelFetchDesktopSummary(int added, int total) {
+    return 'Добавлено $added / $total моделей · Изменения сохраняются сразу';
+  }
+
+  @override
+  String modelFetchFilteredSummary(int added, int total) {
+    return 'Совпадений: $total · Добавлено: $added';
+  }
+
+  @override
+  String get modelFetchRemoveAll => 'Удалить все';
+
+  @override
   String get modelFetchInvertTooltip => 'Инвертировать';
 
   @override
