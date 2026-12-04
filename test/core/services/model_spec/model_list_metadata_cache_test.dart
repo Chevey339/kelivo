@@ -123,6 +123,8 @@ void main() {
       final refresh = await cache.startRefresh(cfg);
       await refresh(const [
         (id: 'opaque', json: {'type': 'decision'}),
+        (id: 'declared', json: {'type': 'model', 'model_type': 'decision'}),
+        (id: 'jev-preview', json: {'type': 'model'}),
         (
           id: 'opaque-system-one',
           json: {
@@ -182,6 +184,8 @@ void main() {
       for (final c in [cache, restored]) {
         for (final id in [
           'opaque',
+          'declared',
+          'jev-preview',
           'opaque-system-one',
           'liquid/d1',
           '~typesafe/jev-latest',

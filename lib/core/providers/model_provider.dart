@@ -47,6 +47,29 @@ class _Http {
     }
   }
 
+  static Iterable<ModelListRow> compatibleModelRows(Object? body, String host) {
+    if (body case {'data': final List data}) return modelRows(data);
+    if (body case {'models': final List models}) {
+      // System One catalogs use the model name as the request ID.
+      final decisionApi = host == 'api.typesafe.ai' || host == 'system-one.dev';
+      return [
+        for (final row in models.whereType<Map>())
+          if ((row['id'] ?? row['name']) case final String id
+              when id.trim().isNotEmpty)
+            (
+              id: id,
+              json: {
+                ...row,
+                if (decisionApi) 'type': 'decision',
+                if (row['displayName'] case final String label)
+                  'display_name': label,
+              },
+            ),
+      ];
+    }
+    throw const FormatException('Expected a model list in data or models.');
+  }
+
   static Map<String, String> modelListHeaders(
     ProviderConfig cfg,
     Map<String, String> base,
@@ -102,28 +125,23 @@ class OpenAIProvider extends BaseProvider {
         await replaceMetadata(const []);
         return [for (final id in ollamaIds) _resolver.spec(cfg, id)];
       }
-      // OpenRouter's default list contains text outputs. Include its decision
-      // catalog in the same request; image and video still use their dedicated catalogs.
+      // Keep video rows even when the supplementary video capability catalog is down.
       final openRouter = OpenRouterMediaModel.isHost(uri.host);
       final listUri = openRouter
           ? uri.replace(
               queryParameters: {
                 ...uri.queryParameters,
-                'output_modalities': 'text,decisions',
+                'output_modalities': 'text,video,decisions',
               },
             )
           : uri;
       final res = await client.get(listUri, headers: mergedHeaders);
       if (res.statusCode >= 200 && res.statusCode < 300) {
-        final data = jsonDecode(res.body)['data'] as List?;
-        if (data == null) {
-          throw const FormatException(
-            'Expected a model list in the data field.',
-          );
-        }
-        final keyed = {
-          for (final row in _Http.modelRows(data)) row.id: row.json,
-        };
+        final catalogRows = _Http.compatibleModelRows(
+          jsonDecode(utf8.decode(res.bodyBytes)),
+          uri.host,
+        );
+        final keyed = {for (final row in catalogRows) row.id: row.json};
         if (isModelScopeInferenceHost(uri.host)) {
           for (final id in modelScopeCreationModels) {
             keyed.putIfAbsent(id, () => {'id': id});

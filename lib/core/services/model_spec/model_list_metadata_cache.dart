@@ -98,6 +98,7 @@ class ModelListMetadataCache extends ChangeNotifier {
         final metadata = parseModelListMetadata(
           row.json,
           modelId: id,
+          host: host,
           pricingPerToken: pricingPerToken,
           advertisedProtocol: TokenDanceMediaProtocol.isHost(host)
               ? TokenDanceMediaProtocol.advertised(
@@ -277,7 +278,7 @@ class _ProviderModels {
 }
 
 final _jevId = RegExp(
-  r'^(?:(?:bocha|ateve)-)?jev(?:[-_](?:latest|v?\d+(?:[._-]\d+)*[bm]?))?(?::[a-z0-9_-]+)?$',
+  r'^(?:(?:bocha|ateve)-)?jev(?:[-_](?:latest|preview|v?\d+(?:[._-]\d+)*[bm]?))?(?::[a-z0-9_-]+)?$',
   caseSensitive: false,
 );
 
@@ -285,26 +286,45 @@ final _jevId = RegExp(
 ModelListOutputs? _catalogOutputs(
   Map row,
   String? id,
+  String? host,
   OpenRouterMediaModel? media,
 ) {
   final architecture = row['architecture'];
+  final modalities = row['modalities'];
   final raw =
       (architecture is Map ? architecture['output_modalities'] : null) ??
-      row['output_modalities'];
+      row['output_modalities'] ??
+      (modalities is Map ? modalities['output'] : null);
   final outputs = raw is List ? raw : const [];
-  final type = row['type'] ?? row['model_type'];
+  // Compatible catalogs can use "model" as the object type for every entry.
+  final type =
+      row['model_type'] ?? (row['type'] == 'model' ? null : row['type']);
   final protocols = row['supported_protocols'] is List
       ? row['supported_protocols'] as List
       : const [];
-  // ID-only relays may omit the protocol. Match the Jev family, excluding Jev Router.
+  // The native Decisions endpoint shares its model ID with Responses and Chat.
+  final nativeLuna = host == 'api.openai.com' && id == 'gpt-6-luna';
+  final decisionType = const {
+    'decision',
+    'decisions',
+    'evaluation',
+  }.contains(type);
+  final decisionOutput =
+      outputs.contains('decision') || outputs.contains('decisions');
+  final questions = switch (row['capabilities']) {
+    {'questions': final List kinds} => kinds,
+    _ => const [],
+  };
   final idOnly = type == null && outputs.isEmpty && protocols.isEmpty;
+  final shortId = idOnly ? id?.split('/').last : null;
   final decision =
-      type == 'decision' ||
-      type == 'decisions' ||
-      outputs.contains('decisions') ||
-      outputs.contains('decision') ||
+      nativeLuna ||
+      decisionType ||
+      decisionOutput ||
+      questions.any(const {'choice', 'score', 'noul'}.contains) ||
       protocols.contains('typesafe:systemone') ||
-      (idOnly && id != null && _jevId.hasMatch(id.split('/').last));
+      (shortId != null &&
+          (_jevId.hasMatch(shortId) || shortId == 'gpt-6-luna-decisions'));
   final video =
       type == 'video' ||
       outputs.contains('video') ||
@@ -312,10 +332,12 @@ ModelListOutputs? _catalogOutputs(
       TokenDanceMediaProtocol.advertisesVideo(protocols);
   if (!decision && !video) return null;
   final text =
+      nativeLuna ||
       type == 'chat' ||
       type == 'text' ||
       type == 'language' ||
-      outputs.contains('text') ||
+      // Evaluation rows can encode their answer as text without offering chat.
+      (outputs.contains('text') && (!decisionType || decisionOutput)) ||
       media?.fields['chat'] == true ||
       TokenDanceMediaProtocol.advertisesChat(protocols);
   return (text: text, video: video, decision: decision);
@@ -324,11 +346,12 @@ ModelListOutputs? _catalogOutputs(
 ModelListMetadata? parseModelListMetadata(
   Map row, {
   String? modelId,
+  String? host,
   bool pricingPerToken = false,
   TokenDanceMediaProtocol? advertisedProtocol,
   OpenRouterMediaModel? openRouterMedia,
 }) {
-  final outputs = _catalogOutputs(row, modelId, openRouterMedia);
+  final outputs = _catalogOutputs(row, modelId, host, openRouterMedia);
   final top = row['top_provider'];
   final limit = row['limit'];
   final pricing = row['pricing'];

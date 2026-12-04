@@ -249,6 +249,8 @@ class ModelSpecResolver {
     final type = _resolveType(
       catalogOutputs:
           upstreamMetadata?.catalogOutputs ?? keyMetadata?.catalogOutputs,
+      mediaProtocol:
+          upstreamMetadata?.mediaProtocol ?? keyMetadata?.mediaProtocol,
       id: upstreamId,
       guess: guess,
       match: match,
@@ -540,14 +542,27 @@ class ModelSpecResolver {
 
   static ModelType _resolveType({
     required ModelListOutputs? catalogOutputs,
+    required TokenDanceMediaProtocol? mediaProtocol,
     required String id,
     required ModelGuess guess,
     required CatalogMatch? match,
     required Map<ModelSpecField, SpecSource> sources,
   }) {
+    if (catalogOutputs?.text == true) {
+      sources[ModelSpecField.type] = SpecSource.vendor;
+      return ModelType.chat;
+    }
     if (catalogOutputs case (decision: true, text: false, video: false)) {
       sources[ModelSpecField.type] = SpecSource.vendor;
       return ModelType.decision;
+    }
+    if (catalogOutputs case (
+      video: true,
+      text: false,
+      decision: false,
+    ) when mediaProtocol != TokenDanceMediaProtocol.unsupported) {
+      sources[ModelSpecField.type] = SpecSource.vendor;
+      return ModelType.video;
     }
     if (match != null) {
       final outs = match.model.outputModalities;

@@ -5,6 +5,7 @@ import 'package:Kelivo/core/providers/model_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/model_catalog/catalog_entry.dart';
 import 'package:Kelivo/core/services/model_catalog/model_catalog_service.dart';
+import 'package:Kelivo/core/services/model_spec/model_list_metadata_cache.dart';
 import 'package:Kelivo/core/services/model_spec/model_spec_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -128,6 +129,232 @@ void main() {
       );
     },
   );
+
+  group('video and decision discovery', () {
+    late HttpServer proxy;
+    late Map<String, Object> payload;
+    final requests = <Uri>[];
+    setUp(() async {
+      payload = {};
+      requests.clear();
+      // A local proxy preserves the real host, paths and query parameters for discovery.
+      proxy = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => proxy.close(force: true));
+      proxy.listen((request) async {
+        requests.add(request.uri);
+        final body = switch (request.uri.path) {
+          '/api/v1/videos/models' => {
+            'data': [
+              {
+                'id': 'studio/movie',
+                'supported_durations': [4],
+              },
+            ],
+          },
+          '/api/v1/images/models' => {'data': []},
+          _ => payload,
+        };
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(body));
+        await request.response.close();
+      });
+    });
+    final cache = ModelListMetadataCache.instance;
+    late ProviderConfig cfg;
+    Future<Map<String, ModelSpec>> fetch(
+      String base,
+      Map<String, Object> data, {
+      ProviderKind kind = ProviderKind.openai,
+    }) async {
+      cfg = ProviderConfig(
+        id: base,
+        name: 'Catalog',
+        enabled: true,
+        apiKey: '',
+        baseUrl: 'http://$base',
+        providerType: kind,
+        proxyEnabled: true,
+        proxyType: 'http',
+        proxyHost: '127.0.0.1',
+        proxyPort: proxy.port.toString(),
+      );
+      payload = data;
+      return {for (final m in await ProviderManager.listModels(cfg)) m.id: m};
+    }
+
+    test(
+      'OpenRouter merges video catalogs and keeps decisions separate from chat',
+      () async {
+        const decisionRow = {
+          'architecture': {
+            'output_modalities': ['decisions'],
+          },
+          'id': 'liquid/d1',
+        };
+        final router = await fetch('openrouter.ai/api/v1', {
+          'data': [
+            decisionRow,
+            {
+              'id': 'typesafe/jev-router',
+              'architecture': {
+                'output_modalities': ['text'],
+              },
+            },
+            {
+              'id': 'studio/movie',
+              'architecture': {
+                'output_modalities': ['video'],
+              },
+            },
+            {
+              'id': 'studio/catalog-only',
+              'architecture': {
+                'output_modalities': ['video'],
+              },
+            },
+          ],
+        });
+        expect(
+          requests
+              .singleWhere((u) => u.path == '/api/v1/models')
+              .queryParameters['output_modalities'],
+          'text,video,decisions',
+        );
+        expect(router['liquid/d1']?.type, ModelType.decision);
+        expect(router['typesafe/jev-router']?.type, ModelType.chat);
+        expect(router['studio/movie']?.type, ModelType.video);
+        expect(cache.lookup(cfg, 'studio/movie')?.openRouterMedia, isNotNull);
+        expect(router['studio/catalog-only']?.type, ModelType.video);
+      },
+    );
+
+    test('Vercel evaluation models and mixed video outputs', () async {
+      final vercel = await fetch('ai-gateway.vercel.sh/v1', {
+        'data': [
+          {
+            'id': 'baseten/bison-1',
+            'type': 'evaluation',
+            'modalities': {
+              'output': ['text'],
+            },
+          },
+          {'id': 'studio/clip', 'type': 'video'},
+          {
+            'id': 'google/gemini-omni-1.2-flash',
+            'type': 'language',
+            'modalities': {
+              'output': ['text', 'video'],
+            },
+          },
+          {
+            'id': 'vision-chat',
+            'type': 'language',
+            'modalities': {
+              'input': ['video'],
+              'output': ['text'],
+            },
+          },
+        ],
+      });
+      expect(vercel['baseten/bison-1']?.type, ModelType.decision);
+      expect(vercel['studio/clip']?.type, ModelType.video);
+      const omni = 'google/gemini-omni-1.2-flash';
+      expect(vercel[omni]?.type, ModelType.chat);
+      expect(cache.lookup(cfg, omni)?.catalogOutputs?.video, isTrue);
+      expect(cache.lookup(cfg, 'vision-chat')?.catalogOutputs, isNull);
+      expect(requests.single.queryParameters, isEmpty);
+    });
+
+    test(
+      'System One names and aliases on direct and compatible endpoints',
+      () async {
+        final native = await fetch('api.typesafe.ai/v1', {
+          'models': [
+            {
+              'name': 'jev-preview',
+              'description': 'System One model.',
+              'release_date': '2026-10-14',
+            },
+            {
+              'name': 'future-alias',
+              'description': 'System One model.',
+              'release_date': '2026-10-14',
+            },
+          ],
+        });
+        expect(native.keys, ['jev-preview', 'future-alias']);
+        expect(
+          native.values.map((m) => m.type),
+          everyElement(ModelType.decision),
+        );
+        final compatible = await fetch('custom-relay.example/v1', {
+          'models': [
+            {
+              'name': 'clef',
+              'displayName': '决策模型',
+              'capabilities': {
+                'questions': ['choice', 'noul'],
+              },
+            },
+            {'name': 'jev-preview'},
+          ],
+        });
+        expect(compatible['clef']?.displayName, '决策模型');
+        expect(
+          compatible.values.map((m) => m.type),
+          everyElement(ModelType.decision),
+        );
+      },
+    );
+
+    test(
+      'OpenAI distinguishes shared Decisions support from video generation',
+      () async {
+        final openai = await fetch('api.openai.com/v1', {
+          'data': [
+            {'id': 'gpt-6-luna'},
+            {'id': 'sora-2'},
+            {'id': 'gpt-6-sol'},
+          ],
+        });
+        expect(openai['gpt-6-luna']?.type, ModelType.chat);
+        expect(
+          cache.lookup(cfg, 'gpt-6-luna')?.catalogOutputs?.decision,
+          isTrue,
+        );
+        expect(cache.lookup(cfg, 'gpt-6-sol')?.catalogOutputs, isNull);
+        expect(openai['sora-2']?.type, ModelType.video);
+      },
+    );
+
+    test('xAI video model IDs', () async {
+      final xai = await fetch('api.x.ai/v1', {
+        'data': [
+          {'id': 'grok-imagine-video-1.5'},
+          {'id': 'grok-4.7'},
+        ],
+      });
+      expect(xai['grok-imagine-video-1.5']?.type, ModelType.video);
+      expect(xai['grok-4.7']?.type, ModelType.chat);
+    });
+
+    test('Gemini video discovery', () async {
+      final google = await fetch('generativelanguage.googleapis.com/v1beta', {
+        'models': [
+          {
+            'name': 'models/gemini-omni-1.2-flash',
+            'supportedGenerationMethods': ['generateVideo'],
+          },
+          {
+            'name': 'models/gemini-4',
+            'supportedGenerationMethods': ['generateContent'],
+          },
+        ],
+      }, kind: ProviderKind.google);
+      expect(google['gemini-omni-1.2-flash']?.type, ModelType.video);
+      expect(google['gemini-4']?.type, ModelType.chat);
+    });
+  });
 
   for (final kind in ProviderKind.values) {
     test(
