@@ -3421,6 +3421,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get sideDrawerSetNicknameTitle => 'Takma Ad Belirle';
 
   @override
+  String get sideDrawerProfileTitle => 'Profil';
+
+  @override
+  String get sideDrawerChangeAvatarHint => 'Avatarı değiştirmek için dokunun';
+
+  @override
   String get sideDrawerNicknameLabel => 'Takma Ad';
 
   @override

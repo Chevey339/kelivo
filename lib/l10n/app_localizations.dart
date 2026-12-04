@@ -6172,6 +6172,18 @@ abstract class AppLocalizations {
   /// **'Set Nickname'**
   String get sideDrawerSetNicknameTitle;
 
+  /// Title of the mobile sidebar sheet where the user edits their display nickname and avatar. Also labels the button that opens this sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get sideDrawerProfileTitle;
+
+  /// Short instruction below the avatar in the mobile sidebar profile sheet. Tapping it or the avatar opens the menu for changing the avatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to change avatar'**
+  String get sideDrawerChangeAvatarHint;
+
   /// Field label for the nickname input in the nickname dialog.
   ///
   /// In en, this message translates to:

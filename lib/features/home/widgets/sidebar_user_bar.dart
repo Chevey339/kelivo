@@ -1,17 +1,13 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../../core/models/sidebar_layout.dart';
-import '../../../core/providers/user_provider.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/avatar_image.dart';
-import '../../../shared/widgets/emoji_text.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../settings/pages/settings_page.dart';
 import 'mobile_sidebar_entries.dart';
+import 'mobile_sidebar_profile_sheet.dart';
 
 class SidebarUserBar extends StatelessWidget {
   const SidebarUserBar({
@@ -30,7 +26,7 @@ class SidebarUserBar extends StatelessWidget {
   final bool embedded;
   final Map<SidebarEntry, SidebarVisibility> entries;
   final ValueChanged<SidebarEntry> onOpen;
-  final VoidCallback onEditAvatar;
+  final ValueChanged<BuildContext> onEditAvatar;
   final VoidCallback onEditName;
   final bool desktop, creationSelected;
 
@@ -42,13 +38,30 @@ class SidebarUserBar extends StatelessWidget {
       entries,
       SidebarVisibility.show,
     ).where((entry) => entry != SidebarEntry.history).toList();
+    final compact = !desktop && entries.isNotEmpty;
+    final actionWidth = compact ? MobileSidebarEntryIcon.compactWidth : 45.0;
+    final actionGap = compact ? 2.0 : 4.0;
+    final nameGap = compact ? 8.0 : 20.0;
+    final afterName = compact ? 2.0 : 8.0;
+    final nameStyle = DefaultTextStyle.of(context).style.copyWith(
+      fontSize: desktop ? 14 : 16,
+      fontWeight: AppFontWeights.emphasis,
+      color: cs.onSurface,
+    );
+    final nameLabel = Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: nameStyle,
+    );
     return Container(
       color: embedded ? Colors.transparent : cs.surface,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          const fixedWidth = 91.0; // Avatar, its left inset and Settings.
-          const iconSlot = 49.0;
+          final fixedWidth =
+              46 + actionWidth; // Avatar, left inset and Settings.
+          final iconSlot = actionWidth + actionGap;
           final slots = ((constraints.maxWidth - fixedWidth) ~/ iconSlot).clamp(
             0,
             3,
@@ -60,60 +73,95 @@ class SidebarUserBar extends StatelessWidget {
           }
           final more = mobileSidebarOverflow(entries, iconLimit: shownCount);
           final occupied = shownCount + (more.isNotEmpty ? 1 : 0);
-          final hideName =
-              occupied >= 3 ||
-              constraints.maxWidth - fixedWidth - occupied * iconSlot < 50;
+          final nameSpace =
+              constraints.maxWidth - fixedWidth - occupied * iconSlot;
+          final hideName = desktop
+              ? occupied >= 3 || nameSpace < 50
+              : nameSpace <= nameGap + afterName;
           return Row(
             children: [
               const SizedBox(width: 6),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onEditAvatar,
-                child: _UserAvatar(name: name),
-              ),
-              if (hideName)
-                const Spacer()
-              else ...[
-                const SizedBox(width: 20),
+              if (desktop) ...[
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onEditAvatar(context),
+                  child: SidebarUserAvatar(name: name),
+                ),
+                if (hideName)
+                  const Spacer()
+                else ...[
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: IosCardPress(
+                      borderRadius: BorderRadius.circular(6),
+                      baseColor: Colors.transparent,
+                      padding: EdgeInsets.zero,
+                      onTap: onEditName,
+                      child: SizedBox(
+                        height: 45,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: nameLabel,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ] else ...[
                 Expanded(
-                  child: IosCardPress(
-                    borderRadius: BorderRadius.circular(6),
-                    baseColor: Colors.transparent,
-                    padding: EdgeInsets.zero,
-                    onTap: onEditName,
-                    child: SizedBox(
-                      height: 45,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: desktop ? 14 : 16,
-                            fontWeight: AppFontWeights.emphasis,
-                            color: cs.onSurface,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Semantics(
+                      button: true,
+                      label: l10n.sideDrawerProfileTitle,
+                      child: IosCardPress(
+                        focusable: true,
+                        baseColor: Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => showMobileSidebarProfile(
+                          context,
+                          onEditAvatar: onEditAvatar,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 45),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ExcludeSemantics(
+                                child: SidebarUserAvatar(name: name),
+                              ),
+                              if (!hideName) ...[
+                                SizedBox(width: nameGap),
+                                Flexible(child: nameLabel),
+                              ],
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                if (!hideName) SizedBox(width: afterName),
               ],
               for (final entry in icons.take(shownCount)) ...[
                 MobileSidebarEntryIcon(
                   entry: entry,
+                  compact: compact,
                   selected: entry == SidebarEntry.media && creationSelected,
                   onTap: () => onOpen(entry),
                 ),
-                const SizedBox(width: 4),
+                SizedBox(width: actionGap),
               ],
               if (more.isNotEmpty) ...[
                 IosIconButton(
                   icon: Lucide.Ellipsis,
+                  shape: desktop ? BoxShape.rectangle : BoxShape.circle,
                   size: 22,
-                  minSize: 45,
+                  minSize: actionWidth,
+                  padding: compact
+                      ? MobileSidebarEntryIcon.compactPadding
+                      : const EdgeInsets.all(6),
                   semanticLabel: l10n.sidebarMore,
                   onTap: () => showMobileSidebarMore(
                     context,
@@ -122,13 +170,16 @@ class SidebarUserBar extends StatelessWidget {
                     allowCreation: entries.containsKey(SidebarEntry.media),
                   ),
                 ),
-                const SizedBox(width: 4),
+                SizedBox(width: actionGap),
               ],
               IosIconButton(
                 icon: Lucide.Settings,
+                shape: desktop ? BoxShape.rectangle : BoxShape.circle,
                 size: 22,
-                minSize: 45,
-                padding: const EdgeInsets.all(10),
+                minSize: actionWidth,
+                padding: compact
+                    ? MobileSidebarEntryIcon.compactPadding
+                    : const EdgeInsets.all(10),
                 semanticLabel: l10n.desktopNavSettingsTooltip,
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute(builder: (_) => const SettingsPage()),
@@ -139,50 +190,5 @@ class SidebarUserBar extends StatelessWidget {
         },
       ),
     );
-  }
-}
-
-class _UserAvatar extends StatelessWidget {
-  const _UserAvatar({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final user = context.watch<UserProvider>();
-    final cs = Theme.of(context).colorScheme;
-    final type = user.avatarType;
-    final value = user.avatarValue;
-    final hasValue = value != null && value.isNotEmpty;
-    const size = 40.0;
-    final placeholder = Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: cs.primary.withValues(alpha: .15),
-      ),
-      child: type == 'emoji' && hasValue
-          ? EmojiText(value, fontSize: size * .5, optimizeEmojiAlign: true)
-          : Text(
-              (type == 'url' && hasValue) || name.isEmpty
-                  ? '?'
-                  : name.characters.first,
-              style: TextStyle(
-                color: cs.primary,
-                fontSize: size * .42,
-                fontWeight: AppFontWeights.emphasis,
-              ),
-            ),
-    );
-    return hasValue && (type == 'url' || (type == 'file' && !kIsWeb))
-        ? AvatarImage(
-            source: value,
-            size: size,
-            isNetwork: type == 'url',
-            fallback: placeholder,
-          )
-        : placeholder;
   }
 }

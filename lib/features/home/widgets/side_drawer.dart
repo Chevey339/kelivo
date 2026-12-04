@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, listEquals;
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 import 'package:http/http.dart' as http;
 import '../../../icons/lucide_adapter.dart';
 import 'package:provider/provider.dart';
@@ -37,6 +38,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 import 'dart:ui' as ui;
 import '../../../shared/widgets/ios_checkbox.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/action_sheet.dart';
 import '../../../core/services/haptics.dart';
 import '../../../desktop/desktop_context_menu.dart';
 import '../../../desktop/desktop_sidebar_customization.dart';
@@ -1407,6 +1409,10 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         !_selectionMode &&
         widget.showBottomBar &&
         (!widget.embedded || !_isDesktop);
+    final mobileEntries = availableMobileSidebarEntries(
+      settings,
+      allowCreation: widget.onOpenCreation != null,
+    );
 
     final banner = _buildBackupReminderBanner(
       context,
@@ -1509,16 +1515,11 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             entries: _isDesktop
                 ? const {SidebarEntry.translate: SidebarVisibility.show}
                 : layout.style == SidebarStyle.icons
-                ? {
-                    for (final entry in settings.mobileSidebarEntries.entries)
-                      if (entry.key != SidebarEntry.media ||
-                          widget.onOpenCreation != null)
-                        entry.key: entry.value,
-                  }
+                ? mobileEntries
                 : const {},
             creationSelected: widget.creationSelected,
             onOpen: _openMobileEntry,
-            onEditAvatar: () => _editAvatar(context),
+            onEditAvatar: _editAvatar,
             onEditName: () => _editUserName(context),
           )
         : null;
@@ -1587,21 +1588,21 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                     child: search,
                   ),
-                  if (!_selectionMode)
+                  if (!_selectionMode &&
+                      layout.style == SidebarStyle.list &&
+                      (settings.showSidebarCustomizeInMore ||
+                          mobileEntries.values.any(
+                            (value) => value != SidebarVisibility.hidden,
+                          )))
                     SidebarBlock.entries: MobileSidebarEntries(
                       key: _mobileBlockKeys[SidebarBlock.entries],
+                      entries: mobileEntries,
                       onOpen: _openMobileEntry,
-                      allowCreation: widget.onOpenCreation != null,
                       creationSelected: widget.creationSelected,
                     ),
                   if (assistant != null)
                     SidebarBlock.assistant: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        assistantBelow ? 0 : 12,
-                        16,
-                        0,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: assistant,
                     ),
                   if (userBar != null) SidebarBlock.user: userBar,
@@ -2023,97 +2024,43 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     );
   }
 
-  Future<void> _editAvatar(BuildContext context) async {
+  Future<void> _editAvatar(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.overlaySurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        final cs = Theme.of(ctx).colorScheme;
-        final maxH = MediaQuery.sizeOf(ctx).height * 0.8;
-        Widget row(String text, VoidCallback onTap) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: SizedBox(
-              height: 48,
-              child: IosCardPress(
-                borderRadius: BorderRadius.circular(14),
-                baseColor: sheetTileColor(ctx),
-                duration: const Duration(milliseconds: 260),
-                onTap: () async {
-                  Haptics.light();
-                  Navigator.of(ctx).pop();
-                  await Future<void>.delayed(const Duration(milliseconds: 10));
-                  onTap();
-                },
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    text,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: AppFontWeights.medium,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-
-        return SafeArea(
-          top: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxH),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: cs.onSurface.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    row(l10n.sideDrawerChooseImage, () async {
-                      await _pickLocalImage(context);
-                    }),
-                    row(l10n.sideDrawerChooseEmoji, () async {
-                      final userProvider = context.read<UserProvider>();
-                      final emoji = await _pickEmoji(context);
-                      if (!context.mounted || emoji == null) return;
-                      await userProvider.setAvatarEmoji(emoji);
-                    }),
-                    row(l10n.sideDrawerEnterLink, () async {
-                      await _inputAvatarUrl(context);
-                    }),
-                    row(l10n.sideDrawerImportFromQQ, () async {
-                      await _inputQQAvatar(context);
-                    }),
-                    row(l10n.sideDrawerReset, () async {
-                      await context.read<UserProvider>().resetAvatar();
-                    }),
-                    const SizedBox(height: 4),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    return showMobileActionSheet(
+      context,
+      items: [
+        ActionSheetItem(
+          icon: Lucide.Image,
+          label: l10n.sideDrawerChooseImage,
+          onTap: () => _pickLocalImage(context),
+        ),
+        ActionSheetItem(
+          icon: LucideIcons.smile,
+          label: l10n.sideDrawerChooseEmoji,
+          onTap: () async {
+            final user = context.read<UserProvider>();
+            final emoji = await _pickEmoji(context);
+            if (context.mounted && emoji != null) {
+              await user.setAvatarEmoji(emoji);
+            }
+          },
+        ),
+        ActionSheetItem(
+          icon: Lucide.Link,
+          label: l10n.sideDrawerEnterLink,
+          onTap: () => _inputAvatarUrl(context),
+        ),
+        ActionSheetItem(
+          icon: Lucide.User,
+          label: l10n.sideDrawerImportFromQQ,
+          onTap: () => _inputQQAvatar(context),
+        ),
+        ActionSheetItem(
+          icon: Lucide.RotateCcw,
+          label: l10n.sideDrawerReset,
+          onTap: () => context.read<UserProvider>().resetAvatar(),
+        ),
+      ],
     );
   }
 

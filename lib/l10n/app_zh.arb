@@ -1270,6 +1270,8 @@
   "sideDrawerGalleryOpenError": "无法打开相册，试试输入图片链接",
   "sideDrawerGeneralImageError": "发生错误，试试输入图片链接",
   "sideDrawerSetNicknameTitle": "设置昵称",
+  "sideDrawerProfileTitle": "个人资料",
+  "sideDrawerChangeAvatarHint": "点击头像更换",
   "sideDrawerNicknameLabel": "昵称",
   "sideDrawerNicknameHint": "输入新的昵称",
   "sideDrawerRename": "重命名",

@@ -3311,6 +3311,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sideDrawerSetNicknameTitle => '닉네임 설정';
 
   @override
+  String get sideDrawerProfileTitle => '프로필';
+
+  @override
+  String get sideDrawerChangeAvatarHint => '탭하여 아바타 변경';
+
+  @override
   String get sideDrawerNicknameLabel => '닉네임';
 
   @override

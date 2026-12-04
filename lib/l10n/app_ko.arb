@@ -1009,6 +1009,8 @@
   "sideDrawerGalleryOpenError": "갤러리를 열 수 없습니다. 이미지 URL을 입력해 보세요.",
   "sideDrawerGeneralImageError": "문제가 발생했습니다. 이미지 URL을 입력해 보세요.",
   "sideDrawerSetNicknameTitle": "닉네임 설정",
+  "sideDrawerProfileTitle": "프로필",
+  "sideDrawerChangeAvatarHint": "탭하여 아바타 변경",
   "sideDrawerNicknameLabel": "닉네임",
   "sideDrawerNicknameHint": "새 닉네임 입력",
   "sideDrawerRename": "이름 변경",

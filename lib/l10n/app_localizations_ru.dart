@@ -3440,6 +3440,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sideDrawerSetNicknameTitle => 'Задать никнейм';
 
   @override
+  String get sideDrawerProfileTitle => 'Профиль';
+
+  @override
+  String get sideDrawerChangeAvatarHint => 'Нажмите, чтобы сменить аватар';
+
+  @override
   String get sideDrawerNicknameLabel => 'Никнейм';
 
   @override

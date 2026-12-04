@@ -1009,6 +1009,8 @@
   "sideDrawerGalleryOpenError": "Galeri açılamıyor. Bir görsel URL'si girmeyi deneyin.",
   "sideDrawerGeneralImageError": "Bir şeyler ters gitti. Bir görsel URL'si girmeyi deneyin.",
   "sideDrawerSetNicknameTitle": "Takma Ad Belirle",
+  "sideDrawerProfileTitle": "Profil",
+  "sideDrawerChangeAvatarHint": "Avatarı değiştirmek için dokunun",
   "sideDrawerNicknameLabel": "Takma Ad",
   "sideDrawerNicknameHint": "Yeni takma ad girin",
   "sideDrawerRename": "Yeniden Adlandır",

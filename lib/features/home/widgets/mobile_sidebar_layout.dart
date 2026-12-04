@@ -176,11 +176,29 @@ class _MobileSidebarLayoutState extends State<MobileSidebarLayout> {
     final inline = <Widget>[];
     if (assistant != null) {
       final section = below ? bottom : top;
-      final index = section.indexOf(assistant) + (below ? 0 : 1);
+      final selectorIndex = section.indexOf(assistant);
+      final afterEntries =
+          selectorIndex > 0 &&
+          identical(
+            section[selectorIndex - 1],
+            widget.blocks[SidebarBlock.entries],
+          );
+      if (!below && !afterEntries) {
+        section[selectorIndex] = Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: assistant,
+        );
+      }
+      final index = selectorIndex + (below ? 0 : 1);
       section.insert(
         index,
         Padding(
-          padding: EdgeInsets.fromLTRB(16, below ? 12 : 0, 16, 0),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            below && !afterEntries ? 12 : 0,
+            16,
+            0,
+          ),
           child: fraction == 0
               ? const SizedBox.shrink()
               : ClipRect(

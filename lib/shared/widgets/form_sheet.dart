@@ -37,17 +37,21 @@ Future<T?> showFormSheet<T>(
   );
 }
 
-/// Sheet body with a handle, centered title, and scrollable form fields.
+/// Sheet body with a handle, title, and scrollable form fields.
 class FormSheet extends StatelessWidget {
   const FormSheet({
     super.key,
     required this.title,
     required this.children,
+    this.titleAction,
     this.actions,
     this.padding,
   });
 
   final String title;
+
+  /// A trailing action shares the scrollable area with the title and fields.
+  final Widget? titleAction;
   final List<Widget> children;
 
   /// Bottom button row. Omit for content-only sheets (e.g. pickers).
@@ -57,6 +61,10 @@ class FormSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final heading = Text(
+      title,
+      style: TextStyle(fontSize: 16, fontWeight: AppFontWeights.semibold),
+    );
     final insets = MediaQuery.viewInsetsOf(context);
     final resolvedPadding =
         padding ??
@@ -71,6 +79,29 @@ class FormSheet extends StatelessWidget {
         : resolvedPadding.copyWith(
             bottom: resolvedPadding.bottom + insets.bottom,
           );
+    final header = [
+      Center(
+        child: Container(
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(
+            color: cs.onSurface.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+      ),
+      SizedBox(height: titleAction == null ? 12 : 4),
+      if (titleAction case final action?)
+        Row(
+          children: [
+            Expanded(child: heading),
+            action,
+          ],
+        )
+      else
+        Center(child: heading),
+      SizedBox(height: titleAction == null ? 16 : 8),
+    ];
 
     return SafeArea(
       top: false,
@@ -80,33 +111,13 @@ class FormSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: cs.onSurface.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: AppFontWeights.semibold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
+            if (titleAction == null) ...header,
             Flexible(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: children,
+                  children: [if (titleAction != null) ...header, ...children],
                 ),
               ),
             ),

@@ -1009,6 +1009,8 @@
   "sideDrawerGalleryOpenError": "Не удалось открыть галерею. Попробуйте ввести URL изображения.",
   "sideDrawerGeneralImageError": "Что-то пошло не так. Попробуйте ввести URL изображения.",
   "sideDrawerSetNicknameTitle": "Задать никнейм",
+  "sideDrawerProfileTitle": "Профиль",
+  "sideDrawerChangeAvatarHint": "Нажмите, чтобы сменить аватар",
   "sideDrawerNicknameLabel": "Никнейм",
   "sideDrawerNicknameHint": "Введите новый никнейм",
   "sideDrawerRename": "Переименовать",

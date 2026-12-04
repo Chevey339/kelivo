@@ -9,12 +9,22 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/form_sheet.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_tactile.dart';
-import '../../../shared/widgets/section_card.dart';
+import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/sidebar_entry_labels.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../settings/pages/sidebar_settings_page.dart';
 
 const sidebarExpandCurve = Cubic(.32, .72, 0, 1);
+
+Map<SidebarEntry, SidebarVisibility> availableMobileSidebarEntries(
+  SettingsProvider settings, {
+  required bool allowCreation,
+}) => allowCreation
+    ? settings.mobileSidebarEntries
+    : {
+        for (final entry in settings.mobileSidebarEntries.entries)
+          if (entry.key != SidebarEntry.media) entry.key: entry.value,
+      };
 
 void _showEntryActions(
   BuildContext context,
@@ -84,13 +94,14 @@ void _showCustomizeActions(BuildContext context, {VoidCallback? openSettings}) {
 class MobileSidebarEntries extends StatefulWidget {
   const MobileSidebarEntries({
     super.key,
+    required this.entries,
     required this.onOpen,
     this.creationSelected = false,
-    this.allowCreation = true,
   });
 
+  final Map<SidebarEntry, SidebarVisibility> entries;
   final ValueChanged<SidebarEntry> onOpen;
-  final bool creationSelected, allowCreation;
+  final bool creationSelected;
 
   @override
   State<MobileSidebarEntries> createState() => _MobileSidebarEntriesState();
@@ -104,11 +115,7 @@ class _MobileSidebarEntriesState extends State<MobileSidebarEntries> {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final settings = context.watch<SettingsProvider>();
-    final entries = {
-      for (final entry in settings.mobileSidebarEntries.entries)
-        if (widget.allowCreation || entry.key != SidebarEntry.media)
-          entry.key: entry.value,
-    };
+    final entries = widget.entries;
     final visible = sidebarEntriesWithVisibility(
       entries,
       SidebarVisibility.show,
@@ -132,10 +139,13 @@ class _MobileSidebarEntriesState extends State<MobileSidebarEntries> {
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       child: Column(
         children: [
-          for (final entry in visible) row(entry),
+          for (final entry in visible) ...[
+            row(entry),
+            if (entry != visible.last || hasMore) const SizedBox(height: 2),
+          ],
           if (hasMore) ...[
             Semantics(
               expanded: _expanded,
@@ -161,7 +171,10 @@ class _MobileSidebarEntriesState extends State<MobileSidebarEntries> {
               alignment: Alignment.topCenter,
               child: _expanded
                   ? Padding(
-                      padding: const EdgeInsets.only(left: 10),
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 10,
+                        top: 2,
+                      ),
                       child: Column(
                         children: [
                           for (final entry in more) row(entry, nested: true),
@@ -179,14 +192,6 @@ class _MobileSidebarEntriesState extends State<MobileSidebarEntries> {
                   : const SizedBox.shrink(),
             ),
           ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: cs.onSurface.withValues(alpha: .06),
-            ),
-          ),
         ],
       ),
     );
@@ -221,7 +226,7 @@ class _EntryRow extends StatelessWidget {
         ? cs.onSurfaceVariant
         : cs.onSurface;
     return SizedBox(
-      height: 46,
+      height: 40,
       child: IosCardPress(
         focusable: true,
         baseColor: selected
@@ -237,17 +242,17 @@ class _EntryRow extends StatelessWidget {
           children: [
             SidebarEntryGlyph(
               icon: icon,
-              size: 20,
+              size: 18,
               color: color,
               unread: unread,
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 15, color: color),
+                style: TextStyle(fontSize: 14, color: color),
               ),
             ),
             if (trailing != null) trailing!,
@@ -264,11 +269,19 @@ class MobileSidebarEntryIcon extends StatelessWidget {
     required this.entry,
     required this.onTap,
     this.selected = false,
+    this.compact = false,
   });
+
+  static const compactWidth = 36.0;
+  static const compactPadding = EdgeInsets.symmetric(
+    horizontal: 6,
+    vertical: 11,
+  );
 
   final SidebarEntry entry;
   final VoidCallback onTap;
   final bool selected;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -279,6 +292,7 @@ class MobileSidebarEntryIcon extends StatelessWidget {
         !context.watch<SettingsProvider>().mediaEntrySeen;
     final button = IosIconButton(
       key: ValueKey(entry),
+      shape: compact ? BoxShape.circle : BoxShape.rectangle,
       builder: (color) => SidebarEntryGlyph(
         icon: entry.icon,
         size: history ? 20 : 22,
@@ -287,8 +301,8 @@ class MobileSidebarEntryIcon extends StatelessWidget {
       ),
       color: selected ? cs.primary : null,
       size: history ? 20 : 22,
-      minSize: history ? 44 : 45,
-      padding: EdgeInsets.all(history ? 8 : 10),
+      minSize: compact ? compactWidth : (history ? 44 : 45),
+      padding: compact ? compactPadding : EdgeInsets.all(history ? 8 : 10),
       semanticLabel: entry.label(AppLocalizations.of(context)!),
       onTap: onTap,
       onLongPress: () => _showEntryActions(context, entry),
@@ -332,31 +346,39 @@ Future<void> showMobileSidebarMore(
     context,
     builder: (context) {
       final settings = context.watch<SettingsProvider>();
-      final entries = mobileSidebarOverflow({
-        for (final entry in settings.mobileSidebarEntries.entries)
-          if (allowCreation || entry.key != SidebarEntry.media)
-            entry.key: entry.value,
-      }, iconLimit: iconLimit);
+      final entries = mobileSidebarOverflow(
+        availableMobileSidebarEntries(settings, allowCreation: allowCreation),
+        iconLimit: iconLimit,
+      );
       final cs = Theme.of(context).colorScheme;
       return FormSheet(
         title: l10n.sidebarMore,
+        titleAction: IosTextButton(
+          label: l10n.commonClose,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           if (entries.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.only(
+                bottom: settings.showSidebarCustomizeInMore ? 14 : 0,
+              ),
               child: LayoutBuilder(
                 builder: (context, constraints) => Wrap(
-                  spacing: 6,
+                  spacing: 8,
                   runSpacing: 8,
                   children: [
                     for (final entry in entries)
                       Builder(
                         builder: (context) => SizedBox(
-                          width: (constraints.maxWidth - 18) / 4,
+                          width: (constraints.maxWidth - 24) / 4,
                           child: IosCardPress(
                             focusable: true,
                             baseColor: Colors.transparent,
-                            borderRadius: BorderRadius.circular(13),
+                            borderRadius: BorderRadius.circular(12),
+                            padding: const EdgeInsets.symmetric(vertical: 6),
                             onTap: () => Navigator.of(context).pop(entry),
                             onLongPress: () => _showEntryActions(
                               context,
@@ -371,22 +393,29 @@ Future<void> showMobileSidebarMore(
                               children: [
                                 Container(
                                   width: 48,
-                                  height: 38,
+                                  height: 48,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: context.appColors.surfaceFill,
-                                    borderRadius: BorderRadius.circular(13),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
-                                  child: Icon(entry.icon, size: 22),
+                                  child: SidebarEntryGlyph(
+                                    icon: entry.icon,
+                                    size: 21,
+                                    color: cs.onSurface,
+                                    unread:
+                                        entry == SidebarEntry.media &&
+                                        !settings.mediaEntrySeen,
+                                  ),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 6),
                                 Text(
                                   entry.label(l10n),
                                   textAlign: TextAlign.center,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     color: cs.onSurfaceVariant,
                                   ),
                                 ),
@@ -400,24 +429,30 @@ Future<void> showMobileSidebarMore(
               ),
             ),
           if (settings.showSidebarCustomizeInMore)
-            SectionCard(
-              children: [
-                Builder(
-                  builder: (context) => IosNavRow(
-                    label: l10n.sidebarCustomize,
-                    icon: Lucide.panelLeft,
-                    onTap: () => Navigator.of(context).pop(_Customize.open),
-                    onLongPress: () => _showCustomizeActions(
-                      context,
-                      openSettings: () {
-                        if (context.mounted) {
-                          Navigator.of(context).pop(_Customize.open);
-                        }
-                      },
-                    ),
+            Material(
+              color: context.appColors.surfaceFill,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: IosNavRow(
+                  label: l10n.sidebarCustomize,
+                  icon: Lucide.panelLeft,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 10,
+                  ),
+                  onTap: () => Navigator.of(context).pop(_Customize.open),
+                  onLongPress: () => _showCustomizeActions(
+                    context,
+                    openSettings: () {
+                      if (context.mounted) {
+                        Navigator.of(context).pop(_Customize.open);
+                      }
+                    },
                   ),
                 ),
-              ],
+              ),
             ),
         ],
       );

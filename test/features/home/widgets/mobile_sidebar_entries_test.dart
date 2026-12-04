@@ -34,7 +34,14 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          home: Scaffold(body: MobileSidebarEntries(onOpen: opened.add)),
+          home: Scaffold(
+            body: Consumer<SettingsProvider>(
+              builder: (_, settings, _) => MobileSidebarEntries(
+                entries: settings.mobileSidebarEntries,
+                onOpen: opened.add,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -79,11 +86,13 @@ void main() {
     );
     expect(find.text(l10n.sideDrawerHistory), findsNothing);
   });
-  testWidgets('a 240px user bar keeps Settings reachable with overflow', (
+  testWidgets('a 240px icon bar keeps the nickname and actions reachable', (
     tester,
   ) async {
     final user = UserProvider(preferences: createBusinessTestPreferences());
     addTearDown(user.dispose);
+    var editedAvatar = false;
+    SidebarEntry? opened;
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: user,
@@ -102,8 +111,8 @@ void main() {
                     SidebarEntry.history: SidebarVisibility.more,
                     SidebarEntry.translate: SidebarVisibility.show,
                   },
-                  onOpen: (_) {},
-                  onEditAvatar: () {},
+                  onOpen: (entry) => opened = entry,
+                  onEditAvatar: (_) => editedAvatar = true,
                   onEditName: () {},
                 ),
               ),
@@ -118,6 +127,123 @@ void main() {
       isTrue,
     );
     expect(find.byIcon(Lucide.Ellipsis), findsOneWidget);
+    await tester.tap(find.text('Psyche'));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(find.byType(BottomSheet)))!;
+    expect(find.text(l10n.sideDrawerProfileTitle), findsOneWidget);
+    await tester.tap(find.text(l10n.sideDrawerChangeAvatarHint));
+    expect(editedAvatar, isTrue);
+    await tester.tap(find.text(l10n.homePageDone));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey(SidebarEntry.translate)));
+    expect(opened, SidebarEntry.translate);
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'the icon bar only offers More for configured or overflowing shortcuts',
+    (tester) async {
+      late UserProvider user;
+      late SettingsProvider settings;
+      await tester.runAsync(() async {
+        final prefs = createBusinessTestPreferences();
+        settings = SettingsProvider(prefs);
+        user = UserProvider(preferences: prefs);
+        await settings.loaded;
+      });
+      addTearDown(settings.dispose);
+      addTearDown(user.dispose);
+      final opened = <SidebarEntry>[];
+      Future<void> pumpBar(double width) => tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: user),
+            ChangeNotifierProvider.value(value: settings),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(
+                width: width,
+                child: Consumer<SettingsProvider>(
+                  builder: (_, settings, _) => SidebarUserBar(
+                    name: 'Psyche',
+                    embedded: false,
+                    entries: settings.mobileSidebarEntries,
+                    onOpen: opened.add,
+                    onEditName: () {},
+                    onEditAvatar: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await pumpBar(300);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SidebarUserBar)),
+      )!;
+      final more = find.bySemanticsLabel(l10n.sidebarMore);
+      final sheet = find.byType(BottomSheet);
+      Finder item(String label) =>
+          find.descendant(of: sheet, matching: find.text(label));
+      expect(more, findsNothing);
+      await pumpBar(220);
+      expect(
+        find.byKey(const ValueKey(SidebarEntry.translate)).hitTestable(),
+        findsOneWidget,
+      );
+      expect(more, findsNothing);
+
+      await pumpBar(300);
+      await tester.runAsync(
+        () => settings.setMobileSidebarEntries({
+          ...defaultMobileSidebarEntries,
+          SidebarEntry.history: SidebarVisibility.more,
+          SidebarEntry.translate: SidebarVisibility.hidden,
+        }),
+      );
+      await tester.pump();
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(
+        item(SidebarEntry.history.label(l10n)).hitTestable(),
+        findsOneWidget,
+      );
+      for (final entry in [
+        SidebarEntry.media,
+        SidebarEntry.translate,
+        SidebarEntry.search,
+      ]) {
+        expect(item(entry.label(l10n)), findsNothing);
+      }
+      expect(item(l10n.sidebarCustomize).hitTestable(), findsOneWidget);
+      await tester.tap(item(l10n.commonClose));
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
+
+      await tester.runAsync(() async {
+        await settings.setMobileSidebarEntries(defaultMobileSidebarEntries);
+        await settings.setShowSidebarCustomizeInMore(false);
+      });
+      await tester.pump();
+      expect(more, findsNothing);
+      await pumpBar(180);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(
+        item(SidebarEntry.media.label(l10n)).hitTestable(),
+        findsOneWidget,
+      );
+      expect(item(SidebarEntry.history.label(l10n)), findsNothing);
+      expect(item(l10n.sidebarCustomize), findsNothing);
+      await tester.tap(item(SidebarEntry.translate.label(l10n)));
+      await tester.pumpAndSettle();
+      expect(opened, [SidebarEntry.translate]);
+      await pumpBar(300);
+      expect(more, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

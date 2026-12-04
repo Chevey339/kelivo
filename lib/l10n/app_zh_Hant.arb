@@ -1009,6 +1009,8 @@
   "sideDrawerGalleryOpenError": "無法開啟相簿，試試輸入圖片連結",
   "sideDrawerGeneralImageError": "發生錯誤，試試輸入圖片連結",
   "sideDrawerSetNicknameTitle": "設定暱稱",
+  "sideDrawerProfileTitle": "個人資料",
+  "sideDrawerChangeAvatarHint": "點擊更換頭像",
   "sideDrawerNicknameLabel": "暱稱",
   "sideDrawerNicknameHint": "輸入新的暱稱",
   "sideDrawerRename": "重新命名",
