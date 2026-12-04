@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
-import 'package:Kelivo/theme/app_font_weights.dart';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../theme/app_font_weights.dart';
 import '../models/stats_models.dart';
+import '../utils/stats_format.dart';
 
 const double _heatCellSize = 11;
 const double _heatCellPadding = 1.5;
@@ -18,48 +21,34 @@ const double _heatWeekdayLabelWidth = 18;
 const double _heatLegendMinWidth = 170;
 const double _heatMaxScale = 1.4;
 
-class StatsHeatmap extends StatefulWidget {
-  const StatsHeatmap({super.key, required this.days});
+class StatsHeatmap extends StatelessWidget {
+  const StatsHeatmap({
+    super.key,
+    required this.days,
+    required this.currency,
+    required this.selectedDay,
+    required this.onDaySelected,
+  });
 
+  /// Consecutive calendar days, oldest first.
   final List<StatsHeatmapDay> days;
-
-  @override
-  State<StatsHeatmap> createState() => _StatsHeatmapState();
-}
-
-class _StatsHeatmapState extends State<StatsHeatmap> {
-  final ScrollController _scrollController = ScrollController();
-  bool _scrollToLatestScheduled = false;
-  bool _shouldScrollToLatest = true;
-
-  @override
-  void didUpdateWidget(covariant StatsHeatmap oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.days != widget.days) {
-      _shouldScrollToLatest = true;
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
+  final String currency;
+  final DateTime? selectedDay;
+  final ValueChanged<DateTime> onDaySelected;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final activeCounts =
-        widget.days
-            .where((day) => day.count > 0)
-            .map((day) => day.count)
-            .toList()
+        days.where((day) => day.count > 0).map((day) => day.count).toList()
           ..sort();
     final q1 = _quantile(activeCounts, 0.25);
     final q2 = _quantile(activeCounts, 0.50);
     final q3 = _quantile(activeCounts, 0.75);
 
-    final weeks = _calendarWeeks(widget.days);
+    final weeks = days
+        .splitBefore((day) => day.date.weekday == DateTime.sunday)
+        .toList();
     final contentWidth = _heatmapContentWidth(weeks);
     final localeName = Localizations.localeOf(context).toLanguageTag();
 
@@ -82,10 +71,17 @@ class _StatsHeatmapState extends State<StatsHeatmap> {
             for (var i = 0; i < weeks.length; i++) ...[
               Column(
                 children: [
+                  if (i == 0)
+                    SizedBox(
+                      height: (days.first.date.weekday % 7) * _heatCellPitch,
+                    ),
                   for (final day in weeks[i])
                     _HeatCellSlot(
                       day: day,
                       level: _level(day.count, q1: q1, q2: q2, q3: q3),
+                      currency: currency,
+                      selected: day.date == selectedDay,
+                      onDaySelected: onDaySelected,
                     ),
                 ],
               ),
@@ -105,7 +101,6 @@ class _StatsHeatmapState extends State<StatsHeatmap> {
         final width = fits
             ? math.min(constraints.maxWidth, naturalWidth * _heatMaxScale)
             : constraints.maxWidth;
-        if (!fits) _scheduleScrollToLatest();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -139,8 +134,9 @@ class _StatsHeatmapState extends State<StatsHeatmap> {
                               },
                             ),
                             child: SingleChildScrollView(
-                              controller: _scrollController,
+                              key: const PageStorageKey('stats-heatmap-scroll'),
                               scrollDirection: Axis.horizontal,
+                              reverse: true,
                               child: SizedBox(width: contentWidth, child: grid),
                             ),
                           ),
@@ -161,22 +157,6 @@ class _StatsHeatmapState extends State<StatsHeatmap> {
         );
       },
     );
-  }
-
-  void _scheduleScrollToLatest() {
-    if (!_shouldScrollToLatest || _scrollToLatestScheduled) return;
-    _scrollToLatestScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _scrollToLatestScheduled = false;
-      if (!mounted || !_shouldScrollToLatest || !_scrollController.hasClients) {
-        return;
-      }
-      _shouldScrollToLatest = false;
-      final maxScrollExtent = _scrollController.position.maxScrollExtent;
-      if (maxScrollExtent > 0) {
-        _scrollController.jumpTo(maxScrollExtent);
-      }
-    });
   }
 
   TextStyle _legendStyle(BuildContext context) {
@@ -203,51 +183,6 @@ class _StatsHeatmapState extends State<StatsHeatmap> {
     if (count <= q3) return 3;
     return 4;
   }
-
-  List<List<StatsHeatmapDay>> _calendarWeeks(List<StatsHeatmapDay> days) {
-    if (days.isEmpty) return const [];
-    final byDate = {for (final day in days) _dateOnly(day.date): day};
-    final first = _dateOnly(days.first.date);
-    final last = _dateOnly(days.last.date);
-    final start = DateTime(
-      first.year,
-      first.month,
-      first.day - (first.weekday % 7),
-    );
-    final weeks = <List<StatsHeatmapDay>>[];
-    for (
-      var weekStart = start;
-      !weekStart.isAfter(last);
-      weekStart = DateTime(weekStart.year, weekStart.month, weekStart.day + 7)
-    ) {
-      final weekEnd = DateTime(
-        weekStart.year,
-        weekStart.month,
-        weekStart.day + 6,
-      );
-      final visibleEnd = weekEnd.isAfter(last) ? last : weekEnd;
-      weeks.add([
-        for (
-          var date = weekStart;
-          !date.isAfter(visibleEnd);
-          date = DateTime(date.year, date.month, date.day + 1)
-        )
-          _dayForDate(byDate, date),
-      ]);
-    }
-    return weeks;
-  }
-
-  StatsHeatmapDay _dayForDate(
-    Map<DateTime, StatsHeatmapDay> byDate,
-    DateTime date,
-  ) {
-    final normalized = _dateOnly(date);
-    return byDate[normalized] ?? StatsHeatmapDay(date: normalized, count: 0);
-  }
-
-  DateTime _dateOnly(DateTime date) =>
-      DateTime(date.year, date.month, date.day);
 }
 
 class _WeekdayLabels extends StatelessWidget {
@@ -351,20 +286,104 @@ class _MonthLabel extends StatelessWidget {
   }
 }
 
-class _HeatCellSlot extends StatelessWidget {
-  const _HeatCellSlot({required this.day, required this.level});
+class _HeatCellSlot extends StatefulWidget {
+  const _HeatCellSlot({
+    required this.day,
+    required this.level,
+    required this.currency,
+    required this.selected,
+    required this.onDaySelected,
+  });
 
   final StatsHeatmapDay day;
   final int level;
+  final String currency;
+  final bool selected;
+  final ValueChanged<DateTime> onDaySelected;
+
+  @override
+  State<_HeatCellSlot> createState() => _HeatCellSlotState();
+}
+
+class _HeatCellSlotState extends State<_HeatCellSlot> {
+  late final _tooltip = GlobalKey<TooltipState>();
+  Timer? _dismissTimer;
+  bool _inspecting = false;
+
+  void _showDetails() {
+    _dismissTimer?.cancel();
+    setState(() => _inspecting = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tooltip.currentState?.ensureTooltipVisible();
+    });
+  }
+
+  void _hideDetails() {
+    _dismissTimer?.cancel();
+    if (_inspecting) setState(() => _inspecting = false);
+  }
+
+  @override
+  void dispose() {
+    _dismissTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final material = MaterialLocalizations.of(context);
+    final day = widget.day;
+    final usage = day.usage;
+    final details = AppLocalizations.of(context)!.statsPageHeatmapDayDetails(
+      material.formatFullDate(day.date),
+      material.formatDecimal(usage.messages),
+      material.formatDecimal(usage.tokens),
+      formatStatsCost(usage.costMicros, widget.currency),
+    );
+    Widget cell = Padding(
+      padding: const EdgeInsets.all(_heatCellPadding),
+      child: _HeatCell(level: widget.level, selected: widget.selected),
+    );
+    // Tooltip listens to global pointer events. Mount it only for the day
+    // being inspected, so moving the mouse doesn't notify a year of tooltips.
+    if (_inspecting) {
+      cell = Tooltip(
+        key: _tooltip,
+        message: details,
+        excludeFromSemantics: true,
+        triggerMode: TooltipTriggerMode.manual,
+        preferBelow: false,
+        verticalOffset: _heatCellPitch,
+        child: cell,
+      );
+    }
+    return Semantics(
       key: ValueKey(
         'stats-heatmap-day-${day.date.year}-${day.date.month}-${day.date.day}',
       ),
-      padding: const EdgeInsets.all(_heatCellPadding),
-      child: _HeatCell(level: level),
+      button: true,
+      selected: widget.selected,
+      label: details,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => _showDetails(),
+        onExit: (_) => _hideDetails(),
+        child: Listener(
+          onPointerCancel: (_) => _hideDetails(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => widget.onDaySelected(day.date),
+            onLongPress: _showDetails,
+            onLongPressEnd: (_) {
+              _dismissTimer = Timer(
+                const Duration(milliseconds: 1500),
+                _hideDetails,
+              );
+            },
+            child: cell,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -395,10 +414,15 @@ class _HeatmapLegend extends StatelessWidget {
 }
 
 class _HeatCell extends StatelessWidget {
-  const _HeatCell({required this.level, this.size = 11});
+  const _HeatCell({
+    required this.level,
+    this.size = _heatCellSize,
+    this.selected = false,
+  });
 
   final int level;
   final double size;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -420,6 +444,7 @@ class _HeatCell extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(3),
+        border: selected ? Border.all(color: cs.onSurface, width: 1.5) : null,
       ),
     );
   }

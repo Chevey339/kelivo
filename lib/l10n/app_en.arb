@@ -9357,6 +9357,16 @@
   "@statsPageHeatMessages": {
     "description": "Heatmap metric option on the statistics page: number of chat messages per day."
   },
+  "statsPageHeatmapDayDetails": "{date}\nMessages: {messages}\nTokens: {tokens}\nCost: {cost}",
+  "@statsPageHeatmapDayDetails": {
+    "description": "Tooltip for one day in the statistics heatmap, shown on hover or long press. {date} is the localized full date, {messages} and {tokens} are formatted daily counts, and {cost} is the formatted estimated cost in the display currency.",
+    "placeholders": {
+      "date": { "type": "String" },
+      "messages": { "type": "String" },
+      "tokens": { "type": "String" },
+      "cost": { "type": "String" }
+    }
+  },
   "statsPageMetricTokens": "Tokens",
   "@statsPageMetricTokens": {
     "description": "Metric option on the statistics page: token count."

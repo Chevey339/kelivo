@@ -138,6 +138,28 @@ void main() {
     expect(after.conversations.single.title, isNull);
   });
 
+  test('heatmap and period totals round each converted daily group', () async {
+    await ledger.insertAll([
+      for (final model in ['m1', 'm2'])
+        UsageEvent(
+          timestamp: day,
+          purpose: UsagePurpose.chat,
+          providerId: 'p1',
+          modelId: model,
+          usage: const TokenUsage(promptTokens: 1),
+          costMicros: 3,
+          currency: 'CNY',
+        ),
+    ]);
+    final usd = await stats(
+      previousStart: 20260712,
+      previousEnd: 20260712,
+      currency: const UsageCurrency(cnyPerUsd: 7),
+    );
+    expect(usd.heatmap.single.costMicros, 0);
+    expect(usd.previousCostMicros, 0);
+  });
+
   test('stored costs follow the display currency once a rate is set', () async {
     await ledger.insertAll([
       event(),

@@ -21,6 +21,7 @@ class SegmentedTabs extends StatelessWidget {
     this.expand = true,
     this.height = 40,
     this.enabled = true,
+    this.allowReselect = false,
     this.radioGroup = false,
     this.compact = false,
     this.iconOnly = false,
@@ -35,6 +36,7 @@ class SegmentedTabs extends StatelessWidget {
   final int index;
   final ValueChanged<int> onChanged;
   final bool expand;
+  final bool allowReselect;
   final double height;
   final bool enabled, radioGroup, compact, iconOnly, enableHaptics;
   final Color? backgroundColor,
@@ -63,7 +65,7 @@ class SegmentedTabs extends StatelessWidget {
         innerRadius: innerRadius,
         reducedMotion: MediaQuery.disableAnimationsOf(context),
         onTap: () {
-          if (!enabled || i == index) return;
+          if (!enabled || (i == index && !allowReselect)) return;
           if (enableHaptics) Haptics.light();
           onChanged(i);
         },

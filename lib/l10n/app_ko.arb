@@ -5026,6 +5026,7 @@
   "statsPageTabOverview": "개요",
   "statsPageTabRequests": "요청 내역",
   "statsPageHeatMessages": "메시지",
+  "statsPageHeatmapDayDetails": "{date}\n메시지: {messages}\n토큰: {tokens}\n비용: {cost}",
   "statsPageMetricTokens": "토큰",
   "statsPageMetricCost": "비용",
   "statsPageMetricRequests": "요청 수",

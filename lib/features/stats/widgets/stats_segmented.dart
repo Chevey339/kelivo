@@ -16,6 +16,7 @@ class StatsSegmented<T> extends StatelessWidget {
     required this.onChanged,
     this.expand = false,
     this.fitLabels = false,
+    this.allowReselect = false,
     this.iconOf,
   });
 
@@ -27,6 +28,7 @@ class StatsSegmented<T> extends StatelessWidget {
 
   /// Fill the available width, wrapping the segments when their labels need it.
   final bool fitLabels;
+  final bool allowReselect;
   final IconData? Function(T value)? iconOf;
 
   @override
@@ -47,6 +49,7 @@ class StatsSegmented<T> extends StatelessWidget {
         tabs: tabs,
         index: index,
         onChanged: select,
+        allowReselect: allowReselect,
         fitLabels: true,
         height: 36,
         trackPadding: 4,
@@ -62,6 +65,7 @@ class StatsSegmented<T> extends StatelessWidget {
       tabs: tabs,
       index: index,
       onChanged: select,
+      allowReselect: allowReselect,
       expand: expand,
       height: 36,
       backgroundColor: background,

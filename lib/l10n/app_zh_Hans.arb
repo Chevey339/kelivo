@@ -143,6 +143,7 @@
   "statsPageTabOverview": "概览",
   "statsPageTabRequests": "请求明细",
   "statsPageHeatMessages": "消息",
+  "statsPageHeatmapDayDetails": "{date}\n消息数：{messages}\nToken 数：{tokens}\n费用：{cost}",
   "statsPageMetricTokens": "Token",
   "statsPageMetricCost": "费用",
   "statsPageMetricRequests": "请求数",

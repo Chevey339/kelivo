@@ -30288,6 +30288,17 @@ abstract class AppLocalizations {
   /// **'Messages'**
   String get statsPageHeatMessages;
 
+  /// Tooltip for one day in the statistics heatmap, shown on hover or long press. {date} is the localized full date, {messages} and {tokens} are formatted daily counts, and {cost} is the formatted estimated cost in the display currency.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}\nMessages: {messages}\nTokens: {tokens}\nCost: {cost}'**
+  String statsPageHeatmapDayDetails(
+    String date,
+    String messages,
+    String tokens,
+    String cost,
+  );
+
   /// Metric option on the statistics page: token count.
   ///
   /// In en, this message translates to:

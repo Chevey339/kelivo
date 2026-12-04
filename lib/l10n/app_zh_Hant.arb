@@ -5026,6 +5026,7 @@
   "statsPageTabOverview": "概覽",
   "statsPageTabRequests": "請求明細",
   "statsPageHeatMessages": "訊息",
+  "statsPageHeatmapDayDetails": "{date}\n訊息數：{messages}\nToken 數：{tokens}\n費用：{cost}",
   "statsPageMetricTokens": "Token",
   "statsPageMetricCost": "費用",
   "statsPageMetricRequests": "請求數",

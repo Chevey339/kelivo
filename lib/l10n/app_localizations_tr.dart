@@ -17382,6 +17382,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statsPageHeatMessages => 'Mesajlar';
 
   @override
+  String statsPageHeatmapDayDetails(
+    String date,
+    String messages,
+    String tokens,
+    String cost,
+  ) {
+    return '$date\nMesajlar: $messages\nTokenlar: $tokens\nMaliyet: $cost';
+  }
+
+  @override
   String get statsPageMetricTokens => 'Token';
 
   @override

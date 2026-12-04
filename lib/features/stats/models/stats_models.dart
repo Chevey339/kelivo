@@ -268,9 +268,16 @@ class StatsConversationRow {
 }
 
 class StatsHeatmapDay {
-  const StatsHeatmapDay({required this.date, required this.count});
+  const StatsHeatmapDay({
+    required this.date,
+    required this.usage,
+    required this.count,
+  });
 
   final DateTime date;
+  final UsageHeatDay usage;
+
+  /// The value of the metric used to color the cell.
   final int count;
 }
 

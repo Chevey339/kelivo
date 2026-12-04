@@ -16346,6 +16346,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statsPageHeatMessages => '消息';
 
   @override
+  String statsPageHeatmapDayDetails(
+    String date,
+    String messages,
+    String tokens,
+    String cost,
+  ) {
+    return '$date\n消息数：$messages\nToken 数：$tokens\n费用：$cost';
+  }
+
+  @override
   String get statsPageMetricTokens => 'Token';
 
   @override
@@ -35309,6 +35319,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get statsPageHeatMessages => '消息';
+
+  @override
+  String statsPageHeatmapDayDetails(
+    String date,
+    String messages,
+    String tokens,
+    String cost,
+  ) {
+    return '$date\n消息数：$messages\nToken 数：$tokens\n费用：$cost';
+  }
 
   @override
   String get statsPageMetricTokens => 'Token';
@@ -54301,6 +54321,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get statsPageHeatMessages => '訊息';
+
+  @override
+  String statsPageHeatmapDayDetails(
+    String date,
+    String messages,
+    String tokens,
+    String cost,
+  ) {
+    return '$date\n訊息數：$messages\nToken 數：$tokens\n費用：$cost';
+  }
 
   @override
   String get statsPageMetricTokens => 'Token';

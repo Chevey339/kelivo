@@ -138,13 +138,17 @@ class _StatsPageState extends State<StatsPage> {
     }
   }
 
+  void _setRange(StatsDateRange range) {
+    setState(() => _range = range);
+    if (_live) _reload();
+  }
+
   void _setPreset(StatsDateRangePreset preset) {
     if (preset == StatsDateRangePreset.custom) {
       _pickCustomRange();
       return;
     }
-    setState(() => _range = StatsDateRange.of(preset, DateTime.now()));
-    if (_live) _reload();
+    _setRange(StatsDateRange.of(preset, DateTime.now()));
   }
 
   Future<void> _pickCustomRange() async {
@@ -159,10 +163,7 @@ class _StatsPageState extends State<StatsPage> {
       lastDate: end,
     );
     if (selected == null || !mounted) return;
-    setState(
-      () => _range = StatsDateRange.custom(selected.start, selected.end),
-    );
-    if (_live) _reload();
+    _setRange(StatsDateRange.custom(selected.start, selected.end));
   }
 
   /// Reprices the visible range, or with [missingOf] gives that model's
@@ -300,6 +301,7 @@ class _StatsPageState extends State<StatsPage> {
                 preset,
           ],
           selected: _range.preset,
+          allowReselect: _range.preset == StatsDateRangePreset.custom,
           labelOf: (preset) => _presetLabel(l10n, preset),
           iconOf: (preset) =>
               preset == StatsDateRangePreset.custom ? Lucide.Calendar : null,
@@ -383,6 +385,8 @@ class _StatsPageState extends State<StatsPage> {
           onMetricChanged: (value) => setState(() => _metric = value),
           heatMetric: _heatMetric,
           onHeatMetricChanged: (value) => setState(() => _heatMetric = value),
+          selectedDay: _range.start == _range.end ? _range.start : null,
+          onDaySelected: (day) => _setRange(StatsDateRange.custom(day, day)),
           showQuota: _live,
           assistants: _live
               ? {

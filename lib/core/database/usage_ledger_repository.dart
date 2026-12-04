@@ -414,8 +414,9 @@ class UsageLedgerRepository {
     int activityLimit = 300,
   }) async {
     final range = _dayRange(dayStart, dayEnd);
+    // The overview rounds each converted day row before adding its cost.
     final dayCost =
-        'CAST(ROUND(COALESCE(SUM(${_displayCost(currency)}), 0)) '
+        'CAST(COALESCE(SUM(ROUND(${_displayCost(currency)})), 0) '
         'AS INTEGER)';
     final eventCost =
         'CAST(ROUND(COALESCE(SUM(${_displayCost(currency, 'e.')}), 0)) '

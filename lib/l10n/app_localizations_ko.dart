@@ -16742,6 +16742,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get statsPageHeatMessages => '메시지';
 
   @override
+  String statsPageHeatmapDayDetails(
+    String date,
+    String messages,
+    String tokens,
+    String cost,
+  ) {
+    return '$date\n메시지: $messages\n토큰: $tokens\n비용: $cost';
+  }
+
+  @override
   String get statsPageMetricTokens => '토큰';
 
   @override
