@@ -14953,10 +14953,10 @@ abstract class AppLocalizations {
   /// **'Structured identity fields for the model'**
   String get memorySettingsProfileSubtitle;
 
-  /// Navigation row title opening the read-only legacy memories page; appears in both legacy and entries sections.
+  /// Navigation row in memory settings that opens the legacy memories page, where people can browse old memories and clean up groups belonging to deleted assistants.
   ///
   /// In en, this message translates to:
-  /// **'Legacy memories (read-only)'**
+  /// **'Legacy memories'**
   String get memorySettingsLegacyTitle;
 
   /// Subtitle under the legacy memories row; notes memories come from previous versions.
@@ -15613,10 +15613,10 @@ abstract class AppLocalizations {
   /// **'Legacy memories'**
   String get legacyMemoryPageTitle;
 
-  /// Info banner explaining legacy memories are not used in chats and can be migrated to the current system.
+  /// Info banner on the legacy memories page explaining export, migration and optional cleanup for memories of deleted assistants.
   ///
   /// In en, this message translates to:
-  /// **'These memories came from an older version and are not used in chats. You can migrate them into the current memory system.'**
+  /// **'You can export memories from an older version or migrate them to the current memory system. If an assistant has been deleted, you can also clean up its memories here.'**
   String get legacyMemoryBanner;
 
   /// Empty-state text and info snackbar shown when there are no legacy memories.
@@ -15654,6 +15654,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Assistant: {name}'**
   String legacyMemoryAssistantHeader(String name);
+
+  /// Group heading on the legacy memories page when the assistant has been deleted. {id} is its original identifier so users can distinguish several deleted assistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted assistant ({id})'**
+  String legacyMemoryDeletedAssistantHeader(String id);
+
+  /// Confirmation body for cleaning up one deleted assistant's legacy memories. {count} is the total number in that group, including memories hidden by the search filter.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{This will permanently delete {count} legacy memory in this group.} other{This will permanently delete all {count} legacy memories in this group.}}'**
+  String legacyMemoryGroupCleanupConfirm(int count);
+
+  /// Error shown on the legacy memories page when deleting a deleted assistant's group of memories fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete this group of legacy memories.'**
+  String get legacyMemoryGroupCleanupFailed;
 
   /// Placeholder text in the search field for filtering legacy memories.
   ///

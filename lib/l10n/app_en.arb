@@ -4003,7 +4003,7 @@
   "memorySettingsEntriesSubtitle": "Browse, edit, archive, and delete memories",
   "memorySettingsProfileTitle": "User profile",
   "memorySettingsProfileSubtitle": "Structured identity fields for the model",
-  "memorySettingsLegacyTitle": "Legacy memories (read-only)",
+  "memorySettingsLegacyTitle": "Legacy memories",
   "memorySettingsLegacySubtitle": "Old memories from previous versions",
   "memoryEntryTypeIdentity": "Identity",
   "memoryEntryTypeWorkflow": "Workflow",
@@ -4209,7 +4209,7 @@
   "userProfileSave": "Save",
   "userProfileEmptyValue": "Not set",
   "legacyMemoryPageTitle": "Legacy memories",
-  "legacyMemoryBanner": "These memories came from an older version and are not used in chats. You can migrate them into the current memory system.",
+  "legacyMemoryBanner": "You can export memories from an older version or migrate them to the current memory system. If an assistant has been deleted, you can also clean up its memories here.",
   "legacyMemoryEmpty": "No legacy memories",
   "legacyMemoryCopy": "Copy",
   "legacyMemoryCopied": "Copied",
@@ -4223,6 +4223,28 @@
       }
     },
     "description": "Section header grouping legacy memories by assistant; {name} is the assistant's name."
+  },
+  "legacyMemoryDeletedAssistantHeader": "Deleted assistant ({id})",
+  "@legacyMemoryDeletedAssistantHeader": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    },
+    "description": "Group heading on the legacy memories page when the assistant has been deleted. {id} is its original identifier so users can distinguish several deleted assistants."
+  },
+  "legacyMemoryGroupCleanupConfirm": "{count, plural, one{This will permanently delete {count} legacy memory in this group.} other{This will permanently delete all {count} legacy memories in this group.}}",
+  "@legacyMemoryGroupCleanupConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "description": "Confirmation body for cleaning up one deleted assistant's legacy memories. {count} is the total number in that group, including memories hidden by the search filter."
+  },
+  "legacyMemoryGroupCleanupFailed": "Could not delete this group of legacy memories.",
+  "@legacyMemoryGroupCleanupFailed": {
+    "description": "Error shown on the legacy memories page when deleting a deleted assistant's group of memories fails."
   },
   "legacyMemorySearchHint": "Search legacy memories",
   "legacyMemoryMigrate": "Migrate",
@@ -16145,7 +16167,7 @@
     "description": "Subtitle under the user profile row; describes structured identity fields used by the model."
   },
   "@memorySettingsLegacyTitle": {
-    "description": "Navigation row title opening the read-only legacy memories page; appears in both legacy and entries sections."
+    "description": "Navigation row in memory settings that opens the legacy memories page, where people can browse old memories and clean up groups belonging to deleted assistants."
   },
   "@memorySettingsLegacySubtitle": {
     "description": "Subtitle under the legacy memories row; notes memories come from previous versions."
@@ -16439,7 +16461,7 @@
     "description": "Title of the legacy memories page/dialog for memories from an older version."
   },
   "@legacyMemoryBanner": {
-    "description": "Info banner explaining legacy memories are not used in chats and can be migrated to the current system."
+    "description": "Info banner on the legacy memories page explaining export, migration and optional cleanup for memories of deleted assistants."
   },
   "@legacyMemoryEmpty": {
     "description": "Empty-state text and info snackbar shown when there are no legacy memories."

@@ -8425,7 +8425,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Структурированные поля личности для модели';
 
   @override
-  String get memorySettingsLegacyTitle => 'Старые воспоминания (только чтение)';
+  String get memorySettingsLegacyTitle => 'Старые воспоминания';
 
   @override
   String get memorySettingsLegacySubtitle =>
@@ -8808,7 +8808,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get legacyMemoryBanner =>
-      'Эти воспоминания из старой версии и не используются в чатах. Вы можете перенести их в текущую систему памяти.';
+      'Вы можете экспортировать воспоминания из более старой версии или перенести их в текущую систему воспоминаний. Если ассистент был удалён, вы также можете очистить его воспоминания здесь.';
 
   @override
   String get legacyMemoryEmpty => 'Нет старых воспоминаний';
@@ -8829,6 +8829,32 @@ class AppLocalizationsRu extends AppLocalizations {
   String legacyMemoryAssistantHeader(String name) {
     return 'Ассистент: $name';
   }
+
+  @override
+  String legacyMemoryDeletedAssistantHeader(String id) {
+    return 'Удалённый ассистент ($id)';
+  }
+
+  @override
+  String legacyMemoryGroupCleanupConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Будет безвозвратно удалено $count старых воспоминания в этой группе.',
+      many:
+          'Будет безвозвратно удалено $count старых воспоминаний в этой группе.',
+      few:
+          'Будет безвозвратно удалено $count старых воспоминания в этой группе.',
+      one:
+          'Будет безвозвратно удалено $count старое воспоминание в этой группе.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get legacyMemoryGroupCleanupFailed =>
+      'Не удалось удалить эту группу старых воспоминаний.';
 
   @override
   String get legacyMemorySearchHint => 'Поиск старых воспоминаний';

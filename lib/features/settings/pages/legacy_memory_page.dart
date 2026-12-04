@@ -26,7 +26,7 @@ import '../../../utils/platform_utils.dart';
 import '../../model/widgets/model_select_sheet.dart';
 import '../widgets/memory_ui.dart';
 
-/// Read-only legacy memories from [MemoryProvider] (§14.5 / D-29).
+/// Browse legacy memories and clean up groups belonging to deleted assistants.
 class LegacyMemoryPage extends StatelessWidget {
   const LegacyMemoryPage({super.key, this.assistantId});
 
@@ -203,7 +203,6 @@ class _LegacyMemoryContentState extends State<LegacyMemoryContent> {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final mp = context.watch<MemoryProvider>();
-    final ap = context.watch<AssistantProvider>();
     final q = _search.text.trim().toLowerCase();
     final assistantFilter = widget.assistantId;
     final memories = mp.memories.where((m) {
@@ -264,18 +263,7 @@ class _LegacyMemoryContentState extends State<LegacyMemoryContent> {
           )
         else
           for (final entry in byAssistant.entries) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
-              child: Text(
-                l10n.legacyMemoryAssistantHeader(
-                  ap.getById(entry.key)?.name ?? entry.key,
-                ),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: AppFontWeights.semibold,
-                ),
-              ),
-            ),
+            _LegacyMemoryGroupHeader(assistantId: entry.key),
             for (final m in entry.value)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -328,6 +316,75 @@ class _LegacyMemoryContentState extends State<LegacyMemoryContent> {
               ),
           ],
       ],
+    );
+  }
+}
+
+class _LegacyMemoryGroupHeader extends StatelessWidget {
+  const _LegacyMemoryGroupHeader({required this.assistantId});
+
+  final String assistantId;
+
+  Future<void> _cleanUp(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final memory = context.read<MemoryProvider>();
+    final count = memory.getForAssistant(assistantId).length;
+    final confirmed = await confirmOrphanCleanup(
+      context,
+      message: l10n.legacyMemoryGroupCleanupConfirm(count),
+    );
+    if (!confirmed || !context.mounted) return;
+    final assistants = context.read<AssistantProvider>();
+    if (!assistants.isLoaded || assistants.getById(assistantId) != null) return;
+    try {
+      await memory.deleteForAssistant(assistantId);
+    } catch (error) {
+      debugPrint('Legacy memory group cleanup failed: $error');
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        message: l10n.legacyMemoryGroupCleanupFailed,
+        type: NotificationType.error,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final assistants = context.watch<AssistantProvider>();
+    final assistant = assistants.getById(assistantId);
+    final deleted = assistants.isLoaded && assistant == null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              deleted
+                  ? l10n.legacyMemoryDeletedAssistantHeader(assistantId)
+                  : l10n.legacyMemoryAssistantHeader(
+                      assistant?.name ?? assistantId,
+                    ),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: AppFontWeights.semibold,
+              ),
+            ),
+          ),
+          if (deleted) ...[
+            const SizedBox(width: 8),
+            IosTileButton(
+              label: l10n.memoryOrphanCleanupButton,
+              icon: Lucide.Trash2,
+              fontSize: 12.5,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              backgroundColor: Theme.of(context).colorScheme.error,
+              onTap: () => _cleanUp(context),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

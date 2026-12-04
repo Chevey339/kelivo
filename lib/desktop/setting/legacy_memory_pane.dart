@@ -6,7 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/ios_tactile.dart';
 import '../../theme/app_font_weights.dart';
 
-/// Desktop right-side pane for read-only legacy memories (§14.5).
+/// Desktop right-side pane for legacy memories.
 class DesktopLegacyMemoryPane extends StatelessWidget {
   const DesktopLegacyMemoryPane({super.key, this.assistantId});
 

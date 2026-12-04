@@ -42,6 +42,19 @@ void main() {
       );
     });
 
+    test('reloading after group cleanup preserves other assistants', () async {
+      final store = MemoryStore(preferences);
+      await store.add(assistantId: 'removed', content: 'first');
+      await store.add(assistantId: 'kept', content: 'keep');
+      await store.add(assistantId: 'removed', content: 'second');
+      await store.deleteForAssistant('removed');
+
+      final reloaded = MemoryStore(BusinessPreferences(repository));
+      final remaining = await reloaded.getAll();
+      expect(remaining.single.assistantId, 'kept');
+      expect(remaining.single.content, 'keep');
+    });
+
     test('concurrent quick phrase writes keep every record', () async {
       final store = QuickPhraseStore(preferences);
       await Future.wait([

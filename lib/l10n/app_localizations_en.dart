@@ -8303,7 +8303,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Structured identity fields for the model';
 
   @override
-  String get memorySettingsLegacyTitle => 'Legacy memories (read-only)';
+  String get memorySettingsLegacyTitle => 'Legacy memories';
 
   @override
   String get memorySettingsLegacySubtitle =>
@@ -8679,7 +8679,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get legacyMemoryBanner =>
-      'These memories came from an older version and are not used in chats. You can migrate them into the current memory system.';
+      'You can export memories from an older version or migrate them to the current memory system. If an assistant has been deleted, you can also clean up its memories here.';
 
   @override
   String get legacyMemoryEmpty => 'No legacy memories';
@@ -8700,6 +8700,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String legacyMemoryAssistantHeader(String name) {
     return 'Assistant: $name';
   }
+
+  @override
+  String legacyMemoryDeletedAssistantHeader(String id) {
+    return 'Deleted assistant ($id)';
+  }
+
+  @override
+  String legacyMemoryGroupCleanupConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'This will permanently delete all $count legacy memories in this group.',
+      one: 'This will permanently delete $count legacy memory in this group.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get legacyMemoryGroupCleanupFailed =>
+      'Could not delete this group of legacy memories.';
 
   @override
   String get legacyMemorySearchHint => 'Search legacy memories';

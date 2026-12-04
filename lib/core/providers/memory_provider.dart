@@ -65,4 +65,9 @@ class MemoryProvider extends ChangeNotifier {
     await loadAll();
     return ok;
   }
+
+  Future<void> deleteForAssistant(String assistantId) async {
+    await _store.deleteForAssistant(assistantId);
+    await loadAll();
+  }
 }

@@ -7943,7 +7943,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memorySettingsProfileSubtitle => '供模型使用的结构化身份字段';
 
   @override
-  String get memorySettingsLegacyTitle => '旧版记忆（只读）';
+  String get memorySettingsLegacyTitle => '旧版记忆';
 
   @override
   String get memorySettingsLegacySubtitle => '来自旧版本的记忆';
@@ -8297,7 +8297,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get legacyMemoryPageTitle => '旧版记忆';
 
   @override
-  String get legacyMemoryBanner => '这些记忆来自旧版本，不会参与对话；你可以将它们迁移到当前记忆系统。';
+  String get legacyMemoryBanner =>
+      '你可以导出旧版记忆，或将它们迁移到当前记忆系统。如果助手已删除，也可以在这里清理它的记忆。';
 
   @override
   String get legacyMemoryEmpty => '没有旧版记忆';
@@ -8318,6 +8319,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String legacyMemoryAssistantHeader(String name) {
     return '助手：$name';
   }
+
+  @override
+  String legacyMemoryDeletedAssistantHeader(String id) {
+    return '已删除的助手（$id）';
+  }
+
+  @override
+  String legacyMemoryGroupCleanupConfirm(int count) {
+    return '将永久删除这组中的全部 $count 条旧版记忆。';
+  }
+
+  @override
+  String get legacyMemoryGroupCleanupFailed => '未能删除这组旧版记忆。';
 
   @override
   String get legacyMemorySearchHint => '搜索旧版记忆';
@@ -26894,7 +26908,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get memorySettingsProfileSubtitle => '供模型使用的结构化身份字段';
 
   @override
-  String get memorySettingsLegacyTitle => '旧版记忆（只读）';
+  String get memorySettingsLegacyTitle => '旧版记忆';
 
   @override
   String get memorySettingsLegacySubtitle => '来自旧版本的记忆';
@@ -27248,7 +27262,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get legacyMemoryPageTitle => '旧版记忆';
 
   @override
-  String get legacyMemoryBanner => '这些记忆来自旧版本，不会参与对话；你可以将它们迁移到当前记忆系统。';
+  String get legacyMemoryBanner =>
+      '你可以导出旧版记忆，或将它们迁移到当前记忆系统。如果助手已删除，也可以在这里清理它的记忆。';
 
   @override
   String get legacyMemoryEmpty => '没有旧版记忆';
@@ -27269,6 +27284,19 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String legacyMemoryAssistantHeader(String name) {
     return '助手：$name';
   }
+
+  @override
+  String legacyMemoryDeletedAssistantHeader(String id) {
+    return '已删除的助手（$id）';
+  }
+
+  @override
+  String legacyMemoryGroupCleanupConfirm(int count) {
+    return '将永久删除这组中的全部 $count 条旧版记忆。';
+  }
+
+  @override
+  String get legacyMemoryGroupCleanupFailed => '未能删除这组旧版记忆。';
 
   @override
   String get legacyMemorySearchHint => '搜索旧版记忆';
@@ -45861,7 +45889,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get memorySettingsProfileSubtitle => '供模型使用的結構化身分欄位';
 
   @override
-  String get memorySettingsLegacyTitle => '舊版記憶（唯讀）';
+  String get memorySettingsLegacyTitle => '舊版記憶';
 
   @override
   String get memorySettingsLegacySubtitle => '來自舊版本的記憶';
@@ -46215,7 +46243,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get legacyMemoryPageTitle => '舊版記憶';
 
   @override
-  String get legacyMemoryBanner => '這些記憶來自舊版本，不會參與對話；你可以將它們遷移到目前的記憶系統。';
+  String get legacyMemoryBanner =>
+      '你可以從舊版本匯出記憶，或將它們遷移到目前的記憶系統。如果助手已刪除，也可以在這裡清理它的記憶。';
 
   @override
   String get legacyMemoryEmpty => '沒有舊版記憶';
@@ -46236,6 +46265,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String legacyMemoryAssistantHeader(String name) {
     return '助手：$name';
   }
+
+  @override
+  String legacyMemoryDeletedAssistantHeader(String id) {
+    return '已刪除的助手（$id）';
+  }
+
+  @override
+  String legacyMemoryGroupCleanupConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '將永久刪除這組中的全部 $count 則舊版記憶。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get legacyMemoryGroupCleanupFailed => '無法刪除這組舊版記憶。';
 
   @override
   String get legacyMemorySearchHint => '搜尋舊版記憶';

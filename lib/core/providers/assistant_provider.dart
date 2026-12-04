@@ -47,6 +47,7 @@ class AssistantProvider extends ChangeNotifier {
   }
 
   late final Future<void> loaded;
+  bool get isLoaded => _isLoaded;
 
   Future<void> _load() async {
     if (!preferences.isLoaded) {

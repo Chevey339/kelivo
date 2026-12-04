@@ -486,7 +486,7 @@ void main() {
     expect(h.memoryV2.entries, isEmpty);
   });
 
-  testWidgets('legacy page is read-only with no mutation affordances', (
+  testWidgets('legacy memories of an existing assistant stay read-only', (
     tester,
   ) async {
     final h = await _createHarness(
@@ -504,12 +504,77 @@ void main() {
     expect(find.textContaining('older version'), findsOneWidget);
     // No edit / delete / archive controls
     expect(find.text('Delete'), findsNothing);
+    expect(find.text('Clean up'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Archive'), findsNothing);
     expect(find.byType(IosSwitch), findsNothing);
     expect(find.byType(TextField), findsOneWidget); // search only
     expect(find.byTooltip('Copy'), findsOneWidget);
   });
+
+  testWidgets(
+    'cleans up the confirmed legacy group, including hidden results',
+    (tester) async {
+      final h = await _createHarness(
+        assistantList: const [
+          Assistant(id: 'a1', name: 'Writer', temperature: 0.6),
+          Assistant(id: 'a2', name: 'Coder', temperature: 0.6),
+        ],
+      );
+      await h.legacyMemory.add(assistantId: 'a1', content: 'First draft');
+      await h.legacyMemory.add(assistantId: 'a1', content: 'Second draft');
+      await h.legacyMemory.add(assistantId: 'a2', content: 'Code style');
+      await h.legacyMemory.add(assistantId: 'other-deleted', content: 'Recipe');
+      await h.memoryV2.create(
+        scope: MemoryScope.assistant,
+        assistantId: 'a1',
+        type: MemoryType.identity,
+        content: 'New memory',
+        source: MemorySource.manual,
+      );
+
+      await tester.pumpWidget(_wrap(h, const LegacyMemoryContent()));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'First draft');
+      await tester.pumpAndSettle();
+      expect(find.text('Assistant: Writer'), findsOneWidget);
+      expect(find.text('Clean up'), findsNothing);
+
+      expect(await h.assistants.deleteAssistant('a1'), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted assistant (a1)'), findsOneWidget);
+      expect(find.text('Second draft'), findsNothing);
+      final cleanUp = find.text('Clean up');
+      await tester.tap(cleanUp);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'This will permanently delete all 2 legacy memories in this group.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(h.legacyMemory.getForAssistant('a1'), hasLength(2));
+
+      await tester.tap(cleanUp);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(AlertDialog), matching: cleanUp),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted assistant (a1)'), findsNothing);
+      expect(h.legacyMemory.getForAssistant('a1'), isEmpty);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      expect(find.text('Code style'), findsOneWidget);
+      expect(find.text('Recipe'), findsOneWidget);
+      expect(
+        (await h.chatRepository.queryAllMemories()).single.content,
+        'New memory',
+      );
+    },
+  );
 
   testWidgets('legacy export text format', (tester) async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));

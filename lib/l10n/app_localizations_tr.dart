@@ -8376,7 +8376,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Model için yapılandırılmış kimlik alanları';
 
   @override
-  String get memorySettingsLegacyTitle => 'Eski bellekler (salt okunur)';
+  String get memorySettingsLegacyTitle => 'Eski bellekler';
 
   @override
   String get memorySettingsLegacySubtitle =>
@@ -8753,7 +8753,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get legacyMemoryBanner =>
-      'Bu anılar eski bir sürümden geliyor ve sohbetlerde kullanılmıyor. Bunları mevcut anı sistemine taşıyabilirsiniz.';
+      'Bellekleri eski bir sürümden dışa aktarabilir veya mevcut bellek sistemine taşıyabilirsiniz. Bir asistan silinmişse, belleklerini burada da temizleyebilirsiniz.';
 
   @override
   String get legacyMemoryEmpty => 'Eski anı yok';
@@ -8774,6 +8774,26 @@ class AppLocalizationsTr extends AppLocalizations {
   String legacyMemoryAssistantHeader(String name) {
     return 'Asistan: $name';
   }
+
+  @override
+  String legacyMemoryDeletedAssistantHeader(String id) {
+    return 'Silinmiş asistan ($id)';
+  }
+
+  @override
+  String legacyMemoryGroupCleanupConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bu gruptaki $count eski belleğin tümü kalıcı olarak silinecek.',
+      one: 'Bu gruptaki $count eski bellek kalıcı olarak silinecek.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get legacyMemoryGroupCleanupFailed =>
+      'Bu eski bellek grubu silinemedi.';
 
   @override
   String get legacyMemorySearchHint => 'Eski anılarda ara';
