@@ -316,6 +316,131 @@ void main() {
   );
 
   test(
+    'ModelScope image presets resolve in Creation with their own reference limits',
+    () {
+      final cfg = ProviderConfig.defaultsFor(
+        'ModelScope',
+      ).copyWith(enabled: true);
+      const limits = {
+        'Qwen/Qwen-Image-2512': (0, 0),
+        'MiniMax/MiniMax-H3-Image': (0, 16),
+        'Tongyi-MAI/Z-Image': (0, 0),
+        'Tongyi-MAI/Z-Image-Turbo': (0, 0),
+        'krea/Krea-2-Turbo': (0, 16),
+        'black-forest-labs/FLUX.2-klein-4B': (4, 4),
+        'black-forest-labs/FLUX.2-klein-9B': (4, 4),
+        'Qwen/Qwen-Image-Edit': (1, 1),
+        'Qwen/Qwen-Image-Edit-2509': (3, 3),
+        'Qwen/Qwen-Image-2.1': (10, 10),
+      };
+      for (final entry in limits.entries) {
+        final id = entry.key;
+        final choice = resolveMediaModel(cfg, id, MediaMode.image);
+        expect(choice?.spec.type, ModelType.image, reason: id);
+        expect(
+          resolver.hasModelData(cfg, MediaMode.image, id),
+          !const {'MiniMax/MiniMax-H3-Image', 'krea/Krea-2-Turbo'}.contains(id),
+          reason: id,
+        );
+        final caps = choice!.capabilities;
+        expect(
+          (caps.maxReferenceImages, caps.configurableReferences),
+          entry.value,
+          reason: id,
+        );
+        expect(
+          const MediaModelOverrides(
+            maxReferences: 99,
+          ).apply(caps, video: false).maxReferenceImages,
+          entry.value.$2,
+          reason: id,
+        );
+      }
+      const unlisted = 'community/qwen-image-edit';
+      final global = cfg.copyWith(
+        baseUrl: 'https://api-inference.modelscope.ai/v1',
+        models: [unlisted],
+      );
+      final caps = resolveMediaModel(
+        global,
+        unlisted,
+        MediaMode.image,
+      )!.capabilities;
+      expect(caps.maxReferenceImages, 0);
+      expect(caps.configurableReferences, 16);
+      const globalKlein = 'flux-community/FLUX.2-klein-9B';
+      const chinaKlein = 'black-forest-labs/FLUX.2-klein-9B';
+      expect(
+        resolver
+            .capabilities(global, MediaMode.image, globalKlein)!
+            .maxReferenceImages,
+        1,
+      );
+      expect(
+        resolver
+            .capabilities(global, MediaMode.image, chinaKlein)!
+            .maxReferenceImages,
+        0,
+      );
+      expect(
+        resolver.hasModelData(
+          global,
+          MediaMode.image,
+          'krea-community/Krea-2-Turbo',
+        ),
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'ModelScope image requests honor configured reference counts and keep multi-image inputs as arrays',
+    () async {
+      const unknown = 'community/qwen-image-edit-2511-custom';
+      const h3 = 'MiniMax/MiniMax-H3-Image';
+      const uri = 'data:image/png;base64,AQID';
+      for (final (upstream, limit, count, expected)
+          in <(String, int, int, Object?)>[
+            (unknown, 0, 0, null),
+            (unknown, 1, 1, uri),
+            (h3, 16, 1, [uri]),
+            (unknown, 16, 16, List.filled(16, uri)),
+            ('Qwen/Qwen-Image-Edit-2509', 1, 1, [uri]),
+            ('black-forest-labs/FLUX.2-klein-4B', 4, 1, [uri]),
+            ('flux-community/FLUX.2-klein-4B', 1, 1, uri),
+          ]) {
+        const alias = 'my-image-model';
+        final cfg = videoProvider('https://relay.test/v1', alias).copyWith(
+          modelOverrides: {
+            alias: {
+              'type': 'image',
+              'apiModelId': upstream,
+              'media': {'protocol': 'modelScopeImage', 'maxReferences': limit},
+            },
+          },
+        );
+        final choice = resolveMediaModel(cfg, alias, MediaMode.image)!;
+        expect(choice.capabilities.maxReferenceImages, limit);
+        final refs = List.filled(count, MediaReference(input.path));
+        await generate(cfg, imageRequest(alias, refs), (req) async {
+          if (req.method == 'POST') {
+            final body = jsonDecode(req.body) as Map;
+            expect(req.url.path, '/v1/images/generations');
+            expect(body['model'], upstream);
+            expect(body.containsKey('image_url'), count > 0);
+            expect(body['image_url'], expected);
+            return videoJson({'task_id': 'image'});
+          }
+          return videoJson({
+            'task_status': 'SUCCEED',
+            'output_images': ['https://cdn.test/art.png'],
+          });
+        });
+      }
+    },
+  );
+
+  test(
     'ModelScope submits multiple edit inputs once and polls the image task',
     () async {
       const id = 'Qwen/Qwen-Image-Edit-2509';

@@ -48,6 +48,11 @@ class MediaModelOverrides {
   final bool? firstFrame, lastFrame, negativePrompt, seed, transparent;
   final Map<String, dynamic> extra;
 
+  factory MediaModelOverrides.fromModelOverride(Object? modelOverride) =>
+      MediaModelOverrides.fromJson(
+        modelOverride is Map ? modelOverride['media'] : null,
+      );
+
   factory MediaModelOverrides.fromJson(Object? value) {
     if (value is! Map) return const MediaModelOverrides();
     return MediaModelOverrides(
@@ -120,6 +125,7 @@ class MediaModelOverrides {
       customImageEndpoint: base.customImageEndpoint,
       protocolFrameRoles: base.protocolFrameRoles,
       fixedAspectRatio: base.fixedAspectRatio,
+      configurableReferences: base.configurableReferences,
       maxPerRequest: video
           ? 1
           : (maxPerRequest ?? base.maxPerRequest).clamp(

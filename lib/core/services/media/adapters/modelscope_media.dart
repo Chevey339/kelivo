@@ -2,8 +2,10 @@ import '../../../models/media_creation.dart';
 import '../../../providers/settings_provider.dart';
 import '../../api/chat_api_helpers.dart';
 import '../media_adapter.dart';
+import '../media_model_overrides.dart';
 import '../media_polling.dart';
 import '../media_request.dart';
+import '../modelscope_models.dart';
 
 class ModelScopeImagesAdapter implements MediaAdapter {
   const ModelScopeImagesAdapter();
@@ -22,23 +24,19 @@ class ModelScopeImagesAdapter implements MediaAdapter {
   @override
   MediaCapabilities capabilities(ProviderConfig provider, String modelId) {
     final id = apiModelId(provider, modelId).toLowerCase();
+    final model = ModelScopeImageModel.find(
+      id,
+      host: Uri.tryParse(provider.baseUrl)?.host,
+    );
     final edit = id.contains('edit') || id.contains('kontext');
-    final unified = id.contains('qwen-image-2.1');
-    final multiple =
-        id.contains('qwen') && edit && RegExp(r'25(?:09|11)').hasMatch(id);
     return MediaCapabilities(
       aspectRatios: [
         'auto',
         if (id.contains('qwen-image') && !edit) ..._sizes.keys,
       ],
-      maxReferenceImages: unified
-          ? 10
-          : edit
-          ? multiple
-                ? 3
-                : 1
-          : 0,
-      requiresReference: edit,
+      maxReferenceImages: model?.maxReferences ?? 0,
+      configurableReferences: model?.maxReferences ?? 16,
+      requiresReference: model?.requiresReference ?? false,
       supportsNegativePrompt: true,
     );
   }
@@ -49,25 +47,33 @@ class ModelScopeImagesAdapter implements MediaAdapter {
     MediaRequest request,
   ) async* {
     final headers = context.headers(request.modelId);
+    final modelId = apiModelId(context.provider, request.modelId);
     final refs = [
       for (final ref in request.inputImages) await mediaReferenceDataUri(ref),
     ];
+    // Single-image endpoints take a string. Multi-image endpoints take a list
+    // even when the request contains only one reference.
+    final referenceLimit =
+        ModelScopeImageModel.find(
+          modelId,
+          host: Uri.tryParse(context.provider.baseUrl)?.host,
+        )?.maxReferences ??
+        MediaModelOverrides.fromModelOverride(
+          context.provider.modelOverrides[request.modelId],
+        ).maxReferences;
     final base = context.nativeBase('v1');
     final created = await context.jsonRequest(
       'POST',
       context.endpoint('images/generations', base: base),
       headers: {...headers, 'X-ModelScope-Async-Mode': 'true'},
       body: context.body(request, {
-        'model': apiModelId(context.provider, request.modelId),
+        'model': modelId,
         'prompt': request.prompt,
         if (request.negativePrompt case final String negative)
           'negative_prompt': negative,
         if (_sizes[request.aspectRatio] case final size?) 'size': size,
         if (refs.isNotEmpty)
-          'image_url':
-              capabilities(context.provider, request.modelId).maxReferences == 1
-              ? refs.single
-              : refs,
+          'image_url': referenceLimit == 1 ? refs.single : refs,
       }),
     );
     yield* _pollModelScope(context, request, created, headers);

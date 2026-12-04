@@ -129,6 +129,68 @@ class _OffscreenModel extends ModelSpec {
 }
 
 void main() {
+  for (final native in [true, false]) {
+    testWidgets(
+      'the vision filter uses ModelScope reference settings on a ${native ? "native host" : "relay"}',
+      (tester) async {
+        final settings = await _settings();
+        addTearDown(settings.dispose);
+        const textOnly = 'Tongyi-MAI/Z-Image';
+        const multi = 'black-forest-labs/FLUX.2-klein-9B';
+        const h3 = 'MiniMax/MiniMax-H3-Image';
+        const manual = 'community/custom-image';
+        const withFrame = 'MiniMax/MiniMax-H3';
+        const withoutFrame = 'Lightricks/LTX-2.3';
+        const images = [textOnly, multi, h3, manual];
+        const videos = [withFrame, withoutFrame];
+        final cfg = settings
+            .getProviderConfig(_pk)
+            .copyWith(
+              baseUrl: native
+                  ? 'https://api-inference.modelscope.cn/v1'
+                  : 'https://relay.test/v1',
+              modelOverrides: {
+                for (final id in images)
+                  id: {
+                    'type': 'image',
+                    'media': {
+                      if (!native) 'protocol': 'modelScopeImage',
+                      if (id == manual) 'maxReferences': 2,
+                    },
+                  },
+                for (final id in videos)
+                  id: {
+                    'input': ['text', if (id == withoutFrame) 'image'],
+                    'media': {
+                      if (!native) 'protocol': 'modelScopeVideo',
+                      if (id == withoutFrame) 'firstFrame': false,
+                    },
+                  },
+              },
+            );
+        await settings.setProviderConfig(_pk, cfg);
+        await _pump(
+          tester,
+          settings,
+          true,
+          fetch: (cfg) async => [
+            for (final id in [...images, ...videos])
+              ModelSpecResolver.instance.spec(cfg, id),
+          ],
+        );
+        await tester.ensureVisible(_chip('vision'));
+        await tester.tap(_chip('vision'));
+        await tester.pumpAndSettle();
+        expect(_model(multi), findsOneWidget);
+        expect(_model(manual), findsOneWidget);
+        expect(_model(withFrame), findsOneWidget);
+        expect(_model(withoutFrame), findsNothing);
+        expect(_model(textOnly), findsNothing);
+        expect(_model(h3), findsNothing);
+      },
+    );
+  }
+
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
     final desktop = platform == TargetPlatform.macOS;
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {

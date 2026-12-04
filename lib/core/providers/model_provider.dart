@@ -142,8 +142,8 @@ class OpenAIProvider extends BaseProvider {
           uri.host,
         );
         final keyed = {for (final row in catalogRows) row.id: row.json};
-        if (isModelScopeInferenceHost(uri.host)) {
-          for (final id in modelScopeCreationModels) {
+        if (ModelScopeRegion.forHost(uri.host) case final region?) {
+          for (final id in region.creationModels) {
             keyed.putIfAbsent(id, () => {'id': id});
           }
         }

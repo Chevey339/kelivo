@@ -8298,7 +8298,7 @@ class ProviderConfig {
               '入梦 Flash',
             ],
             'fal' => falModels.keys.toList(),
-            'modelscope' => modelScopeCreationModels,
+            'modelscope' => ModelScopeRegion.china.creationModels,
             'replicate' => [
               for (final model in ReplicateMediaModel.values) model.id,
             ],

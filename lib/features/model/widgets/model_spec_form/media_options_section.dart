@@ -524,14 +524,16 @@ class _Count extends StatelessWidget {
           icon: Lucide.Minus,
           size: 15,
           minSize: 34,
-          onTap: value > minimum ? () => onChanged(value - 1) : null,
+          enabled: value > minimum,
+          onTap: () => onChanged(value - 1),
         ),
         Text(l10n.creationImagesCount(value)),
         IosIconButton(
           icon: Lucide.Plus,
           size: 15,
           minSize: 34,
-          onTap: value < maximum ? () => onChanged(value + 1) : null,
+          enabled: value < maximum,
+          onTap: () => onChanged(value + 1),
         ),
       ],
     );

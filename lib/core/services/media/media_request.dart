@@ -191,6 +191,7 @@ class MediaCapabilities {
     this.protocolFrameRoles,
     this.fixedAspectRatio = false,
     this.maxReferenceImages = 0,
+    int? configurableReferences,
     this.nativeProgress = false,
     this.durations = const [],
     this.durationsWithLastFrame,
@@ -218,7 +219,12 @@ class MediaCapabilities {
     this.supportsSeed = false,
     this.supportsTransparent = false,
     this.platformOptions = const [],
-  }) : requiresPrompt = requiresPrompt ?? acceptsPrompt;
+  }) : configurableReferences =
+           configurableReferences ??
+           (customImageEndpoint && maxReferenceImages > 0
+               ? 16
+               : maxReferenceImages),
+       requiresPrompt = requiresPrompt ?? acceptsPrompt;
 
   MediaCapabilities.withModelSettings(
     MediaCapabilities base,
@@ -239,6 +245,7 @@ class MediaCapabilities {
        protocolFrameRoles = base.protocolFrameRoles,
        fixedAspectRatio = base.fixedAspectRatio,
        maxReferenceImages = base.maxReferenceImages,
+       configurableReferences = base.configurableReferences,
        nativeProgress = base.nativeProgress,
        durations = base.durations,
        durationsWithLastFrame = base.durationsWithLastFrame,
@@ -279,8 +286,9 @@ class MediaCapabilities {
       protocolFrameRoles ?? frameRoles;
   bool get configurableFormat => customImageEndpoint || formats.isNotEmpty;
   int get configurableOutputs => customImageEndpoint ? 16 : maxPerRequest;
-  int get configurableReferences =>
-      customImageEndpoint && maxReferenceImages > 0 ? 16 : maxReferenceImages;
+
+  /// Upper bound for the model editor, independent of the active reference count.
+  final int configurableReferences;
   final int maxReferenceImages;
   int get maxReferences => math.max(maxReferenceImages, frameRoles.length);
   final bool nativeProgress;

@@ -3,7 +3,9 @@ import 'package:Kelivo/core/services/media/media_model_overrides.dart';
 import 'package:Kelivo/desktop/widgets/desktop_select_dropdown.dart';
 import 'package:Kelivo/features/model/widgets/model_spec_form/media_options_section.dart';
 import 'package:Kelivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
+import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -45,6 +47,59 @@ Future<ModelSpecFormController> _showMediaOptions(
 }
 
 void main() {
+  testWidgets(
+    'an unlisted ModelScope image model can save a limit from zero to sixteen',
+    (tester) async {
+      const id = 'community/qwen-image-edit-2511-custom';
+      final config = ProviderConfig.defaultsFor(
+        'ModelScope',
+      ).copyWith(models: [id]);
+      final form = await _showMediaOptions(tester, config, id);
+      final field = find
+          .ancestor(
+            of: find.text('Reference images'),
+            matching: find.byType(Column),
+          )
+          .first;
+      Finder button(IconData icon) => find.descendant(
+        of: field,
+        matching: find.widgetWithIcon(IosIconButton, icon),
+      );
+      final plus = button(Lucide.Plus);
+      final minus = button(Lucide.Minus);
+      await tester.ensureVisible(plus);
+      expect(form.hasMediaModelData, isFalse);
+      expect(form.mediaCapabilities.referenceLimits({}), (min: 0, max: 0));
+      expect(tester.widget<IosIconButton>(minus).enabled, isFalse);
+      for (var i = 1; i <= 16; i++) {
+        await tester.tap(plus);
+        await tester.pump();
+        expect(form.mediaCapabilities.maxReferenceImages, i);
+      }
+      expect(tester.widget<IosIconButton>(plus).enabled, isFalse);
+      await tester.tap(plus);
+      await tester.pump();
+      expect(form.media.maxReferences, 16);
+
+      final settings = tester
+          .element(find.byType(MediaOptionsSection))
+          .read<SettingsProvider>();
+      await settings.setProviderConfig(config.id, config);
+      expect(await form.save(settings), isTrue);
+      final reopened = ModelSpecFormController(
+        config: settings.getProviderConfig(config.id),
+        modelKey: id,
+        isNew: false,
+      );
+      addTearDown(reopened.dispose);
+      expect(reopened.mediaCapabilities.maxReferenceImages, 16);
+      reopened.setMediaValue('maxReferences', 0);
+      expect(reopened.mediaCapabilities.usesReferenceImages, isFalse);
+      expect(reopened.mediaCapabilities.configurableReferences, 16);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
   testWidgets(
     'an imported reference video shows its limit and requires at least one image',
     (tester) async {

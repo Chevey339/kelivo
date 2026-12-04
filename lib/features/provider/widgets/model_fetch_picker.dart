@@ -13,6 +13,8 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 import '../../../core/providers/model_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/logging/log_redactor.dart';
+import '../../../core/services/media/media_model_overrides.dart';
+import '../../../core/services/media/modelscope_models.dart';
 import '../../../core/services/model_spec/model_list_metadata_cache.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/configurable_avatar.dart';
@@ -203,10 +205,29 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
     try {
       final models = await widget.fetch(cfg);
       if (!mounted) return;
-      final unique = {
-        for (final m in models)
-          if (m.id.trim().isNotEmpty) m.id: m,
-      };
+      final modelScopeHost = isModelScopeInferenceHost(
+        Uri.tryParse(cfg.baseUrl)?.host,
+      );
+      final unique = <String, ModelSpec>{};
+      for (final model in models) {
+        if (model.id.trim().isEmpty) continue;
+        // Hosted reference images and video frames can differ from the checkpoint.
+        final modelScopeProtocol = switch (model.type) {
+          ModelType.image => MediaApiProtocol.modelScopeImage,
+          ModelType.video => MediaApiProtocol.modelScopeVideo,
+          _ => null,
+        };
+        final modelScopeMedia =
+            modelScopeProtocol != null &&
+            (modelScopeHost ||
+                MediaModelOverrides.fromModelOverride(
+                      cfg.modelOverrides[model.id],
+                    ).protocol ==
+                    modelScopeProtocol);
+        unique[model.id] = modelScopeMedia
+            ? mediaCapsuleModel(cfg, model)
+            : model;
+      }
       setState(() {
         _items = unique.values.toList();
         _loading = false;

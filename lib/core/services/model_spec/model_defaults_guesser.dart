@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/model_spec.dart';
 import '../media/gemini_media_models.dart';
+import '../media/modelscope_models.dart';
 
 /// Model-id-derived defaults. Host/protocol defaults live in [VendorDefaults].
 @immutable
@@ -248,15 +249,15 @@ class ModelDefaultsGuesser {
     }
 
     final mediaId = id.split('/').last;
-    if (!forceEmbedding &&
-        !_isImageModelId(mediaId) &&
-        _isVideoModelId(mediaId)) {
+    final imageModel =
+        _isImageModelId(mediaId) || ModelScopeImageModel.find(id) != null;
+    if (!forceEmbedding && !imageModel && _isVideoModelId(mediaId)) {
       draft.type = ModelType.video;
       draft.input
         ..clear()
         ..add(Modality.text);
       draft.abilities.clear();
-    } else if (!forceEmbedding && _isImageModelId(mediaId)) {
+    } else if (!forceEmbedding && imageModel) {
       draft.type = ModelType.image;
       draft.abilities.clear();
       // dall-e-2 accepts reference images on the edits endpoint; the others

@@ -313,8 +313,9 @@ class MediaAdapterResolver {
     ProviderConfig provider,
     String modelId,
   ) {
-    final raw = provider.modelOverrides[modelId];
-    return MediaModelOverrides.fromJson(raw is Map ? raw['media'] : null);
+    return MediaModelOverrides.fromModelOverride(
+      provider.modelOverrides[modelId],
+    );
   }
 
   bool hasModelData(
@@ -329,7 +330,8 @@ class MediaAdapterResolver {
       modelId: modelId,
       protocol: protocol,
     );
-    if (TokenDanceMediaProtocol.isHost(Uri.tryParse(provider.baseUrl)?.host)) {
+    final host = Uri.tryParse(provider.baseUrl)?.host;
+    if (TokenDanceMediaProtocol.isHost(host)) {
       return adapter != null;
     }
     final upstream = apiModelId(provider, modelId).toLowerCase();
@@ -355,8 +357,11 @@ class MediaAdapterResolver {
       ReplicateMediaAdapter() ||
       ZaiImagesAdapter() ||
       ZaiVideoAdapter() => true,
-      ModelScopeImagesAdapter() || ModelScopeVideoAdapter() =>
-        modelScopeCreationModels.any((model) => model.toLowerCase() == id),
+      ModelScopeImagesAdapter() =>
+        ModelScopeImageModel.find(id, host: host)?.maxReferences != null,
+      ModelScopeVideoAdapter() =>
+        (ModelScopeRegion.forHost(host) ?? ModelScopeRegion.china).videoModels
+            .any((model) => model.toLowerCase() == id),
       VeoVideoAdapter() => id.startsWith('veo-'),
       ArkImagesAdapter() =>
         id.contains('seedream-') || id.contains('seededit-'),

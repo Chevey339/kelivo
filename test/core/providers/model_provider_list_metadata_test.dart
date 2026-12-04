@@ -248,6 +248,42 @@ void main() {
       },
     );
 
+    test(
+      'ModelScope discovery supplements the model IDs hosted in each region',
+      () async {
+        const response = {
+          'data': [
+            {'id': 'community/chat'},
+          ],
+        };
+        final china = await fetch('api-inference.modelscope.cn/v1', response);
+        final global = await fetch('api-inference.modelscope.ai/v1', response);
+        for (final models in [china, global]) {
+          expect(models['community/chat']?.type, ModelType.chat);
+          expect(models['MiniMax/MiniMax-H3']?.type, ModelType.video);
+          expect(models['MiniMax/MiniMax-H3-Image']?.type, ModelType.image);
+        }
+        for (final (cn, international) in [
+          ('krea/Krea-2-Turbo', 'krea-community/Krea-2-Turbo'),
+          (
+            'black-forest-labs/FLUX.2-klein-4B',
+            'flux-community/FLUX.2-klein-4B',
+          ),
+          (
+            'black-forest-labs/FLUX.2-klein-9B',
+            'flux-community/FLUX.2-klein-9B',
+          ),
+        ]) {
+          expect(china[cn]?.type, ModelType.image);
+          expect(global[international]?.type, ModelType.image);
+          expect(china.containsKey(international), isFalse);
+          expect(global.containsKey(cn), isFalse);
+        }
+        expect(china['Lightricks/LTX-2.3']?.type, ModelType.video);
+        expect(global.containsKey('Lightricks/LTX-2.3'), isFalse);
+      },
+    );
+
     test('Vercel evaluation models and mixed video outputs', () async {
       final vercel = await fetch('ai-gateway.vercel.sh/v1', {
         'data': [

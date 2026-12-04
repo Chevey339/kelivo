@@ -61,9 +61,7 @@ class ModelSpecFormController extends ChangeNotifier {
     mediaCurrencyController = TextEditingController(
       text: savedPrice?.currency ?? 'USD',
     );
-    media = MediaModelOverrides.fromJson(
-      override is Map ? override['media'] : null,
-    );
+    media = MediaModelOverrides.fromModelOverride(override);
     mediaExtraController = TextEditingController(
       text: _encodePatch(media.extra),
     );
