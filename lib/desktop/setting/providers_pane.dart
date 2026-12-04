@@ -7225,9 +7225,9 @@ class _ModelRow extends StatelessWidget {
                         constraints: BoxConstraints(
                           maxWidth: constraints.maxWidth / 2,
                         ),
-                        child: ModelCapsulesRow(
+                        child: ModelCapsulesRow.providerList(
                           model: mediaCapsuleModel(cfg, info),
-                          alignment: WrapAlignment.end,
+                          mobile: false,
                         ),
                       ),
                     ],

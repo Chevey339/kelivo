@@ -37,6 +37,7 @@ import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/model_tag_wrap.dart';
 import '../../../shared/widgets/ios_checkbox.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import 'multi_key_manager_page.dart';
@@ -1099,6 +1100,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
           )
         else
           ReorderableListView.builder(
+            buildDefaultDragHandles: false,
             header: cfg.isFal
                 ? const Padding(
                     padding: EdgeInsets.only(bottom: 10),
@@ -1325,6 +1327,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                       ],
                     ),
                     child: _ModelCard(
+                      config: cfg,
                       providerKey: widget.keyName,
                       modelId: id,
                       isSelectionMode: _isSelectionMode,
@@ -2987,6 +2990,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
 
 class _ModelCard extends StatelessWidget {
   const _ModelCard({
+    required this.config,
     required this.providerKey,
     required this.modelId,
     this.isSelectionMode = false,
@@ -2997,6 +3001,7 @@ class _ModelCard extends StatelessWidget {
     this.isDetecting = false,
     this.isPending = false,
   });
+  final ProviderConfig config;
   final String providerKey;
   final String modelId;
   final bool isSelectionMode;
@@ -3011,10 +3016,15 @@ class _ModelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final resolved = _resolveModel(context);
-    final effective = resolved.spec;
-    String displayName = effective.displayName.trim();
-    if (displayName.isEmpty) displayName = modelId;
+    final model = ModelSpecResolver.instance.spec(config, modelId);
+    final displayName = model.displayName.trim();
+    final selected = isSelectionMode && isSelected;
+    void edit() => showModelSpecEditPage(
+      context,
+      providerKey: providerKey,
+      modelKey: modelId,
+    );
+
     final Widget? detectionIndicator = isDetecting
         ? SizedBox(
             width: 16,
@@ -3049,108 +3059,95 @@ class _ModelCard extends StatelessWidget {
             ),
           )
         : null;
-    return _TactileRow(
-      pressedScale: 0.98,
-      haptics: false,
-      onTap: isSelectionMode
-          ? () => onSelectionChanged?.call(!isSelected)
-          : () {},
-      builder: (pressed) {
-        return Container(
-          decoration: BoxDecoration(
-            color: cs.surface,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                if (isSelectionMode) ...[
-                  IosCheckbox(
-                    value: isSelected,
-                    onChanged: (value) => onSelectionChanged?.call(value),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                CurrentModelIcon(
-                  providerKey: providerKey,
-                  modelId: modelId,
-                  size: 28,
-                  iconScale: .62,
+    return Semantics(
+      selected: isSelectionMode ? isSelected : null,
+      child: IosCardPress(
+        onTap: isSelectionMode
+            ? () => onSelectionChanged?.call(!isSelected)
+            : edit,
+        haptics: false,
+        baseColor: selected
+            ? Color.alphaBlend(
+                cs.primary.withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? .16
+                      : .10,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        displayName,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: AppFontWeights.semibold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      if (effective.type.isMedia)
-                        ModelCapsulesRow(
-                          model: mediaCapsuleModel(
-                            context.watch<SettingsProvider>().getProviderConfig(
-                              providerKey,
-                            ),
-                            effective,
-                          ),
-                        )
-                      else
-                        ModelTagWrap(model: effective),
-                    ],
-                  ),
+                cs.surface,
+              )
+            : cs.surface,
+        borderRadius: BorderRadius.circular(12),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 2, 2),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              if (isSelectionMode) ...[
+                IosCheckbox(
+                  value: isSelected,
+                  onChanged: onSelectionChanged,
+                  size: 18,
+                  hitTestSize: 32,
                 ),
-                if (detectionIndicator != null) ...[
-                  const SizedBox(width: 8),
-                  detectionIndicator,
-                ],
-                if (!isSelectionMode) ...[
-                  const SizedBox(width: 8),
-                  _TactileIconButton(
-                    icon: Lucide.Settings2,
-                    color: cs.onSurface.withValues(alpha: 0.7),
-                    size: 18,
-                    semanticLabel: l10n.providerDetailPageEditTooltip,
-                    haptics: false,
-                    onTap: () async {
-                      await showModelSpecEditPage(
-                        context,
-                        providerKey: providerKey,
-                        modelKey: modelId,
-                      );
-                    },
-                  ),
-                ],
+                const SizedBox(width: 6),
               ],
-            ),
+              CurrentModelIcon(
+                providerKey: providerKey,
+                modelId: modelId,
+                size: 22,
+                iconScale: 16 / 22,
+                withBackground: false,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.start,
+                  spacing: 8,
+                  overflowSpacing: 4,
+                  children: [
+                    Text(
+                      displayName.isEmpty ? modelId : displayName,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.33,
+                        color: selected ? cs.primary : cs.onSurface,
+                        fontWeight: selected
+                            ? AppFontWeights.semibold
+                            : AppFontWeights.medium,
+                      ),
+                    ),
+                    ModelCapsulesRow.providerList(
+                      model: mediaCapsuleModel(config, model),
+                      mobile: true,
+                    ),
+                  ],
+                ),
+              ),
+              if (detectionIndicator != null) ...[
+                const SizedBox(width: 8),
+                detectionIndicator,
+              ],
+              if (!isSelectionMode) ...[
+                const SizedBox(width: 4),
+                IosIconButton(
+                  icon: Lucide.Settings2,
+                  size: 17,
+                  minSize: 44,
+                  visualSize: 30,
+                  borderRadius: 9,
+                  padding: EdgeInsets.zero,
+                  color: cs.onSurface.withValues(alpha: .56),
+                  semanticLabel: l10n.providerDetailPageEditTooltip,
+                  onTap: edit,
+                ),
+              ],
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
-
-  _ResolvedListedModel _resolveModel(BuildContext context) {
-    final cfg = context.watch<SettingsProvider>().getProviderConfig(
-      providerKey,
-    );
-    final resolved = ModelSpecResolver.instance.resolve(cfg, modelId);
-    return _ResolvedListedModel(
-      spec: resolved.spec,
-      upstreamId: resolved.spec.upstreamId,
-    );
-  }
-}
-
-class _ResolvedListedModel {
-  const _ResolvedListedModel({required this.spec, required this.upstreamId});
-
-  final ModelSpec spec;
-  final String upstreamId;
 }
 
 class _ConnectionTestDialog extends StatefulWidget {
@@ -3542,7 +3539,6 @@ class _TactileIconButton extends StatefulWidget {
     required this.onTap,
     this.semanticLabel,
     this.size = 22,
-    this.haptics = true,
   });
 
   final IconData icon;
@@ -3550,7 +3546,6 @@ class _TactileIconButton extends StatefulWidget {
   final VoidCallback onTap;
   final String? semanticLabel;
   final double size;
-  final bool haptics;
 
   @override
   State<_TactileIconButton> createState() => _TactileIconButtonState();
@@ -3578,10 +3573,7 @@ class _TactileIconButtonState extends State<_TactileIconButton> {
         onTapDown: (_) => setState(() => _pressed = true),
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
-        onTap: () {
-          // if (widget.haptics) Haptics.light();
-          widget.onTap();
-        },
+        onTap: widget.onTap,
         child: AnimatedScale(
           scale: _pressed ? 0.95 : 1.0,
           duration: const Duration(milliseconds: 100),

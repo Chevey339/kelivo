@@ -1,7 +1,6 @@
 import '../../core/models/media_creation.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/services/media/media_adapter_resolver.dart';
-import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -14,306 +13,7 @@ import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 
-IconData _modalityIcon(Modality m) => switch (m) {
-  Modality.text => Lucide.Type,
-  Modality.image => Lucide.Image,
-  Modality.audio => Lucide.AudioLines,
-  Modality.video => Lucide.FileVideo,
-  Modality.pdf => Lucide.FileText,
-};
-
-/// Shared model tag/capsule renderer used across model lists.
-class ModelTagWrap extends StatelessWidget {
-  const ModelTagWrap({
-    super.key,
-    required this.model,
-    this.alignment = WrapAlignment.start,
-  });
-
-  final ModelSpec model;
-  final WrapAlignment alignment;
-
-  Widget _abilityChip({
-    required bool isDark,
-    required String label,
-    required Color baseColor,
-    required EdgeInsets padding,
-    required Widget child,
-    required double darkBgAlpha,
-    required double lightBgAlpha,
-    required double borderAlpha,
-  }) {
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        label: label,
-        child: ExcludeSemantics(
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark
-                  ? baseColor.withValues(alpha: darkBgAlpha)
-                  : baseColor.withValues(alpha: lightBgAlpha),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: baseColor.withValues(alpha: borderAlpha),
-                width: 0.5,
-              ),
-            ),
-            padding: padding,
-            child: child,
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bool isEmbedding = model.type == ModelType.embedding;
-    final chatLabel = l10n?.modelSelectSheetChatType ?? 'Chat';
-    final embeddingLabel = l10n?.modelSelectSheetEmbeddingType ?? 'Embedding';
-    final decisionLabel = l10n?.modelTypeDecision ?? 'Decision';
-    final imageTypeLabel = l10n?.modelSpecFormImageType ?? 'Image';
-    final textLabel = l10n?.modelDetailSheetTextMode ?? 'Text';
-    final imageLabel = l10n?.modelDetailSheetImageMode ?? 'Image';
-    final audioLabel = l10n?.modelSpecFormAudioMode ?? 'Audio';
-    final videoLabel = l10n?.modelSpecFormVideoMode ?? 'Video';
-    final pdfLabel = l10n?.modelSpecFormPdfMode ?? 'PDF';
-    final toolsLabel = l10n?.modelDetailSheetToolsAbility ?? 'Tools';
-    final reasoningLabel =
-        l10n?.modelDetailSheetReasoningAbility ?? 'Reasoning';
-    final contextLabel = l10n?.modelSpecFormContextWindow ?? 'Context window';
-
-    final chips = <Widget>[];
-
-    chips.add(
-      Container(
-        decoration: BoxDecoration(
-          color: isDark
-              ? cs.primary.withValues(alpha: 0.25)
-              : cs.primary.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: cs.primary.withValues(alpha: 0.2),
-            width: 0.5,
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        child: Text(
-          switch (model.type) {
-            ModelType.embedding => embeddingLabel,
-            ModelType.image => imageTypeLabel,
-            ModelType.video => videoLabel,
-            ModelType.decision => decisionLabel,
-            ModelType.other =>
-              l10n?.providerDetailPageOtherModelsGroupTitle ?? 'Other',
-            ModelType.chat => chatLabel,
-          },
-          style: TextStyle(
-            fontSize: 11,
-            color: isDark ? cs.primary : cs.primary.withValues(alpha: 0.9),
-            fontWeight: AppFontWeights.medium,
-          ),
-        ),
-      ),
-    );
-
-    String modLabel(Modality m) => switch (m) {
-      Modality.text => textLabel,
-      Modality.image => imageLabel,
-      Modality.audio => audioLabel,
-      Modality.video => videoLabel,
-      Modality.pdf => pdfLabel,
-    };
-    final isDecision = model.type == ModelType.decision;
-    final outputs = isDecision
-        ? decisionLabel
-        : model.output.map(modLabel).join(', ');
-    final ioLabel = '${model.input.map(modLabel).join(', ')} -> $outputs';
-
-    chips.add(
-      Tooltip(
-        message: ioLabel,
-        child: Semantics(
-          label: ioLabel,
-          child: ExcludeSemantics(
-            child: Container(
-              decoration: BoxDecoration(
-                color: isDark
-                    ? cs.tertiary.withValues(alpha: 0.25)
-                    : cs.tertiary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: cs.tertiary.withValues(alpha: 0.2),
-                  width: 0.5,
-                ),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final mod in model.input)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 2),
-                      child: Icon(
-                        _modalityIcon(mod),
-                        size: 12,
-                        color: isDark
-                            ? cs.tertiary
-                            : cs.tertiary.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  Icon(
-                    Lucide.ChevronRight,
-                    size: 12,
-                    color: isDark
-                        ? cs.tertiary
-                        : cs.tertiary.withValues(alpha: 0.9),
-                  ),
-                  for (final icon in [
-                    if (isDecision) LucideIcons.gitBranch,
-                    ...model.output.map(_modalityIcon),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(left: 2),
-                      child: Icon(
-                        icon,
-                        size: 12,
-                        color: isDark
-                            ? cs.tertiary
-                            : cs.tertiary.withValues(alpha: 0.9),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    if (!isEmbedding) {
-      final uniqueAbilities = LinkedHashSet<ModelAbility>.from(model.abilities);
-      for (final ab in uniqueAbilities) {
-        switch (ab) {
-          case ModelAbility.tool:
-            chips.add(
-              _abilityChip(
-                isDark: isDark,
-                label: toolsLabel,
-                baseColor: cs.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                child: Icon(
-                  Lucide.Hammer,
-                  size: 12,
-                  color: isDark
-                      ? cs.primary
-                      : cs.primary.withValues(alpha: 0.9),
-                ),
-                darkBgAlpha: 0.25,
-                lightBgAlpha: 0.15,
-                borderAlpha: 0.2,
-              ),
-            );
-          case ModelAbility.reasoning:
-            chips.add(
-              _abilityChip(
-                isDark: isDark,
-                label: reasoningLabel,
-                baseColor: cs.secondary,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                child: SvgPicture.asset(
-                  'assets/icons/deepthink.svg',
-                  width: 12,
-                  height: 12,
-                  colorFilter: ColorFilter.mode(
-                    isDark ? cs.secondary : cs.secondary.withValues(alpha: 0.9),
-                    BlendMode.srcIn,
-                  ),
-                  errorBuilder: (_, __, ___) {
-                    if (kDebugMode) {
-                      debugPrint(
-                        '[ModelTagWrap] Failed to load assets/icons/deepthink.svg',
-                      );
-                    }
-                    return Icon(
-                      Lucide.Brain,
-                      size: 12,
-                      color: isDark
-                          ? cs.secondary
-                          : cs.secondary.withValues(alpha: 0.9),
-                    );
-                  },
-                  placeholderBuilder: (_) {
-                    return Icon(
-                      Lucide.Brain,
-                      size: 12,
-                      color: isDark
-                          ? cs.secondary
-                          : cs.secondary.withValues(alpha: 0.9),
-                    );
-                  },
-                ),
-                darkBgAlpha: 0.3,
-                lightBgAlpha: 0.18,
-                borderAlpha: 0.25,
-              ),
-            );
-          case ModelAbility.structuredOutput:
-            break;
-        }
-      }
-    }
-
-    final contextWindow = model.contextWindow;
-    if (contextWindow != null) {
-      chips.add(
-        Tooltip(
-          message: contextLabel,
-          child: Semantics(
-            label: '$contextLabel ${formatTokenCount(contextWindow)}',
-            child: ExcludeSemantics(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? cs.onSurface.withValues(alpha: 0.12)
-                      : cs.onSurface.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: cs.onSurface.withValues(alpha: 0.16),
-                    width: 0.5,
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                child: Text(
-                  formatTokenCount(contextWindow),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: cs.onSurface.withValues(alpha: isDark ? 0.86 : 0.78),
-                    fontWeight: AppFontWeights.medium,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      alignment: alignment,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: chips,
-    );
-  }
-}
-
-/// Capsule row used by desktop model lists.
+/// Show the reference inputs the configured media adapter actually supports.
 ModelSpec mediaCapsuleModel(ProviderConfig provider, ModelSpec model) {
   if (!model.type.isMedia) return model;
   final video = model.type == ModelType.video;
@@ -343,22 +43,51 @@ class ModelCapsulesRow extends StatelessWidget {
     this.borderOpacity = 0.25,
     this.itemSpacing = 4,
     this.alignment = WrapAlignment.start,
-  }) : _mobilePicker = null;
+  }) : _mobilePicker = null,
+       _providerList = false;
 
   /// Single-line, borderless badges for the model picker.
   const ModelCapsulesRow.picker({
+    Key? key,
+    required ModelSpec model,
+    required bool mobile,
+  }) : this._compact(
+         key: key,
+         model: model,
+         mobile: mobile,
+         providerList: false,
+       );
+
+  /// Provider settings use the same badges, with wrapping at their natural size.
+  const ModelCapsulesRow.providerList({
+    Key? key,
+    required ModelSpec model,
+    required bool mobile,
+  }) : this._compact(
+         key: key,
+         model: model,
+         mobile: mobile,
+         providerList: true,
+       );
+
+  const ModelCapsulesRow._compact({
     super.key,
     required this.model,
     required bool mobile,
+    required bool providerList,
   }) : iconSize = 12,
        pillPadding = EdgeInsets.zero,
        bgOpacityDark = .15,
        bgOpacityLight = .12,
        borderOpacity = 0,
        itemSpacing = mobile ? 3 : 4,
-       alignment = WrapAlignment.end,
-       _mobilePicker = mobile;
+       alignment = mobile && providerList
+           ? WrapAlignment.start
+           : WrapAlignment.end,
+       _mobilePicker = mobile,
+       _providerList = providerList;
 
+  final bool _providerList;
   final bool? _mobilePicker;
   final ModelSpec model;
   final double iconSize;
@@ -369,12 +98,16 @@ class ModelCapsulesRow extends StatelessWidget {
   final double itemSpacing;
   final WrapAlignment alignment;
 
+  bool get _mobileProviderList => _providerList && _mobilePicker == true;
+
   Set<Modality> get _inputIcons => model.input.toSet()..remove(Modality.text);
   Set<Modality> get _outputIcons => {
     if (model.type != ModelType.embedding &&
         model.output.contains(Modality.image))
       Modality.image,
     if (model.output.contains(Modality.video)) Modality.video,
+    if (_mobileProviderList && model.output.contains(Modality.audio))
+      Modality.audio,
   };
   Set<ModelAbility> get _abilityIcons => {
     if (model.type == ModelType.chat)
@@ -433,23 +166,30 @@ class ModelCapsulesRow extends StatelessWidget {
                     ? (isDark ? .14 : .10)
                     : (isDark ? .15 : .12),
               );
+        final height = mobile ? 19.0 : 20.0;
         return Container(
-          height: mobile ? 19 : 20,
+          constraints: contextBadge && _providerList
+              ? BoxConstraints(minHeight: height)
+              : null,
+          height: contextBadge && _providerList ? null : height,
           width: contextBadge ? null : _pickerIconWidth,
           padding: contextBadge
               ? EdgeInsets.symmetric(horizontal: _pickerContextPadding)
               : null,
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(6),
           ),
-          child: contextBadge
-              ? DefaultTextStyle.merge(
-                  style: TextStyle(color: textColor),
-                  child: icon,
-                )
-              : icon,
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: contextBadge
+                ? DefaultTextStyle.merge(
+                    style: TextStyle(color: textColor),
+                    child: icon,
+                  )
+                : icon,
+          ),
         );
       }
       final bg = isDark
@@ -549,6 +289,16 @@ class ModelCapsulesRow extends StatelessWidget {
       );
     }
 
+    if (outputs.contains(Modality.audio)) {
+      caps.add(
+        labeledCapsule(
+          label: '$outputLabel: $audioLabel',
+          icon: Icon(LucideIcons.volume2, size: iconSize, color: cs.tertiary),
+          color: cs.tertiary,
+        ),
+      );
+    }
+
     for (final ab in _abilityIcons) {
       switch (ab) {
         case ModelAbility.tool:
@@ -572,7 +322,7 @@ class ModelCapsulesRow extends StatelessWidget {
                 errorBuilder: (_, __, ___) {
                   if (kDebugMode) {
                     debugPrint(
-                      '[ModelTagWrap] Failed to load assets/icons/deepthink.svg',
+                      '[ModelCapsulesRow] Failed to load assets/icons/deepthink.svg',
                     );
                   }
                   return Icon(
@@ -597,11 +347,39 @@ class ModelCapsulesRow extends StatelessWidget {
       }
     }
 
+    if (_mobileProviderList) {
+      final specialType = switch (model.type) {
+        ModelType.embedding => (
+          LucideIcons.binary,
+          l10n?.modelDetailSheetEmbeddingType ?? 'Embedding',
+        ),
+        ModelType.decision => (
+          LucideIcons.gitBranch,
+          l10n?.modelTypeDecision ?? 'Decision',
+        ),
+        ModelType.other => (
+          LucideIcons.box,
+          l10n?.providerDetailPageOtherModelsGroupTitle ?? 'Other',
+        ),
+        _ => null,
+      };
+      if (specialType != null) {
+        caps.insert(
+          0,
+          labeledCapsule(
+            label: specialType.$2,
+            icon: Icon(specialType.$1, size: iconSize, color: cs.secondary),
+            color: cs.secondary,
+          ),
+        );
+      }
+    }
+
     final count = _contextCount;
     if (count != null) {
       caps.add(
         labeledCapsule(
-          label: contextLabel,
+          label: _providerList ? '$contextLabel $count' : contextLabel,
           contextBadge: true,
           icon: Text(
             count,
@@ -621,7 +399,7 @@ class ModelCapsulesRow extends StatelessWidget {
 
     if (caps.isEmpty) return const SizedBox.shrink();
 
-    if (_mobilePicker != null) {
+    if (_mobilePicker != null && !_providerList) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         spacing: itemSpacing,

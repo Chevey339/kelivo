@@ -15,7 +15,9 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('en'),
-        home: Scaffold(body: ModelTagWrap(model: spec)),
+        home: Scaffold(
+          body: ModelCapsulesRow.providerList(model: spec, mobile: true),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -26,7 +28,7 @@ void main() {
       tester,
       ModelSpec(id: 'img', displayName: 'Img', type: ModelType.image),
     );
-    expect(find.text('Image'), findsOneWidget);
+    expect(find.byTooltip('Output Modes: Image'), findsOneWidget);
     expect(find.text('Chat'), findsNothing);
   });
 
@@ -35,7 +37,7 @@ void main() {
       tester,
       ModelSpec(id: 'ctx', displayName: 'Ctx', contextWindow: 128000),
     );
-    expect(find.text('128k'), findsOneWidget);
+    expect(find.text('128K'), findsOneWidget);
   });
 
   testWidgets('decision output is labeled separately from text', (
@@ -49,8 +51,8 @@ void main() {
         type: ModelType.decision,
       ),
     );
-    expect(find.byTooltip('Text -> Decision'), findsOneWidget);
-    expect(find.byTooltip('Text -> Text'), findsNothing);
+    expect(find.byTooltip('Decision'), findsOneWidget);
+    expect(find.byIcon(Lucide.Type), findsNothing);
   });
 
   testWidgets('audio input icon is present', (tester) async {
@@ -63,5 +65,21 @@ void main() {
       ),
     );
     expect(find.byIcon(Lucide.AudioLines), findsOneWidget);
+  });
+
+  testWidgets('provider badges distinguish audio output and embedding models', (
+    tester,
+  ) async {
+    await pumpWrap(
+      tester,
+      ModelSpec(id: 'voice', displayName: 'Voice', output: [Modality.audio]),
+    );
+    expect(find.byTooltip('Output Modes: Audio'), findsOneWidget);
+    expect(find.byTooltip('Input Modes: Audio'), findsNothing);
+    await pumpWrap(
+      tester,
+      ModelSpec(id: 'embed', displayName: 'Embed', type: ModelType.embedding),
+    );
+    expect(find.byTooltip('Embedding'), findsOneWidget);
   });
 }

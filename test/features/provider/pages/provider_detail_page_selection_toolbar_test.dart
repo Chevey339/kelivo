@@ -1,5 +1,7 @@
 import "../../../support/business_test_harness.dart";
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,10 +10,14 @@ import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/features/provider/pages/provider_detail_page.dart';
+import 'package:Kelivo/features/model/pages/model_spec_edit_page.dart';
 import 'package:Kelivo/features/provider/widgets/provider_avatar.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
+import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
+import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:Kelivo/shared/widgets/model_tag_wrap.dart';
 
 Future<SettingsProvider> _createSettings(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({});
@@ -97,6 +103,166 @@ Future<void> _pumpSelectedToolbar(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final (width, scale) in [(390.0, 1.0), (320.0, 1.8)]) {
+    testWidgets(
+      'mobile model rows keep long names, badges and actions usable at $width / $scale',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final settings = await _createSettings(tester);
+        addTearDown(settings.dispose);
+        const longName =
+            'vendor/this-model-has-a-long-unbroken-identifier-and-an-important-version-suffix-20261204';
+        final cfg = settings.getProviderConfig('TestProvider');
+        await settings.setProviderConfig(
+          cfg.id,
+          cfg.copyWith(
+            modelOverrides: {
+              'model-a': {'name': 'Seed', 'contextWindow': 1000000},
+              'model-b': {
+                'name': longName,
+                'input': ['text', 'image', 'audio', 'video', 'pdf'],
+                'abilities': ['tool', 'reasoning'],
+                'contextWindow': 128000,
+              },
+            },
+          ),
+        );
+        await tester.pumpWidget(
+          _buildHarness(
+            settings: settings,
+            locale: const Locale('en'),
+            textScaler: TextScaler.linear(scale),
+            child: const ProviderDetailPage(
+              keyName: 'TestProvider',
+              displayName: 'Test Provider',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Models'));
+        await tester.pumpAndSettle();
+
+        Finder row(String id) => find.byKey(ValueKey('model-$id'));
+        Finder inside(String id, Finder child) =>
+            find.descendant(of: row(id), matching: child);
+        Finder edit(String id) => inside(id, find.byType(IosIconButton));
+        final title = inside('model-b', find.text(longName));
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: title, matching: find.byType(RichText)),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(
+          paragraph.getBoxesForSelection(
+            const TextSelection(
+              baseOffset: longName.length - 1,
+              extentOffset: longName.length,
+            ),
+          ),
+          isNotEmpty,
+        );
+        expect(
+          tester
+              .getTopLeft(inside('model-b', find.byType(ModelCapsulesRow)))
+              .dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(title).dy),
+        );
+        expect(
+          tester.getCenter(inside('model-a', find.text('Seed'))).dy,
+          closeTo(tester.getCenter(inside('model-a', find.text('1M'))).dy, 1),
+        );
+        expect(
+          tester.getCenter(edit('model-a')).dx,
+          closeTo(tester.getCenter(edit('model-b')).dx, .01),
+        );
+        expect(tester.getSize(edit('model-b')).width, greaterThanOrEqualTo(44));
+        expect(tester.takeException(), isNull);
+
+        for (final target in [edit('model-a'), title]) {
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+          expect(find.byType(ModelSpecEditPage), findsOneWidget);
+          Navigator.of(tester.element(find.byType(ModelSpecEditPage))).pop();
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byIcon(Lucide.CheckSquare).first);
+        await tester.pumpAndSettle();
+        await tester.tap(title);
+        await tester.pumpAndSettle();
+        final checkbox = inside('model-b', find.byType(IosCheckbox));
+        expect(tester.widget<IosCheckbox>(checkbox).value, isTrue);
+        await tester.tap(checkbox);
+        await tester.pumpAndSettle();
+        expect(tester.widget<IosCheckbox>(checkbox).value, isFalse);
+        expect(find.byType(ModelSpecEditPage), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
+
+  testWidgets('swiping and reordering a model keep the mobile list open', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final settings = await _createSettings(tester);
+    addTearDown(settings.dispose);
+    await tester.pumpWidget(
+      _buildHarness(
+        settings: settings,
+        locale: const Locale('en'),
+        child: const ProviderDetailPage(
+          keyName: 'TestProvider',
+          displayName: 'Test Provider',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Models'));
+    await tester.pumpAndSettle();
+
+    final first = find.byKey(const ValueKey('model-model-a'));
+    final second = find.byKey(const ValueKey('model-model-b'));
+    final delete = find.descendant(of: first, matching: find.text('Delete'));
+    final center = tester.getCenter(first);
+    await tester.timedDragFrom(
+      center,
+      const Offset(-170, 0),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    expect(delete.hitTestable(), findsOneWidget);
+    await tester.timedDragFrom(
+      center - const Offset(100, 0),
+      const Offset(220, 0),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    expect(delete.hitTestable(), findsNothing);
+
+    final start = tester.getCenter(find.text('model-a'));
+    final end = Offset(
+      start.dx,
+      tester.getBottomLeft(second).dy + tester.getSize(second).height,
+    );
+    final gesture = await tester.startGesture(start);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveTo(end);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(settings.getProviderConfig('TestProvider').models, [
+      'model-b',
+      'model-a',
+    ]);
+    expect(find.byType(ModelSpecEditPage), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets(
     'mobile provider LobeHub dialog restores and switches icon style',
