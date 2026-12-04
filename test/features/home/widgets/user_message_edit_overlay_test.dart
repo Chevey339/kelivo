@@ -1,5 +1,8 @@
 import "../../../support/business_test_harness.dart";
+import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/features/home/widgets/chat_input_bar.dart';
+import 'package:Kelivo/features/home/widgets/chat_input_overlay_layout.dart';
 import 'package:Kelivo/features/home/widgets/user_message_edit_overlay.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -17,29 +20,44 @@ void main() {
     required bool visible,
     String previewText = 'original prompt',
     double bottomInset = 88,
+    Widget composer = const SizedBox.shrink(),
     VoidCallback? onCancel,
     VoidCallback? onSaveOnly,
     VoidCallback? onPreviewTap,
   }) {
-    return ChangeNotifierProvider(
-      create: (_) => SettingsProvider(createBusinessTestPreferences()),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => SettingsProvider(createBusinessTestPreferences()),
+        ),
+        ChangeNotifierProvider(
+          create: (_) =>
+              AssistantProvider(preferences: createBusinessTestPreferences()),
+        ),
+      ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              UserMessageEditOverlay(
-                visible: visible,
-                previewText: previewText,
-                topInset: 56,
-                bottomInset: bottomInset,
-                onCancel: onCancel ?? () {},
-                onSaveOnly: onSaveOnly ?? () {},
-                onPreviewTap: onPreviewTap ?? () {},
-              ),
-            ],
+          body: ChatInputOverlayLayout(
+            topInset: 56,
+            editingUserMessage: visible,
+            content: const SizedBox.expand(),
+            bottomOverlay: composer,
+            foreground: Stack(
+              fit: StackFit.expand,
+              children: [
+                UserMessageEditOverlay(
+                  visible: visible,
+                  previewText: previewText,
+                  topInset: 56,
+                  bottomInset: bottomInset,
+                  onCancel: onCancel ?? () {},
+                  onSaveOnly: onSaveOnly ?? () {},
+                  onPreviewTap: onPreviewTap ?? () {},
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -113,20 +131,36 @@ void main() {
     expect(saveLeft, lessThan(closeLeft));
   });
 
-  testWidgets('overlay background fills the area behind the input', (
-    tester,
-  ) async {
-    var cancelled = 0;
+  testWidgets(
+    'tapping the composer margins above the Android keyboard keeps editing',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.reset);
+      var cancelled = 0;
+      await tester.pumpWidget(
+        buildHarness(
+          visible: true,
+          composer: const ChatInputBar(),
+          onCancel: () => cancelled++,
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), 'unsaved edit');
+      await tester.pump();
+      final composer = tester.getRect(find.byType(ChatInputBar));
+      expect(composer.bottom, 500);
 
-    await tester.pumpWidget(
-      buildHarness(visible: true, onCancel: () => cancelled++),
-    );
+      await tester.tapAt(composer.bottomCenter - const Offset(0, 4));
+      await tester.tapAt(composer.centerLeft + const Offset(4, 0));
+      expect(cancelled, 0);
+      expect(find.text('unsaved edit'), findsOneWidget);
 
-    await tester.tapAt(const Offset(20, 560));
-    await tester.pump();
-
-    expect(cancelled, 1);
-  });
+      await tester.tapAt(composer.topLeft + const Offset(4, -4));
+      expect(cancelled, 1);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
 
   testWidgets('long preview fits when expanded input leaves little height', (
     tester,

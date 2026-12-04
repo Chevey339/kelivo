@@ -9,6 +9,7 @@ class ChatInputOverlayLayout extends StatelessWidget {
     this.topBackground,
     this.foreground,
     this.backgroundImageActive = false,
+    this.editingUserMessage = false,
   });
 
   static const double _topOverlayTailHeight = 16;
@@ -22,6 +23,7 @@ class ChatInputOverlayLayout extends StatelessWidget {
   final Widget? topBackground;
   final Widget? foreground;
   final bool backgroundImageActive;
+  final bool editingUserMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +135,14 @@ class ChatInputOverlayLayout extends StatelessWidget {
               top: topInset + _bottomOverlayTopGap,
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: bottomOverlay,
+                // Keep clicks in the composer's padding, including the gap
+                // above the keyboard, from cancelling an in-progress edit.
+                child: Listener(
+                  behavior: editingUserMessage
+                      ? HitTestBehavior.opaque
+                      : HitTestBehavior.deferToChild,
+                  child: bottomOverlay,
+                ),
               ),
             ),
             // SafeArea padding is not hit-testable. Keep gestures starting there
