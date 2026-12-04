@@ -82,6 +82,7 @@ void main() {
       ),
     ]);
     expect(cache.lookup(cfg, 'top-level'), (
+      catalogOutputs: null,
       mediaProtocol: null,
       openRouterMedia: null,
       contextWindow: 262144,
@@ -89,6 +90,7 @@ void main() {
       pricing: const ModelPricing(input: 2.5, output: 5.5),
     ));
     expect(cache.lookup(cfg, 'nested'), (
+      catalogOutputs: null,
       mediaProtocol: null,
       openRouterMedia: null,
       contextWindow: 128000,
@@ -96,6 +98,7 @@ void main() {
       pricing: null,
     ));
     expect(cache.lookup(cfg, 'lower-priority'), (
+      catalogOutputs: null,
       mediaProtocol: null,
       openRouterMedia: null,
       contextWindow: 256000,
@@ -103,6 +106,7 @@ void main() {
       pricing: const ModelPricing(input: 0),
     ));
     expect(cache.lookup(cfg, 'google'), (
+      catalogOutputs: null,
       mediaProtocol: null,
       openRouterMedia: null,
       contextWindow: 10000000,
@@ -111,6 +115,109 @@ void main() {
     ));
     expect(cache.lookup(cfg, 'nonfinite'), isNull);
   });
+
+  test(
+    'discovery outputs survive reload and respect declared protocols',
+    () async {
+      final cfg = _cfg('discovery');
+      final refresh = await cache.startRefresh(cfg);
+      await refresh(const [
+        (id: 'opaque', json: {'type': 'decision'}),
+        (
+          id: 'opaque-system-one',
+          json: {
+            'supported_protocols': ['typesafe:systemone'],
+          },
+        ),
+        (
+          id: 'liquid/d1',
+          json: {
+            'architecture': {
+              'input_modalities': ['video', 'text'],
+              'output_modalities': ['decisions'],
+            },
+          },
+        ),
+        (id: '~typesafe/jev-latest', json: {}),
+        (id: 'typesafe/jev-1.14-20261014', json: {}),
+        (id: 'typesafe/jev-router', json: {}),
+        (
+          id: 'relay/jev-1.13',
+          json: {
+            'output_modalities': ['text'],
+          },
+        ),
+        (
+          id: 'mixed-video',
+          json: {
+            'architecture': {
+              'output_modalities': ['text', 'video'],
+            },
+          },
+        ),
+        (
+          id: 'mixed-decision',
+          json: {
+            'supported_protocols': ['typesafe:systemone', 'openai:responses'],
+          },
+        ),
+        (
+          id: 'reading-video',
+          json: {
+            'architecture': {
+              'input_modalities': ['video'],
+              'output_modalities': ['text'],
+            },
+          },
+        ),
+        (
+          id: 'speech',
+          json: {
+            'supported_protocols': ['kling:tts'],
+          },
+        ),
+      ]);
+      final restored = ModelListMetadataCache();
+      await restored.ensureLoaded();
+      for (final c in [cache, restored]) {
+        for (final id in [
+          'opaque',
+          'opaque-system-one',
+          'liquid/d1',
+          '~typesafe/jev-latest',
+          'typesafe/jev-1.14-20261014',
+        ]) {
+          expect(c.lookup(cfg, id)?.catalogOutputs, (
+            decision: true,
+            text: false,
+            video: false,
+          ), reason: id);
+        }
+        expect(c.lookup(cfg, 'mixed-video')?.catalogOutputs, (
+          decision: false,
+          text: true,
+          video: true,
+        ));
+        expect(c.lookup(cfg, 'mixed-decision')?.catalogOutputs, (
+          decision: true,
+          text: true,
+          video: false,
+        ));
+        for (final id in [
+          'typesafe/jev-router',
+          'relay/jev-1.13',
+          'reading-video',
+          'speech',
+        ]) {
+          expect(c.lookup(cfg, id)?.catalogOutputs, isNull, reason: id);
+        }
+      }
+      await (await cache.startRefresh(cfg))([
+        (id: 'opaque', json: {'type': 'text'}),
+      ]);
+      expect(cache.lookup(cfg, 'opaque')?.catalogOutputs, isNull);
+    },
+  );
 
   test('converts Vercel per-token rates to per-million rates', () async {
     final cfg = _cfg(

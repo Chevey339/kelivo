@@ -102,7 +102,18 @@ class OpenAIProvider extends BaseProvider {
         await replaceMetadata(const []);
         return [for (final id in ollamaIds) _resolver.spec(cfg, id)];
       }
-      final res = await client.get(uri, headers: mergedHeaders);
+      // OpenRouter's default list contains text outputs. Include its decision
+      // catalog in the same request; image and video still use their dedicated catalogs.
+      final openRouter = OpenRouterMediaModel.isHost(uri.host);
+      final listUri = openRouter
+          ? uri.replace(
+              queryParameters: {
+                ...uri.queryParameters,
+                'output_modalities': 'text,decisions',
+              },
+            )
+          : uri;
+      final res = await client.get(listUri, headers: mergedHeaders);
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final data = jsonDecode(res.body)['data'] as List?;
         if (data == null) {
@@ -118,7 +129,7 @@ class OpenAIProvider extends BaseProvider {
             keyed.putIfAbsent(id, () => {'id': id});
           }
         }
-        if (OpenRouterMediaModel.isHost(uri.host)) {
+        if (openRouter) {
           await mergeOpenRouterMediaCatalogs(
             client,
             Uri.parse(cfg.baseUrl),

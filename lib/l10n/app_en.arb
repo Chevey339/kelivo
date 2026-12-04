@@ -2032,6 +2032,10 @@
   "@modelFetchAdded": {
     "description": "Filter chip for fetched models already in this provider’s configured model list."
   },
+  "modelTypeDecision": "Decision",
+  "@modelTypeDecision": {
+    "description": "Short model type label for structured decision models such as Jev, used in provider model discovery filters and model details."
+  },
   "modelFetchNotAdded": "Not added",
   "@modelFetchNotAdded": {
     "description": "Filter chip for fetched models not yet in this provider’s configured model list."

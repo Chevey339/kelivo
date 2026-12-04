@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import 'package:Kelivo/core/providers/model_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/desktop/model_fetch_dialog.dart';
+import 'package:Kelivo/core/services/model_spec/model_list_metadata_cache.dart';
+import 'package:Kelivo/core/services/model_spec/model_spec_resolver.dart';
 import 'package:Kelivo/features/provider/widgets/model_fetch_picker.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/configurable_avatar.dart';
@@ -161,6 +163,118 @@ void main() {
         await tester.pumpAndSettle();
         expect(_model('flux-image'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+
+    testWidgets(
+      'video and decision filters use the fetched output on $platform',
+      (tester) async {
+        final settings = await _settings();
+        final cfg = settings
+            .getProviderConfig(_pk)
+            .copyWith(
+              baseUrl: 'https://tokendance.space/gateway/v1',
+              modelOverrides: const {
+                'clip-reader': {
+                  'input': ['text', 'video'],
+                },
+              },
+            );
+        await settings.setProviderConfig(_pk, cfg);
+        const rows = <ModelListRow>[
+          (
+            id: 'minimax-h3-max',
+            json: {
+              'supported_protocols': ['minimax:video_generation_v2'],
+            },
+          ),
+          (
+            id: 'kling-effects',
+            json: {
+              'supported_protocols': ['kling:video-effects'],
+            },
+          ),
+          (
+            id: 'clip-reader',
+            json: {
+              'supported_protocols': ['openai:chat-completions'],
+            },
+          ),
+          (
+            id: 'bocha-jev-v1',
+            json: {
+              'supported_protocols': ['typesafe:systemone'],
+            },
+          ),
+          (
+            id: 'ateve-jev-v1',
+            json: {
+              'supported_protocols': ['typesafe:systemone'],
+            },
+          ),
+          (
+            id: 'typesafe/jev-router',
+            json: {
+              'supported_protocols': ['openai:chat-completions'],
+            },
+          ),
+        ];
+        await _pump(
+          tester,
+          settings,
+          desktop,
+          fetch: (provider) async {
+            final resolver = ModelSpecResolver.instance;
+            await (await resolver.startModelListRefresh(provider))(rows);
+            return [for (final row in rows) resolver.spec(provider, row.id)];
+          },
+        );
+        final l = AppLocalizations.of(tester.element(_chip('all')))!;
+        Finder count(String chip, String label) =>
+            find.descendant(of: _chip(chip), matching: find.text(label));
+        expect(count('video', '2'), findsOneWidget);
+        expect(count('decision', '2'), findsOneWidget);
+        if (!desktop) {
+          final strip = find.ancestor(
+            of: _chip('all'),
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+            ),
+          );
+          await tester.dragUntilVisible(
+            _chip('decision').hitTestable(),
+            strip,
+            const Offset(-180, 0),
+          );
+          await tester.pumpAndSettle();
+        }
+        expect(_chip('decision').hitTestable(), findsOneWidget);
+        await tester.tap(_chip('video'));
+        await tester.pumpAndSettle();
+        expect(_model('minimax-h3-max'), findsOneWidget);
+        expect(_model('kling-effects'), findsOneWidget);
+        expect(_model('clip-reader'), findsNothing);
+        await tester.tap(find.text(l.mcpAssistantSheetSelectAll));
+        await tester.pumpAndSettle();
+        await tester.tap(_chip('decision'));
+        await tester.pumpAndSettle();
+        expect(_model('bocha-jev-v1'), findsOneWidget);
+        expect(_model('ateve-jev-v1'), findsOneWidget);
+        expect(_model('typesafe/jev-router'), findsNothing);
+        await tester.enterText(find.byType(EditableText), 'ateve');
+        await tester.pumpAndSettle();
+        expect(count('decision', '1'), findsOneWidget);
+        expect(count('video', '0'), findsOneWidget);
+        await tester.tap(find.text(l.modelFetchInvertTooltip));
+        await tester.pumpAndSettle();
+        expect(_ids(settings).toSet(), {
+          'manual-only',
+          'deepseek/alpha',
+          'minimax-h3-max',
+          'kling-effects',
+          'ateve-jev-v1',
+        });
       },
       variant: TargetPlatformVariant.only(platform),
     );

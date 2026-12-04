@@ -7279,6 +7279,12 @@ abstract class AppLocalizations {
   /// **'Added'**
   String get modelFetchAdded;
 
+  /// Short model type label for structured decision models such as Jev, used in provider model discovery filters and model details.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision'**
+  String get modelTypeDecision;
+
   /// Filter chip for fetched models not yet in this provider’s configured model list.
   ///
   /// In en, this message translates to:

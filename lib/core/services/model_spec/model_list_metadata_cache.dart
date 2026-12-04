@@ -15,7 +15,11 @@ import '../media/openrouter_media_catalog.dart';
 
 typedef ModelListRow = ({String id, Map<dynamic, dynamic> json});
 typedef ModelListRefresh = Future<void> Function(Iterable<ModelListRow> rows);
+
+/// Additional catalog outputs, independent of the protocols available for sending requests.
+typedef ModelListOutputs = ({bool text, bool video, bool decision});
 typedef ModelListMetadata = ({
+  ModelListOutputs? catalogOutputs,
   int? contextWindow,
   int? maxOutput,
   ModelPricing? pricing,
@@ -93,6 +97,7 @@ class ModelListMetadataCache extends ChangeNotifier {
         if (id.isEmpty) continue;
         final metadata = parseModelListMetadata(
           row.json,
+          modelId: id,
           pricingPerToken: pricingPerToken,
           advertisedProtocol: TokenDanceMediaProtocol.isHost(host)
               ? TokenDanceMediaProtocol.advertised(
@@ -196,6 +201,12 @@ class ModelListMetadataCache extends ChangeNotifier {
                       'max_output': output,
                     if (entry.value?.pricing case final pricing?)
                       'cost': pricing.toJson(),
+                    if (entry.value?.catalogOutputs case final outputs?)
+                      'output_modalities': [
+                        if (outputs.text) 'text',
+                        if (outputs.video) 'video',
+                        if (outputs.decision) 'decisions',
+                      ],
                     if (entry.value?.mediaProtocol case final protocol?)
                       'media_protocol': protocol.name,
                     if (entry.value?.openRouterMedia case final media?)
@@ -265,12 +276,59 @@ class _ProviderModels {
   }
 }
 
+final _jevId = RegExp(
+  r'^(?:(?:bocha|ateve)-)?jev(?:[-_](?:latest|v?\d+(?:[._-]\d+)*[bm]?))?(?::[a-z0-9_-]+)?$',
+  caseSensitive: false,
+);
+
+/// The catalog can advertise outputs that do not have a chat or creation adapter.
+ModelListOutputs? _catalogOutputs(
+  Map row,
+  String? id,
+  OpenRouterMediaModel? media,
+) {
+  final architecture = row['architecture'];
+  final raw =
+      (architecture is Map ? architecture['output_modalities'] : null) ??
+      row['output_modalities'];
+  final outputs = raw is List ? raw : const [];
+  final type = row['type'] ?? row['model_type'];
+  final protocols = row['supported_protocols'] is List
+      ? row['supported_protocols'] as List
+      : const [];
+  // ID-only relays may omit the protocol. Match the Jev family, excluding Jev Router.
+  final idOnly = type == null && outputs.isEmpty && protocols.isEmpty;
+  final decision =
+      type == 'decision' ||
+      type == 'decisions' ||
+      outputs.contains('decisions') ||
+      outputs.contains('decision') ||
+      protocols.contains('typesafe:systemone') ||
+      (idOnly && id != null && _jevId.hasMatch(id.split('/').last));
+  final video =
+      type == 'video' ||
+      outputs.contains('video') ||
+      media?.mode == MediaMode.video ||
+      TokenDanceMediaProtocol.advertisesVideo(protocols);
+  if (!decision && !video) return null;
+  final text =
+      type == 'chat' ||
+      type == 'text' ||
+      type == 'language' ||
+      outputs.contains('text') ||
+      media?.fields['chat'] == true ||
+      TokenDanceMediaProtocol.advertisesChat(protocols);
+  return (text: text, video: video, decision: decision);
+}
+
 ModelListMetadata? parseModelListMetadata(
   Map row, {
+  String? modelId,
   bool pricingPerToken = false,
   TokenDanceMediaProtocol? advertisedProtocol,
   OpenRouterMediaModel? openRouterMedia,
 }) {
+  final outputs = _catalogOutputs(row, modelId, openRouterMedia);
   final top = row['top_provider'];
   final limit = row['limit'];
   final pricing = row['pricing'];
@@ -310,7 +368,8 @@ ModelListMetadata? parseModelListMetadata(
         perToken: pricingPerToken,
       ) ??
       _price(cost is Map ? cost['output'] : null);
-  if (contextWindow == null &&
+  if (outputs == null &&
+      contextWindow == null &&
       maxOutput == null &&
       inputPrice == null &&
       outputPrice == null &&
@@ -319,6 +378,7 @@ ModelListMetadata? parseModelListMetadata(
     return null;
   }
   return (
+    catalogOutputs: outputs,
     mediaProtocol: advertisedProtocol,
     openRouterMedia: openRouterMedia,
     contextWindow: contextWindow,

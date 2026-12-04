@@ -148,6 +148,7 @@ class BasicSection extends StatelessWidget {
                           l10n.modelDetailSheetEmbeddingType,
                         ModelType.image => l10n.modelSpecFormImageType,
                         ModelType.video => l10n.modelSpecFormVideoMode,
+                        ModelType.decision => l10n.modelTypeDecision,
                         ModelType.other =>
                           l10n.providerDetailPageOtherModelsGroupTitle,
                       },

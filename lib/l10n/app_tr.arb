@@ -1193,6 +1193,7 @@
   "modelFetchTitle": "Modelleri getir",
   "modelFetchSearchHint": "Model adlarında veya API kimliklerinde ara",
   "modelFetchAdded": "Eklendi",
+  "modelTypeDecision": "Karar",
   "modelFetchNotAdded": "Eklenmedi",
   "modelFetchRefresh": "Yeniden getir",
   "modelFetchFailed": "Modeller getirilemedi",

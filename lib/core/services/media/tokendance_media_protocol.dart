@@ -32,6 +32,30 @@ enum TokenDanceMediaProtocol {
   static bool isHost(String? host) =>
       host == 'tokendance.space' || host == 'www.tokendance.space';
 
+  // Discovery includes video endpoints whose inputs the creation editor cannot submit.
+  static final _videoOutputs = {
+    for (final protocol in values)
+      if (protocol.mode == MediaMode.video) protocol.wireName,
+    'kling:image2video',
+    'kling:image2video-v2',
+    'kling:omni-video-v2',
+    'kling:motion-control',
+    'kling:avatar',
+    'kling:video-effects',
+  };
+
+  static bool advertisesVideo(List protocols) =>
+      protocols.any(_videoOutputs.contains);
+
+  static bool advertisesChat(List protocols) => protocols.any(
+    const {
+      'openai:chat-completions',
+      'openai:responses',
+      'anthropic:messages',
+      'gemini:generate-content',
+    }.contains,
+  );
+
   static TokenDanceMediaProtocol? advertised(String model, Object? protocols) {
     if (protocols is! List) return null;
     for (final protocol in values) {
@@ -52,15 +76,7 @@ enum TokenDanceMediaProtocol {
       }
       return protocol;
     }
-    return protocols.any(
-          const {
-            'openai:chat-completions',
-            'openai:responses',
-            'openai:embeddings',
-            'anthropic:messages',
-            'gemini:generate-content',
-          }.contains,
-        )
+    return advertisesChat(protocols) || protocols.contains('openai:embeddings')
         ? nonMedia
         : unsupported;
   }

@@ -2433,6 +2433,7 @@
   "modelFetchTitle": "获取模型",
   "modelFetchSearchHint": "搜索模型名称或 API ID",
   "modelFetchAdded": "已添加",
+  "modelTypeDecision": "决策",
   "modelFetchNotAdded": "未添加",
   "modelFetchRefresh": "重新获取",
   "modelFetchFailed": "无法获取模型列表",

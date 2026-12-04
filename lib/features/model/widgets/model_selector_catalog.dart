@@ -95,7 +95,9 @@ List<_PickerModel> _pickerModels(
       if (cfg.disabledModels.contains(id)) continue;
       final spec = ModelSpecResolver.instance.spec(cfg, id);
       if (slot == null) {
-        if (spec.type.isMedia || spec.type == ModelType.other) continue;
+        if (spec.type != ModelType.chat && spec.type != ModelType.embedding) {
+          continue;
+        }
       } else if (slot.mode case final mode?) {
         if (resolveMediaModel(cfg, id, mode, resolvedSpec: spec) == null) {
           continue;

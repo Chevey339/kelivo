@@ -1193,6 +1193,7 @@
   "modelFetchTitle": "모델 가져오기",
   "modelFetchSearchHint": "모델 이름 또는 API ID 검색",
   "modelFetchAdded": "추가됨",
+  "modelTypeDecision": "의사 결정",
   "modelFetchNotAdded": "추가 안 됨",
   "modelFetchRefresh": "다시 가져오기",
   "modelFetchFailed": "모델을 가져오지 못했습니다",

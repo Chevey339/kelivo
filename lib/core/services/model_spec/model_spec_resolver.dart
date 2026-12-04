@@ -247,6 +247,8 @@ class ModelSpecResolver {
     final sources = <ModelSpecField, SpecSource>{};
 
     final type = _resolveType(
+      catalogOutputs:
+          upstreamMetadata?.catalogOutputs ?? keyMetadata?.catalogOutputs,
       id: upstreamId,
       guess: guess,
       match: match,
@@ -537,14 +539,23 @@ class ModelSpecResolver {
   }
 
   static ModelType _resolveType({
+    required ModelListOutputs? catalogOutputs,
     required String id,
     required ModelGuess guess,
     required CatalogMatch? match,
     required Map<ModelSpecField, SpecSource> sources,
   }) {
+    if (catalogOutputs case (decision: true, text: false, video: false)) {
+      sources[ModelSpecField.type] = SpecSource.vendor;
+      return ModelType.decision;
+    }
     if (match != null) {
       final outs = match.model.outputModalities;
       sources[ModelSpecField.type] = SpecSource.catalog;
+      if (!outs.contains('text') &&
+          (outs.contains('decisions') || outs.contains('decision'))) {
+        return ModelType.decision;
+      }
       if (outs.contains('video') &&
           !outs.contains('text') &&
           (guess.type == ModelType.chat || guess.type == ModelType.video)) {

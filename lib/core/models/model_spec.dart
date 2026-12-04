@@ -5,7 +5,8 @@ enum ModelType {
   embedding,
   image,
   video,
-  other;
+  other,
+  decision;
 
   bool get isMedia => this == image || this == video;
 }
@@ -85,6 +86,7 @@ List<Modality> _normalizeOutputModalities(
   Iterable<Modality> mods,
   ModelType type,
 ) {
+  if (type == ModelType.decision) return const [];
   if (type == ModelType.embedding) return const [Modality.text];
   if (type == ModelType.image) return const [Modality.image];
   if (type == ModelType.video) return const [Modality.video];
@@ -96,7 +98,9 @@ List<ModelAbility> _normalizeAbilities(
   Iterable<ModelAbility> abilities,
   ModelType type,
 ) {
-  if (type == ModelType.embedding) return const <ModelAbility>[];
+  if (type == ModelType.embedding || type == ModelType.decision) {
+    return const <ModelAbility>[];
+  }
   return _uniqueSortedByIndex(abilities);
 }
 
@@ -1039,6 +1043,7 @@ class ModelSpecOverride {
     if (s == 'chat') return ModelType.chat;
     if (s == 'image') return ModelType.image;
     if (s == 'video') return ModelType.video;
+    if (s == 'decision' || s == 'decisions') return ModelType.decision;
     return null;
   }
 

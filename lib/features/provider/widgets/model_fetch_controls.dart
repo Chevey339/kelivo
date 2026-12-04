@@ -260,6 +260,12 @@ class _FilterStrip extends StatelessWidget {
           color: color,
         ),
         _FetchFilter.image => Icon(LucideIcons.image, size: 12, color: color),
+        _FetchFilter.video => Icon(LucideIcons.video, size: 12, color: color),
+        _FetchFilter.decision => Icon(
+          LucideIcons.gitBranch,
+          size: 12,
+          color: color,
+        ),
         _ => null,
       };
       return Semantics(
@@ -311,15 +317,22 @@ class _FilterStrip extends StatelessWidget {
       );
     }
 
+    final chips = [for (final f in _FetchFilter.values) chip(f)];
     final strip = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: EdgeInsetsDirectional.only(end: desktop ? 0 : 16),
-      child: Row(
-        spacing: 4,
-        children: [for (final f in _FetchFilter.values) chip(f)],
-      ),
+      child: Row(spacing: 4, children: chips),
     );
-    if (desktop) return strip;
+    if (desktop) {
+      // Typical desktop panels can show the extra filters in a second row.
+      // Keep the list usable in narrow windows and at large text sizes.
+      return LayoutBuilder(
+        builder: (context, bounds) =>
+            bounds.maxWidth >= 40 * MediaQuery.textScalerOf(context).scale(12)
+            ? Wrap(spacing: 4, runSpacing: 4, children: chips)
+            : strip,
+      );
+    }
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (rect) => LinearGradient(

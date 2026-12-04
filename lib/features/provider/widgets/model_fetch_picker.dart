@@ -13,6 +13,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 import '../../../core/providers/model_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/logging/log_redactor.dart';
+import '../../../core/services/model_spec/model_list_metadata_cache.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/configurable_avatar.dart';
 import '../../../shared/widgets/ios_tactile.dart';
@@ -67,17 +68,23 @@ enum _FetchFilter {
   reasoning,
   vision,
   embedding,
-  image;
+  image,
+  video,
+  decision;
 
-  bool accepts(ModelSpec m, bool included) => switch (this) {
-    all => true,
-    added => included,
-    notAdded => !included,
-    reasoning => m.supportsReasoning,
-    vision => m.supportsImageInput,
-    embedding => m.isEmbedding,
-    image => m.type == ModelType.image,
-  };
+  bool accepts(ModelSpec m, bool included, ModelListOutputs? catalogOutputs) =>
+      switch (this) {
+        all => true,
+        added => included,
+        notAdded => !included,
+        reasoning => m.supportsReasoning,
+        vision => m.supportsImageInput,
+        embedding => m.isEmbedding,
+        image => m.type == ModelType.image,
+        video => m.type == ModelType.video || catalogOutputs?.video == true,
+        decision =>
+          m.type == ModelType.decision || catalogOutputs?.decision == true,
+      };
 
   String label(AppLocalizations l) => switch (this) {
     all => l.creationFilterAll,
@@ -87,6 +94,8 @@ enum _FetchFilter {
     vision => l.providerDetailPageCapsVision,
     embedding => l.modelDetailSheetEmbeddingType,
     image => l.providerDetailPageCapsImage,
+    video => l.modelSpecFormVideoMode,
+    decision => l.modelTypeDecision,
   };
 }
 
@@ -94,6 +103,7 @@ class _FetchMatches {
   _FetchMatches(
     Map<String, List<ModelSpec>> catalog,
     Set<String> added,
+    Map<String, ModelListOutputs> catalogOutputs,
     String query,
     _FetchFilter filter,
   ) {
@@ -106,10 +116,13 @@ class _FetchMatches {
           continue;
         }
         final included = added.contains(model.id);
+        final output = catalogOutputs[model.id];
         for (final chip in _FetchFilter.values) {
-          if (chip.accepts(model, included)) counts[chip] = counts[chip]! + 1;
+          if (chip.accepts(model, included, output)) {
+            counts[chip] = counts[chip]! + 1;
+          }
         }
-        if (!filter.accepts(model, included)) continue;
+        if (!filter.accepts(model, included, output)) continue;
         (groups[entry.key] ??= []).add(model);
         if (included) {
           addedCount++;
@@ -150,6 +163,7 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
   List<ModelSpec>? _groupedItems;
   Locale? _groupLocale;
   Map<String, List<ModelSpec>> _catalog = {};
+  final _catalogOutputs = <String, ModelListOutputs>{};
   _FetchFilter _filter = _FetchFilter.all;
   Set<String> _folded = {}, _filteredFolds = {};
   bool _loading = false;
@@ -322,7 +336,12 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
     );
     if (!identical(_groupedItems, _items) || _groupLocale != locale) {
       final grouped = <String, List<ModelSpec>>{};
+      _catalogOutputs.clear();
       for (final m in _items) {
+        if (ModelListMetadataCache.instance.lookup(cfg, m.id)?.catalogOutputs
+            case final output?) {
+          _catalogOutputs[m.id] = output;
+        }
         final group = ModelGrouping.groupFor(
           m,
           embeddingsLabel: l.providerDetailPageEmbeddingsGroupTitle,
@@ -340,6 +359,7 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
     final matches = _FetchMatches(
       _catalog,
       added,
+      _catalogOutputs,
       query.toLowerCase(),
       _filter,
     );

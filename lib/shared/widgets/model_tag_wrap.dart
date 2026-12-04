@@ -106,6 +106,7 @@ class ModelTagWrap extends StatelessWidget {
             ModelType.embedding => embeddingLabel,
             ModelType.image => imageTypeLabel,
             ModelType.video => videoLabel,
+            ModelType.decision => l10n?.modelTypeDecision ?? 'Decision',
             ModelType.other =>
               l10n?.providerDetailPageOtherModelsGroupTitle ?? 'Other',
             ModelType.chat => chatLabel,

@@ -43,6 +43,49 @@ void main() {
   });
 
   group('ModelSpecResolver', () {
+    test(
+      'decision-only models and models with a chat endpoint stay distinct',
+      () async {
+        final cfg = _cfg(
+          id: 'relay',
+          kind: ProviderKind.openai,
+          baseUrl: 'https://tokendance.space/gateway/v1',
+        );
+        await (await resolver.startModelListRefresh(cfg))(const [
+          (
+            id: 'bocha-jev-v1',
+            json: {
+              'supported_protocols': ['typesafe:systemone'],
+            },
+          ),
+          (
+            id: 'hybrid',
+            json: {
+              'supported_protocols': ['typesafe:systemone', 'openai:responses'],
+            },
+          ),
+          (
+            id: 'typesafe/jev-router',
+            json: {
+              'output_modalities': ['text'],
+            },
+          ),
+        ]);
+        final decision = resolver.spec(cfg, 'bocha-jev-v1');
+        expect(decision.type, ModelType.decision);
+        expect(decision.output, isEmpty);
+        expect(decision.abilities, isEmpty);
+        expect(resolver.spec(cfg, 'hybrid').type, ModelType.chat);
+        expect(resolver.spec(cfg, 'typesafe/jev-router').type, ModelType.chat);
+        final edited = cfg.copyWith(
+          modelOverrides: {
+            'bocha-jev-v1': {'type': 'chat'},
+          },
+        );
+        expect(resolver.spec(edited, 'bocha-jev-v1').type, ModelType.chat);
+      },
+    );
+
     test('a model no provider catalog prices takes its list price', () {
       CatalogModel priced(String id, double input, {String? canonical}) =>
           CatalogModel(

@@ -4052,6 +4052,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get modelFetchAdded => 'Добавлено';
 
   @override
+  String get modelTypeDecision => 'Решение';
+
+  @override
   String get modelFetchNotAdded => 'Не добавлено';
 
   @override

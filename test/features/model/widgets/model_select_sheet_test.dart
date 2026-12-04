@@ -410,12 +410,14 @@ void main() {
                 'disabled-model',
                 'gpt-image-2',
                 'sora-2',
+                'bocha-jev-v1',
                 'gemini-2.5-flash-image',
               ],
               disabledModels: {'disabled-model'},
               modelOverrides: {
                 'gpt-image-2': {'name': 'Standalone image'},
                 'sora-2': {'name': 'Standalone video'},
+                'bocha-jev-v1': {'type': 'decision', 'name': 'Decision model'},
                 'gemini-2.5-flash-image': {'name': 'Gemini chat image'},
               },
             ),
@@ -424,6 +426,7 @@ void main() {
           await settings.togglePinModel('oauth', 'disabled-model');
           await settings.togglePinModel('oauth', 'gpt-image-2');
           await settings.togglePinModel('oauth', 'sora-2');
+          await settings.togglePinModel('oauth', 'bocha-jev-v1');
           await settings.setCurrentModel('oauth', 'enabled-model');
           await _pumpModelSelector(
             tester,
@@ -435,6 +438,7 @@ void main() {
           expect(find.text('Gemini chat image'), findsOneWidget);
           expect(find.text('Standalone image'), findsNothing);
           expect(find.text('Standalone video'), findsNothing);
+          expect(find.text('Decision model'), findsNothing);
           expect(
             find.textContaining('disabled-model', findRichText: true),
             findsNothing,

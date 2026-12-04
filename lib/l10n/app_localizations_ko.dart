@@ -3903,6 +3903,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelFetchAdded => '추가됨';
 
   @override
+  String get modelTypeDecision => '의사 결정';
+
+  @override
   String get modelFetchNotAdded => '추가 안 됨';
 
   @override

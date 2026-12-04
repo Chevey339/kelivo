@@ -3998,6 +3998,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelFetchAdded => 'Added';
 
   @override
+  String get modelTypeDecision => 'Decision';
+
+  @override
   String get modelFetchNotAdded => 'Not added';
 
   @override
