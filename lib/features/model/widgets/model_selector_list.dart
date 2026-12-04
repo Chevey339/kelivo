@@ -1,5 +1,7 @@
 part of 'model_select_sheet.dart';
 
+const _foldMilliseconds = 200;
+
 class _PickerList extends StatefulWidget {
   const _PickerList({
     super.key,
@@ -48,13 +50,21 @@ class _PickerEntry {
   double get bottom => top + extent;
 }
 
-class _PickerListState extends State<_PickerList> {
+class _PickerListState extends State<_PickerList>
+    with SingleTickerProviderStateMixin {
+  late final _foldMotion = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: _foldMilliseconds),
+  )..addStatusListener(_foldStatus);
+  Map<String?, double> _foldStarts = {};
+  String? _pendingDockJump;
   final _scroll = ScrollController();
   final _highlight = ValueNotifier<int?>(null);
   final _edges = ValueNotifier((top: false, bottom: false));
   final _rows = <_PickerEntry>[];
   final _headers = <String?, int>{};
-  int _favStart = 0, _favCount = 0;
+  late double _modelExtent;
   bool _opened = false;
   String? _jumpingTo;
   bool navigating = false;
@@ -62,11 +72,11 @@ class _PickerListState extends State<_PickerList> {
   void _indexRows() {
     _rows.clear();
     _headers.clear();
-    _favStart = _favCount = 0;
     final desktop = widget.desktop;
     final scaledLine = MediaQuery.textScalerOf(context).scale(16) * 1.35;
     final rowHeight = math.max(desktop ? 38.0 : 48.0, scaledLine + 8);
     final headerHeight = math.max(desktop ? 32.0 : 40.0, scaledLine + 4);
+    _modelExtent = rowHeight + 2;
     var top = 4.0;
     void add(
       _PickerSection? section,
@@ -92,10 +102,6 @@ class _PickerListState extends State<_PickerList> {
         );
         if (widget.folded.contains(pk)) continue;
       }
-      if (pk == null) {
-        _favStart = _rows.length;
-        _favCount = section.models.length;
-      }
       for (final model in section.models) {
         add(section, model, rowHeight);
       }
@@ -114,11 +120,56 @@ class _PickerListState extends State<_PickerList> {
     if (!identical(widget.sections, oldWidget.sections)) {
       _highlight.value = null;
       navigating = false;
+      _foldStarts.clear();
+      _foldMotion.value = 1;
+      return;
     }
+    if (setEquals(oldWidget.folded, widget.folded)) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _foldStarts.clear();
+      _foldMotion.value = 1;
+      return;
+    }
+    // A second click can reverse a group, or toggle another one mid-animation.
+    // Start the next transition from each group's current visible fraction.
+    final starts = <String?, double>{};
+    for (final section in widget.sections) {
+      final key = section.providerKey;
+      final from = _openFraction(key, oldWidget.folded);
+      if (from != (widget.folded.contains(key) ? 0 : 1)) starts[key] = from;
+    }
+    _foldStarts = starts;
+    if (starts.isEmpty) {
+      _foldMotion.value = 1;
+    } else {
+      _foldMotion.forward(from: 0);
+    }
+  }
+
+  double _openFraction(String? key, Set<String?> folded) {
+    final end = folded.contains(key) ? 0.0 : 1.0;
+    final start = _foldStarts[key];
+    if (start == null || _foldMotion.isCompleted) return end;
+    return start + (end - start) * handoffCurve.transform(_foldMotion.value);
+  }
+
+  void _foldStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _foldMotion.isAnimating) return;
+      final jump = _pendingDockJump;
+      _pendingDockJump = null;
+      if (jump != null && !widget.folded.contains(jump)) {
+        jumpToGroup(jump);
+      } else if (navigating && _target != null) {
+        _reveal(_target!);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _foldMotion.dispose();
     _scroll.dispose();
     _edges.dispose();
     _highlight.dispose();
@@ -153,6 +204,7 @@ class _PickerListState extends State<_PickerList> {
   }
 
   void resetPosition() {
+    _pendingDockJump = null;
     _jumpingTo = null;
     _opened = true;
     navigating = false;
@@ -161,6 +213,10 @@ class _PickerListState extends State<_PickerList> {
   }
 
   Future<void> jumpToGroup(String key) async {
+    if (_foldMotion.isAnimating) {
+      _pendingDockJump = key;
+      return;
+    }
     final index = _headers[key];
     if (index == null || !_scroll.hasClients) return;
     // Keep the tapped dock button active even when a short final section
@@ -197,6 +253,7 @@ class _PickerListState extends State<_PickerList> {
   }
 
   void _reveal(int index, {bool opening = false}) {
+    if (_foldMotion.isAnimating) return;
     if (!_scroll.hasClients || !_scroll.position.hasContentDimensions) return;
     final row = _rows[index];
     final pos = _scroll.position;
@@ -294,85 +351,183 @@ class _PickerListState extends State<_PickerList> {
     });
   }
 
-  void _reorder(int oldIndex, int newIndex) {
-    final keys = [
-      for (final row in _rows.skip(_favStart).take(_favCount)) row.model!.key,
-    ];
+  void _reorder(_PickerSection section, int oldIndex, int newIndex) {
+    final keys = [for (final m in section.models) m.key];
     final moved = keys.removeAt(oldIndex);
     keys.insert(newIndex, moved);
     context.read<SettingsProvider>().reorderPinnedModels(keys);
     _highlight.value = null;
   }
 
-  Widget _row(BuildContext context, int index) {
-    final row = _rows[index];
-    final section = row.section;
-    return Padding(
-      key: ValueKey((section?.providerKey, row.model?.key, section == null)),
-      padding: EdgeInsets.only(top: row.before, bottom: 2),
-      child: ValueListenableBuilder<int?>(
-        valueListenable: _highlight,
-        builder: (context, selectedIndex, _) {
-          final highlighted = index == selectedIndex;
-          if (section == null) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: highlighted ? context._fill : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: widget.inherit,
+  Widget _row(
+    int? index,
+    _PickerSection? section,
+    _PickerModel? model, {
+    double before = 0,
+    int? favoriteIndex,
+  }) {
+    Widget content = ValueListenableBuilder<int?>(
+      valueListenable: _highlight,
+      builder: (context, selectedIndex, _) {
+        final highlighted = index != null && index == selectedIndex;
+        if (section == null) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: highlighted ? context._fill : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
               ),
-            );
-          }
-          final pk = section.providerKey;
-          if (row.model case final model?) {
-            return _PickerModelTile(
-              desktop: widget.desktop,
-              model: model,
-              query: widget.query,
-              selected: widget.selected == model.key,
-              highlighted: highlighted,
-              favoriteIndex: pk == null && _favCount > 1 && widget.query.isEmpty
-                  ? index - _favStart
-                  : null,
-              inFavorites: pk == null,
-              sorting: widget.sorting && pk == null,
-              onHover: () {
-                navigating = false;
-                _highlight.value = index;
-              },
-              onEdit: () => widget.onEdit(model),
-            );
-          }
-          return _SectionHeader(
-            desktop: widget.desktop,
-            section: section,
-            folded: widget.folded.contains(pk),
-            highlighted: highlighted,
-            sorting: widget.sorting,
-            onTap: () {
-              _highlight.value = null;
-              widget.onToggle(pk);
-            },
-            onSort: pk == null && _favCount > 1 && widget.query.isEmpty
-                ? widget.onSort
-                : null,
-            onSettings: pk != null && widget.desktop
-                ? () => widget.onProviderSettings(pk)
-                : null,
+              child: widget.inherit,
+            ),
           );
+        }
+        final pk = section.providerKey;
+        if (model != null) {
+          return _PickerModelTile(
+            desktop: widget.desktop,
+            model: model,
+            query: widget.query,
+            selected: widget.selected == model.key,
+            highlighted: highlighted,
+            favoriteIndex: favoriteIndex,
+            inFavorites: pk == null,
+            sorting: widget.sorting && pk == null,
+            onEdit: () => widget.onEdit(model),
+          );
+        }
+        return _SectionHeader(
+          desktop: widget.desktop,
+          section: section,
+          folded: widget.folded.contains(pk),
+          highlighted: highlighted,
+          sorting: widget.sorting,
+          onTap: () {
+            _highlight.value = null;
+            widget.onToggle(pk);
+          },
+          onSort:
+              pk == null &&
+                  !widget.folded.contains(pk) &&
+                  section.models.length > 1 &&
+                  widget.query.isEmpty
+              ? widget.onSort
+              : null,
+          onSettings: pk != null && widget.desktop
+              ? () => widget.onProviderSettings(pk)
+              : null,
+        );
+      },
+    );
+    if (widget.desktop && index != null) {
+      content = MouseRegion(
+        onEnter: (_) {
+          if (!navigating) _highlight.value = index;
         },
-      ),
+        onHover: (_) {
+          navigating = false;
+          _highlight.value = index;
+        },
+        onExit: (_) {
+          if (!navigating && _highlight.value == index) _highlight.value = null;
+        },
+        child: content,
+      );
+    }
+    return Padding(
+      key: ValueKey((section?.providerKey, model?.key, section == null)),
+      padding: EdgeInsets.only(top: before, bottom: 2),
+      child: content,
     );
   }
 
-  Widget _rowsSliver(int first, int length) => SliverVariedExtentList.builder(
-    itemCount: length,
-    itemExtentBuilder: (i, _) => i < length ? _rows[first + i].extent : null,
-    itemBuilder: (c, i) => _row(c, first + i),
-  );
+  Widget _sectionSliver(_PickerSection section) {
+    final key = section.providerKey;
+    final header = _headers[key];
+    final start = header == null
+        ? (widget.inherit == null ? 0 : 1)
+        : header + 1;
+    final folded = widget.grouped && widget.folded.contains(key);
+    final models = section.models;
+    final sortable = key == null && models.length > 1 && widget.query.isEmpty;
+    Widget modelRow(BuildContext context, int i) => _row(
+      folded ? null : start + i,
+      section,
+      models[i],
+      favoriteIndex: sortable ? i : null,
+    );
+    final body = folded
+        ? const SliverToBoxAdapter()
+        : sortable
+        ? SliverReorderableList(
+            itemCount: models.length,
+            itemExtent: _modelExtent,
+            itemBuilder: modelRow,
+            onReorderItem: (from, to) => _reorder(section, from, to),
+            proxyDecorator: _dragProxy,
+          )
+        : SliverFixedExtentList.builder(
+            itemExtent: _modelExtent,
+            itemCount: models.length,
+            itemBuilder: modelRow,
+          );
+
+    return SliverMainAxisGroup(
+      key: ValueKey(key),
+      slivers: [
+        if (header != null)
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: _rows[header].extent,
+              child: _row(header, section, null, before: _rows[header].before),
+            ),
+          ),
+        if (!_foldStarts.containsKey(key) || !_foldMotion.isAnimating)
+          body
+        else
+          AnimatedBuilder(
+            animation: _foldMotion,
+            child: body,
+            builder: (context, child) {
+              if (_foldMotion.isCompleted) return child!;
+              final openness = _openFraction(key, widget.folded);
+              final visible = models.length * openness;
+              final whole = visible.floor();
+              // Reveal the group as one block. Full rows stay lazy and only its
+              // moving edge needs clipping, including for providers with many models.
+              return SliverIgnorePointer(
+                sliver: SliverOpacity(
+                  opacity: openness,
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      if (whole > 0)
+                        SliverFixedExtentList.builder(
+                          itemExtent: _modelExtent,
+                          itemCount: whole,
+                          itemBuilder: modelRow,
+                        ),
+                      if (visible > whole)
+                        SliverToBoxAdapter(
+                          child: ClipRect(
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              heightFactor: visible - whole,
+                              child: SizedBox(
+                                height: _modelExtent,
+                                child: modelRow(context, whole),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -382,7 +537,6 @@ class _PickerListState extends State<_PickerList> {
         if (mounted) _openAtSelection();
       });
     }
-    final afterFavorites = _favStart + _favCount;
     final list = NotificationListener<ScrollMetricsNotification>(
       onNotification: (n) {
         if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
@@ -407,17 +561,14 @@ class _PickerListState extends State<_PickerList> {
             ),
             sliver: SliverMainAxisGroup(
               slivers: [
-                if (_favStart > 0) _rowsSliver(0, _favStart),
-                if (_favCount > 0)
-                  SliverReorderableList(
-                    itemCount: _favCount,
-                    itemExtent: _rows[_favStart].extent,
-                    itemBuilder: (c, i) => _row(c, _favStart + i),
-                    onReorderItem: _reorder,
-                    proxyDecorator: _dragProxy,
+                if (widget.inherit != null)
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: _rows.first.extent,
+                      child: _row(0, null, null),
+                    ),
                   ),
-                if (afterFavorites < _rows.length)
-                  _rowsSliver(afterFavorites, _rows.length - afterFavorites),
+                for (final section in widget.sections) _sectionSliver(section),
                 if (widget.sections.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,

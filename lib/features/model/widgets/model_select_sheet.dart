@@ -23,9 +23,12 @@ import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/responsive/screen_type_helper.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/keyboard_shortcut_hint.dart';
 import '../../../shared/widgets/model_tag_wrap.dart';
 import '../../../shared/widgets/optional_shader_mask.dart';
 import '../../../shared/widgets/plain_text_input.dart';
+import '../../../shared/widgets/sliding_segmented_tabs.dart'
+    show handoffCurve, handoffDuration;
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../../theme/palettes.dart';

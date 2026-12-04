@@ -7,6 +7,7 @@ import '../features/search/controllers/conversation_search_controller.dart';
 import '../features/search/widgets/conversation_search_list.dart';
 import '../icons/lucide_adapter.dart';
 import '../l10n/app_localizations.dart';
+import '../shared/widgets/keyboard_shortcut_hint.dart';
 import '../shared/widgets/plain_text_input.dart';
 import '../shared/widgets/sliding_segmented_tabs.dart';
 import '../theme/app_semantic_colors.dart';
@@ -287,36 +288,6 @@ class _Footer extends StatelessWidget {
       color: cs.onSurface.withValues(alpha: .46),
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final keyColor = cs.onSurface.withValues(alpha: .66);
-    Widget hint(List<Object> keys, String label) => Padding(
-      padding: const EdgeInsetsDirectional.only(start: 16),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final key in keys)
-            Container(
-              height: 18,
-              constraints: const BoxConstraints(minWidth: 18),
-              margin: const EdgeInsetsDirectional.only(end: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: context.appColors.surfaceFill,
-                borderRadius: BorderRadius.circular(5),
-              ),
-              // Arrow and return glyphs are missing from some system fonts.
-              child: switch (key) {
-                final IconData icon => Icon(icon, size: 11, color: keyColor),
-                _ => Text(
-                  '$key',
-                  style: TextStyle(fontSize: 11, height: 1, color: keyColor),
-                ),
-              },
-            ),
-          Text(label, style: style),
-        ],
-      ),
-    );
     return SizedBox(
       height: 38,
       child: Padding(
@@ -342,15 +313,20 @@ class _Footer extends StatelessWidget {
               ),
             ),
             if (keys) ...[
-              hint(const [
+              KeyboardShortcutHint(const [
                 Lucide.ArrowUp,
                 Lucide.ArrowDown,
               ], l10n.conversationSearchKeySelect),
-              hint(const [
+              KeyboardShortcutHint(const [
                 Lucide.CornerDownLeft,
               ], l10n.conversationSearchKeyOpen),
-              if (scoped) hint(const ['Tab'], l10n.conversationSearchKeyScope),
-              hint(const ['Esc'], l10n.conversationSearchKeyClose),
+              if (scoped)
+                KeyboardShortcutHint(const [
+                  'Tab',
+                ], l10n.conversationSearchKeyScope),
+              KeyboardShortcutHint(const [
+                'Esc',
+              ], l10n.conversationSearchKeyClose),
             ],
           ],
         ),

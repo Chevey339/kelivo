@@ -74,6 +74,7 @@ class _SectionHeader extends StatelessWidget {
         key: ValueKey('model-section-${pk ?? 'favorites'}'),
         onTap: onTap,
         baseColor: highlighted ? context._fill : Colors.transparent,
+        pressedBlendStrength: desktop ? 0 : null,
         haptics: false,
         borderRadius: BorderRadius.circular(desktop ? 8 : 10),
         padding: EdgeInsets.symmetric(horizontal: desktop ? 8 : 6),
@@ -82,10 +83,15 @@ class _SectionHeader extends StatelessWidget {
             Expanded(
               child: Row(
                 children: [
-                  Icon(
-                    folded ? Lucide.ChevronRight : Lucide.ChevronDown,
-                    size: 14,
-                    color: context._faint,
+                  AnimatedRotation(
+                    turns: folded ? -.25 : 0,
+                    duration: handoffDuration(context, _foldMilliseconds),
+                    curve: handoffCurve,
+                    child: Icon(
+                      Lucide.ChevronDown,
+                      size: 14,
+                      color: context._faint,
+                    ),
                   ),
                   const SizedBox(width: 7),
                   if (pk == null)
@@ -201,14 +207,13 @@ class _PickerModelTile extends StatefulWidget {
     required this.favoriteIndex,
     required this.inFavorites,
     required this.sorting,
-    required this.onHover,
     required this.onEdit,
   });
   final bool desktop, selected, highlighted, inFavorites, sorting;
   final String query;
   final _PickerModel model;
   final int? favoriteIndex;
-  final VoidCallback onHover, onEdit;
+  final VoidCallback onEdit;
 
   @override
   State<_PickerModelTile> createState() => _PickerModelTileState();
@@ -260,15 +265,7 @@ class _PickerModelTileState extends State<_PickerModelTile> {
     final nameAndCaps = LayoutBuilder(
       builder: (context, bounds) => Row(
         children: [
-          Expanded(
-            child: desktop
-                ? Tooltip(
-                    message: name == m.id ? name : '$name\n${m.id}',
-                    triggerMode: TooltipTriggerMode.manual,
-                    child: text,
-                  )
-                : text,
-          ),
+          Expanded(child: text),
           SizedBox(width: desktop ? 6 : 8),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: bounds.maxWidth * .58),
@@ -291,7 +288,7 @@ class _PickerModelTileState extends State<_PickerModelTile> {
           : widget.highlighted
           ? context._fill
           : Colors.transparent,
-      pressedBlendStrength: context._dark ? .10 : .08,
+      pressedBlendStrength: desktop ? 0 : (context._dark ? .10 : .08),
       borderRadius: BorderRadius.circular(desktop ? 10 : 12),
       padding: EdgeInsetsDirectional.only(
         start: desktop ? (widget.favoriteIndex != null ? 6 : 10) : 8,
@@ -354,7 +351,6 @@ class _PickerModelTileState extends State<_PickerModelTile> {
           ? MouseRegion(
               onEnter: (_) => setState(() => _hovered = true),
               onExit: (_) => setState(() => _hovered = false),
-              onHover: (_) => widget.onHover(),
               child: GestureDetector(onSecondaryTap: widget.onEdit, child: row),
             )
           : row,

@@ -200,6 +200,7 @@ void main() {
       await tester.pumpAndSettle();
       final header = find.byKey(const ValueKey('model-selector-header'));
       final top = tester.getTopLeft(header).dy;
+      expect(top, closeTo(844 * .15, 1));
       await tester.dragFrom(
         Offset(tester.getCenter(header).dx, top + 12),
         const Offset(0, -130),
@@ -514,7 +515,7 @@ void main() {
   // At 590 the third row fits above the bottom fade. A shorter sheet clips it.
   for (final (height, limited, shouldScroll) in const [
     (590.0, false, false),
-    (475.0, false, true),
+    (400.0, false, true),
     (844.0, true, false),
   ]) {
     final behavior = shouldScroll
@@ -830,7 +831,7 @@ void main() {
               of: nameFinder,
               matching: find.byTooltip('$name\n$modelId'),
             ),
-            findsOneWidget,
+            findsNothing,
           );
           final tile = find.ancestor(
             of: nameFinder,
@@ -1058,6 +1059,14 @@ void main() {
           await settings.togglePinModel(pk, id);
         }
         await _pumpModelSelector(tester, settings: settings);
+        final favoritesHeader = find.byKey(
+          const ValueKey('model-section-favorites'),
+        );
+        await tester.tap(favoritesHeader);
+        await tester.pumpAndSettle();
+        expect(find.text('one | Library'), findsNothing);
+        await tester.tap(favoritesHeader);
+        await tester.pumpAndSettle();
         if (!desktop) {
           expect(
             find.byKey(const ValueKey('model-grip-reorder::one')),
@@ -1133,6 +1142,127 @@ void main() {
       variant: TargetPlatformVariant.only(platform),
     );
   }
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('single and bulk folds animate and can reverse on $platform', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = platform == TargetPlatform.iOS
+          ? const Size(390, 844)
+          : const Size(1100, 800);
+      addTearDown(tester.view.reset);
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      await _pumpModelSelector(tester, settings: settings);
+      final first = find.byKey(const ValueKey('model-section-provider-0'));
+      final second = find.byKey(const ValueKey('model-section-provider-1'));
+      double secondTop() => tester.getTopLeft(second).dy;
+      final expanded = secondTop();
+      try {
+        await tester.tap(first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 65));
+        final between = secondTop();
+        await tester.pumpAndSettle();
+        final collapsed = secondTop();
+        expect(between, greaterThan(collapsed));
+        expect(between, lessThan(expanded));
+        expect(find.text('provider-0-model-00'), findsNothing);
+
+        await tester.tap(find.byTooltip('Collapse all groups'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Expand all groups'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 65));
+        final opening = secondTop();
+        expect(opening, greaterThan(collapsed));
+        expect(opening, lessThan(expanded));
+        await tester.tap(first);
+        await tester.pump();
+        expect(secondTop(), closeTo(opening, 1));
+        await tester.pumpAndSettle();
+        expect(secondTop(), closeTo(collapsed, 1));
+        expect(find.text('provider-0-model-00'), findsNothing);
+        expect(find.text('provider-1-model-00').hitTestable(), findsOneWidget);
+      } finally {
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+      }
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets('reduced motion folds a provider on the first frame', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final settings = await _settingsWithOnlyTestProviders(tester);
+    await _pumpModelSelector(tester, settings: settings);
+    try {
+      final first = find.byKey(const ValueKey('model-section-provider-0'));
+      await tester.tap(first);
+      await tester.pump();
+      expect(find.text('provider-0-model-00'), findsNothing);
+      await tester.tap(first);
+      await tester.pump();
+      expect(find.text('provider-0-model-00').hitTestable(), findsOneWidget);
+    } finally {
+      await _dismissModelSelector(tester);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets(
+    'desktop shares one highlight across models, providers and keyboard navigation',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1100, 800);
+      addTearDown(tester.view.reset);
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      await _pumpModelSelector(tester, settings: settings);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      try {
+        const name = 'provider-0-model-01';
+        final tile = find.ancestor(
+          of: find.text(name),
+          matching: find.byType(IosCardPress),
+        );
+        final group = find.byKey(const ValueKey('model-section-provider-1'));
+        Color? fill(Finder target) =>
+            tester.widget<IosCardPress>(target).baseColor;
+
+        await mouse.moveTo(tester.getCenter(tile));
+        await tester.pump(const Duration(seconds: 1));
+        expect(fill(tile), isNot(Colors.transparent));
+        expect(find.text(name), findsOneWidget);
+        await mouse.moveTo(tester.getCenter(group));
+        await tester.pump();
+        expect(fill(tile), Colors.transparent);
+        expect(fill(group), isNot(Colors.transparent));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        final next = find.ancestor(
+          of: find.text('provider-1-model-00'),
+          matching: find.byType(IosCardPress),
+        );
+        expect(fill(next), isNot(Colors.transparent));
+        expect(fill(group), Colors.transparent);
+        await mouse.moveTo(tester.getCenter(tile));
+        await tester.pump();
+        expect(fill(next), Colors.transparent);
+        expect(fill(tile), isNot(Colors.transparent));
+        await mouse.moveTo(Offset.zero);
+        await tester.pump();
+        expect(fill(tile), Colors.transparent);
+      } finally {
+        await mouse.removePointer();
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets(
     'desktop search arrows fold and enter selects the highlighted model',

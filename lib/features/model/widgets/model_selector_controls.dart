@@ -32,6 +32,8 @@ class _MobilePickerSheet extends StatelessWidget {
     this.dock,
     this.inherit,
   });
+  static const _openingFraction = .85;
+
   final Widget toolbar, list;
   final Widget? dock, inherit;
 
@@ -55,15 +57,13 @@ class _MobilePickerSheet extends StatelessWidget {
             final minSize = available > 0
                 ? (minContent / available).clamp(.4, .94)
                 : .94;
-            final compact = minSize >= .67;
+            final compact = minSize >= _openingFraction;
             // The sheet percentage includes its bottom safe area. The drag
             // controller measures only the remaining space below the status bar.
             final initial = compact
                 ? .94
-                : ((screenHeight * .67 - safeBottom) / available).clamp(
-                    minSize,
-                    .94,
-                  );
+                : ((screenHeight * _openingFraction - safeBottom) / available)
+                      .clamp(minSize, .94);
             return DraggableScrollableSheet(
               expand: false,
               initialChildSize: initial,
@@ -454,66 +454,38 @@ class _KeyboardFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    Widget hint(Widget keys, String label) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          height: 18,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          decoration: BoxDecoration(
-            color: context._fill,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: context._strongFill),
-          ),
-          child: IconTheme(
-            data: IconThemeData(size: 11, color: context._muted),
-            child: DefaultTextStyle(
-              style: TextStyle(fontSize: 11, height: 1, color: context._muted),
-              child: keys,
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 11, color: context._faint)),
-      ],
-    );
     return SizedBox(
-      height: 32,
+      height: 38,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  spacing: 14,
-                  children: [
-                    hint(
-                      const Icon(LucideIcons.arrowUpDown),
-                      l10n.modelSelectSheetKeyMove,
-                    ),
-                    hint(
-                      const Icon(Lucide.CornerDownLeft),
-                      l10n.conversationSearchKeySelect,
-                    ),
-                    if (grouped)
-                      hint(
-                        const Icon(LucideIcons.moveHorizontal),
-                        l10n.modelSelectSheetKeyFold,
-                      ),
-                    hint(
-                      Text(l10n.modelSelectSheetRightClick),
-                      l10n.modelSelectSheetEditParameters,
-                    ),
-                  ],
-                ),
-              ),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KeyboardShortcutHint(const [
+                  Lucide.ArrowUp,
+                  Lucide.ArrowDown,
+                ], l10n.modelSelectSheetKeyMove),
+                KeyboardShortcutHint(const [
+                  Lucide.CornerDownLeft,
+                ], l10n.conversationSearchKeySelect),
+                if (grouped)
+                  KeyboardShortcutHint(const [
+                    Lucide.ArrowLeft,
+                    Lucide.ArrowRight,
+                  ], l10n.modelSelectSheetKeyFold),
+                KeyboardShortcutHint([
+                  l10n.modelSelectSheetRightClick,
+                ], l10n.modelSelectSheetEditParameters),
+                KeyboardShortcutHint(const [
+                  'Esc',
+                ], l10n.conversationSearchKeyClose),
+              ],
             ),
-            const SizedBox(width: 8),
-            hint(const Text('Esc'), l10n.commonClose),
-          ],
+          ),
         ),
       ),
     );
