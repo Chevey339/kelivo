@@ -18819,6 +18819,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationResolution => 'Разрешение';
 
   @override
+  String get creationReferenceMode => 'Режим ссылок';
+
+  @override
+  String get creationReferenceModeHelp =>
+      'Использовать несколько изображений-ссылок вместо первого и последнего кадров.';
+
+  @override
+  String get creationReferenceModeEnable => 'Включить режим ссылок';
+
+  @override
+  String get creationReferenceUrlSection => 'URL референсных медиа';
+
+  @override
+  String get creationReferenceUrlHint =>
+      'Вставьте прямую ссылку на изображение, видео или аудио';
+
+  @override
+  String get creationModeNone => 'Без референса';
+
+  @override
   String get creationFirstLastFrame => 'Первый и последний кадры';
 
   @override
@@ -20418,4 +20438,31 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get creationReferenceVideo => 'Видео-ссылка';
+
+  @override
+  String get creationReferenceAudio => 'Аудио-ссылка';
+
+  @override
+  String get creationPasteReferenceUrl => 'Вставить URL референса';
+
+  @override
+  String get creationReferenceUrlDialogTitle => 'Добавить URL референса';
+
+  @override
+  String get actionCancel => 'Отмена';
+
+  @override
+  String get actionConfirm => 'Подтвердить';
+
+  @override
+  String get creationAddImage => 'Изображение';
+
+  @override
+  String get creationAddVideo => 'Видео';
+
+  @override
+  String get creationAddAudio => 'Аудио';
 }

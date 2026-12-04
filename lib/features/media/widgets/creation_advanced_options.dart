@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../../core/services/media/media_request.dart';
+import '../../../core/models/media_creation.dart';
 import '../../../core/services/media/adapters/fal_media.dart';
 import '../../../core/services/media/media_models.dart';
 import '../../../core/services/media/fal_model_discovery.dart';
@@ -240,6 +241,19 @@ class CreationAdvancedOptions extends StatelessWidget {
               topicId: topicId,
             ),
         ],
+        if (state.mode == MediaMode.video &&
+            (caps.maxReferences > 0 ||
+                caps.referenceVideo ||
+                caps.referenceAudio)) ...[
+          const SizedBox(height: 14),
+          Opacity(
+            opacity: state.composerMode == 'reference' ? 1 : 0.42,
+            child: IgnorePointer(
+              ignoring: state.composerMode != 'reference',
+              child: _ReferenceUrlEditor(topicId: topicId),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         _Option(
           label: l10n.creationExtraJson,
@@ -261,6 +275,155 @@ class CreationAdvancedOptions extends StatelessWidget {
             color: invalidJson ? colors.error : colors.onSurfaceVariant,
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _ReferenceUrlEditor extends StatefulWidget {
+  const _ReferenceUrlEditor({this.topicId});
+
+  final String? topicId;
+
+  @override
+  State<_ReferenceUrlEditor> createState() => _ReferenceUrlEditorState();
+}
+
+class _ReferenceUrlEditorState extends State<_ReferenceUrlEditor> {
+  final _text = TextEditingController();
+  MediaReferenceRole? _role;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  static List<MediaReferenceRole> _roles(MediaCapabilities caps) => [
+    if (caps.maxReferences > 0) MediaReferenceRole.image,
+    if (caps.referenceVideo) MediaReferenceRole.video,
+    if (caps.referenceAudio) MediaReferenceRole.audio,
+  ];
+
+  static String _roleLabel(AppLocalizations l10n, MediaReferenceRole role) =>
+      switch (role) {
+        MediaReferenceRole.image => l10n.creationReferenceImagesLabel,
+        MediaReferenceRole.video => l10n.creationReferenceVideo,
+        MediaReferenceRole.audio => l10n.creationReferenceAudio,
+        _ => role.name,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<MediaCreationController>();
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    final caps = state.model?.capabilities;
+    if (caps == null) return const SizedBox.shrink();
+    final roles = _roles(caps);
+    if (roles.isEmpty) return const SizedBox.shrink();
+    final role = roles.contains(_role) ? _role! : roles.first;
+    final existing = state
+        .draftFor(widget.topicId)
+        .references
+        .where((ref) => ref.role == role)
+        .toList();
+
+    void add() {
+      final text = _text.text.trim();
+      final uri = Uri.tryParse(text);
+      if (text.isEmpty || uri == null || !uri.hasScheme) return;
+      state.addReferenceUrl(widget.topicId, text, role);
+      _text.clear();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.creationReferenceUrlSection,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: AppFontWeights.semibold,
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 7),
+        Row(
+          children: [
+            if (roles.length > 1)
+              PopupMenuButton<MediaReferenceRole>(
+                initialValue: role,
+                onSelected: (value) => setState(() => _role = value),
+                itemBuilder: (context) => [
+                  for (final item in roles)
+                    PopupMenuItem(
+                      value: item,
+                      child: Text(_roleLabel(l10n, item)),
+                    ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _roleLabel(l10n, role),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const Icon(Icons.arrow_drop_down, size: 16),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _text,
+                style: const TextStyle(fontSize: 12.5),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: l10n.creationReferenceUrlHint,
+                  hintStyle: TextStyle(
+                    fontSize: 12.5,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  border: const OutlineInputBorder(),
+                ),
+                onSubmitted: (_) => add(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(onPressed: add, icon: const Icon(Icons.add, size: 18)),
+          ],
+        ),
+        for (final ref in existing)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    ref.path,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => state.removeReference(widget.topicId, ref),
+                  icon: const Icon(Icons.close, size: 15),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

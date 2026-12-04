@@ -5361,6 +5361,12 @@
   "creationDuration": "Süre",
   "creationDurationSeconds": "{seconds, plural, one{{seconds} saniye} other{{seconds} saniye}}",
   "creationResolution": "Çözünürlük",
+  "creationReferenceMode": "Referans modu",
+  "creationReferenceModeHelp": "İlk ve son kareler yerine birden fazla referans görseli kullanın.",
+  "creationReferenceModeEnable": "Referans modunu etkinleştir",
+  "creationReferenceUrlSection": "Referans medya URL'leri",
+  "creationReferenceUrlHint": "Doğrudan bir görsel, video veya ses URL'si yapıştırın",
+  "creationModeNone": "Referans yok",
   "creationFirstLastFrame": "İlk ve son kareler",
   "creationFirstFrame": "İlk kare",
   "creationLastFrame": "Son kare",
@@ -5783,5 +5789,14 @@
   "mediaPricingRefresh": "Referans fiyatını yenile",
   "statsMediaVideoCount": "{count, plural, one{1 video} other{{count} video}}",
   "statsMediaSeconds": "{seconds} sn video",
-  "statsMediaUnpriced": "{count, plural, one{1 modelin fiyatlandırılmamış isteği var} other{{count} modelin fiyatlandırılmamış isteği var}}"
+  "statsMediaUnpriced": "{count, plural, one{1 modelin fiyatlandırılmamış isteği var} other{{count} modelin fiyatlandırılmamış isteği var}}",
+  "creationReferenceVideo": "Referans video",
+  "creationReferenceAudio": "Referans ses",
+  "creationPasteReferenceUrl": "Referans URL'si yapıştır",
+  "creationReferenceUrlDialogTitle": "Referans URL'si ekle",
+  "actionCancel": "İptal",
+  "actionConfirm": "Onayla",
+  "creationAddImage": "Görsel",
+  "creationAddVideo": "Video",
+  "creationAddAudio": "Ses"
 }

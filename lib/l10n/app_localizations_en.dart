@@ -18492,6 +18492,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationResolution => 'Resolution';
 
   @override
+  String get creationReferenceMode => 'Reference mode';
+
+  @override
+  String get creationReferenceModeHelp =>
+      'Use multiple reference images instead of first and last frames.';
+
+  @override
+  String get creationReferenceModeEnable => 'Enable reference mode';
+
+  @override
+  String get creationReferenceUrlSection => 'Reference media URLs';
+
+  @override
+  String get creationReferenceUrlHint =>
+      'Paste a direct image, video or audio URL';
+
+  @override
+  String get creationModeNone => 'No reference';
+
+  @override
   String get creationFirstLastFrame => 'First and last frames';
 
   @override
@@ -20047,4 +20067,31 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get creationReferenceVideo => 'Reference video';
+
+  @override
+  String get creationReferenceAudio => 'Reference audio';
+
+  @override
+  String get creationPasteReferenceUrl => 'Paste reference URL';
+
+  @override
+  String get creationReferenceUrlDialogTitle => 'Add reference URL';
+
+  @override
+  String get actionCancel => 'Cancel';
+
+  @override
+  String get actionConfirm => 'Confirm';
+
+  @override
+  String get creationAddImage => 'Image';
+
+  @override
+  String get creationAddVideo => 'Video';
+
+  @override
+  String get creationAddAudio => 'Audio';
 }

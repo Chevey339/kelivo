@@ -31,6 +31,8 @@ import '../providers/media_creation_controller.dart';
 import 'creation_lightbox.dart';
 
 typedef ReferencePathsCallback = void Function(List<String> paths);
+typedef ReferenceUrlCallback =
+    void Function(MediaReferenceRole role, String url);
 
 Future<void> showCreationReferenceSources(
   BuildContext context, {
@@ -38,6 +40,8 @@ Future<void> showCreationReferenceSources(
   required int limit,
   required ReferencePathsCallback onSelected,
   MediaReferenceRole? frameRole,
+  String? urlLabel,
+  ReferenceUrlCallback? onUrlSelected,
 }) async {
   final l10n = AppLocalizations.of(context)!;
   Future<void> chooseFiles() async {
@@ -50,6 +54,80 @@ Future<void> showCreationReferenceSources(
       for (final file in files.files)
         if (file.path case final path?) path,
     ]);
+  }
+
+  Future<void> pasteUrl() async {
+    if (onUrlSelected == null) return;
+    Widget urlRoleChip(
+      BuildContext context,
+      String label,
+      bool selected,
+      VoidCallback onTap,
+    ) => FilterChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+    );
+    var role = MediaReferenceRole.video;
+    final urlController = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setState) => AlertDialog(
+          title: Text(l10n.creationReferenceUrlDialogTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  urlRoleChip(
+                    context,
+                    l10n.creationAddImage,
+                    role == MediaReferenceRole.image,
+                    () => setState(() => role = MediaReferenceRole.image),
+                  ),
+                  urlRoleChip(
+                    context,
+                    l10n.creationAddVideo,
+                    role == MediaReferenceRole.video,
+                    () => setState(() => role = MediaReferenceRole.video),
+                  ),
+                  urlRoleChip(
+                    context,
+                    l10n.creationAddAudio,
+                    role == MediaReferenceRole.audio,
+                    () => setState(() => role = MediaReferenceRole.audio),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: urlController,
+                autofocus: true,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(hintText: 'https://'),
+                onSubmitted: (value) => Navigator.of(dialogContext).pop(true),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.actionCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.actionConfirm),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || submitted != true) return;
+    final url = urlController.text.trim();
+    if (url.isEmpty) return;
+    onUrlSelected(role, url);
   }
 
   Future<void> choosePhotos() async {
@@ -134,6 +212,12 @@ Future<void> showCreationReferenceSources(
       label: l10n.creationPasteReference,
       onTap: () => run(paste),
     ),
+    if (onUrlSelected != null)
+      ActionSheetItem(
+        icon: Lucide.Link,
+        label: urlLabel ?? l10n.creationPasteReferenceUrl,
+        onTap: () => run(pasteUrl),
+      ),
   ];
   if (!desktop) {
     await showCreationActions(

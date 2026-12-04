@@ -32,6 +32,7 @@ class MediaModelOverrides {
     this.sizes,
     this.durations,
     this.resolutions,
+    this.referenceMode,
     this.firstFrame,
     this.lastFrame,
     this.negativePrompt,
@@ -45,6 +46,10 @@ class MediaModelOverrides {
   final List<String>? aspectRatios, sizes, resolutions, formats;
   final List<int>? durations;
   final int? maxPerRequest, maxReferences;
+
+  /// Switches the model into multi-reference-image mode, which excludes
+  /// first/last frame roles.
+  final bool? referenceMode;
   final bool? firstFrame, lastFrame, negativePrompt, seed, transparent;
   final Map<String, dynamic> extra;
 
@@ -69,6 +74,7 @@ class MediaModelOverrides {
       resolutions: _values<String>(value['resolutions']),
       firstFrame: _flag(value['firstFrame']),
       lastFrame: _flag(value['lastFrame']),
+      referenceMode: _flag(value['referenceMode']),
       negativePrompt: _flag(value['negativePrompt']),
       seed: _flag(value['seed']),
       transparent: _flag(value['transparent']),
@@ -91,6 +97,7 @@ class MediaModelOverrides {
     if (resolutions != null) 'resolutions': resolutions,
     if (firstFrame != null) 'firstFrame': firstFrame,
     if (lastFrame != null) 'lastFrame': lastFrame,
+    if (referenceMode != null) 'referenceMode': referenceMode,
     if (negativePrompt != null) 'negativePrompt': negativePrompt,
     if (seed != null) 'seed': seed,
     if (transparent != null) 'transparent': transparent,
@@ -99,6 +106,17 @@ class MediaModelOverrides {
   };
 
   MediaCapabilities apply(MediaCapabilities base, {required bool video}) {
+    // Reference mode excludes the first/last frame roles, so it is ignored
+    // when the protocol itself requires a frame.
+    final referenceModeOn =
+        referenceMode == true &&
+        !base.requiresFirstFrame &&
+        !base.requiresLastFrame;
+    // Explicit false detaches reference images; frames follow their own flags.
+    final referenceDisabled =
+        referenceMode == false &&
+        !base.requiresFirstFrame &&
+        !base.requiresLastFrame;
     final first =
         base.requiresFirstFrame ||
         (firstFrame != false &&
@@ -117,6 +135,8 @@ class MediaModelOverrides {
         : aspectRatios ?? base.aspectRatios;
     return MediaCapabilities(
       aspectRatios: ratios,
+      referenceMode:
+          referenceModeOn || (referenceMode == null && base.referenceMode),
       customImageEndpoint: base.customImageEndpoint,
       protocolFrameRoles: base.protocolFrameRoles,
       fixedAspectRatio: base.fixedAspectRatio,
@@ -126,14 +146,20 @@ class MediaModelOverrides {
               1,
               base.configurableOutputs,
             ),
-      maxReferenceImages: (maxReferences ?? base.maxReferenceImages).clamp(
-        base.minimumReferences > 0
-            ? base.minimumReferences
-            : base.requiresReference && base.usesReferenceImages
-            ? 1
-            : 0,
-        base.configurableReferences,
-      ),
+      maxReferenceImages: referenceModeOn
+          ? (maxReferences ??
+                    (base.usesReferenceImages ? base.maxReferenceImages : 4))
+                .clamp(1, 8)
+          : referenceDisabled
+          ? 0
+          : (maxReferences ?? base.maxReferenceImages).clamp(
+              base.minimumReferences > 0
+                  ? base.minimumReferences
+                  : base.requiresReference && base.usesReferenceImages
+                  ? 1
+                  : 0,
+              base.configurableReferences,
+            ),
       nativeProgress: base.nativeProgress,
       durations: durations ?? base.durations,
       durationsWithLastFrame: base.durationsWithLastFrame

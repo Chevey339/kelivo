@@ -5361,6 +5361,12 @@
   "creationDuration": "길이",
   "creationDurationSeconds": "{seconds, plural, other{{seconds}초}}",
   "creationResolution": "해상도",
+  "creationReferenceMode": "참조 모드",
+  "creationReferenceModeHelp": "첫 프레임/마지막 프레임 대신 여러 참조 이미지를 사용합니다.",
+  "creationReferenceModeEnable": "참조 모드 활성화",
+  "creationReferenceUrlSection": "참조 미디어 URL",
+  "creationReferenceUrlHint": "이미지, 동영상 또는 오디오 직접 링크를 붙여넣으세요",
+  "creationModeNone": "참조 없음",
   "creationFirstLastFrame": "첫 프레임 및 마지막 프레임",
   "creationFirstFrame": "첫 프레임",
   "creationLastFrame": "마지막 프레임",
@@ -5783,5 +5789,14 @@
   "mediaPricingRefresh": "참조 가격 새로고침",
   "statsMediaVideoCount": "{count, plural, other{동영상 {count}개}}",
   "statsMediaSeconds": "동영상 {seconds}초",
-  "statsMediaUnpriced": "{count, plural, other{가격이 책정되지 않은 요청이 있는 모델 {count}개}}"
+  "statsMediaUnpriced": "{count, plural, other{가격이 책정되지 않은 요청이 있는 모델 {count}개}}",
+  "creationReferenceVideo": "참조 동영상",
+  "creationReferenceAudio": "참조 오디오",
+  "creationPasteReferenceUrl": "참조 URL 붙여넣기",
+  "creationReferenceUrlDialogTitle": "참조 URL 추가",
+  "actionCancel": "취소",
+  "actionConfirm": "확인",
+  "creationAddImage": "이미지",
+  "creationAddVideo": "동영상",
+  "creationAddAudio": "오디오"
 }

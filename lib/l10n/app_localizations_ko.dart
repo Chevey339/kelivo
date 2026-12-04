@@ -17928,6 +17928,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationResolution => '해상도';
 
   @override
+  String get creationReferenceMode => '참조 모드';
+
+  @override
+  String get creationReferenceModeHelp => '첫 프레임/마지막 프레임 대신 여러 참조 이미지를 사용합니다.';
+
+  @override
+  String get creationReferenceModeEnable => '참조 모드 활성화';
+
+  @override
+  String get creationReferenceUrlSection => '참조 미디어 URL';
+
+  @override
+  String get creationReferenceUrlHint => '이미지, 동영상 또는 오디오 직접 링크를 붙여넣으세요';
+
+  @override
+  String get creationModeNone => '참조 없음';
+
+  @override
   String get creationFirstLastFrame => '첫 프레임 및 마지막 프레임';
 
   @override
@@ -19436,4 +19454,31 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get creationReferenceVideo => '참조 동영상';
+
+  @override
+  String get creationReferenceAudio => '참조 오디오';
+
+  @override
+  String get creationPasteReferenceUrl => '참조 URL 붙여넣기';
+
+  @override
+  String get creationReferenceUrlDialogTitle => '참조 URL 추가';
+
+  @override
+  String get actionCancel => '취소';
+
+  @override
+  String get actionConfirm => '확인';
+
+  @override
+  String get creationAddImage => '이미지';
+
+  @override
+  String get creationAddVideo => '동영상';
+
+  @override
+  String get creationAddAudio => '오디오';
 }

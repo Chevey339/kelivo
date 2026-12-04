@@ -5361,6 +5361,12 @@
   "creationDuration": "4013fab3d913564ad1db9a66fed1dd103298571f2e0db308d0322badbccaa98a",
   "creationDurationSeconds": "efc8275cbfd89f32273727fb685a6fcf81dbadfb91c2919a8642a740684ffdda",
   "creationResolution": "57399e2fa6baf5c05d1b86e44b3c909e352bb3b692696ffff35ae621e4dd0be0",
+  "creationReferenceMode": "744ea52ef5e9fad85cd3e33582718cd90e48acece5a608f3f82cfd6336983eae",
+  "creationReferenceModeHelp": "8901894a9dfd845546a54ef3a866629fdef6b5166cded959283403d95c8ffba1",
+  "creationReferenceModeEnable": "45e56df89e843d03a698c098a930d8e3ee5a1c49b076da827ed275f94f584c31",
+  "creationReferenceUrlSection": "0723ad46a1902f2edebae580738026eb594145a235d1d4abf86e06670c8f61d8",
+  "creationReferenceUrlHint": "67858014450919c330ee6cc186d54ebaa3cd0f1843740cb2675e56703672e9d4",
+  "creationModeNone": "0c0b39204d4be9fec48923266d2a800a5a35b29b3214bc075a3122dd0169b480",
   "creationFirstLastFrame": "576d90866821e2f431afe58cc267dc95cf41601d9b2a084dc1d052e758c597dc",
   "creationFirstFrame": "cff8302d4652359faeed3e98b78c261ff8e0829e0e8af3c31f8df8ab23be4d73",
   "creationLastFrame": "afbd34d8f2703453cd8052d382fd578c84dcc678f5bddfc7441a7b325298379b",
@@ -5783,5 +5789,14 @@
   "mediaPricingRefresh": "5ce719baede4e9863871c62d6fb0bfad6f724fe0c641d85a569bf41238ec72af",
   "statsMediaVideoCount": "a917b99cbb7cb353eef907fef7bc89676fb9a526263e52e6d3b1563a6ef58460",
   "statsMediaSeconds": "801da81f530eebd15406688c744239b6d70ed3661773adcd47766e21b0fd12f0",
-  "statsMediaUnpriced": "a89a87067386325eb25d3a1079818899d2dd80e8ad036324fd0552c754e831d9"
+  "statsMediaUnpriced": "a89a87067386325eb25d3a1079818899d2dd80e8ad036324fd0552c754e831d9",
+  "creationReferenceVideo": "c306a338a831b3dfd0321186244843e9fc43fc25935902e490c9194c617e950b",
+  "creationReferenceAudio": "f5c7b8114675e3d2b598acb0551aee8787d7c1ebdaae8268b0f8dc13397f224c",
+  "creationPasteReferenceUrl": "587e1ea61ff6b1f5b09134e531a91331bd5007f46276a2a92b657f97c6757db6",
+  "creationReferenceUrlDialogTitle": "6e6a39ccbe07bc765d3c3eac706fe8c08d9bff375f4668a0211072b01381c6ce",
+  "actionCancel": "64c993387a41c1e06295d8631547c4cff865da6cc11560e03ed20fa020a408f3",
+  "actionConfirm": "cd1f86a297a86ed0fa15e596183de6be6dbf193c74852106ab5feb7ae6eae7f8",
+  "creationAddImage": "686b23f43d0878d307e635f48a0028b65fd509d1dc195414726984f69ac641c2",
+  "creationAddVideo": "88c295ad1eec586b6205bc4ae0b21658a8c4f2969c6494160dcc3ca38bf0eb27",
+  "creationAddAudio": "1d2c3a372b044d332823101a3a514f7befbd1a36e8a4118fe5caaa7d09d8fd51"
 }

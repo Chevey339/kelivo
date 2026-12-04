@@ -5361,6 +5361,12 @@
   "creationDuration": "Длительность",
   "creationDurationSeconds": "{seconds, plural, one{{seconds} секунда} few{{seconds} секунды} many{{seconds} секунд} other{{seconds} секунды}}",
   "creationResolution": "Разрешение",
+  "creationReferenceMode": "Режим ссылок",
+  "creationReferenceModeHelp": "Использовать несколько изображений-ссылок вместо первого и последнего кадров.",
+  "creationReferenceModeEnable": "Включить режим ссылок",
+  "creationReferenceUrlSection": "URL референсных медиа",
+  "creationReferenceUrlHint": "Вставьте прямую ссылку на изображение, видео или аудио",
+  "creationModeNone": "Без референса",
   "creationFirstLastFrame": "Первый и последний кадры",
   "creationFirstFrame": "Первый кадр",
   "creationLastFrame": "Последний кадр",
@@ -5783,5 +5789,14 @@
   "mediaPricingRefresh": "Обновить справочную цену",
   "statsMediaVideoCount": "{count, plural, one{{count} видео} few{{count} видео} many{{count} видео} other{{count} видео}}",
   "statsMediaSeconds": "{seconds} с видео",
-  "statsMediaUnpriced": "{count, plural, one{{count} модель имеет запросы без цены} few{{count} модели имеют запросы без цены} many{{count} моделей имеют запросы без цены} other{{count} модели имеют запросы без цены}}"
+  "statsMediaUnpriced": "{count, plural, one{{count} модель имеет запросы без цены} few{{count} модели имеют запросы без цены} many{{count} моделей имеют запросы без цены} other{{count} модели имеют запросы без цены}}",
+  "creationReferenceVideo": "Видео-ссылка",
+  "creationReferenceAudio": "Аудио-ссылка",
+  "creationPasteReferenceUrl": "Вставить URL референса",
+  "creationReferenceUrlDialogTitle": "Добавить URL референса",
+  "actionCancel": "Отмена",
+  "actionConfirm": "Подтвердить",
+  "creationAddImage": "Изображение",
+  "creationAddVideo": "Видео",
+  "creationAddAudio": "Аудио"
 }

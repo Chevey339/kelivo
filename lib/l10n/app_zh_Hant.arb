@@ -5361,6 +5361,12 @@
   "creationDuration": "時長",
   "creationDurationSeconds": "{seconds} 秒",
   "creationResolution": "解析度",
+  "creationReferenceMode": "參考模式",
+  "creationReferenceModeHelp": "使用多張參考圖取代首幀/尾幀。",
+  "creationReferenceModeEnable": "啟用參考模式",
+  "creationReferenceUrlSection": "參考媒體 URL",
+  "creationReferenceUrlHint": "貼上圖片、影片或音訊的直連網址",
+  "creationModeNone": "不使用參考",
   "creationFirstLastFrame": "首尾幀",
   "creationFirstFrame": "首幀",
   "creationLastFrame": "尾幀",
@@ -5783,5 +5789,14 @@
   "mediaPricingRefresh": "重新整理參考價",
   "statsMediaVideoCount": "{count} 條影片",
   "statsMediaSeconds": "{seconds} 秒影片",
-  "statsMediaUnpriced": "{count} 個模型有未定價的請求"
+  "statsMediaUnpriced": "{count} 個模型有未定價的請求",
+  "creationReferenceVideo": "參考影片",
+  "creationReferenceAudio": "參考音訊",
+  "creationPasteReferenceUrl": "貼上參考 URL",
+  "creationReferenceUrlDialogTitle": "新增參考 URL",
+  "actionCancel": "取消",
+  "actionConfirm": "確定",
+  "creationAddImage": "圖片",
+  "creationAddVideo": "影片",
+  "creationAddAudio": "音訊"
 }

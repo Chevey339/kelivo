@@ -40,6 +40,10 @@ class MediaOptionsSection extends StatelessWidget {
     final statusColor = known ? colors.primary : context.appColors.warning;
     final first = caps.frameRoles.isNotEmpty;
     final last = caps.frameRoles.length > 1;
+    final referenceModeOn =
+        controller.media.referenceMode == true &&
+        !defaults.requiresFirstFrame &&
+        !defaults.requiresLastFrame;
     final ratios = {
       ...standardImageRatios,
       ...defaults.aspectRatios,
@@ -149,6 +153,26 @@ class MediaOptionsSection extends StatelessWidget {
               ),
             ),
             _Field(
+              title: l10n.creationReferenceMode,
+              help: l10n.creationReferenceModeHelp,
+              child: SectionCard(
+                children: [
+                  _Flag(
+                    label: l10n.creationReferenceModeEnable,
+                    active: referenceModeOn,
+                    onChanged:
+                        defaults.requiresFirstFrame ||
+                            defaults.requiresLastFrame
+                        ? null
+                        : (value) => controller.setMediaValue(
+                            'referenceMode',
+                            value ? true : null,
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            _Field(
               title: l10n.creationFirstLastFrame,
               child: SectionCard(
                 children: [
@@ -180,6 +204,18 @@ class MediaOptionsSection extends StatelessWidget {
                 ],
               ),
             ),
+            if (referenceModeOn)
+              _Field(
+                title: l10n.creationReferenceLimit,
+                help: l10n.creationReferenceLimitHelp,
+                child: _Count(
+                  value: caps.maxReferences,
+                  maximum: 8,
+                  minimum: 1,
+                  onChanged: (value) =>
+                      controller.setMediaValue('maxReferences', value),
+                ),
+              ),
           ] else ...[
             if (defaults.sizes.isNotEmpty || caps.sizes.isNotEmpty)
               _Field(

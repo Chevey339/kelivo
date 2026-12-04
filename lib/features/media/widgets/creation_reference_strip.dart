@@ -22,6 +22,8 @@ String _label(AppLocalizations l, MediaReference ref) => switch (ref.role) {
   MediaReferenceRole.image => l.creationReferenceImagesLabel,
   MediaReferenceRole.firstFrame => l.creationFirstFrame,
   MediaReferenceRole.lastFrame => l.creationLastFrame,
+  MediaReferenceRole.video => l.creationReferenceVideo,
+  MediaReferenceRole.audio => l.creationReferenceAudio,
   MediaReferenceRole.platform =>
     ref.parameterKey == 'mask_url'
         ? l.creationMaskLabel
