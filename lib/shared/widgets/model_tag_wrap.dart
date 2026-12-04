@@ -110,7 +110,8 @@ class ModelCapsulesRow extends StatelessWidget {
       Modality.audio,
   };
   Set<ModelAbility> get _abilityIcons => {
-    if (model.type == ModelType.chat)
+    if (model.type == ModelType.chat ||
+        (_mobileProviderList && model.type == ModelType.other))
       ...model.abilities.where(
         (ability) =>
             ability == ModelAbility.tool || ability == ModelAbility.reasoning,

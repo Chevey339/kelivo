@@ -67,6 +67,26 @@ void main() {
     expect(find.byIcon(Lucide.AudioLines), findsOneWidget);
   });
 
+  testWidgets('other models show their configured reasoning and tools', (
+    tester,
+  ) async {
+    final model = ModelSpec(
+      id: 'custom',
+      displayName: 'Custom',
+      type: ModelType.other,
+      abilities: const [ModelAbility.reasoning, ModelAbility.tool],
+    );
+    await pumpWrap(tester, model);
+    expect(find.byTooltip('Other'), findsOneWidget);
+    expect(find.byTooltip('Reasoning'), findsOneWidget);
+    expect(find.byTooltip('Tools'), findsOneWidget);
+
+    await pumpWrap(tester, model.copyWith(abilities: const []));
+    expect(find.byTooltip('Other'), findsOneWidget);
+    expect(find.byTooltip('Reasoning'), findsNothing);
+    expect(find.byTooltip('Tools'), findsNothing);
+  });
+
   testWidgets('provider badges distinguish audio output and embedding models', (
     tester,
   ) async {
