@@ -1,4 +1,8 @@
 import 'dart:convert';
+
+import 'package:collection/collection.dart';
+import 'package:crypto/crypto.dart';
+
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/message_part.dart';
@@ -10,12 +14,24 @@ import '../../../core/services/logging/context_log_models.dart';
 import '../../../core/utils/multimodal_input_utils.dart';
 import '../../../core/utils/token_estimator.dart';
 import 'message_builder_service.dart';
+import 'assistant_tool_history.dart';
 
 class ContextImageRef {
-  const ContextImageRef({this.width, this.height});
+  const ContextImageRef({
+    this.width,
+    this.height,
+    this.ownerId,
+    this.key,
+    this.fileVersion,
+    this.sourceKey,
+  });
 
   final int? width;
   final int? height;
+  final String? ownerId;
+  final String? key;
+  final String? fileVersion;
+  final String? sourceKey;
 }
 
 class ContextAssemblyPreview {
@@ -33,6 +49,7 @@ class ContextAssemblyPreview {
     this.referenceText = '',
     this.apiMessages = const [],
     this.mcpTools = const [],
+    this.requestTools,
     this.imageContext,
   });
 
@@ -50,6 +67,7 @@ class ContextAssemblyPreview {
   final String referenceText;
   final List<Map<String, dynamic>> apiMessages;
   final List<Map<String, dynamic>> mcpTools;
+  final List<Map<String, dynamic>>? requestTools;
 
   /// Attribute the assembled, trimmed payload by origin, not by message role.
   /// World books can occupy any role; memory snapshots live in user messages.
@@ -59,10 +77,12 @@ class ContextAssemblyPreview {
     required Set<String> mcpToolNames,
     required List<ContextImageRef> images,
     RequestImageContext? imageContext,
+    Set<String> includedImageSources = const {},
   }) {
     tools = RequestImageContext.toolsForRequest(
       tools,
       imageContext: imageContext,
+      includedImageSources: includedImageSources,
     );
     final text = <ContextSource, StringBuffer>{};
     final references = <String>{};
@@ -150,6 +170,7 @@ class ContextAssemblyPreview {
       searchText: content([ContextSource.searchPrompt]),
       tools: tools.where((tool) => !isMcp(tool)).toList(),
       mcpTools: tools.where(isMcp).toList(),
+      requestTools: tools,
       images: [...images, ...nativeImages],
       imageContext: imageContext,
     );
@@ -164,10 +185,55 @@ typedef ContextAssemblyPreviewFn =
       required String? assistantId,
     });
 
+/// Only this small receipt survives a refresh. The digest covers the ordered
+/// messages, tool declarations and images included through the measured reply.
+typedef ContextEstimateBoundary = ({int length, Digest digest});
+
+class ContextSentInput {
+  const ContextSentInput({
+    required this.messages,
+    required this.tools,
+    required this.imageCount,
+    this.localImageVersions = const {},
+    this.includedImageSources,
+  });
+
+  factory ContextSentInput.fromRequest({
+    required List<Map<String, dynamic>> messages,
+    required List<Map<String, dynamic>> tools,
+    required RequestImageContext? imageContext,
+  }) => ContextSentInput(
+    messages: [for (final m in messages) imageContext?.previewMessage(m) ?? m],
+    tools: RequestImageContext.toolsForRequest(
+      tools,
+      imageContext: imageContext,
+      includedImageSources: imageContext?.lastIncludedImageSources ?? const {},
+    ),
+    imageCount: imageContext?.lastRequestImageCount,
+    includedImageSources: imageContext?.lastIncludedImageSources,
+    localImageVersions: imageContext?.localImageVersions ?? const {},
+  );
+
+  final List<Map<String, dynamic>> messages;
+  final List<Map<String, dynamic>> tools;
+  final int? imageCount;
+  final Map<String, String> localImageVersions;
+  final Set<String>? includedImageSources;
+}
+
+typedef ContextEstimateMeasurement = ({
+  ContextEstimateResult counts,
+  ContextEstimateBoundary? boundary,
+  ContextEstimateResult? measuredPrefix,
+});
+
 class ContextEstimateJob {
   ContextEstimateJob({
     required ContextAssemblyPreview preview,
     required this.kind,
+    this.measuredReply,
+    this.previousBoundary,
+    this.sentInput,
   }) : systemText = preview.systemText,
        injectionsText = preview.injectionsText,
        historyText = preview.historyText,
@@ -178,7 +244,15 @@ class ContextEstimateJob {
        skillsText = preview.skillsText,
        workspaceText = preview.workspaceText,
        searchText = preview.searchText,
-       mcpTools = preview.mcpTools;
+       mcpTools = preview.mcpTools,
+       _requestTools =
+           preview.requestTools ?? [...preview.tools, ...preview.mcpTools],
+       _messages = measuredReply == null && previousBoundary == null
+           ? const []
+           : [
+               for (final message in preview.apiMessages)
+                 preview.imageContext?.previewMessage(message) ?? message,
+             ];
 
   // Keep only counting data. The preview's imageContext owns Future caches
   // that cannot be sent to an isolate, even after those Futures complete.
@@ -194,9 +268,160 @@ class ContextEstimateJob {
   final String searchText;
   final List<Map<String, dynamic>> mcpTools;
   final ProviderKind kind;
+  final ({String id, String text})? measuredReply;
+  final ContextEstimateBoundary? previousBoundary;
+  final ContextSentInput? sentInput;
+  final List<Map<String, dynamic>> _requestTools;
+  final List<Map<String, dynamic>> _messages;
 
   // A method tear-off captures only this job, not the refresh method's scope.
   ContextEstimateResult call() => estimateContextBuckets(this);
+
+  ContextEstimateMeasurement measure() {
+    final previous = previousBoundary;
+    final length = previous?.length ?? _sentPrefixLength();
+    if (length > 0 && length <= _messages.length) {
+      final prefix = _messages.sublist(0, length);
+      final tail = _messages.sublist(length);
+      final tailOwners = {for (final m in tail) m[imageContextOwnerKey]}
+        ..remove(null);
+      final retainedImages = [
+        for (final image in images)
+          if (!tailOwners.contains(image.ownerId)) image,
+      ];
+      // Extra parts of the measured reply cannot be treated as a new turn.
+      if (!prefix.any((m) => tailOwners.contains(m[imageContextOwnerKey])) &&
+          (previous != null || _matchesSentImages(retainedImages))) {
+        final digest = _digest(prefix, retainedImages);
+        if (digest != null && (previous == null || previous.digest == digest)) {
+          return (
+            boundary: (length: length, digest: digest),
+            measuredPrefix: previous != null
+                ? null
+                : tail.isEmpty
+                ? call()
+                : _countMessages(prefix, retainedImages, includeTools: true),
+            counts: _countMessages(tail, [
+              for (final image in images)
+                if (tailOwners.contains(image.ownerId)) image,
+            ]),
+          );
+        }
+      }
+    }
+    return (counts: call(), boundary: null, measuredPrefix: null);
+  }
+
+  bool _matchesSentImages(List<ContextImageRef> images) {
+    final sent = sentInput!;
+    if (sent.imageCount != null && sent.imageCount != images.length) {
+      return false;
+    }
+    if (images.isEmpty) return sent.includedImageSources?.isEmpty ?? true;
+    final sources = sent.includedImageSources;
+    return sources != null &&
+        images.every(
+          (image) =>
+              image.sourceKey != null &&
+              image.fileVersion == sent.localImageVersions[image.key],
+        ) &&
+        const SetEquality<String>().equals(sources, {
+          for (final image in images) image.sourceKey!,
+        });
+  }
+
+  ContextEstimateResult _countMessages(
+    List<Map<String, dynamic>> messages,
+    List<ContextImageRef> refs, {
+    bool includeTools = false,
+  }) {
+    final preview = ContextAssemblyPreview.fromApiMessages(
+      apiMessages: messages,
+      tools: includeTools ? _requestTools : const [],
+      mcpToolNames: {
+        if (includeTools)
+          for (final tool in mcpTools)
+            if (tool['function'] case {'name': final String name}) name,
+      },
+      images: refs,
+    );
+    return ContextEstimateJob(preview: preview, kind: kind).call();
+  }
+
+  // A queued send can already follow the reply when the first preview runs.
+  // Verify the actual sent prefix and replayed reply before trusting its usage.
+  int _sentPrefixLength() {
+    final sent = sentInput;
+    final reply = measuredReply;
+    const deep = DeepCollectionEquality();
+    if (sent == null ||
+        reply == null ||
+        sent.messages.length >= _messages.length ||
+        !deep.equals(sent.tools, _requestTools)) {
+      return 0;
+    }
+    for (var i = 0; i < sent.messages.length; i++) {
+      final projected = Map.of(_messages[i]);
+      MessageBuilderService.stripInternalRevisionTags(projected);
+      if (!deep.equals(projected, sent.messages[i])) return 0;
+    }
+    var end = sent.messages.length;
+    var offset = 0;
+    var sawAssistant = false;
+    while (end < _messages.length &&
+        _messages[end][imageContextOwnerKey] == reply.id) {
+      final m = _messages[end++];
+      if (m['role'] != 'assistant') continue;
+      sawAssistant = true;
+      final text = extractApiMessageText(m['content']);
+      // Claude and Gemini drop blank text blocks on tool-call messages.
+      if (kind != ProviderKind.openai &&
+          m['tool_calls'] is List &&
+          text.trim().isEmpty) {
+        continue;
+      }
+      if (!reply.text.startsWith(text, offset)) return 0;
+      offset += text.length;
+    }
+    return sawAssistant && offset == reply.text.length ? end : 0;
+  }
+
+  Digest? _digest(
+    List<Map<String, dynamic>> messages,
+    List<ContextImageRef> refs,
+  ) {
+    // Stream JSON straight into SHA-256 on the counting isolate. In
+    // particular, don't retain or allocate another serialized long transcript.
+    late Digest digest;
+    final sink = sha256.startChunkedConversion(
+      ChunkedConversionSink<Digest>.withCallback(
+        (values) => digest = values.single,
+      ),
+    );
+    try {
+      JsonUtf8Encoder().startChunkedConversion(sink)
+        ..add([
+          messages,
+          _requestTools,
+          [for (final tool in mcpTools) (tool['function'] as Map?)?['name']],
+          [
+            for (final image in refs)
+              [
+                image.ownerId,
+                image.key,
+                image.fileVersion,
+                image.sourceKey,
+                image.width,
+                image.height,
+              ],
+          ],
+        ])
+        ..close();
+      return digest;
+    } on JsonUnsupportedObjectError {
+      return null;
+    }
+  }
 }
 
 class ContextEstimateResult {
@@ -269,10 +494,15 @@ List<ContextImageRef> imageRefsFromApiMessages(
 }) {
   final images = <ContextImageRef>[];
   for (final message in apiMessages) {
-    for (final _ in parseInternalMediaRefs(
+    for (final ref in parseInternalMediaRefs(
       message[MessageBuilderService.internalMediaPathsKey],
     )) {
-      images.add(const ContextImageRef());
+      images.add(
+        ContextImageRef(
+          ownerId: message[imageContextOwnerKey] as String?,
+          key: ref.uri,
+        ),
+      );
     }
   }
   if (images.isNotEmpty) return images;
@@ -281,7 +511,7 @@ List<ContextImageRef> imageRefsFromApiMessages(
       if (part is ImagePart &&
           !part.unavailable &&
           part.uri.trim().isNotEmpty) {
-        images.add(const ContextImageRef());
+        images.add(ContextImageRef(ownerId: message.id, key: part.uri));
       }
     }
   }
@@ -317,7 +547,10 @@ int estimateFinalAssistantTokens({
   required ReasoningReplayPolicy replay,
   List<Map<String, dynamic>> toolEvents = const [],
 }) {
-  var tokens = estimateTokens(assistantMessage.content);
+  final tail = assistantMessage.parts.any((part) => part is ToolCallPart)
+      ? buildAssistantToolHistory(assistantMessage.parts)
+      : null;
+  final tokens = estimateTokens(tail?.content ?? assistantMessage.content);
   if (!replaysAssistantReasoning(
     replay: replay,
     assistantMessage: assistantMessage,
@@ -325,9 +558,10 @@ int estimateFinalAssistantTokens({
   )) {
     return tokens;
   }
-  final reasoning = (assistantMessage.reasoningText ?? '').trim();
-  if (reasoning.isEmpty) return tokens;
-  return tokens + estimateTokens(reasoning);
+  final reasoning = tail != null && tail.messages.isNotEmpty
+      ? tail.reasoning
+      : assistantMessage.reasoningText ?? tail?.reasoning;
+  return tokens + estimateTokens(reasoning?.trim() ?? '');
 }
 
 /// Context size after a completed turn: last-request prompt + final completion,

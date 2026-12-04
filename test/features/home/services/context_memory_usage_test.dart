@@ -1,4 +1,7 @@
 import 'package:Kelivo/core/models/compression_config.dart';
+import 'package:Kelivo/core/models/assistant_regex.dart';
+import 'package:Kelivo/core/database/generation_run.dart';
+import 'package:image/image.dart' as img;
 import 'package:Kelivo/features/home/controllers/home_view_model.dart';
 import 'package:Kelivo/features/home/controllers/chat_controller.dart';
 import 'dart:async';
@@ -932,6 +935,450 @@ void main() {
         modelId: 'opaque',
       );
 
+  Future<void> append(ChatMessage message) async {
+    await repository.putMessage(message);
+    chat.storedMessages.add(message);
+  }
+
+  Future<void> recordInput(
+    _Usage usage,
+    PreparedGeneration prepared,
+    ChatMessage reply, {
+    int completion = 10,
+  }) => usage.recordUsage(
+    conversationId: 'one',
+    assistantId: 'assistant',
+    providerKey: 'Test',
+    modelId: 'opaque',
+    requestRevision: prepared.contextUsageRevision,
+    requestConfiguration: prepared.contextUsageConfiguration,
+    usage: TokenUsage(promptTokens: 600, completionTokens: completion),
+    assistantMessage: reply,
+    sentInput: ContextSentInput.fromRequest(
+      messages: prepared.apiMessages,
+      tools: prepared.toolDefs,
+      imageContext: prepared.imageContext,
+    ),
+  );
+
+  testWidgets(
+    'queued send preserves a receipt while the first preview is pending',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        await seedUser('old');
+        final g = generation();
+        final prepared = await prepare(g);
+        final reply = ChatMessage(
+          id: 'measured',
+          conversationId: 'one',
+          role: 'assistant',
+          content: 'reply',
+        );
+        await append(reply);
+        final started = Completer<void>(), finish = Completer<void>();
+        final usage = usageService(g)
+          ..bindAssembler(({
+            required conversationId,
+            required providerKey,
+            required modelId,
+            required assistantId,
+          }) async {
+            if (!started.isCompleted) {
+              started.complete();
+              await finish.future;
+            }
+            return preview(g);
+          })
+          ..setActiveConversation('one');
+        try {
+          await recordInput(usage, prepared, reply);
+          await started.future;
+          final pending = usage.lastRefresh;
+          await append(
+            ChatMessage(
+              id: 'queued',
+              conversationId: 'one',
+              role: 'user',
+              content: '你好hello',
+            ),
+          );
+          chat.revisions['one'] = chat.contextRevision('one') + 1;
+          finish.complete();
+          await pending;
+          await usage.refresh('one', force: true);
+          expect(usage.current!.usedTokens, 613);
+        } finally {
+          usage.dispose();
+        }
+      });
+    },
+  );
+  testWidgets(
+    'a send-only regex changes the replayed reply and invalidates its receipt',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        await assistants.updateAssistant(
+          assistants
+              .getById('assistant')!
+              .copyWith(
+                enableMemory: false,
+                regexRules: const [
+                  AssistantRegex(
+                    id: 'one',
+                    name: 'shorten output',
+                    pattern: 'A+',
+                    replacement: 'X',
+                    replaceOnly: true,
+                    scopes: [AssistantRegexScope.assistant],
+                  ),
+                ],
+              ),
+        );
+        await seedUser('old');
+        final g = generation();
+        final prepared = await prepare(g);
+        final reply = ChatMessage(
+          id: 'measured',
+          conversationId: 'one',
+          role: 'assistant',
+          content: 'A' * 4000,
+        );
+        await append(reply);
+        final projected = await preview(g);
+        expect(projected.apiMessages.last['content'], 'X');
+        final usage = usageService(g)..setActiveConversation('one');
+        try {
+          await recordInput(usage, prepared, reply, completion: 1000);
+          await usage.lastRefresh;
+          expect(usage.current!.state, isNot(ContextUsageState.exact));
+        } finally {
+          usage.dispose();
+        }
+      });
+    },
+  );
+  testWidgets('opening context details rechecks the advertised tools', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.runAsync(() async {
+      await seedUser('old');
+      final g = generation();
+      final prepared = await prepare(g);
+      final reply = ChatMessage(
+        id: 'measured',
+        conversationId: 'one',
+        role: 'assistant',
+        content: 'reply',
+      );
+      await append(reply);
+      final tools = <Map<String, dynamic>>[];
+      final usage = usageService(g)
+        ..bindAssembler(({
+          required conversationId,
+          required providerKey,
+          required modelId,
+          required assistantId,
+        }) async {
+          final assembled = await preview(g);
+          return ContextAssemblyPreview.fromApiMessages(
+            apiMessages: assembled.apiMessages,
+            tools: tools,
+            mcpToolNames: {'tool'},
+            images: [],
+          );
+        })
+        ..setActiveConversation('one');
+      try {
+        await recordInput(usage, prepared, reply);
+        await usage.lastRefresh;
+        expect(usage.current!.state, ContextUsageState.exact);
+        tools.add({
+          'type': 'function',
+          'function': {'name': 'tool', 'description': 'added remotely'},
+        });
+        await usage.refresh('one');
+        expect(usage.current!.state, ContextUsageState.estimated);
+      } finally {
+        usage.dispose();
+      }
+    });
+  });
+
+  testWidgets(
+    'completed output refreshes a cached streaming preview without a usage receipt',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        await seedUser('old');
+        final g = generation();
+        final first = await prepare(g);
+        final reply = ChatMessage(
+          id: 'one-reply',
+          conversationId: 'one',
+          role: 'assistant',
+          content: 'reply',
+        );
+        await append(reply);
+        final usage = usageService(g)..setActiveConversation('one');
+        try {
+          await recordInput(usage, first, reply);
+          await usage.lastRefresh;
+          expect(usage.current!.usedTokens, 610);
+          await append(
+            ChatMessage(
+              id: 'two-user',
+              conversationId: 'one',
+              role: 'user',
+              content: '你好hello',
+            ),
+          );
+          final placeholder = ChatMessage(
+            id: 'two-assistant',
+            conversationId: 'one',
+            role: 'assistant',
+            content: '',
+            isStreaming: true,
+          );
+          await append(placeholder);
+          chat.revisions['one'] = chat.contextRevision('one') + 1;
+          await usage.refresh('one', force: true);
+          expect(usage.current!.usedTokens, 613);
+          final done = placeholder.copyWith(
+            content: 'A' * 4000,
+            isStreaming: false,
+          );
+          await chat.finalizeGenerationRunSilent(
+            message: done,
+            toolEvents: [],
+            generationRunId: null,
+            expectedState: null,
+            expectedStateRevision: null,
+            terminalState: GenerationRunState.completed,
+          );
+          await usage.refresh('one');
+          expect(usage.current!.usedTokens, 1613);
+        } finally {
+          usage.dispose();
+        }
+      });
+    },
+  );
+  testWidgets(
+    'replacing one retained remote image with another invalidates its receipt',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        await settings.setProviderConfig(
+          'Test',
+          settings
+              .getProviderConfig('Test')
+              .copyWith(
+                modelOverrides: {
+                  'opaque': {
+                    'input': ['text', 'image'],
+                    'remoteImageUrls': true,
+                    'requestBudget': {'imageCount': 1},
+                  },
+                },
+              ),
+        );
+        final old = ChatMessage(
+          id: 'old-picture',
+          role: 'user',
+          conversationId: 'one',
+          parts: [
+            const TextPart('Old image'),
+            const ImagePart(
+              uri: 'https://example.test/old.png',
+              mime: 'image/png',
+            ),
+          ],
+        );
+        await append(old);
+        await append(
+          ChatMessage(
+            id: 'later-user',
+            role: 'user',
+            conversationId: 'one',
+            content: 'Draw something',
+          ),
+        );
+        final g = generation();
+        final usage = usageService(g)..setActiveConversation('one');
+        try {
+          final prepared = await prepare(g);
+          final im = prepared.imageContext!, oldRef = im.images.single;
+          await im.project({
+            'messages': [
+              {
+                'role': 'user',
+                'content': [
+                  {
+                    'type': 'image_url',
+                    'image_url': {'url': oldRef.reference},
+                  },
+                ],
+              },
+            ],
+          });
+          final reply = ChatMessage(
+            id: 'new-picture',
+            role: 'assistant',
+            conversationId: 'one',
+            parts: [
+              const TextPart('Done'),
+              const ImagePart(
+                uri: 'https://example.test/new.png',
+                mime: 'image/png',
+              ),
+            ],
+          );
+          await append(reply);
+          final projected = await preview(g);
+          final newContext = projected.imageContext!;
+          final kept = [
+            for (final item in await newContext.preview())
+              if (item.included) item.image.uri,
+          ];
+          expect(im.lastRequestImageCount, 1);
+          expect(kept, ['https://example.test/new.png']);
+          await recordInput(usage, prepared, reply);
+          await usage.lastRefresh;
+          expect(usage.current!.state, isNot(ContextUsageState.exact));
+        } finally {
+          usage.dispose();
+        }
+      });
+    },
+  );
+
+  testWidgets('Claude tool-call placeholders preserve the measured reply', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.runAsync(() async {
+      await settings.setProviderConfig(
+        'Test',
+        settings
+            .getProviderConfig('Test')
+            .copyWith(providerType: ProviderKind.claude),
+      );
+      await seedUser('Read the file');
+      final g = generation();
+      final first = await prepare(g);
+      final reply = ChatMessage(
+        id: 'claude-reply',
+        conversationId: 'one',
+        role: 'assistant',
+        modelId: 'opaque',
+        providerId: 'Test',
+        parts: [
+          const ToolCallPart(
+            '{"id":"tool-use","name":"read_file","arguments":{},"content":"tool output"}',
+          ),
+          const AssistantRoundEndPart(),
+          const TextPart('answer'),
+        ],
+      );
+      await append(reply);
+      final p = await preview(g);
+      final replay = p.apiMessages
+          .where((m) => m[imageContextOwnerKey] == reply.id)
+          .map((m) => [m['role'], m['content']])
+          .toList();
+      expect(replay.any((row) => row.first == 'tool'), isTrue);
+      final usage = usageService(g)..setActiveConversation('one');
+      try {
+        await recordInput(usage, first, reply);
+        await usage.lastRefresh;
+        expect(usage.current!.usedTokens, 610);
+      } finally {
+        usage.dispose();
+      }
+    });
+  });
+
+  testWidgets('replacing a local Markdown image invalidates its receipt', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.runAsync(() async {
+      await settings.setProviderConfig(
+        'Test',
+        settings
+            .getProviderConfig('Test')
+            .copyWith(
+              modelOverrides: {
+                'opaque': {
+                  'input': ['text', 'image'],
+                },
+              },
+            ),
+      );
+      await settings.setSendMarkdownImageLinksAsImages(true);
+      final imageFile = File('${directory.path}/diagram.png');
+      await imageFile.writeAsBytes(
+        img.encodePng(img.Image(width: 8, height: 8)),
+      );
+      await seedUser('Describe ![diagram](${imageFile.path})');
+      final g = generation();
+      final prepared = await prepare(g);
+      final originalImage = prepared.imageContext!.images.single;
+      final originalWire = await prepared.imageContext!.project({
+        'messages': [
+          {
+            'role': 'user',
+            'content': [
+              {
+                'type': 'image_url',
+                'image_url': {'url': originalImage.reference},
+              },
+            ],
+          },
+        ],
+      });
+      expect(prepared.imageContext!.lastRequestImageCount, 1);
+      final reply = ChatMessage(
+        id: 'media-reply',
+        conversationId: 'one',
+        role: 'assistant',
+        content: 'reply',
+      );
+      await append(reply);
+      final usage = usageService(g)..setActiveConversation('one');
+      try {
+        await recordInput(usage, prepared, reply);
+        await usage.lastRefresh;
+        expect(usage.current!.state, ContextUsageState.exact);
+        await imageFile.writeAsBytes(
+          img.encodePng(img.Image(width: 1024, height: 1024)),
+        );
+        final after = await preview(g);
+        final changed = after.imageContext!;
+        final changedWire = await changed.project({
+          'messages': [
+            {
+              'role': 'user',
+              'content': [
+                {
+                  'type': 'image_url',
+                  'image_url': {'url': changed.images.single.reference},
+                },
+              ],
+            },
+          ],
+        });
+        expect(jsonEncode(changedWire), isNot(jsonEncode(originalWire)));
+        await usage.refresh('one', force: true);
+        expect(usage.current!.state, isNot(ContextUsageState.exact));
+      } finally {
+        usage.dispose();
+      }
+    });
+  });
   testWidgets('image exclusion replaces OCR without freezing the result', (
     tester,
   ) async {
@@ -1349,7 +1796,7 @@ void main() {
             final usage = usageService(g)..setActiveConversation('one');
             try {
               if (exact) await record(usage, await prepare(g));
-              final draft = List.filled(2000, 'word').join(' ');
+              final draft = 'word' * 2000;
               await usage.refresh('one', draftText: draft, force: true);
               final before = usage.current!;
               expect(before.buckets.draft, 2000);
@@ -1424,7 +1871,12 @@ void main() {
             await pending;
             expect(usage.current, isNull);
             final snapshot = usage.snapshot('one')!;
-            expect(snapshot.state, ContextUsageState.exact);
+            expect(
+              snapshot.state,
+              latestDraft.isEmpty
+                  ? ContextUsageState.exact
+                  : ContextUsageState.estimated,
+            );
             expect(snapshot.buckets.draft, estimateTokens(latestDraft));
             expect(snapshot.usedTokens, 10 + estimateTokens(latestDraft));
           } finally {
@@ -1445,10 +1897,7 @@ void main() {
         final g = generation();
         final usage = usageService(g)..setActiveConversation('one');
         try {
-          final typed = usage.refresh(
-            'one',
-            draftText: List.filled(2000, 'word').join(' '),
-          );
+          final typed = usage.refresh('one', draftText: 'word' * 2000);
           // Supersede its pending memory check before any snapshot is published.
           final background = usage.refresh('one');
           await Future.wait([typed, background]);

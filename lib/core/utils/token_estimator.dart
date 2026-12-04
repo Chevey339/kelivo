@@ -1,12 +1,3 @@
-/// Heuristic token estimator ported from tokenx
-/// (https://github.com/johannschopplich/tokenx, MIT).
-///
-/// LobeHub calls the same algorithm as `estimateTokenCount`. Segmentation,
-/// short-lowercase-word handling, digit grouping, CJK/kana/hangul weights,
-/// other-language ratios, and structural whitespace match that source. Pure
-/// Dart so [estimateTokens] can run inside `Isolate.run`.
-library;
-
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -19,91 +10,45 @@ const int kToolDefinitionOverheadTokens = 8;
 
 const int _unknownImageTokens = 1000;
 
-/// JS `\s` (no `/u` flag): ASCII whitespace plus the Unicode separators
-/// ECMA-262 includes in `\s`.
-const String _jsWhitespaceClass =
-    r'[ \f\n\r\t\v\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]';
+/// Four UTF-8 bytes per token, rounded up, as in the Codex text estimator.
+/// Count scalars in place so a large attachment needs no encoded byte buffer.
+int estimateTokens(String text) =>
+    estimateTokensFromBytes(utf8ByteLength(text));
 
-const String _punctuationClass = r'[.,!?;(){}[\]<>:/\\|@#$%^&*+=`~_"-]';
+int estimateTokensFromBytes(int bytes) => (bytes + 3) ~/ 4;
 
-final RegExp _tokenSplitPattern = RegExp(
-  '($_jsWhitespaceClass+|$_punctuationClass+)',
-);
-final RegExp _whitespaceOnly = RegExp('^$_jsWhitespaceClass+\$');
-final RegExp _structuredWhitespace = RegExp('\\n$_jsWhitespaceClass');
-final RegExp _punctuationChar = RegExp(_punctuationClass);
-final RegExp _nonAscii = RegExp(r'[\u0080-\uFFFF]');
-final RegExp _cjk = RegExp(
-  r'[\u4E00-\u9FFF\u3400-\u4DBF\u3000-\u30FF\uFF00-\uFFEF'
-  r'\u2E80-\u2EFF\u31C0-\u31EF\u3200-\u32FF\u3300-\u33FF'
-  r'\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF]',
-);
-final RegExp _numeric = RegExp(r'^\d+$');
-final RegExp _lowercaseWord = RegExp(r'^[a-z]+$');
-
-const int _defaultCharsPerToken = 7;
-const int _shortTokenThreshold = 3;
-const int _lowercaseWordSingleTokenLength = 8;
-const int _punctuationCharsPerToken = 6;
-const double _kanaCharsPerToken = 1.4;
-const double _hangulCharsPerToken = 1.65;
-const double _hanziCharsPerToken = 1.15;
-
-class _LanguageConfig {
-  const _LanguageConfig(this.pattern, this.averageCharsPerToken);
-
-  final RegExp pattern;
-  final double averageCharsPerToken;
+int utf8ByteLength(String text) {
+  var bytes = 0;
+  for (final rune in text.runes) {
+    bytes += switch (rune) {
+      <= 0x7F => 1,
+      <= 0x7FF => 2,
+      <= 0xFFFF => 3,
+      _ => 4,
+    };
+  }
+  return bytes;
 }
 
-final List<_LanguageConfig> _languageConfigs = [
-  _LanguageConfig(RegExp(r'[äöüßẞ]', caseSensitive: false), 3),
-  _LanguageConfig(
-    RegExp(r'[éèêëàâîïôûùüÿçœæáíóúñ]', caseSensitive: false),
-    4.5,
-  ),
-  _LanguageConfig(RegExp(r'[ąćęłńóśźżěščřžýůúďťň]', caseSensitive: false), 2.5),
-  _LanguageConfig(RegExp(r'[\u0430-\u044F\u0451]', caseSensitive: false), 6),
-  _LanguageConfig(RegExp(r'[\u03AC-\u03CE]', caseSensitive: false), 3),
-  _LanguageConfig(
-    RegExp(
-      // Supported by the VM; the analyzer's regexp parser rejects this Unicode
-      // property. Covered by token_estimator_test's emoji/reference samples.
-      // ignore: valid_regexps
-      r'^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Component}]*$',
-      unicode: true,
-    ),
-    0.9,
-  ),
-];
+/// Count a streamed text as a single string, including surrogate pairs split
+/// across two deltas. Rounding is applied once, at the point of use.
+class TokenTextSize {
+  int _bytes = 0;
+  bool _endsWithHighSurrogate = false;
 
-int estimateTokens(String text) {
-  if (text.isEmpty) return 0;
+  int get bytes => _bytes;
+  int get tokens => estimateTokensFromBytes(_bytes);
 
-  var tokenCount = 0;
-  var previousSegment = '';
-  for (final segment in _splitKeepingDelimiters(text)) {
-    tokenCount += _estimateSegmentTokens(segment, previousSegment);
-    previousSegment = segment;
-  }
-  return tokenCount;
-}
-
-/// JS `String.split` with a capturing regex keeps the separators. Dart's
-/// `split` drops them, so we replay `allMatches` and emit both sides.
-Iterable<String> _splitKeepingDelimiters(String text) sync* {
-  var start = 0;
-  for (final match in _tokenSplitPattern.allMatches(text)) {
-    if (match.start > start) {
-      yield text.substring(start, match.start);
+  void add(String text) {
+    if (text.isEmpty) return;
+    _bytes += utf8ByteLength(text);
+    final first = text.codeUnitAt(0);
+    if (_endsWithHighSurrogate && first >= 0xdc00 && first <= 0xdfff) {
+      // The two unmatched halves were priced at three bytes each, the pair at four.
+      _bytes -= 2;
     }
-    if (match.end > match.start) {
-      yield match.group(0)!;
-    }
-    start = match.end;
-  }
-  if (start < text.length) {
-    yield text.substring(start);
+    final last = text.codeUnitAt(text.length - 1);
+    _endsWithHighSurrogate = last >= 0xd800 && last <= 0xdbff;
   }
 }
 
@@ -128,86 +73,6 @@ int estimateToolsTokens(List<Map<String, dynamic>> tools) {
   if (tools.isEmpty) return 0;
   return estimateTokens(jsonEncode(tools)) +
       tools.length * kToolDefinitionOverheadTokens;
-}
-
-int _estimateSegmentTokens(String segment, String previousSegment) {
-  if (_whitespaceOnly.hasMatch(segment)) {
-    if (_structuredWhitespace.hasMatch(segment)) return 1;
-    final last = previousSegment.isEmpty
-        ? ''
-        : previousSegment[previousSegment.length - 1];
-    return segment.contains('\n') && !_punctuationChar.hasMatch(last) ? 1 : 0;
-  }
-
-  final languageCharsPerToken = _languageCharsPerToken(segment);
-  if (languageCharsPerToken != null) {
-    return (segment.runes.length / languageCharsPerToken).ceil();
-  }
-
-  if (_cjk.hasMatch(segment)) {
-    return _estimateCjkTokens(segment);
-  }
-
-  if (_numeric.hasMatch(segment)) {
-    return (segment.length / 3).ceil();
-  }
-
-  if (segment.length <= _shortTokenThreshold) {
-    return 1;
-  }
-
-  if (segment.length <= _lowercaseWordSingleTokenLength &&
-      _lowercaseWord.hasMatch(segment)) {
-    return 1;
-  }
-
-  if (_punctuationChar.hasMatch(segment)) {
-    return (segment.length / _punctuationCharsPerToken).ceil();
-  }
-
-  return (segment.length / _defaultCharsPerToken).ceil();
-}
-
-double? _languageCharsPerToken(String segment) {
-  // JS `[\u0080-\uFFFF]` matches BMP non-ASCII *and* surrogate code units, so
-  // supplementary-plane emoji still enter this loop. Dart `runes` above 0xFFFF
-  // must be treated the same; the BMP regex alone would skip them.
-  if (!_nonAscii.hasMatch(segment) && !segment.runes.any((r) => r > 0xFFFF)) {
-    return null;
-  }
-  for (final config in _languageConfigs) {
-    if (config.pattern.hasMatch(segment)) {
-      return config.averageCharsPerToken;
-    }
-  }
-  return null;
-}
-
-int _estimateCjkTokens(String segment) {
-  var kanaCount = 0;
-  var hangulCount = 0;
-  var hanziCount = 0;
-  for (final codePoint in segment.runes) {
-    if (codePoint >= 0x3040 && codePoint <= 0x30FF) {
-      kanaCount++;
-    } else if (_isHangulCodePoint(codePoint)) {
-      hangulCount++;
-    } else {
-      hanziCount++;
-    }
-  }
-  return (hanziCount / _hanziCharsPerToken +
-          kanaCount / _kanaCharsPerToken +
-          hangulCount / _hangulCharsPerToken)
-      .ceil();
-}
-
-bool _isHangulCodePoint(int codePoint) {
-  return (codePoint >= 0xAC00 && codePoint <= 0xD7AF) ||
-      (codePoint >= 0x1100 && codePoint <= 0x11FF) ||
-      (codePoint >= 0x3130 && codePoint <= 0x318F) ||
-      (codePoint >= 0xA960 && codePoint <= 0xA97F) ||
-      (codePoint >= 0xD7B0 && codePoint <= 0xD7FF);
 }
 
 int _openaiHighDetailImageTokens(int width, int height) {

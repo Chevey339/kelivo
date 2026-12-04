@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:Kelivo/core/providers/settings_provider.dart' show ProviderKind;
 import 'package:Kelivo/core/utils/token_estimator.dart';
@@ -11,44 +10,45 @@ void main() {
       expect(estimateTokens(''), 0);
     });
 
-    test('table-driven tokenx samples', () {
-      const cases = <(String, int)>[
-        ('123', 1),
-        ('1234567890', 4),
-        ('hello', 1),
-        ('Hello', 1),
-        ('Hello world', 2),
-        ('The quick brown fox jumps over the lazy dog.', 10),
-        ('Hello\n  world', 3),
-        ('Hello\n\nworld', 3),
-        ('Hello\nworld', 3),
-        ('Hello,\nworld', 3),
-        ('こんにちはみなさん', 7),
-        ('人工智能技术发展迅速', 9),
-        ('안녕하세요반갑습니다', 7),
-        ('你好', 2),
-        ('你好hello', 7),
-        ('你好世界', 4),
-        ('function add(a, b) {\n  return a + b;\n}', 15),
-        ('{"name":"kelivo","count":12}', 9),
-        ('Café über uns', 4),
-        ('Привет мир', 2),
-        ('🏀🔥', 3),
-        ('Gutenberg™', 2),
-        ('https://example.com/path/to/resource', 11),
-        ('User: hello\n\nAssistant: hi', 8),
-      ];
-      for (final (text, tokens) in cases) {
-        expect(estimateTokens(text), tokens, reason: text);
-      }
+    test('counts four UTF-8 bytes per token across script boundaries', () {
+      expect(estimateTokens('abcd'), 1);
+      expect(estimateTokens('abcde'), 2);
+      expect(estimateTokens('你好hello'), 3);
+      expect(
+        estimateTokens(
+          '请检查ContextUsageService里的estimateFinalAssistantTokens，看看RequestHistoryContext会不会重复统计。',
+        ),
+        29,
+      );
+      expect(estimateTokens('中' * 400), 300);
+      expect(estimateTokens('${'中' * 200}${'a' * 400}'), 250);
     });
 
-    test('digit grouping and long ASCII runs', () {
-      expect(estimateTokens('a' * 1000), 143);
-      expect(estimateTokens('中' * 400), 348);
-      expect(estimateTokens('${'中' * 200}${'a' * 400}'), 522);
+    test('matches UTF-8 for supplementary, combining and unpaired scalars', () {
+      for (final text in [
+        'hello\n  world',
+        'é🐈中\u0301',
+        '👩🏽‍💻',
+        String.fromCharCodes([0xd800, 0x61, 0xdc00]),
+      ]) {
+        expect(estimateTokens(text), (utf8.encode(text).length + 3) ~/ 4);
+      }
     });
   });
+
+  test(
+    'streamed segments match a single count even across split surrogates',
+    () {
+      const text = 'a你好👩🏽‍💻x\uD800';
+      final count = TokenTextSize();
+      for (var i = 0; i < text.length; i++) {
+        count.add(text.substring(i, i + 1));
+        count.add('');
+      }
+      expect(count.bytes, utf8.encode(text).length);
+      expect(count.tokens, estimateTokens(text));
+    },
+  );
 
   group('estimateImageTokens', () {
     test('unknown or non-positive dimensions are 1000', () {
@@ -146,115 +146,4 @@ void main() {
       );
     });
   });
-
-  test('cross-checks samples against the tokenx JS reference', () async {
-    final samples = <String>[
-      'The quick brown fox jumps over the lazy dog.',
-      'function add(a, b) {\n  return a + b;\n}',
-      '{"name":"kelivo","count":12}',
-      '人工智能技术发展迅速',
-      'こんにちはみなさん',
-    ];
-
-    late ProcessResult probe;
-    try {
-      probe = await Process.run('node', ['-e', 'process.stdout.write("ok")']);
-    } on ProcessException {
-      markTestSkipped('node is not available');
-      return;
-    }
-    if (probe.exitCode != 0 || probe.stdout != 'ok') {
-      markTestSkipped('node is not available');
-      return;
-    }
-
-    final script = File(
-      '${Directory.systemTemp.path}/kelivo_tokenx_crosscheck.js',
-    );
-    await script.writeAsString(_tokenxJsReference);
-    final result = await Process.run('node', [
-      script.path,
-      jsonEncode(samples),
-    ]);
-    expect(result.exitCode, 0, reason: result.stderr.toString());
-    final jsCounts = (jsonDecode(result.stdout as String) as List<dynamic>)
-        .cast<int>();
-    expect(jsCounts, hasLength(samples.length));
-    for (var i = 0; i < samples.length; i++) {
-      expect(
-        estimateTokens(samples[i]),
-        jsCounts[i],
-        reason: 'JS mismatch for ${jsonEncode(samples[i])}',
-      );
-    }
-  });
 }
-
-/// Compact copy of johannschopplich/tokenx `estimateTokenCount` (MIT).
-const String _tokenxJsReference = r'''
-const PATTERNS = {
-  whitespace: /^\s+$/,
-  structuredWhitespace: /\n\s/,
-  nonAscii: /[\u0080-\uFFFF]/,
-  cjk: /[\u4E00-\u9FFF\u3400-\u4DBF\u3000-\u30FF\uFF00-\uFFEF\u2E80-\u2EFF\u31C0-\u31EF\u3200-\u32FF\u3300-\u33FF\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF]/,
-  numeric: /^\d+$/,
-  punctuation: /[.,!?;(){}[\]<>:/\\|@#$%^&*+=`~_"-]/,
-  lowercaseWord: /^[a-z]+$/,
-}
-const TOKEN_SPLIT_PATTERN = new RegExp(`(\\s+|${PATTERNS.punctuation.source}+)`)
-const DEFAULT_LANGUAGE_CONFIGS = [
-  { pattern: /[äöüßẞ]/i, averageCharsPerToken: 3 },
-  { pattern: /[éèêëàâîïôûùüÿçœæáíóúñ]/i, averageCharsPerToken: 4.5 },
-  { pattern: /[ąćęłńóśźżěščřžýůúďťň]/i, averageCharsPerToken: 2.5 },
-  { pattern: /[\u0430-\u044F\u0451]/i, averageCharsPerToken: 6 },
-  { pattern: /[\u03AC-\u03CE]/i, averageCharsPerToken: 3 },
-  { pattern: /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Component}]*$/u, averageCharsPerToken: 0.9 },
-]
-function estimateTokenCount(text) {
-  if (!text) return 0
-  let tokenCount = 0
-  let previousSegment = ""
-  for (const segment of text.split(TOKEN_SPLIT_PATTERN)) {
-    if (segment) {
-      tokenCount += estimateSegmentTokens(segment, previousSegment)
-      previousSegment = segment
-    }
-  }
-  return tokenCount
-}
-function estimateSegmentTokens(segment, previousSegment) {
-  if (PATTERNS.whitespace.test(segment)) {
-    if (PATTERNS.structuredWhitespace.test(segment)) return 1
-    return segment.includes("\n") && !PATTERNS.punctuation.test(previousSegment.slice(-1)) ? 1 : 0
-  }
-  if (!PATTERNS.nonAscii.test(segment)) {
-    return finishAscii(segment)
-  }
-  for (const config of DEFAULT_LANGUAGE_CONFIGS) {
-    if (segment.search(config.pattern) !== -1) {
-      return Math.ceil(Array.from(segment).length / config.averageCharsPerToken)
-    }
-  }
-  if (PATTERNS.cjk.test(segment)) return estimateCjkTokens(segment)
-  return finishAscii(segment)
-}
-function finishAscii(segment) {
-  if (PATTERNS.numeric.test(segment)) return Math.ceil(segment.length / 3)
-  if (segment.length <= 3) return 1
-  if (segment.length <= 8 && PATTERNS.lowercaseWord.test(segment)) return 1
-  if (PATTERNS.punctuation.test(segment)) return Math.ceil(segment.length / 6)
-  return Math.ceil(segment.length / 7)
-}
-function estimateCjkTokens(segment) {
-  let kanaCount = 0, hangulCount = 0, hanziCount = 0
-  for (const character of segment) {
-    const codePoint = character.codePointAt(0)
-    if (codePoint >= 0x3040 && codePoint <= 0x30FF) kanaCount++
-    else if ((codePoint >= 0xAC00 && codePoint <= 0xD7AF) || (codePoint >= 0x1100 && codePoint <= 0x11FF) || (codePoint >= 0x3130 && codePoint <= 0x318F) || (codePoint >= 0xA960 && codePoint <= 0xA97F) || (codePoint >= 0xD7B0 && codePoint <= 0xD7FF)) hangulCount++
-    else hanziCount++
-  }
-  return Math.ceil(hanziCount / 1.15 + kanaCount / 1.4 + hangulCount / 1.65)
-}
-const samples = JSON.parse(process.argv[2])
-process.stdout.write(JSON.stringify(samples.map(estimateTokenCount)))
-''';

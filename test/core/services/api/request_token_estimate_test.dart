@@ -5,6 +5,40 @@ import 'package:Kelivo/core/services/api/request_token_estimate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('native transport bytes do not count as prompt text', () {
+    Map<String, dynamic> request(String encoded) => {
+      'input': [
+        {
+          'type': 'reasoning',
+          'encrypted_content': encoded,
+          'summary': 'visible',
+        },
+        {'type': 'redacted_thinking', 'data': encoded},
+        {'type': 'thinking', 'thinking': 'visible', 'signature': encoded},
+        {'type': 'input_file', 'file_data': encoded},
+        {
+          'type': 'file',
+          'file': {'file_data': encoded},
+        },
+        {
+          'type': 'input_audio',
+          'input_audio': {'data': encoded},
+        },
+        {
+          'type': 'document',
+          'source': {'type': 'base64', 'data': encoded},
+        },
+        {
+          'inlineData': {'mimeType': 'application/pdf', 'data': encoded},
+        },
+      ],
+    };
+    expect(
+      estimateRequestInput(request('A' * 10000), ProviderKind.openai),
+      estimateRequestInput(request('A'), ProviderKind.openai),
+    );
+  });
+
   test('native replay metadata does not change the input estimate', () {
     final user = {'role': 'user', 'content': 'the same user text'};
     int estimate(Map item) => estimateRequestInput({

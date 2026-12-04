@@ -466,7 +466,7 @@ void main() {
     );
   });
 
-  testWidgets('calibrated exact breakdown shows buckets and no note', (
+  testWidgets('a calibrated breakdown with a draft shows estimated usage', (
     tester,
   ) async {
     final snapshot = usageSnap(
@@ -482,10 +482,7 @@ void main() {
       ),
     );
 
-    expect(
-      find.text('Total is exact; the breakdown is estimated in proportion'),
-      findsOneWidget,
-    );
+    expect(find.text('Estimated'), findsOneWidget);
     expect(find.text('System prompt'), findsOneWidget);
     expect(find.text('Messages'), findsOneWidget);
     expect(find.text('Draft'), findsOneWidget);

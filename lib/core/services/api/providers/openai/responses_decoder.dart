@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../../models/token_usage.dart';
+import '../../../../utils/token_estimator.dart';
 import '../../stream/sse_event.dart';
 import '../../stream/stream_chunk.dart';
 import '../../stream/stream_chunk_decoder.dart';
@@ -65,7 +66,7 @@ class ResponsesStreamDecoder implements StreamChunkDecoder {
 
   String? finishReason;
   bool completed = false;
-  int approxCompletionChars = 0;
+  final completionSize = TokenTextSize();
 
   final _outputItems = <int, Map<String, dynamic>>{};
   final _pendingOutput = <int>{};
@@ -230,7 +231,7 @@ class ResponsesStreamDecoder implements StreamChunkDecoder {
     if (type == 'response.output_text.delta') {
       final delta = obj['delta'];
       if (delta is String && delta.isNotEmpty) {
-        approxCompletionChars += delta.length;
+        completionSize.add(delta);
         chunks.add(TextDelta(id: _textSeriesId(obj), text: delta));
       }
       return;
@@ -421,7 +422,7 @@ class ResponsesStreamDecoder implements StreamChunkDecoder {
     if (output is Map) {
       final content = (output['content'] ?? '').toString();
       if (content.isNotEmpty) {
-        approxCompletionChars += content.length;
+        completionSize.add(content);
         chunks.add(TextDelta(id: _ids.text(), text: content));
       }
       if (obj['usage'] != null) {

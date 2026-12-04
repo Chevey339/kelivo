@@ -99,5 +99,13 @@ void main() {
     expect(segments.first.text, prefix);
     expect(segments.last.source, ContextSource.chatHistory);
     expect(segments.last.text, '用户本轮输入');
+    final recorded = ContextLogMessage.fromJson({
+      'role': 'user',
+      'segments': [
+        {'source': 'memorySnapshot', 'text': message['content'], 'tokens': 987},
+      ],
+    });
+    expect(recorded.segments, hasLength(2));
+    expect(recorded.tokens, 987);
   });
 }

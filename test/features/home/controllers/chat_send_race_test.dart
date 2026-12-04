@@ -1,4 +1,6 @@
 import 'package:Kelivo/features/safe_launch/safe_launch.dart';
+import 'package:Kelivo/features/home/services/context_usage_service.dart';
+import 'package:Kelivo/core/providers/world_book_provider.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart'
     show ReasoningSegmentData;
 import 'package:Kelivo/core/database/app_database.dart';
@@ -627,9 +629,11 @@ void main() {
     List<dynamic>? storedAssistants,
     BusinessPreferences? assistantPreferences,
     bool withInstructionInjections = false,
+    bool withContextUsage = false,
   }) async {
     HomePageController? controller;
     InstructionInjectionProvider? injections;
+    WorldBookProvider? books;
     late McpProvider mcp;
     late Zone sendZone;
     final baseUrl = 'http://${server.address.address}:${server.port}/v1';
@@ -676,13 +680,18 @@ void main() {
       mcp = McpProvider(preferences: createBusinessTestPreferences());
       addTearDown(mcp.dispose);
       await mcp.loaded;
-      if (withInstructionInjections) {
+      if (withInstructionInjections || withContextUsage) {
         final provider = InstructionInjectionProvider(
           preferences: assistantPrefs,
         );
         await provider.initialize();
         addTearDown(provider.dispose);
         injections = provider;
+      }
+      if (withContextUsage) {
+        books = WorldBookProvider(preferences: assistantPrefs);
+        await books!.initialize();
+        addTearDown(books!.dispose);
       }
       if (storedAssistants == null && assistantPreferences == null) {
         final assistantId = await assistantProvider.addAssistant(
@@ -706,6 +715,19 @@ void main() {
             ChangeNotifierProvider<InstructionInjectionProvider>.value(
               value: injections!,
             ),
+          if (withContextUsage) ...[
+            ChangeNotifierProvider<WorldBookProvider>.value(value: books!),
+            ChangeNotifierProvider(
+              create: (_) => ContextUsageService(
+                chatService: service,
+                settings: settings,
+                assistants: assistantProvider,
+                instructions: injections!,
+                worldBooks: books!,
+                toolChanges: mcp,
+              ),
+            ),
+          ],
           ChangeNotifierProvider<McpProvider>.value(value: mcp),
           ChangeNotifierProvider<McpToolService>(
             create: (_) => McpToolService(),
@@ -6337,6 +6359,66 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
   }
 
   testWidgets(
+    'a send with an unused context reader keeps the provider receipt',
+    (tester) async {
+      final controller = await pumpHarness(tester, withContextUsage: true);
+      final usage = tester
+          .element(find.byType(_ControllerHarness))
+          .read<ContextUsageService>();
+      await tester.runAsync(() async {
+        await settings.disableTitleGeneration();
+        await settings.disableSuggestionGeneration();
+        await settings.setCurrentModel('SiliconFlow', 'gpt-4.1');
+        await assistantProvider.updateAssistant(
+          assistantProvider.currentAssistant!.copyWith(
+            localToolIds: [AskUserToolNames.askUser],
+          ),
+        );
+        await settings.setCompressionDefaults(
+          const CompressionConfig(replaceConsumedTools: true),
+        );
+        final conversation = await openConversation(controller);
+        usage.setActiveConversation(conversation.id);
+        late Map<String, dynamic> sent;
+        apiOverride = (request, body) async {
+          sent = body;
+          request.response.headers.contentType = ContentType(
+            'text',
+            'event-stream',
+            charset: 'utf-8',
+          );
+          request.response.write(
+            'data: ${jsonEncode({
+              'choices': [
+                {
+                  'index': 0,
+                  'delta': {'role': 'assistant', 'content': 'done'},
+                  'finish_reason': 'stop',
+                },
+              ],
+              'usage': {'prompt_tokens': 600, 'completion_tokens': 10},
+            })}\n\ndata: [DONE]\n\n',
+          );
+          await request.response.close();
+        };
+        await controller.sendMessage(ChatInputData(text: 'First question'));
+        await waitFor(
+          () =>
+              !controller.chatController.isConversationLoading(
+                conversation.id,
+              ) &&
+              usage.current?.state == ContextUsageState.exact,
+          'completed receipt',
+        );
+        expect(jsonEncode(sent['tools']), contains(AskUserToolNames.askUser));
+        expect(jsonEncode(sent['tools']), isNot(contains('read_chat_context')));
+        expect(usage.current!.usedTokens, 610);
+      });
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
     'undo skips compression for one turn while consumed tools stay replaceable',
     (tester) async {
       final controller = await pumpHarness(tester);
@@ -6497,7 +6579,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
         await service.addMessage(
           conversationId: conversation.id,
           role: 'user',
-          content: 'OLD_HISTORY ${'history ' * (needsReview ? 300 : 2000)}',
+          content: 'OLD_HISTORY ${'old ' * (needsReview ? 300 : 2000)}',
         );
         await service.addMessage(
           conversationId: conversation.id,
@@ -6507,7 +6589,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
         await service.addMessage(
           conversationId: conversation.id,
           role: 'user',
-          content: 'RECENT_TURN ${'keep ' * (needsReview ? 3250 : 2750)}',
+          content: 'RECENT_TURN ${'new ' * (needsReview ? 3250 : 2750)}',
         );
         await service.addMessage(
           conversationId: conversation.id,
@@ -6524,7 +6606,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
               request,
               summary: true,
               summaryText: needsReview && summaries.length == 1
-                  ? 'long ' * 480
+                  ? 'sum ' * 480
                   : 'COMPACT_HANDOFF',
             );
           } else {

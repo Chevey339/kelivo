@@ -425,7 +425,7 @@ void main() {
         contextWindowTokens: 32000,
         generate: (_, _, _, _) async => result('summary'),
       ),
-      materials: ['Short introduction.', 'history ' * 40000],
+      materials: ['Short introduction.', 'old ' * 40000],
       background: '',
     );
     final preview = planner.preview();

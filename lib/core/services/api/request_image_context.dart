@@ -204,6 +204,12 @@ class RequestImageContext {
   /// within this generation; original attachments and settings are untouched.
   final bool omitImages;
   int lastRequestImageCount = 0;
+  Set<String> lastIncludedImageSources = const {};
+  final Map<String, String> _localImageVersions = {};
+  Map<String, String> get localImageVersions =>
+      Map.unmodifiable(_localImageVersions);
+  String? localImageVersion(ChatContextImage image) =>
+      _localImageVersions[image.exclusionKey];
   final Set<String> viewImageUris;
   final activeHandles = <String>{};
   final _generatedReferencesInRequest = <String>{};
@@ -1095,9 +1101,10 @@ class RequestImageContext {
     final file = await _localAssetFile(image);
     if (file == null) return null;
     final stat = await file.stat();
-    return stat.type == FileSystemEntityType.file
-        ? ImageContextPlanner.base64Bytes(stat.size)
-        : null;
+    if (stat.type != FileSystemEntityType.file) return null;
+    _localImageVersions[image.exclusionKey] =
+        '${stat.size}:${stat.modified.microsecondsSinceEpoch}:${stat.changed.microsecondsSinceEpoch}';
+    return ImageContextPlanner.base64Bytes(stat.size);
   }
 
   /// Native compaction can retain encoded pixels without their local reference.
@@ -1540,6 +1547,7 @@ class RequestImageContext {
     bool preserveSources = false,
   }) async {
     if (omitImages) {
+      lastIncludedImageSources = const {};
       lastRequestImageCount = 0;
       final projected = _projectTools(
         _mapBody(
@@ -1835,6 +1843,7 @@ class RequestImageContext {
         )) {
       await _includeInlineImageSources(externalUrls, includedImageSources);
     }
+    lastIncludedImageSources = includedImageSources;
     final projectedTools = _projectTools(
       projected,
       this,

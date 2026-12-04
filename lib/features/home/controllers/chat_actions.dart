@@ -16,6 +16,7 @@ import '../../../core/services/api/request_history_context.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/response_incomplete_exception.dart';
 import '../../../core/services/api/request_token_estimate.dart';
+import '../../../core/services/api/chat_api_helpers.dart' show customBody;
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../core/models/context_operation.dart';
 import '../../../core/models/context_compression_task.dart';
@@ -55,6 +56,7 @@ import '../../../core/models/assistant_regex.dart';
 import '../services/ask_user_interaction_service.dart';
 import '../../chat/utils/thinking_tag_parser.dart';
 import '../services/context_usage_service.dart';
+import '../services/context_assembly.dart';
 import '../services/message_generation_service.dart';
 import '../services/tool_approval_service.dart';
 import 'active_streaming_message_store.dart';
@@ -2788,7 +2790,6 @@ class ChatActions {
       });
       _contextReaders[state.messageId] = reader;
       history.referenceResults = reader.replacements;
-      ctx.toolDefs.add(readChatContextDefinition);
     }
     liveSettings.addListener(settingsChanged);
     chatService.addListener(settingsChanged);
@@ -2950,7 +2951,11 @@ class ChatActions {
         temperature: assistant?.temperature,
         topP: assistant?.topP,
         maxTokens: assistant?.maxTokens,
-        tools: ctx.toolDefs.isEmpty ? null : ctx.toolDefs,
+        tools: _contextReaders.containsKey(state.messageId)
+            ? [...ctx.toolDefs, readChatContextDefinition]
+            : ctx.toolDefs.isEmpty
+            ? null
+            : ctx.toolDefs,
         onToolCall: onToolCall,
         extraHeaders: ctx.extraHeaders,
         extraBody: ctx.extraBody,
@@ -3363,30 +3368,57 @@ class ChatActions {
       cacheWriteTokens: finalCacheWriteTokens,
       durationMs: finalDurationMs,
     );
-    final usage = state.usage;
-    final usageService = contextUsage;
-    if (usage != null && usageService != null) {
-      final assistant = state.ctx.assistant;
-      // Persisting the reply must not wait on usage bookkeeping.
-      unawaited(
-        usageService.recordUsage(
-          conversationId: conversationId,
-          providerKey: state.ctx.providerKey,
-          modelId: state.ctx.modelId,
-          assistantId: assistant is Assistant ? assistant.id : null,
-          usage: usage,
-          assistantMessage: finalizedMessage,
-          requestConfiguration: state.ctx.contextUsageConfiguration,
-          requestRevision: state.ctx.contextUsageRevision,
-        ),
-      );
-    }
     try {
       await _finalizeStreamingCheckpoint(
         finalizedMessage,
         terminalState: GenerationRunState.completed,
       );
       state.terminalPersisted = true;
+      final usage = state.usage;
+      final usageService = contextUsage;
+      if (usage != null && usageService != null) {
+        final assistant = state.ctx.assistant;
+        final overrides = customBody(
+          state.ctx.config,
+          state.ctx.modelId,
+          assistantBody: state.ctx.extraBody,
+        );
+        // A caller-supplied transcript or server-side continuation can cover a
+        // different window from the locally assembled conversation.
+        final replacesHistory = const {
+          'messages',
+          'input',
+          'contents',
+          'previous_response_id',
+          'conversation',
+          'cachedContent',
+        }.any(overrides.containsKey);
+        // The context preview must see the complete persisted reply before it
+        // can mark the end of the history covered by this usage.
+        unawaited(
+          usageService.recordUsage(
+            conversationId: conversationId,
+            providerKey: state.ctx.providerKey,
+            modelId: state.ctx.modelId,
+            assistantId: assistant is Assistant ? assistant.id : null,
+            usage: usage,
+            assistantMessage: finalizedMessage,
+            requestConfiguration:
+                replacesHistory ||
+                    (_historyContexts[messageId]?.changedHistory ?? false) ||
+                    finalizedMessage.content != state.fullContentRaw
+                ? null
+                : state.ctx.contextUsageConfiguration,
+            requestRevision: state.ctx.contextUsageRevision,
+            sentInput: ContextSentInput.fromRequest(
+              messages: state.ctx.apiMessages,
+              tools: state.ctx.toolDefs,
+              imageContext: state.ctx.imageContext,
+            ),
+          ),
+        );
+      }
+
       state.ctx.settings.refreshBalanceAfterReply(state.ctx.providerKey);
 
       await onAssistantMessageFinished?.call(finalizedMessage);

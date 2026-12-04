@@ -816,10 +816,14 @@ class MessageBuilderService {
   /// Remove internal keys before provider requests.
   void stripInternalRevisionIds(List<Map<String, dynamic>> apiMessages) {
     for (final message in apiMessages) {
-      message.remove(internalRevisionIdKey);
-      message.remove('_contextSummary');
-      message.remove(kelivoContextSegmentsKey);
+      stripInternalRevisionTags(message);
     }
+  }
+
+  static void stripInternalRevisionTags(Map<String, dynamic> message) {
+    message.remove(internalRevisionIdKey);
+    message.remove('_contextSummary');
+    message.remove(kelivoContextSegmentsKey);
   }
 
   void _tagFrozenUserPrompt(

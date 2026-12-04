@@ -11,6 +11,7 @@ import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/conversation.dart';
 import '../../../core/models/conversation_prompt_settings.dart';
+import '../../../core/models/conversation_mcp_settings.dart';
 import '../../../core/models/model_spec.dart';
 import '../../../core/models/token_usage.dart';
 import '../../../core/providers/assistant_provider.dart';
@@ -84,6 +85,13 @@ ContextUsageConfiguration contextUsageConfiguration({
     assistant?.id ?? assistantId,
     ProviderConfig.classify(providerKey, explicitType: config.providerType),
     ModelSpecResolver.instance.spec(config, modelId),
+    config.baseUrl,
+    config.chatPath,
+    config.useResponseApi,
+    config.oauthProvider,
+    jsonEncode(config.customBody),
+    jsonEncode(config.customHeaders),
+    jsonEncode(config.modelOverrides[modelId]),
     jsonEncode(config.requestBudgetForModel(modelId).toJson()),
     settings.textAttachmentLimitBytes,
     jsonEncode(assistant?.toJson()),
@@ -135,6 +143,25 @@ class ContextUsageBuckets {
     this.search = 0,
     this.mcpTools = 0,
   });
+
+  factory ContextUsageBuckets.fromEstimate(
+    ContextEstimateResult counts, {
+    ContextUsageBuckets base = const ContextUsageBuckets(),
+    int draft = 0,
+  }) => ContextUsageBuckets(
+    system: base.system + counts.system,
+    injections: base.injections + counts.injections,
+    history: base.history + counts.history,
+    tools: base.tools + counts.tools,
+    attachments: base.attachments + counts.attachments,
+    memory: base.memory + counts.memory,
+    worldBook: base.worldBook + counts.worldBook,
+    skills: base.skills + counts.skills,
+    workspace: base.workspace + counts.workspace,
+    search: base.search + counts.search,
+    mcpTools: base.mcpTools + counts.mcpTools,
+    draft: draft,
+  );
 
   final int system;
   final int injections;
@@ -252,7 +279,7 @@ ContextUsageBuckets? calibrateContextUsageBuckets({
 
 class ContextUsageSnapshot {
   const ContextUsageSnapshot({
-    required this.state,
+    required this._state,
     required this.buckets,
     required this.usedTokens,
     required this.contextWindow,
@@ -267,7 +294,12 @@ class ContextUsageSnapshot {
     this.lastRequestInputTokens,
   });
 
-  final ContextUsageState state;
+  final ContextUsageState _state;
+  // Draft edits change the displayed number without invalidating the receipt.
+  ContextUsageState get state =>
+      _state == ContextUsageState.exact && buckets.draft > 0
+      ? ContextUsageState.estimated
+      : _state;
   final ContextUsageBuckets buckets;
   final int usedTokens;
   final int? contextWindow;
@@ -313,7 +345,7 @@ class ContextUsageSnapshot {
     int? lastRequestInputTokens,
   }) {
     return ContextUsageSnapshot(
-      state: state ?? this.state,
+      state: state ?? _state,
       buckets: buckets ?? this.buckets,
       usedTokens: usedTokens ?? this.usedTokens,
       contextWindow: contextWindow ?? this.contextWindow,
@@ -340,6 +372,7 @@ class ContextUsageService extends ChangeNotifier {
     required this._instructions,
     required this._worldBooks,
     this._memories,
+    this._toolChanges,
     this._assemble,
     this._staleRefreshDelay = const Duration(milliseconds: 800),
     Future<T> Function<T>(T Function() computation)? runEstimate,
@@ -349,6 +382,7 @@ class ContextUsageService extends ChangeNotifier {
     _instructions.addListener(_onSettingsOrAssistantChanged);
     _worldBooks.addListener(_onSettingsOrAssistantChanged);
     _memories?.addListener(_onMemoryChanged);
+    _toolChanges?.addListener(_onToolsChanged);
     ModelCatalogService.instance.addListener(_onSettingsOrAssistantChanged);
     ModelListMetadataCache.instance.addListener(_onSettingsOrAssistantChanged);
   }
@@ -359,6 +393,7 @@ class ContextUsageService extends ChangeNotifier {
   final InstructionInjectionProvider _instructions;
   final WorldBookProvider _worldBooks;
   final MemoryProviderV2? _memories;
+  final Listenable? _toolChanges;
   ContextAssemblyPreviewFn? _assemble;
   final Duration _staleRefreshDelay;
   final Future<T> Function<T>(T Function() computation) _runEstimate;
@@ -368,8 +403,10 @@ class ContextUsageService extends ChangeNotifier {
   final Map<String, int> _inFlight = <String, int>{};
   final Map<String, int> _memoryChecks = <String, int>{};
   final Map<String, Timer> _debounce = <String, Timer>{};
-  final Map<String, _ExactAnchor> _anchors = <String, _ExactAnchor>{};
+  final Map<String, ({int? revision, Object ticket})> _usageReceipts = {};
+  final Map<String, _UsageAnchor> _anchors = <String, _UsageAnchor>{};
   final Map<String, Object?> _snapshotConfigurations = <String, Object?>{};
+  final Map<String, int> _previewHistoryRevisions = {};
   final Map<String, String?> _memorySnapshotHashes = {};
   final Map<String, DraftTokenCounter> _draftCounters = {};
 
@@ -436,9 +473,8 @@ class ContextUsageService extends ChangeNotifier {
       final snap = _snapshots[conversationId];
       final revision = _chatService.contextRevision(conversationId);
       if (snap != null &&
-          snap.revision != revision &&
+          (snap.revision != revision || !_hasCurrentHistory(conversationId)) &&
           snap.state != ContextUsageState.none) {
-        _clearExactAnchor(conversationId);
         _snapshots[conversationId] = snap.copyWith(
           state: ContextUsageState.stale,
         );
@@ -460,9 +496,31 @@ class ContextUsageService extends ChangeNotifier {
     required ChatMessage assistantMessage,
     Object? requestConfiguration,
     int? requestRevision,
+    ContextSentInput? sentInput,
   }) async {
+    if (_disposed || usage.promptTokens <= 0) return;
+    final ticket = Object();
     try {
+      final before = _resolvedIdentity(conversationId);
+      if (before == null ||
+          before.providerKey != providerKey ||
+          before.modelId != modelId) {
+        return;
+      }
+      final previousRevision = _usageReceipts[conversationId]?.revision;
+      if (previousRevision != null &&
+          requestRevision != null &&
+          requestRevision < previousRevision &&
+          previousRevision <= _chatService.contextRevision(conversationId)) {
+        return;
+      }
+      _usageReceipts[conversationId] = (
+        revision: requestRevision ?? previousRevision,
+        ticket: ticket,
+      );
       await _recordUsage(
+        before: before,
+        ticket: ticket,
         conversationId: conversationId,
         providerKey: providerKey,
         modelId: modelId,
@@ -470,16 +528,20 @@ class ContextUsageService extends ChangeNotifier {
         assistantMessage: assistantMessage,
         requestConfiguration: requestConfiguration,
         requestRevision: requestRevision,
+        sentInput: sentInput,
       );
     } catch (_) {
-      if (!_disposed) {
-        _clearExactAnchor(conversationId);
+      if (!_disposed &&
+          identical(_usageReceipts[conversationId]?.ticket, ticket)) {
+        _clearAnchor(conversationId);
         unawaited(refresh(conversationId, force: true));
       }
     }
   }
 
   Future<void> _recordUsage({
+    required _ResolvedIdentity before,
+    required Object ticket,
     required String conversationId,
     required String providerKey,
     required String modelId,
@@ -487,49 +549,51 @@ class ContextUsageService extends ChangeNotifier {
     required ChatMessage assistantMessage,
     required Object? requestConfiguration,
     required int? requestRevision,
+    required ContextSentInput? sentInput,
   }) async {
-    if (_disposed || usage.promptTokens <= 0) return;
     // Pin the revision before the memory read so a change made meanwhile
     // invalidates the anchor instead of adopting it.
     final revision = _chatService.contextRevision(conversationId);
-    final before = _resolvedIdentity(conversationId);
-    if (before == null) return;
     // Auto-compaction can change the revision during a request. Its input
     // usage remains a historical measurement even when it cannot calibrate
     // the current window. Record it before awaiting so a later response wins.
-    if (before.providerKey == providerKey && before.modelId == modelId) {
-      final previous = _snapshots[conversationId];
-      final snapshot =
-          previous?.providerKey == providerKey && previous?.modelId == modelId
-          ? previous!
-          : ContextUsageSnapshot(
-              state: ContextUsageState.none,
-              buckets: const ContextUsageBuckets(),
-              usedTokens: 0,
-              contextWindow: before.contextWindow,
-              conversationId: conversationId,
-              revision: revision,
-              providerKey: providerKey,
-              modelId: modelId,
-              assistantId: before.assistantId,
-              computedAt: null,
-            );
-      _snapshots[conversationId] = snapshot.copyWith(
-        lastRequestInputTokens: usage.promptTokens,
-      );
-    }
+    final priorSnapshot = _snapshots[conversationId];
+    final snapshot =
+        priorSnapshot?.providerKey == providerKey &&
+            priorSnapshot?.modelId == modelId
+        ? priorSnapshot!
+        : ContextUsageSnapshot(
+            state: ContextUsageState.none,
+            buckets: const ContextUsageBuckets(),
+            usedTokens: 0,
+            contextWindow: before.contextWindow,
+            conversationId: conversationId,
+            revision: revision,
+            providerKey: providerKey,
+            modelId: modelId,
+            assistantId: before.assistantId,
+            computedAt: null,
+          );
+    _snapshots[conversationId] = snapshot.copyWith(
+      lastRequestInputTokens: usage.promptTokens,
+    );
     final memoryHash = await _readMemoryHash(before);
-    if (_disposed) return;
+    if (_disposed ||
+        !identical(_usageReceipts[conversationId]?.ticket, ticket)) {
+      return;
+    }
     _memorySnapshotHashes[conversationId] = memoryHash;
     final resolved = _resolvedIdentity(conversationId);
-    if (requestRevision != revision ||
-        _chatService.contextRevision(conversationId) != revision ||
+    if (requestRevision == null ||
+        (sentInput == null &&
+            (requestRevision != revision ||
+                _chatService.contextRevision(conversationId) != revision)) ||
         requestConfiguration == null ||
         resolved == null ||
         resolved.providerKey != providerKey ||
         resolved.modelId != modelId ||
         resolved.configuration != requestConfiguration) {
-      _clearExactAnchor(conversationId);
+      _clearAnchor(conversationId);
       unawaited(refresh(conversationId, force: true));
       return;
     }
@@ -547,9 +611,16 @@ class ContextUsageService extends ChangeNotifier {
     final storedAssistantId = resolved.assistantId;
     final configuration = requestConfiguration;
     _snapshotConfigurations[conversationId] = configuration;
-    _anchors[conversationId] = _ExactAnchor(
+    // A previously queued estimate (including its error handler) cannot replace this receipt.
+    _inFlight[conversationId] = (_inFlight[conversationId] ?? 0) + 1;
+    final anchor = _anchors[conversationId] = _UsageAnchor(
+      sentInput: sentInput,
+      reply: sentInput == null
+          ? null
+          : (id: assistantMessage.id, text: assistantMessage.content),
+      measuredOutput: usage.completionTokens > 0,
       total: used,
-      revision: revision,
+      revision: requestRevision,
       computedAt: computedAt,
       providerKey: providerKey,
       modelId: modelId,
@@ -563,7 +634,9 @@ class ContextUsageService extends ChangeNotifier {
     _snapshots[conversationId] = ContextUsageSnapshot(
       state: hasUnknownNativeTokens
           ? ContextUsageState.opaque
-          : ContextUsageState.exact,
+          : sentInput != null
+          ? ContextUsageState.estimated
+          : anchor.state,
       buckets: buckets,
       usedTokens: hasUnknownNativeTokens ? buckets.total : used + draft,
       contextWindow: window,
@@ -595,6 +668,9 @@ class ContextUsageService extends ChangeNotifier {
     final initial = _resolvedIdentity(conversationId);
     if (initial == null) return;
     final revision = _chatService.contextRevision(conversationId);
+    final historyRevision = _chatService.compressionHistoryRevision(
+      conversationId,
+    );
     final check = (_memoryChecks[conversationId] ?? 0) + 1;
     _memoryChecks[conversationId] = check;
     int? generation;
@@ -614,6 +690,7 @@ class ContextUsageService extends ChangeNotifier {
       final existing = _snapshots[conversationId];
       if (!force &&
           existing != null &&
+          _anchors[conversationId]?.boundary == null &&
           _isFresh(existing, conversationId, resolved)) {
         _foldDraft(conversationId, existing);
         return;
@@ -622,9 +699,11 @@ class ContextUsageService extends ChangeNotifier {
       // A cache hit must not cancel an already-running forced recalibration.
       generation = (_inFlight[conversationId] ?? 0) + 1;
       _inFlight[conversationId] = generation;
-      final keepExact = _anchorMatches(conversationId, revision, resolved);
+      final anchor = _anchors[conversationId];
+      final matching = anchor != null && anchor.matches(resolved);
+      final sameRevision = matching && anchor.revision == revision;
       _snapshotConfigurations[conversationId] = resolved.configuration;
-      if (!keepExact) {
+      if (!sameRevision) {
         _snapshots[conversationId] = ContextUsageSnapshot(
           state: ContextUsageState.computing,
           buckets: existing?.buckets ?? const ContextUsageBuckets(),
@@ -662,19 +741,33 @@ class ContextUsageService extends ChangeNotifier {
               assistantId: resolved.assistantId,
             );
       if (_disposed || _inFlight[conversationId] != generation) return;
-      final job = ContextEstimateJob(preview: preview, kind: resolved.kind);
-      final estimated = await _runEstimate(job.call);
+      final opaque = preview.apiMessages.any(
+        (m) => m[nativeCompactionMessageKey] is Map,
+      );
+      final job = ContextEstimateJob(
+        preview: preview,
+        kind: resolved.kind,
+        measuredReply: !opaque && matching ? anchor.reply : null,
+        previousBoundary: !opaque && matching ? anchor.boundary : null,
+        sentInput: !opaque && matching ? anchor.sentInput : null,
+      );
+      final measurement = await _runEstimate(job.measure);
       if (_disposed || _inFlight[conversationId] != generation) return;
       final latestMemoryHash = await _readMemoryHash(resolved);
       if (_disposed || _inFlight[conversationId] != generation) return;
-      if (_chatService.contextRevision(conversationId) != revision) return;
+      if (_chatService.contextRevision(conversationId) != revision ||
+          _chatService.compressionHistoryRevision(conversationId) !=
+              historyRevision) {
+        _scheduleRefresh(conversationId);
+        return;
+      }
       if (_resolvedIdentity(conversationId)?.configuration !=
           resolved.configuration) {
         return;
       }
       if (latestMemoryHash != memoryHash) {
         _memorySnapshotHashes[conversationId] = latestMemoryHash;
-        _clearExactAnchor(conversationId);
+        _clearAnchor(conversationId);
         final snapshot = _snapshots[conversationId];
         if (snapshot != null) {
           _snapshots[conversationId] = snapshot.copyWith(
@@ -685,28 +778,16 @@ class ContextUsageService extends ChangeNotifier {
         _scheduleRefresh(conversationId);
         return;
       }
-      final buckets = ContextUsageBuckets(
-        system: estimated.system,
-        injections: estimated.injections,
-        history: estimated.history,
-        tools: estimated.tools,
-        attachments: estimated.attachments,
-        draft: _draftCounters[conversationId]?.tokens ?? 0,
-        memory: estimated.memory,
-        worldBook: estimated.worldBook,
-        skills: estimated.skills,
-        workspace: estimated.workspace,
-        search: estimated.search,
-        mcpTools: estimated.mcpTools,
-      );
+      if (!identical(anchor, _anchors[conversationId])) return;
+      _previewHistoryRevisions[conversationId] = historyRevision;
       _snapshots[conversationId] = _snapshotFromEstimate(
         conversationId: conversationId,
         revision: revision,
         resolved: resolved,
-        buckets: buckets,
-        opaque: preview.apiMessages.any(
-          (m) => m[nativeCompactionMessageKey] is Map,
-        ),
+        measurement: measurement,
+        opaque: opaque,
+        sameRevision: sameRevision,
+        messageCount: preview.apiMessages.length,
       );
       notifyListeners();
     } catch (error, stack) {
@@ -721,7 +802,7 @@ class ContextUsageService extends ChangeNotifier {
         tag: 'ContextUsage',
       );
       final fallback = _snapshots[conversationId];
-      _clearExactAnchor(conversationId);
+      _clearAnchor(conversationId);
       _snapshots[conversationId] =
           fallback?.copyWith(state: ContextUsageState.failed) ??
           ContextUsageSnapshot(
@@ -748,6 +829,7 @@ class ContextUsageService extends ChangeNotifier {
     _instructions.removeListener(_onSettingsOrAssistantChanged);
     _worldBooks.removeListener(_onSettingsOrAssistantChanged);
     _memories?.removeListener(_onMemoryChanged);
+    _toolChanges?.removeListener(_onToolsChanged);
     ModelCatalogService.instance.removeListener(_onSettingsOrAssistantChanged);
     ModelListMetadataCache.instance.removeListener(
       _onSettingsOrAssistantChanged,
@@ -768,8 +850,10 @@ class ContextUsageService extends ChangeNotifier {
     required String conversationId,
     required int revision,
     required _ResolvedIdentity resolved,
-    required ContextUsageBuckets buckets,
-    bool opaque = false,
+    required ContextEstimateMeasurement measurement,
+    required bool opaque,
+    required bool sameRevision,
+    required int messageCount,
   }) {
     final anchor = _anchors[conversationId];
     final previous = _snapshots[conversationId];
@@ -778,88 +862,70 @@ class ContextUsageService extends ChangeNotifier {
             previous?.modelId == resolved.modelId
         ? previous?.lastRequestInputTokens
         : null;
-    if (opaque) {
-      return ContextUsageSnapshot(
-        state: ContextUsageState.opaque,
-        buckets: buckets,
-        usedTokens: buckets.total,
-        contextWindow: resolved.contextWindow,
-        conversationId: conversationId,
-        revision: revision,
-        providerKey: resolved.providerKey,
-        modelId: resolved.modelId,
-        assistantId: resolved.assistantId,
-        computedAt: DateTime.now(),
-        hasUnknownNativeTokens: true,
-        lastRequestInputTokens: lastRequestInputTokens,
+    final draft = _draftCounters[conversationId]?.tokens ?? 0;
+    final counts = measurement.counts;
+    var buckets = ContextUsageBuckets.fromEstimate(counts, draft: draft);
+    var used = buckets.total;
+    var state = opaque ? ContextUsageState.opaque : ContextUsageState.estimated;
+    var calibrated = false;
+    var computedAt = DateTime.now();
+    final boundary = measurement.boundary;
+    if (!opaque && anchor != null && boundary != null) {
+      if (measurement.measuredPrefix case final prefix?) {
+        anchor.buckets = calibrateContextUsageBuckets(
+          estimated: ContextUsageBuckets.fromEstimate(prefix),
+          anchorTotal: anchor.total,
+        );
+        anchor.boundary = boundary;
+        anchor.sentInput = null;
+        anchor.reply = null;
+      }
+      buckets = ContextUsageBuckets.fromEstimate(
+        counts,
+        base: anchor.buckets ?? const ContextUsageBuckets(),
+        draft: draft,
       );
-    }
-    if (anchor != null && _anchorMatches(conversationId, revision, resolved)) {
-      final calibrated = calibrateContextUsageBuckets(
+      used = anchor.total + counts.total + draft;
+      calibrated = anchor.buckets != null;
+      if (boundary.length == messageCount) {
+        state = anchor.state;
+        computedAt = anchor.computedAt;
+      }
+    } else if (!opaque &&
+        sameRevision &&
+        anchor != null &&
+        anchor.sentInput == null &&
+        anchor.boundary == null) {
+      final scaled = calibrateContextUsageBuckets(
         estimated: buckets,
         anchorTotal: anchor.total,
       );
-      if (calibrated != null) {
-        return ContextUsageSnapshot(
-          state: ContextUsageState.exact,
-          buckets: calibrated,
-          usedTokens: anchor.total + calibrated.draft,
-          contextWindow: resolved.contextWindow,
-          conversationId: conversationId,
-          revision: revision,
-          providerKey: resolved.providerKey,
-          modelId: resolved.modelId,
-          assistantId: resolved.assistantId,
-          computedAt: anchor.computedAt,
-          calibrated: true,
-          lastRequestInputTokens: lastRequestInputTokens,
-        );
-      }
-      return ContextUsageSnapshot(
-        state: ContextUsageState.exact,
-        buckets: ContextUsageBuckets(draft: buckets.draft),
-        usedTokens: anchor.total + buckets.draft,
-        contextWindow: resolved.contextWindow,
-        conversationId: conversationId,
-        revision: revision,
-        providerKey: resolved.providerKey,
-        modelId: resolved.modelId,
-        assistantId: resolved.assistantId,
-        computedAt: anchor.computedAt,
-        lastRequestInputTokens: lastRequestInputTokens,
-      );
+      buckets = scaled ?? ContextUsageBuckets(draft: draft);
+      used = anchor.total + draft;
+      calibrated = scaled != null;
+      state = anchor.state;
+      computedAt = anchor.computedAt;
+    } else {
+      _clearAnchor(conversationId);
     }
-    _clearExactAnchor(conversationId);
     return ContextUsageSnapshot(
-      state: ContextUsageState.estimated,
+      state: state,
       buckets: buckets,
-      usedTokens: buckets.total,
+      usedTokens: used,
       contextWindow: resolved.contextWindow,
       conversationId: conversationId,
       revision: revision,
       providerKey: resolved.providerKey,
       modelId: resolved.modelId,
       assistantId: resolved.assistantId,
-      computedAt: DateTime.now(),
+      computedAt: computedAt,
+      hasUnknownNativeTokens: opaque,
+      calibrated: calibrated,
       lastRequestInputTokens: lastRequestInputTokens,
     );
   }
 
-  bool _anchorMatches(
-    String conversationId,
-    int revision,
-    _ResolvedIdentity resolved,
-  ) {
-    final anchor = _anchors[conversationId];
-    return anchor != null &&
-        anchor.revision == revision &&
-        anchor.providerKey == resolved.providerKey &&
-        anchor.modelId == resolved.modelId &&
-        anchor.assistantId == resolved.assistantId &&
-        anchor.configuration == resolved.configuration;
-  }
-
-  void _clearExactAnchor(String conversationId) {
+  void _clearAnchor(String conversationId) {
     _anchors.remove(conversationId);
   }
 
@@ -884,15 +950,22 @@ class ContextUsageService extends ChangeNotifier {
         snapshot.state != ContextUsageState.opaque) {
       return false;
     }
-    return snapshot.revision == _chatService.contextRevision(conversationId) &&
+    return _hasCurrentHistory(conversationId) &&
+        snapshot.revision == _chatService.contextRevision(conversationId) &&
         snapshot.providerKey == resolved.providerKey &&
         snapshot.modelId == resolved.modelId &&
         snapshot.assistantId == resolved.assistantId &&
         _snapshotConfigurations[conversationId] == resolved.configuration;
   }
 
+  bool _hasCurrentHistory(String id) =>
+      _previewHistoryRevisions[id] ==
+      _chatService.compressionHistoryRevision(id);
+
   void _listenRevision(String conversationId) {
-    final listenable = _chatService.contextRevisionListenable(conversationId);
+    final listenable = _chatService.compressionHistoryRevisionListenable(
+      conversationId,
+    );
     void listener() => _onActiveRevisionChanged(conversationId);
     listenable.addListener(listener);
     _revisionListenable = listenable;
@@ -914,9 +987,8 @@ class ContextUsageService extends ChangeNotifier {
     final snap = _snapshots[conversationId];
     final revision = _chatService.contextRevision(conversationId);
     if (snap != null &&
-        snap.revision != revision &&
+        (snap.revision != revision || !_hasCurrentHistory(conversationId)) &&
         snap.state != ContextUsageState.none) {
-      _clearExactAnchor(conversationId);
       _snapshots[conversationId] = snap.copyWith(
         state: ContextUsageState.stale,
       );
@@ -929,6 +1001,25 @@ class ContextUsageService extends ChangeNotifier {
     final id = _activeConversationId;
     if (id == null) return;
     _syncResolvedIdentity();
+  }
+
+  void _onToolsChanged() {
+    final ids = _snapshots.keys.where((id) {
+      final conversation = _chatService.getConversation(id);
+      final assistant = _assistants.resolveConversationAssistant(
+        conversation?.assistantId,
+      );
+      return ConversationMcpSettings.effectiveServerIds(
+        assistant,
+        conversation,
+      ).isNotEmpty;
+    }).toList();
+    for (final id in ids) {
+      _inFlight[id] = (_inFlight[id] ?? 0) + 1;
+      _snapshots[id] = _snapshots[id]!.copyWith(state: ContextUsageState.stale);
+      _scheduleRefresh(id);
+    }
+    if (ids.contains(_activeConversationId)) notifyListeners();
   }
 
   void _onMemoryChanged() {
@@ -955,7 +1046,7 @@ class ContextUsageService extends ChangeNotifier {
         _snapshotConfigurations[id] == resolved.configuration) {
       return;
     }
-    _clearExactAnchor(id);
+    _clearAnchor(id);
     _inFlight[id] = (_inFlight[id] ?? 0) + 1;
     _snapshots[id] = snap.copyWith(state: ContextUsageState.stale);
     notifyListeners();
@@ -1013,8 +1104,11 @@ class ContextUsageService extends ChangeNotifier {
   }
 }
 
-class _ExactAnchor {
-  const _ExactAnchor({
+class _UsageAnchor {
+  _UsageAnchor({
+    required this.sentInput,
+    required this.reply,
+    required this.measuredOutput,
     required this.total,
     required this.revision,
     required this.computedAt,
@@ -1023,6 +1117,21 @@ class _ExactAnchor {
     required this.assistantId,
     required this.configuration,
   });
+
+  ({String id, String text})? reply;
+  ContextSentInput? sentInput;
+  final bool measuredOutput;
+  ContextEstimateBoundary? boundary;
+  ContextUsageBuckets? buckets;
+
+  ContextUsageState get state =>
+      measuredOutput ? ContextUsageState.exact : ContextUsageState.estimated;
+
+  bool matches(_ResolvedIdentity identity) =>
+      providerKey == identity.providerKey &&
+      modelId == identity.modelId &&
+      assistantId == identity.assistantId &&
+      configuration == identity.configuration;
 
   final int total;
   final int revision;

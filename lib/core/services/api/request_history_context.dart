@@ -341,6 +341,12 @@ class RequestHistoryContext {
     return projected;
   }
 
+  /// A receipt for projected summaries or abbreviated tool output cannot
+  /// calibrate a preview of the original transcript.
+  bool get changedHistory =>
+      _replacement != null ||
+      _toolReferences.keys.any(_pendingToolCalls.contains);
+
   void roundCompleted() {
     if (!isCancelled()) consumedToolCalls.addAll(_pendingToolCalls);
   }

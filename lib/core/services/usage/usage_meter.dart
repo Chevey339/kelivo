@@ -1,6 +1,7 @@
 import '../../models/token_usage.dart';
 import '../../models/usage_event.dart';
 import '../../utils/model_cost.dart';
+import '../../utils/token_estimator.dart';
 import '../api/stream/stream_chunk.dart';
 
 /// Turns the chunks of one `sendMessageStream` call into ledger requests.
@@ -48,10 +49,10 @@ final class UsageMeter {
 
   /// What earlier requests produced and their tools returned. Every later
   /// request sends it back as input.
-  final _TextSize _carried = _TextSize();
+  int _carriedBytes = 0;
 
   /// Tool results of the request still open; the next one carries them.
-  final _TextSize _results = _TextSize();
+  int _resultBytes = 0;
 
   /// An HTTP request left. Before any output it is the truest start time.
   void dispatched() {
@@ -84,7 +85,7 @@ final class UsageMeter {
         // Tools can wait on approval past midnight; the request is dated now.
         _round.endedAt = _now();
       case ToolCallResult(:final output):
-        if (output is String) _results.add(output);
+        if (output is String) _resultBytes += utf8ByteLength(output);
         if (_roundEnded) _next = _Round(_clock.elapsedMicroseconds);
       case RetryAttemptStart():
         // The failed attempt's partial output is not part of this request.
@@ -110,10 +111,8 @@ final class UsageMeter {
 
   /// Moves on to the request after the one just written.
   void _advance(_Round? next) {
-    _carried
-      ..absorb(_round.output)
-      ..absorb(_results);
-    _results.clear();
+    _carriedBytes += _round.output.bytes + _resultBytes;
+    _resultBytes = 0;
     // Without a round end the next request is already under way.
     _round = next ?? (_Round(_clock.elapsedMicroseconds)..dispatched = true);
     _next = null;
@@ -162,7 +161,7 @@ final class UsageMeter {
     }
     if (!reported || status != UsageStatus.ok) {
       if (input == 0) {
-        input = estimateInput() + _carried.tokens;
+        input = estimateInput() + estimateTokensFromBytes(_carriedBytes);
         estimated = estimated || input > 0;
       }
       final guessed = round.output.tokens;
@@ -219,31 +218,5 @@ class _Round {
   int? lastAt;
   bool dispatched = false;
   DateTime? endedAt;
-  final _TextSize output = _TextSize();
-}
-
-/// A running, rough token count of text.
-class _TextSize {
-  int _wide = 0;
-  int _narrow = 0;
-
-  void add(String text) {
-    for (var i = 0; i < text.length; i++) {
-      if (text.codeUnitAt(i) >= 0x2E80) {
-        _wide++;
-      } else {
-        _narrow++;
-      }
-    }
-  }
-
-  void absorb(_TextSize other) {
-    _wide += other._wide;
-    _narrow += other._narrow;
-  }
-
-  void clear() => _wide = _narrow = 0;
-
-  /// CJK text runs near one token per character, other text near four.
-  int get tokens => (_wide / 1.15 + _narrow / 4).ceil();
+  final TokenTextSize output = TokenTextSize();
 }

@@ -166,7 +166,7 @@ void main() {
       addTearDown(counter.dispose);
       counter.update(List.filled(50000, 'word').join(' '));
       await counter.flush();
-      expect(counter.tokens, 50000);
+      expect(counter.tokens, 62500);
     },
   );
 }

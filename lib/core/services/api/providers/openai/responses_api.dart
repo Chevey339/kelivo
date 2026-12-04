@@ -2,6 +2,7 @@ import '../../../network/inline_response.dart';
 import '../../../network/provider_http_exception.dart';
 import '../../../../models/image_context.dart';
 import '../../request_image_context.dart';
+import '../../request_token_estimate.dart';
 import '../../../custom_request_merger.dart';
 import '../../../../models/provider_oauth.dart';
 import 'dart:async';
@@ -13,6 +14,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../../models/model_spec.dart';
 import '../../../../models/token_usage.dart';
+import '../../../../utils/token_estimator.dart';
 import '../../../../providers/settings_provider.dart';
 import '../../../../../utils/app_directories.dart';
 import '../../../../../utils/sandbox_path_resolver.dart';
@@ -214,14 +216,15 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
   required ReasoningRequest reasoning,
   required TokenUsage? initialUsage,
   required int streamRound,
-  required int approxPromptTokens,
-  required int approxCompletionChars,
+  required http.Request initialRequest,
+  required int approxCompletionBytes,
   bool stream = true,
   StreamRoundRunner? retryRound,
 }) async* {
   var usage = initialUsage;
   String? finishReason;
-  var chars = approxCompletionChars;
+  var lastRequest = initialRequest;
+  var completionBytes = approxCompletionBytes;
   var round = streamRound;
   var currentInput = <Map<String, dynamic>>[];
   var outputItemsForAppend = firstOutputItems;
@@ -254,7 +257,7 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
       ];
     },
     sendFollowUp: () async* {
-      usage = const TokenUsage();
+      usage = null;
       final body2 = <String, dynamic>{
         'model': upstreamModelId,
         'input': [
@@ -309,6 +312,7 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
         ),
       );
       req2.body = await RequestImageContext.encodeBody(body2);
+      lastRequest = req2;
       final http.StreamedResponse resp2;
       try {
         resp2 = await client.send(req2);
@@ -378,7 +382,7 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
           }
         }
         if (text.isEmpty) text.write(obj['output_text'] ?? '');
-        chars += text.length;
+        completionBytes = utf8ByteLength(text.toString());
         yield* emitDelta(
           ids: StreamChunkIds('round-${round++}'),
           content: text.toString(),
@@ -403,7 +407,7 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
         );
         finishReason = followUpDecoder.finishReason;
         usage = followUpDecoder.usage ?? usage;
-        chars += followUpDecoder.approxCompletionChars;
+        completionBytes = followUpDecoder.completionSize.bytes;
         outputItemsForAppend = followUpDecoder.outputItems;
         respCalls2.addAll({
           for (final call in followUpDecoder.takeFunctionCalls())
@@ -431,13 +435,18 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
       }
     },
     takeCallsAfterRound: () => lastCalls,
-    finish: () {
-      final approxTotal = approxPromptTokens + (chars / 4).round();
-      return emitDone(
+    finish: () async* {
+      yield* emitDone(
         ids: StreamChunkIds('finish'),
         finishReason: finishReason,
         usage: usage,
-        totalTokens: usage?.totalTokens ?? approxTotal,
+        totalTokens:
+            usage?.totalTokens ??
+            await estimateSentRequestTotal(
+              lastRequest.bodyBytes,
+              ProviderKind.openai,
+              completionBytes,
+            ),
       );
     },
     retryRound: retryRound,

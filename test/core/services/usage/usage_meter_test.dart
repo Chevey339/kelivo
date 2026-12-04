@@ -180,14 +180,14 @@ void main() {
     final m = meter();
     m.dispatched();
     m.add(TextDelta(id: 't', text: '汉' * 400));
-    // 40 Latin characters in and 400 Chinese ones out, counted four a token.
+    // The adapter used characters/4. The ledger counts 1,200 UTF-8 output bytes.
     m.add(const Usage(TokenUsage(totalTokens: 110), estimated: true));
     m.finish(UsageStatus.ok);
 
     final event = events.single;
     expect(event.estimated, isTrue);
     expect(event.usage.promptTokens, 40);
-    expect(event.usage.completionTokens, 348);
+    expect(event.usage.completionTokens, 300);
   });
 
   test('a total fills in the side that was not reported', () {

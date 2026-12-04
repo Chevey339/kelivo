@@ -208,7 +208,7 @@ void main() {
     conversation: conversation,
   );
 
-  String tokenWords(int count) => List.filled(count, 'aa').join(' ');
+  String tokenWords(int count) => 'abcd' * count;
 
   test('model list metadata refreshes the active context window', () async {
     final chat = await createChat();
@@ -1148,7 +1148,7 @@ void main() {
       );
       usage.setActiveConversation(conversation.id);
       await usage.refresh(conversation.id);
-      expect(usage.current!.usedTokens, 1);
+      expect(usage.current!.usedTokens, estimateTokens('short'));
       final sentConfiguration = requestConfiguration(providers);
       await settings.setMemoryRulesPromptEn(tokenWords(100));
       await usage.refresh(conversation.id);
@@ -1426,7 +1426,7 @@ void main() {
 
     final snap = usage.snapshot(conversation.id)!;
     final expected = 100 + estimateTokens(content) + estimateTokens(reasoning);
-    expect(snap.state, ContextUsageState.exact);
+    expect(snap.state, ContextUsageState.estimated);
     expect(snap.usedTokens, expected);
     expect(snap.contextWindow, 1000);
     expect(snap.ratio, expected / 1000);
@@ -1606,7 +1606,7 @@ void main() {
 
       await usage.refresh(conversation.id, draftText: 'typed later');
       final folded = usage.snapshot(conversation.id)!;
-      expect(folded.state, ContextUsageState.exact);
+      expect(folded.state, ContextUsageState.estimated);
       expect(folded.calibrated, isTrue);
       expect(folded.buckets.draft, estimateTokens('typed later'));
       expect(folded.usedTokens, 41646 + folded.buckets.draft);
@@ -1856,6 +1856,113 @@ void main() {
     expect(usage.snapshot(conversation.id)!.state, ContextUsageState.exact);
     expect(usage.snapshot(conversation.id)!.usedTokens, 41646);
   });
+
+  test(
+    'append uses the final request once, and an edit drops its receipt',
+    () async {
+      final chat = await createChat();
+      final providers = await createProviders();
+      final id = (await chat.createDraftConversation(title: 'Append')).id;
+      final first = await chat.addMessage(
+        conversationId: id,
+        role: 'user',
+        content: 'old',
+      );
+      final reply = await chat.addMessage(
+        conversationId: id,
+        role: 'assistant',
+        content: 'done',
+      );
+      final usage = createUsage(
+        chat: chat,
+        settings: providers.settings,
+        assistants: providers.assistants,
+        useRealIsolate: true,
+        assemble:
+            ({
+              required conversationId,
+              required providerKey,
+              required modelId,
+              required assistantId,
+            }) async {
+              final messages = await chat.loadMessages(conversationId);
+              return ContextAssemblyPreview.fromApiMessages(
+                apiMessages: [
+                  for (final m in messages)
+                    {
+                      'role': m.role,
+                      'content': m.content,
+                      imageContextOwnerKey: m.id,
+                    },
+                ],
+                tools: [],
+                mcpToolNames: {},
+                images: [],
+              );
+            },
+      )..setActiveConversation(id);
+      final before = chat.contextRevision(id);
+      Future<void> record(ChatMessage message, int input, int revision) async {
+        final history = await chat.loadMessages(id);
+        await usage.recordUsage(
+          conversationId: id,
+          assistantId: null,
+          providerKey: 'TestProvider',
+          modelId: 'window-model',
+          requestRevision: revision,
+          requestConfiguration: requestConfiguration(providers),
+          usage: TokenUsage(promptTokens: input, completionTokens: 5),
+          assistantMessage: message,
+          sentInput: ContextSentInput(
+            messages: [
+              for (final m in history.takeWhile((m) => m.id != message.id))
+                {
+                  'role': m.role,
+                  'content': m.content,
+                  imageContextOwnerKey: m.id,
+                },
+            ],
+            tools: [],
+            imageCount: 0,
+          ),
+        );
+      }
+
+      await record(reply, 200, before);
+      await usage.refresh(id, force: true);
+      expect(usage.current!.usedTokens, 205);
+
+      await chat.addMessage(
+        conversationId: id,
+        role: 'user',
+        content: '你好hello',
+      );
+      await usage.refresh(id, draftText: 'abcde');
+      expect(usage.current!.usedTokens, 210); // 205 + 3 sent + 2 draft.
+      expect(usage.current!.lastRequestInputTokens, 200);
+      expect(usage.current!.state, ContextUsageState.estimated);
+      expect(usage.current!.buckets.total, 210);
+
+      final newer = await chat.addMessage(
+        conversationId: id,
+        role: 'assistant',
+        content: 'more',
+      );
+      await usage.refresh(id, draftText: '', force: true);
+      expect(usage.current!.usedTokens, 209); // 205 + ceil(15 UTF-8 bytes / 4).
+      await record(newer, 300, chat.contextRevision(id));
+      await record(reply, 200, before);
+      await usage.refresh(id, force: true);
+      expect(usage.current!.lastRequestInputTokens, 300);
+      expect(usage.current!.usedTokens, 305);
+
+      await chat.updateMessage(first.id, content: 'new');
+      await usage.refresh(id, force: true);
+      expect(usage.current!.usedTokens, estimateTokens('newdone你好hellomore'));
+      expect(usage.current!.state, ContextUsageState.estimated);
+      expect(usage.current!.lastRequestInputTokens, 300);
+    },
+  );
 
   test('revision bump after recordUsage drops back to estimated', () async {
     final chat = await createChat();

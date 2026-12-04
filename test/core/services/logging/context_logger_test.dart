@@ -75,7 +75,7 @@ void main() {
             ),
           ],
         },
-        {'role': 'user', 'content': 'hello'},
+        {'role': 'user', 'content': '你好hello'},
       ],
       conversationId: 'c1',
       assistantName: 'Kelivo',
@@ -107,7 +107,8 @@ void main() {
       snapshot.messages.first.segments.last.source,
       ContextSource.memoryRules,
     );
-    expect(snapshot.totalTokens, greaterThan(0));
+    expect(snapshot.messages.last.segments.single.tokens, 3);
+    expect(snapshot.totalTokens, 6);
   });
 
   test(

@@ -1,3 +1,4 @@
+import 'package:Kelivo/core/utils/token_estimator.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'dart:io';
 
@@ -234,7 +235,7 @@ void main() {
     );
     alternate = (await chat.appendMessageVersion(
       messageId: message.id,
-      content: List.filled(100, 'aa').join(' '),
+      content: 'abc ' * 100,
     ))!;
     await chat.setSelectedVersion(
       conversationId,
@@ -347,11 +348,7 @@ void main() {
           );
 
           final changed = book.copyWith(
-            entries: [
-              book.entries.single.copyWith(
-                content: List.filled(100, 'aa').join(' '),
-              ),
-            ],
+            entries: [book.entries.single.copyWith(content: 'abc ' * 100)],
           );
           await books.updateBook(changed.id, (_) => changed);
           if (!force) expect(usage.current!.state, ContextUsageState.stale);
@@ -378,7 +375,10 @@ void main() {
             usage.snapshot(conversationId)!.state,
             ContextUsageState.estimated,
           );
-          expect(usage.snapshot(conversationId)!.usedTokens, 1);
+          expect(
+            usage.snapshot(conversationId)!.usedTokens,
+            estimateTokens('hello'),
+          );
 
           await books.updateBook(changed.id, (_) => changed);
           await anchor();
@@ -391,7 +391,10 @@ void main() {
             usage.snapshot(conversationId)!.state,
             ContextUsageState.estimated,
           );
-          expect(usage.snapshot(conversationId)!.usedTokens, 1);
+          expect(
+            usage.snapshot(conversationId)!.usedTokens,
+            estimateTokens('hello'),
+          );
         });
       });
     }

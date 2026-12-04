@@ -86,7 +86,7 @@ class ContextLogMessage {
           for (final item in raw)
             if (item is Map)
               ContextSegment.fromJson(Map<String, dynamic>.from(item)),
-      ]),
+      ], preserveStoredTotal: true),
     );
   }
 }
@@ -309,6 +309,7 @@ List<ContextSegment> segmentsFromTaggedMessage(
 List<ContextSegment> splitMemorySnapshotUserText(
   List<ContextSegment> segments, {
   bool estimateTokenCounts = true,
+  bool preserveStoredTotal = false,
 }) {
   final out = <ContextSegment>[];
   for (final segment in segments) {
@@ -321,11 +322,21 @@ List<ContextSegment> splitMemorySnapshotUserText(
       out.add(segment);
       continue;
     }
+    final count = estimateTokenCounts || preserveStoredTotal;
+    var prefixTokens = count ? estimateTokens(split.prefix) : 0;
+    var restTokens = count ? estimateTokens(split.rest) : 0;
+    if (preserveStoredTotal) {
+      // Older snapshots saved this pair as one segment. Apportion its recorded
+      // count so opening the log still reconciles with its stored total.
+      prefixTokens =
+          (segment.tokens * prefixTokens / (prefixTokens + restTokens)).round();
+      restTokens = segment.tokens - prefixTokens;
+    }
     out.add(
       ContextSegment(
         source: ContextSource.memorySnapshot,
         text: split.prefix,
-        tokens: estimateTokenCounts ? estimateTokens(split.prefix) : 0,
+        tokens: prefixTokens,
         meta: {...?segment.meta, 'kind': split.kind},
       ),
     );
@@ -333,7 +344,7 @@ List<ContextSegment> splitMemorySnapshotUserText(
       ContextSegment(
         source: ContextSource.chatHistory,
         text: split.rest,
-        tokens: estimateTokenCounts ? estimateTokens(split.rest) : 0,
+        tokens: restTokens,
       ),
     );
   }

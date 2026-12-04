@@ -995,7 +995,7 @@ void main() {
     expect(decoder.onClosed(), isEmpty);
   });
 
-  test('follow-up approx chars from separate decoders must be added', () {
+  test('each decoder counts only its own request’s output bytes', () {
     final first = ChatCompletionsStreamDecoder();
     first.accept(_event(_choice(delta: <String, dynamic>{'content': 'abcd'})));
     final second = ChatCompletionsStreamDecoder();
@@ -1003,11 +1003,8 @@ void main() {
       _event(_choice(delta: <String, dynamic>{'content': 'efghijkl'})),
     );
 
-    // Chat Completions follow-ups used to assign `chars =` the last decoder
-    // only. Provider-omitted usage then estimated tokens from the last round.
-    expect(first.approxCompletionChars, 4);
-    expect(second.approxCompletionChars, 8);
-    expect(first.approxCompletionChars + second.approxCompletionChars, 12);
+    expect(first.completionSize.bytes, 4);
+    expect(second.completionSize.bytes, 8);
   });
 
   test('malformed frame keeps parsed chunks and later text still decodes', () {

@@ -164,30 +164,30 @@ void main() {
         keptText: 'b' * 250,
       );
 
-      // tokenx: 1000 lowercase letters → ceil(1000/7) = 143
-      expect(est.totalTokens, 143);
-      expect(est.keptTokens, 36);
-      expect(est.minResultTokens, 47);
-      expect(est.maxResultTokens, 68);
+      // 1000 UTF-8 bytes → 250 tokens.
+      expect(est.totalTokens, 250);
+      expect(est.keptTokens, 63);
+      expect(est.minResultTokens, 82);
+      expect(est.maxResultTokens, 119);
     });
 
-    test('CJK 走 tokenx 汉字权重', () {
+    test('中文按 UTF-8 字节数估算', () {
       final est = estimateCompressionTokens(
         totalText: '中' * 400,
         keptText: '中' * 100,
       );
 
-      expect(est.totalTokens, 348);
-      expect(est.keptTokens, 87);
+      expect(est.totalTokens, 300);
+      expect(est.keptTokens, 75);
     });
 
-    test('混合文本走 tokenx（整段命中 CJK 则按汉字计价）', () {
+    test('中英混排按各字符实际字节数估算', () {
       final est = estimateCompressionTokens(
         totalText: '中' * 200 + 'a' * 400,
         keptText: '',
       );
 
-      expect(est.totalTokens, 522);
+      expect(est.totalTokens, 250);
     });
 
     test('空文本返回全零', () {

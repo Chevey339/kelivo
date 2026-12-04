@@ -3,6 +3,7 @@ import '../../../../../utils/inline_image_file.dart';
 import 'dart:convert';
 
 import '../../../../models/token_usage.dart';
+import '../../../../utils/token_estimator.dart';
 import '../../stream/sse_event.dart';
 import '../../stream/stream_chunk.dart';
 import '../../stream/stream_chunk_decoder.dart';
@@ -33,7 +34,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
   TokenUsage? get usage => _round?.asSnapshot() ?? initialUsage;
 
   String? finishReason;
-  int approxCompletionChars = 0;
+  final completionSize = TokenTextSize();
   final _reasoningEcho = StringBuffer();
   String get reasoningEcho => _reasoningEcho.toString();
   final _assistantContent = StringBuffer();
@@ -177,7 +178,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
           final deltaContent = _extractDeltaText(delta);
           if (deltaContent.isNotEmpty) {
             content += deltaContent;
-            approxCompletionChars += deltaContent.length;
+            completionSize.add(deltaContent);
           }
           final rc = delta['reasoning_content'] ?? delta['reasoning'];
           if (rc is String && rc.isNotEmpty) {
@@ -207,7 +208,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
             final messageContent = _messageText(message['content']);
             if (messageContent.isNotEmpty) {
               content += messageContent;
-              approxCompletionChars += messageContent.length;
+              completionSize.add(messageContent);
             }
             if (wantsImageOutput && message['content'] is List) {
               pendingImages.addAll([

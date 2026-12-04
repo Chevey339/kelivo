@@ -26,7 +26,7 @@ Map<String, dynamic> _userWithTokens(int tokens) {
     historySourceKey: 'user-$tokens',
   };
   final words = tokens - _tokens(item);
-  item['content'] = 'start ${'word ' * words}end';
+  item['content'] = 'start ${'abc ' * words}end';
   expect(_tokens(item), tokens);
   return item;
 }

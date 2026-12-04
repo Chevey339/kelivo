@@ -622,6 +622,10 @@ class MessageGenerationService {
     final imagePreview = await imageContext?.preview();
     return ContextAssemblyPreview.fromApiMessages(
       imageContext: imageContext,
+      includedImageSources: {
+        for (final item in imagePreview ?? const <ImageContextPreviewItem>[])
+          if (item.included) item.image.materializationKey ?? item.image.key,
+      },
       apiMessages: packed.apiMessages,
       mcpToolNames: {
         for (final tool in packed.toolDefs)
@@ -637,7 +641,14 @@ class MessageGenerationService {
             )
           : [
               for (final image in imagePreview)
-                if (image.included) const ContextImageRef(),
+                if (image.included)
+                  ContextImageRef(
+                    ownerId: image.image.identity.messageId,
+                    key: image.image.exclusionKey,
+                    sourceKey:
+                        image.image.materializationKey ?? image.image.key,
+                    fileVersion: imageContext?.localImageVersion(image.image),
+                  ),
             ],
     );
   }

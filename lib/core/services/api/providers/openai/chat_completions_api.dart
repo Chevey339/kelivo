@@ -4,6 +4,7 @@ import '../../../network/provider_http_exception.dart';
 import '../../../../models/image_context.dart';
 import '../../request_history_context.dart';
 import '../../request_image_context.dart';
+import '../../request_token_estimate.dart';
 import '../../../custom_request_merger.dart';
 import '../../../../models/provider_oauth.dart';
 import 'dart:async';
@@ -14,6 +15,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../../models/model_spec.dart';
 import '../../../../models/token_usage.dart';
+import '../../../../utils/token_estimator.dart';
 import '../../../../providers/settings_provider.dart';
 import '../../../../utils/multimodal_input_utils.dart';
 import '../../../../../utils/sandbox_path_resolver.dart';
@@ -884,13 +886,14 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
   required void Function(Map<String, dynamic> body) applyMaxTokens,
   required TokenUsage? initialUsage,
   required int streamRound,
-  required int approxPromptTokens,
-  required int approxCompletionChars,
+  required http.Request initialRequest,
+  required int approxCompletionBytes,
   required bool includeReasoningDetailsOnDone,
   StreamRoundRunner? retryRound,
 }) async* {
   var usage = initialUsage;
-  var chars = approxCompletionChars;
+  var lastRequest = initialRequest;
+  var completionBytes = approxCompletionBytes;
   var round = streamRound;
   ChatCompletionsStreamDecoder? lastRound;
   var currentMessages = [
@@ -922,7 +925,7 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
       ];
     },
     sendFollowUp: () async* {
-      usage = const TokenUsage();
+      usage = null;
       final body2 = <String, dynamic>{
         'model': upstreamModelId,
         'messages': await buildOpenAIChatCompletionMessages(
@@ -983,6 +986,7 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
         ),
       );
       req2.body = await RequestImageContext.encodeBody(body2);
+      lastRequest = req2;
       final http.StreamedResponse resp2;
       try {
         resp2 = await client.send(req2);
@@ -1017,8 +1021,7 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
         ),
       );
       usage = roundDecoder.usage ?? usage;
-      // Add this round. `=` would drop earlier rounds when usage is absent.
-      chars += roundDecoder.approxCompletionChars;
+      completionBytes = roundDecoder.completionSize.bytes;
       lastRound = roundDecoder;
     },
     takeCallsAfterRound: () {
@@ -1030,16 +1033,21 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
       }
       return const <EmitToolCall>[];
     },
-    finish: () {
-      final approxTotal = approxPromptTokens + (chars / 4).round();
-      return emitDone(
+    finish: () async* {
+      yield* emitDone(
         ids: StreamChunkIds('finish'),
         finishReason: lastRound?.finishReason,
         reasoningDetails: includeReasoningDetailsOnDone
             ? reasoningDetails()
             : null,
         usage: usage,
-        totalTokens: usage?.totalTokens ?? approxTotal,
+        totalTokens:
+            usage?.totalTokens ??
+            await estimateSentRequestTotal(
+              lastRequest.bodyBytes,
+              ProviderKind.openai,
+              completionBytes,
+            ),
       );
     },
     retryRound: retryRound,
@@ -1056,6 +1064,7 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
   required ModelSpec spec,
   required List<Map<String, dynamic>> messages,
   required Map<String, dynamic> requestBody,
+  required http.Request initialRequest,
   required Map<String, dynamic> firstObj,
   required List<EmitToolCall> initialCalls,
   required ToolCallHandler onToolCall,
@@ -1070,6 +1079,7 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
 }) async* {
   var usage = initialUsage;
   var lastObj = firstObj;
+  var lastRequest = initialRequest;
   final citationsDecoder = ChatCompletionsStreamDecoder(sourceId: 'finish');
   for (final chunk in citationsDecoder.decodeCitations(lastObj)) {
     yield chunk;
@@ -1119,7 +1129,7 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
       ];
     },
     sendFollowUp: () async* {
-      usage = const TokenUsage();
+      usage = null;
       final req = http.Request('POST', url);
       req.headers.addAll(
         customHeaders(
@@ -1151,6 +1161,7 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
       );
       reqBody.remove('stream');
       req.body = await RequestImageContext.encodeBody(reqBody);
+      lastRequest = req;
       final resp2 = await client.send(req);
       if (resp2.statusCode < 200 || resp2.statusCode >= 300) {
         final errorBody = await resp2.stream.bytesToString();
@@ -1176,11 +1187,18 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
     finish: () async* {
       final choice = openaiFirstChoice(lastObj);
       if (choice == null) {
+        final text = (lastObj['output_text'] ?? '').toString();
         yield* emitDone(
           ids: StreamChunkIds('finish'),
-          content: (lastObj['output_text'] ?? '').toString(),
+          content: text,
           usage: usage,
-          totalTokens: usage?.totalTokens ?? 0,
+          totalTokens:
+              usage?.totalTokens ??
+              await estimateSentRequestTotal(
+                lastRequest.bodyBytes,
+                ProviderKind.openai,
+                utf8ByteLength(text),
+              ),
         );
         return;
       }
@@ -1198,7 +1216,13 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
           lastMessage?['reasoning_details'],
         ),
         usage: usage,
-        totalTokens: usage?.totalTokens ?? 0,
+        totalTokens:
+            usage?.totalTokens ??
+            await estimateSentRequestTotal(
+              lastRequest.bodyBytes,
+              ProviderKind.openai,
+              utf8ByteLength(visible.content),
+            ),
         finishReason: (choice['finish_reason'] ?? '').toString().isEmpty
             ? null
             : choice['finish_reason'].toString(),

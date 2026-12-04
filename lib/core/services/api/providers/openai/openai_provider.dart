@@ -5,6 +5,7 @@ import 'responses_request.dart';
 import 'responses_image_payload.dart';
 import '../../native_compaction_context.dart';
 import '../../request_history_context.dart';
+import '../../request_token_estimate.dart';
 import '../../request_image_context.dart';
 import '../../../custom_request_merger.dart';
 import 'dart:async';
@@ -15,6 +16,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../../models/model_spec.dart';
 import '../../../../models/token_usage.dart';
+import '../../../../utils/token_estimator.dart';
 import '../../../../providers/model_provider.dart';
 import '../../../../providers/settings_provider.dart';
 import '../../../../utils/provider_url.dart';
@@ -301,6 +303,14 @@ Stream<StreamChunk> sendOpenAIStream(
     throw ProviderHttpException(response, errorBody);
   }
 
+  // Only estimate missing provider usage. The wire projection excludes image
+  // bytes, and a large request is counted off the UI isolate.
+  Future<int> estimateTotal(int outputBytes) => estimateSentRequestTotal(
+    request.bodyBytes,
+    ProviderKind.openai,
+    outputBytes,
+  );
+
   // Non-streaming path: parse one-shot JSON and optionally follow tool calls.
   if (!stream) {
     final dynamic obj;
@@ -438,8 +448,8 @@ Stream<StreamChunk> sendOpenAIStream(
             reasoning: reasoning,
             initialUsage: usage,
             streamRound: 1,
-            approxPromptTokens: (jsonEncode(messages).length / 4).round(),
-            approxCompletionChars: outText.length,
+            initialRequest: request,
+            approxCompletionBytes: utf8ByteLength(outText),
             stream: false,
             retryRound: retryRound,
           );
@@ -451,7 +461,9 @@ Stream<StreamChunk> sendOpenAIStream(
           reasoning: reasoningText.isEmpty ? null : reasoningText,
           finishReason: responsesFinishReason(obj as Map),
           usage: usage,
-          totalTokens: usage?.totalTokens ?? 0,
+          totalTokens:
+              usage?.totalTokens ??
+              await estimateTotal(utf8ByteLength(outText)),
         );
         return;
       }
@@ -463,11 +475,14 @@ Stream<StreamChunk> sendOpenAIStream(
       final firstUsage = openaiUsageFromObj(lastObj);
       final firstChoice = openaiFirstChoice(lastObj);
       if (firstChoice == null) {
+        final text = (lastObj['output_text'] ?? '').toString();
         yield* emitDone(
           ids: StreamChunkIds('finish'),
-          content: (lastObj['output_text'] ?? '').toString(),
+          content: text,
           usage: firstUsage,
-          totalTokens: firstUsage?.totalTokens ?? 0,
+          totalTokens:
+              firstUsage?.totalTokens ??
+              await estimateTotal(utf8ByteLength(text)),
           finishReason: (lastObj['finish_reason'] ?? '').toString().isEmpty
               ? null
               : lastObj['finish_reason'].toString(),
@@ -487,6 +502,7 @@ Stream<StreamChunk> sendOpenAIStream(
           spec: spec,
           messages: messages,
           requestBody: body,
+          initialRequest: request,
           firstObj: lastObj,
           initialCalls: firstCalls,
           onToolCall: effectiveOnToolCall,
@@ -520,7 +536,9 @@ Stream<StreamChunk> sendOpenAIStream(
           firstMessage?['reasoning_details'],
         ),
         usage: firstUsage,
-        totalTokens: firstUsage?.totalTokens ?? 0,
+        totalTokens:
+            firstUsage?.totalTokens ??
+            await estimateTotal(utf8ByteLength(visible.content)),
         finishReason: (firstChoice['finish_reason'] ?? '').toString().isEmpty
             ? null
             : firstChoice['finish_reason'].toString(),
@@ -539,14 +557,7 @@ Stream<StreamChunk> sendOpenAIStream(
   final sse = response.stream.transform(utf8.decoder);
   int totalTokens = 0;
   TokenUsage? usage;
-  // Fallback approx token calculation when provider doesn't include usage
-  int approxTokensFromChars(int chars) => (chars / 4).round();
-  final int approxPromptChars = messages.fold<int>(
-    0,
-    (acc, m) => acc + ((m['content'] ?? '').toString().length),
-  );
-  final int approxPromptTokens = approxTokensFromChars(approxPromptChars);
-  int approxCompletionChars = 0;
+  int approxCompletionBytes = 0;
 
   // Track potential tool calls (OpenAI Chat Completions)
   final Map<int, Map<String, dynamic>> toolAcc =
@@ -588,7 +599,7 @@ Stream<StreamChunk> sendOpenAIStream(
     toolAcc.addAll(chatDecoder.toolCalls);
     usage = chatDecoder.usage ?? usage;
     if (usage != null) totalTokens = usage.totalTokens;
-    approxCompletionChars = chatDecoder.approxCompletionChars;
+    approxCompletionBytes = chatDecoder.completionSize.bytes;
   } else {
     await for (final event in parseSseEventStrings(sse)) {
       final data = event.data;
@@ -608,7 +619,7 @@ Stream<StreamChunk> sendOpenAIStream(
 
       usage = decoder.usage ?? usage;
       totalTokens = usage?.totalTokens ?? totalTokens;
-      approxCompletionChars = decoder.approxCompletionChars;
+      approxCompletionBytes = decoder.completionSize.bytes;
       lastResponseOutputItems = decoder.outputItems;
       respToolCallsByIndex
         ..clear()
@@ -676,20 +687,19 @@ Stream<StreamChunk> sendOpenAIStream(
           reasoning: reasoning,
           initialUsage: usage,
           streamRound: streamRound,
-          approxPromptTokens: approxPromptTokens,
-          approxCompletionChars: approxCompletionChars,
+          initialRequest: request,
+          approxCompletionBytes: approxCompletionBytes,
           retryRound: retryRound,
         );
         return;
       }
 
-      final approxTotal =
-          approxPromptTokens + approxTokensFromChars(approxCompletionChars);
       yield* emitDone(
         ids: StreamChunkIds('finish'),
         finishReason: decoder.finishReason,
         usage: usage,
-        totalTokens: usage?.totalTokens ?? approxTotal,
+        totalTokens:
+            usage?.totalTokens ?? await estimateTotal(approxCompletionBytes),
       );
       return;
     }
@@ -701,7 +711,7 @@ Stream<StreamChunk> sendOpenAIStream(
   }
   if (responsesDecoder != null) {
     usage = responsesDecoder.usage ?? usage;
-    approxCompletionChars = responsesDecoder.approxCompletionChars;
+    approxCompletionBytes = responsesDecoder.completionSize.bytes;
     final output = responsesDecoder.outputItems;
     if (output.isNotEmpty) {
       // EOF can follow complete output_item.done events without a terminal
@@ -751,16 +761,15 @@ Stream<StreamChunk> sendOpenAIStream(
       applyMaxTokens: setMaxTokens,
       initialUsage: usage,
       streamRound: streamRound,
-      approxPromptTokens: approxPromptTokens,
-      approxCompletionChars: approxCompletionChars,
+      initialRequest: request,
+      approxCompletionBytes: approxCompletionBytes,
       includeReasoningDetailsOnDone: true,
       retryRound: retryRound,
     );
     return;
   }
   final approxTotal =
-      usage?.totalTokens ??
-      (approxPromptTokens + approxTokensFromChars(approxCompletionChars));
+      usage?.totalTokens ?? await estimateTotal(approxCompletionBytes);
   yield* emitDone(
     ids: StreamChunkIds('finish'),
     reasoningDetails: chatDecoder?.reasoningDetails,

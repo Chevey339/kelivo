@@ -6,6 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/models/native_compaction.dart';
+import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/models/model_spec.dart';
+import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/logging/context_log_models.dart';
 import 'package:Kelivo/core/utils/token_estimator.dart';
@@ -25,6 +29,141 @@ Map<String, dynamic> tagged(
 };
 
 void main() {
+  test('input-only tool receipt adds just the final response output', () {
+    final reply = ChatMessage(
+      id: 'reply',
+      conversationId: 'one',
+      role: 'assistant',
+      parts: [
+        TextPart('A' * 4000),
+        const ToolCallPart(
+          '{"id":"call","name":"info","content":"ok","arguments":{}}',
+        ),
+        const AssistantRoundEndPart(),
+        const ReasoningPart('think'),
+        const TextPart('final'),
+      ],
+    );
+    for (final replay in [
+      ReasoningReplayPolicy.none,
+      ReasoningReplayPolicy.all,
+    ]) {
+      final total = contextTokensAfterTurn(
+        usage: const TokenUsage(promptTokens: 1100),
+        assistantMessage: reply,
+        replay: replay,
+      );
+      expect(total, replay == ReasoningReplayPolicy.none ? 1102 : 1104);
+    }
+  });
+
+  test(
+    'reuse requires the same ordered messages, declarations and retained images',
+    () {
+      final user = <String, dynamic>{
+        'role': 'user',
+        'content': 'old',
+        imageContextOwnerKey: 'u1',
+      };
+      final reply = <String, dynamic>{
+        'role': 'assistant',
+        'content': 'reply',
+        imageContextOwnerKey: 'a1',
+      };
+      final next = <String, dynamic>{
+        'role': 'user',
+        'content': '你好hello',
+        imageContextOwnerKey: 'u2',
+      };
+      const tool = {
+        'type': 'function',
+        'function': {'name': 'read'},
+      };
+      const firstImage = ContextImageRef(
+        ownerId: 'u1',
+        key: 'first',
+        sourceKey: 'source1',
+      );
+      const newImage = ContextImageRef(
+        ownerId: 'u2',
+        key: 'new',
+        sourceKey: 'source2',
+      );
+      ContextEstimateJob job(
+        List<Map<String, dynamic>> messages, {
+        ContextEstimateBoundary? boundary,
+        List<Map<String, dynamic>> tools = const [tool],
+        List<ContextImageRef> images = const [firstImage],
+        List<Map<String, dynamic>>? sentMessages,
+      }) => ContextEstimateJob(
+        preview: ContextAssemblyPreview.fromApiMessages(
+          apiMessages: messages,
+          tools: tools,
+          mcpToolNames: {},
+          images: images,
+        ),
+        kind: ProviderKind.openai,
+        measuredReply: (id: 'a1', text: 'reply'),
+        previousBoundary: boundary,
+        sentInput: sentMessages == null
+            ? null
+            : ContextSentInput(
+                messages: sentMessages,
+                tools: [tool],
+                imageCount: 1,
+                includedImageSources: {'source1'},
+              ),
+      );
+      final first = job([user, reply], sentMessages: [user]).measure();
+      final boundary = first.boundary!;
+      expect(job([user, reply]).measure().boundary, isNull);
+      final appended = job(
+        [user, reply, next],
+        boundary: boundary,
+        images: [firstImage, newImage],
+      ).measure();
+      expect(appended.boundary, boundary);
+      expect(appended.counts.history, 3);
+      expect(appended.counts.tools, 0);
+      expect(
+        appended.counts.attachments,
+        estimateImageTokens(ProviderKind.openai),
+      );
+      expect(
+        job([user, reply], sentMessages: [next]).measure().boundary,
+        isNull,
+      );
+      for (final changed in [
+        job([
+          {...user, 'content': 'new'},
+          reply,
+          next,
+        ], boundary: boundary),
+        job([reply, next], boundary: boundary),
+        job(
+          [user, reply, next],
+          boundary: boundary,
+          tools: [
+            {
+              'type': 'function',
+              'function': {'name': 'edit'},
+            },
+          ],
+        ),
+        job([user, reply, next], boundary: boundary, images: [newImage]),
+        job([
+          user,
+          reply,
+          {...next, imageContextOwnerKey: 'a1'},
+        ], boundary: boundary),
+      ]) {
+        final estimate = changed.measure();
+        expect(estimate.boundary, isNull);
+        expect(estimate.counts.total, changed.call().total);
+      }
+    },
+  );
+
   test(
     'native window counts retained content without counting opaque state',
     () {
