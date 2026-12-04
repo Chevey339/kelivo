@@ -52,6 +52,7 @@ import 'backup_cancel_token.dart';
 import 'backup_encryption.dart';
 import 'backup_file_digest.dart';
 import 'backup_archive_limits.dart';
+import 'backup_zip_directory.dart';
 import 'backup_isolate_runner.dart';
 import 'backup_task_progress.dart';
 import 'streaming_zip_entry.dart';
@@ -1613,11 +1614,8 @@ class DataSync {
     return name.replaceAll('\\', '/').replaceAll(RegExp(r'^/+'), '');
   }
 
-  /// Decode a DOS date/time packed value (from ZIP entry's lastModTime) into
-  /// a [DateTime]. Returns null when the date portion is zero (unset).
-  static DateTime? _decodeDosDateTime(int packed) {
-    final dosDate = packed >> 16;
-    final dosTime = packed & 0xFFFF;
+  /// Decode a ZIP member's DOS date/time, or null for an unset date.
+  static DateTime? _decodeDosDateTime(int dosDate, int dosTime) {
     if (dosDate == 0) return null;
     final year = ((dosDate >> 9) & 0x7f) + 1980;
     final month = (dosDate >> 5) & 0x0f;
@@ -1677,151 +1675,146 @@ class DataSync {
   }) {
     final inputStream = InputFileStream(zipPath);
     try {
-      final rawEntryNames = <String>[];
-      final archive = ZipDecoder().decodeStream(
-        inputStream,
-        callback: (entry) => rawEntryNames.add(entry.name),
-      );
-      try {
-        if (rawEntryNames.length > BackupArchiveLimits.entries) {
-          throw const FormatException('zip_entry_count');
+      final archive = BackupZipDirectory.read(inputStream);
+      final manifestEntry = archive.files
+          .where((file) => file.filename == _manifestEntryName)
+          .firstOrNull;
+      if (manifestEntry != null) {
+        final manifestPath = p.join(extractDirPath, _manifestEntryName);
+        BackupArchiveLimits.addFile(
+          0,
+          _manifestEntryName,
+          manifestEntry.uncompressedSize,
+        );
+        final manifestOutput = _BoundedOutputFileStream(
+          manifestPath,
+          expectedBytes: manifestEntry.uncompressedSize,
+          expectedCrc32: manifestEntry.crc32,
+          maxEntryBytes: BackupArchiveLimits.manifestBytes,
+          budget: _ExtractionBudget(
+            maxTotalBytes: BackupArchiveLimits.manifestBytes,
+          ),
+        );
+        try {
+          writeZipFileStreaming(
+            manifestEntry,
+            manifestOutput,
+            checkCancelled: ctx?.throwIfCancelled,
+          );
+          manifestOutput.verifyComplete();
+        } finally {
+          manifestOutput.closeSync();
         }
-        final seenNames = <String>{};
-        for (final rawName in rawEntryNames) {
-          final canonical = _validatedZipEntryName(rawName);
-          if (!seenNames.add(canonical.toLowerCase())) {
-            throw FormatException('duplicate_zip_entry:$canonical');
-          }
-        }
+        archive.resolveGbkNames(File(manifestPath));
+      }
 
-        final archiveFiles = <String, ArchiveFile>{};
-        final allEntryNames = <String>[];
-        for (final entry in archive) {
-          if (entry.isSymbolicLink) {
-            throw FormatException('symbolic_link:${entry.name}');
-          }
-          final canonical = _validatedZipEntryName(entry.name);
-          allEntryNames.add(canonical);
-          if (entry.isFile) {
-            archiveFiles[canonical] = entry;
-          }
+      final seenNames = <String>{};
+      final directoriesInZip = <String>[];
+      final archiveFiles = <String, ZipFile>{};
+      var declaredTotalBytes = 0;
+      for (final file in archive.files) {
+        final name = _validatedZipEntryName(file.filename);
+        if (!seenNames.add(name.toLowerCase())) {
+          throw FormatException('duplicate_zip_entry:$name');
         }
-        _validateZipPathPrefixes(allEntryNames, archiveFiles.keys);
-
-        var declaredTotalBytes = 0;
-        for (final entry in archiveFiles.entries) {
+        if (file.filename.endsWith('/') || file.filename.endsWith('\\')) {
+          directoriesInZip.add(name);
+        } else {
+          archiveFiles[name] = file;
           declaredTotalBytes = BackupArchiveLimits.addFile(
             declaredTotalBytes,
-            entry.key,
-            entry.value.size,
+            name,
+            file.uncompressedSize,
           );
         }
+      }
+      _validateZipPathPrefixes(
+        directoriesInZip.followedBy(archiveFiles.keys),
+        archiveFiles.keys,
+      );
+      if (manifestEntry == null &&
+          archiveFiles.containsKey(_databaseEntryName)) {
+        throw const FormatException('database_manifest');
+      }
 
-        final manifestEntry = archiveFiles[_manifestEntryName];
-        if (manifestEntry != null) {
-          final manifestPath = p.join(extractDirPath, _manifestEntryName);
-          final manifestOutput = _BoundedOutputFileStream(
-            manifestPath,
-            expectedBytes: manifestEntry.size,
-            expectedCrc32: manifestEntry.crc32!,
-            maxEntryBytes: BackupArchiveLimits.manifestBytes,
-            budget: _ExtractionBudget(
-              maxTotalBytes: BackupArchiveLimits.manifestBytes,
-            ),
+      final extractionBudget = _ExtractionBudget(
+        maxTotalBytes: BackupArchiveLimits.totalBytes,
+      );
+      final manifestSize = manifestEntry?.uncompressedSize ?? 0;
+      extractionBudget.reserve(manifestSize);
+      final extractTotal = declaredTotalBytes - manifestSize;
+      final meter = BackupByteProgress(
+        onProgress: ctx?.reportProgress,
+        checkCancelled: ctx?.throwIfCancelled,
+        phase: BackupPhase.extracting,
+        total: extractTotal,
+      );
+      meter.report();
+      final directories = {extractDirPath};
+      void ensureDirectory(Directory directory) {
+        if (directories.add(directory.path)) {
+          directory.createSync(recursive: true);
+        }
+      }
+
+      for (final name in directoriesInZip) {
+        ensureDirectory(
+          Directory(p.joinAll([extractDirPath, ...name.split('/')])),
+        );
+      }
+      for (final member in archiveFiles.entries) {
+        final canonical = member.key;
+        if (canonical == _manifestEntryName) continue;
+        final entry = member.value;
+        final parts = canonical.split('/');
+        final outPath = p.joinAll([extractDirPath, ...parts]);
+        ensureDirectory(File(outPath).parent);
+        // Distinct ZIP names can refer to the same file on the target
+        // volume (for example NFC and NFD on APFS).
+        if (FileSystemEntity.typeSync(outPath, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+          throw FormatException('duplicate_zip_entry:$canonical');
+        }
+        final output = _BoundedOutputFileStream(
+          outPath,
+          expectedBytes: entry.uncompressedSize,
+          expectedCrc32: entry.crc32,
+          maxEntryBytes: BackupArchiveLimits.entryBytes,
+          budget: extractionBudget,
+          meter: meter,
+          // Preparing the SQLite database changes it; its final bytes are
+          // hashed after normalization. Legacy JSON imports need no inventory.
+          hashContents:
+              extractedEntries != null &&
+              manifestEntry != null &&
+              canonical != _databaseEntryName,
+        );
+        try {
+          writeZipFileStreaming(
+            entry,
+            output,
+            checkCancelled: ctx?.throwIfCancelled,
           );
+          final metadata = output.verifyComplete();
+          if (metadata != null) extractedEntries![canonical] = metadata;
+        } finally {
+          output.closeSync();
+        }
+        final dt = _decodeDosDateTime(
+          entry.lastModFileDate,
+          entry.lastModFileTime,
+        );
+        if (dt != null) {
           try {
-            writeZipEntryStreaming(
-              manifestEntry,
-              manifestOutput,
-              checkCancelled: ctx?.throwIfCancelled,
-            );
-            manifestOutput.verifyComplete();
-          } finally {
-            manifestOutput.closeSync();
-          }
-        } else if (archiveFiles.containsKey(_databaseEntryName)) {
-          throw const FormatException('database_manifest');
+            File(outPath).setLastModifiedSync(dt);
+          } catch (_) {}
         }
-
-        final extractionBudget = _ExtractionBudget(
-          maxTotalBytes: BackupArchiveLimits.totalBytes,
-        );
-        if (manifestEntry != null) {
-          extractionBudget.reserve(manifestEntry.size);
-        }
-        final extractTotal = archiveFiles.entries
-            .where((entry) => entry.key != _manifestEntryName)
-            .fold<int>(0, (sum, entry) => sum + entry.value.size);
-        final meter = BackupByteProgress(
-          onProgress: ctx?.reportProgress,
-          checkCancelled: ctx?.throwIfCancelled,
-          phase: BackupPhase.extracting,
-          total: extractTotal,
-        );
+      }
+      if (extractTotal > 0 && meter.processed != extractTotal) {
+        meter.processed = extractTotal;
+      }
+      if (extractTotal > 0) {
         meter.report();
-        final directories = {extractDirPath};
-        void ensureDirectory(Directory directory) {
-          if (directories.add(directory.path)) {
-            directory.createSync(recursive: true);
-          }
-        }
-
-        for (final entry in archive) {
-          final canonical = _validatedZipEntryName(entry.name);
-          if (canonical == _manifestEntryName) continue;
-          final parts = canonical.split('/');
-          final outPath = p.joinAll([extractDirPath, ...parts]);
-          if (entry.isFile) {
-            ensureDirectory(File(outPath).parent);
-            // Distinct ZIP names can refer to the same file on the target
-            // volume (for example NFC and NFD on APFS).
-            if (FileSystemEntity.typeSync(outPath, followLinks: false) !=
-                FileSystemEntityType.notFound) {
-              throw FormatException('duplicate_zip_entry:$canonical');
-            }
-            final output = _BoundedOutputFileStream(
-              outPath,
-              expectedBytes: entry.size,
-              expectedCrc32: entry.crc32!,
-              maxEntryBytes: BackupArchiveLimits.entryBytes,
-              budget: extractionBudget,
-              meter: meter,
-              // Preparing the SQLite database changes it; its final bytes are
-              // hashed after normalization. Legacy JSON imports need no inventory.
-              hashContents:
-                  extractedEntries != null &&
-                  manifestEntry != null &&
-                  canonical != _databaseEntryName,
-            );
-            try {
-              writeZipEntryStreaming(
-                entry,
-                output,
-                checkCancelled: ctx?.throwIfCancelled,
-              );
-              final metadata = output.verifyComplete();
-              if (metadata != null) extractedEntries![canonical] = metadata;
-            } finally {
-              output.closeSync();
-            }
-            final dt = _decodeDosDateTime(entry.lastModTime);
-            if (dt != null) {
-              try {
-                File(outPath).setLastModifiedSync(dt);
-              } catch (_) {}
-            }
-          } else {
-            ensureDirectory(Directory(outPath));
-          }
-        }
-        if (extractTotal > 0 && meter.processed != extractTotal) {
-          meter.processed = extractTotal;
-        }
-        if (extractTotal > 0) {
-          meter.report();
-        }
-      } finally {
-        archive.clearSync();
       }
     } finally {
       inputStream.closeSync();

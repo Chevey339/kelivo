@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
+import 'package:chinese_codec/chinese_codec.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
@@ -278,6 +279,8 @@ Future<File> _repackBackupFixture(
   File source, {
   Map<String, List<int>> replacements = const {},
   Set<String> removed = const {},
+  Encoding filenameEncoding = utf8,
+  List<String> directories = const [],
 }) async {
   final original = ZipDecoder().decodeBytes(await source.readAsBytes());
   final repacked = Archive();
@@ -292,9 +295,12 @@ Future<File> _repackBackupFixture(
     for (final entry in replacements.entries) {
       repacked.add(ArchiveFile.bytes(entry.key, entry.value));
     }
-    return await File(
-      '${source.path}.edited.zip',
-    ).writeAsBytes(ZipEncoder().encode(repacked));
+    for (final directory in directories) {
+      repacked.add(ArchiveFile.directory(directory));
+    }
+    return await File('${source.path}.edited.zip').writeAsBytes(
+      ZipEncoder(filenameEncoding: filenameEncoding).encode(repacked),
+    );
   } finally {
     original.clearSync();
     repacked.clearSync();
@@ -4518,6 +4524,52 @@ void main() {
         );
       },
     );
+
+    test('restores GBK workspace paths from a manually repacked ZIP', () async {
+      const folder = 'workspaces/ws1/files/月记';
+      // The GBK spelling of 乗 ends in 0x5c, also the ASCII backslash.
+      const note = '$folder/笔记.md';
+      const extensionless = '$folder/乗';
+      const added = '$folder/新建.md';
+      const ambiguousLeaf = '$folder/猫.txt'; // 猫 alone is also valid UTF-8.
+      final backup = await _createSqliteBackupFixture(
+        root: root,
+        prefix: 'gbk_workspace',
+        settings: const {},
+        includeFiles: true,
+        extraEntries: const {note: 'old', extensionless: 'keep'},
+      );
+      final edited = await _repackBackupFixture(
+        backup,
+        filenameEncoding: gbk,
+        directories: const ['$folder/'],
+        replacements: {
+          note: utf8.encode('修改后的正文'),
+          added: utf8.encode('new'),
+          ambiguousLeaf: utf8.encode('cat'),
+        },
+      );
+      await DataSync(
+        businessRepository: businessRepository,
+        chatService: ChatService(),
+      ).restoreFromLocalFile(edited, const WebDavConfig());
+      final receipt = await _recoverAcrossColdRestart(appDataDirectory: root);
+      expect(receipt?.state, RestoreReceiptState.committed);
+      expect(await File(p.join(root.path, note)).readAsString(), '修改后的正文');
+      expect(
+        await File(p.join(root.path, extensionless)).readAsString(),
+        'keep',
+      );
+      expect(await File(p.join(root.path, added)).readAsString(), 'new');
+      expect(
+        await File(p.join(root.path, ambiguousLeaf)).readAsString(),
+        'cat',
+      );
+      final folders = Directory(
+        p.join(root.path, 'workspaces/ws1/files'),
+      ).listSync();
+      expect(folders.map((entry) => p.basename(entry.path)), ['月记']);
+    });
 
     test('retains every selected SQLite and asset component', () async {
       final zipFile = await _createSqliteBackupFixture(

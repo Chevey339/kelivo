@@ -14,10 +14,22 @@ void writeZipEntryStreaming(
   void Function()? checkCancelled,
 }) {
   final content = entry.rawContent;
-  if (content is! ZipFile ||
-      content.compressionMethod != CompressionType.deflate) {
+  if (content is! ZipFile) {
     checkCancelled?.call();
     entry.writeContent(output);
+    return;
+  }
+  writeZipFileStreaming(content, output, checkCancelled: checkCancelled);
+}
+
+void writeZipFileStreaming(
+  ZipFile content,
+  OutputStream output, {
+  void Function()? checkCancelled,
+}) {
+  if (content.compressionMethod != CompressionType.deflate) {
+    checkCancelled?.call();
+    content.decompress(output);
     return;
   }
   inflateZipDeflateStreaming(
