@@ -44,6 +44,11 @@ final _catalog = [
     type: ModelType.embedding,
   ),
   ModelSpec(id: 'flux-image', displayName: 'Artwork', type: ModelType.image),
+  ModelSpec(
+    id: 'chat-art',
+    displayName: 'Chat artwork',
+    output: [Modality.text, Modality.image],
+  ),
 ];
 
 Future<SettingsProvider> _settings() async {
@@ -108,6 +113,20 @@ Future<void> _pump(
 Finder _model(String id) => find.byKey(ValueKey('fetch-model-$id'));
 Finder _chip(String id) => find.byKey(ValueKey('fetch-filter-$id'));
 List<String> _ids(SettingsProvider s) => s.getProviderConfig(_pk).models;
+
+class _OffscreenModel extends ModelSpec {
+  _OffscreenModel({
+    required super.id,
+    required super.displayName,
+    required this.onRead,
+  });
+  final VoidCallback onRead;
+  @override
+  bool get supportsReasoning {
+    onRead();
+    return super.supportsReasoning;
+  }
+}
 
 void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
@@ -257,6 +276,8 @@ void main() {
         await tester.tap(_chip('image'));
         await tester.pumpAndSettle();
         expect(_model('flux-image'), findsOneWidget);
+        expect(_model('chat-art'), findsOneWidget);
+        expect(_model('openai/gpt-4o'), findsNothing);
         expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(platform),
@@ -551,12 +572,30 @@ void main() {
     'desktop keyboard selects offscreen models in a large lazy catalog',
     (tester) async {
       final settings = await _settings();
+      var reads = 0;
       final models = [
-        for (var i = 0; i < 1000; i++)
+        for (var i = 0; i < 999; i++)
           ModelSpec(id: 'deepseek/model-$i', displayName: 'Series model $i'),
+        _OffscreenModel(
+          id: 'deepseek/model-999',
+          displayName: 'Series model 999',
+          onRead: () => reads++,
+        ),
       ];
       await _pump(tester, settings, true, fetch: (_) async => models);
       expect(find.byType(ConfigurableAvatar).evaluate().length, lessThan(80));
+      final initialReads = reads;
+      expect(initialReads, greaterThan(0));
+      final group = find.byKey(const ValueKey('fetch-group-DeepSeek'));
+      await tester.tap(group);
+      await tester.pumpAndSettle();
+      await tester.tap(group);
+      await tester.pumpAndSettle();
+      expect(
+        reads,
+        initialReads,
+        reason: 'Folding does not change filter counts',
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
       expect(_model('deepseek/model-999').hitTestable(), findsOneWidget);
@@ -572,6 +611,95 @@ void main() {
       await tester.pumpAndSettle();
       expect(_model('deepseek/model-712'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'holding Enter only changes one filtered model and Tab can leave that filter',
+    (tester) async {
+      final settings = await _settings();
+      await _pump(tester, settings, true);
+      await tester.tap(_chip('notAdded'));
+      await tester.pumpAndSettle();
+      final before = _ids(settings).toSet();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(_ids(settings).toSet().difference(before), hasLength(1));
+      final search = tester.widget<EditableText>(find.byType(EditableText));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(search.focusNode.hasPrimaryFocus, isFalse);
+      // The filtered rows and the set targeted by bulk actions are unchanged.
+      expect(_model('deepseek/alpha'), findsNothing);
+      expect(_model('bge-embedding'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'desktop errors allow Tab traversal and Enter to retry from search',
+    (tester) async {
+      final settings = await _settings();
+      var calls = 0;
+      await _pump(
+        tester,
+        settings,
+        true,
+        fetch: (_) async {
+          if (++calls == 1) throw const HttpException('catalog unavailable');
+          return _catalog;
+        },
+      );
+      final search = tester.widget<EditableText>(find.byType(EditableText));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(search.focusNode.hasPrimaryFocus, isFalse);
+      search.focusNode.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(_model('deepseek/beta'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'keyboard bulk actions keep their search and activate once per press',
+    (tester) async {
+      final settings = await _settings();
+      await _pump(tester, settings, true);
+      final l = AppLocalizations.of(tester.element(_chip('all')))!;
+      await tester.enterText(find.byType(EditableText), 'deepseek/');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      final invert = find.text(l.modelFetchInvertTooltip);
+      bool invertFocused() => Focus.of(tester.element(invert)).hasPrimaryFocus;
+      for (var i = 0; i < 15 && !invertFocused(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(invertFocused(), isTrue);
+      for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+        await tester.sendKeyDownEvent(key);
+        await tester.pumpAndSettle();
+        final expected = key == LogicalKeyboardKey.enter
+            ? 'deepseek/beta'
+            : 'deepseek/alpha';
+        expect(_ids(settings).toSet(), {'manual-only', expected});
+        await tester.sendKeyRepeatEvent(key);
+        await tester.sendKeyUpEvent(key);
+        await tester.pumpAndSettle();
+        expect(_ids(settings).toSet(), {'manual-only', expected});
+      }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );

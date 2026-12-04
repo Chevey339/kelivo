@@ -1,5 +1,19 @@
 part of 'model_fetch_picker.dart';
 
+// A held key performs one discrete action. Consume repeats before they reach
+// the default activation shortcuts on MaterialApp.
+const _fetchActionShortcuts = <ShortcutActivator, Intent>{
+  SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
+      ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.enter): DoNothingIntent(),
+  SingleActivator(LogicalKeyboardKey.numpadEnter, includeRepeats: false):
+      ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.numpadEnter): DoNothingIntent(),
+  SingleActivator(LogicalKeyboardKey.space, includeRepeats: false):
+      ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.space): DoNothingIntent(),
+};
+
 extension _FetchColors on BuildContext {
   Color get _ink => Theme.of(this).colorScheme.onSurface;
   Color get _accent => Theme.of(this).colorScheme.primary;
@@ -372,6 +386,8 @@ class _FetchFooter extends StatelessWidget {
     Widget link(String label, bool primary, VoidCallback tap) => IosCardPress(
       baseColor: Colors.transparent,
       onTap: tap,
+      focusable: desktop,
+      shortcuts: _fetchActionShortcuts,
       haptics: false,
       borderRadius: BorderRadius.circular(8),
       child: ConstrainedBox(
@@ -549,6 +565,8 @@ class _FetchStateView extends StatelessWidget {
             const SizedBox.shrink(),
             IosCardPress(
               onTap: action,
+              focusable: true,
+              shortcuts: _fetchActionShortcuts,
               baseColor: filtered && !hasError
                   ? context._accentFill
                   : cs.primary,

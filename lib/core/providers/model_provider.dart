@@ -131,7 +131,7 @@ class OpenAIProvider extends BaseProvider {
           ? uri.replace(
               queryParameters: {
                 ...uri.queryParameters,
-                'output_modalities': 'text,video,decisions',
+                'output_modalities': 'text,video,decisions,embeddings',
               },
             )
           : uri;

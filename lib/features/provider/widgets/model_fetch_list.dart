@@ -492,6 +492,8 @@ class _FetchHeading extends StatelessWidget {
     );
     final action = IosCardPress(
       onTap: onBatch,
+      focusable: desktop,
+      shortcuts: _fetchActionShortcuts,
       haptics: false,
       baseColor: Colors.transparent,
       borderRadius: BorderRadius.circular(7),

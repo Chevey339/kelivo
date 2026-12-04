@@ -16,6 +16,7 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/builtin_tools.dart';
 import 'package:Kelivo/core/services/model_spec/model_spec_resolver.dart';
 import 'package:Kelivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
+import 'package:Kelivo/features/model/widgets/model_spec_form/modality_ability_section.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 
 ProviderConfig _cfg({
@@ -52,6 +53,50 @@ void main() {
   setUpAll(() async {
     l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
+
+  testWidgets(
+    'decision models keep inputs and discard inapplicable chat overrides',
+    (tester) async {
+      const id = 'jev-preview';
+      final cfg = _cfg(
+        models: [id],
+        overrides: {
+          id: {
+            'type': 'decision',
+            'abilities': ['tool'],
+            'output': ['image'],
+          },
+        },
+      );
+      final settings = await _settings(cfg);
+      final form = ModelSpecFormController(
+        config: cfg,
+        modelKey: id,
+        isNew: false,
+      );
+      addTearDown(form.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: ModalityAbilitySection(controller: form)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.modelDetailSheetInputModesLabel), findsOneWidget);
+      expect(find.text(l10n.modelDetailSheetOutputModesLabel), findsNothing);
+      expect(
+        find.byKey(const ValueKey('model-spec-ability-tool')),
+        findsNothing,
+      );
+      expect(await form.save(settings), isTrue);
+      final saved =
+          settings.getProviderConfig(cfg.id).modelOverrides[id] as Map;
+      expect(saved['type'], 'decision');
+      expect(saved.containsKey('output'), isFalse);
+      expect(saved.containsKey('abilities'), isFalse);
+    },
+  );
 
   test(
     'manual fal video with a new endpoint ID survives editing and reload',

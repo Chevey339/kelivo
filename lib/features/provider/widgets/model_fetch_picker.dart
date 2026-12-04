@@ -79,8 +79,9 @@ enum _FetchFilter {
         notAdded => !included,
         reasoning => m.supportsReasoning,
         vision => m.supportsImageInput,
-        embedding => m.isEmbedding,
-        image => m.type == ModelType.image,
+        embedding => m.isEmbedding || catalogOutputs?.embedding == true,
+        image =>
+          m.output.contains(Modality.image) || catalogOutputs?.image == true,
         video => m.type == ModelType.video || catalogOutputs?.video == true,
         decision =>
           m.type == ModelType.decision || catalogOutputs?.decision == true,
@@ -102,7 +103,7 @@ enum _FetchFilter {
 class _FetchMatches {
   _FetchMatches(
     Map<String, List<ModelSpec>> catalog,
-    Set<String> added,
+    this.added,
     Map<String, ModelListOutputs> catalogOutputs,
     String query,
     _FetchFilter filter,
@@ -133,6 +134,7 @@ class _FetchMatches {
     }
   }
   final counts = {for (final chip in _FetchFilter.values) chip: 0};
+  final Set<String> added;
   final groups = <String, List<ModelSpec>>{};
   final addedByGroup = <String, int>{};
   int total = 0, addedCount = 0;
@@ -164,6 +166,9 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
   Locale? _groupLocale;
   Map<String, List<ModelSpec>> _catalog = {};
   final _catalogOutputs = <String, ModelListOutputs>{};
+  (Map<String, List<ModelSpec>>, List<String>, String, _FetchFilter)?
+  _matchInputs;
+  late _FetchMatches _matches;
   _FetchFilter _filter = _FetchFilter.all;
   Set<String> _folded = {}, _filteredFolds = {};
   bool _loading = false;
@@ -297,27 +302,45 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
         k != LogicalKeyboardKey.tab) {
       return KeyEventResult.ignored;
     }
-    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
-      list?.move(k == LogicalKeyboardKey.arrowDown ? 1 : -1);
-    } else if (k == LogicalKeyboardKey.enter ||
-        k == LogicalKeyboardKey.numpadEnter ||
-        k == LogicalKeyboardKey.space &&
-            (!_focus.hasFocus || list?.navigating == true)) {
-      list?.toggleActive();
-    } else if (k == LogicalKeyboardKey.tab) {
-      final filters = _FetchFilter.values;
-      _changeFilter(
-        filters[(_filter.index +
-                (HardwareKeyboard.instance.isShiftPressed ? -1 : 1)) %
-            filters.length],
-      );
-      _focus.requestFocus();
-    } else if (k == LogicalKeyboardKey.escape) {
+    if (k == LogicalKeyboardKey.escape) {
+      if (e is KeyRepeatEvent) return KeyEventResult.handled;
       if (_search.text.isNotEmpty) {
         _changeFilter(_filter, clear: true);
       } else {
         Navigator.of(context).maybePop();
       }
+      return KeyEventResult.handled;
+    }
+    if (!_focus.hasPrimaryFocus) return KeyEventResult.ignored;
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
+      if (list == null) return KeyEventResult.ignored;
+      list.move(k == LogicalKeyboardKey.arrowDown ? 1 : -1);
+    } else if (k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.numpadEnter ||
+        k == LogicalKeyboardKey.space && list?.navigating == true) {
+      if (e is KeyRepeatEvent) return KeyEventResult.handled;
+      if (list != null) {
+        list.toggleActive();
+      } else if (!_loading) {
+        if (_error == null && _filtering) {
+          _changeFilter(_FetchFilter.all, clear: true);
+        } else {
+          _load();
+        }
+      }
+    } else if (k == LogicalKeyboardKey.tab) {
+      if (_loading ||
+          _error != null ||
+          _items.isEmpty ||
+          list?.navigating == true) {
+        return KeyEventResult.ignored;
+      }
+      final filters = _FetchFilter.values;
+      final next =
+          _filter.index + (HardwareKeyboard.instance.isShiftPressed ? -1 : 1);
+      // At either end, let normal traversal reach the other dialog actions.
+      if (next < 0 || next >= filters.length) return KeyEventResult.ignored;
+      _changeFilter(filters[next]);
     } else {
       return KeyEventResult.ignored;
     }
@@ -355,14 +378,20 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
       _groupedItems = _items;
       _groupLocale = locale;
     }
-    final added = cfg.models.toSet(), query = _search.text.trim();
-    final matches = _FetchMatches(
-      _catalog,
-      added,
-      _catalogOutputs,
-      query.toLowerCase(),
-      _filter,
-    );
+    final query = _search.text.trim();
+    final normalizedQuery = query.toLowerCase();
+    final inputs = (_catalog, cfg.models, normalizedQuery, _filter);
+    if (_matchInputs != inputs) {
+      _matches = _FetchMatches(
+        _catalog,
+        cfg.models.toSet(),
+        _catalogOutputs,
+        normalizedQuery,
+        _filter,
+      );
+      _matchInputs = inputs;
+    }
+    final matches = _matches;
     final desktop = widget.desktop;
     final allFolded =
         matches.groups.isNotEmpty && _folds.containsAll(matches.groups.keys);
@@ -435,7 +464,7 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
                   desktop: desktop,
                   groups: matches.groups,
                   addedByGroup: matches.addedByGroup,
-                  added: added,
+                  added: matches.added,
                   folded: _folds,
                   config: cfg,
                   query: query,

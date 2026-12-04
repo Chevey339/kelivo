@@ -1131,12 +1131,12 @@ class ModelSpecFormController extends ChangeNotifier {
       modelId: isNew ? '' : logicalKey,
     );
     final builtInTools = BuiltInToolNames.orderedForStorage(builtInSet);
-    if (spec.type == ModelType.embedding || builtInTools.isEmpty) {
+    if (spec.type.hasFixedAbilities || builtInTools.isEmpty) {
       json.remove('builtInTools');
     } else {
       json['builtInTools'] = builtInTools;
     }
-    if (spec.type == ModelType.embedding) {
+    if (spec.type.hasFixedAbilities) {
       json.remove('output');
       json.remove('abilities');
     }

@@ -246,9 +246,10 @@ class ModelSpecResolver {
     final vendor = VendorDefaults.forProvider(cfg, modelId: upstreamId);
     final sources = <ModelSpecField, SpecSource>{};
 
+    final catalogOutputs =
+        upstreamMetadata?.catalogOutputs ?? keyMetadata?.catalogOutputs;
     final type = _resolveType(
-      catalogOutputs:
-          upstreamMetadata?.catalogOutputs ?? keyMetadata?.catalogOutputs,
+      catalogOutputs: catalogOutputs,
       mediaProtocol:
           upstreamMetadata?.mediaProtocol ?? keyMetadata?.mediaProtocol,
       id: upstreamId,
@@ -262,12 +263,18 @@ class ModelSpecResolver {
       field: ModelSpecField.input,
       sources: sources,
     );
-    final output = _resolveModalities(
+    var output = _resolveModalities(
       catalogValues: match?.model.outputModalities,
       guessValues: guess.output,
       field: ModelSpecField.output,
       sources: sources,
     );
+    if (type == ModelType.chat &&
+        catalogOutputs?.image == true &&
+        !output.contains(Modality.image)) {
+      output = {...output, Modality.text, Modality.image}.toList();
+      sources[ModelSpecField.output] = SpecSource.vendor;
+    }
     final abilities = _resolveAbilities(
       match: match,
       guess: guess,
@@ -548,25 +555,26 @@ class ModelSpecResolver {
     required CatalogMatch? match,
     required Map<ModelSpecField, SpecSource> sources,
   }) {
-    if (catalogOutputs?.text == true) {
+    if (catalogOutputs != null) {
       sources[ModelSpecField.type] = SpecSource.vendor;
-      return ModelType.chat;
-    }
-    if (catalogOutputs case (decision: true, text: false, video: false)) {
-      sources[ModelSpecField.type] = SpecSource.vendor;
-      return ModelType.decision;
-    }
-    if (catalogOutputs case (
-      video: true,
-      text: false,
-      decision: false,
-    ) when mediaProtocol != TokenDanceMediaProtocol.unsupported) {
-      sources[ModelSpecField.type] = SpecSource.vendor;
-      return ModelType.video;
+      if (catalogOutputs.text) return ModelType.chat;
+      if (catalogOutputs.embedding) return ModelType.embedding;
+      if (catalogOutputs.decision && !catalogOutputs.video) {
+        return ModelType.decision;
+      }
+      if (!catalogOutputs.decision &&
+          mediaProtocol != TokenDanceMediaProtocol.unsupported) {
+        if (catalogOutputs.video) return ModelType.video;
+        if (catalogOutputs.image) return ModelType.image;
+      }
     }
     if (match != null) {
       final outs = match.model.outputModalities;
       sources[ModelSpecField.type] = SpecSource.catalog;
+      if (!outs.contains('text') &&
+          (outs.contains('embeddings') || outs.contains('embedding'))) {
+        return ModelType.embedding;
+      }
       if (!outs.contains('text') &&
           (outs.contains('decisions') || outs.contains('decision'))) {
         return ModelType.decision;

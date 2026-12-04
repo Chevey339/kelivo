@@ -38,6 +38,21 @@ void main() {
     expect(find.text('128k'), findsOneWidget);
   });
 
+  testWidgets('decision output is labeled separately from text', (
+    tester,
+  ) async {
+    await pumpWrap(
+      tester,
+      ModelSpec(
+        id: 'jev-preview',
+        displayName: 'Jev',
+        type: ModelType.decision,
+      ),
+    );
+    expect(find.byTooltip('Text -> Decision'), findsOneWidget);
+    expect(find.byTooltip('Text -> Text'), findsNothing);
+  });
+
   testWidgets('audio input icon is present', (tester) async {
     await pumpWrap(
       tester,

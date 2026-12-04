@@ -9,6 +9,7 @@ enum ModelType {
   decision;
 
   bool get isMedia => this == image || this == video;
+  bool get hasFixedAbilities => this == embedding || this == decision;
 }
 
 enum Modality { text, image, audio, video, pdf }
@@ -98,9 +99,7 @@ List<ModelAbility> _normalizeAbilities(
   Iterable<ModelAbility> abilities,
   ModelType type,
 ) {
-  if (type == ModelType.embedding || type == ModelType.decision) {
-    return const <ModelAbility>[];
-  }
+  if (type.hasFixedAbilities) return const <ModelAbility>[];
   return _uniqueSortedByIndex(abilities);
 }
 

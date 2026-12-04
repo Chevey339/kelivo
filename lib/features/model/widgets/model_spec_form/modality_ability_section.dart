@@ -19,7 +19,6 @@ class ModalityAbilitySection extends StatelessWidget {
       builder: (context, _) {
         final l10n = AppLocalizations.of(context)!;
         final spec = controller.spec;
-        final hideChatFields = spec.type == ModelType.embedding;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -54,7 +53,7 @@ class ModalityAbilitySection extends StatelessWidget {
               value: spec.input.contains(Modality.pdf),
               onChanged: (_) => controller.toggleInput(Modality.pdf),
             ),
-            if (!hideChatFields) ...[
+            if (!spec.type.hasFixedAbilities) ...[
               const SizedBox(height: 8),
               SpecFieldHeader(
                 label: l10n.modelDetailSheetOutputModesLabel,

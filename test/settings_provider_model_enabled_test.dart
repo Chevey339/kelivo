@@ -12,6 +12,50 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'failed concurrent model changes restore the durable state and can be retried',
+    () async {
+      final harness = await createBusinessTestHarness();
+      final prefs = harness.preferences;
+      final settings = SettingsProvider(prefs);
+      await settings.loaded;
+      final original = ProviderConfig.defaultsFor(
+        'OpenAI',
+      ).copyWith(models: ['initial']);
+      await settings.setProviderConfig(original.id, original);
+      final edit = original.copyWith(models: ['initial', 'added']);
+      await expectLater(
+        prefs.runWithRestoreWriteFence(() async {
+          final first = settings.setProviderConfig(original.id, edit);
+          final second = settings.setProviderConfig(
+            original.id,
+            edit.copyWith(models: ['later']),
+          );
+          final created = settings.setProviderConfig(
+            'temporary',
+            edit.copyWith(id: 'temporary'),
+          );
+          expect(settings.getProviderConfig(original.id).models, ['later']);
+          await Future.wait([
+            for (final write in [first, second, created])
+              expectLater(write, throwsStateError),
+          ]);
+          expect(settings.getProviderConfig(original.id).models, ['initial']);
+          expect(settings.providerConfigs.containsKey('temporary'), isFalse);
+          throw StateError('cancel test restore');
+        }),
+        throwsStateError,
+      );
+      await settings.setProviderConfig(original.id, edit);
+      final reloaded = SettingsProvider(prefs);
+      await reloaded.loaded;
+      expect(reloaded.getProviderConfig(original.id).models, [
+        'initial',
+        'added',
+      ]);
+    },
+  );
+
+  test(
     'model choices persist per account without removing catalog metadata',
     () async {
       final config = ProviderConfig(

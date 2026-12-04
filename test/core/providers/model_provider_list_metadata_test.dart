@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Kelivo/core/providers/model_provider.dart';
+import 'package:Kelivo/core/models/media_creation.dart';
+import 'package:Kelivo/core/services/media/media_models.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/model_catalog/catalog_entry.dart';
 import 'package:Kelivo/core/services/model_catalog/model_catalog_service.dart';
@@ -195,6 +197,18 @@ void main() {
           'data': [
             decisionRow,
             {
+              'id': 'opaque/search',
+              'architecture': {
+                'output_modalities': ['embeddings'],
+              },
+            },
+            {
+              'id': 'opaque/art',
+              'architecture': {
+                'output_modalities': ['text', 'image'],
+              },
+            },
+            {
               'id': 'typesafe/jev-router',
               'architecture': {
                 'output_modalities': ['text'],
@@ -218,13 +232,19 @@ void main() {
           requests
               .singleWhere((u) => u.path == '/api/v1/models')
               .queryParameters['output_modalities'],
-          'text,video,decisions',
+          'text,video,decisions,embeddings',
         );
         expect(router['liquid/d1']?.type, ModelType.decision);
         expect(router['typesafe/jev-router']?.type, ModelType.chat);
         expect(router['studio/movie']?.type, ModelType.video);
         expect(cache.lookup(cfg, 'studio/movie')?.openRouterMedia, isNotNull);
         expect(router['studio/catalog-only']?.type, ModelType.video);
+        expect(router['opaque/search']?.type, ModelType.embedding);
+        expect(router['opaque/art']?.type, ModelType.chat);
+        expect(
+          router['opaque/art']?.output,
+          containsAll([Modality.text, Modality.image]),
+        );
       },
     );
 
@@ -261,6 +281,20 @@ void main() {
       const omni = 'google/gemini-omni-1.2-flash';
       expect(vercel[omni]?.type, ModelType.chat);
       expect(cache.lookup(cfg, omni)?.catalogOutputs?.video, isTrue);
+      // Vercel returns Omni videos through its language API.
+      expect(
+        resolveMediaModel(cfg.copyWith(models: [omni]), omni, MediaMode.video),
+        isNull,
+      );
+      final videoRelay = cfg.copyWith(
+        models: [omni],
+        modelOverrides: {
+          omni: {
+            'media': {'protocol': 'openAiVideo'},
+          },
+        },
+      );
+      expect(resolveMediaModel(videoRelay, omni, MediaMode.video), isNotNull);
       expect(cache.lookup(cfg, 'vision-chat')?.catalogOutputs, isNull);
       expect(requests.single.queryParameters, isEmpty);
     });

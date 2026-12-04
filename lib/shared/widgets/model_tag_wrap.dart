@@ -75,6 +75,7 @@ class ModelTagWrap extends StatelessWidget {
     final bool isEmbedding = model.type == ModelType.embedding;
     final chatLabel = l10n?.modelSelectSheetChatType ?? 'Chat';
     final embeddingLabel = l10n?.modelSelectSheetEmbeddingType ?? 'Embedding';
+    final decisionLabel = l10n?.modelTypeDecision ?? 'Decision';
     final imageTypeLabel = l10n?.modelSpecFormImageType ?? 'Image';
     final textLabel = l10n?.modelDetailSheetTextMode ?? 'Text';
     final imageLabel = l10n?.modelDetailSheetImageMode ?? 'Image';
@@ -106,7 +107,7 @@ class ModelTagWrap extends StatelessWidget {
             ModelType.embedding => embeddingLabel,
             ModelType.image => imageTypeLabel,
             ModelType.video => videoLabel,
-            ModelType.decision => l10n?.modelTypeDecision ?? 'Decision',
+            ModelType.decision => decisionLabel,
             ModelType.other =>
               l10n?.providerDetailPageOtherModelsGroupTitle ?? 'Other',
             ModelType.chat => chatLabel,
@@ -120,25 +121,6 @@ class ModelTagWrap extends StatelessWidget {
       ),
     );
 
-    final bool embeddingHasNonTextMods =
-        isEmbedding && model.input.any((m) => m != Modality.text);
-    final inputMods = (isEmbedding && !embeddingHasNonTextMods)
-        ? const [Modality.text]
-        : (model.type != ModelType.embedding && model.input.isEmpty
-              ? const [Modality.text]
-              : model.input);
-    final outputMods = isEmbedding
-        ? const [Modality.text]
-        : (model.type != ModelType.embedding && model.output.isEmpty
-              ? const [Modality.text]
-              : model.output);
-
-    final inputModsUnique = LinkedHashSet<Modality>.from(
-      inputMods,
-    ).toList(growable: false);
-    final outputModsUnique = LinkedHashSet<Modality>.from(
-      outputMods,
-    ).toList(growable: false);
     String modLabel(Modality m) => switch (m) {
       Modality.text => textLabel,
       Modality.image => imageLabel,
@@ -146,8 +128,11 @@ class ModelTagWrap extends StatelessWidget {
       Modality.video => videoLabel,
       Modality.pdf => pdfLabel,
     };
-    final ioLabel =
-        '${inputModsUnique.map(modLabel).join(', ')} -> ${outputModsUnique.map(modLabel).join(', ')}';
+    final isDecision = model.type == ModelType.decision;
+    final outputs = isDecision
+        ? decisionLabel
+        : model.output.map(modLabel).join(', ');
+    final ioLabel = '${model.input.map(modLabel).join(', ')} -> $outputs';
 
     chips.add(
       Tooltip(
@@ -170,7 +155,7 @@ class ModelTagWrap extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final mod in inputModsUnique)
+                  for (final mod in model.input)
                     Padding(
                       padding: const EdgeInsets.only(right: 2),
                       child: Icon(
@@ -188,11 +173,14 @@ class ModelTagWrap extends StatelessWidget {
                         ? cs.tertiary
                         : cs.tertiary.withValues(alpha: 0.9),
                   ),
-                  for (final mod in outputModsUnique)
+                  for (final icon in [
+                    if (isDecision) LucideIcons.gitBranch,
+                    ...model.output.map(_modalityIcon),
+                  ])
                     Padding(
                       padding: const EdgeInsets.only(left: 2),
                       child: Icon(
-                        _modalityIcon(mod),
+                        icon,
                         size: 12,
                         color: isDark
                             ? cs.tertiary

@@ -17,7 +17,13 @@ typedef ModelListRow = ({String id, Map<dynamic, dynamic> json});
 typedef ModelListRefresh = Future<void> Function(Iterable<ModelListRow> rows);
 
 /// Additional catalog outputs, independent of the protocols available for sending requests.
-typedef ModelListOutputs = ({bool text, bool video, bool decision});
+typedef ModelListOutputs = ({
+  bool text,
+  bool image,
+  bool video,
+  bool decision,
+  bool embedding,
+});
 typedef ModelListMetadata = ({
   ModelListOutputs? catalogOutputs,
   int? contextWindow,
@@ -205,8 +211,10 @@ class ModelListMetadataCache extends ChangeNotifier {
                     if (entry.value?.catalogOutputs case final outputs?)
                       'output_modalities': [
                         if (outputs.text) 'text',
+                        if (outputs.image) 'image',
                         if (outputs.video) 'video',
                         if (outputs.decision) 'decisions',
+                        if (outputs.embedding) 'embeddings',
                       ],
                     if (entry.value?.mediaProtocol case final protocol?)
                       'media_protocol': protocol.name,
@@ -311,6 +319,13 @@ ModelListOutputs? _catalogOutputs(
   }.contains(type);
   final decisionOutput =
       outputs.contains('decision') || outputs.contains('decisions');
+  final embeddingType = type == 'embedding' || type == 'embeddings';
+  final embeddingOutput =
+      outputs.contains('embedding') || outputs.contains('embeddings');
+  final image =
+      type == 'image' ||
+      outputs.contains('image') ||
+      media?.mode == MediaMode.image;
   final questions = switch (row['capabilities']) {
     {'questions': final List kinds} => kinds,
     _ => const [],
@@ -330,17 +345,26 @@ ModelListOutputs? _catalogOutputs(
       outputs.contains('video') ||
       media?.mode == MediaMode.video ||
       TokenDanceMediaProtocol.advertisesVideo(protocols);
-  if (!decision && !video) return null;
+  final embedding = embeddingType || embeddingOutput;
+  if (!decision && !video && !embedding && !image) return null;
   final text =
       nativeLuna ||
       type == 'chat' ||
       type == 'text' ||
       type == 'language' ||
-      // Evaluation rows can encode their answer as text without offering chat.
-      (outputs.contains('text') && (!decisionType || decisionOutput)) ||
+      // Gateways can label a dedicated evaluation or embedding result as text.
+      (outputs.contains('text') &&
+          (!decisionType || decisionOutput) &&
+          (!embeddingType || embeddingOutput)) ||
       media?.fields['chat'] == true ||
       TokenDanceMediaProtocol.advertisesChat(protocols);
-  return (text: text, video: video, decision: decision);
+  return (
+    text: text,
+    image: image,
+    video: video,
+    decision: decision,
+    embedding: embedding,
+  );
 }
 
 ModelListMetadata? parseModelListMetadata(

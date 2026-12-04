@@ -126,6 +126,22 @@ void main() {
         (id: 'declared', json: {'type': 'model', 'model_type': 'decision'}),
         (id: 'jev-preview', json: {'type': 'model'}),
         (
+          id: 'voyage',
+          json: {
+            'architecture': {
+              'output_modalities': ['embeddings'],
+            },
+          },
+        ),
+        (
+          id: 'art',
+          json: {
+            'modalities': {
+              'output': ['text', 'image'],
+            },
+          },
+        ),
+        (
           id: 'opaque-system-one',
           json: {
             'supported_protocols': ['typesafe:systemone'],
@@ -193,20 +209,28 @@ void main() {
         ]) {
           expect(c.lookup(cfg, id)?.catalogOutputs, (
             decision: true,
+            image: false,
+            embedding: false,
             text: false,
             video: false,
           ), reason: id);
         }
         expect(c.lookup(cfg, 'mixed-video')?.catalogOutputs, (
           decision: false,
+          image: false,
+          embedding: false,
           text: true,
           video: true,
         ));
         expect(c.lookup(cfg, 'mixed-decision')?.catalogOutputs, (
           decision: true,
+          image: false,
+          embedding: false,
           text: true,
           video: false,
         ));
+        expect(c.lookup(cfg, 'voyage')?.catalogOutputs?.embedding, isTrue);
+        expect(c.lookup(cfg, 'art')?.catalogOutputs?.image, isTrue);
         for (final id in [
           'typesafe/jev-router',
           'relay/jev-1.13',

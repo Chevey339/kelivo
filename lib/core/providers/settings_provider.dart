@@ -648,6 +648,8 @@ class SettingsProvider extends ChangeNotifier {
       _desktopTopicPosition == DesktopTopicPosition.right;
 
   Map<String, ProviderConfig> _providerConfigs = {};
+  int _pendingProviderSaves = 0;
+  final _failedProviderSaves = <String, ProviderConfig>{};
   Map<String, ProviderConfig> get providerConfigs =>
       Map.unmodifiable(_providerConfigs);
   static const _defaultBalanceRefreshOnReply = true;
@@ -3787,11 +3789,39 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> followSystem() => setThemeMode(ThemeMode.system);
 
   Future<void> setProviderConfig(String key, ProviderConfig config) async {
+    _pendingProviderSaves++;
     _providerConfigs[key] = config;
     notifyListeners();
-    final prefs = _preferences;
-    final map = _providerConfigs.map((k, v) => MapEntry(k, v.toJson()));
-    await prefs.setString(_providerConfigsKey, jsonEncode(map));
+    try {
+      final map = _providerConfigs.map((k, v) => MapEntry(k, v.toJson()));
+      await _preferences.setString(_providerConfigsKey, jsonEncode(map));
+    } catch (_) {
+      if (identical(_providerConfigs[key], config)) {
+        _failedProviderSaves[key] = config;
+      }
+      rethrow;
+    } finally {
+      if (--_pendingProviderSaves == 0 && _failedProviderSaves.isNotEmpty) {
+        // Each write includes all providers. A later successful write may have
+        // committed an earlier edit, so use the final durable snapshot.
+        final saved =
+            jsonDecode(_preferences.getString(_providerConfigsKey) ?? '{}')
+                as Map;
+        var restored = false;
+        for (final failed in _failedProviderSaves.entries) {
+          if (!identical(_providerConfigs[failed.key], failed.value)) continue;
+          final entry = saved[failed.key];
+          if (entry is Map<String, dynamic>) {
+            _providerConfigs[failed.key] = ProviderConfig.fromJson(entry);
+          } else {
+            _providerConfigs.remove(failed.key);
+          }
+          restored = true;
+        }
+        _failedProviderSaves.clear();
+        if (restored && hasListeners) notifyListeners();
+      }
+    }
   }
 
   Future<void> setBalanceRefreshInterval(int minutes) async {
