@@ -249,7 +249,7 @@ enum _PickerRowLayout {
     _PickerModel model, {
     required bool selected,
     required bool favorite,
-    required RegExp? pattern,
+    RegExp? pattern,
   }) {
     final cs = Theme.of(context).colorScheme;
     final name = model.spec.displayName;
@@ -456,16 +456,19 @@ class _PickerModelTileState extends State<_PickerModelTile> {
         ],
       ),
     );
+    final content = desktop
+        ? GestureDetector(onSecondaryTap: widget.onEdit, child: row)
+        : row;
     return Semantics(
       selected: widget.selected,
       button: true,
-      child: desktop
+      child: desktop && widget.favoriteIndex != null
           ? MouseRegion(
               onEnter: (_) => setState(() => _hovered = true),
               onExit: (_) => setState(() => _hovered = false),
-              child: GestureDetector(onSecondaryTap: widget.onEdit, child: row),
+              child: content,
             )
-          : row,
+          : content,
     );
   }
 }

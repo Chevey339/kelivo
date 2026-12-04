@@ -22,7 +22,6 @@ import '../../../desktop/desktop_settings_page.dart'
 import '../../../desktop/model_spec_edit_dialog.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/responsive/screen_type_helper.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/keyboard_shortcut_hint.dart';
 import '../../../shared/widgets/model_tag_wrap.dart';
@@ -33,6 +32,7 @@ import '../../../shared/widgets/sliding_segmented_tabs.dart'
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../../theme/palettes.dart';
+import '../../../utils/platform_utils.dart';
 import '../../../utils/provider_grouping_logic.dart';
 import '../../home/controllers/home_page_controller.dart';
 import '../../home/utils/model_display_helper.dart';
@@ -79,12 +79,7 @@ Future<ModelSelection?> showModelSelector(
   if (_modelSelectorOpen) return null;
   _modelSelectorOpen = true;
   try {
-    final desktop = switch (defaultTargetPlatform) {
-      TargetPlatform.macOS ||
-      TargetPlatform.windows ||
-      TargetPlatform.linux => true,
-      _ => ResponsiveHelper.isDesktop(context),
-    };
+    final desktop = !kIsWeb && PlatformUtils.isDesktopTarget;
     final picker = _ModelPicker(
       desktop: desktop,
       limitProviderKey: limitProviderKey,
@@ -307,7 +302,7 @@ class _ModelPickerState extends State<_ModelPicker> {
   late Map<String, String> _providers;
   late _PickerResults _results;
   late List<String> _pins;
-  String? _selected;
+  _PickerSelection? _selected;
 
   bool get _filtering =>
       _search.text.trim().isNotEmpty || _filter != _ModelFilter.all;
@@ -328,7 +323,7 @@ class _ModelPickerState extends State<_ModelPicker> {
     final id = explicit ? widget.initialModelId : fallback.modelId;
     _selected =
         (explicit || widget.creationSlot == null) && pk != null && id != null
-        ? '$pk::$id'
+        ? (providerKey: pk, modelId: id)
         : null;
     _pins = settings.pinnedModels.toList();
     _models = _pickerModels(
@@ -548,7 +543,7 @@ class _ModelPickerState extends State<_ModelPicker> {
           ? _ProviderDock(
               key: _dock,
               providers: _providers,
-              selected: _selected?.split('::').first,
+              selected: _selected?.providerKey,
               onJump: _jumpTo,
               onSettings: _providerSettings,
             )

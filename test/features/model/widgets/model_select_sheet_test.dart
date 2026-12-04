@@ -164,6 +164,20 @@ bool _providerTabSelected(WidgetTester tester, String providerKey) {
 
 Finder get _modelList => find.byKey(const ValueKey('model-selector-scroll'));
 
+class _CountingTextScaler extends TextScaler {
+  const _CountingTextScaler(this.onScale);
+  final VoidCallback onScale;
+
+  @override
+  double scale(double fontSize) {
+    onScale();
+    return fontSize;
+  }
+
+  @override
+  double get textScaleFactor => 1;
+}
+
 /// Verify that even the final character has a visible layout box on a later line.
 Offset _expectWrappedSuffix(WidgetTester tester, Finder name, String fullName) {
   final paragraph = tester.renderObject<RenderParagraph>(
@@ -737,6 +751,78 @@ void main() {
       }
     },
     timeout: const Timeout(Duration(seconds: 20)),
+  );
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('a removed selection reveals its provider on $platform', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = platform == TargetPlatform.iOS
+          ? const Size(390, 844)
+          : const Size(1100, 800);
+      addTearDown(tester.view.reset);
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      await _pumpModelSelector(
+        tester,
+        settings: settings,
+        initialProviderKey: 'provider-8',
+        initialModelId: 'removed',
+      );
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      try {
+        final heading = find.byKey(const ValueKey('model-section-provider-8'));
+        expect(heading.hitTestable(), findsOneWidget);
+      } finally {
+        nav.pop();
+        await tester.pumpAndSettle();
+      }
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets('a wide iPad keeps touch access to model editing', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1366, 1024);
+    addTearDown(tester.view.reset);
+    final settings = await _settingsWithOnlyTestProviders(tester);
+    await _pumpModelSelector(tester, settings: settings);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    try {
+      expect(find.byType(BottomSheet), findsOneWidget);
+      await tester.longPress(find.text('provider-0-model-00'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ModelSpecEditPage), findsOneWidget);
+    } finally {
+      nav.popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets(
+    'the provider dock follows search results at scroll offset zero',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      await _pumpModelSelector(tester, settings: settings);
+      try {
+        final search = find.byType(EditableText);
+        expect(_providerTabSelected(tester, 'provider-0'), isTrue);
+        await tester.enterText(search, 'Provider 7 Long Name');
+        await tester.pumpAndSettle();
+        expect(find.text('provider-7-model-00').hitTestable(), findsOneWidget);
+        expect(_providerTabSelected(tester, 'provider-7'), isTrue);
+        await tester.enterText(search, '');
+        await tester.pumpAndSettle();
+        expect(_providerTabSelected(tester, 'provider-0'), isTrue);
+      } finally {
+        await _dismissModelSelector(tester);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
   testWidgets('mobile dock opens a collapsed provider and reveals its models', (
@@ -1343,6 +1429,50 @@ void main() {
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
+  testWidgets('search reuses row heights until the picker width changes', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1100, 800);
+    addTearDown(tester.view.reset);
+    final settings = SettingsProvider(createBusinessTestPreferences());
+    await settings.loaded;
+    final names = [
+      for (var i = 0; i < 360; i++)
+        'vendor/seed-2.1-turbo-extended-context-preview-$i',
+    ];
+    const pk = 'cached-heights';
+    await settings.setProviderConfig(pk, _providerConfig(pk, 'Catalog', names));
+    var scaleCalls = 0;
+    final scaler = _CountingTextScaler(() => scaleCalls++);
+    await _pumpModelSelector(
+      tester,
+      settings: settings,
+      limitProviderKey: pk,
+      textScaler: scaler,
+    );
+    try {
+      final search = find.byType(EditableText);
+      await tester.enterText(search, 'seed');
+      await tester.pumpAndSettle();
+      scaleCalls = 0;
+      await tester.enterText(search, 'seed-2');
+      await tester.pumpAndSettle();
+      // Laying out every match would scale the text at least once per model.
+      expect(scaleCalls, lessThan(names.length));
+      final first = find.text(names.first);
+      final widthBefore = tester.getSize(first).width;
+      tester.view.physicalSize = const Size(320, 800);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(first).width, lessThan(widthBefore));
+      _expectWrappedSuffix(tester, first, names.first);
+    } finally {
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      settings.dispose();
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets(
     'desktop shares one highlight across models, providers and keyboard navigation',
     (tester) async {
@@ -1360,6 +1490,11 @@ void main() {
           matching: find.byType(IosCardPress),
         );
         final group = find.byKey(const ValueKey('model-section-provider-1'));
+        final other = find.ancestor(
+          of: find.text('provider-0-model-02'),
+          matching: find.byType(IosCardPress),
+        );
+        final untouched = tester.widget<IosCardPress>(other);
         Color? fill(Finder target) =>
             tester.widget<IosCardPress>(target).baseColor;
 
@@ -1371,6 +1506,7 @@ void main() {
         await tester.pump();
         expect(fill(tile), Colors.transparent);
         expect(fill(group), isNot(Colors.transparent));
+        expect(tester.widget<IosCardPress>(other), same(untouched));
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pump();
         final next = find.ancestor(
@@ -1394,6 +1530,75 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
+
+  testWidgets('Enter on opening confirms the model the picker revealed', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1100, 800);
+    addTearDown(tester.view.reset);
+    final settings = await _settingsWithOnlyTestProviders(tester);
+    const provider = 'provider-8';
+    const model = 'provider-8-model-03';
+    ModelSelection? picked;
+    await _pumpModelSelector(
+      tester,
+      settings: settings,
+      initialProviderKey: provider,
+      initialModelId: model,
+      onSelected: (v) => picked = v,
+    );
+    expect(find.text(model).hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(picked?.providerKey, provider);
+    expect(picked?.modelId, model);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('Enter on a favorite being sorted keeps the picker open', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1100, 800);
+    addTearDown(tester.view.reset);
+    final settings = await _settingsWithOnlyTestProviders(tester);
+    const provider = 'provider-0';
+    const id = 'provider-0-model-00';
+    await settings.togglePinModel(provider, id);
+    await settings.togglePinModel(provider, 'provider-0-model-01');
+    ModelSelection? picked;
+    await _pumpModelSelector(
+      tester,
+      settings: settings,
+      onSelected: (v) => picked = v,
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    try {
+      await tester.tap(find.text('Drag to reorder'));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(
+        tester.getCenter(find.text('$id | Provider 0 Long Name')),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked, isNull);
+      expect(_modelList, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(find.text(id)));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked?.modelId, id);
+    } finally {
+      await mouse.removePointer();
+      if (navigator.canPop()) navigator.pop();
+      await tester.pumpAndSettle();
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets(
     'desktop search arrows fold and enter selects the highlighted model',

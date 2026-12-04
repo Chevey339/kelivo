@@ -23,7 +23,7 @@ class _PickerList extends StatefulWidget {
   final bool desktop, grouped, sorting;
   final List<_PickerSection> sections;
   final Set<String?> folded;
-  final String? selected;
+  final _PickerSelection? selected;
   final String query;
   final Widget? inherit;
   final ValueChanged<String?> onToggle, onVisibleGroup;
@@ -50,6 +50,29 @@ class _PickerEntry {
   double get bottom => top + extent;
 }
 
+// Only the old and new rows depend on the part of the highlight that changed.
+class _RowHighlight extends InheritedModel<int> {
+  const _RowHighlight(this.index, {required super.child});
+  final int? index;
+
+  static bool active(BuildContext context, int? index) =>
+      index != null &&
+      InheritedModel.inheritFrom<_RowHighlight>(
+            context,
+            aspect: index,
+          )?.index ==
+          index;
+
+  @override
+  bool updateShouldNotify(_RowHighlight oldWidget) => index != oldWidget.index;
+
+  @override
+  bool updateShouldNotifyDependent(
+    _RowHighlight oldWidget,
+    Set<int> dependencies,
+  ) => dependencies.contains(index) || dependencies.contains(oldWidget.index);
+}
+
 class _PickerListState extends State<_PickerList>
     with SingleTickerProviderStateMixin {
   late final _foldMotion = AnimationController(
@@ -67,18 +90,31 @@ class _PickerListState extends State<_PickerList>
   static const _listSideInset = 10.0;
   static const _rowGap = 2.0;
   double? _measuredWidth;
-  final _sectionRows =
-      <_PickerSection, List<({TextSpan name, double top, double extent})>>{};
+  List<_PickerSection>? _measuredSections;
+  final _extents =
+      <
+        ({String name, String? provider, double width, bool selected}),
+        double
+      >{};
+  final _sectionRows = <_PickerSection, List<({double top, double extent})>>{};
+  RegExp? _searchPattern;
   double _minimumExtent = 0;
   bool _opened = false;
+  bool _useOpeningSelection = true;
+  int? _selectedRow;
   String? _jumpingTo;
   bool navigating = false;
 
   // Scroll navigation, folding, and reordering all use these same row sizes.
   // Measuring labels needs no model widgets, including for offscreen groups.
   void _measureModelRows(double width) {
-    if (_measuredWidth == width) return;
-    _measuredWidth = width;
+    if (_measuredWidth != width) {
+      _extents.clear();
+      _measuredWidth = width;
+    } else if (identical(_measuredSections, widget.sections)) {
+      return;
+    }
+    _measuredSections = widget.sections;
     _sectionRows.clear();
     final layout = widget.desktop
         ? _PickerRowLayout.desktop
@@ -86,7 +122,7 @@ class _PickerListState extends State<_PickerList>
     final scaler = MediaQuery.textScalerOf(context);
     final minimum = math.max(layout.minHeight, scaler.scale(16) * 1.35 + 8);
     _minimumExtent = minimum + _rowGap;
-    final pattern = widget.query.isEmpty
+    _searchPattern = widget.query.isEmpty
         ? null
         : RegExp(
             RegExp.escape(widget.query),
@@ -126,22 +162,33 @@ class _PickerListState extends State<_PickerList>
             width,
             caps.pickerWidth(countWidth),
           );
-          final name = layout.nameSpan(
-            context,
-            model,
-            selected: widget.selected == model.key,
-            favorite: favorite,
-            pattern: pattern,
+          final selected = model.isSelected(widget.selected);
+          // The search highlight only changes paint. These are the inputs that
+          // can change wrapping within one width, locale and font configuration.
+          final key = (
+            name: model.spec.displayName,
+            provider: favorite ? model.providerName : null,
+            width: textWidth,
+            selected: selected,
           );
-          painter.text = TextSpan(style: defaults.style, children: [name]);
-          painter.layout(maxWidth: textWidth);
-          final height = math.max(
-            minimum,
-            painter.height.ceilToDouble() +
-                2 * _PickerRowLayout.verticalPadding,
-          );
-          rows.add((name: name, top: top, extent: height + _rowGap));
-          top += height + _rowGap;
+          final extent = _extents.putIfAbsent(key, () {
+            final name = layout.nameSpan(
+              context,
+              model,
+              selected: selected,
+              favorite: favorite,
+            );
+            painter.text = TextSpan(style: defaults.style, children: [name]);
+            painter.layout(maxWidth: textWidth);
+            return math.max(
+                  minimum,
+                  painter.height.ceilToDouble() +
+                      2 * _PickerRowLayout.verticalPadding,
+                ) +
+                _rowGap;
+          });
+          rows.add((top: top, extent: extent));
+          top += extent;
         }
       }
     } finally {
@@ -162,6 +209,7 @@ class _PickerListState extends State<_PickerList>
   void _indexRows() {
     _rows.clear();
     _headers.clear();
+    _selectedRow = null;
     final desktop = widget.desktop;
     final scaledLine = MediaQuery.textScalerOf(context).scale(16) * 1.35;
     final headerHeight = math.max(desktop ? 32.0 : 40.0, scaledLine + 4);
@@ -193,7 +241,11 @@ class _PickerListState extends State<_PickerList>
       final rows = _sectionRows[section]!;
       for (var i = 0; i < rows.length; i++) {
         final extent = rows[i].extent;
-        _rows.add(_PickerEntry(section, section.models[i], top, extent));
+        final model = section.models[i];
+        if (_selectedRow == null && model.isSelected(widget.selected)) {
+          _selectedRow = _rows.length;
+        }
+        _rows.add(_PickerEntry(section, model, top, extent));
         top += extent;
       }
     }
@@ -209,17 +261,19 @@ class _PickerListState extends State<_PickerList>
   @override
   void didUpdateWidget(_PickerList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.sections, oldWidget.sections) ||
-        widget.selected != oldWidget.selected ||
-        widget.query != oldWidget.query ||
-        widget.desktop != oldWidget.desktop) {
-      _measuredWidth = null;
-    }
+    if (widget.desktop != oldWidget.desktop) _measuredWidth = null;
+    if (widget.selected != oldWidget.selected) _measuredSections = null;
     if (!identical(widget.sections, oldWidget.sections)) {
       _highlight.value = null;
       navigating = false;
       _foldStarts.clear();
       _foldMotion.value = 1;
+      // A search can replace the first provider while the scroll offset stays zero.
+      if (_opened && !widget.desktop) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scroll.hasClients) _scrolled();
+        });
+      }
       return;
     }
     if (setEquals(oldWidget.folded, widget.folded)) return;
@@ -306,6 +360,7 @@ class _PickerListState extends State<_PickerList>
     _pendingDockJump = null;
     _jumpingTo = null;
     _opened = true;
+    _useOpeningSelection = false;
     navigating = false;
     _highlight.value = null;
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -385,23 +440,57 @@ class _PickerListState extends State<_PickerList>
   void _openAtSelection() {
     if (_opened || _rows.isEmpty || !_scroll.hasClients) return;
     _opened = true;
-    final key = widget.selected;
-    if (key == null) return;
-    final index = _rows.indexWhere((row) => row.model?.key == key);
-    if (index < 0) return;
+    final selection = widget.selected;
+    if (selection == null) return;
+    final index = _selectedRow ?? _headers[selection.providerKey];
+    if (index == null) return;
     _reveal(index, opening: true);
-    widget.onVisibleGroup(_rows[index].model!.providerKey);
+    widget.onVisibleGroup(selection.providerKey);
   }
 
-  bool _navigable(_PickerEntry row) =>
-      row.model != null ||
-      row.section == null ||
-      widget.folded.contains(row.section!.providerKey);
+  bool _sortingFavorites(_PickerSection section) =>
+      widget.sorting && section.providerKey == null;
+
+  bool _navigable(_PickerEntry row) {
+    final section = row.section;
+    if (section == null) return true;
+    return row.model != null
+        ? !_sortingFavorites(section)
+        : widget.folded.contains(section.providerKey);
+  }
+
+  int? get _keyboardAnchor {
+    final active = _highlight.value;
+    if (active != null && active < _rows.length) return active;
+    final selection = widget.selected;
+    if (!_useOpeningSelection || selection == null || !_scroll.hasClients) {
+      return null;
+    }
+    final selected = _selectedRow ?? _headers[selection.providerKey];
+    if (selected == null || !_scroll.position.hasViewportDimension) return null;
+    final row = _rows[selected];
+    final pos = _scroll.position;
+    if (row.bottom <= pos.pixels ||
+        row.top >= pos.pixels + pos.viewportDimension) {
+      return null;
+    }
+    return selected;
+  }
 
   int? _firstTarget(int delta) {
     if (_rows.isEmpty) return null;
-    final first = widget.inherit != null && _rows.length > 1 ? 1 : 0;
-    var index = _highlight.value ?? (delta > 0 ? first - 1 : 0);
+    final anchor = _keyboardAnchor;
+    var first = widget.inherit != null && _rows.length > 1 ? 1 : 0;
+    if (anchor == null &&
+        delta > 0 &&
+        _scroll.hasClients &&
+        _scroll.offset > .5) {
+      final visible = _rows.indexWhere(
+        (row) => row.bottom > _scroll.offset + 28,
+      );
+      if (visible >= 0) first = visible;
+    }
+    var index = anchor ?? (delta > 0 ? first - 1 : 0);
     for (var i = 0; i < _rows.length; i++) {
       index = (index + delta) % _rows.length;
       if (_navigable(_rows[index])) return index;
@@ -417,10 +506,7 @@ class _PickerListState extends State<_PickerList>
     _reveal(index);
   }
 
-  int? get _target {
-    final index = _highlight.value;
-    return index != null && index < _rows.length ? index : _firstTarget(1);
-  }
+  int? get _target => _keyboardAnchor ?? _firstTarget(1);
 
   void activateHighlight() {
     final index = _target;
@@ -429,6 +515,7 @@ class _PickerListState extends State<_PickerList>
     if (row.section == null) {
       Navigator.of(context).pop(const ModelSelection.inherit());
     } else if (row.model case final model?) {
+      if (_sortingFavorites(row.section!)) return;
       Navigator.of(context).pop(ModelSelection(model.providerKey, model.id));
     } else {
       foldHighlight(!widget.folded.contains(row.section!.providerKey));
@@ -468,10 +555,10 @@ class _PickerListState extends State<_PickerList>
     int? favoriteIndex,
     TextSpan? name,
   }) {
-    Widget content = ValueListenableBuilder<int?>(
-      valueListenable: _highlight,
-      builder: (context, selectedIndex, _) {
-        final highlighted = index != null && index == selectedIndex;
+    Widget content = Builder(
+      builder: (context) {
+        final highlighted =
+            widget.desktop && _RowHighlight.active(context, index);
         if (section == null) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
@@ -490,10 +577,10 @@ class _PickerListState extends State<_PickerList>
             desktop: widget.desktop,
             model: model,
             name: name!,
-            selected: widget.selected == model.key,
+            selected: model.isSelected(widget.selected),
             highlighted: highlighted,
             favoriteIndex: favoriteIndex,
-            sorting: widget.sorting && pk == null,
+            sorting: _sortingFavorites(section),
             onEdit: () => widget.onEdit(model),
           );
         }
@@ -557,7 +644,15 @@ class _PickerListState extends State<_PickerList>
       section,
       models[i],
       favoriteIndex: sortable ? i : null,
-      name: rows[i].name,
+      name:
+          (widget.desktop ? _PickerRowLayout.desktop : _PickerRowLayout.mobile)
+              .nameSpan(
+                context,
+                models[i],
+                selected: models[i].isSelected(widget.selected),
+                favorite: key == null,
+                pattern: _searchPattern,
+              ),
     );
     Widget modelList(int count, {bool reorder = false}) {
       final last = rows[count - 1];
@@ -707,7 +802,13 @@ class _PickerListState extends State<_PickerList>
     );
     return ValueListenableBuilder(
       valueListenable: _edges,
-      child: list,
+      child: widget.desktop
+          ? ValueListenableBuilder<int?>(
+              valueListenable: _highlight,
+              child: list,
+              builder: (_, index, child) => _RowHighlight(index, child: child!),
+            )
+          : list,
       builder: (context, edges, child) => OptionalShaderMask(
         enabled: edges.top || edges.bottom,
         blendMode: BlendMode.dstIn,

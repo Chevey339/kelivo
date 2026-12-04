@@ -24,6 +24,8 @@ enum _ModelFilter {
   };
 }
 
+typedef _PickerSelection = ({String providerKey, String modelId});
+
 class _PickerModel {
   const _PickerModel(
     this.providerKey,
@@ -37,6 +39,9 @@ class _PickerModel {
   final ModelSpec spec;
   final bool pinned, favoriteOnly;
   String get key => '$providerKey::$id';
+
+  bool isSelected(_PickerSelection? selection) =>
+      selection?.providerKey == providerKey && selection?.modelId == id;
 
   bool matches(String q) =>
       q.isEmpty ||
