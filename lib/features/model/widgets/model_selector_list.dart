@@ -64,19 +64,107 @@ class _PickerListState extends State<_PickerList>
   final _edges = ValueNotifier((top: false, bottom: false));
   final _rows = <_PickerEntry>[];
   final _headers = <String?, int>{};
-  late double _modelExtent;
+  static const _listSideInset = 10.0;
+  static const _rowGap = 2.0;
+  double? _measuredWidth;
+  final _sectionRows =
+      <_PickerSection, List<({TextSpan name, double top, double extent})>>{};
+  double _minimumExtent = 0;
   bool _opened = false;
   String? _jumpingTo;
   bool navigating = false;
+
+  // Scroll navigation, folding, and reordering all use these same row sizes.
+  // Measuring labels needs no model widgets, including for offscreen groups.
+  void _measureModelRows(double width) {
+    if (_measuredWidth == width) return;
+    _measuredWidth = width;
+    _sectionRows.clear();
+    final layout = widget.desktop
+        ? _PickerRowLayout.desktop
+        : _PickerRowLayout.mobile;
+    final scaler = MediaQuery.textScalerOf(context);
+    final minimum = math.max(layout.minHeight, scaler.scale(16) * 1.35 + 8);
+    _minimumExtent = minimum + _rowGap;
+    final pattern = widget.query.isEmpty
+        ? null
+        : RegExp(
+            RegExp.escape(widget.query),
+            caseSensitive: false,
+            unicode: true,
+          );
+    final defaults = DefaultTextStyle.of(context);
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      locale: Localizations.maybeLocaleOf(context),
+      textHeightBehavior:
+          defaults.textHeightBehavior ??
+          DefaultTextHeightBehavior.maybeOf(context),
+    );
+    final countStyle = _pickerTextStyle(
+      context,
+      ModelCapsulesRow.pickerCountStyle,
+    );
+    final counts = <String, double>{};
+    double countWidth(String count) => counts.putIfAbsent(count, () {
+      painter.text = TextSpan(text: count, style: countStyle);
+      painter.layout();
+      return painter.width;
+    });
+    try {
+      for (final section in widget.sections) {
+        final favorite = section.providerKey == null;
+        final rows = _sectionRows[section] = [];
+        var top = 0.0;
+        for (final model in section.models) {
+          final caps = ModelCapsulesRow.picker(
+            model: model.spec,
+            mobile: !widget.desktop,
+          );
+          final textWidth = layout.nameWidth(
+            width,
+            caps.pickerWidth(countWidth),
+          );
+          final name = layout.nameSpan(
+            context,
+            model,
+            selected: widget.selected == model.key,
+            favorite: favorite,
+            pattern: pattern,
+          );
+          painter.text = TextSpan(style: defaults.style, children: [name]);
+          painter.layout(maxWidth: textWidth);
+          final height = math.max(
+            minimum,
+            painter.height.ceilToDouble() +
+                2 * _PickerRowLayout.verticalPadding,
+          );
+          rows.add((name: name, top: top, extent: height + _rowGap));
+          top += height + _rowGap;
+        }
+      }
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  void _clearFontMeasurements() {
+    if (mounted) setState(() => _measuredWidth = null);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _measuredWidth = null;
+  }
 
   void _indexRows() {
     _rows.clear();
     _headers.clear();
     final desktop = widget.desktop;
     final scaledLine = MediaQuery.textScalerOf(context).scale(16) * 1.35;
-    final rowHeight = math.max(desktop ? 38.0 : 48.0, scaledLine + 8);
     final headerHeight = math.max(desktop ? 32.0 : 40.0, scaledLine + 4);
-    _modelExtent = rowHeight + 2;
     var top = 4.0;
     void add(
       _PickerSection? section,
@@ -84,7 +172,7 @@ class _PickerListState extends State<_PickerList>
       double height, {
       double before = 0,
     }) {
-      final extent = before + height + 2;
+      final extent = before + height + _rowGap;
       _rows.add(_PickerEntry(section, model, top, extent, before: before));
       top += extent;
     }
@@ -102,8 +190,11 @@ class _PickerListState extends State<_PickerList>
         );
         if (widget.folded.contains(pk)) continue;
       }
-      for (final model in section.models) {
-        add(section, model, rowHeight);
+      final rows = _sectionRows[section]!;
+      for (var i = 0; i < rows.length; i++) {
+        final extent = rows[i].extent;
+        _rows.add(_PickerEntry(section, section.models[i], top, extent));
+        top += extent;
       }
     }
   }
@@ -112,11 +203,18 @@ class _PickerListState extends State<_PickerList>
   void initState() {
     super.initState();
     _scroll.addListener(_scrolled);
+    PaintingBinding.instance.systemFonts.addListener(_clearFontMeasurements);
   }
 
   @override
   void didUpdateWidget(_PickerList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.sections, oldWidget.sections) ||
+        widget.selected != oldWidget.selected ||
+        widget.query != oldWidget.query ||
+        widget.desktop != oldWidget.desktop) {
+      _measuredWidth = null;
+    }
     if (!identical(widget.sections, oldWidget.sections)) {
       _highlight.value = null;
       navigating = false;
@@ -169,6 +267,7 @@ class _PickerListState extends State<_PickerList>
 
   @override
   void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_clearFontMeasurements);
     _foldMotion.dispose();
     _scroll.dispose();
     _edges.dispose();
@@ -264,10 +363,12 @@ class _PickerListState extends State<_PickerList>
         ? (widget.desktop && topInset == 0 ? 30.0 : 34.0)
         : 0.0;
     if (row.top + row.before >= start + topInset &&
-        row.bottom - 2 <= end - bottomInset) {
+        row.bottom - _rowGap <= end - bottomInset) {
       return;
     }
-    if (opening) {
+    if (row.extent > pos.viewportDimension - 28 - 34) {
+      _moveTo(row.top - 28, animate: !opening);
+    } else if (opening) {
       final inset = widget.desktop
           ? (pos.viewportDimension - row.extent) / 2
           : 28.0;
@@ -365,6 +466,7 @@ class _PickerListState extends State<_PickerList>
     _PickerModel? model, {
     double before = 0,
     int? favoriteIndex,
+    TextSpan? name,
   }) {
     Widget content = ValueListenableBuilder<int?>(
       valueListenable: _highlight,
@@ -387,11 +489,10 @@ class _PickerListState extends State<_PickerList>
           return _PickerModelTile(
             desktop: widget.desktop,
             model: model,
-            query: widget.query,
+            name: name!,
             selected: widget.selected == model.key,
             highlighted: highlighted,
             favoriteIndex: favoriteIndex,
-            inFavorites: pk == null,
             sorting: widget.sorting && pk == null,
             onEdit: () => widget.onEdit(model),
           );
@@ -436,7 +537,7 @@ class _PickerListState extends State<_PickerList>
     }
     return Padding(
       key: ValueKey((section?.providerKey, model?.key, section == null)),
-      padding: EdgeInsets.only(top: before, bottom: 2),
+      padding: EdgeInsets.only(top: before, bottom: _rowGap),
       child: content,
     );
   }
@@ -449,29 +550,51 @@ class _PickerListState extends State<_PickerList>
         : header + 1;
     final folded = widget.grouped && widget.folded.contains(key);
     final models = section.models;
+    final rows = _sectionRows[section]!;
     final sortable = key == null && models.length > 1 && widget.query.isEmpty;
     Widget modelRow(BuildContext context, int i) => _row(
       folded ? null : start + i,
       section,
       models[i],
       favoriteIndex: sortable ? i : null,
+      name: rows[i].name,
     );
+    Widget modelList(int count, {bool reorder = false}) {
+      final last = rows[count - 1];
+      final total = last.top + last.extent;
+      // A group of short names still gets constant-time scrolling.
+      final uniform = total == _minimumExtent * count;
+      double? itemExtent(int i, SliverLayoutDimensions _) =>
+          i < count ? rows[i].extent : null;
+      final Widget list;
+      if (reorder) {
+        list = SliverReorderableList(
+          itemCount: count,
+          itemExtent: uniform ? _minimumExtent : null,
+          itemExtentBuilder: uniform ? null : itemExtent,
+          itemBuilder: modelRow,
+          onReorderItem: (from, to) => _reorder(section, from, to),
+          proxyDecorator: _dragProxy,
+        );
+      } else if (uniform) {
+        return SliverFixedExtentList.builder(
+          itemExtent: _minimumExtent,
+          itemCount: count,
+          itemBuilder: modelRow,
+        );
+      } else {
+        list = SliverVariedExtentList.builder(
+          itemExtentBuilder: itemExtent,
+          itemCount: count,
+          itemBuilder: modelRow,
+        );
+      }
+      return uniform ? list : _MeasuredModelSliver(extent: total, child: list);
+    }
+
     final body = folded
         ? const SliverToBoxAdapter()
-        : sortable
-        ? SliverReorderableList(
-            itemCount: models.length,
-            itemExtent: _modelExtent,
-            itemBuilder: modelRow,
-            onReorderItem: (from, to) => _reorder(section, from, to),
-            proxyDecorator: _dragProxy,
-          )
-        : SliverFixedExtentList.builder(
-            itemExtent: _modelExtent,
-            itemCount: models.length,
-            itemBuilder: modelRow,
-          );
-
+        : modelList(models.length, reorder: sortable);
     return SliverMainAxisGroup(
       key: ValueKey(key),
       slivers: [
@@ -500,12 +623,7 @@ class _PickerListState extends State<_PickerList>
                   opacity: openness,
                   sliver: SliverMainAxisGroup(
                     slivers: [
-                      if (whole > 0)
-                        SliverFixedExtentList.builder(
-                          itemExtent: _modelExtent,
-                          itemCount: whole,
-                          itemBuilder: modelRow,
-                        ),
+                      if (whole > 0) modelList(whole),
                       if (visible > whole)
                         SliverToBoxAdapter(
                           child: ClipRect(
@@ -513,7 +631,7 @@ class _PickerListState extends State<_PickerList>
                               alignment: Alignment.topCenter,
                               heightFactor: visible - whole,
                               child: SizedBox(
-                                height: _modelExtent,
+                                height: rows[whole].extent,
                                 child: modelRow(context, whole),
                               ),
                             ),
@@ -530,7 +648,14 @@ class _PickerListState extends State<_PickerList>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      _measureModelRows(math.max(0, bounds.maxWidth - 2 * _listSideInset));
+      return _buildList(context);
+    },
+  );
+
+  Widget _buildList(BuildContext context) {
     _indexRows();
     if (!_opened) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -550,9 +675,9 @@ class _PickerListState extends State<_PickerList>
         slivers: [
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
-              10,
+              _listSideInset,
               4,
-              10,
+              _listSideInset,
               widget.sections.isEmpty
                   ? 0
                   : widget.desktop
@@ -638,4 +763,48 @@ class _PickerListState extends State<_PickerList>
           );
         },
       );
+}
+
+// A lazy sliver normally estimates its unfetched tail from the visible rows.
+// Give the viewport the measured total so a long name farther down the list
+// is already reachable on the first jump, including in the reorderable group.
+class _MeasuredModelSliver extends SingleChildRenderObjectWidget {
+  const _MeasuredModelSliver({required this.extent, required super.child});
+  final double extent;
+
+  @override
+  _RenderMeasuredModelSliver createRenderObject(BuildContext context) =>
+      _RenderMeasuredModelSliver(extent);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMeasuredModelSliver renderObject,
+  ) {
+    renderObject.extent = extent;
+  }
+}
+
+class _RenderMeasuredModelSliver extends RenderProxySliver {
+  _RenderMeasuredModelSliver(this._extent);
+
+  double _extent;
+  set extent(double value) {
+    if (value == _extent) return;
+    _extent = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final measured = geometry!;
+    if (measured.scrollOffsetCorrection == null &&
+        measured.scrollExtent != _extent) {
+      geometry = measured.copyWith(
+        scrollExtent: _extent,
+        maxPaintExtent: _extent,
+      );
+    }
+  }
 }

@@ -197,20 +197,124 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+// The name and the badges share the space between the avatar and the action.
+// Use the same dimensions to lay out a visible row and to locate offscreen rows.
+enum _PickerRowLayout {
+  mobile(
+    start: 8,
+    end: 2,
+    gap: 8,
+    actionGap: 4,
+    actionSize: 40,
+    minHeight: 48,
+    fontSize: 13.5,
+  ),
+  desktop(
+    start: 10,
+    end: 6,
+    gap: 6,
+    actionGap: 8,
+    actionSize: 26,
+    minHeight: 38,
+    fontSize: 13,
+  );
+
+  const _PickerRowLayout({
+    required this.start,
+    required this.end,
+    required this.gap,
+    required this.actionGap,
+    required this.actionSize,
+    required this.minHeight,
+    required this.fontSize,
+  });
+  final double start, end, gap, actionGap, actionSize, minHeight, fontSize;
+  static const iconSize = 22.0;
+  static const verticalPadding = 4.0;
+  double maxBadgeWidth(double middle) => middle * .58;
+
+  double nameWidth(double width, double badges) {
+    final middle = math.max(
+      0.0,
+      width - start - end - iconSize - gap - actionGap - actionSize,
+    );
+    return math.max(
+      0.0,
+      middle - gap - math.min(maxBadgeWidth(middle), badges),
+    );
+  }
+
+  TextSpan nameSpan(
+    BuildContext context,
+    _PickerModel model, {
+    required bool selected,
+    required bool favorite,
+    required RegExp? pattern,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final name = model.spec.displayName;
+    final style = _pickerTextStyle(
+      context,
+      TextStyle(
+        fontSize: fontSize,
+        height: 1.33,
+        fontWeight: selected ? AppFontWeights.semibold : AppFontWeights.medium,
+        color: selected ? cs.primary : cs.onSurface,
+      ),
+    );
+    final match = pattern?.firstMatch(name);
+    return TextSpan(
+      text: match == null ? name : name.substring(0, match.start),
+      style: style,
+      children: [
+        if (match != null) ...[
+          TextSpan(
+            text: name.substring(match.start, match.end),
+            style: TextStyle(
+              backgroundColor: context.appColors.searchHighlight,
+            ),
+          ),
+          TextSpan(text: name.substring(match.end)),
+        ],
+        if (favorite)
+          TextSpan(
+            text: ' | ${model.providerName}',
+            style: TextStyle(
+              fontSize: 11,
+              color: context._faint,
+              fontWeight: MediaQuery.boldTextOf(context)
+                  ? FontWeight.bold
+                  : AppFontWeights.regular,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+TextStyle _pickerTextStyle(BuildContext context, TextStyle style) =>
+    DefaultTextStyle.of(context).style
+        .merge(style)
+        .copyWith(
+          fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+          height: MediaQuery.maybeLineHeightScaleFactorOverrideOf(context),
+          letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
+          wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
+        );
+
 class _PickerModelTile extends StatefulWidget {
   const _PickerModelTile({
     required this.desktop,
     required this.model,
-    required this.query,
     required this.selected,
     required this.highlighted,
     required this.favoriteIndex,
-    required this.inFavorites,
+    required this.name,
     required this.sorting,
     required this.onEdit,
   });
-  final bool desktop, selected, highlighted, inFavorites, sorting;
-  final String query;
+  final bool desktop, selected, highlighted, sorting;
+  final TextSpan name;
   final _PickerModel model;
   final int? favoriteIndex;
   final VoidCallback onEdit;
@@ -220,7 +324,6 @@ class _PickerModelTile extends StatefulWidget {
 }
 
 class _PickerModelTileState extends State<_PickerModelTile> {
-  static const _iconSize = 22.0;
   bool _hovered = false;
 
   Widget _grip(int index) {
@@ -234,7 +337,7 @@ class _PickerModelTileState extends State<_PickerModelTile> {
         child: Semantics(
           label: label,
           child: SizedBox(
-            width: desktop ? _iconSize : 40,
+            width: desktop ? _PickerRowLayout.iconSize : 40,
             height: desktop ? 24 : 40,
             child: Icon(
               Lucide.GripVertical,
@@ -253,11 +356,11 @@ class _PickerModelTileState extends State<_PickerModelTile> {
     final cs = Theme.of(context).colorScheme;
     final desktop = widget.desktop;
     final l10n = AppLocalizations.of(context)!;
-    final name = m.spec.displayName;
-    final text = _modelName(
-      context,
-      name,
-      widget.inFavorites ? m.providerName : null,
+    final layout = desktop ? _PickerRowLayout.desktop : _PickerRowLayout.mobile;
+    final text = Text.rich(
+      widget.name,
+      softWrap: true,
+      overflow: TextOverflow.clip,
     );
     final selectedFill = cs.primary.withValues(
       alpha: context._dark ? .16 : .11,
@@ -267,9 +370,11 @@ class _PickerModelTileState extends State<_PickerModelTile> {
       builder: (context, bounds) => Row(
         children: [
           Expanded(child: text),
-          SizedBox(width: desktop ? 6 : 8),
+          SizedBox(width: layout.gap),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: bounds.maxWidth * .58),
+            constraints: BoxConstraints(
+              maxWidth: layout.maxBadgeWidth(bounds.maxWidth),
+            ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerEnd,
@@ -282,8 +387,8 @@ class _PickerModelTileState extends State<_PickerModelTile> {
     final modelIcon = CurrentModelIcon(
       providerKey: m.providerKey,
       modelId: m.id,
-      size: _iconSize,
-      iconScale: 16 / _iconSize,
+      size: _PickerRowLayout.iconSize,
+      iconScale: 16 / _PickerRowLayout.iconSize,
       withBackground: false,
     );
     final row = IosCardPress(
@@ -298,9 +403,11 @@ class _PickerModelTileState extends State<_PickerModelTile> {
           : Colors.transparent,
       pressedBlendStrength: desktop ? 0 : (context._dark ? .10 : .08),
       borderRadius: BorderRadius.circular(desktop ? 10 : 12),
-      padding: EdgeInsetsDirectional.only(
-        start: desktop ? 10 : 8,
-        end: desktop ? 6 : 2,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        layout.start,
+        _PickerRowLayout.verticalPadding,
+        layout.end,
+        _PickerRowLayout.verticalPadding,
       ),
       child: Row(
         children: [
@@ -315,7 +422,7 @@ class _PickerModelTileState extends State<_PickerModelTile> {
             )
           else
             modelIcon,
-          SizedBox(width: desktop ? 6 : 8),
+          SizedBox(width: layout.gap),
           Expanded(
             child: desktop && widget.sorting && widget.favoriteIndex != null
                 ? ReorderableDragStartListener(
@@ -324,7 +431,7 @@ class _PickerModelTileState extends State<_PickerModelTile> {
                   )
                 : nameAndCaps,
           ),
-          SizedBox(width: desktop ? 8 : 4),
+          SizedBox(width: layout.actionGap),
           if (!desktop && widget.sorting && widget.favoriteIndex != null)
             _grip(widget.favoriteIndex!)
           else
@@ -335,7 +442,7 @@ class _PickerModelTileState extends State<_PickerModelTile> {
                   '${desktop ? 'desktop' : 'mobile'}-model-favorite-${m.key}',
                 ),
                 builder: (color) => _heart(m.pinned, desktop ? 14 : 15, color),
-                minSize: desktop ? 26 : 40,
+                minSize: layout.actionSize,
                 borderRadius: desktop ? 7 : 10,
                 color: m.pinned ? cs.primary : context._faint,
                 tooltip: l10n.modelSelectSheetFavoriteTooltip,
@@ -359,64 +466,6 @@ class _PickerModelTileState extends State<_PickerModelTile> {
               child: GestureDetector(onSecondaryTap: widget.onEdit, child: row),
             )
           : row,
-    );
-  }
-
-  Widget _modelName(BuildContext context, String name, String? provider) {
-    final cs = Theme.of(context).colorScheme;
-    final style = TextStyle(
-      fontSize: widget.desktop ? 13 : 13.5,
-      height: 1.33,
-      fontWeight: widget.selected
-          ? AppFontWeights.semibold
-          : AppFontWeights.medium,
-      color: widget.selected ? cs.primary : cs.onSurface,
-    );
-    final query = widget.query;
-    final match = query.isEmpty
-        ? null
-        : RegExp(
-            RegExp.escape(query),
-            caseSensitive: false,
-            unicode: true,
-          ).firstMatch(name);
-    if (provider == null && match == null) {
-      return Text(
-        name,
-        style: style,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-    return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          if (match == null)
-            TextSpan(text: name)
-          else ...[
-            TextSpan(text: name.substring(0, match.start)),
-            TextSpan(
-              text: name.substring(match.start, match.end),
-              style: TextStyle(
-                backgroundColor: context.appColors.searchHighlight,
-              ),
-            ),
-            TextSpan(text: name.substring(match.end)),
-          ],
-          if (provider != null)
-            TextSpan(
-              text: ' | $provider',
-              style: TextStyle(
-                fontSize: 11,
-                color: context._faint,
-                fontWeight: AppFontWeights.regular,
-              ),
-            ),
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
     );
   }
 }

@@ -164,6 +164,32 @@ bool _providerTabSelected(WidgetTester tester, String providerKey) {
 
 Finder get _modelList => find.byKey(const ValueKey('model-selector-scroll'));
 
+/// Verify that even the final character has a visible layout box on a later line.
+Offset _expectWrappedSuffix(WidgetTester tester, Finder name, String fullName) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: name, matching: find.byType(RichText)),
+  );
+  expect(paragraph.didExceedMaxLines, isFalse);
+  final last = paragraph.getBoxesForSelection(
+    TextSelection(
+      baseOffset: fullName.length - 1,
+      extentOffset: fullName.length,
+    ),
+  );
+  expect(last, isNotEmpty);
+  final first = paragraph
+      .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 1))
+      .first;
+  expect(last.last.top, greaterThan(first.top));
+  expect(last.last.bottom, lessThanOrEqualTo(paragraph.size.height + 1));
+  final tile = find.ancestor(of: name, matching: find.byType(IosCardPress));
+  expect(
+    paragraph.localToGlobal(Offset(0, last.last.bottom)).dy,
+    lessThanOrEqualTo(tester.getBottomLeft(tile).dy + 1),
+  );
+  return paragraph.localToGlobal(last.last.toRect().center);
+}
+
 /// Fill of a painted surface inside the sheet, whichever widget paints it.
 Color _surfaceColor(WidgetTester tester, String key) {
   final widget = tester.widget(find.byKey(ValueKey(key)));
@@ -654,10 +680,7 @@ void main() {
 
           final nameFinder = find.text(name);
           expect(nameFinder, findsOneWidget);
-          final paragraph = tester.renderObject<RenderParagraph>(
-            find.descendant(of: nameFinder, matching: find.byType(RichText)),
-          );
-          expect(paragraph.text.toPlainText(), contains(name));
+          _expectWrappedSuffix(tester, nameFinder, name);
           final listRect = tester.getRect(_modelList);
           final tileRect = tester.getRect(
             find.ancestor(of: nameFinder, matching: find.byType(IosCardPress)),
@@ -826,6 +849,7 @@ void main() {
           await tester.pumpAndSettle();
 
           final nameFinder = find.text(pinned ? '$name | $providerName' : name);
+          _expectWrappedSuffix(tester, nameFinder, name);
           expect(
             find.ancestor(
               of: nameFinder,
@@ -864,6 +888,7 @@ void main() {
 
           final model = find.text(name).first;
           await tester.ensureVisible(model);
+          await tester.pumpAndSettle();
           await tester.tap(model);
           await tester.pumpAndSettle();
           expect(selected?.providerKey, providerKey);
@@ -941,6 +966,79 @@ void main() {
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
     final desktop = platform == TargetPlatform.macOS;
+    testWidgets(
+      'models differing only in a wrapped suffix can be picked on $platform',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1100, 800)
+            : const Size(390, 844);
+        addTearDown(tester.view.reset);
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        await settings.loaded;
+        addTearDown(settings.dispose);
+        const provider = 'channel';
+        const prefix = 'seed-2.1-turbo';
+        final stem = prefix + List.filled(8, '1234567890').join();
+        final ids = ['${stem}A', '${stem}B'];
+        await settings.setProviderConfig(
+          provider,
+          _providerConfig(provider, 'Channel', ids).copyWith(
+            modelOverrides: {
+              for (final id in ids)
+                id: {
+                  'input': ['text', 'image'],
+                  'abilities': ['reasoning', 'tool'],
+                  'contextWindow': 256000,
+                },
+            },
+          ),
+        );
+        await settings.setProvidersOrder([provider]);
+        await settings.togglePinModel(provider, ids.last);
+
+        for (final id in ids) {
+          ModelSelection? selection;
+          await _pumpModelSelector(
+            tester,
+            settings: settings,
+            onSelected: (result) => selection = result,
+          );
+          await tester.enterText(find.byType(EditableText), prefix);
+          await tester.pumpAndSettle();
+          final regular = find.text(ids.first);
+          final favorite = find.text('${ids.last} | Channel');
+          expect(
+            tester.getTopLeft(regular).dx,
+            closeTo(tester.getTopLeft(favorite).dx, .01),
+          );
+          Finder heart(String modelId) => find.byKey(
+            ValueKey(
+              '${desktop ? 'desktop' : 'mobile'}-model-favorite-$provider::$modelId',
+            ),
+          );
+          expect(
+            tester.getCenter(heart(ids.first)).dx,
+            closeTo(tester.getCenter(heart(ids.last)).dx, .01),
+          );
+          final row = id == ids.first ? regular : favorite;
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getCenter(heart(id)).dy,
+            closeTo(tester.getCenter(row).dy, .5),
+          );
+          final suffix = _expectWrappedSuffix(tester, row, id);
+          expect(tester.getRect(_modelList).contains(suffix), isTrue);
+          await tester.tapAt(suffix);
+          await tester.pumpAndSettle();
+          expect(selection?.providerKey, provider);
+          expect(selection?.modelId, id);
+        }
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+
     testWidgets(
       'search, capability counts, favorites and reset compose on $platform',
       (tester) async {
@@ -1045,6 +1143,9 @@ void main() {
         final settings = SettingsProvider(prefs);
         await settings.loaded;
         const pk = 'reorder';
+        const thirdName =
+            'vendor/extended-thinking-instruct-long-context-'
+            'third-model-with-structured-output-and-tools';
         await settings.setProviderConfig(
           pk,
           _providerConfig(pk, 'Library', [
@@ -1052,7 +1153,12 @@ void main() {
             'hidden',
             'two',
             'three',
-          ]).copyWith(disabledModels: {'hidden'}),
+          ]).copyWith(
+            disabledModels: {'hidden'},
+            modelOverrides: const {
+              'three': {'name': thirdName},
+            },
+          ),
         );
         await settings.setProvidersOrder([pk]);
         await settings.setCurrentModel(pk, 'one');
@@ -1070,7 +1176,10 @@ void main() {
         await tester.pumpAndSettle();
         final grip = find.byKey(const ValueKey('model-grip-reorder::one'));
         final firstName = find.text('one | Library');
-        final end = tester.getCenter(find.text('three | Library'));
+        final lastTile = find.ancestor(
+          of: find.text('$thirdName | Library'),
+          matching: find.byType(IosCardPress),
+        );
         final gesture = await tester.createGesture(
           kind: desktop ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
         );
@@ -1102,10 +1211,18 @@ void main() {
         await gesture.down(tester.getCenter(grip));
         await tester.pump();
         final origin = tester.getCenter(grip);
-        for (var dy = 10.0; dy <= end.dy - origin.dy + 50; dy += 10) {
+        final draggedTile = find.ancestor(
+          of: firstName,
+          matching: find.byType(IosCardPress),
+        );
+        final dropY =
+            tester.getBottomLeft(lastTile).dy +
+            tester.getSize(draggedTile).height;
+        for (var dy = 0.0; origin.dy + dy < dropY; dy += 10) {
           await gesture.moveTo(origin + Offset(0, dy));
           await tester.pump(const Duration(milliseconds: 16));
         }
+        await gesture.moveTo(Offset(origin.dx, dropY));
         await tester.pumpAndSettle();
         await gesture.up();
         await tester.pumpAndSettle();

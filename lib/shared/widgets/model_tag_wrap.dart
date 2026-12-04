@@ -380,6 +380,44 @@ class ModelCapsulesRow extends StatelessWidget {
   final double itemSpacing;
   final WrapAlignment alignment;
 
+  Set<Modality> get _inputIcons => model.input.toSet()..remove(Modality.text);
+  Set<Modality> get _outputIcons => {
+    if (model.type != ModelType.embedding &&
+        model.output.contains(Modality.image))
+      Modality.image,
+    if (model.output.contains(Modality.video)) Modality.video,
+  };
+  Set<ModelAbility> get _abilityIcons => {
+    if (model.type == ModelType.chat)
+      ...model.abilities.where(
+        (ability) =>
+            ability == ModelAbility.tool || ability == ModelAbility.reasoning,
+      ),
+  };
+  double get _pickerIconWidth => _mobilePicker! ? 19 : 22;
+  double get _pickerContextPadding => _mobilePicker! ? 5 : 6;
+  String? get _contextCount {
+    final tokens = model.contextWindow;
+    if (tokens == null || model.type.isMedia) return null;
+    final count = formatTokenCount(tokens);
+    return _mobilePicker == null ? count : count.toUpperCase();
+  }
+
+  /// Natural width of the picker badges before the row scales them to fit.
+  double pickerWidth(double Function(String) measureCount) {
+    final icons =
+        _inputIcons.length + _outputIcons.length + _abilityIcons.length;
+    final count = _contextCount;
+    final badges = icons + (count == null ? 0 : 1);
+    if (badges == 0) return 0;
+    return icons * _pickerIconWidth +
+        (badges - 1) * itemSpacing +
+        (count == null ? 0 : measureCount(count) + 2 * _pickerContextPadding);
+  }
+
+  static TextStyle get pickerCountStyle =>
+      TextStyle(fontSize: 11, height: 1, fontWeight: AppFontWeights.medium);
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -408,9 +446,9 @@ class ModelCapsulesRow extends StatelessWidget {
               );
         return Container(
           height: mobile ? 19 : 20,
-          width: contextBadge ? null : (mobile ? 19 : 22),
+          width: contextBadge ? null : _pickerIconWidth,
           padding: contextBadge
-              ? EdgeInsets.symmetric(horizontal: mobile ? 5 : 6)
+              ? EdgeInsets.symmetric(horizontal: _pickerContextPadding)
               : null,
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -458,9 +496,11 @@ class ModelCapsulesRow extends StatelessWidget {
     }
 
     final caps = <Widget>[];
+    final inputs = _inputIcons;
+    final outputs = _outputIcons;
 
     final visionColor = _mobilePicker == null ? cs.secondary : cs.tertiary;
-    if (model.input.contains(Modality.image)) {
+    if (inputs.contains(Modality.image)) {
       caps.add(
         labeledCapsule(
           label: '$inputLabel: $imageLabel',
@@ -470,7 +510,7 @@ class ModelCapsulesRow extends StatelessWidget {
       );
     }
 
-    if (model.input.contains(Modality.audio)) {
+    if (inputs.contains(Modality.audio)) {
       caps.add(
         labeledCapsule(
           label: '$inputLabel: $audioLabel',
@@ -480,7 +520,7 @@ class ModelCapsulesRow extends StatelessWidget {
       );
     }
 
-    if (model.input.contains(Modality.video)) {
+    if (inputs.contains(Modality.video)) {
       caps.add(
         labeledCapsule(
           label: '$inputLabel: $videoLabel',
@@ -490,7 +530,7 @@ class ModelCapsulesRow extends StatelessWidget {
       );
     }
 
-    if (model.input.contains(Modality.pdf)) {
+    if (inputs.contains(Modality.pdf)) {
       caps.add(
         labeledCapsule(
           label: '$inputLabel: $pdfLabel',
@@ -500,8 +540,7 @@ class ModelCapsulesRow extends StatelessWidget {
       );
     }
 
-    if (model.type != ModelType.embedding &&
-        model.output.contains(Modality.image)) {
+    if (outputs.contains(Modality.image)) {
       caps.add(
         labeledCapsule(
           label: '$outputLabel: $imageLabel',
@@ -511,7 +550,7 @@ class ModelCapsulesRow extends StatelessWidget {
       );
     }
 
-    if (model.output.contains(Modality.video)) {
+    if (outputs.contains(Modality.video)) {
       caps.add(
         labeledCapsule(
           label: '$outputLabel: $videoLabel',
@@ -521,74 +560,70 @@ class ModelCapsulesRow extends StatelessWidget {
       );
     }
 
-    if (model.type == ModelType.chat) {
-      final uniqueAbilities = LinkedHashSet<ModelAbility>.from(model.abilities);
-      for (final ab in uniqueAbilities) {
-        switch (ab) {
-          case ModelAbility.tool:
-            caps.add(
-              labeledCapsule(
-                label: toolsLabel,
-                icon: Icon(Lucide.Hammer, size: iconSize, color: cs.primary),
-                color: cs.primary,
-              ),
-            );
-          case ModelAbility.reasoning:
-            caps.insert(
-              _mobilePicker == null ? caps.length : 0,
-              labeledCapsule(
-                label: reasoningLabel,
-                icon: SvgPicture.asset(
-                  'assets/icons/deepthink.svg',
-                  width: iconSize,
-                  height: iconSize,
-                  colorFilter: ColorFilter.mode(cs.secondary, BlendMode.srcIn),
-                  errorBuilder: (_, __, ___) {
-                    if (kDebugMode) {
-                      debugPrint(
-                        '[ModelTagWrap] Failed to load assets/icons/deepthink.svg',
-                      );
-                    }
-                    return Icon(
-                      Lucide.Brain,
-                      size: iconSize,
-                      color: cs.secondary,
+    for (final ab in _abilityIcons) {
+      switch (ab) {
+        case ModelAbility.tool:
+          caps.add(
+            labeledCapsule(
+              label: toolsLabel,
+              icon: Icon(Lucide.Hammer, size: iconSize, color: cs.primary),
+              color: cs.primary,
+            ),
+          );
+        case ModelAbility.reasoning:
+          caps.insert(
+            _mobilePicker == null ? caps.length : 0,
+            labeledCapsule(
+              label: reasoningLabel,
+              icon: SvgPicture.asset(
+                'assets/icons/deepthink.svg',
+                width: iconSize,
+                height: iconSize,
+                colorFilter: ColorFilter.mode(cs.secondary, BlendMode.srcIn),
+                errorBuilder: (_, __, ___) {
+                  if (kDebugMode) {
+                    debugPrint(
+                      '[ModelTagWrap] Failed to load assets/icons/deepthink.svg',
                     );
-                  },
-                  placeholderBuilder: (_) {
-                    return Icon(
-                      Lucide.Brain,
-                      size: iconSize,
-                      color: cs.secondary,
-                    );
-                  },
-                ),
-                color: cs.secondary,
+                  }
+                  return Icon(
+                    Lucide.Brain,
+                    size: iconSize,
+                    color: cs.secondary,
+                  );
+                },
+                placeholderBuilder: (_) {
+                  return Icon(
+                    Lucide.Brain,
+                    size: iconSize,
+                    color: cs.secondary,
+                  );
+                },
               ),
-            );
-          case ModelAbility.structuredOutput:
-            break;
-        }
+              color: cs.secondary,
+            ),
+          );
+        case ModelAbility.structuredOutput:
+          break;
       }
     }
 
-    final contextWindow = model.contextWindow;
-    if (contextWindow != null && !model.type.isMedia) {
-      final count = formatTokenCount(contextWindow);
+    final count = _contextCount;
+    if (count != null) {
       caps.add(
         labeledCapsule(
           label: contextLabel,
           contextBadge: true,
           icon: Text(
-            _mobilePicker == null ? count : count.toUpperCase(),
-            style: TextStyle(
-              fontSize: _mobilePicker == null ? iconSize : 11,
-              height: 1,
-              color: _mobilePicker == null
-                  ? cs.onSurface.withValues(alpha: .82)
-                  : null,
-              fontWeight: AppFontWeights.medium,
-            ),
+            count,
+            style: _mobilePicker != null
+                ? pickerCountStyle
+                : TextStyle(
+                    fontSize: iconSize,
+                    height: 1,
+                    color: cs.onSurface.withValues(alpha: .82),
+                    fontWeight: AppFontWeights.medium,
+                  ),
           ),
           color: cs.onSurface,
         ),
