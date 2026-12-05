@@ -732,9 +732,16 @@ class _WorkspaceToolSummary extends StatelessWidget {
         );
         break;
     }
-    return child;
+    return ltrCodeBlock(child);
   }
 }
+
+/// Code, paths and command output are always left-to-right, even in a
+/// right-to-left UI; otherwise punctuation jumps to the wrong end of a line.
+Widget ltrCodeBlock(Widget child) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: Align(alignment: Alignment.centerLeft, child: child),
+);
 
 /// Header extra: exit / denied / timeout plus duration, joined with ` · `.
 class WorkspaceToolStatusText extends StatelessWidget {
@@ -1064,14 +1071,16 @@ class _WorkspacePendingBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (preview.isNotEmpty)
-          Text(
-            preview,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontFamily: workspaceCodeFontFamily(context),
-              color: fg.body,
+          ltrCodeBlock(
+            Text(
+              preview,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontFamily: workspaceCodeFontFamily(context),
+                color: fg.body,
+              ),
             ),
           ),
         if (request.realTarget != null &&
@@ -1112,15 +1121,17 @@ class _ShellTail extends StatelessWidget {
     if (lines.isEmpty) return const SizedBox.shrink();
     final last = lines.length <= 4 ? lines : lines.sublist(lines.length - 4);
     final fg = chatSurfaceForegroundPalette(context);
-    return Text(
-      last.join('\n'),
-      maxLines: 4,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 12,
-        height: 1.4,
-        fontFamily: workspaceCodeFontFamily(context),
-        color: fg.body,
+    return ltrCodeBlock(
+      Text(
+        last.join('\n'),
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 12,
+          height: 1.4,
+          fontFamily: workspaceCodeFontFamily(context),
+          color: fg.body,
+        ),
       ),
     );
   }

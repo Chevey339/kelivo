@@ -16,6 +16,7 @@ import '../../../core/services/haptics.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../../shared/markdown/chat_prose_direction.dart';
 
 class InstructionInjectionPage extends StatefulWidget {
   const InstructionInjectionPage({super.key});
@@ -438,6 +439,11 @@ class _InstructionInjectionPageState extends State<InstructionInjectionPage> {
                                                           height: 8,
                                                         ),
                                                         Text(
+                                                          textDirection:
+                                                              chatProseDirection
+                                                                  .forText(
+                                                                    item.prompt,
+                                                                  ),
                                                           item.prompt,
                                                           maxLines: 2,
                                                           overflow: TextOverflow

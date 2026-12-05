@@ -276,9 +276,9 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
     final topBar = SizedBox(
       height: 36,
       child: Align(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: Padding(
-          padding: const EdgeInsets.only(left: 16, top: 8),
+          padding: const EdgeInsetsDirectional.only(start: 16, top: 8),
           child: Text(
             l10n.settingsPageTitle, // 固定显示“设置”
             style: TextStyle(
