@@ -5,6 +5,7 @@ import android.content.Context
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -15,14 +16,16 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
 /** Ordinary edits stay on the embedding's own InputConnectionAdaptor. */
-internal class PromptInputPlugin(
+internal class FlutterEditorInputPlugin(
     private val activity: Activity,
     messenger: BinaryMessenger,
+    private val anchors: CursorAnchorPlugin,
     private val flutterView: () -> FlutterView?,
 ) {
-    private val channel = MethodChannel(messenger, "kelivo/prompt_input")
+    private val channel = MethodChannel(messenger, "kelivo/flutter_editor_input")
     private val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
     private var session: Long? = null
+    private var clipboard = false
     private val host = object : View(activity) {
         init {
             isFocusable = true
@@ -37,18 +40,22 @@ internal class PromptInputPlugin(
 
         override fun onCreateInputConnection(info: EditorInfo): InputConnection? {
             val owner = session ?: return null
-            val delegate = flutterView()?.onCreateInputConnection(info) ?: return null
-            return PromptClipboardConnection(delegate, { session == owner }) { action ->
+            val view = flutterView() ?: return null
+            val delegate = view.onCreateInputConnection(info) ?: return null
+            val target = if (clipboard) PromptClipboardConnection(delegate, { session == owner }) { action ->
                 channel.invokeMethod("action", mapOf("session" to owner, "action" to action))
-            }
+            } else delegate
+            val editable = (delegate as? BaseInputConnection)?.editable ?: return target
+            return anchors.wrap(target, owner, this, view, editable) { session == owner }
         }
     }
 
     init {
         channel.setMethodCallHandler { call, result ->
-            val id = (call.arguments as Number).toLong()
             when (call.method) {
                 "show" -> {
+                    val id = call.argument<Number>("session")!!.toLong()
+                    clipboard = call.argument<Boolean>("clipboard") == true
                     if (flutterView()?.isAttachedToWindow != true) {
                         result.success(false)
                     } else {
@@ -57,7 +64,8 @@ internal class PromptInputPlugin(
                         session = id
                         if (host.requestFocus()) {
                             if (restart) imm.restartInput(host)
-                            imm.showSoftInput(host, InputMethodManager.SHOW_IMPLICIT)
+                            val flags = if (clipboard) InputMethodManager.SHOW_IMPLICIT else 0
+                            imm.showSoftInput(host, flags)
                             result.success(true)
                         } else {
                             session = null
@@ -65,13 +73,14 @@ internal class PromptInputPlugin(
                         }
                     }
                 }
-                "close" -> { if (session == id) release(); result.success(null) }
+                "close" -> { if (session == (call.arguments as Number).toLong()) release(); result.success(null) }
                 else -> result.notImplemented()
             }
         }
     }
 
     private fun release() {
+        anchors.detach(host)
         session = null
         if (host.hasFocus()) {
             val view = flutterView()

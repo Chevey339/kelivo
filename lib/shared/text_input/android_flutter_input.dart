@@ -4,25 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:re_editor/re_editor.dart' show CodeInputConnection;
 
-/// The stock Flutter connection still owns the editing buffer, composing range,
-/// caret and deltas. Only this field's keyboard is shown through an Android
-/// InputConnectionWrapper, so an IME's own clipboard buttons reach the same
-/// document commands as Flutter shortcuts and selection menus.
-class AndroidPromptInputConnection
+import 'android_cursor_anchor.dart';
+
+/// Keeps Flutter's editing buffer and delegates IME requests through the Android
+/// host. The paged prompt can additionally route clipboard actions to its owner.
+class AndroidFlutterInputConnection
     with TextInputControl
     implements TextInputConnection, CodeInputConnection {
-  AndroidPromptInputConnection(
-    TextInputClient client,
-    TextInputConfiguration config,
+  AndroidFlutterInputConnection(
+    this._client,
+    TextInputConfiguration config, [
     this._action,
-  ) : _connection = TextInput.attach(client, config);
+  ]) : _connection = TextInput.attach(_client, config);
 
-  static const channel = MethodChannel('kelivo/prompt_input');
+  static const channel = MethodChannel('kelivo/flutter_editor_input');
   static int _next = 0;
-  static AndroidPromptInputConnection? _active;
+  static AndroidFlutterInputConnection? _active;
   final int _id = ++_next;
   final TextInputConnection _connection;
-  final Future<void> Function(String) _action;
+  final TextInputClient _client;
+  final Future<void> Function(String)? _action;
 
   static Future<void> _handle(MethodCall call) async {
     final args = call.arguments as Map;
@@ -31,13 +32,14 @@ class AndroidPromptInputConnection
         active != null &&
         active.attached &&
         args['session'] == active._id) {
-      await active._action(args['action'] as String);
+      await active._action?.call(args['action'] as String);
     }
   }
 
   @override
   void show() {
     _active = this;
+    AndroidCursorAnchor.attach(_id, _client);
     channel.setMethodCallHandler(_handle);
     unawaited(_show());
   }
@@ -46,7 +48,10 @@ class AndroidPromptInputConnection
     // An engine can briefly outlive its Activity during reattachment.
     bool? shown;
     try {
-      shown = await channel.invokeMethod<bool>('show', _id);
+      shown = await channel.invokeMethod<bool>('show', {
+        'session': _id,
+        'clipboard': _action != null,
+      });
     } on MissingPluginException {
       shown = false;
     }
@@ -58,6 +63,7 @@ class AndroidPromptInputConnection
   void _release() {
     if (!identical(_active, this)) return;
     _active = null;
+    AndroidCursorAnchor.detach(_id);
     unawaited(_closeNative());
   }
 
@@ -107,22 +113,22 @@ class AndroidPromptInputConnection
   void updateStyle(TextInputStyle style) => _connection.updateStyle(style);
 }
 
-class AndroidPromptInputScope extends AutofillGroup {
-  const AndroidPromptInputScope({
+class AndroidFlutterInputScope extends AutofillGroup {
+  const AndroidFlutterInputScope({
     super.key,
     required super.child,
-    required this.connect,
+    this.connect = AndroidFlutterInputConnection.new,
   }) : super(onDisposeAction: AutofillContextAction.cancel);
   final TextInputConnection Function(TextInputClient, TextInputConfiguration)
   connect;
   @override
-  AutofillGroupState createState() => _AndroidPromptInputScopeState();
+  AutofillGroupState createState() => _AndroidFlutterInputScopeState();
 }
 
-class _AndroidPromptInputScopeState extends AutofillGroupState {
+class _AndroidFlutterInputScopeState extends AutofillGroupState {
   @override
   TextInputConnection attach(
     TextInputClient trigger,
     TextInputConfiguration configuration,
-  ) => (widget as AndroidPromptInputScope).connect(trigger, configuration);
+  ) => (widget as AndroidFlutterInputScope).connect(trigger, configuration);
 }

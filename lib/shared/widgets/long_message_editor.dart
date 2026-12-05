@@ -5,6 +5,7 @@ import 'package:re_editor/re_editor.dart';
 import 'package:markstream/markstream.dart' show containsStrongRtl;
 import 'dart:async';
 import 'dart:ui' show BoxWidthStyle;
+import '../text_input/android_flutter_input.dart';
 import '../text_input/message_editing_controller.dart';
 import '../markdown/chat_prose_direction.dart';
 import 'app_text_selection_toolbar.dart';
@@ -871,7 +872,7 @@ class LongMessageEditorState extends State<LongMessageEditor>
     }
     _renderingLines = renderingLines;
     if (!renderingLines) {
-      return RepaintBoundary(
+      final field = RepaintBoundary(
         child: TextField(
           controller: widget.controller,
           textDirection: _textDirection,
@@ -923,6 +924,10 @@ class LongMessageEditorState extends State<LongMessageEditor>
           decoration: widget.decoration,
         ),
       );
+      return _document?.nativeInputEnabled == true &&
+              widget.inputConnectionFactory == null
+          ? AndroidFlutterInputScope(child: field)
+          : field;
     }
     final theme = Theme.of(context);
     final style = _scaledStyle(context);

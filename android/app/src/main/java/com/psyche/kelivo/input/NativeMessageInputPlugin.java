@@ -26,13 +26,15 @@ public final class NativeMessageInputPlugin implements MethodChannel.MethodCallH
   Activity activity;
   final MethodChannel channel;
   final HostView host;
+  final CursorAnchorPlugin anchors;
   final InputMethodManager imm;
   final Map<MirrorConnection,TextInputChannel.Configuration> configurations = new HashMap<>();
   final Map<String,MirrorConnection> documents = new HashMap<>();
   final HashSet<PendingReply> pendingReplies = new HashSet<>();
   MirrorConnection connection;
 
-  public NativeMessageInputPlugin(Context context, BinaryMessenger messenger) {
+  public NativeMessageInputPlugin(Context context, BinaryMessenger messenger, CursorAnchorPlugin anchors) {
+    this.anchors = anchors;
     channel = new MethodChannel(messenger, "kelivo/native_message_input");
     channel.setMethodCallHandler(this);
     Context application = context.getApplicationContext();
@@ -56,6 +58,7 @@ public final class NativeMessageInputPlugin implements MethodChannel.MethodCallH
 
   public void detachActivity(Activity previous) {
     if (activity != previous) return;
+    anchors.detach(host);
     activity = null;
     if (connection != null) connection.retireInputHandles();
     host.handledKeys.clear();
@@ -73,6 +76,7 @@ public final class NativeMessageInputPlugin implements MethodChannel.MethodCallH
   void endInput(MirrorConnection document) {
     document.retireInputHandles();
     if (connection != document) return;
+    anchors.detach(host);
     connection = null;
     host.handledKeys.clear();
     host.clearFocus();
@@ -183,6 +187,7 @@ public final class NativeMessageInputPlugin implements MethodChannel.MethodCallH
         case "configure":
           configure(document,call.argument("configuration"));
           if(connection==document && host.isAttachedToWindow()) {
+            anchors.detach(host);
             document.retireInputHandles();
             imm.restartInput(host);
           }
@@ -272,8 +277,13 @@ public final class NativeMessageInputPlugin implements MethodChannel.MethodCallH
       // A query does not retire a previously returned, still-served handle.
       activeInput=new SessionInputConnection(this,connection);
       SessionInputConnection handle=activeInput;
-      return InputConnectionCompat.createWrapper(handle,info,(content,flags,opts) ->
+      InputConnection target = InputConnectionCompat.createWrapper(handle,info,(content,flags,opts) ->
         !handle.closed && handle.document.insertContent(content,flags));
+      View flutterView = activity == null ? null :
+          activity.findViewById(io.flutter.embedding.android.FlutterActivity.FLUTTER_VIEW_ID);
+      return flutterView == null ? target :
+          anchors.wrap(target, connection.session, this, flutterView, connection.getEditable(),
+              () -> connection == handle.document && !handle.closed);
     }
   }
 }
