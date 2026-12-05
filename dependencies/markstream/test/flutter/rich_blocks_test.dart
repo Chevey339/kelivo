@@ -32,6 +32,7 @@ class _DisplayMath implements MathRenderer {
     String tex, {
     required TextStyle style,
     required bool displayMode,
+    bool closed = true,
   }) {
     display = displayMode;
     return const SizedBox(

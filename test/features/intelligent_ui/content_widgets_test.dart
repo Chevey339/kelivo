@@ -212,6 +212,16 @@ root = Metric(label="Result", value=$a, unit="u")''');
     expect(find.byType(GenUiNode), findsNothing);
   });
 
+  testWidgets('structured Markdown keeps chat-only decorations as source', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(const GenUiMarkdown(text: r'\(\shadowbox{Night}\)')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(r'\shadowbox{Night}'), findsOneWidget);
+  });
+
   testWidgets(
     'surface export includes every Markdown row and removes formula source actions',
     (tester) async {

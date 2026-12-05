@@ -7,7 +7,9 @@ import 'chat_math_formula.dart';
 
 /// The parser retains original LaTeX; repairs belong only to its visual adapter.
 class KelivoMathRenderer implements MathRenderer {
-  const KelivoMathRenderer();
+  const KelivoMathRenderer({this.allowExtended = true});
+
+  final bool allowExtended;
 
   @override
   Widget build(
@@ -15,14 +17,16 @@ class KelivoMathRenderer implements MathRenderer {
     String tex, {
     required TextStyle style,
     required bool displayMode,
+    bool closed = true,
   }) => _ParsedMath(
     tex: tex,
-    builder: (context, renderer) =>
-        renderer.build(context, tex, style: style, displayMode: displayMode),
+    style: style,
+    displayMode: displayMode,
+    tryExtended: closed && allowExtended,
   );
 }
 
-/// A fenced formula keeps its source-code UI when parsing fails.
+/// A fenced formula keeps its source-code UI if it cannot be typeset.
 class KelivoMathBlock extends StatelessWidget {
   const KelivoMathBlock({
     super.key,
@@ -38,31 +42,39 @@ class KelivoMathBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _ParsedMath(
     tex: node.code,
-    builder: (context, renderer) => renderer.ast == null
-        ? fallback
-        : MarkstreamMathBlock(
-            node: node,
-            tex: node.code,
-            theme: theme,
-            renderer: renderer,
-          ),
+    style: theme.body,
+    displayMode: true,
+    tryExtended: node.closed,
+    fallback: fallback,
+    wrap: (math) => MarkstreamMathBlock(node: node, theme: theme, child: math),
   );
 }
 
 class _ParsedMath extends StatefulWidget {
-  const _ParsedMath({required this.tex, required this.builder});
+  const _ParsedMath({
+    required this.tex,
+    required this.style,
+    required this.displayMode,
+    required this.tryExtended,
+    this.fallback,
+    this.wrap,
+  });
 
   final String tex;
-  final Widget Function(BuildContext, _ParsedMathRenderer) builder;
+  final TextStyle style;
+  final bool displayMode;
+  final bool tryExtended;
+  final Widget? fallback;
+  final Widget Function(Widget math)? wrap;
 
   @override
   State<_ParsedMath> createState() => _ParsedMathState();
 }
 
 class _ParsedMathState extends State<_ParsedMath> {
-  // flutter_math_fork trees retain widgets and GlobalKeys, so each mounted
-  // formula must own its tree. Keep only its current parse until unmounted.
-  late _ParsedMathRenderer _renderer;
+  // The legacy tree owns widgets and GlobalKeys. Only cache it on this mount.
+  late String _normalized;
+  SyntaxTree? _ast;
 
   @override
   void initState() {
@@ -77,50 +89,50 @@ class _ParsedMathState extends State<_ParsedMath> {
   }
 
   void _parse() {
-    final normalized = normalizeMathTex(widget.tex);
-    SyntaxTree? ast;
+    _normalized = normalizeMathTex(widget.tex);
     try {
-      ast = SyntaxTree(
-        greenRoot: TexParser(normalized, const TexParserSettings()).parse(),
+      _ast = SyntaxTree(
+        greenRoot: TexParser(_normalized, const TexParserSettings()).parse(),
       );
     } catch (_) {
-      // Preserve malformed input; changed streaming text gets a fresh parse.
+      _ast = null;
     }
-    _renderer = _ParsedMathRenderer(normalized, ast);
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _renderer);
-}
+  Widget build(BuildContext context) {
+    final ast = _ast;
+    if (ast != null) {
+      final math = ChatMathFormula(
+        tex: _normalized,
+        defaultMath: Math(
+          ast: ast,
+          mathStyle: widget.displayMode ? MathStyle.display : MathStyle.text,
+          textStyle: widget.style,
+          onErrorFallback: (_) => Text(widget.tex, style: widget.style),
+        ),
+      );
+      return widget.wrap?.call(math) ?? math;
+    }
 
-class _ParsedMathRenderer implements MathRenderer {
-  const _ParsedMathRenderer(this.normalized, this.ast);
-
-  final String normalized;
-  final SyntaxTree? ast;
-
-  @override
-  Widget build(
-    BuildContext context,
-    String tex, {
-    required TextStyle style,
-    required bool displayMode,
-  }) => ast == null
-      ? Text(normalized, style: style)
-      : ChatMathFormula(
-          tex: normalized,
-          defaultMath: Math(
-            ast: ast,
-            mathStyle: displayMode ? MathStyle.display : MathStyle.text,
-            textStyle: style,
-            onErrorFallback: (_) => Text(normalized, style: style),
-          ),
-        );
+    final fallback = widget.fallback ?? Text(widget.tex, style: widget.style);
+    if (!widget.tryExtended) return fallback;
+    // The extended parser understands TeX color arguments and macro parameters
+    // itself. Give it the source before the legacy renderer's visual repairs.
+    return ChatMathFormula.extended(
+      tex: widget.tex,
+      style: widget.style,
+      displayMode: widget.displayMode,
+      fallback: fallback,
+      wrap: widget.wrap,
+    );
+  }
 }
 
 String normalizeMathTex(String tex) {
   final escapedSpecials = _escapeInlineMathSpecials(tex);
   final normalizedBraces = _escapeLikelyLiteralMathBraces(escapedSpecials);
+  if (!normalizedBraces.contains(r'\|')) return normalizedBraces;
   return normalizedBraces.replaceAllMapped(RegExp(r'\\\|([\s\S]*?)\\\|'), (
     match,
   ) {
@@ -132,40 +144,43 @@ String normalizeMathTex(String tex) {
 }
 
 String _escapeInlineMathSpecials(String tex) {
-  final buf = StringBuffer();
-  for (var i = 0; i < tex.length; i++) {
-    final ch = tex.codeUnitAt(i);
-    if (ch == 0x23 &&
-        !_isEscaped(tex, i) &&
-        !_isTexColorHexArgumentPrefix(tex, i)) {
-      buf.write(r'\#');
-    } else {
-      buf.writeCharCode(ch);
+  StringBuffer? escaped;
+  var start = 0;
+  for (
+    var hash = tex.indexOf('#');
+    hash >= 0;
+    hash = tex.indexOf('#', hash + 1)
+  ) {
+    if (_isEscaped(tex, hash) || _isTexColorHexArgumentPrefix(tex, hash)) {
+      continue;
     }
+    (escaped ??= StringBuffer())
+      ..write(tex.substring(start, hash))
+      ..write(r'\#');
+    start = hash + 1;
   }
-  return buf.toString();
+  if (escaped == null) return tex;
+  return (escaped..write(tex.substring(start))).toString();
 }
 
-bool _isTexColorHexArgumentPrefix(String tex, int index) {
-  final open = _findContainingBraceOpen(tex, index);
-  if (open == -1) return false;
-
-  final close = _findMatchingCloseBrace(tex, open);
-  if (close == -1 || index >= close) return false;
-  if (!_isExactHexColorArgument(tex, open, index, close)) return false;
-
-  return _isTexColorArgumentGroup(tex, open);
-}
-
-bool _isExactHexColorArgument(String tex, int open, int hash, int close) {
-  if (hash != open + 1) return false;
-  final hexDigits = close - hash - 1;
-  if (hexDigits != 3 && hexDigits != 6) return false;
-
-  for (var i = hash + 1; i < close; i++) {
-    if (!_isAsciiHexDigit(tex.codeUnitAt(i))) return false;
+bool _isTexColorHexArgumentPrefix(String tex, int hash) {
+  // A color hash must immediately follow its opening brace. Searching from
+  // the beginning for each colored cell makes normalization quadratic.
+  final open = hash - 1;
+  if (open < 0 || tex.codeUnitAt(open) != 0x7B || _isEscaped(tex, open)) {
+    return false;
   }
-  return true;
+  var close = hash + 1;
+  while (close < tex.length &&
+      close <= hash + 6 &&
+      _isAsciiHexDigit(tex.codeUnitAt(close))) {
+    close++;
+  }
+  final digits = close - hash - 1;
+  return (digits == 3 || digits == 6) &&
+      close < tex.length &&
+      tex.codeUnitAt(close) == 0x7D &&
+      _isTexColorArgumentGroup(tex, open);
 }
 
 bool _isAsciiHexDigit(int codeUnit) {
@@ -174,48 +189,11 @@ bool _isAsciiHexDigit(int codeUnit) {
       (codeUnit >= 0x61 && codeUnit <= 0x66);
 }
 
-int _findContainingBraceOpen(String tex, int index) {
-  final stack = <int>[];
-
-  for (var i = 0; i < index; i++) {
-    final ch = tex.codeUnitAt(i);
-    if (ch == 0x5C) {
-      i++;
-      continue;
-    }
-    if (ch == 0x7B) {
-      stack.add(i);
-    } else if (ch == 0x7D && stack.isNotEmpty) {
-      stack.removeLast();
-    }
-  }
-
-  return stack.isEmpty ? -1 : stack.last;
-}
-
-int _findMatchingCloseBrace(String tex, int open) {
-  var depth = 0;
-  for (var i = open; i < tex.length; i++) {
-    final ch = tex.codeUnitAt(i);
-    if (ch == 0x5C) {
-      i++;
-      continue;
-    }
-    if (ch == 0x7B) {
-      depth++;
-    } else if (ch == 0x7D) {
-      depth--;
-      if (depth == 0) return i;
-    }
-  }
-  return -1;
-}
-
 int _findMatchingOpenBrace(String tex, int close) {
   var depth = 0;
   for (var i = close; i >= 0; i--) {
     final ch = tex.codeUnitAt(i);
-    if (_isEscaped(tex, i)) continue;
+    if ((ch != 0x7D && ch != 0x7B) || _isEscaped(tex, i)) continue;
     if (ch == 0x7D) {
       depth++;
     } else if (ch == 0x7B) {
@@ -257,6 +235,7 @@ bool _isTexColorArgumentGroup(String tex, int open) {
     }
 
     if (tex.codeUnitAt(prev) == 0x7D && !_isEscaped(tex, prev)) {
+      if (argumentIndex == 1) return false;
       final previousArgOpen = _findMatchingOpenBrace(tex, prev);
       if (previousArgOpen == -1) return false;
       argumentIndex++;

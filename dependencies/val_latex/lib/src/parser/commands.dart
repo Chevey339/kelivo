@@ -69,6 +69,8 @@ final Map<String, _CommandSpec> _commands = {
   // ---- Enclosures -------------------------------------------------------------
   r'\boxed': _spec(_boxed),
   r'\fbox': _textSpec(_fbox),
+  r'\doublebox': _textSpec(_fbox),
+  r'\shadowbox': _textSpec(_fbox),
   r'\colorbox': _textSpec(_colorbox),
   r'\fcolorbox': _textSpec(_fcolorbox),
   r'\cancel': _spec(_cancel),
@@ -851,6 +853,7 @@ MathNode _fbox(LatexParser p, Token t) {
     command: t.text,
     padding: p._lengthSet(r'\fboxsep'),
     ruleWidth: p._lengthSet(r'\fboxrule'),
+    shadowSize: t.text == r'\shadowbox' ? p._lengthSet(r'\shadowsize') : null,
   );
 }
 
@@ -957,26 +960,65 @@ MathNode _enclose(LatexParser p, Token t) {
   return EncloseNode(_through(t, body), body, notations, command: t.text);
 }
 
-/// MathJax's `\bbox[options]{math}`: options are a background colour, a
-/// padding (accepted; the box keeps \fboxsep's 3pt as \colorbox does)
-/// and CSS styles, of which `border:` draws a frame in its colour.
+/// MathJax background, padding and solid CSS borders.
 MathNode _bbox(LatexParser p, Token t) {
   final options = p._rawStringArg(optional: true);
   LatexColor? background, border;
+  Dimension? padding, rule;
   var framed = false;
+  LatexColor? color(String value) =>
+      parseColor(value, defined: (name) => definedColor(p._macros, name));
+  Dimension? length(String value) {
+    final d = value == '0' ? Dimension.zero : parseDimension(value);
+    return d == null || d.value < 0 ? null : p._clampSize(d, t);
+  }
+
+  void invalid(String value) =>
+      p._error('invalidBboxOption', "Unsupported bbox option '$value'", t.span);
   for (final part in options.split(',')) {
     final s = part.trim();
-    if (s.isEmpty || parseDimension(s) != null) continue;
-    final style = RegExp(r'border(?:-color)?\s*:\s*([^;]*)').firstMatch(s);
-    if (style != null) {
-      framed = true;
-      for (final word in style[1]!.split(RegExp(r'\s+'))) {
-        border = parseColor(word) ?? border;
+    if (s.isEmpty) continue;
+    if (!s.contains(':')) {
+      if (length(s) case final d?) {
+        padding = d;
+      } else if (color(s) case final c?) {
+        background = c;
+      } else {
+        invalid(s);
       }
-    } else if (!s.contains(':')) {
-      background =
-          parseColor(s, defined: (n) => definedColor(p._macros, n)) ??
-          background;
+      continue;
+    }
+    for (final declaration in s.split(';')) {
+      if (declaration.trim().isEmpty) continue;
+      final colon = declaration.indexOf(':');
+      if (colon < 0) {
+        invalid(declaration);
+        continue;
+      }
+      final property = declaration.substring(0, colon).trim();
+      final value = declaration.substring(colon + 1).trim();
+      framed = true;
+      switch (property) {
+        case 'border':
+          for (final word in value.split(RegExp(r'\s+'))) {
+            if (word == 'solid') continue;
+            if (length(word) case final d?) {
+              rule = d;
+            } else if (color(word) case final c?) {
+              border = c;
+            } else {
+              invalid(word);
+            }
+          }
+        case 'border-color':
+          border = color(value);
+          if (border == null) invalid(value);
+        case 'border-width':
+          rule = length(value);
+          if (rule == null) invalid(value);
+        default:
+          invalid(property);
+      }
     }
   }
   final body = p._mathArgument(t);
@@ -987,6 +1029,8 @@ MathNode _bbox(LatexParser p, Token t) {
     background: background,
     borderColor: border,
     command: t.text,
+    padding: padding,
+    ruleWidth: rule,
   );
 }
 
@@ -1593,12 +1637,9 @@ MathNode _hdotsfor(LatexParser p, Token t) {
     p._error('invalidMulticolumn', r'\hdotsfor needs a column count', t.span);
   }
   final span = SourceSpan.between(t.span.start, p._x.peekRaw().span.start);
-  return MultiColumnNode(
-    span,
-    count == null || count < 1 ? 1 : count,
-    const [AlignColumn('c')],
-    SpaceNode(span, width: Dimension(factor, LengthUnit.em), command: t.text),
-  );
+  return MultiColumnNode(span, count == null || count < 1 ? 1 : count, const [
+    AlignColumn('c'),
+  ], SpaceNode(span, width: Dimension(factor, LengthUnit.em), command: t.text));
 }
 
 MathNode _cellcolor(LatexParser p, Token t) {

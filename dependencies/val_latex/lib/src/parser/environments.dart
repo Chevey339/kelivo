@@ -930,17 +930,18 @@ extension _Environments on LatexParser {
         }
       }
       final cells = <MathNode>[];
+      var columnIndex = 0;
       Token stop;
       while (true) {
         _macros.beginGroup();
         final textCell =
             (textTable && paragraph.isEmpty) ||
-            (cells.length < paragraph.length && paragraph[cells.length]);
+            (columnIndex < paragraph.length && paragraph[columnIndex]);
         final saved = _mode;
         if (textCell) _setMode(Mode.text);
         // `>{…}` starts the cell (a math column's `$` is the mode itself).
-        final column = cells.length < alignColumns.length
-            ? alignColumns[cells.length]
+        final column = columnIndex < alignColumns.length
+            ? alignColumns[columnIndex]
             : null;
         final code = column?.before;
         if (code != null && !column!.isMathColumn) {
@@ -959,39 +960,12 @@ extension _Environments on LatexParser {
           _insertBeforeCellEnd(suffix);
         }
         var (cell, cellStop) = _parseRow(cellStops);
-        if (textCell) {
-          _setMode(saved);
-          // Spaces at a cell's edges are not content (LaTeX skips them).
-          final body = textTable || textColumns.isNotEmpty
-              ? _trimText(cell)
-              : cell;
-          final only = body.nodes.length == 1 ? body.nodes.single : null;
-          if (only is MultiRowNode) {
-            // Its text is already text.
-            cell = RowNode(cell.span, [only]);
-          } else if (only is MultiColumnNode) {
-            // The layout finds \multicolumn at the cell's top: wrap only
-            // its body as text.
-            final inner = only.body;
-            cell = RowNode(cell.span, [
-              MultiColumnNode(
-                only.span,
-                only.count,
-                only.columns,
-                RowNode(inner.span, [
-                  TextGroupNode(
-                    inner.span,
-                    _trimText(
-                      inner is RowNode ? inner : RowNode(inner.span, [inner]),
-                    ),
-                  ),
-                ]),
-              ),
-            ]);
-          } else {
-            cell = RowNode(cell.span, [TextGroupNode(cell.span, body)]);
-          }
-        }
+        if (textCell) _setMode(saved);
+        cell = _alignmentCell(
+          cell,
+          text: textCell,
+          trim: textTable || textColumns.isNotEmpty,
+        );
         _macros.endGroup();
         stop = cellStop;
         // Every cell counts towards maxNodes, so `&&&…` cannot build an
@@ -1001,10 +975,16 @@ extension _Environments on LatexParser {
           cells.add(cell);
           _pop();
           cells.add(_cdArrow(stop));
+          columnIndex = math.min(columnIndex + 2, alignColumns.length);
           continue;
         }
         cells.add(cell);
         if (LatexParser._isChar(stop, '&')) {
+          final span = switch (cell.nodes) {
+            [MultiColumnNode(:final count)] => count,
+            _ => 1,
+          };
+          columnIndex += math.min(span, alignColumns.length - columnIndex);
           _pop();
           continue;
         }
@@ -1646,6 +1626,48 @@ extension _Environments on LatexParser {
     'l' || 'c' || 'r' => AlignColumn(s),
     _ => null,
   };
+
+  /// Color a cell or row, including its column padding. Keep these directives
+  /// outside text groups, and keep a spanning cell at the top of the tree so
+  /// the normal span validation and layout still see it.
+  static RowNode _alignmentCell(
+    RowNode cell, {
+    required bool text,
+    required bool trim,
+  }) {
+    final colored = cell.nodes.any((n) => n is CellColorNode);
+    if (!text && !colored) return cell;
+    final colors = colored
+        ? cell.nodes.whereType<CellColorNode>().toList()
+        : const <CellColorNode>[];
+    var body = colored
+        ? RowNode(cell.span, [
+            for (final n in cell.nodes)
+              if (n is! CellColorNode) n,
+          ])
+        : cell;
+    if (text && trim) body = _trimText(body);
+    final only = body.nodes.singleOrNull;
+    if (only is MultiColumnNode) {
+      final inner = only.body;
+      final row = RowNode(inner.span, [...colors, ..._asRow(inner).nodes]);
+      return RowNode(cell.span, [
+        MultiColumnNode(
+          only.span,
+          only.count,
+          only.columns,
+          _alignmentCell(row, text: text, trim: true),
+        ),
+      ]);
+    }
+    return RowNode(cell.span, [
+      ...colors,
+      if (text && only is! MultiRowNode)
+        TextGroupNode(cell.span, body)
+      else
+        ...body.nodes,
+    ]);
+  }
 
   /// [row] (text) without spaces at its start and end.
   static RowNode _trimText(RowNode row) {

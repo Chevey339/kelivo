@@ -300,6 +300,7 @@ final Map<String, RegisterRef> builtinRegisters = {
     (r'\doublerulesep', 2.0),
     (r'\jot', 3.0),
     (r'\fboxsep', 3.0),
+    (r'\shadowsize', 4.0),
     (r'\fboxrule', 0.4),
     (r'\textwidth', 345.0),
     (r'\linewidth', 345.0),

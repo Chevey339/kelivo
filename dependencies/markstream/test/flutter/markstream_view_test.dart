@@ -79,6 +79,7 @@ class _Math implements MathRenderer {
     String tex, {
     required TextStyle style,
     required bool displayMode,
+    bool closed = true,
   }) => Baseline(
     baseline: 30,
     baselineType: TextBaseline.alphabetic,

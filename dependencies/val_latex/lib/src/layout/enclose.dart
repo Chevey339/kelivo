@@ -18,17 +18,30 @@ extension on _Engine {
         ? _thick(ctx.length(n.ruleWidth!))
         : _thick((cancel ? 0.046 : 0.04) * ctx.scale);
     final notations = n.notations;
+    final doubleFrame = n.command == r'\doublebox';
+    final outerRule = doubleFrame ? 1.5 * rule : rule;
+    // fancybox separates the two rules by the outer rule width plus 0.5pt.
+    final inset = doubleFrame
+        ? 2 * outerRule + ctx.length(const Dimension(0.5, LengthUnit.pt))
+        : 0.0;
     final framed =
         notations.contains('box') ||
         notations.contains('roundedbox') ||
         notations.contains('circle') ||
-        n.background != null;
+        n.background != null ||
+        n.padding != null;
     // \fboxsep = 3pt around framed content; strikes only need a little room.
-    final pad = !framed
-        ? 0.0
-        : n.padding == null
-        ? 0.3 * ctx.scale
-        : ctx.length(n.padding!);
+    final borderSpace = n.command == r'\bbox' && notations.contains('box')
+        ? rule
+        : 0.0;
+    final pad =
+        borderSpace +
+        inset +
+        (!framed
+            ? 0.0
+            : n.padding == null
+            ? 0.3 * ctx.scale
+            : ctx.length(n.padding!));
     final hPad = framed
         ? pad
         : (notations.contains('longdiv') ? 0.1 * ctx.scale : 0.0);
@@ -45,6 +58,19 @@ extension on _Engine {
     final width = left + body.width + right;
     final color = n.borderColor ?? ctx.color;
     final items = <DisplayItem>[];
+    void frame(double offset, double stroke) {
+      final w = width - 2 * offset, h = top + bottom - 2 * offset;
+      final y = -top + offset;
+      items
+        ..add(RectItem(offset, y, w, stroke, color: color, info: i))
+        ..add(
+          RectItem(offset, y + h - stroke, w, stroke, color: color, info: i),
+        )
+        ..add(RectItem(offset, y, stroke, h, color: color, info: i))
+        ..add(
+          RectItem(offset + w - stroke, y, stroke, h, color: color, info: i),
+        );
+    }
 
     if (n.background != null) {
       items.add(
@@ -56,22 +82,8 @@ extension on _Engine {
     for (final notation in notations) {
       switch (notation) {
         case 'box':
-          items
-            ..add(RectItem(0, -top, width, rule, color: color, info: i))
-            ..add(
-              RectItem(0, bottom - rule, width, rule, color: color, info: i),
-            )
-            ..add(RectItem(0, -top, rule, top + bottom, color: color, info: i))
-            ..add(
-              RectItem(
-                width - rule,
-                -top,
-                rule,
-                top + bottom,
-                color: color,
-                info: i,
-              ),
-            );
+          frame(0, outerRule);
+          if (doubleFrame) frame(inset, rule * 0.75);
         case 'roundedbox':
           items.add(
             PathItem(
@@ -242,6 +254,27 @@ extension on _Engine {
         math.max(bottom, over.depth),
         items,
       );
+    }
+    if (n.command == r'\shadowbox') {
+      final shadow = math.max(
+        0.0,
+        ctx.length(n.shadowSize ?? const Dimension(4, LengthUnit.pt)),
+      );
+      if (shadow > 0) {
+        items
+          ..add(
+            RectItem(
+              width,
+              -top + shadow,
+              shadow,
+              top + bottom,
+              color: color,
+              info: i,
+            ),
+          )
+          ..add(RectItem(shadow, bottom, width, shadow, color: color, info: i));
+      }
+      return Box(width + shadow, top, bottom + shadow, items);
     }
     var box = Box(width, top, bottom, items);
     final target = n.target;

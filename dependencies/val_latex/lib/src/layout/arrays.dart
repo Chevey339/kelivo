@@ -356,6 +356,19 @@ extension on _Engine {
           ownAlign = node.columns.whereType<AlignColumn>().firstOrNull?.align;
           node = node.body;
         }
+        if (node is RowNode && node.nodes.any((n) => n is CellColorNode)) {
+          final content = <MathNode>[];
+          for (final n in node.nodes) {
+            if (n is! CellColorNode) {
+              content.add(n);
+            } else if (n.wholeRow) {
+              rowBg = n.color;
+            } else {
+              bg = n.color;
+            }
+          }
+          node = RowNode(node.span, content);
+        }
         // A \multirow cell (also inside a \multicolumn).
         for (var probe = node; ;) {
           final inner = switch (probe) {
@@ -389,15 +402,6 @@ extension on _Engine {
                   )
                 : nodeBox(node.body, ctx),
           );
-        }
-        if (node is RowNode) {
-          for (final c in node.nodes.whereType<CellColorNode>()) {
-            if (c.wholeRow) {
-              rowBg = c.color;
-            } else {
-              bg = c.color;
-            }
-          }
         }
         // amsmath starts each right-hand cell of an alignment with `{}`,
         // so a leading relation gets its spacing.
@@ -650,12 +654,13 @@ extension on _Engine {
 
     // --- Items ------------------------------------------------------------------
     final items = <DisplayItem>[];
+    final backgrounds = <DisplayItem>[];
     final i = info(n);
     for (var r = 0; r < rows.length; r++) {
       final rowTop = baselines[r] - heights[r];
       final rowBg = rows[r].map((c) => c.rowBackground).nonNulls.firstOrNull;
       if (rowBg != null) {
-        items.add(
+        backgrounds.add(
           RectItem(
             0,
             rowTop,
@@ -686,7 +691,7 @@ extension on _Engine {
           _ => (space - c.box.width) / 2,
         };
         if (c.background != null) {
-          items.add(
+          backgrounds.add(
             RectItem(
               left - before[col],
               rowTop,
@@ -738,6 +743,8 @@ extension on _Engine {
         col += c.span;
       }
     }
+    // A later row's background must sit behind text spanning from an earlier row.
+    if (backgrounds.isNotEmpty) items.insertAll(0, backgrounds);
     // Spacers (@{…}) on every row.
     for (final e in spacerBoxes.entries) {
       final bx = boundaryX[e.key];

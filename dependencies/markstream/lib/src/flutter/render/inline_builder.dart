@@ -257,6 +257,7 @@ class InlineSpanBuilder {
             node.tex,
             style: mathStyle,
             displayMode: false,
+            closed: node.closed,
           ) ??
           Text(node.tex, style: mathStyle);
       return atom(BaselineFittedBox(child: child), toPlainText(node));

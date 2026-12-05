@@ -17,11 +17,13 @@ abstract interface class CodeHighlighter {
 
 /// Builds visual math only; the library owns its selectable LaTeX source.
 abstract interface class MathRenderer {
+  /// [closed] is false while a formula is provisionally recognized in a stream.
   Widget build(
     BuildContext context,
     String tex, {
     required TextStyle style,
     required bool displayMode,
+    bool closed = true,
   });
 }
 

@@ -95,6 +95,7 @@ class _GenUiMathRenderer implements ms.MathRenderer {
     String tex, {
     required TextStyle style,
     required bool displayMode,
+    bool closed = true,
   }) {
     if (GenUiFormula._requiresSource(tex)) {
       return Text(
@@ -103,11 +104,13 @@ class _GenUiMathRenderer implements ms.MathRenderer {
         style: GenUiTheme.of(context).mono,
       );
     }
-    return const KelivoMathRenderer().build(
+    // Structured UI owns its colors and dimensions; keep its formula dialect.
+    return const KelivoMathRenderer(allowExtended: false).build(
       context,
       tex,
       style: style,
       displayMode: displayMode,
+      closed: closed,
     );
   }
 }

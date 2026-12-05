@@ -115,8 +115,7 @@ final class _Writer {
                 (only.arrayStretch != null ||
                     only.columnSep != null ||
                     only.jot != null)) ||
-            (only is EncloseNode &&
-                (only.padding != null || only.ruleWidth != null)) ||
+            (only is EncloseNode && _frameRegisters(only)) ||
             (only is FracNode && _infix.contains(only.command));
         if (braced && !top && !inArg && !selfGrouping) {
           group(() => nodes.forEach(node));
@@ -359,8 +358,8 @@ final class _Writer {
         arg(n.text);
         arg(n.script);
         arg(n.scriptScript);
-      case EncloseNode(:final padding, :final ruleWidth)
-          when padding != null || ruleWidth != null:
+      case EncloseNode(:final padding, :final ruleWidth, :final shadowSize)
+          when _frameRegisters(n):
         // The lengths were set before the box: set them again, in a group.
         group(() {
           if (padding != null) {
@@ -370,6 +369,10 @@ final class _Writer {
           if (ruleWidth != null) {
             command(r'\setlength\fboxrule');
             raw('{$ruleWidth}');
+          }
+          if (shadowSize != null) {
+            command(r'\setlength\shadowsize');
+            raw('{$shadowSize}');
           }
           _enclose(n);
         });
@@ -867,6 +870,10 @@ final class _Writer {
     arg(n.base);
   }
 
+  static bool _frameRegisters(EncloseNode n) =>
+      n.command != r'\bbox' &&
+      (n.padding != null || n.ruleWidth != null || n.shadowSize != null);
+
   void _enclose(EncloseNode n) {
     final c = n.command;
     if (c == r'\ooalign') {
@@ -929,9 +936,10 @@ final class _Writer {
     if (c == r'\bbox') {
       command(c!);
       final options = [
+        if (n.padding != null) n.padding.toString(),
         if (n.background != null) _color(n.background!),
         if (n.notations.contains('box'))
-          'border:1px solid ${_color(n.borderColor ?? const LatexColor(0xFF000000))}',
+          'border:${n.ruleWidth == null ? '' : '${n.ruleWidth} '}solid ${_color(n.borderColor ?? const LatexColor(0xFF000000))}',
       ];
       if (options.isNotEmpty) raw('[${options.join(',')}]');
       arg(n.body);
@@ -943,7 +951,10 @@ final class _Writer {
       arg(body is StyleNode ? body.body : body);
       return;
     }
-    if (c == r'\fbox' || c == r'\textcircled') {
+    if (c == r'\fbox' ||
+        c == r'\textcircled' ||
+        c == r'\shadowbox' ||
+        c == r'\doublebox') {
       command(c!);
       _textArg(n.body);
       return;

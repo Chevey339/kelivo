@@ -1,145 +1,233 @@
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:provider/provider.dart';
-import 'package:val_latex_flutter/val_latex_flutter.dart' as stix;
+import 'package:val_latex_flutter/val_latex_flutter.dart' as latex;
 
 import '../../core/providers/settings_provider.dart';
 import '../../theme/app_font_weights.dart';
+import '../widgets/export_capture_scope.dart';
 
-/// Both fonts use the same TeX source, normalization and error presentation.
+/// Preserve the selected font for ordinary and extended chat formulas.
 class ChatMathFormula extends StatelessWidget {
-  const ChatMathFormula({
+  ChatMathFormula({super.key, required this.tex, required Math defaultMath})
+    : style = defaultMath.textStyle,
+      displayMode = defaultMath.mathStyle == MathStyle.display,
+      fallback = defaultMath,
+      wrap = null,
+      _extended = false;
+
+  /// Attempt a completed formula rejected by the standard TeX parser.
+  const ChatMathFormula.extended({
     super.key,
     required this.tex,
-    required this.defaultMath,
-  });
+    required this.style,
+    required this.displayMode,
+    required this.fallback,
+    this.wrap,
+  }) : _extended = true;
 
   final String tex;
-  final Math defaultMath;
+  final TextStyle? style;
+  final bool displayMode;
+  final Widget fallback;
+  final Widget Function(Widget math)? wrap;
+  final bool _extended;
 
   @override
   Widget build(BuildContext context) {
     final font = context.select<SettingsProvider?, ChatMathFont>(
       (settings) => settings?.chatMathFont ?? ChatMathFont.standard,
     );
-    if (font == ChatMathFont.standard) return defaultMath;
-    final style = DefaultTextStyle.of(
-      context,
-    ).style.merge(defaultMath.textStyle);
-    final fonts = stix.MathTextFonts(
-      fallback: [?style.fontFamily, ...?style.fontFamilyFallback],
+    if (!_extended && font == ChatMathFont.standard) return fallback;
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+    final fonts = latex.MathTextFonts(
+      fallback: [
+        ?effectiveStyle.fontFamily,
+        ...?effectiveStyle.fontFamilyFallback,
+      ],
     );
-    return _StixFormula(
-      source: (
-        tex: tex,
-        display: defaultMath.mathStyle == MathStyle.display,
+    final input = (tex: tex, display: displayMode, extended: _extended);
+    // Keep small cards synchronous. A large completed table can take a frame
+    // just to parse. An export must be ready when its capture frame paints.
+    final background =
+        _extended && tex.length >= 4096 && !ExportCaptureScope.of(context);
+    return _NativeFormula(
+      key: ValueKey((input, background)),
+      input: input,
+      background: background,
+      typography: (
+        font: font,
         bold:
             MediaQuery.boldTextOf(context) ||
-            (style.fontWeight ?? FontWeight.normal).value >=
+            (effectiveStyle.fontWeight ?? FontWeight.normal).value >=
                 AppFontWeights.semibold.value,
         fonts: fonts,
         direction: Directionality.maybeOf(context) == TextDirection.rtl
-            ? stix.TextRunDirection.rtl
-            : stix.TextRunDirection.ltr,
+            ? latex.TextRunDirection.rtl
+            : latex.TextRunDirection.ltr,
       ),
-      style: style,
-      fallback: defaultMath,
+      style: effectiveStyle,
+      fallback: fallback,
+      wrap: wrap,
     );
   }
 }
 
-typedef _StixSource = ({
-  String tex,
-  bool display,
+typedef _MathTypography = ({
+  ChatMathFont font,
   bool bold,
-  stix.MathTextFonts fonts,
-  stix.TextRunDirection direction,
+  latex.MathTextFonts fonts,
+  latex.TextRunDirection direction,
 });
 
-class _StixFormula extends StatefulWidget {
-  _StixFormula({
-    required this.source,
-    required this.style,
-    required this.fallback,
-  }) : super(key: ValueKey(source));
+typedef _FormulaInput = ({String tex, bool display, bool extended});
 
-  final _StixSource source;
-  final TextStyle style;
-  final Widget fallback;
-
-  @override
-  State<_StixFormula> createState() => _StixFormulaState();
+latex.ParseResult? _parseFormula(_FormulaInput input) {
+  try {
+    final parsed = latex.parseLatex(
+      input.tex,
+      options: latex.ParseOptions(displayMode: input.display, streaming: false),
+    );
+    if (parsed.hasErrors) return null;
+    if (input.extended &&
+        (parsed.incomplete ||
+            parsed.diagnostics.any((d) => d.code == 'untrusted'))) {
+      return null;
+    }
+    return parsed;
+  } catch (_) {
+    return null;
+  }
 }
 
-class _StixFormulaState extends State<_StixFormula> {
-  // Keep text measurements and native paragraphs local to the mounted formula.
-  late final shaper = stix.ParagraphTextShaper(widget.source.fonts);
-  late final formula = _typeset();
+class _NativeFormula extends StatefulWidget {
+  const _NativeFormula({
+    super.key,
+    required this.input,
+    required this.background,
+    required this.typography,
+    required this.style,
+    required this.fallback,
+    required this.wrap,
+  });
 
-  ({stix.ParseResult parsed, stix.MathLayout layout})? _typeset() {
-    final source = widget.source;
+  final _FormulaInput input;
+  final bool background;
+  final _MathTypography typography;
+  final TextStyle style;
+  final Widget fallback;
+  final Widget Function(Widget math)? wrap;
+
+  @override
+  State<_NativeFormula> createState() => _NativeFormulaState();
+}
+
+class _NativeFormulaState extends State<_NativeFormula> {
+  // The key identifies a parse. Zoom and color only repaint; changing the font
+  // or writing direction remeasures the same tree.
+  latex.ParseResult? _parsed;
+  late latex.ParagraphTextShaper _shaper;
+  latex.MathLayout? _layout;
+
+  // Opening a history with multiple big blocks should not start one isolate
+  // per block at once. Skip queued work if the source has been replaced.
+  static Future<void> _largeParses = Future<void>.value();
+
+  Future<void> _parseInBackground() async {
+    if (!mounted) return;
     try {
-      final parsed = stix.parseLatex(
-        source.tex,
-        options: stix.ParseOptions(
-          displayMode: source.display,
-          streaming: false,
-        ),
+      final parsed = await compute(
+        _parseFormula,
+        widget.input,
+        debugLabel: 'Chat LaTeX',
       );
-      if (parsed.hasErrors) return null;
-      final layout = stix.layoutFormula(
-        parsed,
-        font: stix.MathFont.stixTwo,
-        shaper: source.bold ? _BoldTextShaper(shaper) : shaper,
-        options: stix.LayoutOptions(
-          displayMode: source.display,
-          textDirection: source.direction,
-        ),
-      );
-      return (
-        parsed: parsed,
-        layout: source.bold ? _boldTextLayout(layout) : layout,
-      );
+      if (!mounted || parsed == null) return;
+      setState(() {
+        _parsed = parsed;
+        _typeset();
+      });
     } catch (_) {
-      // Let the existing renderer handle expressions STIX cannot typeset.
-      return null;
+      // The source view stays available if the worker could not return a tree.
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.background) {
+      _largeParses = _largeParses.then((_) => _parseInBackground());
+    } else {
+      _parsed = _parseFormula(widget.input);
+      _typeset();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_NativeFormula oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.typography != widget.typography) _typeset();
+  }
+
+  void _typeset() {
+    final parsed = _parsed;
+    if (parsed == null) return;
+    final typography = widget.typography;
+    _shaper = latex.ParagraphTextShaper(typography.fonts);
+    try {
+      final layout = latex.layoutFormula(
+        parsed,
+        font: typography.font == ChatMathFont.standard
+            ? latex.MathFont.latinModern
+            : latex.MathFont.stixTwo,
+        shaper: typography.bold ? _BoldTextShaper(_shaper) : _shaper,
+        options: latex.LayoutOptions(
+          displayMode: widget.input.display,
+          textDirection: typography.direction,
+        ),
+      );
+      _layout = typography.bold ? _boldTextLayout(layout) : layout;
+    } catch (_) {
+      _layout = null;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final typeset = formula;
-    if (typeset == null) return widget.fallback;
+    final layout = _layout;
+    if (layout == null) return widget.fallback;
     final style = widget.style;
     final color = style.color ?? const Color(0xff000000);
-    return _StixGlyphs(
-      layout: typeset.layout,
-      result: typeset.parsed,
-      shaper: shaper,
+    final math = _TypesetGlyphs(
+      key: ObjectKey(layout),
+      layout: layout,
+      result: _parsed!,
+      shaper: _shaper,
       fontSize: MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14),
       color: MediaQuery.highContrastOf(context)
           ? color.withValues(alpha: 1)
           : color,
-      bold: widget.source.bold,
+      bold: widget.typography.bold,
       pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 0,
     );
+    return widget.wrap?.call(math) ?? math;
   }
 }
 
 // RenderMath emboldens math glyphs. Native paragraphs (such as \text) need
 // the same font weight during measurement and painting.
-class _BoldTextShaper implements stix.TextShaper {
+class _BoldTextShaper implements latex.TextShaper {
   const _BoldTextShaper(this.shaper);
-  final stix.ParagraphTextShaper shaper;
+  final latex.ParagraphTextShaper shaper;
 
   @override
-  stix.ShapedText shape(String text, stix.TextFont font) =>
+  latex.ShapedText shape(String text, latex.TextFont font) =>
       shaper.shape(text, font.copyWith(bold: true));
 }
 
-stix.MathLayout _boldTextLayout(stix.MathLayout layout) {
-  stix.DisplayItem boldText(stix.DisplayItem item) => switch (item) {
-    stix.TextItem() => stix.TextItem(
+latex.MathLayout _boldTextLayout(latex.MathLayout layout) {
+  latex.DisplayItem boldText(latex.DisplayItem item) => switch (item) {
+    latex.TextItem() => latex.TextItem(
       item.text,
       item.font.copyWith(bold: true),
       item.x,
@@ -152,10 +240,10 @@ stix.MathLayout _boldTextLayout(stix.MathLayout layout) {
       color: item.color,
       info: item.info,
     ),
-    stix.CompositeItem() => item.map(boldText),
+    latex.CompositeItem() => item.map(boldText),
     _ => item,
   };
-  stix.Box withBoldText(stix.Box box) => stix.Box(
+  latex.Box withBoldText(latex.Box box) => latex.Box(
     box.width,
     box.height,
     box.depth,
@@ -163,11 +251,11 @@ stix.MathLayout _boldTextLayout(stix.MathLayout layout) {
     italic: box.italic,
     skew: box.skew,
   );
-  return stix.MathLayout(
+  return latex.MathLayout(
     withBoldText(layout.box),
     equationNumbers: [
       for (final number in layout.equationNumbers)
-        stix.EquationNumber(
+        latex.EquationNumber(
           withBoldText(number.box),
           number.baseline,
           left: number.left,
@@ -181,8 +269,9 @@ stix.MathLayout _boldTextLayout(stix.MathLayout layout) {
 }
 
 /// Markstream and GenUI own scrolling and selection around this render box.
-class _StixGlyphs extends LeafRenderObjectWidget {
-  const _StixGlyphs({
+class _TypesetGlyphs extends LeafRenderObjectWidget {
+  const _TypesetGlyphs({
+    super.key,
     required this.layout,
     required this.result,
     required this.shaper,
@@ -192,19 +281,19 @@ class _StixGlyphs extends LeafRenderObjectWidget {
     required this.pixelRatio,
   });
 
-  final stix.MathLayout layout;
-  final stix.ParseResult result;
-  final stix.ParagraphTextShaper shaper;
+  final latex.MathLayout layout;
+  final latex.ParseResult result;
+  final latex.ParagraphTextShaper shaper;
   final double fontSize;
   final Color color;
   final bool bold;
   final double pixelRatio;
 
   @override
-  stix.RenderMath createRenderObject(BuildContext context) => stix.RenderMath(
+  latex.RenderMath createRenderObject(BuildContext context) => latex.RenderMath(
     layout: layout,
     result: result,
-    painter: stix.MathPainter(shaper),
+    painter: latex.MathPainter(shaper),
     fontSize: fontSize,
     color: color,
     bold: bold,
@@ -212,11 +301,11 @@ class _StixGlyphs extends LeafRenderObjectWidget {
   );
 
   @override
-  void updateRenderObject(BuildContext context, stix.RenderMath renderObject) {
+  void updateRenderObject(BuildContext context, latex.RenderMath renderObject) {
     // Paragraphs also capture their paint size and color.
     if (renderObject.fontSize != fontSize || renderObject.color != color) {
       renderObject.painter.dispose();
-      renderObject.painter = stix.MathPainter(shaper);
+      renderObject.painter = latex.MathPainter(shaper);
     }
     renderObject
       ..fontSize = fontSize
@@ -226,6 +315,6 @@ class _StixGlyphs extends LeafRenderObjectWidget {
   }
 
   @override
-  void didUnmountRenderObject(stix.RenderMath renderObject) =>
+  void didUnmountRenderObject(latex.RenderMath renderObject) =>
       renderObject.painter.dispose();
 }

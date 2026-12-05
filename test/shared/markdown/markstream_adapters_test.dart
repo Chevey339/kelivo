@@ -382,6 +382,14 @@ void main() {
     );
     expect(normalizeMathTex(r'{a,b}'), r'\{a,b\}');
     expect(normalizeMathTex(r'\frac{a,b}{c}'), r'\frac{a,b}{c}');
+    expect(
+      normalizeMathTex(r'\fcolorbox{#a1b}{#abcdef}{#}'),
+      r'\fcolorbox{#a1b}{#abcdef}{\#}',
+    );
+    expect(
+      normalizeMathTex(r'\textcolor{#12345}{x} #abc \{#123\}'),
+      r'\textcolor{\#12345}{x} \#abc \{\#123\}',
+    );
     expect(normalizeMathTex(r'\|x\|'), r'\lVert x \rVert');
   });
   test('image providers support local files with spaces and data URLs', () {

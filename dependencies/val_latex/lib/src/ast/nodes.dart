@@ -748,6 +748,7 @@ final class EncloseNode extends MathNode {
     this.command,
     this.padding,
     this.ruleWidth,
+    this.shadowSize,
   });
 
   /// The content.
@@ -758,6 +759,9 @@ final class EncloseNode extends MathNode {
 
   /// The frame's thickness (`\fboxrule`), when set.
   final Dimension? ruleWidth;
+
+  /// Offset of the bottom and right rules of a shadow box.
+  final Dimension? shadowSize;
 
   /// MathML-style notations: `box`, `updiagonalstrike`,
   /// `downdiagonalstrike`, `horizontalstrike`, `updiagonalarrow`, `actuarial`,
@@ -787,6 +791,7 @@ final class EncloseNode extends MathNode {
     'cmd': command,
     'pad': padding,
     'rule': ruleWidth,
+    'shadow': shadowSize,
   };
 
   @override
