@@ -1231,9 +1231,11 @@ class ComposerDraftStore extends ChangeNotifier {
     }
   }
 
-  Future<Set<String>> publishedFiles() async => {
+  Future<Set<String>> publishedFiles() => publishedFilesFrom(_db);
+
+  static Future<Set<String>> publishedFilesFrom(AppDatabase database) async => {
     for (final row
-        in await _db
+        in await database
             .customSelect(
               'SELECT id FROM extension_entity_rows WHERE kind = ?',
               variables: [const Variable(publishedFileKind)],

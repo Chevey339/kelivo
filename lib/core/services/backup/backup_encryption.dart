@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
+import 'package:sodium/sodium.ffi.dart' show LibSodiumFFI, SodiumPointer;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:pointycastle/export.dart';
 
@@ -11,6 +14,7 @@ import '../../models/backup_encryption_algorithm.dart';
 import 'backup_cancel_token.dart';
 import 'backup_isolate_runner.dart';
 import 'backup_task_progress.dart';
+import 'backup_sodium.dart';
 
 typedef BackupPasswordPrompt = Future<String?> Function({required bool retry});
 
@@ -39,26 +43,36 @@ abstract final class BackupEncryption {
   static const _tagSize = 16;
   static const _maxPlaintextBytes = 16 * 1024 * 1024 * 1024;
 
+  @visibleForTesting
+  static bool debugDisableSodium = false;
+
   /// Device-only password verifier. Its independent random salt never occurs
   /// in an archive, so this value cannot be used as an archive key.
-  static Future<String> passwordVerifier(String password, {String? existing}) =>
-      Isolate.run(() {
-        final random = Random.secure();
-        final salt = existing == null
-            ? Uint8List.fromList(List.generate(16, (_) => random.nextInt(256)))
-            : base64Decode(existing).sublist(0, 16);
-        final bytes = Uint8List.fromList(utf8.encode(password));
+  static Future<String> passwordVerifier(String password, {String? existing}) {
+    final useSodium = !debugDisableSodium;
+    return Isolate.run(() {
+      final random = Random.secure();
+      final salt = existing == null
+          ? Uint8List.fromList(List.generate(16, (_) => random.nextInt(256)))
+          : base64Decode(existing).sublist(0, 16);
+      final bytes = Uint8List.fromList(utf8.encode(password));
+      try {
+        final derived = _deriveKey(
+          bytes,
+          salt,
+          3,
+          useSodium ? backupSodium : null,
+        );
         try {
-          final derived = _deriveKey(bytes, salt, 3);
-          try {
-            return base64Encode([...salt, ...derived]);
-          } finally {
-            derived.fillRange(0, derived.length, 0);
-          }
+          return base64Encode([...salt, ...derived]);
         } finally {
-          bytes.fillRange(0, bytes.length, 0);
+          derived.fillRange(0, derived.length, 0);
         }
-      });
+      } finally {
+        bytes.fillRange(0, bytes.length, 0);
+      }
+    });
+  }
 
   static Future<bool> isEncrypted(File file) async {
     final input = await file.open();
@@ -125,6 +139,7 @@ abstract final class BackupEncryption {
         destination: destination.path,
         password: password,
         writeAlgorithm: writeAlgorithm,
+        useSodium: !debugDisableSodium,
       ),
       onProgress: onProgress,
       cancelToken: cancelToken,
@@ -180,45 +195,23 @@ abstract final class BackupEncryption {
           inputLength != _headerLength + plaintextLength + chunks * _tagSize) {
         throw const FormatException('backup_encryption_size');
       }
-      key = _deriveKey(password, header.sublist(9, 25), header[8]);
+      final sodium = args.useSodium ? backupSodium : null;
+      key = _deriveKey(password, header.sublist(9, 25), header[8], sodium);
       ctx.throwIfCancelled();
       output = File(args.destination).openSync(mode: FileMode.write);
       if (encrypt) output.writeFromSync(header);
-      final capacity = min(_chunkSize, plaintextLength);
-      final inputBuffer = Uint8List(capacity + (encrypt ? 0 : _tagSize));
-      final outputBuffer = Uint8List(capacity + (encrypt ? _tagSize : 0));
-      final keyParameter = KeyParameter(key);
-      final nonce = Uint8List(12)..setRange(0, 8, header, 25);
-      final aad = Uint8List(_headerLength + 4)
-        ..setRange(0, _headerLength, header);
-      var processed = 0;
-      for (var index = 0; index < chunks; index++) {
-        ctx.throwIfCancelled();
-        ByteData.sublistView(nonce).setUint32(8, index, Endian.big);
-        ByteData.sublistView(aad).setUint32(_headerLength, index, Endian.big);
-        final count = min(_chunkSize, plaintextLength - processed);
-        final inputSize = count + (encrypt ? 0 : _tagSize);
-        readChunkInto(input, inputBuffer, inputSize);
-        // Verify the complete chunk's tag before writing any plaintext.
-        final written = _processChunk(
-          algorithm,
-          encrypt,
-          AEADParameters(keyParameter, _tagSize * 8, nonce, aad),
-          inputBuffer,
-          inputSize,
-          outputBuffer,
-        );
-        output.writeFromSync(outputBuffer, 0, written);
-        processed += count;
-        ctx.reportProgress(
-          BackupProgress(
-            phase: phase,
-            processed: processed,
-            total: plaintextLength,
-            unit: BackupProgressUnit.bytes,
-          ),
-        );
-      }
+      _transformChunks(
+        ctx,
+        input,
+        output,
+        header,
+        key,
+        algorithm,
+        sodium,
+        encrypt: encrypt,
+        plaintextLength: plaintextLength,
+        chunks: chunks,
+      );
       if (input.readByteSync() != -1) {
         throw const FormatException('backup_encryption_size');
       }
@@ -235,54 +228,206 @@ abstract final class BackupEncryption {
     }
   }
 
-  static int _processChunk(
-    BackupEncryptionAlgorithm algorithm,
-    bool encrypt,
-    AEADParameters<KeyParameter> parameters,
-    Uint8List input,
-    int length,
-    Uint8List output,
+  // Each buffer also has a native finalizer if a backup worker is killed.
+  // The arena releases and wipes them at ordinary scope exit.
+  static SodiumPointer<UnsignedChar> _buffer(
+    Arena arena,
+    LibSodiumFFI sodium,
+    int size,
   ) {
-    switch (algorithm) {
-      case BackupEncryptionAlgorithm.aes256Gcm:
-        final cipher = GCMBlockCipher(AESEngine())..init(encrypt, parameters);
-        final written = cipher.processBytes(input, 0, length, output, 0);
-        return written + cipher.doFinal(output, written);
-      case BackupEncryptionAlgorithm.chacha20Poly1305:
+    final capacity = max(1, size);
+    final ptr = sodium.sodium_malloc(capacity);
+    if (ptr == nullptr) throw const OutOfMemoryError();
+    final buffer = SodiumPointer<UnsignedChar>.raw(
+      sodium,
+      ptr.cast(),
+      capacity,
+    );
+    arena.onReleaseAll(buffer.dispose);
+    return buffer;
+  }
+
+  static void _transformChunks(
+    BackupIsolateContext ctx,
+    RandomAccessFile input,
+    RandomAccessFile output,
+    Uint8List header,
+    Uint8List key,
+    BackupEncryptionAlgorithm algorithm,
+    LibSodiumFFI? sodium, {
+    required bool encrypt,
+    required int plaintextLength,
+    required int chunks,
+  }) {
+    final capacity = min(_chunkSize, plaintextLength);
+    final inputCapacity = capacity + (encrypt ? 0 : _tagSize);
+    final outputCapacity = capacity + (encrypt ? _tagSize : 0);
+    void transfer(
+      Uint8List source,
+      Uint8List destination,
+      Uint8List nonce,
+      Uint8List aad,
+      int Function(int size) process,
+    ) {
+      nonce.setRange(0, 8, header, 25);
+      aad.setRange(0, _headerLength, header);
+      final nonceData = ByteData.sublistView(nonce);
+      final aadData = ByteData.sublistView(aad);
+      var processed = 0;
+      for (var index = 0; index < chunks; index++) {
+        ctx.throwIfCancelled();
+        nonceData.setUint32(8, index, Endian.big);
+        aadData.setUint32(_headerLength, index, Endian.big);
+        final count = min(_chunkSize, plaintextLength - processed);
+        final inputSize = count + (encrypt ? 0 : _tagSize);
+        readChunkInto(input, source, inputSize);
+        // Authenticate the entire chunk before publishing any plaintext.
+        final written = process(inputSize);
+        output.writeFromSync(destination, 0, written);
+        processed += count;
+        ctx.reportProgress(
+          BackupProgress(
+            phase: encrypt ? BackupPhase.encrypting : BackupPhase.decrypting,
+            processed: processed,
+            total: plaintextLength,
+            unit: BackupProgressUnit.bytes,
+          ),
+        );
+      }
+    }
+
+    final aes = algorithm == BackupEncryptionAlgorithm.aes256Gcm;
+    if (sodium == null ||
+        (aes && sodium.crypto_aead_aes256gcm_is_available() == 0)) {
+      final source = Uint8List(inputCapacity);
+      final destination = Uint8List(outputCapacity);
+      final nonce = Uint8List(12);
+      final aad = Uint8List(_headerLength + 4);
+      final keyParameter = KeyParameter(key);
+      transfer(source, destination, nonce, aad, (size) {
+        final parameters = AEADParameters(
+          keyParameter,
+          _tagSize * 8,
+          nonce,
+          aad,
+        );
+        if (aes) {
+          final cipher = GCMBlockCipher(AESEngine())..init(encrypt, parameters);
+          final n = cipher.processBytes(source, 0, size, destination, 0);
+          return n + cipher.doFinal(destination, n);
+        }
         final cipher = ChaCha20Poly1305(ChaCha7539Engine(), Poly1305())
           ..init(encrypt, parameters);
-        final written = cipher.processBytes(input, 0, length, output, 0);
+        final n = cipher.processBytes(source, 0, size, destination, 0);
         try {
-          return written + cipher.doFinal(output, written);
+          return n + cipher.doFinal(destination, n);
         } on ArgumentError {
           // PointyCastle reports ChaCha tag mismatches as ArgumentError.
           if (encrypt) rethrow;
           throw const BackupDecryptionException();
         }
+      });
+      return;
     }
+
+    using((arena) {
+      final source = _buffer(arena, sodium, inputCapacity);
+      final destination = _buffer(arena, sodium, outputCapacity);
+      final keyBuffer = _buffer(arena, sodium, key.length)..fill(key);
+      final nonce = _buffer(arena, sodium, 12);
+      final aad = _buffer(arena, sodium, _headerLength + 4);
+      final seal = aes
+          ? sodium.crypto_aead_aes256gcm_encrypt
+          : sodium.crypto_aead_chacha20poly1305_ietf_encrypt;
+      final open = aes
+          ? sodium.crypto_aead_aes256gcm_decrypt
+          : sodium.crypto_aead_chacha20poly1305_ietf_decrypt;
+      transfer(
+        source.asListView(),
+        destination.asListView(),
+        nonce.asListView(),
+        aad.asListView(),
+        (size) {
+          if (encrypt) {
+            final status = seal(
+              destination.ptr,
+              nullptr,
+              source.ptr,
+              size,
+              aad.ptr,
+              aad.count,
+              nullptr,
+              nonce.ptr,
+              keyBuffer.ptr,
+            );
+            if (status != 0) throw StateError('backup_encryption_failed');
+            return size + _tagSize;
+          }
+          final status = open(
+            destination.ptr,
+            nullptr,
+            nullptr,
+            source.ptr,
+            size,
+            aad.ptr,
+            aad.count,
+            nonce.ptr,
+            keyBuffer.ptr,
+          );
+          if (status != 0) throw const BackupDecryptionException();
+          return size - _tagSize;
+        },
+      );
+    });
   }
 
   // Keep the Argon2 workspace local to derivation so it is not retained during
   // archive processing. The whole operation runs on the cancellable worker.
-  static Uint8List _deriveKey(Uint8List password, Uint8List salt, int version) {
+  static Uint8List _deriveKey(
+    Uint8List password,
+    Uint8List salt,
+    int version,
+    LibSodiumFFI? sodium,
+  ) {
     if (version == 2) {
       final kdf = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
         ..init(Pbkdf2Parameters(salt, 600000, 32));
       return kdf.process(password);
     }
-    final kdf = Argon2BytesGenerator()
-      ..init(
-        Argon2Parameters(
-          Argon2Parameters.ARGON2_id,
-          salt,
-          desiredKeyLength: 32,
-          memory: 19 * 1024, // KiB, not bytes.
-          iterations: 2,
-          lanes: 1,
-          version: Argon2Parameters.ARGON2_VERSION_13,
-        ),
+    const passes = 2;
+    const memoryKiB = 19 * 1024;
+    if (sodium == null) {
+      final kdf = Argon2BytesGenerator()
+        ..init(
+          Argon2Parameters(
+            Argon2Parameters.ARGON2_id,
+            salt,
+            desiredKeyLength: 32,
+            memory: memoryKiB,
+            iterations: passes,
+            lanes: 1,
+            version: Argon2Parameters.ARGON2_VERSION_13,
+          ),
+        );
+      return kdf.process(password);
+    }
+    return using((arena) {
+      final pw = _buffer(arena, sodium, password.length)..fill(password);
+      final saltBuffer = _buffer(arena, sodium, salt.length)..fill(salt);
+      final key = _buffer(arena, sodium, 32);
+      final status = sodium.crypto_pwhash(
+        key.ptr,
+        32,
+        pw.ptr.cast(),
+        password.length,
+        saltBuffer.ptr,
+        passes,
+        memoryKiB * 1024,
+        sodium.crypto_pwhash_alg_argon2id13(),
       );
-    return kdf.process(password);
+      if (status != 0) throw StateError('backup_key_derivation_failed');
+      return Uint8List.fromList(key.asListView<Uint8List>());
+    });
   }
 
   @visibleForTesting
@@ -305,4 +450,5 @@ typedef _EncryptionArgs = ({
   String destination,
   String password,
   BackupEncryptionAlgorithm? writeAlgorithm,
+  bool useSodium,
 });

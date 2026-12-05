@@ -819,6 +819,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  freezed_annotation:
+    dependency: transitive
+    description:
+      name: freezed_annotation
+      sha256: "7294967ff0a6d98638e7acb774aac3af2550777accd8149c90af5b014e6d44d8"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.1.0"
   fuchsia_remote_debug_protocol:
     dependency: transitive
     description: flutter
@@ -1909,6 +1917,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.1"
+  sodium:
+    dependency: "direct main"
+    description:
+      name: sodium
+      sha256: "892b016194f60fb8f53470da866e3659877b7832b993b18ab56139a782c2d802"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.1.0+1"
   source_gen:
     dependency: transitive
     description:

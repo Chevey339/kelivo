@@ -333,9 +333,9 @@ class DataSync {
   final RestoreDurability? _restoreDurability;
   BackupMergeReport? _lastMergeReport;
   BackupMergeReport? get lastMergeReport => _lastMergeReport;
-  Future<bool> get _hasCreations =>
-      chatService.chatRepositoryOrNull?.mediaRepository.hasCreations ??
-      businessRepository.hasCreations;
+  MediaRepository get _mediaRepository =>
+      chatService.chatRepositoryOrNull?.mediaRepository ??
+      businessRepository.mediaRepository;
 
   DataSync({
     required this.chatService,
@@ -760,7 +760,7 @@ class DataSync {
       chatService: chatService,
       verifyPayload: false,
       includeChats: cfg.scope.includes(BackupCategory.chats),
-      hasCreations: () => _hasCreations,
+      creationSource: _mediaRepository,
       includeFiles: cfg.scope.assetRoots.isNotEmpty,
       scope: cfg.scope,
       exportSettings: () =>
@@ -832,7 +832,7 @@ class DataSync {
     bool verifyPayload = true,
     required bool includeChats,
     required bool includeFiles,
-    Future<bool> Function()? hasCreations,
+    MediaRepository? creationSource,
     BackupScope scope = const BackupScope(),
     required _BackupSettingsSource exportSettings,
     required _BackupDatabaseSource snapshotDatabase,
@@ -896,12 +896,12 @@ class DataSync {
       ChatDatabaseSnapshotInfo? snapshotInfo;
       var publishedDraftFiles = <String>{};
       var publishedCreationFiles = const <String>{};
-      if (!includeChats &&
+      final creationsOnly =
+          !includeChats &&
           scope.includes(BackupCategory.creations) &&
-          hasCreations != null) {
-        includeChats = await hasCreations();
-      }
-      if (includeChats) {
+          creationSource != null &&
+          await creationSource.hasCreations;
+      if (includeChats || creationsOnly) {
         final databaseFile = File(p.join(workDir.path, '_bk_kelivo.db'));
         databaseTmp = databaseFile;
         onProgress?.call(
@@ -911,30 +911,46 @@ class DataSync {
             cancellable: true,
           ),
         );
-        snapshotInfo = await snapshotDatabase(databaseFile);
-        publishedDraftFiles = _publishedDraftFilesFrom(databaseFile);
-        final hasCreations = await _sanitizeBackupDatabase(
-          databaseFile,
-          scope: scope,
-        );
-        if (!scope.includes(BackupCategory.chats)) {
-          includeChats = hasCreations;
-          snapshotInfo = hasCreations
-              ? (
-                  schemaVersion: AppDatabase.currentSchemaVersion,
-                  conversationCount: 0,
-                  messageCount: 0,
-                )
-              : null;
-        }
-        if (hasCreations && includeFiles) {
+        cancelToken?.throwIfCancelled();
+        if (creationsOnly) {
           final database = AppDatabase.open(file: databaseFile);
           try {
-            publishedCreationFiles = await MediaRepository(
-              database,
-            ).referencedFiles();
+            final candidate = ChatDatabaseRepository(database);
+            final media = candidate.mediaRepository;
+            publishedDraftFiles = await creationSource.copyToBackup(media);
+            cancelToken?.throwIfCancelled();
+            includeChats = await media.hasCreations;
+            if (includeChats) {
+              await candidate.validateIntegrity();
+              snapshotInfo = (
+                schemaVersion: AppDatabase.currentSchemaVersion,
+                conversationCount: 0,
+                messageCount: 0,
+              );
+              if (includeFiles) {
+                publishedCreationFiles = await media.referencedFiles();
+              }
+            }
           } finally {
             await database.close();
+          }
+          await ChatDatabaseRepository.normalizeSnapshotJournal(databaseFile);
+        } else {
+          snapshotInfo = await snapshotDatabase(databaseFile);
+          publishedDraftFiles = _publishedDraftFilesFrom(databaseFile);
+          final hasCreations = await _sanitizeBackupDatabase(
+            databaseFile,
+            scope: scope,
+          );
+          if (hasCreations && includeFiles) {
+            final database = AppDatabase.open(file: databaseFile);
+            try {
+              publishedCreationFiles = await MediaRepository(
+                database,
+              ).referencedFiles();
+            } finally {
+              await database.close();
+            }
           }
         }
       }
@@ -2993,7 +3009,7 @@ class DataSync {
     try {
       final incoming = snapshot == null ? null : MediaRepository(snapshot);
       if (await incoming?.hasCreations != true &&
-          (!overwrite || !await _hasCreations)) {
+          (!overwrite || !await _mediaRepository.hasCreations)) {
         return;
       }
       await chatService.init();
@@ -3665,9 +3681,6 @@ class DataSync {
     File file, {
     BackupScope scope = const BackupScope(),
   }) async {
-    if (!scope.includes(BackupCategory.chats)) {
-      return _retainOnlyCreations(file);
-    }
     final database = AppDatabase.open(file: file);
     final bool hasCreations;
     try {
@@ -3690,26 +3703,6 @@ class DataSync {
     }
     await ChatDatabaseRepository.normalizeSnapshotJournal(file);
     return hasCreations;
-  }
-
-  static Future<bool> _retainOnlyCreations(File snapshot) async {
-    final source = AppDatabase.open(file: snapshot);
-    final cleanFile = File('${snapshot.path}.creations');
-    try {
-      final sourceMedia = MediaRepository(source);
-      if (!await sourceMedia.hasCreations) return false;
-      final clean = AppDatabase.open(file: cleanFile);
-      try {
-        await MediaRepository(clean).importFrom(sourceMedia, overwrite: false);
-      } finally {
-        await clean.close();
-      }
-    } finally {
-      await source.close();
-    }
-    await ChatDatabaseRepository.normalizeSnapshotJournal(cleanFile);
-    await cleanFile.rename(snapshot.path);
-    return true;
   }
 
   /// Reads a backup file's manifest and reports what restoring it would mean.
@@ -4676,7 +4669,7 @@ class _StreamingZipWriter {
         ? compressedSink
         : ZLibCodec(raw: true).encoder.startChunkedConversion(compressedSink);
     final digestSink = _DigestOutputSink();
-    final hashSink = sha256.startChunkedConversion(digestSink);
+    final hashSink = backupSha256.startChunkedConversion(digestSink);
 
     final buffer = _buffer;
     var crc32 = 0;
@@ -4813,7 +4806,7 @@ class _NullDigestOutputStream extends OutputStream {
   final Uint8List _one = Uint8List(1);
   final Uint8List _backRefBuf = Uint8List(_backRefFlushSize);
   final _digestSink = _DigestOutputSink();
-  late final ByteConversionSink _hash = sha256.startChunkedConversion(
+  late final ByteConversionSink _hash = backupSha256.startChunkedConversion(
     _digestSink,
   );
   var _length = 0;

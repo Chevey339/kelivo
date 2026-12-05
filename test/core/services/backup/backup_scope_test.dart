@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/database/business_data.dart';
@@ -47,6 +48,7 @@ class _Paths extends PathProviderPlatform {
 class _SnapshotChat extends ChatService {
   _SnapshotChat(this.file);
   final File file;
+  int fullSnapshots = 0;
 
   @override
   Future<ChatDatabaseSnapshotInfo> createBackupDatabaseSnapshot(
@@ -55,10 +57,13 @@ class _SnapshotChat extends ChatService {
     BackupCancelToken? cancelToken,
     bool recovery = false,
     Duration timeout = const Duration(minutes: 10),
-  }) => ChatDatabaseRepository.createConsistentSnapshot(
-    sourceFile: file,
-    destinationFile: destinationFile,
-  );
+  }) {
+    fullSnapshots++;
+    return ChatDatabaseRepository.createConsistentSnapshot(
+      sourceFile: file,
+      destinationFile: destinationFile,
+    );
+  }
 }
 
 class _MergingChat extends ChatService {
@@ -172,6 +177,7 @@ void main() {
   late BusinessRepository sourceRepository;
   late BusinessRepository targetRepository;
   late DataSync exporter;
+  late _SnapshotChat sourceChat;
   late DataSync importer;
   late PathProviderPlatform previousPaths;
 
@@ -195,8 +201,9 @@ void main() {
       sourceRepository,
     ).overwrite(_fixture('source'));
     await BusinessRestoreService(targetRepository).overwrite(_fixture('local'));
+    sourceChat = _SnapshotChat(File('${root.path}/source.db'));
     exporter = DataSync(
-      chatService: _SnapshotChat(File('${root.path}/source.db')),
+      chatService: sourceChat,
       businessRepository: sourceRepository,
     );
     importer = DataSync(
@@ -213,6 +220,100 @@ void main() {
     PathProviderPlatform.instance = previousPaths;
     await root.delete(recursive: true);
   });
+
+  test(
+    'creations and files include only published draft attachments',
+    () async {
+      await _addCreation(source, 'topic');
+      final upload = await Directory('${root.path}/upload').create();
+      const prefix = 'draft-12345678-1234-1234-1234-123456789abc';
+      for (final suffix in ['1.txt', '2.txt']) {
+        await File('${upload.path}/$prefix-$suffix').writeAsString(suffix);
+      }
+      await ExtensionEntityStore(source).upsert(
+        'composerPublishedFile',
+        'kelivo-file:///upload/$prefix-1.txt',
+        {},
+      );
+      final backup = await exporter.prepareBackupFile(
+        WebDavConfig(
+          scope: _only({BackupCategory.creations, BackupCategory.files}),
+        ),
+      );
+      final archive = ZipDecoder().decodeBytes(await backup.readAsBytes());
+      try {
+        expect(
+          archive.findFile('upload/$prefix-1.txt')!.readBytes(),
+          utf8.encode('1.txt'),
+        );
+        expect(archive.findFile('upload/$prefix-2.txt'), isNull);
+        expect(sourceChat.fullSnapshots, 0);
+      } finally {
+        archive.clearSync();
+        await DataSync.cleanupTemporaryBackupFile(backup);
+      }
+    },
+  );
+
+  test(
+    'creation export reads the committed snapshot during a concurrent write',
+    () async {
+      await _addCreation(source, 'current');
+      final writer = sqlite.sqlite3.open('${root.path}/source.db');
+      try {
+        writer.execute('BEGIN IMMEDIATE');
+        writer.execute(
+          "UPDATE generation_batch_rows SET prompt = 'uncommitted'",
+        );
+        await source.customStatement('PRAGMA busy_timeout = 100');
+        final media = MediaRepository(target);
+        await MediaRepository(source).copyToBackup(media);
+        expect((await media.batch('current'))!.prompt, 'Paint a bird');
+      } finally {
+        writer.close();
+      }
+    },
+  );
+
+  test(
+    'creation export rejects invalid raw values before copying them',
+    () async {
+      await _addCreation(source, 'invalid');
+      await source.customStatement('PRAGMA ignore_check_constraints = ON');
+      try {
+        await source.customStatement(
+          'UPDATE generation_item_rows SET favorite = 2',
+        );
+      } finally {
+        await source.customStatement('PRAGMA ignore_check_constraints = OFF');
+      }
+      final media = MediaRepository(target);
+      await expectLater(
+        MediaRepository(source).copyToBackup(media),
+        throwsStateError,
+      );
+      expect(await media.hasCreations, isFalse);
+    },
+  );
+
+  test(
+    'file-backed creation snapshots read independently of the chat writer',
+    () async {
+      await _addCreation(source, 'current');
+      final media = MediaRepository(target);
+      await source.transaction(() async {
+        await source.customStatement(
+          "UPDATE generation_batch_rows SET prompt = 'pending'",
+        );
+        await MediaRepository(source).copyToBackup(media);
+        expect((await media.batch('current'))!.prompt, 'Paint a bird');
+      });
+      expect(
+        (await MediaRepository(source).batch('current'))!.prompt,
+        'pending',
+      );
+    },
+  );
 
   for (final mode in RestoreMode.values) {
     test('creations-only $mode restores both metadata and files', () async {
@@ -242,6 +343,7 @@ void main() {
         final backup = await exporter.prepareBackupFile(
           WebDavConfig(scope: _only({BackupCategory.creations})),
         );
+        expect(sourceChat.fullSnapshots, 0);
         final archive = ZipDecoder().decodeBytes(await backup.readAsBytes());
         final snapshot = AppDatabase.open(
           file: await File(

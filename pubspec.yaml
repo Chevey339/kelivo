@@ -61,6 +61,7 @@ dependencies:
   cupertino_http: ^3.0.2
   crypto: ^3.0.3
   pointycastle: ^4.0.0
+  sodium: ^4.0.4
   hashlib: ^2.4.2
   ffi: ^2.2.0
   code_assets: ^1.2.1

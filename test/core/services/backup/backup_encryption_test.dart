@@ -10,6 +10,7 @@ import 'package:Kelivo/core/models/backup_encryption_algorithm.dart';
 import 'package:Kelivo/core/services/backup/backup_cancel_token.dart';
 import 'package:Kelivo/core/services/backup/backup_encryption.dart';
 import 'package:Kelivo/core/services/backup/backup_task_progress.dart';
+import 'package:Kelivo/core/services/backup/backup_sodium.dart';
 
 // Independently generated with Node/OpenSSL using each version's KDF and AEAD.
 // Salt: 00..0f, nonce prefix: 10..17, AAD: 41-byte header + block index.
@@ -57,6 +58,72 @@ void main() {
     );
   }
 
+  test('Android arm64 requires every extension used to build libsodium', () {
+    const crypto = 0x78;
+    expect(supportsBackupArm64Crypto(crypto), isTrue);
+    expect(supportsBackupArm64Crypto(0), isFalse);
+    for (final bit in [3, 4, 5, 6]) {
+      expect(supportsBackupArm64Crypto(0xffff & ~(1 << bit)), isFalse);
+    }
+  });
+
+  test(
+    'software-only CPUs use the same verifier and authenticated archives',
+    () async {
+      addTearDown(() => BackupEncryption.debugDisableSodium = false);
+      final verifier = await BackupEncryption.passwordVerifier(_password);
+      BackupEncryption.debugDisableSodium = true;
+      expect(
+        await BackupEncryption.passwordVerifier(_password, existing: verifier),
+        verifier,
+      );
+      final plain = utf8.encode(
+        'Kelivo encrypted backup\nAPI key and chat content',
+      );
+      await source.writeAsBytes(plain);
+      for (final entry in [
+        (BackupEncryptionAlgorithm.aes256Gcm, _fixture),
+        (BackupEncryptionAlgorithm.chacha20Poly1305, _chachaFixture),
+      ]) {
+        final (algorithm, fixture) = entry;
+        final envelope = base64Decode(fixture);
+        await encrypted.writeAsBytes(envelope);
+        await BackupEncryption.decryptFile(
+          source: encrypted,
+          destination: restored,
+          password: _password,
+        );
+        expect(await restored.readAsBytes(), plain);
+        await restored.delete();
+        envelope.last ^= 1;
+        await encrypted.writeAsBytes(envelope);
+        await expectLater(
+          BackupEncryption.decryptFile(
+            source: encrypted,
+            destination: restored,
+            password: _password,
+          ),
+          throwsA(isA<BackupDecryptionException>()),
+        );
+        expect(await restored.exists(), isFalse);
+        await BackupEncryption.encryptFile(
+          source: source,
+          destination: encrypted,
+          password: _password,
+          algorithm: algorithm,
+        );
+        BackupEncryption.debugDisableSodium = false;
+        await BackupEncryption.decryptFile(
+          source: encrypted,
+          destination: restored,
+          password: _password,
+        );
+        expect(await restored.readAsBytes(), plain);
+        BackupEncryption.debugDisableSodium = true;
+      }
+    },
+  );
+
   for (final length in [
     0,
     1,
@@ -94,6 +161,60 @@ void main() {
           );
           expect(await restored.readAsBytes(), bytes);
           expect(phases, contains(BackupPhase.encrypting));
+        }
+      },
+    );
+  }
+
+  for (final algorithm in BackupEncryptionAlgorithm.values) {
+    test(
+      'previous reader opens a new ${algorithm.standardName} export',
+      () async {
+        final plain = utf8.encode('export round trip ✓');
+        await source.writeAsBytes(plain);
+        await BackupEncryption.encryptFile(
+          source: source,
+          destination: encrypted,
+          password: _password,
+          algorithm: algorithm,
+        );
+        final envelope = await encrypted.readAsBytes();
+        final header = Uint8List.sublistView(envelope, 0, 41);
+        expect(header[8], algorithm.archiveVersion);
+        expect(ByteData.sublistView(header).getUint64(33), plain.length);
+        final kdf = Argon2BytesGenerator()
+          ..init(
+            Argon2Parameters(
+              Argon2Parameters.ARGON2_id,
+              header.sublist(9, 25),
+              desiredKeyLength: 32,
+              memory: 19 * 1024,
+              iterations: 2,
+              lanes: 1,
+              version: Argon2Parameters.ARGON2_VERSION_13,
+            ),
+          );
+        final key = kdf.process(utf8.encode(_password));
+        final nonce = Uint8List(12)..setRange(0, 8, header, 25);
+        final aad = Uint8List(45)..setRange(0, 41, header);
+        final params = AEADParameters(KeyParameter(key), 128, nonce, aad);
+        final ciphertext = Uint8List.sublistView(envelope, 41);
+        if (algorithm == BackupEncryptionAlgorithm.aes256Gcm) {
+          final cipher = GCMBlockCipher(AESEngine())..init(false, params);
+          expect(cipher.process(ciphertext), plain);
+        } else {
+          final cipher = ChaCha20Poly1305(ChaCha7539Engine(), Poly1305())
+            ..init(false, params);
+          final decoded = Uint8List(plain.length);
+          final n = cipher.processBytes(
+            ciphertext,
+            0,
+            ciphertext.length,
+            decoded,
+            0,
+          );
+          expect(n + cipher.doFinal(decoded, n), plain.length);
+          expect(decoded, plain);
         }
       },
     );

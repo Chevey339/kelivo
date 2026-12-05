@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import '../../utils/kelivo_file_uri.dart';
 
@@ -8,8 +10,15 @@ import '../models/media_creation.dart';
 import '../models/image_context.dart' show ContextImageIdentity;
 import '../utils/chat_image_result.dart' show creationItemFromSourceKey;
 import 'app_database.dart';
+import 'composer_draft_store.dart';
 
 part 'creation_chat_links.dart';
+
+typedef _MediaRows = (
+  List<GenerationTopicRow>,
+  List<GenerationBatchRow>,
+  List<GenerationItemRow>,
+);
 
 class MediaRepository {
   MediaRepository(this._db);
@@ -510,13 +519,99 @@ class MediaRepository {
       }
       return;
     }
-    final (topics, batches, items) = await source._db.transaction(
-      () async => (
-        await source._db.select(source._db.generationTopicRows).get(),
-        await source._db.select(source._db.generationBatchRows).get(),
-        await source._db.select(source._db.generationItemRows).get(),
-      ),
+    await _importRows(
+      await source._db.transaction(source._readRows),
+      overwrite: overwrite,
+      restoredPaths: restoredPaths,
+      remappedConversations: remappedConversations,
+      mergedMessages: mergedMessages,
     );
+  }
+
+  Future<_MediaRows> _readRows() async => (
+    await _db.select(_db.generationTopicRows).get(),
+    await _db.select(_db.generationBatchRows).get(),
+    await _db.select(_db.generationItemRows).get(),
+  );
+
+  /// Read the creation records and the file allowlist from the same live
+  /// snapshot, then release it before writing the private backup database.
+  Future<Set<String>> copyToBackup(MediaRepository destination) async {
+    final main = await _db
+        .customSelect(
+          "SELECT file FROM pragma_database_list WHERE name = 'main'",
+        )
+        .getSingle();
+    final file = main.read<String>('file');
+    // Reading a large selection must not queue chat writes or timeline reads.
+    // An in-memory database can only be read through its owning connection.
+    final (rows, publishedFiles) = file.isEmpty
+        ? await _readBackupSnapshot()
+        : await _readBackupFile(file);
+    await destination._importRows(
+      rows,
+      overwrite: false,
+      insertMode: InsertMode.insert,
+    );
+    return publishedFiles;
+  }
+
+  static Future<(_MediaRows, Set<String>)> _readBackupFile(String path) =>
+      Isolate.run(() async {
+        // SQLite omits CHECK constraints when parsing a read-only database.
+        // A query-only connection enforces them during integrity_check while
+        // refusing writes. Open the existing file without creating one.
+        final database = AppDatabase(
+          NativeDatabase.opened(
+            sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readWrite),
+            enableMigrations: false,
+            setup: (db) => db.execute('PRAGMA query_only = ON'),
+          ),
+        );
+        try {
+          return await MediaRepository(database)._readBackupSnapshot();
+        } finally {
+          await database.close();
+        }
+      });
+
+  Future<(_MediaRows, Set<String>)> _readBackupSnapshot() {
+    // A deferred read snapshot does not acquire the live database's write lock.
+    return _db.exclusively(() async {
+      await _db.customStatement('SAVEPOINT kelivo_creation_backup');
+      try {
+        // Check the selected tables before Drift maps raw values (e.g. 2 to true).
+        for (final table in [
+          _db.generationTopicRows.actualTableName,
+          _db.generationBatchRows.actualTableName,
+          _db.generationItemRows.actualTableName,
+        ]) {
+          final result = await _db
+              .customSelect('PRAGMA integrity_check($table)')
+              .get();
+          if (result.length != 1 || result.single.data.values.single != 'ok') {
+            throw StateError('integrity_check');
+          }
+        }
+        return (
+          await _readRows(),
+          await ComposerDraftStore.publishedFilesFrom(_db),
+        );
+      } finally {
+        await _db.customStatement('RELEASE kelivo_creation_backup');
+      }
+    });
+  }
+
+  Future<void> _importRows(
+    _MediaRows rows, {
+    required bool overwrite,
+    InsertMode insertMode = InsertMode.insertOrIgnore,
+    Map<String, String> restoredPaths = const {},
+    Map<String, String> remappedConversations = const {},
+    Map<String, String>? mergedMessages,
+  }) async {
+    final (topics, batches, items) = rows;
     for (final row in batches) {
       referencePaths(row.id, row.referencesJson);
     }
@@ -527,11 +622,7 @@ class MediaRepository {
       if (overwrite) await clear();
       await invalidateChatOriginals();
       await _db.batch((batch) {
-        batch.insertAll(
-          _db.generationTopicRows,
-          topics,
-          mode: InsertMode.insertOrIgnore,
-        );
+        batch.insertAll(_db.generationTopicRows, topics, mode: insertMode);
         batch.insertAll(_db.generationBatchRows, [
           for (final row in batches)
             row.copyWith(
@@ -559,7 +650,7 @@ class MediaRepository {
                 restoredPaths,
               ),
             ),
-        ], mode: InsertMode.insertOrIgnore);
+        ], mode: insertMode);
         batch.insertAll(_db.generationItemRows, [
           for (final item in items)
             item.copyWith(
@@ -568,7 +659,7 @@ class MediaRepository {
                 restoredPaths[item.thumbnailPath] ?? item.thumbnailPath,
               ),
             ),
-        ], mode: InsertMode.insertOrIgnore);
+        ], mode: insertMode);
       });
     });
     if (overwrite) _replacementVersion++;

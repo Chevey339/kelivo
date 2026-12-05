@@ -16,7 +16,7 @@ final class BusinessRepository {
 
   final AppDatabase _database;
 
-  Future<bool> get hasCreations => MediaRepository(_database).hasCreations;
+  late final MediaRepository mediaRepository = MediaRepository(_database);
 
   /// Used by cross-domain coordinators to fail closed unless both
   /// repositories are backed by the exact same Drift database instance.
@@ -361,9 +361,41 @@ final class BusinessRepository {
   ) async {
     await _clearEntities(kind);
     final updatedAt = DateTime.now().toUtc().microsecondsSinceEpoch;
-    for (final row in rows) {
-      await _upsertEntity(kind, row, updatedAt: updatedAt);
+    await _writeBatches(
+      rows.map((row) => _entityUpsert(kind, row, updatedAt: updatedAt)),
+    );
+  }
+
+  Future<void> _writeBatches(
+    Iterable<(String, List<Object?>)> statements,
+  ) async {
+    final pending = <(String, List<Object?>)>[];
+    var characters = 0;
+    Future<void> flush() async {
+      await _database.batch((batch) {
+        for (final (sql, args) in pending) {
+          batch.customStatement(sql, args);
+        }
+      });
+      pending.clear();
+      characters = 0;
     }
+
+    // Payloads range from short settings to entire memory entries. Limit
+    // both queued statements and text sent to the database worker at once.
+    for (final statement in statements) {
+      final size = statement.$2.whereType<String>().fold(
+        0,
+        (n, s) => n + s.length,
+      );
+      if (pending.isNotEmpty &&
+          (pending.length >= 128 || characters + size > 1024 * 1024)) {
+        await flush();
+      }
+      pending.add(statement);
+      characters += size;
+    }
+    if (pending.isNotEmpty) await flush();
   }
 
   Future<void> _upsertEntity(
@@ -371,12 +403,21 @@ final class BusinessRepository {
     BusinessEntityValue row, {
     required int updatedAt,
   }) {
+    final (sql, args) = _entityUpsert(kind, row, updatedAt: updatedAt);
+    return _database.customStatement(sql, args);
+  }
+
+  static (String, List<Object?>) _entityUpsert(
+    BusinessEntityKind kind,
+    BusinessEntityValue row, {
+    required int updatedAt,
+  }) {
     if (kind.extensionKind != null) {
-      return _database.customStatement(
+      return (
         'INSERT INTO extension_entity_rows '
-        '(kind, id, sort_order, payload, updated_at) VALUES (?, ?, ?, ?, ?) '
-        'ON CONFLICT(kind, id) DO UPDATE SET sort_order = excluded.sort_order, '
-        'payload = excluded.payload, updated_at = excluded.updated_at;',
+            '(kind, id, sort_order, payload, updated_at) VALUES (?, ?, ?, ?, ?) '
+            'ON CONFLICT(kind, id) DO UPDATE SET sort_order = excluded.sort_order, '
+            'payload = excluded.payload, updated_at = excluded.updated_at;',
         <Object?>[
           kind.extensionKind,
           row.id,
@@ -387,13 +428,13 @@ final class BusinessRepository {
       );
     }
     if (kind == BusinessEntityKind.assistantMemory) {
-      return _database.customStatement(
+      return (
         'INSERT INTO assistant_memory_rows '
-        '(id, sort_order, assistant_id, payload, updated_at) '
-        'VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET '
-        'sort_order = excluded.sort_order, '
-        'assistant_id = excluded.assistant_id, payload = excluded.payload, '
-        'updated_at = excluded.updated_at;',
+            '(id, sort_order, assistant_id, payload, updated_at) '
+            'VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET '
+            'sort_order = excluded.sort_order, '
+            'assistant_id = excluded.assistant_id, payload = excluded.payload, '
+            'updated_at = excluded.updated_at;',
         <Object?>[
           row.id,
           row.sortOrder,
@@ -438,19 +479,19 @@ final class BusinessRepository {
       }
       final rawAssistantId = payload['assistantId'];
       final assistantId = rawAssistantId is String ? rawAssistantId : null;
-      return _database.customStatement(
+      return (
         'INSERT INTO memory_entry_rows '
-        '(id, sort_order, scope, assistant_id, type, status, content, '
-        'content_normalized, entry_created_at, entry_updated_at, payload, '
-        'updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
-        'ON CONFLICT(id) DO UPDATE SET '
-        'sort_order = excluded.sort_order, scope = excluded.scope, '
-        'assistant_id = excluded.assistant_id, type = excluded.type, '
-        'status = excluded.status, content = excluded.content, '
-        'content_normalized = excluded.content_normalized, '
-        'entry_created_at = excluded.entry_created_at, '
-        'entry_updated_at = excluded.entry_updated_at, '
-        'payload = excluded.payload, updated_at = excluded.updated_at;',
+            '(id, sort_order, scope, assistant_id, type, status, content, '
+            'content_normalized, entry_created_at, entry_updated_at, payload, '
+            'updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+            'ON CONFLICT(id) DO UPDATE SET '
+            'sort_order = excluded.sort_order, scope = excluded.scope, '
+            'assistant_id = excluded.assistant_id, type = excluded.type, '
+            'status = excluded.status, content = excluded.content, '
+            'content_normalized = excluded.content_normalized, '
+            'entry_created_at = excluded.entry_created_at, '
+            'entry_updated_at = excluded.entry_updated_at, '
+            'payload = excluded.payload, updated_at = excluded.updated_at;',
         <Object?>[
           row.id,
           row.sortOrder,
@@ -467,12 +508,12 @@ final class BusinessRepository {
         ],
       );
     }
-    return _database.customStatement(
+    return (
       'INSERT INTO ${kind.tableName} '
-      '(${kind.idColumn}, sort_order, payload, updated_at) '
-      'VALUES (?, ?, ?, ?) ON CONFLICT(${kind.idColumn}) DO UPDATE SET '
-      'sort_order = excluded.sort_order, payload = excluded.payload, '
-      'updated_at = excluded.updated_at;',
+          '(${kind.idColumn}, sort_order, payload, updated_at) '
+          'VALUES (?, ?, ?, ?) ON CONFLICT(${kind.idColumn}) DO UPDATE SET '
+          'sort_order = excluded.sort_order, payload = excluded.payload, '
+          'updated_at = excluded.updated_at;',
       <Object?>[row.id, row.sortOrder, row.payload, updatedAt],
     );
   }
@@ -517,13 +558,14 @@ WHERE id IN ($placeholders);
   Future<void> _replacePreferences(Map<String, Object> preferences) async {
     await _database.customStatement('DELETE FROM preference_rows;');
     final updatedAt = DateTime.now().toUtc().microsecondsSinceEpoch;
-    for (final entry in preferences.entries) {
-      await _database.customStatement(
-        'INSERT INTO preference_rows (key, value, updated_at) '
-        'VALUES (?, ?, ?);',
-        <Object?>[entry.key, jsonEncode(entry.value), updatedAt],
-      );
-    }
+    await _writeBatches(
+      preferences.entries.map(
+        (entry) => (
+          'INSERT INTO preference_rows (key, value, updated_at) VALUES (?, ?, ?)',
+          <Object?>[entry.key, jsonEncode(entry.value), updatedAt],
+        ),
+      ),
+    );
   }
 
   Future<void> _writeMigrationReceipt() => _database.customStatement(
