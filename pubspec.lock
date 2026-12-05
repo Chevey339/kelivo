@@ -2229,12 +2229,11 @@ packages:
     source: hosted
     version: "4.6.0"
   val_latex:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: val_latex
-      sha256: ff7f4d937d4b84df4d79c3046aaeba85e1c198cc9f9ed2495567213865a5234c
-      url: "https://pub.dev"
-    source: hosted
+      path: "dependencies/val_latex"
+      relative: true
+    source: path
     version: "0.1.4"
   val_latex_flutter:
     dependency: "direct main"

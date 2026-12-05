@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Unicode Character Database",
+    "usedFor": "Normalisation (NFC), line breaking (UAX #14) and character names for speech, generated into lib/src/source/nfc_data.dart, lib/src/layout/linebreak_data.dart and lib/src/output/speech_names.dart.",
+    "file": "unicode.txt"
+  },
+  {
+    "name": "HarfBuzz",
+    "usedFor": "OpenType layout (lib/src/font/ot_layout.dart) and font variations (lib/src/font/variations.dart) follow HarfBuzz's implementation.",
+    "file": "harfbuzz.txt"
+  },
+  {
+    "name": "LaTeX packages",
+    "usedFor": "Package commands, symbols and drawings in lib/src/macros/ and lib/src/symbols/.",
+    "file": "latex-packages.txt"
+  },
+  {
+    "name": "hyph-utf8: American English hyphenation patterns",
+    "usedFor": "Hyphenation of justified paragraphs, in lib/src/layout/hyphenation_data.dart.",
+    "file": "hyph-en-us.txt"
+  },
+  {
+    "name": "Latin Modern Math",
+    "usedFor": "The bundled math font (fonts/latin-modern-math/), embedded in lib/src/font/data/latin_modern_math_data.dart.",
+    "file": "latin-modern-math.txt"
+  },
+  {
+    "name": "STIX Two Math",
+    "usedFor": "The bundled fallback math font (fonts/stix-two-math/), embedded in lib/src/font/data/stix_two_math_data.dart.",
+    "file": "stix-two-math.txt"
+  }
+]

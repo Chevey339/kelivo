@@ -1,0 +1,14 @@
+val_latex transcribes command definitions, symbol tables, colour values
+and glyph drawings from these LaTeX packages and files, as distributed
+with TeX Live: accents, amsmath, amssymb, amsthm, amsxtra, bbm, bm,
+cases, centernot, commath, derivative, diffcoeff, empheq, esint, esvect,
+extarrows, extpfeil, fontmath.ltx and tuenc.def (the LaTeX kernel),
+graphics (its dvips colour definitions), harpoon, interval, mathabx,
+mathtools, mhchem, mismath, mleftright, nccmath, nicefrac, physics,
+siunitx, slashed, stmaryrd, tensor, unicode-math, units, upgreek,
+wasysym, xcolor, xfrac and yhmath.
+
+Each of them is the work of its authors and keeps its own licence, the
+LaTeX Project Public License for most. val_latex's code is a modified,
+independent version written in Dart: it is not, and does not replace,
+any of those files.
