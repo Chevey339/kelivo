@@ -2,12 +2,14 @@ import '../../core/models/sidebar_layout.dart';
 import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 extension SidebarEntryLabels on SidebarEntry {
   String label(AppLocalizations l10n) => switch (this) {
     SidebarEntry.search => l10n.desktopNavGlobalSearchTooltip,
     SidebarEntry.media => l10n.creationTitle,
     SidebarEntry.history => l10n.sideDrawerHistory,
+    SidebarEntry.favorites => l10n.messageFavoritesTitle,
     SidebarEntry.translate => l10n.desktopNavTranslateTooltip,
     SidebarEntry.storage => l10n.desktopNavStorageTooltip,
   };
@@ -16,6 +18,7 @@ extension SidebarEntryLabels on SidebarEntry {
     SidebarEntry.search => Lucide.Search,
     SidebarEntry.media => Lucide.Palette,
     SidebarEntry.history => Lucide.History,
+    SidebarEntry.favorites => LucideIcons.star,
     SidebarEntry.translate => Lucide.Languages,
     SidebarEntry.storage => Lucide.Folder,
   };

@@ -32,6 +32,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
+import '../../../shared/widgets/sidebar_entry_labels.dart';
+import '../../favorites/message_favorite_actions.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:animations/animations.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
@@ -608,13 +610,19 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     ChatItem chat,
   ) async {
     final l10n = AppLocalizations.of(context)!;
+    final favorites = await favoritesInConversations(context, [chat.id]);
+    if (!context.mounted) return false;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) {
         return AlertDialog(
           title: Text(l10n.sideDrawerMenuDelete),
           content: Text(
-            '${l10n.sideDrawerDeleteConfirmContent(chat.title)}\n\n${l10n.composerDraftDeleteNotice}',
+            withFavoritesDeleteNotice(
+              l10n,
+              '${l10n.sideDrawerDeleteConfirmContent(chat.title)}\n\n${l10n.composerDraftDeleteNotice}',
+              favorites,
+            ),
           ),
           actions: [
             TextButton(
@@ -637,16 +645,22 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
 
   Future<bool> _confirmDeleteConversations(
     BuildContext context,
-    int count,
+    List<String> ids,
   ) async {
     final l10n = AppLocalizations.of(context)!;
+    final favorites = await favoritesInConversations(context, ids);
+    if (!context.mounted) return false;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) {
         return AlertDialog(
           title: Text(l10n.sideDrawerSelectionDeleteConfirmTitle),
           content: Text(
-            '${l10n.sideDrawerSelectionDeleteConfirmContent(count)}\n\n${l10n.composerDraftDeleteNotice}',
+            withFavoritesDeleteNotice(
+              l10n,
+              '${l10n.sideDrawerSelectionDeleteConfirmContent(ids.length)}\n\n${l10n.composerDraftDeleteNotice}',
+              favorites,
+            ),
           ),
           actions: [
             TextButton(
@@ -717,7 +731,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
   Future<void> _deleteSelected() async {
     final ids = List<String>.of(_selectedConversationIds);
     if (ids.isEmpty) return;
-    final confirmed = await _confirmDeleteConversations(context, ids.length);
+    final confirmed = await _confirmDeleteConversations(context, ids);
     if (!mounted || !confirmed) return;
     final chatService = context.read<ChatService>();
     final l10n = AppLocalizations.of(context)!;
@@ -1399,12 +1413,19 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         (_isDesktop ||
             !settings.hideSidebarSingleAssistant ||
             ap.assistants.length != 1);
-    final showHistory = _isDesktop
-        ? settings.desktopRailEntries[SidebarEntry.history] ==
-              SidebarVisibility.show
-        : layout.style == SidebarStyle.icons &&
-              settings.mobileSidebarEntries[SidebarEntry.history] ==
-                  SidebarVisibility.show;
+    // History and favorites sit beside the search field. The mobile list
+    // style shows every entry as a row instead.
+    final searchRowEntries = [
+      for (final entry in sidebarEntriesWithVisibility(
+        _isDesktop
+            ? settings.desktopRailEntries
+            : layout.style == SidebarStyle.icons
+            ? settings.mobileSidebarEntries
+            : const {},
+        SidebarVisibility.show,
+      ))
+        if (sidebarSearchRowEntries.contains(entry)) entry,
+    ];
     final showUserBar =
         !_selectionMode &&
         widget.showBottomBar &&
@@ -1472,7 +1493,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
               key: const ValueKey('sidebar-search-header'),
               child: _buildDesktopSearch(
                 context,
-                showHistory: showHistory && !topicsOnly,
+                entries: topicsOnly ? const [] : searchRowEntries,
                 assistantSearch:
                     assistOnly || (useTabs && _tabController!.index == 0),
               ),
@@ -1482,12 +1503,13 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
               hint: AppLocalizations.of(context)!.conversationSearchHint,
               centered: settings.centerMobileSidebarSearch,
               onTap: _openSearch,
-              historyButton: showHistory
-                  ? MobileSidebarEntryIcon(
-                      entry: SidebarEntry.history,
-                      onTap: () => _openMobileEntry(SidebarEntry.history),
-                    )
-                  : null,
+              actions: [
+                for (final entry in searchRowEntries)
+                  MobileSidebarEntryIcon(
+                    entry: entry,
+                    onTap: () => _openMobileEntry(entry),
+                  ),
+              ],
             ),
     );
     final assistant = showAssistant && !useTabs
@@ -1798,7 +1820,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
 
   Widget _buildDesktopSearch(
     BuildContext context, {
-    required bool showHistory,
+    required List<SidebarEntry> entries,
     required bool assistantSearch,
   }) {
     final l10n = AppLocalizations.of(context)!;
@@ -1807,22 +1829,25 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide.none,
     );
-    final history = showHistory
-        ? GestureDetector(
-            onSecondaryTapDown: (details) => showDesktopSidebarEntryMenu(
-              context,
-              details.globalPosition,
-              entry: SidebarEntry.history,
-            ),
-            child: IosIconButton(
-              size: 16,
-              icon: Lucide.History,
-              padding: const EdgeInsets.all(4),
-              tooltip: l10n.sideDrawerHistory,
-              onTap: () => _openHistory(desktop: true),
-            ),
-          )
-        : null;
+    final actions = [
+      for (final entry in entries)
+        GestureDetector(
+          onSecondaryTapDown: (details) => showDesktopSidebarEntryMenu(
+            context,
+            details.globalPosition,
+            entry: entry,
+          ),
+          child: IosIconButton(
+            size: 16,
+            icon: entry.icon,
+            padding: const EdgeInsets.all(4),
+            tooltip: entry.label(l10n),
+            onTap: () => entry == SidebarEntry.history
+                ? _openHistory(desktop: true)
+                : openMessageFavorites(context),
+          ),
+        ),
+    ];
     final style = TextStyle(color: cs.onSurface, fontSize: 14);
     final decoration = InputDecoration(
       isDense: true,
@@ -1836,9 +1861,12 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         ),
       ),
       prefixIconConstraints: const BoxConstraints(),
-      suffixIcon: history == null
+      suffixIcon: actions.isEmpty
           ? null
-          : Padding(padding: const EdgeInsets.only(right: 6), child: history),
+          : Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+            ),
       suffixIconConstraints: const BoxConstraints(),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       border: border,
@@ -1894,6 +1922,8 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         widget.onOpenCreation?.call();
       case SidebarEntry.history:
         unawaited(_openHistory(desktop: false));
+      case SidebarEntry.favorites:
+        unawaited(openMessageFavorites(context));
       case SidebarEntry.translate:
         Navigator.of(
           context,

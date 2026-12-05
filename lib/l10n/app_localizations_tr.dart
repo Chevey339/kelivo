@@ -20290,4 +20290,66 @@ class AppLocalizationsTr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get messageFavoriteAdd => 'Favorilere ekle';
+
+  @override
+  String get messageFavoriteRemove => 'Favorilerden çıkar';
+
+  @override
+  String get messageFavoriteAdded => 'Favorilere eklendi';
+
+  @override
+  String get messageFavoriteRemoved => 'Favorilerden çıkarıldı';
+
+  @override
+  String get messageFavoriteView => 'Görüntüle';
+
+  @override
+  String get messageFavoriteUndo => 'Geri al';
+
+  @override
+  String get messageFavoritesTitle => 'Favoriler';
+
+  @override
+  String messageFavoritesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count yanıt',
+      one: '1 yanıt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesEmptyTitle => 'Henüz favori yok';
+
+  @override
+  String get messageFavoritesEmptyBody =>
+      'Bir yanıtın altındaki Diğer menüsünü açın ve Favorilere ekle\'yi seçin. Burada kalır, sohbetine tek dokunuş uzaklıkta.';
+
+  @override
+  String messageFavoritesVersion(int index, int count) {
+    return 'Sürüm $index/$count';
+  }
+
+  @override
+  String messageFavoritesDeleteNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Buna $count favori yanıt dahil; bunlar da favorilerinizden kaldırılacak.',
+      one: 'Buna 1 favori yanıt dahil; o da favorilerinizden kaldırılacak.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesKeyOpen => 'Sohbette aç';
+
+  @override
+  String get messageFavoritesCopy => 'Kopyala';
 }

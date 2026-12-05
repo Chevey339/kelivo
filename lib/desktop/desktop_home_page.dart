@@ -24,6 +24,7 @@ import 'package:window_manager/window_manager.dart';
 import 'dart:async';
 import 'hotkeys/hotkey_event_bus.dart';
 import 'hotkeys/chat_action_bus.dart';
+import '../features/favorites/message_favorite_actions.dart';
 import 'desktop_settings_navigation_bus.dart';
 import '../core/services/notification_service.dart';
 import '../features/chat/widgets/chat_assistant_background.dart';
@@ -194,6 +195,9 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) ChatActionBus.instance.fire(ChatAction.openHistory);
         });
+      case SidebarEntry.favorites:
+        _selectTab(DesktopTab.chat);
+        unawaited(openMessageFavorites(context));
     }
   }
 

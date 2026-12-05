@@ -11,6 +11,7 @@ import '../../../core/models/conversation.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/chat_actions.dart';
+import '../../favorites/message_favorite_actions.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 
 class ChatHistoryPage extends StatefulWidget {
@@ -93,11 +94,26 @@ class _ChatHistoryPageState extends State<ChatHistoryPage>
             tooltip: l10n.chatHistoryPageDeleteAllTooltip,
             icon: const Icon(Lucide.Trash2),
             onPressed: () async {
+              final idsToDelete = [
+                for (final c in chatService.getAllConversations())
+                  if (c.assistantId == widget.assistantId && !c.isPinned) c.id,
+              ];
+              final favorites = await favoritesInConversations(
+                context,
+                idsToDelete,
+              );
+              if (!context.mounted) return;
               final confirm = await showDialog<bool>(
                 context: context,
                 builder: (ctx) => AlertDialog(
                   title: Text(l10n.chatHistoryPageDeleteAllDialogTitle),
-                  content: Text(l10n.chatHistoryPageDeleteAllDialogContent),
+                  content: Text(
+                    withFavoritesDeleteNotice(
+                      l10n,
+                      l10n.chatHistoryPageDeleteAllDialogContent,
+                      favorites,
+                    ),
+                  ),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.of(ctx).pop(false),
@@ -118,13 +134,6 @@ class _ChatHistoryPageState extends State<ChatHistoryPage>
               if (!context.mounted) return;
               if (confirm == true) {
                 final svc = context.read<ChatService>();
-                final idsToDelete = svc
-                    .getAllConversations()
-                    .where(
-                      (c) => c.assistantId == widget.assistantId && !c.isPinned,
-                    )
-                    .map((c) => c.id)
-                    .toList();
                 for (final id in idsToDelete) {
                   await ChatActions.cancelActiveGenerationFor(id);
                   await svc.deleteConversation(id);
@@ -311,6 +320,40 @@ class _ChatHistoryPageState extends State<ChatHistoryPage>
           ],
         ),
       ),
+      // A swipe deletes at once, which is too quiet for a conversation
+      // that holds starred replies.
+      confirmDismiss: (_) async {
+        final favorites = await favoritesInConversations(context, [c.id]);
+        if (!context.mounted) return false;
+        if (favorites == 0) return true;
+        return await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(l10n.chatHistoryPageDelete),
+                content: Text(
+                  withFavoritesDeleteNotice(
+                    l10n,
+                    l10n.sideDrawerDeleteConfirmContent(c.title),
+                    favorites,
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(false),
+                    child: Text(l10n.chatHistoryPageCancel),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(true),
+                    child: Text(
+                      l10n.chatHistoryPageDelete,
+                      style: TextStyle(color: cs.error),
+                    ),
+                  ),
+                ],
+              ),
+            ) ==
+            true;
+      },
       onDismissed: (_) async {
         await ChatActions.cancelActiveGenerationFor(c.id);
         if (!context.mounted) return;

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:markstream/markstream_core.dart';
+
 /// Ordinary message metadata must not enter global-search results. Apply this
 /// before inserting literal UI projection text, never to the completed mix.
 String stripHiddenSearchBlocks(String source) => source
@@ -147,4 +149,24 @@ String searchSnippet(String source, List<String> tokens, {int length = 160}) {
   }
   return '${start > 0 ? '…' : ''}$excerpt'
       '${clipped || end < text.length ? '…' : ''}';
+}
+
+/// The opening of [source] as plain text, for a list that previews a message.
+///
+/// Markdown is read rather than shown: a preview of `**Note**: | a | b |`
+/// that kept its syntax would be harder to recognise than the reply itself.
+String messagePreviewText(String source, {int length = 200}) {
+  final text = _visibleSearchText(source).trimLeft();
+  // A long reply is cut before parsing; its first lines are all that show.
+  var end = text.length < length * 4 ? text.length : length * 4;
+  if (end < text.length && (text.codeUnitAt(end) & 0xfc00) == 0xdc00) end--;
+  final plain = toPlainText(
+    const MarkdownParser().parse(text.substring(0, end)),
+  ).replaceAll(_whitespace, ' ').trim();
+  if (plain.length <= length) {
+    return end < text.length && plain.isNotEmpty ? '$plain…' : plain;
+  }
+  var cut = length;
+  if ((plain.codeUnitAt(cut) & 0xfc00) == 0xdc00) cut--;
+  return '${plain.substring(0, cut).trimRight()}…';
 }

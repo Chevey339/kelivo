@@ -3,6 +3,7 @@ import 'dart:io';
 
 import "../../../support/business_test_harness.dart";
 import 'package:Kelivo/core/providers/assistant_provider.dart';
+import 'package:Kelivo/core/providers/message_favorites_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/update_provider.dart';
 import 'package:Kelivo/core/providers/backup_reminder_provider.dart';
@@ -166,6 +167,7 @@ void main() {
     bool showChatListDate = false,
     bool embedded = true,
     bool showBottomBar = false,
+    MessageFavoritesProvider? favorites,
     FutureOr<void> Function(String id, {bool closeDrawer})?
     onSelectConversation,
   }) async {
@@ -212,6 +214,7 @@ void main() {
             create: (_) => TagProvider(preferences: tagPrefs),
           ),
           ChangeNotifierProvider(create: (_) => UpdateProvider()),
+          if (favorites != null) ChangeNotifierProvider.value(value: favorites),
         ],
         child: localeListenable == null
             ? materialFor(locale)
@@ -286,6 +289,79 @@ void main() {
         expect(SideDrawer.debugSidebarRowsComputeCount, computes);
         expect(service.conversationListRevision, revision);
         expect(find.byType(SidebarSelectionHeader), findsOneWidget);
+      });
+    },
+  );
+
+  testWidgets(
+    'deleting topics that hold a starred reply says the star goes with them',
+    (tester) async {
+      await asDesktop(() async {
+        final service = createService();
+        late final String alphaId;
+        late final MessageFavoritesProvider favorites;
+        await tester.runAsync(() async {
+          await service.init();
+          alphaId = (await service.createConversation(title: 'Alpha')).id;
+          await service.createConversation(title: 'Beta');
+          final reply = await service.addMessage(
+            conversationId: alphaId,
+            role: 'assistant',
+            content: 'worth keeping',
+          );
+          favorites = MessageFavoritesProvider(
+            service.chatRepositoryOrNull!.favorites,
+          );
+          await favorites.add(reply.id);
+          while (favorites.count == 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        });
+        addTearDown(favorites.dispose);
+        await pumpDrawer(tester, service, favorites: favorites);
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(SideDrawer)),
+        )!;
+
+        SideDrawer.debugEnterSelectionMode!(alphaId);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text(l10n.sideDrawerSelectionSelectAll));
+        await tester.pump();
+        await tester.runAsync(() async {
+          await tester.tap(find.text(l10n.sideDrawerSelectionDelete).first);
+          // The confirmation counts saved favorites on the database worker.
+          await favorites.countInConversations([alphaId]);
+        });
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(l10n.messageFavoritesDeleteNotice(1)),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.widgetWithText(
+              TextButton,
+              l10n.sideDrawerSelectionDelete,
+            ),
+          ),
+        );
+        await tester.pump();
+        for (var i = 0; i < 40 && favorites.count > 0; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+        }
+        await tester.pump(const Duration(milliseconds: 400));
+        AppSnackBarManager().dismissAll();
+        await tester.pumpAndSettle();
+
+        // The star left with its conversation, in the same transaction.
+        expect(favorites.count, 0);
+        expect(service.getConversation(alphaId), isNull);
       });
     },
   );

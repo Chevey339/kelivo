@@ -485,7 +485,7 @@ class ConversationSearchListState extends State<ConversationSearchList> {
   }
 }
 
-String _dateLabel(BuildContext context, DateTime date) {
+String conversationDateLabel(BuildContext context, DateTime date) {
   final l10n = AppLocalizations.of(context)!;
   final now = DateTime.now();
   // Calendar days: a local midnight is not always 24 hours after the last.
@@ -681,7 +681,7 @@ class _Meta extends StatelessWidget {
       height: 16 / 12,
       color: cs.onSurface.withValues(alpha: .46),
     );
-    final label = _dateLabel(context, date);
+    final label = conversationDateLabel(context, date);
     if (assistant == null) return Text(label, style: style);
     return Row(
       mainAxisSize: MainAxisSize.min,

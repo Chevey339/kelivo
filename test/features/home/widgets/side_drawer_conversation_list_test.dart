@@ -4,6 +4,8 @@ import 'dart:io';
 import "../../../support/business_test_harness.dart";
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/user_provider.dart';
+import 'package:Kelivo/core/providers/message_favorites_provider.dart';
+import 'package:Kelivo/features/favorites/pages/message_favorites_page.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/update_provider.dart';
 import 'package:Kelivo/core/providers/backup_reminder_provider.dart';
@@ -187,6 +189,7 @@ void main() {
     TagProvider? tagProvider,
     InteractiveDrawerController? mobileDrawer,
     SettingsProvider? settingsProvider,
+    MessageFavoritesProvider? favorites,
     FutureOr<void> Function(String id, {bool closeDrawer})?
     onSelectConversation,
     Future<void> Function(String, String, String?)? onOpenSearchResult,
@@ -288,6 +291,7 @@ void main() {
               create: (_) => TagProvider(preferences: tagPrefs),
             ),
           ChangeNotifierProvider(create: (_) => UpdateProvider()),
+          if (favorites != null) ChangeNotifierProvider.value(value: favorites),
           ChangeNotifierProvider(
             create: (context) => ConversationSearchController(
               chatService: context.read<ChatService>(),
@@ -1991,6 +1995,84 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  testWidgets('the star beside the sidebar search opens the favorites list', (
+    tester,
+  ) async {
+    final service = createService();
+    late final MessageFavoritesProvider favorites;
+    await tester.runAsync(() async {
+      await service.init();
+      favorites = MessageFavoritesProvider(
+        service.chatRepositoryOrNull!.favorites,
+      );
+    });
+    addTearDown(favorites.dispose);
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      final drawer = InteractiveDrawerController();
+      addTearDown(drawer.dispose);
+      await pumpDrawer(
+        tester,
+        service,
+        mobileDrawer: drawer,
+        favorites: favorites,
+      );
+      await drawer.open();
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SideDrawer)),
+      )!;
+      // History and favorites share the row with the search capsule.
+      final history = find.bySemanticsLabel(l10n.sideDrawerHistory);
+      final star = find.bySemanticsLabel(l10n.messageFavoritesTitle);
+      final capsule = find.text(l10n.conversationSearchHint);
+      expect(tester.getCenter(star).dy, tester.getCenter(history).dy);
+      expect(tester.getCenter(star).dy, tester.getCenter(capsule).dy);
+      expect(
+        tester.getTopLeft(star).dx,
+        greaterThan(tester.getCenter(history).dx),
+      );
+
+      await tester.tap(star);
+      await settle();
+      expect(find.byType(MessageFavoritesPage), findsOneWidget);
+      expect(find.text(l10n.messageFavoritesEmptyTitle), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+
+    await asDesktop(() async {
+      await pumpDrawer(
+        tester,
+        service,
+        desktopTopicsOnly: false,
+        favorites: favorites,
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SideDrawer)),
+      )!;
+      expect(find.byTooltip(l10n.sideDrawerHistory), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.messageFavoritesTitle));
+      await settle();
+      // Desktop gets a panel, never a page or a bottom sheet.
+      expect(find.byType(MessageFavoritesPage), findsNothing);
+      expect(find.text(l10n.messageFavoritesEmptyTitle), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.messageFavoritesEmptyTitle), findsNothing);
+    });
   });
 
   testWidgets('desktop search keeps its height when switching between the '

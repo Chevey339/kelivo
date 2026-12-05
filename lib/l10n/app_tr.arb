@@ -5816,5 +5816,19 @@
   "mediaPricingRefresh": "Referans fiyatını yenile",
   "statsMediaVideoCount": "{count, plural, one{1 video} other{{count} video}}",
   "statsMediaSeconds": "{seconds} sn video",
-  "statsMediaUnpriced": "{count, plural, one{1 modelin fiyatlandırılmamış isteği var} other{{count} modelin fiyatlandırılmamış isteği var}}"
+  "statsMediaUnpriced": "{count, plural, one{1 modelin fiyatlandırılmamış isteği var} other{{count} modelin fiyatlandırılmamış isteği var}}",
+  "messageFavoriteAdd": "Favorilere ekle",
+  "messageFavoriteRemove": "Favorilerden çıkar",
+  "messageFavoriteAdded": "Favorilere eklendi",
+  "messageFavoriteRemoved": "Favorilerden çıkarıldı",
+  "messageFavoriteView": "Görüntüle",
+  "messageFavoriteUndo": "Geri al",
+  "messageFavoritesTitle": "Favoriler",
+  "messageFavoritesCount": "{count, plural, =1{1 yanıt} other{{count} yanıt}}",
+  "messageFavoritesEmptyTitle": "Henüz favori yok",
+  "messageFavoritesEmptyBody": "Bir yanıtın altındaki Diğer menüsünü açın ve Favorilere ekle'yi seçin. Burada kalır, sohbetine tek dokunuş uzaklıkta.",
+  "messageFavoritesVersion": "Sürüm {index}/{count}",
+  "messageFavoritesDeleteNotice": "{count, plural, =1{Buna 1 favori yanıt dahil; o da favorilerinizden kaldırılacak.} other{Buna {count} favori yanıt dahil; bunlar da favorilerinizden kaldırılacak.}}",
+  "messageFavoritesKeyOpen": "Sohbette aç",
+  "messageFavoritesCopy": "Kopyala"
 }

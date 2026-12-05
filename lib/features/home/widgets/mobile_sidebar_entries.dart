@@ -285,7 +285,7 @@ class MobileSidebarEntryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final history = entry == SidebarEntry.history;
+    final history = sidebarSearchRowEntries.contains(entry);
     final cs = Theme.of(context).colorScheme;
     final unread =
         entry == SidebarEntry.media &&
@@ -324,10 +324,10 @@ List<SidebarEntry> mobileSidebarOverflow(
   Map<SidebarEntry, SidebarVisibility> entries, {
   required int iconLimit,
 }) {
-  final overflow = sidebarEntriesWithVisibility(
-    entries,
-    SidebarVisibility.show,
-  ).where((entry) => entry != SidebarEntry.history).skip(iconLimit).toSet();
+  final overflow = sidebarEntriesWithVisibility(entries, SidebarVisibility.show)
+      .where((entry) => !sidebarSearchRowEntries.contains(entry))
+      .skip(iconLimit)
+      .toSet();
   return [
     for (final entry in entries.entries)
       if (entry.value == SidebarVisibility.more || overflow.contains(entry.key))

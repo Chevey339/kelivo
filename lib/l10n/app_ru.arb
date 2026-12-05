@@ -5816,5 +5816,19 @@
   "mediaPricingRefresh": "Обновить справочную цену",
   "statsMediaVideoCount": "{count, plural, one{{count} видео} few{{count} видео} many{{count} видео} other{{count} видео}}",
   "statsMediaSeconds": "{seconds} с видео",
-  "statsMediaUnpriced": "{count, plural, one{{count} модель имеет запросы без цены} few{{count} модели имеют запросы без цены} many{{count} моделей имеют запросы без цены} other{{count} модели имеют запросы без цены}}"
+  "statsMediaUnpriced": "{count, plural, one{{count} модель имеет запросы без цены} few{{count} модели имеют запросы без цены} many{{count} моделей имеют запросы без цены} other{{count} модели имеют запросы без цены}}",
+  "messageFavoriteAdd": "В избранное",
+  "messageFavoriteRemove": "Убрать из избранного",
+  "messageFavoriteAdded": "Добавлено в избранное",
+  "messageFavoriteRemoved": "Удалено из избранного",
+  "messageFavoriteView": "Просмотр",
+  "messageFavoriteUndo": "Отменить",
+  "messageFavoritesTitle": "Избранное",
+  "messageFavoritesCount": "{count, plural, one{{count} ответ} few{{count} ответа} many{{count} ответов} other{{count} ответа}}",
+  "messageFavoritesEmptyTitle": "В избранном пока пусто",
+  "messageFavoritesEmptyBody": "Откройте меню «Ещё» под ответом и выберите «В избранное». Ответ останется здесь — одно нажатие до его чата.",
+  "messageFavoritesVersion": "Версия {index}/{count}",
+  "messageFavoritesDeleteNotice": "{count, plural, one{Сюда входит {count} ответ в избранном, который также будет удалён из избранного.} few{Сюда входит {count} ответа в избранном, которые также будут удалены из избранного.} many{Сюда входит {count} ответов в избранном, которые также будут удалены из избранного.} other{Сюда входит {count} ответа в избранном, которые также будут удалены из избранного.}}",
+  "messageFavoritesKeyOpen": "Открыть в чате",
+  "messageFavoritesCopy": "Копировать"
 }

@@ -20556,4 +20556,73 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get messageFavoriteAdd => 'В избранное';
+
+  @override
+  String get messageFavoriteRemove => 'Убрать из избранного';
+
+  @override
+  String get messageFavoriteAdded => 'Добавлено в избранное';
+
+  @override
+  String get messageFavoriteRemoved => 'Удалено из избранного';
+
+  @override
+  String get messageFavoriteView => 'Просмотр';
+
+  @override
+  String get messageFavoriteUndo => 'Отменить';
+
+  @override
+  String get messageFavoritesTitle => 'Избранное';
+
+  @override
+  String messageFavoritesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ответа',
+      many: '$count ответов',
+      few: '$count ответа',
+      one: '$count ответ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesEmptyTitle => 'В избранном пока пусто';
+
+  @override
+  String get messageFavoritesEmptyBody =>
+      'Откройте меню «Ещё» под ответом и выберите «В избранное». Ответ останется здесь — одно нажатие до его чата.';
+
+  @override
+  String messageFavoritesVersion(int index, int count) {
+    return 'Версия $index/$count';
+  }
+
+  @override
+  String messageFavoritesDeleteNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Сюда входит $count ответа в избранном, которые также будут удалены из избранного.',
+      many:
+          'Сюда входит $count ответов в избранном, которые также будут удалены из избранного.',
+      few:
+          'Сюда входит $count ответа в избранном, которые также будут удалены из избранного.',
+      one:
+          'Сюда входит $count ответ в избранном, который также будет удалён из избранного.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesKeyOpen => 'Открыть в чате';
+
+  @override
+  String get messageFavoritesCopy => 'Копировать';
 }

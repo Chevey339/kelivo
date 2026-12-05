@@ -28,6 +28,7 @@ import 'context_dialog.dart';
 enum MessageVersionDeleteScope { current, others, all }
 
 enum MessageMoreAction {
+  toggleFavorite,
   edit,
   fork,
   deleteCurrentVersion(MessageVersionDeleteScope.current),
@@ -41,11 +42,13 @@ enum MessageMoreAction {
   final MessageVersionDeleteScope? deleteScope;
 }
 
+/// [favorites] is how many of the versions about to go are starred.
 Future<bool> confirmMessageVersionDeletion(
   BuildContext context,
   MessageVersionDeleteScope scope,
-  int count,
-) async {
+  int count, {
+  int favorites = 0,
+}) async {
   final l10n = AppLocalizations.of(context)!;
   final (title, body) = switch (scope) {
     MessageVersionDeleteScope.current => (
@@ -78,6 +81,10 @@ Future<bool> confirmMessageVersionDeletion(
             ),
             const SizedBox(height: 8),
             Text(body),
+            if (favorites > 0) ...[
+              const SizedBox(height: 8),
+              Text(l10n.messageFavoritesDeleteNotice(favorites)),
+            ],
             const SizedBox(height: 12),
             Wrap(
               alignment: WrapAlignment.end,
@@ -109,6 +116,7 @@ Future<MessageMoreAction?> showMessageMoreSheet(
   required bool canCreateBranch,
   bool canSetContextStart = false,
   bool isContextStart = false,
+  bool? favorite,
 }) async {
   final isDesktop =
       defaultTargetPlatform == TargetPlatform.macOS ||
@@ -130,6 +138,7 @@ Future<MessageMoreAction?> showMessageMoreSheet(
         canCreateBranch: canCreateBranch,
         canSetContextStart: canSetContextStart,
         isContextStart: isContextStart,
+        favorite: favorite,
       ),
     );
   }
@@ -143,6 +152,16 @@ Future<MessageMoreAction?> showMessageMoreSheet(
     globalPosition: DesktopMenuAnchor.positionOrCenter(context),
     compact: true,
     items: [
+      if (favorite != null)
+        DesktopContextMenuItem(
+          icon: favorite ? LucideIcons.starOff : LucideIcons.star,
+          label: favorite
+              ? l10n.messageFavoriteRemove
+              : l10n.messageFavoriteAdd,
+          onTap: () {
+            selected = MessageMoreAction.toggleFavorite;
+          },
+        ),
       DesktopContextMenuItem(
         icon: Lucide.TextSelect,
         label: l10n.messageMoreSheetSelectCopy,
@@ -271,6 +290,7 @@ class _MessageMoreSheet extends StatefulWidget {
     required this.canCreateBranch,
     required this.canSetContextStart,
     required this.isContextStart,
+    required this.favorite,
   });
   final ChatMessage message;
   final BuildContext parentContext;
@@ -278,6 +298,9 @@ class _MessageMoreSheet extends StatefulWidget {
   final bool canCreateBranch;
   final bool canSetContextStart;
   final bool isContextStart;
+
+  /// Whether the message is starred; null when it cannot be.
+  final bool? favorite;
 
   @override
   State<_MessageMoreSheet> createState() => _MessageMoreSheetState();
@@ -388,6 +411,18 @@ class _MessageMoreSheetState extends State<_MessageMoreSheet> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _actionGroup([
+                      if (widget.favorite case final favorite?)
+                        _actionItem(
+                          icon: favorite
+                              ? LucideIcons.starOff
+                              : LucideIcons.star,
+                          label: favorite
+                              ? l10n.messageFavoriteRemove
+                              : l10n.messageFavoriteAdd,
+                          onTap: () => Navigator.of(
+                            context,
+                          ).pop(MessageMoreAction.toggleFavorite),
+                        ),
                       _actionItem(
                         icon: Lucide.TextSelect,
                         label: l10n.messageMoreSheetSelectCopy,

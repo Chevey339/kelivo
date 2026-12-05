@@ -20178,4 +20178,67 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get messageFavoriteAdd => 'Favorite';
+
+  @override
+  String get messageFavoriteRemove => 'Unfavorite';
+
+  @override
+  String get messageFavoriteAdded => 'Added to favorites';
+
+  @override
+  String get messageFavoriteRemoved => 'Removed from favorites';
+
+  @override
+  String get messageFavoriteView => 'View';
+
+  @override
+  String get messageFavoriteUndo => 'Undo';
+
+  @override
+  String get messageFavoritesTitle => 'Favorites';
+
+  @override
+  String messageFavoritesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count replies',
+      one: '1 reply',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesEmptyTitle => 'No favorites yet';
+
+  @override
+  String get messageFavoritesEmptyBody =>
+      'Open the More menu below a reply and choose Favorite. It stays here, one tap away from its conversation.';
+
+  @override
+  String messageFavoritesVersion(int index, int count) {
+    return 'Version $index/$count';
+  }
+
+  @override
+  String messageFavoritesDeleteNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'This includes $count favorited replies, which will also leave your favorites.',
+      one:
+          'This includes 1 favorited reply, which will also leave your favorites.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesKeyOpen => 'Open in chat';
+
+  @override
+  String get messageFavoritesCopy => 'Copy';
 }

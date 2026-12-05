@@ -31,7 +31,8 @@ class SidebarEntriesEditor extends StatelessWidget {
       SidebarVisibility.hidden => l10n.sidebarLocationHidden,
       SidebarVisibility.show => switch (mobileStyle) {
         SidebarStyle.list => l10n.sidebarLocationEntries,
-        _ when entry == SidebarEntry.history => l10n.sidebarLocationSearch,
+        _ when sidebarSearchRowEntries.contains(entry) =>
+          l10n.sidebarLocationSearch,
         SidebarStyle.icons => l10n.sidebarLocationUserBar,
         null => l10n.sidebarLocationRail,
       },

@@ -42,7 +42,9 @@ class DesktopNavRail extends StatelessWidget {
     SidebarEntry.media => activeTab == DesktopTab.media,
     SidebarEntry.translate => activeTab == DesktopTab.translate,
     SidebarEntry.storage => activeTab == DesktopTab.storage,
-    SidebarEntry.search || SidebarEntry.history => false,
+    SidebarEntry.search ||
+    SidebarEntry.history ||
+    SidebarEntry.favorites => false,
   };
 
   @override
@@ -54,7 +56,7 @@ class DesktopNavRail extends StatelessWidget {
     final shown = sidebarEntriesWithVisibility(
       entries,
       SidebarVisibility.show,
-    ).where((entry) => entry != SidebarEntry.history);
+    ).where((entry) => !sidebarSearchRowEntries.contains(entry));
     final more = sidebarEntriesWithVisibility(entries, SidebarVisibility.more);
 
     final isMac = defaultTargetPlatform == TargetPlatform.macOS;

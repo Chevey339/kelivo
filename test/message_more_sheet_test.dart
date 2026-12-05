@@ -27,6 +27,7 @@ Future<void> _openMoreSheet(
   bool isContextStart = false,
   double textScale = 1,
   Locale? locale,
+  bool? favorite,
   ValueChanged<MessageMoreAction?>? onSelected,
 }) async {
   await tester.pumpWidget(
@@ -59,6 +60,7 @@ Future<void> _openMoreSheet(
                     canCreateBranch: canCreateBranch,
                     canSetContextStart: canSetContextStart,
                     isContextStart: isContextStart,
+                    favorite: favorite,
                   ).then((action) => onSelected?.call(action));
                 },
                 child: const Text('open'),
@@ -151,6 +153,39 @@ void main() {
     },
     variant: platforms,
   );
+
+  for (final favorite in [false, true]) {
+    testWidgets('a reply that can be starred leads the menu with its star: '
+        'starred=$favorite', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      MessageMoreAction? selected;
+      await _openMoreSheet(
+        tester,
+        hasMultipleVersions: false,
+        favorite: favorite,
+        onSelected: (action) => selected = action,
+      );
+      final label = favorite ? 'Unfavorite' : 'Favorite';
+      expect(find.text(favorite ? 'Favorite' : 'Unfavorite'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text(label)).dy,
+        lessThan(tester.getTopLeft(find.text('Select & Copy')).dy),
+      );
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(selected, MessageMoreAction.toggleFavorite);
+    }, variant: platforms);
+  }
+
+  testWidgets('a message that cannot be starred has no star in its menu', (
+    tester,
+  ) async {
+    await _openMoreSheet(tester, hasMultipleVersions: false);
+    expect(find.text('Favorite'), findsNothing);
+    expect(find.text('Unfavorite'), findsNothing);
+  }, variant: platforms);
 
   for (final pinned in [false, true]) {
     testWidgets(

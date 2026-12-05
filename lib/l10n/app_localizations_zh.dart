@@ -18984,6 +18984,54 @@ class AppLocalizationsZh extends AppLocalizations {
   String statsMediaUnpriced(int count) {
     return '$count 个模型有未定价的请求';
   }
+
+  @override
+  String get messageFavoriteAdd => '收藏';
+
+  @override
+  String get messageFavoriteRemove => '取消收藏';
+
+  @override
+  String get messageFavoriteAdded => '已收藏';
+
+  @override
+  String get messageFavoriteRemoved => '已取消收藏';
+
+  @override
+  String get messageFavoriteView => '查看';
+
+  @override
+  String get messageFavoriteUndo => '撤销';
+
+  @override
+  String get messageFavoritesTitle => '收藏';
+
+  @override
+  String messageFavoritesCount(int count) {
+    return '$count 条';
+  }
+
+  @override
+  String get messageFavoritesEmptyTitle => '还没有收藏';
+
+  @override
+  String get messageFavoritesEmptyBody => '在回答下方的更多菜单里点「收藏」。它会留在这里，点一下就回到原对话。';
+
+  @override
+  String messageFavoritesVersion(int index, int count) {
+    return '版本 $index/$count';
+  }
+
+  @override
+  String messageFavoritesDeleteNotice(int count) {
+    return '其中有 $count 条收藏的回答，删除后也会从收藏中移除。';
+  }
+
+  @override
+  String get messageFavoritesKeyOpen => '回到原对话';
+
+  @override
+  String get messageFavoritesCopy => '复制';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -37966,6 +38014,54 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String statsMediaUnpriced(int count) {
     return '$count 个模型有未定价的请求';
   }
+
+  @override
+  String get messageFavoriteAdd => '收藏';
+
+  @override
+  String get messageFavoriteRemove => '取消收藏';
+
+  @override
+  String get messageFavoriteAdded => '已收藏';
+
+  @override
+  String get messageFavoriteRemoved => '已取消收藏';
+
+  @override
+  String get messageFavoriteView => '查看';
+
+  @override
+  String get messageFavoriteUndo => '撤销';
+
+  @override
+  String get messageFavoritesTitle => '收藏';
+
+  @override
+  String messageFavoritesCount(int count) {
+    return '$count 条';
+  }
+
+  @override
+  String get messageFavoritesEmptyTitle => '还没有收藏';
+
+  @override
+  String get messageFavoritesEmptyBody => '在回答下方的更多菜单里点「收藏」。它会留在这里，点一下就回到原对话。';
+
+  @override
+  String messageFavoritesVersion(int index, int count) {
+    return '版本 $index/$count';
+  }
+
+  @override
+  String messageFavoritesDeleteNotice(int count) {
+    return '其中有 $count 条收藏的回答，删除后也会从收藏中移除。';
+  }
+
+  @override
+  String get messageFavoritesKeyOpen => '回到原对话';
+
+  @override
+  String get messageFavoritesCopy => '复制';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -55420,7 +55516,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get sidebarLocationEntries => '入口區';
 
   @override
-  String get sidebarLocationSearch => '搜尋列右側';
+  String get sidebarLocationSearch => '搜尋框右側';
 
   @override
   String get sidebarLocationUserBar => '使用者列圖示';
@@ -57038,4 +57134,62 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String statsMediaUnpriced(int count) {
     return '$count 個模型有未定價的請求';
   }
+
+  @override
+  String get messageFavoriteAdd => '收藏';
+
+  @override
+  String get messageFavoriteRemove => '取消收藏';
+
+  @override
+  String get messageFavoriteAdded => '已收藏';
+
+  @override
+  String get messageFavoriteRemoved => '已取消收藏';
+
+  @override
+  String get messageFavoriteView => '查看';
+
+  @override
+  String get messageFavoriteUndo => '復原';
+
+  @override
+  String get messageFavoritesTitle => '收藏';
+
+  @override
+  String messageFavoritesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 則回覆',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesEmptyTitle => '尚無收藏';
+
+  @override
+  String get messageFavoritesEmptyBody => '在回答下方的更多選單裡點「收藏」。它會留在這裡，點一下就回到原對話。';
+
+  @override
+  String messageFavoritesVersion(int index, int count) {
+    return '版本 $index/$count';
+  }
+
+  @override
+  String messageFavoritesDeleteNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '其中包含 $count 則收藏的回覆，刪除後也會從收藏中移除。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesKeyOpen => '回到原對話';
+
+  @override
+  String get messageFavoritesCopy => '複製';
 }

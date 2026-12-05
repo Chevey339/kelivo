@@ -9,13 +9,15 @@ class MobileSidebarSearch extends StatelessWidget {
     required this.hint,
     required this.onTap,
     this.centered = false,
-    this.historyButton,
+    this.actions = const [],
   });
 
   final String hint;
   final VoidCallback onTap;
   final bool centered;
-  final Widget? historyButton;
+
+  /// Other ways to find something, such as history and favorites.
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -41,10 +43,8 @@ class MobileSidebarSearch extends StatelessWidget {
               ),
             ),
           ),
-          if (historyButton != null) ...[
-            const SizedBox(width: 4),
-            historyButton!,
-          ],
+          if (actions.isNotEmpty) const SizedBox(width: 4),
+          ...actions,
         ],
       ),
     );

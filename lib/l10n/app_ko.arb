@@ -5816,5 +5816,19 @@
   "mediaPricingRefresh": "참조 가격 새로고침",
   "statsMediaVideoCount": "{count, plural, other{동영상 {count}개}}",
   "statsMediaSeconds": "동영상 {seconds}초",
-  "statsMediaUnpriced": "{count, plural, other{가격이 책정되지 않은 요청이 있는 모델 {count}개}}"
+  "statsMediaUnpriced": "{count, plural, other{가격이 책정되지 않은 요청이 있는 모델 {count}개}}",
+  "messageFavoriteAdd": "즐겨찾기",
+  "messageFavoriteRemove": "즐겨찾기 해제",
+  "messageFavoriteAdded": "즐겨찾기에 추가됨",
+  "messageFavoriteRemoved": "즐겨찾기에서 제거됨",
+  "messageFavoriteView": "보기",
+  "messageFavoriteUndo": "실행 취소",
+  "messageFavoritesTitle": "즐겨찾기",
+  "messageFavoritesCount": "{count, plural, other{{count}개 답변}}",
+  "messageFavoritesEmptyTitle": "아직 즐겨찾기가 없습니다",
+  "messageFavoritesEmptyBody": "답변 아래의 더 보기 메뉴를 열고 즐겨찾기를 선택하세요. 즐겨찾기한 답변은 여기에 남아 있으며, 한 번만 탭하면 해당 대화로 이동합니다.",
+  "messageFavoritesVersion": "버전 {index}/{count}",
+  "messageFavoritesDeleteNotice": "{count, plural, other{즐겨찾기한 답변 {count}개가 포함되어 있으며, 삭제하면 즐겨찾기에서도 제거됩니다.}}",
+  "messageFavoritesKeyOpen": "대화에서 열기",
+  "messageFavoritesCopy": "복사"
 }

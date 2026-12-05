@@ -19560,4 +19560,63 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get messageFavoriteAdd => '즐겨찾기';
+
+  @override
+  String get messageFavoriteRemove => '즐겨찾기 해제';
+
+  @override
+  String get messageFavoriteAdded => '즐겨찾기에 추가됨';
+
+  @override
+  String get messageFavoriteRemoved => '즐겨찾기에서 제거됨';
+
+  @override
+  String get messageFavoriteView => '보기';
+
+  @override
+  String get messageFavoriteUndo => '실행 취소';
+
+  @override
+  String get messageFavoritesTitle => '즐겨찾기';
+
+  @override
+  String messageFavoritesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 답변',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesEmptyTitle => '아직 즐겨찾기가 없습니다';
+
+  @override
+  String get messageFavoritesEmptyBody =>
+      '답변 아래의 더 보기 메뉴를 열고 즐겨찾기를 선택하세요. 즐겨찾기한 답변은 여기에 남아 있으며, 한 번만 탭하면 해당 대화로 이동합니다.';
+
+  @override
+  String messageFavoritesVersion(int index, int count) {
+    return '버전 $index/$count';
+  }
+
+  @override
+  String messageFavoritesDeleteNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '즐겨찾기한 답변 $count개가 포함되어 있으며, 삭제하면 즐겨찾기에서도 제거됩니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get messageFavoritesKeyOpen => '대화에서 열기';
+
+  @override
+  String get messageFavoritesCopy => '복사';
 }

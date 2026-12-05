@@ -60,6 +60,7 @@ import '../../../core/models/context_operation.dart';
 import '../../chat/widgets/chat_message_widget.dart' show ToolUIPart;
 import '../../chat/widgets/message_edit_sheet.dart';
 import '../../chat/widgets/message_more_sheet.dart';
+import '../../../core/providers/message_favorites_provider.dart';
 import '../../chat/widgets/message_export_sheet.dart';
 import '../../../desktop/message_edit_dialog.dart';
 import '../../../desktop/hotkeys/chat_action_bus.dart';
@@ -2390,10 +2391,18 @@ class HomePageController extends ChangeNotifier {
         versions.map((version) => version.id).toSet(),
     };
     if (deletedIds.isEmpty) return;
+    final favorites = await _context
+        .read<MessageFavoritesProvider?>()
+        ?.countAmong(deletedIds);
+    if (!_context.mounted ||
+        currentConversation?.id != message.conversationId) {
+      return;
+    }
     final confirmed = await confirmMessageVersionDeletion(
       _context,
       scope,
       deletedIds.length,
+      favorites: favorites ?? 0,
     );
     if (!confirmed || !_context.mounted) return;
 
@@ -2553,7 +2562,7 @@ class HomePageController extends ChangeNotifier {
       for (final m in selected)
         if (selectedMessageIds.contains(m.id)) ContextHistory.group(m),
     };
-    final versions = await _chatService.loadMessagesForGroups(
+    final versions = await _chatService.loadMessageVersionHeaders(
       conversationId,
       groups,
     );
@@ -2573,19 +2582,15 @@ class HomePageController extends ChangeNotifier {
       chat: _chatService,
       conversationId: conversationId,
       removedGroups: removedGroups,
-      groups: {
-        for (final m in selected)
-          if (selectedMessageIds.contains(m.id)) ContextHistory.group(m),
-      },
+      groups: groups,
     );
     if (approved == null) return;
     final keepAtBottom = _scrollCtrl.isNearBottom();
     // Invalidate in-flight select-all before awaiting delete work.
     _selectionEpoch++;
-    final deletedMessageIds = await _selectedMessageIdsForDeletion(
-      selectedMessageIds,
-      deleteAllVersions: deleteAllVersions,
-    );
+    final deletedMessageIds = deleteAllVersions
+        ? versions.map((message) => message.id)
+        : selectedMessageIds;
     for (final id in deletedMessageIds) {
       _translations.remove(id);
     }
@@ -2599,28 +2604,6 @@ class HomePageController extends ChangeNotifier {
     _selectableProjectionIds = null;
     if (keepAtBottom) _scrollCtrl.positionAtBottomOnNextLayout();
     notifyListeners();
-  }
-
-  Future<Set<String>> _selectedMessageIdsForDeletion(
-    Set<String> selectedMessageIds, {
-    required bool deleteAllVersions,
-  }) async {
-    if (!deleteAllVersions) return selectedMessageIds;
-
-    final conversation = currentConversation;
-    if (conversation == null) return const <String>{};
-    final selectedGroupIds = <String>{};
-    final projections = await _chatController
-        .loadAllCollapsedMessagesForCurrentConversation();
-    for (final message in projections) {
-      if (selectedMessageIds.contains(message.id)) {
-        selectedGroupIds.add(message.groupId ?? message.id);
-      }
-    }
-    return _chatService.loadMessageIdsForGroups(
-      conversation.id,
-      selectedGroupIds,
-    );
   }
 
   Future<void> forkConversation(ChatMessage message) async {

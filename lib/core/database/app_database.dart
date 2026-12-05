@@ -1010,10 +1010,10 @@ class AppDatabase extends _$AppDatabase {
         : NativeDatabase.createInBackground(file, setup: setup);
   }
 
-  /// Registers the functions the message search index runs on its worker.
+  /// Registers the functions that read message text on the database worker.
   ///
-  /// The index and its excerpts are derived there, so message bodies never
-  /// cross to the UI isolate for searching.
+  /// The search index, its excerpts and list previews are derived there, so
+  /// message bodies never cross to the UI isolate to be searched or listed.
   static void installSearchFunctions(CommonDatabase database) {
     database.createFunction(
       functionName: 'kelivo_search_text',
@@ -1031,6 +1031,13 @@ class AppDatabase extends _$AppDatabase {
         args[0] as String? ?? '',
         (jsonDecode(args[1] as String) as List).cast<String>(),
       ),
+    );
+    database.createFunction(
+      functionName: 'kelivo_preview_text',
+      argumentCount: const AllowedArgumentCount(1),
+      deterministic: true,
+      directOnly: true,
+      function: (args) => messagePreviewText(args.single as String? ?? ''),
     );
   }
 

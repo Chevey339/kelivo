@@ -32159,7 +32159,7 @@ abstract class AppLocalizations {
   /// **'Entry list'**
   String get sidebarLocationEntries;
 
-  /// Subtitle for the history action displayed beside the sidebar search field.
+  /// Subtitle in the sidebar customization list for an entry (chat history or favorites) that is displayed as an icon beside the sidebar search field.
   ///
   /// In en, this message translates to:
   /// **'Beside search'**
@@ -35038,6 +35038,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{1 model has unpriced requests} other{{count} models have unpriced requests}}'**
   String statsMediaUnpriced(int count);
+
+  /// Action in the ··· menu under an assistant reply in a chat: stars that version of the reply so it can be found again in the Favorites list.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get messageFavoriteAdd;
+
+  /// Removes the star from an assistant reply. Shown in the ··· menu under a starred reply, as the tooltip of the star beside it, and on a row of the Favorites list.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfavorite'**
+  String get messageFavoriteRemove;
+
+  /// Toast confirming that an assistant reply was just starred.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to favorites'**
+  String get messageFavoriteAdded;
+
+  /// Toast confirming that the star was just removed from an assistant reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from favorites'**
+  String get messageFavoriteRemoved;
+
+  /// Button on the toast shown after starring a reply. Opens the Favorites list.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get messageFavoriteView;
+
+  /// Button on the toast shown after removing a star from a reply. Stars the reply again, in its earlier place in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get messageFavoriteUndo;
+
+  /// Title of the list of starred assistant replies, and the label of the sidebar entry that opens it. Means saved chat replies, not favorite models or media.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get messageFavoritesTitle;
+
+  /// Shown beside the title of the desktop Favorites panel. {count} is the number of starred assistant replies.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 reply} other{{count} replies}}'**
+  String messageFavoritesCount(int count);
+
+  /// Title of the Favorites list when no assistant reply has been starred.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorites yet'**
+  String get messageFavoritesEmptyTitle;
+
+  /// Body of the empty Favorites list. Explains where the Favorite action is (the More menu, opened by the three-dot button under an assistant reply) and that a starred reply links back to its conversation. 'Favorite' is the action label. Do not write the three dots as characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the More menu below a reply and choose Favorite. It stays here, one tap away from its conversation.'**
+  String get messageFavoritesEmptyBody;
+
+  /// Small badge on a row of the Favorites list when the starred reply is one of several regenerated versions. {index} is its position starting at 1; {count} is how many versions the reply has.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {index}/{count}'**
+  String messageFavoritesVersion(int index, int count);
+
+  /// Extra sentence in a delete confirmation dialog, shown when the messages or conversations about to be deleted contain starred replies. {count} is how many starred replies will be removed with them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This includes 1 favorited reply, which will also leave your favorites.} other{This includes {count} favorited replies, which will also leave your favorites.}}'**
+  String messageFavoritesDeleteNotice(int count);
+
+  /// Keyboard hint in the footer of the desktop Favorites panel, shown after the Enter key: it opens the conversation at the selected starred reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in chat'**
+  String get messageFavoritesKeyOpen;
+
+  /// Copies the text of a starred reply. Tooltip on a row of the desktop Favorites panel and an item in the long-press menu of a row on mobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get messageFavoritesCopy;
 }
 
 class _AppLocalizationsDelegate

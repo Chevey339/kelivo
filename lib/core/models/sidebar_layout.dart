@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-enum SidebarEntry { search, media, history, translate, storage }
+enum SidebarEntry { search, media, history, favorites, translate, storage }
 
 enum SidebarVisibility { show, more, hidden }
 
@@ -112,8 +112,13 @@ class SidebarLayout {
 const defaultMobileSidebarEntries = {
   SidebarEntry.media: SidebarVisibility.show,
   SidebarEntry.history: SidebarVisibility.show,
+  SidebarEntry.favorites: SidebarVisibility.show,
   SidebarEntry.translate: SidebarVisibility.show,
 };
+
+/// Entries that sit beside the search field while they are shown, instead of
+/// among the navigation icons: like search, they are ways to find something.
+const sidebarSearchRowEntries = {SidebarEntry.history, SidebarEntry.favorites};
 
 const defaultDesktopSidebarEntries = {
   SidebarEntry.search: SidebarVisibility.show,
@@ -121,6 +126,7 @@ const defaultDesktopSidebarEntries = {
   SidebarEntry.translate: SidebarVisibility.show,
   SidebarEntry.storage: SidebarVisibility.show,
   SidebarEntry.history: SidebarVisibility.show,
+  SidebarEntry.favorites: SidebarVisibility.show,
 };
 
 Map<SidebarEntry, SidebarVisibility> decodeSidebarEntries(

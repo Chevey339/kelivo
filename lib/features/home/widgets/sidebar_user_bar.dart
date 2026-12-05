@@ -37,7 +37,7 @@ class SidebarUserBar extends StatelessWidget {
     final icons = sidebarEntriesWithVisibility(
       entries,
       SidebarVisibility.show,
-    ).where((entry) => entry != SidebarEntry.history).toList();
+    ).where((entry) => !sidebarSearchRowEntries.contains(entry)).toList();
     final compact = !desktop && entries.isNotEmpty;
     final actionWidth = compact ? MobileSidebarEntryIcon.compactWidth : 45.0;
     final actionGap = compact ? 2.0 : 4.0;

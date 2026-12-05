@@ -7132,5 +7132,19 @@
   "mediaPricingRefresh": "刷新参考价",
   "statsMediaVideoCount": "{count} 条视频",
   "statsMediaSeconds": "{seconds} 秒视频",
-  "statsMediaUnpriced": "{count} 个模型有未定价的请求"
+  "statsMediaUnpriced": "{count} 个模型有未定价的请求",
+  "messageFavoriteAdd": "收藏",
+  "messageFavoriteRemove": "取消收藏",
+  "messageFavoriteAdded": "已收藏",
+  "messageFavoriteRemoved": "已取消收藏",
+  "messageFavoriteView": "查看",
+  "messageFavoriteUndo": "撤销",
+  "messageFavoritesTitle": "收藏",
+  "messageFavoritesCount": "{count} 条",
+  "messageFavoritesEmptyTitle": "还没有收藏",
+  "messageFavoritesEmptyBody": "在回答下方的更多菜单里点「收藏」。它会留在这里，点一下就回到原对话。",
+  "messageFavoritesVersion": "版本 {index}/{count}",
+  "messageFavoritesDeleteNotice": "其中有 {count} 条收藏的回答，删除后也会从收藏中移除。",
+  "messageFavoritesKeyOpen": "回到原对话",
+  "messageFavoritesCopy": "复制"
 }

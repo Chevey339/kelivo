@@ -88,3 +88,12 @@ dart run build_runner build                 # regenerate Drift code
 `kelivo_search_text`. `AppDatabase.open` registers it; a test that searches an
 in-memory database must pass `setup: AppDatabase.installSearchFunctions` to
 `NativeDatabase.memory`, as `test/support/business_test_harness.dart` does.
+
+## Message favorites
+
+A starred reply is an `extension_entity_rows` row of kind `messageFavorite`
+whose `id` is the message, so nothing cascades. `deleteConversation`,
+`_deleteMessages` and `clearAllData` remove it with the message; a new path
+that deletes `message_rows` must do the same. `MessageFavoritesProvider` sweeps
+what is left at startup, and the list query joins `message_rows` so an orphan is
+never shown.

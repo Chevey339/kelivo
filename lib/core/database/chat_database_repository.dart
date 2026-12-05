@@ -2,6 +2,7 @@ import 'package:Kelivo/utils/utf16_safe_cut.dart';
 import '../models/carried_original.dart';
 import '../models/attachment_retention.dart';
 import 'compression_repository.dart';
+import 'message_favorites_repository.dart';
 import 'message_search_index.dart';
 import 'conversation_session_copy.dart';
 import 'extension_entity_store.dart';
@@ -264,6 +265,7 @@ class ChatDatabaseRepository {
   late final _timelineIndex = MessageTimelineIndex(_db);
   late final _contextIndex = ContextOperationIndex(_db);
   late final messageSearch = MessageSearchIndex(_db);
+  late final favorites = MessageFavoritesRepository(_db);
   ({String id, String revision, List<ContextOperation> operations})?
   _contextOperationCache;
   final Zone _lifetimeZone = Zone.current;
@@ -6474,6 +6476,7 @@ ORDER BY m.message_order DESC LIMIT 20
         var skipped = 0;
         final remapped = <String, String>{};
         final importedIds = <String>[];
+        final skippedIds = <String>{};
         final creationRows = await _db
             .customSelect(
               'SELECT DISTINCT message_id FROM merge_source.generation_batch_rows WHERE message_id IS NOT NULL',
@@ -6505,6 +6508,7 @@ ORDER BY m.message_order DESC LIMIT 20
           final sourceMessageIds = await _orderedMergeSourceIds(sourceId);
           if (sourceMessageIds == null) {
             skipped++;
+            skippedIds.add(sourceId);
             continue;
           }
           var targetId = sourceId;
@@ -6590,6 +6594,33 @@ ORDER BY m.message_order DESC LIMIT 20
               );
             }
           }
+        }
+
+        // A favorite follows its message to the id the merge settled on,
+        // whether that message was imported or already here.
+        final favorites = await _db
+            .customSelect(
+              'SELECT f.id, f.owner_id, f.sort_order '
+              'FROM merge_source.extension_entity_rows f '
+              'JOIN merge_source.message_rows m '
+              'ON m.id = f.id AND m.conversation_id = f.owner_id '
+              'WHERE f.kind = ?',
+              variables: [
+                const Variable<String>(MessageFavoritesRepository.kind),
+              ],
+            )
+            .get();
+        for (final favorite in favorites) {
+          if (skippedIds.contains(favorite.readNullable<String>('owner_id'))) {
+            continue;
+          }
+          final id = favorite.read<String>('id');
+          await this.favorites.add(
+            mappedIds[id] ?? id,
+            at: DateTime.fromMicrosecondsSinceEpoch(
+              favorite.read<int>('sort_order'),
+            ),
+          );
         }
 
         final foreignKeyFailures = await _db
@@ -7923,6 +7954,7 @@ ORDER BY m.message_order DESC LIMIT 20
                     'contextCompressionTask',
                     CompressionConfig.conversationKind,
                     ImageContextSettings.entityKind,
+                    MessageFavoritesRepository.kind,
                   ]) &
                   row.ownerId.equals(id),
             ))
@@ -8127,6 +8159,12 @@ ORDER BY m.message_order DESC LIMIT 20
       await (_db.delete(
         _db.providerArtifactRows,
       )..where((row) => row.revisionId.isIn(deletedIds))).go();
+      await (_db.delete(_db.extensionEntityRows)..where(
+            (row) =>
+                row.kind.equals(MessageFavoritesRepository.kind) &
+                row.id.isIn(deletedIds),
+          ))
+          .go();
       await (_db.delete(
         _db.messageRows,
       )..where((row) => row.id.isIn(deletedIds))).go();
@@ -8216,8 +8254,10 @@ ORDER BY m.message_order DESC LIMIT 20
 
   Future<void> _clearChatRows() async {
     genUiStates.invalidateAfterCommit(all: true);
-    await _db.customStatement(
-      "DELETE FROM extension_entity_rows WHERE kind IN ('composerDraft','composerNewEntry','composerPrivateFile','composerPublishedFile','conversationContext','contextCompressionTask','conversationImageContext','conversationCompression')",
+    await _db.customUpdate(
+      "DELETE FROM extension_entity_rows WHERE kind IN ('composerDraft','composerNewEntry','composerPrivateFile','composerPublishedFile','conversationContext','contextCompressionTask','conversationImageContext','conversationCompression','messageFavorite')",
+      updates: {_db.extensionEntityRows},
+      updateKind: UpdateKind.delete,
     );
     await _db.delete(_db.conversationMcpServerRows).go();
     await _db.delete(_db.messageRows).go();

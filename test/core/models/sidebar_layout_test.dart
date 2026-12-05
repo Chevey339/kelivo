@@ -48,6 +48,7 @@ void main() {
       SidebarEntry.media: SidebarVisibility.show,
       SidebarEntry.history: SidebarVisibility.hidden,
       SidebarEntry.translate: SidebarVisibility.show,
+      SidebarEntry.favorites: SidebarVisibility.hidden,
       SidebarEntry.search: SidebarVisibility.more,
     };
     final restored = decodeSidebarEntries(
@@ -61,11 +62,33 @@ void main() {
     ]);
     expect(sidebarEntriesWithVisibility(restored, SidebarVisibility.hidden), [
       SidebarEntry.history,
+      SidebarEntry.favorites,
     ]);
     expect(sidebarEntriesWithVisibility(restored, SidebarVisibility.show), [
       SidebarEntry.media,
       SidebarEntry.translate,
     ]);
+  });
+
+  test('a saved layout gains an entry introduced after it was saved', () {
+    final restored = decodeSidebarEntries(
+      encodeSidebarEntries(const {
+        SidebarEntry.translate: SidebarVisibility.show,
+        SidebarEntry.history: SidebarVisibility.hidden,
+        SidebarEntry.media: SidebarVisibility.more,
+      }),
+      defaultMobileSidebarEntries,
+    );
+    // Favorites takes its default visibility, ahead of the entry it
+    // precedes by default.
+    expect(restored.keys, [
+      SidebarEntry.favorites,
+      SidebarEntry.translate,
+      SidebarEntry.history,
+      SidebarEntry.media,
+    ]);
+    expect(restored[SidebarEntry.favorites], SidebarVisibility.show);
+    expect(restored[SidebarEntry.history], SidebarVisibility.hidden);
   });
 
   test('preset changes retain visibility and preferences reload', () async {
@@ -82,6 +105,7 @@ void main() {
       SidebarEntry.translate: SidebarVisibility.more,
       SidebarEntry.media: SidebarVisibility.show,
       SidebarEntry.history: SidebarVisibility.hidden,
+      SidebarEntry.favorites: SidebarVisibility.show,
     };
     await settings.setMobileSidebarEntries(entries);
     await settings.setCenterMobileSidebarSearch(true);

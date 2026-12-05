@@ -23879,7 +23879,7 @@
   },
   "sidebarLocationSearch": "Beside search",
   "@sidebarLocationSearch": {
-    "description": "Subtitle for the history action displayed beside the sidebar search field."
+    "description": "Subtitle in the sidebar customization list for an entry (chat history or favorites) that is displayed as an icon beside the sidebar search field."
   },
   "sidebarLocationUserBar": "User bar icons",
   "@sidebarLocationUserBar": {
@@ -26164,5 +26164,79 @@
         "type": "int"
       }
     }
+  },
+  "messageFavoriteAdd": "Favorite",
+  "@messageFavoriteAdd": {
+    "description": "Action in the ··· menu under an assistant reply in a chat: stars that version of the reply so it can be found again in the Favorites list."
+  },
+  "messageFavoriteRemove": "Unfavorite",
+  "@messageFavoriteRemove": {
+    "description": "Removes the star from an assistant reply. Shown in the ··· menu under a starred reply, as the tooltip of the star beside it, and on a row of the Favorites list."
+  },
+  "messageFavoriteAdded": "Added to favorites",
+  "@messageFavoriteAdded": {
+    "description": "Toast confirming that an assistant reply was just starred."
+  },
+  "messageFavoriteRemoved": "Removed from favorites",
+  "@messageFavoriteRemoved": {
+    "description": "Toast confirming that the star was just removed from an assistant reply."
+  },
+  "messageFavoriteView": "View",
+  "@messageFavoriteView": {
+    "description": "Button on the toast shown after starring a reply. Opens the Favorites list."
+  },
+  "messageFavoriteUndo": "Undo",
+  "@messageFavoriteUndo": {
+    "description": "Button on the toast shown after removing a star from a reply. Stars the reply again, in its earlier place in the list."
+  },
+  "messageFavoritesTitle": "Favorites",
+  "@messageFavoritesTitle": {
+    "description": "Title of the list of starred assistant replies, and the label of the sidebar entry that opens it. Means saved chat replies, not favorite models or media."
+  },
+  "messageFavoritesCount": "{count, plural, =1{1 reply} other{{count} replies}}",
+  "@messageFavoritesCount": {
+    "description": "Shown beside the title of the desktop Favorites panel. {count} is the number of starred assistant replies.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "messageFavoritesEmptyTitle": "No favorites yet",
+  "@messageFavoritesEmptyTitle": {
+    "description": "Title of the Favorites list when no assistant reply has been starred."
+  },
+  "messageFavoritesEmptyBody": "Open the More menu below a reply and choose Favorite. It stays here, one tap away from its conversation.",
+  "@messageFavoritesEmptyBody": {
+    "description": "Body of the empty Favorites list. Explains where the Favorite action is (the More menu, opened by the three-dot button under an assistant reply) and that a starred reply links back to its conversation. 'Favorite' is the action label. Do not write the three dots as characters."
+  },
+  "messageFavoritesVersion": "Version {index}/{count}",
+  "@messageFavoritesVersion": {
+    "description": "Small badge on a row of the Favorites list when the starred reply is one of several regenerated versions. {index} is its position starting at 1; {count} is how many versions the reply has.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "messageFavoritesDeleteNotice": "{count, plural, =1{This includes 1 favorited reply, which will also leave your favorites.} other{This includes {count} favorited replies, which will also leave your favorites.}}",
+  "@messageFavoritesDeleteNotice": {
+    "description": "Extra sentence in a delete confirmation dialog, shown when the messages or conversations about to be deleted contain starred replies. {count} is how many starred replies will be removed with them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "messageFavoritesKeyOpen": "Open in chat",
+  "@messageFavoritesKeyOpen": {
+    "description": "Keyboard hint in the footer of the desktop Favorites panel, shown after the Enter key: it opens the conversation at the selected starred reply."
+  },
+  "messageFavoritesCopy": "Copy",
+  "@messageFavoritesCopy": {
+    "description": "Copies the text of a starred reply. Tooltip on a row of the desktop Favorites panel and an item in the long-press menu of a row on mobile."
   }
 }
