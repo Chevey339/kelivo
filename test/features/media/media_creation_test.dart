@@ -2348,6 +2348,74 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'creation model picker edits a custom model without selecting it (desktop=$desktop)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1120, 760)
+            : const Size(390, 844);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final media = await _pumpCreationGallery(
+          tester,
+          desktop: desktop,
+          seedTopic: false,
+        );
+        final current = media.model!;
+        const id = 'private-illustrator';
+        final provider = _provider.copyWith(
+          id: 'custom-media',
+          models: [id],
+          modelOverrides: {
+            id: {'type': 'image'},
+          },
+        );
+        await tester.runAsync(
+          () => media.settings.setProviderConfig(provider.id, provider),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(current.spec.displayName).hitTestable());
+        await tester.pumpAndSettle();
+        final row = find.text(id).hitTestable();
+        if (desktop) {
+          await tester.tap(
+            row,
+            kind: PointerDeviceKind.mouse,
+            buttons: kSecondaryMouseButton,
+          );
+        } else {
+          await tester.longPress(row);
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Model'), findsOneWidget);
+        final ratio = find.text('1:1').hitTestable();
+        await tester.tap(ratio);
+        await tester.runAsync(() async {
+          await tester.tap(
+            find.byKey(
+              ValueKey(desktop ? 'model-spec-confirm' : 'model-spec-save'),
+            ),
+          );
+          await media.preferences.flushPendingWrites();
+        });
+        await tester.pumpAndSettle();
+        expect(row, findsOneWidget);
+        expect(media.model!.key, current.key);
+        expect(media.model!.capabilities.aspectRatios, contains('1:1'));
+        await tester.runAsync(() async {
+          await tester.tap(row);
+          await media.preferences.flushPendingWrites();
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('Image models'), findsNothing);
+        expect(media.model!.key, '${provider.id}::$id');
+        expect(media.model!.capabilities.aspectRatios, isNot(contains('1:1')));
+      },
+    );
+  }
+
   testWidgets(
     'mobile model picker uses available height, filters in place and drags closed',
     (tester) async {

@@ -17,6 +17,7 @@ import '../../../core/services/media/creation_prompt_enhancer.dart';
 import '../../../core/services/media/media_models.dart';
 import '../../../core/services/media/media_request.dart';
 import '../../../desktop/desktop_context_menu.dart' show DesktopContextMenuItem;
+import '../../../desktop/model_spec_edit_dialog.dart';
 import 'creation_picker.dart';
 import 'creation_ratio_grid.dart';
 import '../../../desktop/desktop_settings_navigation_bus.dart';
@@ -30,6 +31,7 @@ import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../home/widgets/model_icon.dart';
 import '../../model/pages/default_model_page.dart';
+import '../../model/pages/model_spec_edit_page.dart';
 import '../../settings/widgets/settings_search_target.dart';
 import '../providers/media_creation_controller.dart';
 import 'creation_advanced_options.dart';
@@ -1089,10 +1091,17 @@ class _ModelOptionsState extends State<_ModelOptions> {
                       ),
                     );
                   }
-                  return Padding(
+                  final option = Padding(
                     padding: const EdgeInsets.only(bottom: 3),
                     child: IosCardPress(
                       onTap: () => widget.onSelected(model),
+                      onLongPress: widget.desktop
+                          ? null
+                          : () => showModelSpecEditPage(
+                              context,
+                              providerKey: model.provider.id,
+                              modelKey: model.spec.id,
+                            ),
                       focusable: true,
                       baseColor: selectedKey == model.key
                           ? cs.primary.withValues(
@@ -1219,6 +1228,16 @@ class _ModelOptionsState extends State<_ModelOptions> {
                       ),
                     ),
                   );
+                  return widget.desktop
+                      ? GestureDetector(
+                          onSecondaryTap: () => showDesktopModelSpecEditDialog(
+                            context,
+                            providerKey: model.provider.id,
+                            modelKey: model.spec.id,
+                          ),
+                          child: option,
+                        )
+                      : option;
                 },
               ),
             ),
