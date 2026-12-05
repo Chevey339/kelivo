@@ -3,6 +3,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_math_fork/tex.dart';
 import 'package:markstream/markstream.dart';
 
+import '../widgets/export_capture_scope.dart';
 import 'chat_math_formula.dart';
 
 /// The parser retains original LaTeX; repairs belong only to its visual adapter.
@@ -40,14 +41,22 @@ class KelivoMathBlock extends StatelessWidget {
   final Widget fallback;
 
   @override
-  Widget build(BuildContext context) => _ParsedMath(
-    tex: node.code,
-    style: theme.body,
-    displayMode: true,
-    tryExtended: node.closed,
-    fallback: fallback,
-    wrap: (math) => MarkstreamMathBlock(node: node, theme: theme, child: math),
-  );
+  Widget build(BuildContext context) {
+    final exporting = ExportCaptureScope.of(context);
+    return _ParsedMath(
+      tex: node.code,
+      style: theme.body,
+      displayMode: true,
+      tryExtended: node.closed,
+      fallback: fallback,
+      wrap: (math) => MarkstreamMathBlock(
+        node: node,
+        theme: theme,
+        exporting: exporting,
+        child: math,
+      ),
+    );
+  }
 }
 
 class _ParsedMath extends StatefulWidget {

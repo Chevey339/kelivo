@@ -291,6 +291,7 @@ final Map<String, _CommandSpec> _commands = {
   r'\hdotsfor': _spec(_hdotsfor),
   r'\cellcolor': _textSpec(_cellcolor),
   r'\rowcolor': _textSpec(_cellcolor),
+  r'\columncolor': _textSpec(_cellcolor),
 };
 
 // ---------------------------------------------------------------------------
@@ -1613,7 +1614,7 @@ MathNode _multicolumn(LatexParser p, Token t) {
   final countText = p._rawStringArg().trim();
   final countCutOff = p._rawCutOff;
   final columns = p._columnSpec(t);
-  final body = p._mathArgument(t);
+  final body = p._spanningBody(t, columns.whereType<AlignColumn>().firstOrNull);
   final count = int.tryParse(countText);
   if (!countCutOff && (count == null || count < 1)) {
     p._error(
@@ -1642,12 +1643,25 @@ MathNode _hdotsfor(LatexParser p, Token t) {
   ], SpaceNode(span, width: Dimension(factor, LengthUnit.em), command: t.text));
 }
 
-MathNode _cellcolor(LatexParser p, Token t) {
+MathNode? _cellcolor(LatexParser p, Token t) {
   final color = p._colorArg(t);
+  final target = switch (t.text) {
+    r'\rowcolor' => TableColorTarget.row,
+    r'\columncolor' => TableColorTarget.column,
+    _ => TableColorTarget.cell,
+  };
+  if (target != TableColorTarget.cell) {
+    p._rawStringArg(optional: true); // left and right overhang
+    p._rawStringArg(optional: true);
+  }
   if (color == null) {
     return ErrorNode(t.span, 'invalidColor', 'Invalid colour', t.text);
   }
-  return CellColorNode(t.span, color, wholeRow: t.text == r'\rowcolor');
+  final fill = CellColorNode(t.span, color, target: target);
+  final fills = p._cellFills;
+  if (fills == null) return fill;
+  fills.add(fill);
+  return null;
 }
 
 // ---------------------------------------------------------------------------

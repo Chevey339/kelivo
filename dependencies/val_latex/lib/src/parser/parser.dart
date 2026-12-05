@@ -184,6 +184,9 @@ final class LatexParser {
   final List<Diagnostic> _diagnostics = [];
 
   Mode _mode = Mode.math;
+  // Table fills belong to the cell even inside a font switch or text group.
+  // A nested alignment installs its own collector while reading its cells.
+  List<CellColorNode>? _cellFills;
   int _depth = 0;
   int _atoms = 0;
   bool _aborted = false;

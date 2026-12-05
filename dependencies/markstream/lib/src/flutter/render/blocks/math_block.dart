@@ -14,10 +14,12 @@ class MarkstreamMathBlock extends StatelessWidget {
     required this.node,
     required this.theme,
     required this.child,
+    this.exporting = false,
   });
   final BlockNode node;
   final MarkstreamTheme theme;
   final Widget child;
+  final bool exporting;
   @override
   Widget build(BuildContext context) {
     final sourceText = toPlainText(node);
@@ -31,25 +33,32 @@ class MarkstreamMathBlock extends StatelessWidget {
         SelectableSpanAdapter(
           selectedText: sourceText,
           child: SelectionContainer.disabled(
-            child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                primary: false,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: constraints.hasBoundedWidth
-                        ? constraints.maxWidth
-                        : 0,
-                  ),
-                  child: Padding(
-                    // Glyphs can paint slightly beyond their TeX layout bounds.
-                    // Keep their vertical breathing room inside the scroll clip.
+            child: exporting
+                ? Padding(
                     padding: theme.mathPadding,
-                    child: Center(child: child),
+                    child: Center(
+                      child: FittedBox(fit: BoxFit.scaleDown, child: child),
+                    ),
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      primary: false,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: constraints.hasBoundedWidth
+                              ? constraints.maxWidth
+                              : 0,
+                        ),
+                        child: Padding(
+                          // Glyphs can paint slightly beyond their TeX layout bounds.
+                          // Keep their vertical breathing room inside the scroll clip.
+                          padding: theme.mathPadding,
+                          child: Center(child: child),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

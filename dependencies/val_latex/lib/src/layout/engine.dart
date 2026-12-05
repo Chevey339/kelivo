@@ -1215,7 +1215,7 @@ final class _Engine {
       case LineBreakNode() || CellColorNode():
         return;
       case TextGroupNode() when _breakingNow && _nesting == 0 && !ctx.textMode:
-        _textWords(node, ctx, out);
+        _textWords(node.body.nodes, ctx, out);
         return;
       case LeftRightNode()
           when _breakingNow &&

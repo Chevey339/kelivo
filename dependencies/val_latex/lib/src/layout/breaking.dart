@@ -539,11 +539,32 @@ extension on _Engine {
   }
 
   /// Splits a top-level `\text{…}` into words so it can wrap.
-  void _textWords(TextGroupNode n, LayoutContext ctx, List<_Piece> out) {
+  void _textWords(List<MathNode> nodes, LayoutContext ctx, List<_Piece> out) {
     final textCtx = ctx.textModeHere;
-    final space = shaper.shape(' ', textCtx.textFont).width * textCtx.scale;
-    for (final child in n.body.nodes) {
+    late final space =
+        shaper.shape(' ', textCtx.textFont).width * textCtx.scale;
+    for (final child in nodes) {
       if (child is! TextNode) {
+        // Font and color changes preserve the word breaks inside a paragraph.
+        // Boxes and math islands stay together.
+        final styled = switch (child) {
+          FontNode(:final body, :final font) => (body, _withFont(ctx, font)),
+          ColorNode(:final body, :final color) => (
+            body,
+            ctx.copyWith(color: color),
+          ),
+          SizeNode(:final body, :final size) => (
+            body,
+            ctx.copyWith(sizeMultiplier: _Engine._sizeMultipliers[size]),
+          ),
+          StyleNode(:final body) => (body, ctx),
+          _ => null,
+        };
+        if (styled != null) {
+          final (body, style) = styled;
+          _textWords(body is RowNode ? body.nodes : [body], style, out);
+          continue;
+        }
         out.add(_Atom(_textNode(child, textCtx), AtomType.ord, ctx));
         continue;
       }

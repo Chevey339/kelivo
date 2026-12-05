@@ -279,11 +279,32 @@ final class _Writer {
         }
         raw('{$count}');
       case MultiColumnNode(:final count, :final columns, :final body):
+        // Row-wide directives precede a span; directives inside its argument
+        // apply to the merged cell only.
+        final rowFills = body is RowNode
+            ? body.nodes.whereType<CellColorNode>().where((n) => n.wholeRow)
+            : const <CellColorNode>[];
+        for (final fill in rowFills) {
+          node(fill);
+        }
         command(r'\multicolumn');
         raw('{$count}{${columns.map(_column).join()}}');
-        arg(body);
-      case CellColorNode(:final color, :final wholeRow):
-        command(wholeRow ? r'\rowcolor' : r'\cellcolor');
+        if (body is RowNode && rowFills.isNotEmpty) {
+          arg(
+            RowNode(body.span, [
+              for (final child in body.nodes)
+                if (child is! CellColorNode || !child.wholeRow) child,
+            ]),
+          );
+        } else {
+          arg(body);
+        }
+      case CellColorNode(:final color, :final target):
+        command(
+          target == TableColorTarget.spanRow
+              ? r'\rowcolor'
+              : '\\${target.name}color',
+        );
         raw('{${_color(color)}}');
       case StyleNode(cramped: true, :final style, :final body):
         command(r'\cramped');
@@ -330,7 +351,6 @@ final class _Writer {
         if (body is RowNode && !body.braced) {
           command(r'\color');
           raw('{${_color(color)}}');
-          _b.write(' ');
           node(body, inArg: true);
         } else {
           command(r'\textcolor');

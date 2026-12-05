@@ -903,15 +903,18 @@ extension _Environments on LatexParser {
     final textTable = spec?.textCells ?? false;
     final textColumns = spec?.textColumns ?? const <int>{};
     final alignColumns = columns.whereType<AlignColumn>().toList();
-    final paragraph = [
-      for (final (i, c) in alignColumns.indexed)
-        !c.isMathColumn &&
-            (textTable ||
-                (c.isParagraph && kind == ArrayKind.array) ||
-                textColumns.contains(i)),
-    ];
+    final fills = <CellColorNode>[];
+    final outerMode = _mode;
+    final firstMode = _columnMode(
+      alignColumns.firstOrNull,
+      textTable || textColumns.contains(0),
+      outerMode,
+    );
     while (true) {
+      // Looking for a leading rule may expand the first cell's first macro.
+      _setMode(firstMode);
       final linesAbove = _hlines();
+      _setMode(outerMode);
       // amsmath's \intertext: a line of text between rows, across them.
       if (kind == ArrayKind.aligned) {
         _skipSpaces();
@@ -933,40 +936,16 @@ extension _Environments on LatexParser {
       var columnIndex = 0;
       Token stop;
       while (true) {
-        _macros.beginGroup();
-        final textCell =
-            (textTable && paragraph.isEmpty) ||
-            (columnIndex < paragraph.length && paragraph[columnIndex]);
-        final saved = _mode;
-        if (textCell) _setMode(Mode.text);
-        // `>{…}` starts the cell (a math column's `$` is the mode itself).
         final column = columnIndex < alignColumns.length
             ? alignColumns[columnIndex]
             : null;
-        final code = column?.before;
-        if (code != null && !column!.isMathColumn) {
-          _x.pushAll([
-            for (final t in Lexer(code).tokenize())
-              if (!t.isEof)
-                t.withSpan(SourceSpan(_peek().span.start, _peek().span.start)),
-          ]);
-        }
-        // `<{…}` ends the cell: its tokens go just before the cell's end,
-        // as TeX inserts them (`x<{^2}` is x squared).
-        final suffix = column?.after;
-        if (suffix != null &&
-            !column!.isMathColumn &&
-            suffix.trim().isNotEmpty) {
-          _insertBeforeCellEnd(suffix);
-        }
-        var (cell, cellStop) = _parseRow(cellStops);
-        if (textCell) _setMode(saved);
-        cell = _alignmentCell(
-          cell,
-          text: textCell,
+        final (cell, cellStop) = _readAlignmentCell(
+          cellStops,
+          column,
+          fills,
+          textMode: textTable || textColumns.contains(columnIndex),
           trim: textTable || textColumns.isNotEmpty,
         );
-        _macros.endGroup();
         stop = cellStop;
         // Every cell counts towards maxNodes, so `&&&…` cannot build an
         // unbounded table of empty cells.
@@ -1627,41 +1606,132 @@ extension _Environments on LatexParser {
     _ => null,
   };
 
-  /// Color a cell or row, including its column padding. Keep these directives
-  /// outside text groups, and keep a spanning cell at the top of the tree so
-  /// the normal span validation and layout still see it.
+  static Mode _columnMode(AlignColumn? column, bool textMode, Mode outer) =>
+      column?.isMathColumn == true
+      ? Mode.math
+      : textMode || column?.isParagraph == true
+      ? Mode.text
+      : outer;
+
+  (RowNode, Token) _readAlignmentCell(
+    _Stops stops,
+    AlignColumn? column,
+    List<CellColorNode> fills, {
+    required bool textMode,
+    required bool trim,
+  }) {
+    _macros.beginGroup();
+    final savedMode = _mode;
+    final outerFills = _cellFills;
+    _cellFills = fills..clear();
+    try {
+      _setMode(_columnMode(column, textMode, savedMode));
+      if (column?.before != null ||
+          column?.after != null ||
+          column?.isParagraph == true) {
+        // A spanning cell replaces the original preamble, including its
+        // suffix. Row and cell colors can precede the span.
+        _skipSpaces();
+        while (const {r'\rowcolor', r'\cellcolor'}.contains(_peek().text)) {
+          _parseBase(stops);
+          _skipSpaces();
+        }
+        if (const {r'\multicolumn', r'\hdotsfor'}.contains(_peek().text)) {
+          column = null;
+          _setMode(textMode ? Mode.text : savedMode);
+        }
+      }
+      final text =
+          column?.isMathColumn != true &&
+          (textMode || column?.isParagraph == true);
+      if (column != null && !column.isMathColumn) {
+        final prefix = column.before;
+        if (prefix != null) {
+          _x.pushAll(_columnTokens(prefix, _x.peekRaw().span.start));
+        }
+        final suffix = column.after;
+        if (suffix != null && suffix.trim().isNotEmpty) {
+          _insertBeforeCellEnd(suffix);
+        }
+      }
+      final (body, stop) = _parseRow(stops);
+      return (_alignmentCell(body, fills, text: text, trim: trim), stop);
+    } finally {
+      _setMode(savedMode);
+      _cellFills = outerFills;
+      _macros.endGroup();
+    }
+  }
+
+  static List<Token> _columnTokens(String code, int offset) => [
+    for (final t in Lexer(code).tokenize())
+      if (!t.isEof) t.withSpan(SourceSpan.empty(offset)),
+  ];
+
+  /// Apply a multicolumn's own preamble inside its argument group.
+  MathNode _spanningBody(Token command, AlignColumn? column) {
+    final mode = _columnMode(column, false, _mode);
+    if (column != null &&
+        !column.isMathColumn &&
+        (column.before != null || column.after != null)) {
+      _x.skipRawSpaces();
+      final start = _x.peekRaw().span.start;
+      final content = _rawGroupTokens();
+      final end = _x.peekRaw().span.start;
+      _x.pushAll([
+        Token(TokenKind.character, '{', SourceSpan.empty(start)),
+        if (column.before case final code?) ..._columnTokens(code, start),
+        ...content,
+        if (column.after case final code?) ..._columnTokens(code, end),
+        if (!_rawCutOff) Token(TokenKind.character, '}', SourceSpan.empty(end)),
+      ]);
+    }
+    // In a replacement preamble \rowcolor overrides the default row and
+    // column colors for this span alone. A preceding row color stays global.
+    final fills = _cellFills;
+    final start = fills?.length ?? 0;
+    final body = _argumentIn(mode, command);
+    if (fills != null) {
+      for (var i = start; i < fills.length; i++) {
+        final fill = fills[i];
+        if (fill.wholeRow) {
+          fills[i] = CellColorNode(
+            fill.span,
+            fill.color,
+            target: TableColorTarget.spanRow,
+          );
+        }
+      }
+    }
+    return body;
+  }
+
+  /// A span stays at the top of its cell for width validation and layout.
   static RowNode _alignmentCell(
-    RowNode cell, {
+    RowNode cell,
+    List<CellColorNode> fills, {
     required bool text,
     required bool trim,
   }) {
-    final colored = cell.nodes.any((n) => n is CellColorNode);
-    if (!text && !colored) return cell;
-    final colors = colored
-        ? cell.nodes.whereType<CellColorNode>().toList()
-        : const <CellColorNode>[];
-    var body = colored
-        ? RowNode(cell.span, [
-            for (final n in cell.nodes)
-              if (n is! CellColorNode) n,
-          ])
-        : cell;
-    if (text && trim) body = _trimText(body);
+    final body = text && trim ? _trimText(cell) : cell;
     final only = body.nodes.singleOrNull;
     if (only is MultiColumnNode) {
-      final inner = only.body;
-      final row = RowNode(inner.span, [...colors, ..._asRow(inner).nodes]);
+      final column = only.columns.whereType<AlignColumn>().firstOrNull;
+      final innerText =
+          column?.isMathColumn != true && (text || column?.isParagraph == true);
+      if (!innerText && fills.isEmpty) return body;
       return RowNode(cell.span, [
         MultiColumnNode(
           only.span,
           only.count,
           only.columns,
-          _alignmentCell(row, text: text, trim: true),
+          _alignmentCell(_asRow(only.body), fills, text: innerText, trim: true),
         ),
       ]);
     }
+    if (!text && fills.isEmpty) return body;
     return RowNode(cell.span, [
-      ...colors,
+      ...fills,
       if (text && only is! MultiRowNode)
         TextGroupNode(cell.span, body)
       else

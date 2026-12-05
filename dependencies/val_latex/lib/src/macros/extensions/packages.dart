@@ -500,12 +500,6 @@ final Map<String, MacroDefinition> _packageMacros = {
   r'\definecolor': _defineColor(),
   r'\providecolor': _defineColor(provide: true),
   r'\colorlet': _defineColor(let: true),
-  // `>{\columncolor{…}}` puts it in every cell of the column; the
-  // overhangs (`[left][right]`) have nothing to extend here.
-  r'\columncolor': _xparse(
-    'o m o o',
-    (a) => [r'\cellcolor', ..._grp(a.arg(0), '[', ']'), '{', a[1], '}'],
-  ),
 
   // ---- MathJax's own commands (its extensions, not LaTeX packages) -------
   // \unicode[font]{x263A} or {9786}: the character (a font or a

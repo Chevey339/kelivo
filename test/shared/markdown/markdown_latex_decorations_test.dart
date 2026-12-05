@@ -231,6 +231,53 @@ void main() {
   );
 
   testWidgets(
+    'wide math blocks scroll in chat and fit completely in image exports',
+    (tester) async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
+      addTearDown(settings.dispose);
+      const tex =
+          r'\begin{tabular}{llllll}\rowcolor{yellow}'
+          r'Column One Long & Column Two Long & Column Three Long &'
+          r'Column Four Long & Column Five Long & Column Six Long\end{tabular}';
+      for (final source in ['\\[\n$tex\n\\]', '~~~math\n$tex\n~~~']) {
+        for (final exporting in [false, true]) {
+          await tester.pumpWidget(
+            ExportCaptureScope(
+              enabled: exporting,
+              child: _host(settings, source),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final block = find.byType(MarkstreamMathBlock);
+          final viewport = find.descendant(
+            of: block,
+            matching: find.byType(Scrollable),
+          );
+          final math = _native(tester).single;
+          final bounds = tester.getRect(block);
+          expect(math.size.width, greaterThan(bounds.width));
+          if (exporting) {
+            expect(viewport, findsNothing);
+            final last = math.mathLayout.items.whereType<latex.TextItem>().last;
+            expect(last.text, contains('Column Six'));
+            final right = math
+                .localToGlobal(Offset((last.x + last.width) * math.fontSize, 0))
+                .dx;
+            expect(right, inInclusiveRange(bounds.left, bounds.right));
+          } else {
+            expect(
+              tester.state<ScrollableState>(viewport).position.maxScrollExtent,
+              greaterThan(0),
+            );
+          }
+          expect(tester.takeException(), isNull);
+        }
+      }
+    },
+  );
+
+  testWidgets(
     'standard formulas, disabled math and unsupported fences keep their presentation',
     (tester) async {
       final settings = SettingsProvider(createBusinessTestPreferences());

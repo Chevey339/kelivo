@@ -1558,22 +1558,37 @@ final class MultiRowNode extends MathNode {
   List<(String, MathNode?)> get slots => [('', body)];
 }
 
-/// `\cellcolor` / `\rowcolor` inside an array cell: a background fill.
+/// The table layer to which a background color applies.
+enum TableColorTarget { cell, spanRow, row, column }
+
+/// A colortbl background directive inside an alignment.
 final class CellColorNode extends MathNode {
-  /// Creates a cell or row fill.
-  const CellColorNode(super.span, this.color, {this.wholeRow = false});
+  /// Creates a table background fill.
+  const CellColorNode(
+    super.span,
+    this.color, {
+    this.target = TableColorTarget.cell,
+  });
 
   /// Fill colour.
   final LatexColor color;
 
   /// `\rowcolor`: the fill covers the whole row.
-  final bool wholeRow;
+  bool get wholeRow => target == TableColorTarget.row;
+
+  /// Cell colors take precedence over row colors, then column colors.
+  final TableColorTarget target;
 
   @override
   String get kind => 'cellcolor';
 
   @override
-  Map<String, Object?> get props => {'color': color, 'row': wholeRow};
+  Map<String, Object?> get props => {
+    'color': color,
+    'row': wholeRow,
+    if (target == TableColorTarget.column) 'column': true,
+    if (target == TableColorTarget.spanRow) 'spanRow': true,
+  };
 }
 
 /// An arrow cell in a `CD` diagram: `@>a>b>`, `@VVV`, `@=`, `@.`.

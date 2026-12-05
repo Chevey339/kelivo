@@ -8,6 +8,7 @@ final class _Cell {
     this.align, {
     this.background,
     this.rowBackground,
+    this.columnBackground,
     this.rules,
     this.full = false,
     this.multirow,
@@ -26,6 +27,7 @@ final class _Cell {
   final String align;
   final LatexColor? background;
   final LatexColor? rowBackground;
+  final LatexColor? columnBackground;
 
   /// A `\multicolumn`'s own rules (left, right), which replace the
   /// column specification's at the edges of its span.
@@ -72,6 +74,73 @@ bool _isInterText(MathNode cell) =>
 }
 
 extension on _Engine {
+  /// Wrappers that preserve a single cell's structure.
+  static MathNode? _cellContent(MathNode node) => switch (node) {
+    RowNode(nodes: [final only]) => only,
+    RowNode(nodes: [TextNode(text: final left), final only])
+        when left.trim().isEmpty =>
+      only,
+    RowNode(nodes: [final only, TextNode(text: final right)])
+        when right.trim().isEmpty =>
+      only,
+    RowNode(
+      nodes: [
+        TextNode(text: final left),
+        final only,
+        TextNode(text: final right),
+      ],
+    )
+        when left.trim().isEmpty && right.trim().isEmpty =>
+      only,
+    FontNode(:final body) || ColorNode(:final body) => body,
+    TextGroupNode(:final body) ||
+    SizeNode(:final body) ||
+    StyleNode(:final body) => body,
+    _ => null,
+  };
+
+  /// Find the span before deriving its styled context. Ordinary cells only
+  /// inspect their outer wrappers and allocate no extra layout contexts.
+  (MultiRowNode, Box)? _layoutMultirow(MathNode cell, LayoutContext ctx) {
+    var node = cell;
+    while (node is! MultiRowNode) {
+      final child = _cellContent(node);
+      if (child == null) return null;
+      node = child;
+    }
+    for (
+      var wrapper = cell;
+      !identical(wrapper, node);
+      wrapper = _cellContent(wrapper)!
+    ) {
+      ctx = switch (wrapper) {
+        FontNode(:final font) => _withFont(ctx, font),
+        ColorNode(:final color) => ctx.copyWith(color: color),
+        SizeNode(:final size) => ctx.copyWith(
+          sizeMultiplier: _Engine._sizeMultipliers[size],
+        ),
+        StyleNode(:final style, :final inheritStyle, :final cramped) =>
+          ctx.copyWith(
+            style: inheritStyle ? ctx.style : style,
+            cramped: cramped,
+          ),
+        _ => ctx,
+      };
+    }
+    final body = node.body;
+    final width = node.width;
+    final box = width == null
+        ? nodeBox(body, ctx)
+        : _paragraph(
+            body is RowNode ? TextGroupNode(body.span, body) : body,
+            ctx,
+            ctx.length(width),
+            'l',
+            lineAlign: 'l',
+          );
+    return (node, box);
+  }
+
   MathStyle _arrayStyle(ArrayNode n) =>
       n.style ??
       switch (n.arrayKind) {
@@ -342,8 +411,8 @@ extension on _Engine {
       for (final raw in r.cells) {
         var node = raw;
         var span = 1;
-        String? ownAlign;
-        LatexColor? bg, rowBg;
+        AlignColumn? spanColumn;
+        LatexColor? bg, spanBg, rowBg, columnBg;
         if (node is RowNode &&
             node.nodes.length == 1 &&
             node.nodes.single is MultiColumnNode) {
@@ -353,7 +422,7 @@ extension on _Engine {
         if (node is MultiColumnNode) {
           span = node.count.clamp(1, math.max(1, spanLimit - col));
           rules = _edgeRules(node.columns);
-          ownAlign = node.columns.whereType<AlignColumn>().firstOrNull?.align;
+          spanColumn = node.columns.whereType<AlignColumn>().firstOrNull;
           node = node.body;
         }
         if (node is RowNode && node.nodes.any((n) => n is CellColorNode)) {
@@ -361,55 +430,33 @@ extension on _Engine {
           for (final n in node.nodes) {
             if (n is! CellColorNode) {
               content.add(n);
-            } else if (n.wholeRow) {
-              rowBg = n.color;
             } else {
-              bg = n.color;
+              switch (n.target) {
+                case TableColorTarget.cell:
+                  bg = n.color;
+                case TableColorTarget.spanRow:
+                  spanBg = n.color;
+                case TableColorTarget.row:
+                  rowBg = n.color;
+                case TableColorTarget.column:
+                  columnBg = n.color;
+              }
             }
           }
           node = RowNode(node.span, content);
         }
-        // A \multirow cell (also inside a \multicolumn).
-        for (var probe = node; ;) {
-          final inner = switch (probe) {
-            RowNode(nodes: [final only]) => only,
-            TextGroupNode(body: RowNode(nodes: [final only])) => only,
-            _ => null,
-          };
-          if (inner == null) break;
-          if (inner is MultiRowNode) {
-            node = inner;
-            break;
-          }
-          probe = inner;
-        }
-        (MultiRowNode, Box)? multirow;
-        if (node is MultiRowNode) {
-          final width = node.width;
-          multirow = (
-            node,
-            width != null
-                ? _paragraph(
-                    // Its text breaks at spaces like a text group's.
-                    node.body is RowNode
-                        ? TextGroupNode(node.body.span, node.body as RowNode)
-                        : node.body,
-                    ctx,
-                    ctx.length(width),
-                    'l',
-                    // \multirowsetup is \raggedright.
-                    lineAlign: 'l',
-                  )
-                : nodeBox(node.body, ctx),
-          );
-        }
+        final multirow = _layoutMultirow(node, ctx);
         // amsmath starts each right-hand cell of an alignment with `{}`,
         // so a leading relation gets its spacing.
         final rightOfPair =
             n.arrayKind == ArrayKind.aligned &&
             !n.environment.startsWith('eqnarray') &&
             col.isOdd;
-        final paragraphWidth = span == 1 ? paragraphWidths[col] : null;
+        final paragraphWidth = switch (spanColumn) {
+          AlignColumn(width: final width?) => ctx.length(width),
+          null when span == 1 => paragraphWidths[col],
+          _ => null,
+        };
         // Fills (\dotfill…) take no room until the column's spare width
         // is shared out among them below.
         final hasFills = _countFills(node) > 0;
@@ -422,9 +469,9 @@ extension on _Engine {
                   node,
                   ctx,
                   paragraphWidth,
-                  aligns[col],
+                  spanColumn?.align ?? aligns[col],
                   // Lists and proofs justify, as LaTeX's paragraphs do.
-                  lineAlign: lineAligns[col] ?? 'j',
+                  lineAlign: spanColumn?.lineAlign ?? lineAligns[col] ?? 'j',
                 );
               })
             : rightOfPair
@@ -433,14 +480,15 @@ extension on _Engine {
                 ...(laid is RowNode ? laid.nodes : [laid]),
               ], ctx)
             : nodeBox(laid, ctx);
-        final align = ownAlign ?? _defaultAlign(n, col, aligns);
+        final align = spanColumn?.align ?? _defaultAlign(n, col, aligns);
         cells.add(
           _Cell(
             box,
             span,
             align,
-            background: bg,
+            background: bg ?? spanBg,
             rowBackground: rowBg,
+            columnBackground: columnBg,
             rules: rules,
             multirow: multirow,
             source: hasFills ? node : null,
@@ -690,14 +738,16 @@ extension on _Engine {
           'r' => space - c.box.width,
           _ => (space - c.box.width) / 2,
         };
-        if (c.background != null) {
+        final fill =
+            c.background ?? (rowBg == null ? c.columnBackground : null);
+        if (fill != null) {
           backgrounds.add(
             RectItem(
               left - before[col],
               rowTop,
               space + before[col] + after[last],
               heights[r] + depths[r],
-              color: c.background,
+              color: fill,
               info: i,
             ),
           );
