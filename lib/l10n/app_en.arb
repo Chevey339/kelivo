@@ -4354,6 +4354,8 @@
   "memoryUiAssistantLegacySubtitle": "Old memories of this assistant from previous versions",
   "assistantEditMemorySwitchTitle": "Use long-term memory",
   "assistantEditMemorySwitchSubtitle": "Inject saved memories into chats and let this assistant write new ones",
+  "assistantEditUseUserProfileTitle": "Use user profile",
+  "assistantEditUseUserProfileSubtitle": "Let this assistant read and update your shared user profile in chats and when organizing memories.",
   "assistantEditAutoOrganizeTitle": "Auto-organize memory",
   "assistantEditAutoOrganizeSubtitle": "Run the memory pipeline after chats",
   "assistantEditAllowPastRecallTitle": "Allow recalling past chats",
@@ -16613,6 +16615,12 @@
   },
   "@assistantEditMemorySwitchSubtitle": {
     "description": "Tooltip/tip under the long-term memory switch explaining memories are injected into chats and the assistant may write new ones."
+  },
+  "@assistantEditUseUserProfileTitle": {
+    "description": "Switch label in the assistant's Memory settings, under Use long-term memory. It controls the assistant's access to the user's shared, structured profile."
+  },
+  "@assistantEditUseUserProfileSubtitle": {
+    "description": "Tip for the Use user profile switch in the assistant's Memory settings. The shared profile contains facts such as the user's preferred name and language. The setting applies to chat context, the profile update tool, and profile updates during memory organization."
   },
   "@assistantEditAutoOrganizeTitle": {
     "description": "Label of the switch enabling automatic memory organization for the assistant."

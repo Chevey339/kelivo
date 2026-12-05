@@ -82,8 +82,14 @@ extension ChatContextOperations on ChatService {
   Future<List<ChatMessage>> messagesForCompression(
     List<ChatMessage> messages, {
     bool includeAttachmentsAndTools = true,
+    bool includeUserProfile = true,
     required String Function(int) quoteMarker,
   }) async {
+    messages = await profileAwareHistory(
+      messages,
+      includeUserProfile: includeUserProfile,
+      repository: _repo,
+    );
     final prompts = await _repo.getMessagePrompts(
       messages
           .where(

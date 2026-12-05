@@ -25,6 +25,10 @@ class MemoryCreateDraft {
   final String? migrationId;
 }
 
+class UserProfileAccessRevoked implements Exception {
+  const UserProfileAccessRevoked();
+}
+
 class MemoryCreateManyResult {
   const MemoryCreateManyResult({required this.created, required this.skipped});
 
@@ -371,8 +375,14 @@ class MemoryRepository extends JsonBlobStore<MemoryEntry> {
     });
   }
 
-  Future<void> putProfileField(String key, String value, MemorySource source) {
+  Future<void> putProfileField(
+    String key,
+    String value,
+    MemorySource source, {
+    bool Function()? canWrite,
+  }) {
     return runExclusive(() async {
+      _checkProfileAccess(canWrite);
       if (!UserProfileField.isValidKey(key)) {
         throw ArgumentError.value(key, 'key', 'Invalid profile field key');
       }
@@ -397,19 +407,26 @@ class MemoryRepository extends JsonBlobStore<MemoryEntry> {
       } else {
         fields[index] = next;
       }
+      _checkProfileAccess(canWrite);
       await _writeProfileFields(fields);
     });
   }
 
-  Future<bool> removeProfileField(String key) {
+  Future<bool> removeProfileField(String key, {bool Function()? canWrite}) {
     return runExclusive(() async {
+      _checkProfileAccess(canWrite);
       final fields = await _readProfileFields();
       final before = fields.length;
       fields.removeWhere((field) => field.key == key);
+      _checkProfileAccess(canWrite);
       if (fields.length == before) return false;
       await _writeProfileFields(fields);
       return true;
     });
+  }
+
+  static void _checkProfileAccess(bool Function()? canWrite) {
+    if (canWrite?.call() == false) throw const UserProfileAccessRevoked();
   }
 
   static void _validateScope(MemoryScope scope, String? assistantId) {

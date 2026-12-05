@@ -39,6 +39,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../core/services/logging/context_logger.dart';
 import '../../../core/services/logging/context_log_models.dart';
 import '../../../core/services/memory/memory_block_builder.dart';
+import '../../../core/services/memory/memory_profile_history.dart';
 import '../../../core/services/skills/skills_service.dart';
 import '../../../core/services/workspace/workspace_runtime.dart';
 import '../../../core/services/mcp/mcp_tool_service.dart';
@@ -202,6 +203,11 @@ class MessageGenerationService {
       runtimeProvider = contextProvider.read<WorkspaceRuntimeProvider>();
       externalMounts = contextProvider.read<ExternalMountsProvider?>();
     } catch (_) {}
+    messages = await profileAwareHistory(
+      messages,
+      includeUserProfile: assistant?.canUseUserProfile ?? false,
+      repository: chatService.chatRepositoryOrNull,
+    );
 
     var cfg = settings.getProviderConfig(providerKey).forModelProtocol(modelId);
     final compression = currentConversation == null
@@ -424,6 +430,11 @@ class MessageGenerationService {
     final assistant = assistantId == null
         ? null
         : contextProvider.read<AssistantProvider>().getById(assistantId);
+    messages = await profileAwareHistory(
+      messages,
+      includeUserProfile: assistant?.canUseUserProfile ?? false,
+      repository: chatService.chatRepositoryOrNull,
+    );
     final conversation = chatService.getConversation(conversationId);
     final apiMessages = messageBuilderService.buildApiMessages(
       messages: messages,
@@ -464,7 +475,10 @@ class MessageGenerationService {
     for (final message in messages.reversed) {
       final frozen = prompts?[message.id];
       if (frozen == null || !frozen.carriesMemorySnapshot) continue;
-      final split = MemoryBlockBuilder.splitInjectedPrefix(frozen.payload);
+      final split = MemoryBlockBuilder.splitInjectedPrefix(
+        frozen.payload,
+        includeUserProfile: assistant?.canUseUserProfile ?? false,
+      );
       if (split == null) continue;
       final reference = <String, dynamic>{
         'role': 'system',

@@ -1503,11 +1503,13 @@ class HomeViewModel extends ChangeNotifier {
       _contextProvider,
     )!.selectionQuoteMarker;
     // A running turn keeps its assistant and chat model across tool calls.
+    final assistants = _contextProvider.read<AssistantProvider>();
     final Assistant? assistant = activeGeneration == null
-        ? _contextProvider
-              .read<AssistantProvider>()
-              .resolveConversationAssistant(conversation.assistantId)
+        ? assistants.resolveConversationAssistant(conversation.assistantId)
         : activeGeneration.assistant;
+    bool canUseUserProfile() =>
+        assistant != null &&
+        (assistants.getById(assistant.id)?.canUseUserProfile ?? false);
     final chatModel = activeGeneration == null
         ? _messageGenerationService.getModelConfig(
             settings,
@@ -1561,6 +1563,7 @@ class HomeViewModel extends ChangeNotifier {
             imageContext: prepared.imageContext,
           );
         },
+        canUseUserProfile: canUseUserProfile,
         automatic: automatic,
         ownsContinuation: ownsContinuation,
         acceptCandidate: acceptCandidate,
@@ -1630,6 +1633,7 @@ class HomeViewModel extends ChangeNotifier {
     return CompressionRequest(
       options: options,
       carryBudgetTokens: carryBudgetTokens,
+      canUseUserProfile: canUseUserProfile,
       carryProviderKind: chatModel.providerKey == null
           ? ProviderKind.openai
           : ProviderConfig.classify(
@@ -1769,6 +1773,7 @@ class HomeViewModel extends ChangeNotifier {
     final messages = await _chatService.messagesForCompression(
       selection.input,
       includeAttachmentsAndTools: options.includeAttachmentsAndTools,
+      includeUserProfile: request.canUseUserProfile?.call() ?? true,
       quoteMarker: request.quoteMarker,
     );
     final background = await request.loadReference?.call(selection) ?? '';

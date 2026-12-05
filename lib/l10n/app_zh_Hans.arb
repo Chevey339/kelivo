@@ -3327,6 +3327,8 @@
   "memoryUiAssistantLegacySubtitle": "该助手来自旧版本的记忆",
   "assistantEditMemorySwitchTitle": "使用长期记忆",
   "assistantEditMemorySwitchSubtitle": "把已保存的记忆注入对话，并允许此助手写入新记忆",
+  "assistantEditUseUserProfileTitle": "使用用户画像",
+  "assistantEditUseUserProfileSubtitle": "允许此助手在对话和整理记忆时读取、更新你的全局用户画像。",
   "assistantEditAutoOrganizeTitle": "自动整理记忆",
   "assistantEditAutoOrganizeSubtitle": "对话后自动运行记忆管线",
   "assistantEditAllowPastRecallTitle": "允许回忆过去对话",

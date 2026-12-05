@@ -956,6 +956,7 @@ class ChatApiService {
     required String modelId,
     required String prompt,
     String? conversationId,
+    String? requestId,
     Map<String, String>? extraHeaders,
     Map<String, dynamic>? extraBody,
     ReasoningRequest reasoning = ReasoningRequest.auto,
@@ -967,6 +968,7 @@ class ChatApiService {
       config: config,
       modelId: modelId,
       conversationId: conversationId,
+      requestId: requestId,
       messages: [
         {'role': 'user', 'content': prompt},
       ],

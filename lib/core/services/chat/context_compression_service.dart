@@ -850,6 +850,7 @@ class ContextCompressionService extends ChangeNotifier {
       final textMessages = await chat.messagesForCompression(
         selection.input,
         includeAttachmentsAndTools: task.options.includeAttachmentsAndTools,
+        includeUserProfile: request.canUseUserProfile?.call() ?? true,
         quoteMarker: request.quoteMarker,
       );
       _check(task);

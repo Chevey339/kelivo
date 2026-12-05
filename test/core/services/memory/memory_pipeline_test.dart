@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,6 +16,8 @@ import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/memory_provider_v2.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Kelivo/core/services/api/chat_api_service.dart';
+import 'package:Kelivo/core/services/api/retry_policy.dart';
 import 'package:Kelivo/core/services/memory/memory_gatekeeper.dart';
 import 'package:Kelivo/core/services/memory/memory_pipeline.dart';
 import 'package:Kelivo/core/services/memory/memory_prompts.dart';
@@ -24,6 +27,8 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _LoopbackHttpOverrides extends HttpOverrides {}
 
 class _CountingTextRepository extends ChatDatabaseRepository {
   _CountingTextRepository(super.db);
@@ -70,6 +75,7 @@ void main() {
   late SettingsProvider settings;
   late AssistantProvider assistants;
   late List<String> modelPrompts;
+  late Future<String> Function(String prompt, String? requestId) respondToModel;
   late MemoryPipelineService pipeline;
   late Directory tempDir;
   late PathProviderPlatform previousPathProvider;
@@ -115,6 +121,8 @@ void main() {
     );
 
     modelPrompts = [];
+    respondToModel = (_, _) async =>
+        '<gate><user_memory>false</user_memory></gate>';
     pipeline = MemoryPipelineService(
       chatService: chatService,
       repository: memoryRepository,
@@ -128,10 +136,11 @@ void main() {
             required String modelId,
             required String prompt,
             String? conversationId,
+            String? requestId,
             ReasoningRequest reasoning = ReasoningRequest.auto,
           }) async {
             modelPrompts.add(prompt);
-            return '<gate><user_memory>false</user_memory></gate>';
+            return respondToModel(prompt, requestId);
           },
     );
   });
@@ -743,6 +752,136 @@ SELECT conversation_id, id, 0, 'text', id, 0, 0 FROM message_rows WHERE conversa
       expect(seen, startsWith('OVERRIDE-GATE '));
       expect(seen, isNot(contains(MemoryPrompts.gateZh.substring(0, 8))));
     });
+  });
+
+  group('profile access during memory organization', () {
+    for (final (enabled, revokeDuring) in [
+      (false, null),
+      (true, 'extract'),
+      (true, 'distill'),
+      (true, 'retry'),
+      (true, null),
+    ]) {
+      test('profile enabled=$enabled, revoked during $revokeDuring', () async {
+        final id = await assistants.addAssistant(name: 'Memory');
+        Future<void> setAccess(bool value) => assistants.updateAssistant(
+          assistants
+              .getById(id)!
+              .copyWith(
+                enableMemory: true,
+                useUserProfile: value,
+                memorySmartAddMode: MemorySmartAddMode.perItem,
+              ),
+        );
+        await setAccess(enabled);
+        final chat = await chatService.createConversation(
+          title: 'Profile test',
+          assistantId: id,
+        );
+        await chatService.addMessage(
+          conversationId: chat.id,
+          role: 'user',
+          content: 'I build apps.',
+        );
+        await memoryRepository.putProfileField(
+          'preferred_name',
+          'ProfileBefore',
+          MemorySource.manual,
+        );
+        await settings.setMemoryGatePromptZh('gate {{conversation}}');
+        await settings.setMemoryExtractPromptZh('extract {{conversation}}');
+        await settings.setMemoryProfileDistillPromptZh(
+          'distill {{profileBlock}}',
+        );
+        var profileAttempts = 0;
+        respondToModel = (prompt, requestId) async {
+          if (prompt.startsWith('gate ')) {
+            return '<gate><user_memory>true</user_memory></gate>';
+          }
+          if (prompt.startsWith('extract ')) {
+            if (revokeDuring == 'extract') await setAccess(false);
+            return '<extracted><item type="identity">Builds apps.</item></extracted>';
+          }
+          if (prompt.startsWith('distill ')) {
+            if (revokeDuring == 'distill') await setAccess(false);
+            if (revokeDuring == 'retry') {
+              final server = await HttpServer.bind(
+                InternetAddress.loopbackIPv4,
+                0,
+              );
+              final previous = AutoRetryConfig.current;
+              AutoRetryConfig.current = previous.copyWith(
+                enabled: true,
+                maxRetries: 1,
+                initialDelayMs: 500,
+                jitter: false,
+              );
+              final revoked = Completer<void>();
+              server.listen((request) async {
+                await request.drain<void>();
+                profileAttempts++;
+                request.response.statusCode = HttpStatus.tooManyRequests;
+                await request.response.close();
+                if (!revoked.isCompleted) {
+                  await setAccess(false);
+                  revoked.complete();
+                }
+              });
+              try {
+                return await HttpOverrides.runWithHttpOverrides(
+                  () => ChatApiService.generateText(
+                    config: ProviderConfig(
+                      id: 'profile-test',
+                      name: 'Profile test',
+                      enabled: true,
+                      apiKey: 'test',
+                      baseUrl: 'http://127.0.0.1:${server.port}/v1',
+                      providerType: ProviderKind.openai,
+                    ),
+                    modelId: 'test',
+                    prompt: prompt,
+                    requestId: requestId,
+                  ),
+                  _LoopbackHttpOverrides(),
+                );
+              } finally {
+                try {
+                  await revoked.future.timeout(const Duration(seconds: 5));
+                } finally {
+                  AutoRetryConfig.current = previous;
+                  await server.close(force: true);
+                }
+              }
+            }
+            return '{"fields":[{"key":"preferred_name","value":"ProfileAfter"}]}';
+          }
+          return '{"action":"NEW"}';
+        };
+
+        expect(
+          (await pipeline.runNow(
+            conversationId: chat.id,
+            assistantId: id,
+          )).advanced,
+          isTrue,
+        );
+        expect(
+          (await chatRepository.queryVisibleMemories(
+            assistantId: id,
+          )).single.content,
+          'Builds apps.',
+        );
+        expect(
+          modelPrompts.any((prompt) => prompt.contains('ProfileBefore')),
+          enabled && revokeDuring != 'extract',
+        );
+        expect(
+          (await chatRepository.readProfileFields()).single.value,
+          enabled && revokeDuring == null ? 'ProfileAfter' : 'ProfileBefore',
+        );
+        if (revokeDuring == 'retry') expect(profileAttempts, 1);
+      });
+    }
   });
 
   group('Distiller parse malformed fails cleanly', () {

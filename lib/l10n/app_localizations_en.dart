@@ -8891,6 +8891,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Inject saved memories into chats and let this assistant write new ones';
 
   @override
+  String get assistantEditUseUserProfileTitle => 'Use user profile';
+
+  @override
+  String get assistantEditUseUserProfileSubtitle =>
+      'Let this assistant read and update your shared user profile in chats and when organizing memories.';
+
+  @override
   String get assistantEditAutoOrganizeTitle => 'Auto-organize memory';
 
   @override

@@ -8642,6 +8642,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '저장된 기억을 대화에 주입하고 이 어시스턴트가 새 기억을 작성하도록 허용';
 
   @override
+  String get assistantEditUseUserProfileTitle => '사용자 프로필 사용';
+
+  @override
+  String get assistantEditUseUserProfileSubtitle =>
+      '이 어시스턴트가 대화 및 메모리 정리 시 공유 사용자 프로필을 읽고 업데이트할 수 있도록 허용합니다.';
+
+  @override
   String get assistantEditAutoOrganizeTitle => '기억 자동 정리';
 
   @override

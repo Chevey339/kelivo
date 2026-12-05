@@ -520,6 +520,27 @@ void main() {
   });
 
   group('splitInjectedPrefix', () {
+    test(
+      'redacting a truncated native input cannot restore omitted user text',
+      () {
+        final original = 'question ${'long user text ' * 3000}tail';
+        final frozen =
+            '${MemoryPrompts.introFullEn}\n<user_profile><occupation>Private${'x' * 1000}</occupation></user_profile>\n$original';
+        const cut = '\n[…truncated…]\n';
+        for (final n in [20, frozen.indexOf('Private') + 7]) {
+          final clipped = '${frozen.substring(0, n)}${cut}tail';
+          final filtered = MemoryBlockBuilder.withoutUserProfile(
+            clipped,
+            frozen: frozen,
+            originalText: original,
+          );
+          expect(filtered.length, lessThanOrEqualTo(clipped.length));
+          expect(filtered, endsWith('${cut}tail'));
+          expect(filtered, isNot(contains('Private')));
+        }
+      },
+    );
+
     test('splits a full snapshot from the user turn', () {
       final prefix = MemoryBlockBuilder.buildFullSnapshotPrefix(
         MemoryBlockBuilder.buildProfileBlock(
@@ -559,6 +580,19 @@ void main() {
       expect(split!.kind, 'update');
       expect(split.prefix, prefix);
       expect(split.rest, 'hello');
+      final populated = prefix.replaceFirst(
+        '<user_profile/>',
+        '<user_profile><occupation>Test</occupation></user_profile>',
+      );
+      final withoutProfile = MemoryBlockBuilder.splitInjectedPrefix(
+        '${populated}hello',
+        includeUserProfile: false,
+      );
+      expect(
+        withoutProfile!.prefix,
+        prefix.replaceFirst('<user_profile/>\n', ''),
+      );
+      expect(withoutProfile.rest, 'hello');
     });
 
     test('returns null when payload is not a snapshot', () {

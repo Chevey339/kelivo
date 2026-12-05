@@ -359,9 +359,7 @@ class ToolHandlerService {
       toolDefs.addAll(
         MemoryTools.buildDefinitions(
           lang: settings.resolvedMemoryPromptLang,
-          writeScope: assistant.memoryWriteScope,
-          enableMemory: assistant.enableMemory,
-          allowPastConversationRecall: assistant.allowPastConversationRecall,
+          assistant: assistant,
           allowMemoryWrites: !_isTemporaryConversation(conversationId),
         ),
       );
@@ -810,6 +808,10 @@ class ToolHandlerService {
             args,
             assistant,
             conversationId: conversationId,
+            canUseUserProfile: () =>
+                assistant != null &&
+                (assistantProvider.getById(assistant.id)?.canUseUserProfile ??
+                    false),
           );
           if (memoryResult != null) {
             return memoryResult;
@@ -964,6 +966,7 @@ class ToolHandlerService {
     Map<String, dynamic> args,
     Assistant? assistant, {
     String? conversationId,
+    required bool Function() canUseUserProfile,
   }) async {
     final settings = contextProvider.read<SettingsProvider>();
     if (settings.legacyMemoryMode) {
@@ -1017,6 +1020,7 @@ class ToolHandlerService {
       name: name,
       args: args,
       assistant: assistant,
+      canUseUserProfile: canUseUserProfile,
       repository: memoryV2.repository,
       chatRepository: memoryV2.chatRepository,
       chatService: chatService,

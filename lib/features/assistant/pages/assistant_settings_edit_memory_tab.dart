@@ -221,6 +221,17 @@ class _MemoryTabState extends State<_MemoryTab> {
                     ? Column(
                         children: [
                           _iosDivider(context),
+                          _iosSwitchRow(
+                            context,
+                            icon: Lucide.User,
+                            label: l10n.assistantEditUseUserProfileTitle,
+                            tip: l10n.assistantEditUseUserProfileSubtitle,
+                            value: a.useUserProfile,
+                            onChanged: (v) => ap.updateAssistant(
+                              a.copyWith(useUserProfile: v),
+                            ),
+                          ),
+                          _iosDivider(context),
                           _MemoryFullInjectionTypesSection(assistant: a),
                           _iosDivider(context),
                           _iosSwitchRow(

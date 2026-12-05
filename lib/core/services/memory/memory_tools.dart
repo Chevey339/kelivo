@@ -61,31 +61,27 @@ abstract final class MemoryTools {
 
   // —— Definitions ——
 
-  /// Build tool definitions gated by [enableMemory] / [allowPastConversationRecall]
-  /// (§10.1). [writeScope] controls whether `scope` appears on `memory_update`
-  /// (§10.2 / §4.3).
+  /// Build the memory tools available to this assistant and conversation.
   static List<Map<String, dynamic>> buildDefinitions({
     required MemoryPromptLang lang,
-    required MemoryWriteScope writeScope,
-    required bool enableMemory,
-    required bool allowPastConversationRecall,
+    required Assistant assistant,
 
     /// False in temporary conversations, where reads stay available but a
     /// write would outlive the conversation the user asked to be throwaway.
     bool allowMemoryWrites = true,
   }) {
     final out = <Map<String, dynamic>>[];
-    if (enableMemory) {
+    if (assistant.enableMemory) {
       out.add(_defMemoryRead(lang));
       out.add(_defMemorySearchProfile(lang));
       if (allowMemoryWrites) {
-        out.add(_defMemoryUpdate(lang, writeScope));
+        out.add(_defMemoryUpdate(lang, assistant.memoryWriteScope));
         out.add(_defMemoryEdit(lang));
         out.add(_defMemoryDelete(lang));
-        out.add(_defUpdateUserProfile(lang));
+        if (assistant.useUserProfile) out.add(_defUpdateUserProfile(lang));
       }
     }
-    if (allowPastConversationRecall) {
+    if (assistant.allowPastConversationRecall) {
       out.add(_defChatSearch(lang));
     }
     return out;
@@ -194,6 +190,7 @@ abstract final class MemoryTools {
     required Assistant assistant,
     required MemoryRepository repository,
     required ChatDatabaseRepository chatRepository,
+    bool Function()? canUseUserProfile,
     ChatService? chatService,
     String? conversationId,
     Future<void> Function()? onMutated,
@@ -249,6 +246,10 @@ abstract final class MemoryTools {
     }
 
     if (!assistant.enableMemory) return null;
+    if (name == updateUserProfile &&
+        (!assistant.useUserProfile || canUseUserProfile?.call() == false)) {
+      return _profileDisabledError();
+    }
     if (!enableMemoryToolNames.contains(name)) return null;
 
     // A temporary conversation is discarded when the user leaves it. Reads stay
@@ -327,6 +328,7 @@ abstract final class MemoryTools {
             args: args,
             repository: repository,
             chatRepository: chatRepository,
+            canWrite: canUseUserProfile,
             traceStep: step,
           );
           await onMutated?.call();
@@ -338,6 +340,10 @@ abstract final class MemoryTools {
         return null;
       }
       _finishToolTrace(handle, step, result: result);
+      return result;
+    } on UserProfileAccessRevoked {
+      final result = _profileDisabledError();
+      _finishToolTrace(handle, step, result: result, error: 'tool_disabled');
       return result;
     } catch (e) {
       final result = toolError(
@@ -754,10 +760,17 @@ abstract final class MemoryTools {
     return jsonEncode({'action': 'ARCHIVE', 'id': id});
   }
 
+  static String _profileDisabledError() => toolError(
+    error: 'tool_disabled',
+    message: 'User profile access is disabled for this assistant.',
+    tool: updateUserProfile,
+  );
+
   static Future<String> _handleUpdateUserProfile({
     required Map<String, dynamic> args,
     required MemoryRepository repository,
     required ChatDatabaseRepository chatRepository,
+    required bool Function()? canWrite,
     MemoryTraceStep? traceStep,
   }) async {
     final rawFields = args['fields'];
@@ -796,7 +809,7 @@ abstract final class MemoryTools {
         continue;
       }
       if (value.trim().isEmpty) {
-        await repository.removeProfileField(key);
+        await repository.removeProfileField(key, canWrite: canWrite);
         cleared.add(key);
         traceStep?.addMutation(
           MemoryTraceMutation(
@@ -806,7 +819,12 @@ abstract final class MemoryTools {
           ),
         );
       } else {
-        await repository.putProfileField(key, value, MemorySource.tool);
+        await repository.putProfileField(
+          key,
+          value,
+          MemorySource.tool,
+          canWrite: canWrite,
+        );
         updated.add(key);
         traceStep?.addMutation(
           MemoryTraceMutation(

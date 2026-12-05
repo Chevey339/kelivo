@@ -8964,6 +8964,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kaydedilmiş anıları sohbetlere ekle ve bu asistanın yeni anılar yazmasına izin ver';
 
   @override
+  String get assistantEditUseUserProfileTitle => 'Kullanıcı profilini kullan';
+
+  @override
+  String get assistantEditUseUserProfileSubtitle =>
+      'Bu asistanın sohbetlerde ve anıları düzenlerken paylaşılan kullanıcı profilinizi okumasına ve güncellemesine izin verin.';
+
+  @override
   String get assistantEditAutoOrganizeTitle => 'Anıları otomatik düzenle';
 
   @override

@@ -2640,6 +2640,8 @@
   "memoryUiAssistantLegacySubtitle": "Старые воспоминания этого ассистента из предыдущих версий",
   "assistantEditMemorySwitchTitle": "Использовать долговременную память",
   "assistantEditMemorySwitchSubtitle": "Внедрять сохранённые воспоминания в чаты и разрешить этому ассистенту записывать новые",
+  "assistantEditUseUserProfileTitle": "Использовать профиль пользователя",
+  "assistantEditUseUserProfileSubtitle": "Разрешить этому ассистенту читать и обновлять ваш общий профиль пользователя в чатах и при организации воспоминаний.",
   "assistantEditAutoOrganizeTitle": "Автоматическая организация памяти",
   "assistantEditAutoOrganizeSubtitle": "Запускать конвейер памяти после чатов",
   "assistantEditAllowPastRecallTitle": "Разрешить вспоминать прошлые чаты",

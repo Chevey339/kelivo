@@ -15961,6 +15961,18 @@ abstract class AppLocalizations {
   /// **'Inject saved memories into chats and let this assistant write new ones'**
   String get assistantEditMemorySwitchSubtitle;
 
+  /// Switch label in the assistant's Memory settings, under Use long-term memory. It controls the assistant's access to the user's shared, structured profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Use user profile'**
+  String get assistantEditUseUserProfileTitle;
+
+  /// Tip for the Use user profile switch in the assistant's Memory settings. The shared profile contains facts such as the user's preferred name and language. The setting applies to chat context, the profile update tool, and profile updates during memory organization.
+  ///
+  /// In en, this message translates to:
+  /// **'Let this assistant read and update your shared user profile in chats and when organizing memories.'**
+  String get assistantEditUseUserProfileSubtitle;
+
   /// Label of the switch enabling automatic memory organization for the assistant.
   ///
   /// In en, this message translates to:

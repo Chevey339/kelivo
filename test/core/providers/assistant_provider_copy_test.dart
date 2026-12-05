@@ -34,6 +34,7 @@ final _source = Assistant(
   temperature: 0.4,
   enableMemory: true,
   memoryFullInjectionTypes: {MemoryType.voice, MemoryType.instruction},
+  useUserProfile: false,
   searchEnabled: true,
   mcpServerIds: ['mcp'],
   allowConversationMcp: true,

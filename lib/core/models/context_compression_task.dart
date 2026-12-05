@@ -46,6 +46,7 @@ class CompressionRequest {
     this.template,
     this.locale = 'en',
     this.loadReference,
+    this.canUseUserProfile,
     this.beforeMessageId,
     this.effectiveMessageIds,
     this.isCancelled,
@@ -79,6 +80,7 @@ class CompressionRequest {
       template ?? builtInCompressionTemplatesForLocale(locale).first;
   final String locale;
   final Future<String> Function(CompressionSelection)? loadReference;
+  final bool Function()? canUseUserProfile;
 
   /// An in-turn caller protects this message and everything after it.
   final String? beforeMessageId;

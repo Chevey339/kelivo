@@ -8,6 +8,7 @@ void main() {
     test('defaults match the design doc', () {
       const a = Assistant(id: 'a', name: 'A');
       expect(a.enableMemory, isFalse);
+      expect(a.useUserProfile, isTrue);
       expect(a.memoryFullInjectionTypes, isEmpty);
       expect(a.autoOrganizeMemory, isFalse);
       expect(a.memoryOrganizeEveryNTurns, 1);
@@ -18,6 +19,28 @@ void main() {
       expect(a.appendCurrentTimeToUserMessage, isFalse);
       expect(a.useIso8601TimeFormat, isFalse);
     });
+
+    test(
+      'profile access defaults on for saved assistants and preserves an opt-out',
+      () {
+        final original = Assistant.fromJson({
+          'id': 'a',
+          'name': 'A',
+          'enableMemory': true,
+        });
+        expect(original.canUseUserProfile, isTrue);
+        final updated = original.copyWith(useUserProfile: false);
+        final restored = Assistant.decodeList(
+          Assistant.encodeList([updated]),
+        ).single;
+        expect(restored.copyWith(name: 'Renamed').useUserProfile, isFalse);
+        expect(restored.enableMemory, isTrue);
+        expect(
+          original.copyWith(enableMemory: false).canUseUserProfile,
+          isFalse,
+        );
+      },
+    );
 
     test('full injection selection survives serialization and copies', () {
       final selected = {MemoryType.instruction, MemoryType.voice};

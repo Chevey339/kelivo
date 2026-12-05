@@ -4,6 +4,7 @@ enum CarryMode { unset, off, count, all }
 
 const carriedWireKey = '_kelivo_carried_wire';
 const carriedArtifactKind = 'carried_wire';
+const carriedModelInputKey = 'carried_model_input';
 const carriedTextOnlyArtifactKind = 'carried_text_only';
 const carriedImageHandlesKey = '_kelivo_carried_image_handles';
 const carriedTextOnlyKey = '_kelivo_carried_text_only';

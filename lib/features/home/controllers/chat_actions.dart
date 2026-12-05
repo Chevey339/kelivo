@@ -726,7 +726,7 @@ class ChatActions {
     _contextReaders.remove(message.id);
     _generationCheckpointCursors.remove(message.id);
     _streamingToolEvents.remove(message.id);
-    _streamingStates.remove(message.id);
+    _streamingStates.remove(message.id)?.stopWatchingProfileAccess?.call();
     _activeAssistantMessages.removeIfMatches(message);
     if (!_messages.any((item) => item.id == message.id)) {
       // Switching away keeps a running turn alive. Once its terminal write is
@@ -2812,6 +2812,12 @@ class ChatActions {
         isStopping(ctx.assistantMessage.conversationId)) {
       return;
     }
+    final profileOwner = ctx.assistant;
+    final profileAssistants =
+        profileOwner?.canUseUserProfile == true &&
+            !ctx.settings.legacyMemoryMode
+        ? contextProvider.read<AssistantProvider>()
+        : null;
     final toolEvents = chatService.getToolEventsForMessage(
       ctx.assistantMessage,
     );
@@ -2928,6 +2934,24 @@ class ChatActions {
         }
         historyContext?.dispose();
         return;
+      }
+      // Tool continuations and retries reuse the original request. Stop this
+      // generation if its assistant loses access to the profile it could send.
+      if (profileAssistants != null && profileOwner != null) {
+        bool accessRevoked() =>
+            profileAssistants.getById(profileOwner.id)?.canUseUserProfile !=
+            true;
+        if (accessRevoked()) {
+          await cancelStreamingById(conversationId);
+          return;
+        }
+        void onAssistantChanged() {
+          if (accessRevoked()) unawaited(cancelStreamingById(conversationId));
+        }
+
+        profileAssistants.addListener(onAssistantChanged);
+        state.stopWatchingProfileAccess = () =>
+            profileAssistants.removeListener(onAssistantChanged);
       }
       final providerStream = ChatApiService.sendMessageStream(
         historyContext: historyContext,

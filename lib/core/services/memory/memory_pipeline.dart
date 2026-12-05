@@ -1,3 +1,4 @@
+import 'package:uuid/uuid.dart';
 import '../../models/usage_event.dart';
 import 'dart:async';
 import 'dart:collection';
@@ -119,6 +120,7 @@ class MemoryPipelineService {
       required String modelId,
       required String prompt,
       String? conversationId,
+      String? requestId,
       ReasoningRequest reasoning,
     })?
     generateText,
@@ -138,6 +140,7 @@ class MemoryPipelineService {
     required String modelId,
     required String prompt,
     String? conversationId,
+    String? requestId,
     ReasoningRequest reasoning = ReasoningRequest.auto,
   }) {
     return ChatApiService.generateText(
@@ -146,6 +149,7 @@ class MemoryPipelineService {
         conversationId: conversationId,
       ),
       conversationId: conversationId,
+      requestId: requestId,
       config: config,
       modelId: modelId,
       prompt: prompt,
@@ -170,6 +174,7 @@ class MemoryPipelineService {
     required String modelId,
     required String prompt,
     String? conversationId,
+    String? requestId,
     ReasoningRequest reasoning,
   })
   _generateText;
@@ -460,6 +465,33 @@ class MemoryPipelineService {
         ? (assistant.reasoning ?? ReasoningRequest.auto)
         : ReasoningRequest.off;
 
+    bool canUseUserProfile() =>
+        assistant.canUseUserProfile &&
+        (assistants.getById(assistant.id)?.canUseUserProfile ?? false);
+    Future<String> callModel(String prompt, {String? requestId}) =>
+        _generateText(
+          conversationId: job.conversationId,
+          requestId: requestId,
+          config: cfg,
+          modelId: mdlId,
+          prompt: prompt,
+          reasoning: reasoning,
+        );
+    Future<String> callProfileModel(String prompt) async {
+      final requestId = const Uuid().v4();
+      void cancelIfRevoked() {
+        if (!canUseUserProfile()) ChatApiService.cancelRequest(requestId);
+      }
+
+      if (!canUseUserProfile()) throw const UserProfileAccessRevoked();
+      assistants.addListener(cancelIfRevoked);
+      try {
+        return await callModel(prompt, requestId: requestId);
+      } finally {
+        assistants.removeListener(cancelIfRevoked);
+      }
+    }
+
     return _processWindowBody(
       conversationId: job.conversationId,
       assistant: assistant,
@@ -467,14 +499,10 @@ class MemoryPipelineService {
       watermark: watermark,
       window: window,
       conversationText: tail.build(),
+      canUseUserProfile: canUseUserProfile,
       handle: handle,
-      llmCall: (prompt) => _generateText(
-        conversationId: job.conversationId,
-        config: cfg,
-        modelId: mdlId,
-        prompt: prompt,
-        reasoning: reasoning,
-      ),
+      llmCall: callModel,
+      profileLlmCall: callProfileModel,
     );
   }
 
@@ -531,6 +559,8 @@ class MemoryPipelineService {
         conversationText: buildConversationText([
           for (final row in window) row.message,
         ], settings.resolvedMemoryPromptLang),
+        canUseUserProfile: () => assistant.canUseUserProfile,
+        profileLlmCall: llmCall,
         llmCall: llmCall,
         handle: handle,
       );
@@ -555,6 +585,8 @@ class MemoryPipelineService {
     required int watermark,
     required ({int startOrder, int endOrder, int length}) window,
     required String conversationText,
+    required bool Function() canUseUserProfile,
+    required Future<String> Function(String prompt) profileLlmCall,
     required Future<String> Function(String prompt) llmCall,
     required MemoryTraceHandle? handle,
   }) async {
@@ -756,22 +788,25 @@ class MemoryPipelineService {
     smartStep?.finish(MemoryTraceStepStatus.success);
 
     // ── Profile Distiller (identity changes only) ─────────────────────────
-    if (smart.identityChanged) {
+    if (smart.identityChanged && canUseUserProfile()) {
       final distillStep = handle?.beginStep(
         MemoryTraceStepKind.profileDistiller,
       );
       try {
-        final ok = await distiller.run(
+        final status = await distiller.run(
           lang: lang,
           assistantId: assistant.id,
-          llmCall: llmCall,
+          canUseUserProfile: canUseUserProfile,
+          llmCall: profileLlmCall,
           overrideZh: settings.memoryProfileDistillPromptZh,
           overrideEn: settings.memoryProfileDistillPromptEn,
           traceStep: distillStep,
         );
         distillStep?.finish(
-          ok ? MemoryTraceStepStatus.success : MemoryTraceStepStatus.failed,
-          error: ok ? null : 'distill_failed',
+          status,
+          error: status == MemoryTraceStepStatus.failed
+              ? 'distill_failed'
+              : null,
         );
       } catch (e) {
         debugPrint('MemoryPipeline distiller failed: $e');

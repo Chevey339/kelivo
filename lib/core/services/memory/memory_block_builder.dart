@@ -138,26 +138,87 @@ abstract final class MemoryBlockBuilder {
   }
 
   /// Split a frozen user payload into snapshot prefix + remaining user text.
+  /// Historical references may omit the profile under current assistant settings.
   static ({String prefix, String rest, String kind})? splitInjectedPrefix(
-    String payload,
-  ) {
+    String payload, {
+    bool includeUserProfile = true,
+  }) {
     final updateEnd = _endOfUpdatePrefix(payload);
-    if (updateEnd != null) {
-      return (
-        prefix: payload.substring(0, updateEnd),
-        rest: payload.substring(updateEnd),
-        kind: 'update',
-      );
+    final end = updateEnd ?? _endOfFullPrefix(payload);
+    if (end == null) return null;
+    final prefix = payload.substring(0, end);
+    return (
+      prefix: includeUserProfile ? prefix : withoutUserProfile(prefix),
+      rest: payload.substring(end),
+      kind: updateEnd == null ? 'full' : 'update',
+    );
+  }
+
+  /// Remove system-injected profile bytes from a retained model input. Native
+  /// retention can keep only the head and tail. Never restore omitted bytes.
+  static String withoutUserProfile(
+    String payload, {
+    String? frozen,
+    String? beforeEdit,
+    String originalText = '',
+  }) {
+    const cut = '\n[…truncated…]\n';
+    final cutAt = payload.indexOf(cut);
+    if (frozen != null && cutAt >= 0) {
+      final head = payload.substring(0, cutAt);
+      final tail = payload.substring(cutAt + cut.length);
+      final range = _profileRange(frozen);
+      if (range != null &&
+          range.end >= 0 &&
+          frozen.startsWith(head) &&
+          frozen.endsWith(tail)) {
+        String keep(String part, int offset) => part.replaceRange(
+          (range.start - offset).clamp(0, part.length),
+          (range.end - offset).clamp(0, part.length),
+          '',
+        );
+        return '${keep(head, 0)}$cut${keep(tail, frozen.length - tail.length)}';
+      }
     }
-    final fullEnd = _endOfFullPrefix(payload);
-    if (fullEnd != null) {
-      return (
-        prefix: payload.substring(0, fullEnd),
-        rest: payload.substring(fullEnd),
-        kind: 'full',
-      );
+    if (beforeEdit != null && beforeEdit != payload) {
+      final old = _profileRange(beforeEdit);
+      if (old == null) return payload;
+      if (old.end >= 0) {
+        final offset = payload.indexOf(beforeEdit.substring(0, old.end));
+        if (offset < 0) return payload;
+        return payload.replaceRange(offset + old.start, offset + old.end, '');
+      }
     }
-    return null;
+    final range = _profileRange(payload);
+    if (range == null) return payload;
+    if (range.end >= 0) return payload.replaceRange(range.start, range.end, '');
+    if (cutAt >= 0) {
+      final tail = payload.substring(cutAt + cut.length);
+      if (originalText.endsWith(tail)) return '$cut$tail';
+      final textAt = originalText.isEmpty ? -1 : tail.indexOf(originalText);
+      if (textAt >= 0) return '$cut${tail.substring(textAt)}';
+    }
+    return '';
+  }
+
+  static ({int start, int end})? _profileRange(String payload) {
+    final update = _leadingIntro(payload, update: true);
+    final intro = update ?? _leadingIntro(payload, update: false);
+    if (intro == null) return null;
+    var start = intro.length;
+    if (payload.startsWith('\n', start)) start++;
+    if (update != null) {
+      const wrapper = '<user_memory_update>\n';
+      if (!payload.startsWith(wrapper, start)) return null;
+      start += wrapper.length;
+    }
+    if (!payload.startsWith('<user_profile', start)) return null;
+    // Profile values are escaped. The next memory block is also a safe
+    // boundary when a native input was truncated through the closing tag.
+    final end =
+        _consumeProfileBlock(payload, start) ??
+        payload.indexOf('<user_memory type="', start);
+    return (start: start, end: end);
   }
 
   static int? _endOfUpdatePrefix(String payload) {
@@ -178,9 +239,7 @@ abstract final class MemoryBlockBuilder {
     var cursor = intro.length;
     if (payload.startsWith('\n', cursor)) cursor++;
 
-    final profile = _consumeProfileBlock(payload, cursor);
-    if (profile == null) return null;
-    cursor = profile;
+    cursor = _consumeProfileBlock(payload, cursor) ?? cursor;
 
     for (final type in _typeOrder) {
       final next = _consumeMemoryBlock(payload, cursor, type);

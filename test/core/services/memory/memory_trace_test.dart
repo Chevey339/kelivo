@@ -138,6 +138,7 @@ void main() {
             required String modelId,
             required String prompt,
             String? conversationId,
+            String? requestId,
             ReasoningRequest reasoning = ReasoningRequest.auto,
           }) async =>
               throw StateError('use processWindow llmCall in these tests'),

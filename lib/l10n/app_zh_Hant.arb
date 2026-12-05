@@ -2640,6 +2640,8 @@
   "memoryUiAssistantLegacySubtitle": "該助手來自舊版本的記憶",
   "assistantEditMemorySwitchTitle": "使用長期記憶",
   "assistantEditMemorySwitchSubtitle": "把已儲存的記憶注入對話，並允許此助手寫入新記憶",
+  "assistantEditUseUserProfileTitle": "啟用使用者畫像",
+  "assistantEditUseUserProfileSubtitle": "允許此助理在對話和整理記憶時讀取及更新你的全域使用者畫像。",
   "assistantEditAutoOrganizeTitle": "自動整理記憶",
   "assistantEditAutoOrganizeSubtitle": "對話後自動執行記憶管線",
   "assistantEditAllowPastRecallTitle": "允許回憶過去對話",

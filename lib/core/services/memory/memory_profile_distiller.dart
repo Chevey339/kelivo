@@ -124,11 +124,11 @@ class MemoryProfileDistiller {
     return MemoryDistillParseResult.ok(fields);
   }
 
-  /// Run Distiller after identity NEW/MERGE/CONFLICT. Returns false on LLM/parse
-  /// failure (caller still advances watermark per §12.8).
-  Future<bool> run({
+  /// Profile access can be revoked while the memory model is responding.
+  Future<MemoryTraceStepStatus> run({
     required MemoryPromptLang lang,
     required String? assistantId,
+    required bool Function() canUseUserProfile,
     required Future<String> Function(String prompt) llmCall,
     String? overrideZh,
     String? overrideEn,
@@ -140,10 +140,12 @@ class MemoryProfileDistiller {
     );
     if (identity.isEmpty) {
       traceStep?.parsedResult = 'no_identity_entries';
-      return true;
+      return MemoryTraceStepStatus.success;
     }
 
+    if (!canUseUserProfile()) return MemoryTraceStepStatus.skipped;
     final profile = await chatRepository.readProfileFields();
+    if (!canUseUserProfile()) return MemoryTraceStepStatus.skipped;
     final profileBlock = MemoryBlockBuilder.buildProfileBlock(
       fields: profile,
       lang: lang,
@@ -161,15 +163,17 @@ class MemoryProfileDistiller {
     try {
       raw = await llmCall(prompt);
     } catch (e) {
+      if (!canUseUserProfile()) return MemoryTraceStepStatus.skipped;
       traceStep?.appendResponse('<request failed> $e');
-      return false;
+      return MemoryTraceStepStatus.failed;
     }
+    if (!canUseUserProfile()) return MemoryTraceStepStatus.skipped;
     traceStep?.appendResponse(raw);
 
     final parsed = parse(raw);
     if (!parsed.ok) {
       traceStep?.parsedResult = 'malformed';
-      return false;
+      return MemoryTraceStepStatus.failed;
     }
     traceStep?.setParsedJson({
       'fields': [
@@ -190,6 +194,7 @@ class MemoryProfileDistiller {
           field.key,
           field.value,
           MemorySource.distilled,
+          canWrite: canUseUserProfile,
         );
         traceStep?.addMutation(
           MemoryTraceMutation(
@@ -199,10 +204,12 @@ class MemoryProfileDistiller {
             after: field.value,
           ),
         );
+      } on UserProfileAccessRevoked {
+        return MemoryTraceStepStatus.skipped;
       } catch (_) {
         // Illegal keys already filtered; ignore write races.
       }
     }
-    return true;
+    return MemoryTraceStepStatus.success;
   }
 }

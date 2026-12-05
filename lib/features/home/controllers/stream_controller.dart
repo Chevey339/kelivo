@@ -1722,6 +1722,7 @@ class _StreamingToolIndex {
 
 /// State object for streaming message generation.
 class StreamingState {
+  VoidCallback? stopWatchingProfileAccess;
   StreamingState(this.ctx, {this.responsesTurnPrefix, this.claudeTurnPrefix})
     : totalTokens = ctx.assistantMessage.totalTokens ?? 0,
       firstResponseMs = ctx.assistantMessage.firstResponseMs,

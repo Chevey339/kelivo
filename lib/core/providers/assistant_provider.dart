@@ -613,9 +613,12 @@ class AssistantProvider extends ChangeNotifier {
         systemPromptRevision: current.systemPromptRevision + 1,
       );
     }
+    final profileRevoked = current.canUseUserProfile && !next.canUseUserProfile;
     _assistants[currentIndex] = next;
+    // A waiting tool round must see the revocation before persistence yields.
+    if (profileRevoked) notifyListeners();
     await _persist();
-    notifyListeners();
+    if (!profileRevoked) notifyListeners();
   }
 
   Future<void> setSearchEnabledForCurrentAssistant(bool enabled) async {

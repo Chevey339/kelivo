@@ -10,6 +10,8 @@ import 'dart:io';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:Kelivo/core/models/context_operation.dart';
+import 'package:Kelivo/core/models/carried_original.dart';
+import 'package:Kelivo/core/models/native_compaction.dart';
 import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/models/instruction_injection.dart';
 import 'package:Kelivo/core/models/world_book.dart';
@@ -554,6 +556,136 @@ void main() {
     },
   );
 
+  testWidgets(
+    'profile opt-out filters retained and native user inputs without editing originals',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        String snapshot(String name) =>
+            '${MemoryPrompts.introFullEn}\n'
+            '<user_profile><preferred_name>$name</preferred_name></user_profile>\n'
+            '<user_memory type="identity"/>\n<user_memory type="workflow"/>\n'
+            '<user_memory type="voice"/>\n<user_memory type="instruction"/>\n\n';
+        final input = '${snapshot('PrivateName')}question';
+        final literal = '${snapshot('UserTyped')}pasted example';
+        final timestamped =
+            '$literal\n\n<current_time>2026-12-04</current_time>';
+        final edited = 'Edited: ${snapshot('PrivateName')}revised question';
+        final source = ChatMessage(
+          id: 'original',
+          role: 'user',
+          content: 'question',
+          conversationId: 'one',
+        );
+        final pasted = ChatMessage(
+          id: 'pasted',
+          role: 'user',
+          content: literal,
+          conversationId: 'one',
+        );
+        await repository.putMessage(source);
+        await repository.putMessage(pasted);
+        await repository.putMessagePrompt(
+          revisionId: source.id,
+          conversationId: 'one',
+          payload: input,
+          carriesMemorySnapshot: true,
+        );
+        await repository.putMessagePrompt(
+          revisionId: pasted.id,
+          conversationId: 'one',
+          payload: timestamped,
+          carriesMemorySnapshot: false,
+        );
+        const image = {
+          'type': 'input_image',
+          'image_url': 'https://example.test/image.png',
+        };
+        final wire = {
+          'role': 'user',
+          'content': [
+            {'type': 'input_text', 'text': input},
+            image,
+          ],
+        };
+        final op = ContextOperation(
+          id: 'compressed',
+          kind: ContextOperationKind.compress,
+          anchorGroupId: pasted.id,
+          appliedAfterGroupId: pasted.id,
+          sourceGroups: [source.id, pasted.id],
+          dependencies: const [],
+          createdAt: DateTime(2026),
+          compressionDetails: {
+            'nativeCompaction': NativeCompactionPayload(
+              protocol: NativeCompactionProtocol.compact,
+              scope: 'fixture',
+              modelId: 'opaque',
+              output: [
+                wire,
+                textWire('user', timestamped),
+                {'type': 'compaction', 'encrypted_content': 'opaque-history'},
+              ],
+            ).toJson(),
+            'sourceRevisionIds': [source.id, pasted.id],
+            'carried': CarriedOriginals(
+              setting: const CarrySetting(),
+              origin: 'auto',
+              items: [
+                CarriedOriginal(
+                  sourceMessageId: source.id,
+                  sourceGroupId: source.id,
+                  sourceVersion: 0,
+                  contentHash: '',
+                  text: input,
+                  editedText: edited,
+                  wire: wire,
+                ),
+              ],
+            ).toJson(),
+          },
+        );
+        final carried = '$carriedPrefix${op.id}:${source.id}';
+        final history = ContextHistory.materialize([source, pasted], [op], [
+          ContextMessageMetadata(id: carried, groupId: carried, role: 'user'),
+          ContextMessageMetadata(
+            id: op.summaryMessageId,
+            groupId: op.summaryMessageId,
+            role: 'user',
+          ),
+        ]);
+        final g = generation();
+        Future<List<Map<String, dynamic>>> api() async =>
+            (await g.previewContextAssembly(
+              conversationId: 'one',
+              providerKey: 'Test',
+              modelId: 'opaque',
+              assistantId: 'assistant',
+              messagesOverride: history,
+              applyMessageLimit: false,
+            )).apiMessages;
+        expect(jsonEncode(await api()), contains('PrivateName'));
+        await assistants.updateAssistant(
+          assistants.getById('assistant')!.copyWith(useUserProfile: false),
+        );
+        final filtered = await api();
+        expect(jsonEncode(filtered), isNot(contains('PrivateName')));
+        final kept = filtered.singleWhere((m) => m.containsKey(carriedWireKey));
+        expect(kept['content'], startsWith('Edited: '));
+        expect(kept['content'], contains('revised question'));
+        expect(kept['content'], contains('<user_memory'));
+        expect(kept[carriedWireKey]['content'].last, equals(image));
+        final native = filtered.singleWhere(
+          (m) => m.containsKey(nativeCompactionMessageKey),
+        )[nativeCompactionMessageKey];
+        expect(native['output'][0]['content'].last, equals(image));
+        expect(native['output'][1], textWire('user', timestamped));
+        expect(native['output'][2]['encrypted_content'], 'opaque-history');
+        expect(history.first.content, edited);
+      });
+    },
+  );
+
   testWidgets('compression respects history and reference settings', (
     tester,
   ) async {
@@ -600,7 +732,8 @@ void main() {
         String memory(String marker) =>
             '${MemoryPrompts.introFullEn}\n'
             '<user_profile><occupation>$marker</occupation></user_profile>\n'
-            '<user_memory type="identity"/>\n<user_memory type="workflow"/>\n'
+            '<user_memory type="identity"/>\n<user_memory type="workflow">\n'
+            '- Ordinary reference memory\n</user_memory>\n'
             '<user_memory type="voice"/>\n<user_memory type="instruction"/>\n\n';
         for (final (id, marker) in [
           ('covered', 'SUPERSEDED_MEMORY'),
@@ -720,6 +853,20 @@ void main() {
           expect(reference, isNot(contains('FUTURE_')));
         }
         expect((await preview(g)).injectionsText, contains(card.prompt));
+        await assistants.updateAssistant(
+          assistants.getById('assistant')!.copyWith(useUserProfile: false),
+        );
+        final optedOut = await g.compressionReferenceText(
+          conversationId: 'one',
+          modelId: 'opaque',
+          assistantId: 'assistant',
+          messages: selection.input,
+          promptTime: DateTime(2026),
+          includeInstructionInjections: false,
+        );
+        expect(optedOut, contains('Ordinary reference memory'));
+        expect(optedOut, isNot(contains('<user_profile')));
+        expect(optedOut, isNot(contains('PAST_MEMORY')));
         final orphaned = chat
             .getConversation('one')!
             .copyWith(assistantId: 'removed-assistant');

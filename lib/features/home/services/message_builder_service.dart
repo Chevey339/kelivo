@@ -31,6 +31,7 @@ import '../../../utils/mcp_structured_image.dart';
 import '../../../core/services/chat/prompt_transformer.dart';
 import '../../../core/services/logging/context_log_models.dart';
 import '../../../core/services/memory/memory_block_builder.dart';
+import '../../../core/services/memory/memory_profile_history.dart';
 import '../../../core/services/memory/memory_prompts.dart';
 import '../../../core/services/memory/memory_snapshot.dart';
 import '../../../core/models/skills_binding.dart';
@@ -235,9 +236,13 @@ class MessageBuilderService {
         : 64;
     final history = conversation == null
         ? <ChatMessage>[]
-        : await chatService.loadSelectedContextMessages(
-            conversation.id,
-            limit: limit,
+        : await profileAwareHistory(
+            await chatService.loadSelectedContextMessages(
+              conversation.id,
+              limit: limit,
+            ),
+            includeUserProfile: assistant.canUseUserProfile,
+            repository: _repo,
           );
     if (history.any((m) => m.isStreaming)) throw StateError('in_flight');
     final messages = <Map<String, dynamic>>[];
@@ -1985,10 +1990,9 @@ class MessageBuilderService {
 
     return readMemorySnapshot(
       repository: repo,
-      assistantId: assistant.id,
+      assistant: assistant,
       lang: lang,
       maxItems: maxItems,
-      fullInjectionTypes: assistant.memoryFullInjectionTypes,
     );
   }
 

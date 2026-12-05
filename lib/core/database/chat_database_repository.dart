@@ -9200,9 +9200,14 @@ ORDER BY m.message_order DESC LIMIT 20
 
   /// Read one consistent set of inputs for prompt injection and usage caching.
   Future<({List<UserProfileField> profile, List<MemoryEntry> memories})>
-  readMemorySnapshotData({required String assistantId}) => _db.transaction(
+  readMemorySnapshotData({
+    required String assistantId,
+    required bool includeUserProfile,
+  }) => _db.transaction(
     () async => (
-      profile: await readProfileFields(),
+      profile: includeUserProfile
+          ? await readProfileFields()
+          : const <UserProfileField>[],
       memories: await queryVisibleMemories(assistantId: assistantId),
     ),
   );
@@ -9541,6 +9546,59 @@ ORDER BY m.message_order DESC LIMIT 20
     return (_db.select(
       _db.messagePromptRows,
     )..where((t) => t.revisionId.equals(revisionId))).getSingleOrNull();
+  }
+
+  /// Recover provenance for user inputs retained by native compression.
+  /// On imported windows the original conversation may still be available.
+  Future<List<({String id, String text, String? frozen, bool injected})>>
+  profileReplaySources({
+    required Set<String> carriedIds,
+    required Set<String> nativeIds,
+    required Set<String> sourceConversations,
+  }) async {
+    if (carriedIds.isEmpty &&
+        nativeIds.isEmpty &&
+        sourceConversations.isEmpty) {
+      return [];
+    }
+    final rows = await _db
+        .customSelect(
+          '''
+WITH candidates(id) AS (
+  SELECT value FROM json_each(?1)
+  UNION SELECT value FROM json_each(?2)
+  UNION SELECT id FROM message_rows
+    WHERE conversation_id IN (SELECT value FROM json_each(?3)) AND role = 'user'
+)
+SELECT m.id, f.payload AS frozen, f.carries_memory_snapshot AS injected,
+  (SELECT group_concat(payload, '') FROM (SELECT payload FROM message_part_rows
+   WHERE revision_id = m.id AND kind = 'text' ORDER BY ordinal)) AS body
+FROM candidates c CROSS JOIN message_rows m ON m.id = c.id
+LEFT JOIN message_prompt_rows f ON f.revision_id = m.id
+WHERE m.role = 'user' AND (
+  m.id IN (SELECT value FROM json_each(?1)) OR
+    instr(substr(f.payload, 1, 160), '<user_profile') > 0 OR EXISTS (
+      SELECT 1 FROM message_part_rows p WHERE p.revision_id = m.id AND p.kind = 'text'
+      AND instr(substr(p.payload, 1, 160), '<user_profile') > 0
+    )
+)
+''',
+          variables: [
+            Variable<String>(jsonEncode(carriedIds.toList())),
+            Variable<String>(jsonEncode(nativeIds.toList())),
+            Variable<String>(jsonEncode(sourceConversations.toList())),
+          ],
+        )
+        .get();
+    return [
+      for (final r in rows)
+        (
+          id: r.read<String>('id'),
+          text: r.readNullable<String>('body') ?? '',
+          frozen: r.readNullable<String>('frozen'),
+          injected: r.readNullable<bool>('injected') ?? false,
+        ),
+    ];
   }
 
   Future<Map<String, MessagePromptRow>> getMessagePrompts(

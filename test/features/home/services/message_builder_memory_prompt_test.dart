@@ -17,6 +17,7 @@ import 'package:Kelivo/core/services/logging/context_log_models.dart';
 import 'package:Kelivo/core/services/logging/context_logger.dart';
 import 'package:Kelivo/core/services/memory/memory_block_builder.dart';
 import 'package:Kelivo/core/services/memory/memory_prompts.dart';
+import 'package:Kelivo/core/services/memory/memory_repository.dart';
 import 'package:Kelivo/features/home/services/message_builder_service.dart';
 import 'package:Kelivo/features/home/services/ocr_service.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -250,6 +251,100 @@ void main() {
     await snapshot(a.copyWith(memoryFullInjectionTypes: {}));
     expect(await snapshot(b), second);
   });
+
+  for (final withEntry in [false, true]) {
+    test(
+      'profile opt-out refreshes frozen and new turns (ordinary memory: $withEntry)',
+      () async {
+        await seedAssistant(assistant.id);
+        final memory = MemoryRepository(preferences);
+        await memory.putProfileField(
+          'preferred_name',
+          'SharedName',
+          MemorySource.manual,
+        );
+        if (withEntry) {
+          await putEntry(
+            id: 'workflow',
+            content: 'Ordinary memory',
+            type: MemoryType.workflow,
+          );
+        }
+        final chat = await seedConversation('profile-toggle');
+        final first = await seedUserMessage(
+          id: 'first',
+          conversationId: chat.id,
+          content: 'first question',
+        );
+        final service = buildService();
+        Future<String> assemble(
+          Assistant owner,
+          List<ChatMessage> messages,
+        ) async {
+          final api = service.buildApiMessages(
+            messages: messages,
+            versionSelections: const {},
+            currentConversation: chat,
+          );
+          await service.processUserMessagesForApi(
+            api,
+            settings,
+            owner,
+            conversation: chat,
+            sourceMessages: messages,
+          );
+          return api.map((m) => m['content']).join('\n');
+        }
+
+        expect(
+          await assemble(assistant, [first]),
+          contains('<preferred_name>SharedName</preferred_name>'),
+        );
+        final off = assistant.copyWith(useUserProfile: false);
+        void expectOptOut(String text) {
+          expect(text, isNot(contains('<user_profile')));
+          expect(text, isNot(contains('SharedName')));
+          expect(text.contains('Ordinary memory'), withEntry);
+          expect(text, contains('first question'));
+        }
+
+        // Regeneration reuses the first turn's frozen prompt.
+        expectOptOut(await assemble(off, [first]));
+        final second = await seedUserMessage(
+          id: 'second',
+          conversationId: chat.id,
+          messageOrder: 1,
+        );
+        expectOptOut(await assemble(off, [first, second]));
+        final detached = await service.detachedMemoryPrefix(
+          assistant: off,
+          settings: settings,
+        );
+        expect(detached.isEmpty, !withEntry);
+        expect(detached, isNot(contains('<user_profile')));
+        await memory.putProfileField(
+          'preferred_name',
+          'RevisedName',
+          MemorySource.manual,
+        );
+        expect(
+          await service.detachedMemoryPrefix(
+            assistant: off,
+            settings: settings,
+          ),
+          detached,
+        );
+        expect(
+          await assemble(assistant, [first, second]),
+          contains('<preferred_name>RevisedName</preferred_name>'),
+        );
+        expect(
+          (await chatRepository.getMessagePrompt(first.id))!.payload,
+          contains('SharedName'),
+        );
+      },
+    );
+  }
 
   for (final initiallyFull in [false, true]) {
     test(

@@ -97,6 +97,8 @@ class Assistant {
   final List<Map<String, String>> customBody; // [{key:'foo', value:'{"a":1}'}]
   // Memory features (§4.1)
   final bool enableMemory;
+  final bool useUserProfile;
+  bool get canUseUserProfile => enableMemory && useUserProfile;
   final Set<MemoryType> memoryFullInjectionTypes;
   final bool autoOrganizeMemory;
   final int memoryOrganizeEveryNTurns;
@@ -151,6 +153,7 @@ class Assistant {
     this.customHeaders = const <Map<String, String>>[],
     this.customBody = const <Map<String, String>>[],
     this.enableMemory = false,
+    this.useUserProfile = true,
     this.memoryFullInjectionTypes = const {},
     this.autoOrganizeMemory = false,
     this.memoryOrganizeEveryNTurns = defaultMemoryOrganizeEveryNTurns,
@@ -202,6 +205,7 @@ class Assistant {
     List<Map<String, String>>? customHeaders,
     List<Map<String, String>>? customBody,
     bool? enableMemory,
+    bool? useUserProfile,
     Set<MemoryType>? memoryFullInjectionTypes,
     bool? autoOrganizeMemory,
     int? memoryOrganizeEveryNTurns,
@@ -283,6 +287,7 @@ class Assistant {
       customHeaders: customHeaders ?? this.customHeaders,
       customBody: customBody ?? this.customBody,
       enableMemory: enableMemory ?? this.enableMemory,
+      useUserProfile: useUserProfile ?? this.useUserProfile,
       memoryFullInjectionTypes: Set<MemoryType>.unmodifiable(
         memoryFullInjectionTypes ?? this.memoryFullInjectionTypes,
       ),
@@ -341,6 +346,7 @@ class Assistant {
     'customHeaders': customHeaders,
     'customBody': customBody,
     'enableMemory': enableMemory,
+    'useUserProfile': useUserProfile,
     'memoryFullInjectionTypes': MemoryType.values
         .where(memoryFullInjectionTypes.contains)
         .map(MemoryEntry.typeToString)
@@ -457,6 +463,7 @@ class Assistant {
       return const <Map<String, String>>[];
     })(),
     enableMemory: json['enableMemory'] as bool? ?? false,
+    useUserProfile: json['useUserProfile'] as bool? ?? true,
     memoryFullInjectionTypes: Set<MemoryType>.unmodifiable(
       MemoryType.values.where(
         (type) =>

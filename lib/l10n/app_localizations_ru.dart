@@ -9028,6 +9028,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Внедрять сохранённые воспоминания в чаты и разрешить этому ассистенту записывать новые';
 
   @override
+  String get assistantEditUseUserProfileTitle =>
+      'Использовать профиль пользователя';
+
+  @override
+  String get assistantEditUseUserProfileSubtitle =>
+      'Разрешить этому ассистенту читать и обновлять ваш общий профиль пользователя в чатах и при организации воспоминаний.';
+
+  @override
   String get assistantEditAutoOrganizeTitle =>
       'Автоматическая организация памяти';
 

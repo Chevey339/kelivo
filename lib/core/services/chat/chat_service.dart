@@ -48,6 +48,7 @@ import '../../models/context_operation_summary.dart';
 import '../../models/compress_context_options.dart';
 import 'context_compression_service.dart';
 import '../memory/memory_block_builder.dart';
+import '../memory/memory_profile_history.dart';
 import '../logging/log_payload_elider.dart';
 import '../../../utils/mcp_structured_image.dart';
 import '../api/providers/claude/claude_container.dart';

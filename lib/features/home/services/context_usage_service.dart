@@ -56,10 +56,9 @@ Future<String?> readContextMemorySnapshotHash({
   }
   final snapshot = await readMemorySnapshot(
     repository: repository,
-    assistantId: assistant!.id,
+    assistant: assistant!,
     lang: settings.resolvedMemoryPromptLang,
     maxItems: settings.memoryInjectionMaxItems,
-    fullInjectionTypes: assistant.memoryFullInjectionTypes,
   );
   return snapshot.isEmpty ? null : snapshot.hash;
 }

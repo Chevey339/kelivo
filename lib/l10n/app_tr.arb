@@ -2640,6 +2640,8 @@
   "memoryUiAssistantLegacySubtitle": "Bu asistanın önceki sürümlerden kalan eski anıları",
   "assistantEditMemorySwitchTitle": "Uzun süreli anı kullan",
   "assistantEditMemorySwitchSubtitle": "Kaydedilmiş anıları sohbetlere ekle ve bu asistanın yeni anılar yazmasına izin ver",
+  "assistantEditUseUserProfileTitle": "Kullanıcı profilini kullan",
+  "assistantEditUseUserProfileSubtitle": "Bu asistanın sohbetlerde ve anıları düzenlerken paylaşılan kullanıcı profilinizi okumasına ve güncellemesine izin verin.",
   "assistantEditAutoOrganizeTitle": "Anıları otomatik düzenle",
   "assistantEditAutoOrganizeSubtitle": "Sohbetlerden sonra anı işlem hattını çalıştır",
   "assistantEditAllowPastRecallTitle": "Geçmiş sohbetleri hatırlamaya izin ver",

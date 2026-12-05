@@ -115,6 +115,7 @@ _createProviders(WidgetTester tester) async {
           required modelId,
           required prompt,
           String? conversationId,
+          String? requestId,
           ReasoningRequest reasoning = ReasoningRequest.auto,
         }) async => '<user_memory>false</user_memory>',
   );
@@ -359,6 +360,7 @@ void main() {
     await _openMemoryTab(tester);
 
     expect(find.text('Use long-term memory'), findsOneWidget);
+    expect(find.text('Use user profile'), findsNothing);
     expect(find.text('Auto-organize memory'), findsNothing);
     expect(find.text('Memory write scope'), findsNothing);
 
@@ -367,6 +369,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     var a = ap.getById(_assistantId)!;
     expect(a.enableMemory, isTrue);
+    expect(a.useUserProfile, isTrue);
+    await _tapSwitchNearLabel(tester, 'Use user profile');
+    await tester.pumpAndSettle();
+    expect(ap.getById(_assistantId)!.useUserProfile, isFalse);
+    await ap.preferences.flushPendingWrites();
+    expect(
+      Assistant.decodeList(
+        ap.preferences.getString('assistants_v1')!,
+      ).singleWhere((saved) => saved.id == _assistantId).useUserProfile,
+      isFalse,
+    );
     expect(find.text('Auto-organize memory'), findsOneWidget);
     expect(find.text('Memory write scope'), findsOneWidget);
     expect(find.text('Organize every N turns'), findsNothing);
@@ -402,6 +415,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     a = ap.getById(_assistantId)!;
     expect(a.enableMemory, isFalse);
+    expect(find.text('Use user profile'), findsNothing);
     expect(find.text('Auto-organize memory'), findsNothing);
     expect(find.text('Memory write scope'), findsNothing);
     expect(

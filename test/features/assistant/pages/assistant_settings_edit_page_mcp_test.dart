@@ -103,6 +103,7 @@ _createAssistantProvider(WidgetTester tester) async {
           required modelId,
           required prompt,
           String? conversationId,
+          String? requestId,
           ReasoningRequest reasoning = ReasoningRequest.auto,
         }) async => '<user_memory>false</user_memory>',
   );

@@ -1213,6 +1213,63 @@ void main() {
     if (exception != null) throw exception;
   });
 
+  testWidgets('revoking profile access stops an in-flight tool follow-up', (
+    tester,
+  ) async {
+    final controller = await pumpHarness(tester);
+    await tester.runAsync(() async {
+      await configureNative(claude: false, stream: false);
+      final assistant = assistantProvider.currentAssistant!.copyWith(
+        enableMemory: true,
+      );
+      await assistantProvider.updateAssistant(assistant);
+      final requests = <Map<String, dynamic>>[];
+      apiOverride = (request, body) async {
+        requests.add(body);
+        await _writeResponses(
+          request,
+          body,
+          requests.length == 1
+              ? [
+                  {
+                    'type': 'function_call',
+                    'call_id': 'waiting',
+                    'name': AskUserToolNames.askUser,
+                    'arguments': jsonEncode({
+                      'questions': [
+                        {'id': 'q', 'question': 'Continue?'},
+                      ],
+                    }),
+                  },
+                ]
+              : [_nativeText('Done')],
+        );
+      };
+      final chat = await openConversation(controller);
+      final sending = controller.sendMessage(ChatInputData(text: 'Ask me'));
+      try {
+        await waitFor(
+          () => questions.pendingRequests.isNotEmpty,
+          'tool question',
+        );
+        expect(
+          jsonEncode(requests.single['tools']),
+          contains('update_user_profile'),
+        );
+        await assistantProvider.updateAssistant(
+          assistant.copyWith(useUserProfile: false),
+        );
+        await sending.timeout(const Duration(seconds: 10));
+        expect(questions.pendingRequests, isEmpty);
+        expect(requests, hasLength(1));
+      } finally {
+        questions.cancelForConversation(chat.id);
+        await ChatActions.cancelActiveGenerationFor(chat.id);
+      }
+    });
+    expect(tester.takeException(), isNull);
+  });
+
   for (final claude in [false, true]) {
     testWidgets(
       'nonstream cancel during checkpoint never starts the pending tool: claude=$claude',

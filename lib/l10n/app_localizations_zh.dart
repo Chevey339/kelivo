@@ -8492,6 +8492,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantEditMemorySwitchSubtitle => '把已保存的记忆注入对话，并允许此助手写入新记忆';
 
   @override
+  String get assistantEditUseUserProfileTitle => '使用用户画像';
+
+  @override
+  String get assistantEditUseUserProfileSubtitle =>
+      '允许此助手在对话和整理记忆时读取、更新你的全局用户画像。';
+
+  @override
   String get assistantEditAutoOrganizeTitle => '自动整理记忆';
 
   @override
@@ -27465,6 +27472,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get assistantEditMemorySwitchSubtitle => '把已保存的记忆注入对话，并允许此助手写入新记忆';
+
+  @override
+  String get assistantEditUseUserProfileTitle => '使用用户画像';
+
+  @override
+  String get assistantEditUseUserProfileSubtitle =>
+      '允许此助手在对话和整理记忆时读取、更新你的全局用户画像。';
 
   @override
   String get assistantEditAutoOrganizeTitle => '自动整理记忆';
@@ -46461,6 +46475,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get assistantEditMemorySwitchSubtitle => '把已儲存的記憶注入對話，並允許此助手寫入新記憶';
+
+  @override
+  String get assistantEditUseUserProfileTitle => '啟用使用者畫像';
+
+  @override
+  String get assistantEditUseUserProfileSubtitle =>
+      '允許此助理在對話和整理記憶時讀取及更新你的全域使用者畫像。';
 
   @override
   String get assistantEditAutoOrganizeTitle => '自動整理記憶';
