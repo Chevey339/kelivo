@@ -1029,15 +1029,19 @@ class BrowserPageViewState extends State<BrowserPage>
         reducedMotion: MediaQuery.disableAnimationsOf(context),
         onProgress: (value) => _visibleCollapseProgress = value,
         builder: (context, progress) {
-          final bottomContentInset =
-              !_blank && defaultTargetPlatform == TargetPlatform.iOS
-              ? BrowserMobileLayout.contentBottomInsetFor(
+          final bottomContentInset = _blank
+              ? 0.0
+              : BrowserMobileLayout.contentBottomInsetFor(
                   bottomSafeInset: viewPadding.bottom,
                   keyboardInset: keyboardInset,
                   viewportResizesForKeyboard: !retainKeyboardBackdrop,
-                  collapseProgress: progress,
-                )
-              : 0.0;
+                  // Resizing Android's WebView during a scroll reflows the page.
+                  // Keep the expanded toolbar's space throughout its animation.
+                  collapseProgress:
+                      defaultTargetPlatform == TargetPlatform.android
+                      ? 0
+                      : progress,
+                );
           return BrowserViewportInsets(
             tabId: _blank ? null : _service.activeTabId,
             viewIdentity: _service.activeTab?.runtimeVersion,

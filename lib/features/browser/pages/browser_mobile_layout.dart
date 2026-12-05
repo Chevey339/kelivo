@@ -6,8 +6,7 @@ import 'package:flutter/physics.dart';
 
 import '../widgets/browser_progressive_edge.dart';
 
-/// The toolbar and its reserved area share the same collapse animation. Native
-/// viewport insets provide that reservation without resizing the WebView.
+/// Reserves toolbar space in the layout unless native viewport insets provide it.
 class BrowserMobileLayout extends StatelessWidget {
   const BrowserMobileLayout({
     super.key,
@@ -145,6 +144,7 @@ class BrowserMobileLayout extends StatelessWidget {
               duration: Duration(
                 milliseconds:
                     defaultTargetPlatform == TargetPlatform.android &&
+                        !viewportResizesForKeyboard &&
                         !MediaQuery.disableAnimationsOf(context)
                     ? 240
                     : 0,

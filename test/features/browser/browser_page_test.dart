@@ -34,25 +34,31 @@ import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/custom_bottom_sheet.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 
+double get _webpageHeight =>
+    find.byKey(const ValueKey('fakeNativeView')).evaluate().single.size!.height;
+
 BrowserPageState _scroll(
   double offset, {
   BrowserScrollPhase phase = BrowserScrollPhase.update,
-  double viewport = 844,
-  double content = 4000,
+  double? viewport,
+  double maxOffset = 3156,
   bool supportsEnd = true,
   bool interacting = true,
   double gestureDelta = 0,
-}) => BrowserPageState(
-  scroll: BrowserScrollState(
-    offset: offset,
-    viewportExtent: viewport,
-    contentExtent: content,
-    phase: phase,
-    supportsScrollEnd: supportsEnd,
-    isUserInteracting: interacting,
-    gestureDelta: gestureDelta,
-  ),
-);
+}) {
+  final height = viewport ?? _webpageHeight;
+  return BrowserPageState(
+    scroll: BrowserScrollState(
+      offset: offset,
+      viewportExtent: height,
+      contentExtent: height + maxOffset,
+      phase: phase,
+      supportsScrollEnd: supportsEnd,
+      isUserInteracting: interacting,
+      gestureDelta: gestureDelta,
+    ),
+  );
+}
 
 void main() {
   late BrowserService service;
@@ -279,19 +285,47 @@ void main() {
   );
 
   browserTestWidgets(
-    'Android collapsed dock retains clearance above the gesture area',
+    'Android webpage footer stays tappable through dock collapse and form keyboard',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       tester.view.viewPadding = const FakeViewPadding(bottom: 24);
       addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.view.resetViewInsets);
       await service.initialize();
       final tab = await service.createTab(url: 'https://example.com');
       await mount(tester);
-      engines[tab.id]!.onChanged(_scroll(180));
-      await tester.pumpAndSettle();
       final address = find.byType(BrowserAddressBar);
+      final viewport = find.byKey(const ValueKey('fakeNativeView'));
+      final engine = engines[tab.id]!;
+      Future<void> checkFooter() async {
+        final bounds = tester.getRect(viewport);
+        expect(bounds.bottom, lessThanOrEqualTo(tester.getRect(address).top));
+        final taps = engine.humanPointerDowns;
+        for (final x in [40.0, bounds.center.dx, bounds.right - 40]) {
+          await tester.tapAt(Offset(x, bounds.bottom - 1));
+        }
+        expect(engine.humanPointerDowns, taps + 3);
+      }
+
+      await checkFooter();
+      final expanded = tester.getRect(viewport);
+      engine.onChanged(_scroll(180));
+      await tester.drag(viewport, const Offset(0, -60));
+      await tester.pumpAndSettle();
       expect(tester.widget<BrowserAddressBar>(address).collapsed, isTrue);
       expect(tester.getRect(address).bottom, lessThanOrEqualTo(844 - 24));
+      expect(tester.getRect(viewport), expanded);
+      await checkFooter();
+
+      for (final inset in [300.0, 120.0, 0.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pump();
+        await checkFooter();
+        await tester.pumpAndSettle();
+        await checkFooter();
+      }
+      expect(tester.getRect(viewport), expanded);
+      expect(engine.viewMounts, 1);
     },
   );
 
@@ -791,7 +825,8 @@ void main() {
         expect(button, findsOneWidget);
         expect(dockBounds.contains(tester.getCenter(button)), isTrue);
       }
-      expect(dockBounds.bottom, viewportBounds.bottom - 10);
+      final layout = tester.getRect(find.byType(BrowserMobileLayout));
+      expect(dockBounds.bottom, layout.bottom - 10);
       final navigation = find.byKey(
         const ValueKey('browserMobileNavigationGroup'),
       );
@@ -801,7 +836,7 @@ void main() {
       expect(engines[tab.id]!.viewDisposals, 0);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
-      expect(tester.getRect(dock).bottom, viewportBounds.bottom - 310);
+      expect(tester.getRect(dock).bottom, layout.bottom - 310);
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       await tester.tap(
@@ -2724,7 +2759,7 @@ void main() {
 
       expectCenteredHost();
       expect(engine.viewMounts, 1);
-      expect(initialBounds.bottom, 844);
+      expect(initialBounds.bottom, lessThan(tester.getRect(addressGlass).top));
       expect(find.byTooltip('More'), findsWidgets);
       expect(find.byType(InkWell), findsNothing);
       expect(find.byType(InkResponse), findsNothing);
@@ -2990,7 +3025,7 @@ void main() {
       await next.up();
       await tester.pump();
       expect(target(), 1);
-      engine.onChanged(_scroll(0, content: 844, interacting: false));
+      engine.onChanged(_scroll(0, maxOffset: 0, interacting: false));
       await tester.pump();
       expect(
         target(),
@@ -3165,7 +3200,12 @@ void main() {
         // A page without a meta viewport has twice as many CSS units as the
         // visible native slot: 24 CSS pixels are twelve logical points.
         engine.onChanged(
-          _scroll(offset, viewport: 1688, content: 4000, phase: phase),
+          _scroll(
+            offset,
+            viewport: _webpageHeight * 2,
+            maxOffset: 2312,
+            phase: phase,
+          ),
         );
       }
 
@@ -3450,7 +3490,7 @@ void main() {
       await mount(tester);
       final engine = engines[tab.id]!;
       for (final offset in [-60.0, 0.0, 7.0, 50.0, 0.0]) {
-        engine.onChanged(_scroll(offset, content: 851, gestureDelta: 20));
+        engine.onChanged(_scroll(offset, maxOffset: 7, gestureDelta: 20));
         await tester.pumpAndSettle();
         expect(
           tester
