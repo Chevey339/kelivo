@@ -1,12 +1,57 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'backup_archive_limits.dart';
 
 import '../../database/backup_portability.dart';
 import '../../models/environment_variable.dart';
 import '../../database/business_settings_router.dart';
 
-/// Pure validation shared by backup preflight and business-data restoration.
+/// Settings decoding and validation shared by backup preflight and business-data restoration.
 final class BackupSettingsValidator {
   BackupSettingsValidator._();
+
+  static Map<String, dynamic> readFile(
+    File file, {
+    required void Function() checkCancelled,
+    String invalid = 'settings.json',
+    String sizeError = 'settings_size',
+  }) {
+    if (!file.existsSync()) throw FormatException(invalid);
+    final input = file.openSync();
+    try {
+      final size = input.lengthSync();
+      if (size <= 0 || size > BackupArchiveLimits.settingsBytes) {
+        throw FormatException(sizeError);
+      }
+      Object? decoded;
+      final decoder = utf8.decoder
+          .fuse(json.decoder)
+          .startChunkedConversion(
+            ChunkedConversionSink<dynamic>.withCallback(
+              (values) => decoded = values.single,
+            ),
+          );
+      final buffer = Uint8List(size.clamp(1, 64 * 1024));
+      var total = 0;
+      while (true) {
+        checkCancelled();
+        final count = input.readIntoSync(buffer);
+        if (count == 0) break;
+        total += count;
+        if (total > size) throw FormatException(sizeError);
+        decoder.add(Uint8List.sublistView(buffer, 0, count));
+      }
+      if (total != size) throw FormatException(sizeError);
+      decoder.close();
+      final value = decoded;
+      if (value is! Map<String, dynamic>) throw FormatException(invalid);
+      return value;
+    } finally {
+      input.closeSync();
+    }
+  }
 
   static const _asrServicesKey = 'asr_services_v1';
   static const _asrSelectedServiceKey = 'asr_selected_service_id_v1';

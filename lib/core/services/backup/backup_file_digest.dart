@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'backup_sha256.dart';
+
 /// Hashes the bytes actually read, optionally copying those same bytes into
 /// a new staging file. Run on a backup worker for large payloads.
 ({int bytes, String sha256}) digestBackupFile(
@@ -22,7 +24,7 @@ import 'package:crypto/crypto.dart';
     }
     final block = buffer ?? Uint8List(input.lengthSync().clamp(1, 1024 * 1024));
     final digest = _FileDigestSink();
-    final hash = sha256.startChunkedConversion(digest);
+    final hash = backupSha256.startChunkedConversion(digest);
     var bytes = 0;
     while (true) {
       checkCancelled?.call();

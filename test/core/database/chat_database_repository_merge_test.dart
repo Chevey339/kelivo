@@ -223,6 +223,120 @@ void main() {
     }
 
     test(
+      'appends legacy pages without replacing local revisions and rolls back a later conflict',
+      () async {
+        final timestamp = DateTime.utc(2026);
+        ChatMessage message(String id, {String? group}) => ChatMessage(
+          id: id,
+          conversationId: 'legacy',
+          role: 'user',
+          content: id,
+          timestamp: timestamp,
+          groupId: group,
+        );
+        await live.putMigrationBatch(
+          conversations: [
+            Conversation(
+              id: 'legacy',
+              title: 'Local',
+              createdAt: timestamp,
+              updatedAt: timestamp,
+            ),
+          ],
+          messages: [
+            (message: message('kept', group: 'occupied'), messageOrder: 5),
+          ],
+          toolEventsByMessageId: const {},
+          geminiSignaturesByMessageId: const {},
+        );
+        final incoming = List.generate(36, (i) => message('new-$i'));
+        await expectLater(
+          live.appendBackupMessages('legacy', [
+            ...incoming,
+            message('collision', group: 'occupied'),
+          ]),
+          throwsA(
+            predicate<Object>(
+              (error) => error.toString().contains('UNIQUE constraint failed'),
+            ),
+          ),
+        );
+        expect(await live.getMessageIds('legacy'), ['kept']);
+        expect(
+          await live.appendBackupMessages('legacy', [
+            message('kept'),
+            ...incoming,
+          ]),
+          36,
+        );
+        expect(await live.appendBackupMessages('legacy', incoming), 0);
+        expect(await live.getMessageIds('legacy'), [
+          'kept',
+          ...incoming.map((m) => m.id),
+        ]);
+        final retained = await live.getConversation('legacy');
+        expect(retained!.title, 'Local');
+        expect(retained.updatedAt.toUtc(), timestamp);
+      },
+    );
+
+    test(
+      'retains deterministic conflict IDs across fingerprint pages',
+      () async {
+        final instant = DateTime.utc(2026, 8, 7, 12);
+        final ids = List.generate(37, (i) => 'page-$i');
+        for (final repo in [live, source]) {
+          await repo.putMigrationBatch(
+            conversations: [
+              Conversation(
+                id: 'paged',
+                title: '分页',
+                createdAt: instant,
+                updatedAt: instant,
+                messageIds: ids,
+                versionSelections: {ids.last: 0},
+              ),
+            ],
+            messages: [
+              for (final (index, id) in ids.indexed)
+                (
+                  message: ChatMessage(
+                    id: id,
+                    conversationId: 'paged',
+                    timestamp: instant,
+                    role: 'assistant',
+                    content: index == 33 && identical(repo, live)
+                        ? 'local edit'
+                        : '正文😀 "$id"',
+                    reasoningText: index == 16
+                        ? 'first line\nsecond line'
+                        : null,
+                  ),
+                  messageOrder: index * 2,
+                ),
+            ],
+            toolEventsByMessageId: {
+              ids[17]: [
+                {'id': 'tool', 'value': 'a"b'},
+              ],
+            },
+            geminiSignaturesByMessageId: {ids[34]: 'signed'},
+          );
+        }
+        await source.close();
+        sourceClosed = true;
+        final first = await live.mergeBackupSnapshot(sourceFile);
+        final remapped = first.remappedConversationIds['paged'];
+        // Previously imported conflicts must still resolve to this exact ID.
+        expect(remapped, 'merge-f3ddb40c9a609871d237693575d571cd');
+        final again = await live.mergeBackupSnapshot(sourceFile);
+        expect(again.remappedConversationIds['paged'], remapped);
+        expect(again.deduplicatedConversations, 1);
+        expect(await live.getMessageIds(remapped!), hasLength(ids.length));
+      },
+    );
+
+    test(
       'inline quotes follow remapped source revisions and repeated imports deduplicate',
       () async {
         await putConversation(
@@ -374,6 +488,50 @@ void main() {
         );
       }
     }
+
+    test(
+      'first merge rolls back a legacy clear beyond the last group',
+      () async {
+        for (final id in ['a-valid', 'b-invalid']) {
+          await source.putMigrationBatch(
+            conversations: [
+              Conversation(
+                id: id,
+                title: id,
+                truncateIndex: id == 'a-valid' ? 1 : 2,
+                messageIds: ['$id-message'],
+              ),
+            ],
+            messages: [
+              (
+                message: ChatMessage(
+                  id: '$id-message',
+                  role: 'user',
+                  content: 'one',
+                  conversationId: id,
+                ),
+                messageOrder: 0,
+              ),
+            ],
+            toolEventsByMessageId: const {},
+            geminiSignaturesByMessageId: const {},
+          );
+        }
+        await source.close();
+        sourceClosed = true;
+        await expectLater(
+          live.mergeBackupSnapshot(sourceFile),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'context_boundary_missing',
+            ),
+          ),
+        );
+        expect(await live.getAllConversations(), isEmpty);
+      },
+    );
 
     test('无冲突 conversation 原 ID 导入且 order/关联数据完整', () async {
       await putConversation(

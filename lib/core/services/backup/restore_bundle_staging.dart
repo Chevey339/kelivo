@@ -993,19 +993,12 @@ final class RestoreBundleStaging {
         cancellable: true,
       ),
     );
-    final file = File(path);
-    if (!file.existsSync()) {
-      throw const FormatException('restore_staging_settings');
-    }
-    final length = file.lengthSync();
-    if (length <= 0 || length > BackupArchiveLimits.settingsBytes) {
-      throw const FormatException('restore_staging_settings');
-    }
-    final decoded = jsonDecode(file.readAsStringSync());
-    if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
-      throw const FormatException('restore_staging_settings');
-    }
-    final settings = decoded.cast<String, dynamic>();
+    final settings = BackupSettingsValidator.readFile(
+      File(path),
+      checkCancelled: ctx.throwIfCancelled,
+      invalid: 'restore_staging_settings',
+      sizeError: 'restore_staging_settings',
+    );
     BackupSettingsValidator.normalizeAndValidate(settings);
     ctx.throwIfCancelled();
     return settings;
@@ -1171,7 +1164,7 @@ final class RestoreBundleStaging {
             args.expectedDatabaseInfo.messageCount) {
       throw const FormatException('restore_staging_database');
     }
-    final database = AppDatabase.open(file: databaseFile);
+    final database = AppDatabase.onRestoreWorker(databaseFile);
     try {
       await BackupPortability.sanitizeDatabase(database);
       await BusinessRestoreService(BusinessRepository(database)).overwrite(

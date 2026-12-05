@@ -273,6 +273,7 @@ void main() {
         parts: [
           const TextPart(_fence),
           FilePart(uri: '${directory.path}/missing.txt', name: 'missing.txt'),
+          const ImagePart(uri: 'DATA:image/png;base64,AA==', unavailable: true),
         ],
       ),
     ]);
@@ -289,6 +290,7 @@ void main() {
     final restored = (await repo.getMessage('r'))!;
     expect(restored.content, _fence);
     expect(restored.parts.whereType<FilePart>().single.unavailable, isTrue);
+    expect(restored.parts.whereType<ImagePart>().single.unavailable, isFalse);
     expect(restored.generationState, GenerationRunState.completed);
     expect(jsonDecode((await rows('source')).single.stateJson)['inputs'], {
       'value': 43,
@@ -882,6 +884,34 @@ void main() {
       await save(backup, 'two', value: 3);
       expect((await merge()).importedConversations, 1);
       expect((await merge()).deduplicatedConversations, 1);
+    },
+  );
+
+  test(
+    'merge preserves the original finish and update times for completed runs',
+    () async {
+      await seed(backup, [message('ui'), message('plain', content: 'Hello')]);
+      await run(backupDb, 'ui');
+      await run(backupDb, 'plain');
+      await save(backup, 'ui');
+      final finished = _anchor.add(const Duration(seconds: 1));
+      final updated = finished.add(const Duration(minutes: 2));
+      await backupDb
+          .update(backupDb.generationRunRows)
+          .write(
+            GenerationRunRowsCompanion(
+              updatedAt: Value(updated),
+              terminalAt: Value(finished),
+            ),
+          );
+
+      expect((await merge()).importedConversations, 1);
+      final copied = await db.select(db.generationRunRows).get();
+      expect(copied, hasLength(2));
+      for (final row in copied) {
+        expect(row.updatedAt.toUtc(), updated);
+        expect(row.terminalAt?.toUtc(), finished);
+      }
     },
   );
 

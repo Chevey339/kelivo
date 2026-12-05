@@ -1,5 +1,6 @@
 import 'dart:isolate';
 
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:sqlite3/common.dart' show SqliteException, SqlError;
@@ -92,6 +93,21 @@ final class UiSearchIndex {
       AND p.kind='text' ORDER BY p.ordinal)), 'kelivo-ui') > 0
     OR EXISTS (SELECT 1 FROM gen_ui_surface_state_rows s WHERE s.revision_id=m.id))
   """;
+
+  Future<void> sealImportedConversation(String conversationId) async {
+    final rows = await db
+        .customSelect(
+          "SELECT m.id FROM message_rows m WHERE m.conversation_id = ? "
+          "AND m.role='assistant' AND $_candidate",
+          variables: [Variable<String>(conversationId)],
+        )
+        .get();
+    for (final ids in rows.map((r) => r.read<String>('id')).slices(32)) {
+      for (final message in await readMessages(ids)) {
+        await seal(message);
+      }
+    }
+  }
 
   Future<void> sealRevisions(Iterable<String> revisionIds) async {
     final ids = revisionIds.toSet().toList();

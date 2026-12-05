@@ -912,9 +912,15 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// A private candidate on an existing restore isolate can execute SQLite
+  /// locally, without copying its message batches to a second worker.
+  factory AppDatabase.onRestoreWorker(File file) =>
+      AppDatabase(_openExecutor(file, onRestoreWorker: true));
+
   static QueryExecutor _openExecutor(
     File file, {
     bool requireExisting = false,
+    bool onRestoreWorker = false,
   }) {
     if (requireExisting &&
         FileSystemEntity.typeSync(file.path, followLinks: false) !=
@@ -922,87 +928,86 @@ class AppDatabase extends _$AppDatabase {
       throw StateError('database_missing_with_prior_data');
     }
     final openingIsolatePort = Isolate.current.controlPort;
-    return NativeDatabase.createInBackground(
-      file,
-      setup: (database) {
-        if (requireExisting && database.userVersion == 0) {
-          throw StateError('database_missing_with_prior_data');
-        }
-        if (!AppDatabase.acceptsLiveSchema(database.userVersion)) {
-          throw StateError('database_schema_version');
-        }
-        // This callback is registered and invoked by SQLite on drift's worker
-        // isolate. Keep it non-deterministic so a multi-row profile query
-        // cannot be folded into a single callback by SQLite.
-        database.createFunction(
-          functionName: _executionIsolateProbeFunction,
-          argumentCount: const AllowedArgumentCount(0),
-          deterministic: false,
-          directOnly: true,
-          function: (_) =>
-              Isolate.current.controlPort == openingIsolatePort ? 1 : 0,
-        );
-        // Range previews receive lengths and presence flags, never text bodies.
-        // Dart's UTF-16 length and trim semantics match in-memory selection.
-        database.createFunction(
-          functionName: 'kelivo_text_length',
-          argumentCount: const AllowedArgumentCount(1),
-          deterministic: true,
-          directOnly: true,
-          function: (args) => (args.single as String).length,
-        );
-        // Background prompts consume a trimmed prefix. Clip on this worker
-        // before transferring text and keep the last Unicode scalar intact.
-        database.createFunction(
-          functionName: 'kelivo_trimmed_prefix',
-          argumentCount: const AllowedArgumentCount(2),
-          deterministic: true,
-          directOnly: true,
-          function: (args) {
-            final text = (args[0] as String? ?? '').trim();
-            final limit = args[1] as int;
-            return text.length <= limit
-                ? text
-                : text.substring(0, utf16SafeTailStart(text, limit));
-          },
-        );
-        database.createFunction(
-          functionName: 'kelivo_timestamp_micros',
-          argumentCount: const AllowedArgumentCount(1),
-          deterministic: true,
-          directOnly: true,
-          function: (args) =>
-              DateTime.parse(args.single as String).microsecondsSinceEpoch,
-        );
-        database.createFunction(
-          functionName: 'kelivo_has_context_content',
-          argumentCount: const AllowedArgumentCount(2),
-          deterministic: true,
-          directOnly: true,
-          function: (args) {
-            final kind = args[0] as String;
-            final payload = args[1] as String;
-            if (kind == 'text') return payload.trim().isNotEmpty ? 1 : 0;
-            if (kind != 'image' && kind != 'file') return 0;
-            try {
-              MessagePart.fromRow(kind, payload);
-              return 1;
-            } on FormatException {
-              return 0;
-            }
-          },
-        );
-        installSearchFunctions(database);
-        database.execute('PRAGMA journal_mode = WAL;');
-        database.execute('PRAGMA foreign_keys = ON;');
-        database.execute('PRAGMA busy_timeout = $busyTimeoutMillis;');
-        database.execute('PRAGMA synchronous = NORMAL;');
-        database.execute(
-          'PRAGMA wal_autocheckpoint = $walAutoCheckpointPages;',
-        );
-        database.execute('PRAGMA journal_size_limit = $journalSizeLimitBytes;');
-      },
-    );
+    void setup(sqlite.Database database) {
+      if (requireExisting && database.userVersion == 0) {
+        throw StateError('database_missing_with_prior_data');
+      }
+      if (!AppDatabase.acceptsLiveSchema(database.userVersion)) {
+        throw StateError('database_schema_version');
+      }
+      // This callback is registered and invoked by SQLite on drift's worker
+      // isolate. Keep it non-deterministic so a multi-row profile query
+      // cannot be folded into a single callback by SQLite.
+      database.createFunction(
+        functionName: _executionIsolateProbeFunction,
+        argumentCount: const AllowedArgumentCount(0),
+        deterministic: false,
+        directOnly: true,
+        function: (_) =>
+            Isolate.current.controlPort == openingIsolatePort ? 1 : 0,
+      );
+      // Range previews receive lengths and presence flags, never text bodies.
+      // Dart's UTF-16 length and trim semantics match in-memory selection.
+      database.createFunction(
+        functionName: 'kelivo_text_length',
+        argumentCount: const AllowedArgumentCount(1),
+        deterministic: true,
+        directOnly: true,
+        function: (args) => (args.single as String).length,
+      );
+      // Background prompts consume a trimmed prefix. Clip on this worker
+      // before transferring text and keep the last Unicode scalar intact.
+      database.createFunction(
+        functionName: 'kelivo_trimmed_prefix',
+        argumentCount: const AllowedArgumentCount(2),
+        deterministic: true,
+        directOnly: true,
+        function: (args) {
+          final text = (args[0] as String? ?? '').trim();
+          final limit = args[1] as int;
+          return text.length <= limit
+              ? text
+              : text.substring(0, utf16SafeTailStart(text, limit));
+        },
+      );
+      database.createFunction(
+        functionName: 'kelivo_timestamp_micros',
+        argumentCount: const AllowedArgumentCount(1),
+        deterministic: true,
+        directOnly: true,
+        function: (args) =>
+            DateTime.parse(args.single as String).microsecondsSinceEpoch,
+      );
+      database.createFunction(
+        functionName: 'kelivo_has_context_content',
+        argumentCount: const AllowedArgumentCount(2),
+        deterministic: true,
+        directOnly: true,
+        function: (args) {
+          final kind = args[0] as String;
+          final payload = args[1] as String;
+          if (kind == 'text') return payload.trim().isNotEmpty ? 1 : 0;
+          if (kind != 'image' && kind != 'file') return 0;
+          try {
+            MessagePart.fromRow(kind, payload);
+            return 1;
+          } on FormatException {
+            return 0;
+          }
+        },
+      );
+      installSearchFunctions(database);
+      database.execute('PRAGMA journal_mode = WAL;');
+      database.execute('PRAGMA foreign_keys = ON;');
+      database.execute('PRAGMA busy_timeout = $busyTimeoutMillis;');
+      database.execute('PRAGMA synchronous = NORMAL;');
+      database.execute('PRAGMA wal_autocheckpoint = $walAutoCheckpointPages;');
+      database.execute('PRAGMA journal_size_limit = $journalSizeLimitBytes;');
+    }
+
+    return onRestoreWorker
+        ? NativeDatabase(file, setup: setup)
+        : NativeDatabase.createInBackground(file, setup: setup);
   }
 
   /// Registers the functions the message search index runs on its worker.

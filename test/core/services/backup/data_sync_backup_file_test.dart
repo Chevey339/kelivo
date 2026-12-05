@@ -236,7 +236,7 @@ class _RecordingClearChatService extends ChatService {
   }) async {
     replaced = true;
     replacedConversations = conversations;
-    replacedMessages = messages;
+    replacedMessages = messages.toList();
   }
 
   @override
@@ -5909,6 +5909,103 @@ void main() {
           ),
         );
         expect(chatService.replaceCalls, 1);
+      },
+    );
+
+    test(
+      'legacy merge only fills missing tool results and signatures',
+      () async {
+        final chat = ChatService();
+        await chat.init();
+        addTearDown(chat.close);
+        final local = await chat.createConversation();
+        ChatMessage reply(String id, String conversationId, {String? result}) =>
+            ChatMessage(
+              id: id,
+              conversationId: conversationId,
+              role: 'assistant',
+              parts: [
+                const TextPart('answer'),
+                if (result != null)
+                  ToolCallPart(jsonEncode({'id': 'tool', 'result': result})),
+              ],
+            );
+        final existing = reply('existing', local.id, result: 'local');
+        await chat.addMessageDirectly(local.id, existing);
+        final repository = chat.chatRepositoryOrNull!;
+        await repository.setProviderArtifact(
+          existing.id,
+          'gemini_thought_signature',
+          'local signature',
+        );
+        final imported = Conversation(
+          id: 'imported',
+          title: 'Imported',
+          messageIds: const ['embedded', 'missing'],
+        );
+        final messages = [
+          existing,
+          reply('embedded', imported.id, result: 'embedded'),
+          reply('missing', imported.id),
+        ];
+        final chatsFile = File('${root.path}/artifact_merge.json');
+        await chatsFile.writeAsString(
+          jsonEncode({
+            'conversations': [
+              local.copyWith(messageIds: [existing.id]).toJson(),
+              imported.toJson(),
+            ],
+            'messages': messages.map((m) => m.toJson()).toList(),
+            'toolEvents': {
+              for (final m in messages)
+                m.id: [
+                  {'id': 'tool', 'result': 'backup'},
+                ],
+            },
+            'geminiThoughtSigs': {
+              for (final m in messages) m.id: 'backup signature',
+            },
+          }),
+        );
+        final zipFile = File('${root.path}/legacy_artifacts.zip');
+        final encoder = ZipFileEncoder();
+        encoder.create(zipFile.path);
+        encoder.addFileSync(validSettingsFile, 'settings.json');
+        encoder.addFileSync(chatsFile, 'chats.json');
+        encoder.closeSync();
+
+        await DataSync(
+          businessRepository: businessRepository,
+          chatService: chat,
+        ).restoreFromLocalFile(
+          zipFile,
+          _withoutAssets,
+          mode: RestoreMode.merge,
+        );
+
+        for (final entry in {
+          'existing': 'local',
+          'embedded': 'embedded',
+          'missing': 'backup',
+        }.entries) {
+          expect(
+            (await repository.getToolEvents(entry.key)).single['result'],
+            entry.value,
+          );
+        }
+        expect(
+          await repository.getGeminiThoughtSignature(existing.id),
+          'local signature',
+        );
+        expect(
+          await repository.getGeminiThoughtSignature('missing'),
+          'backup signature',
+        );
+        expect(chat.getToolEvents('missing'), isEmpty);
+        expect(chat.getGeminiThoughtSignature('missing'), isNull);
+        await chat.loadMessages(imported.id);
+        expect(chat.getToolEvents('missing').single['result'], 'backup');
+        expect(chat.getGeminiThoughtSignature('embedded'), 'backup signature');
       },
     );
 

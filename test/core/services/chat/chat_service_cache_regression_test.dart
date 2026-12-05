@@ -269,6 +269,52 @@ void main() {
     );
   });
   test(
+    'merging tool results into loaded history respects the cache budget',
+    () async {
+      final service = createService();
+      await service.init();
+      final conversation = await service.createConversation();
+      final ids = List.generate(24, (i) => 'reply-$i');
+      for (final id in ids) {
+        await service.addMessageDirectly(
+          conversation.id,
+          ChatMessage(
+            id: id,
+            conversationId: conversation.id,
+            role: 'assistant',
+            content: 'ok',
+          ),
+        );
+      }
+      expect(
+        await service.loadMessages(conversation.id),
+        hasLength(ids.length),
+      );
+      final body = 'x' * (512 * 1024);
+      await service.mergeBackupArtifacts({
+        for (final id in ids)
+          id: [
+            {'id': id, 'result': body},
+          ],
+      }, const {});
+
+      final cached = service.getMessages(conversation.id);
+      expect(cached.length, lessThan(ids.length));
+      expect(
+        service.debugCachedMessageBytes,
+        lessThanOrEqualTo(8 * 1024 * 1024),
+      );
+      for (final message in cached) {
+        expect(message.parts.whereType<ToolCallPart>(), hasLength(1));
+        expect(service.getToolEvents(message.id).single['id'], message.id);
+      }
+      final evicted = ids.firstWhere((id) => service.getToolEvents(id).isEmpty);
+      final reloaded = (await service.loadMessagesByIds([evicted])).single;
+      expect(service.getToolEventsForMessage(reloaded).single['result'], body);
+    },
+  );
+
+  test(
     'current conversation and retained request snapshots obey cache ownership',
     () async {
       final service = createService();

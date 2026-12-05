@@ -415,11 +415,13 @@ final class UiStateRepository {
 
   /// Called with the actual ordered parts written in the current transaction.
   Future<void> reconcileSource(ChatMessage message) async {
+    final revisionId = message.id;
+    final conversationId = message.conversationId;
     final rows = await (_db.select(
       _db.genUiSurfaceStateRows,
-    )..where((t) => t.revisionId.equals(message.id))).get();
+    )..where((t) => t.revisionId.equals(revisionId))).get();
     if (rows.isEmpty &&
-        !_allLeases.any((lease) => lease.owner.revisionId == message.id)) {
+        !_allLeases.any((lease) => lease.owner.revisionId == revisionId)) {
       return;
     }
     final hashes = <String, String>{};
@@ -434,7 +436,7 @@ final class UiStateRepository {
       if (hashes[row.surfaceKey] != row.sourceHash) {
         await (_db.delete(_db.genUiSurfaceStateRows)..where(
               (t) =>
-                  t.revisionId.equals(message.id) &
+                  t.revisionId.equals(revisionId) &
                   t.surfaceKey.equals(row.surfaceKey),
             ))
             .go();
@@ -442,8 +444,8 @@ final class UiStateRepository {
     }
     afterCommit(() {
       for (final lease in List.of(_allLeases)) {
-        if (lease.owner.revisionId == message.id &&
-            (lease.conversationId != message.conversationId ||
+        if (lease.owner.revisionId == revisionId &&
+            (lease.conversationId != conversationId ||
                 hashes[lease.owner.surfaceKey] != lease.sourceHash)) {
           _revokeLease(lease);
         }

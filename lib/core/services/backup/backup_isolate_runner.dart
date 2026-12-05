@@ -418,19 +418,30 @@ final class _ThrottledProgressReporter {
   int? _lastTotal;
   BackupProgress? _pending;
   var _emittedPhaseFinal = false;
+  var _emittedByteMidpoint = false;
 
   void report(BackupProgress progress) {
     final nowMs = _elapsed.elapsedMilliseconds;
     final phaseChanged = progress.phase != _lastPhase;
     if (phaseChanged) {
       _emittedPhaseFinal = false;
+      _emittedByteMidpoint = false;
     }
     final becameIndeterminate = progress.total == null && _lastTotal != null;
     final reachedEnd =
         progress.total != null && progress.processed >= progress.total!;
     final isFinal = reachedEnd && !_emittedPhaseFinal;
     final due = _lastEmitMs == null || nowMs - _lastEmitMs! >= _minIntervalMs;
-    if (phaseChanged || isFinal || due || becameIndeterminate) {
+    // A fast file copy can finish within one timer interval. Keep a useful
+    // in-flight cancellation/progress point without sending every chunk.
+    final byteMidpoint =
+        !_emittedByteMidpoint &&
+        progress.unit == BackupProgressUnit.bytes &&
+        progress.total != null &&
+        !reachedEnd &&
+        progress.processed * 2 >= progress.total!;
+    if (phaseChanged || isFinal || due || becameIndeterminate || byteMidpoint) {
+      if (byteMidpoint) _emittedByteMidpoint = true;
       if (reachedEnd) {
         _emittedPhaseFinal = true;
       }

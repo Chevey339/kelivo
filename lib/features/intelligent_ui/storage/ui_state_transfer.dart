@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import 'package:Kelivo/core/database/app_database.dart';
@@ -266,6 +267,99 @@ final class UiStateTransfer {
     return result;
   }
 
+  /// SQLite has already copied the text byte-for-byte. Only revisions with
+  /// saved overrides need their source programs decoded. Ordinary generation
+  /// runs carry the same terminal state without loading either message body.
+  Future<void> copyFromBackup({
+    required String sourceConversationId,
+    required String targetConversationId,
+    required Map<String, String> messageIdMap,
+  }) async {
+    final owners = await db
+        .customSelect(
+          'SELECT m.id, EXISTS (SELECT 1 FROM merge_source.gen_ui_surface_state_rows s '
+          'WHERE s.revision_id = m.id) AS has_state FROM merge_source.message_rows m '
+          "WHERE m.conversation_id = ? AND m.role = 'assistant' AND (has_state OR "
+          'EXISTS (SELECT 1 FROM merge_source.generation_run_rows r WHERE r.target_revision_id = m.id))',
+          variables: [Variable<String>(sourceConversationId)],
+        )
+        .get();
+    final saved = owners
+        .where((r) => r.read<bool>('has_state'))
+        .map((r) => r.read<String>('id'));
+    for (final ids in saved.slices(16)) {
+      await copy(
+        sources: await read(
+          source: UiTransferDatabase.mergeSource,
+          revisionIds: ids,
+        ),
+        messageIdMap: {for (final id in ids) id: messageIdMap[id]!},
+        targetConversationId: targetConversationId,
+      );
+    }
+    final runsOnly = owners
+        .where((r) => !r.read<bool>('has_state'))
+        .map((r) => r.read<String>('id'));
+    for (final ids in runsOnly.slices(256)) {
+      final runs = await db
+          .customSelect(
+            'SELECT r.*, m.is_streaming AS source_streaming FROM merge_source.generation_run_rows r '
+            'JOIN merge_source.message_rows m ON m.id = r.target_revision_id '
+            "WHERE m.id IN (${List.filled(ids.length, '?').join(',')}) "
+            'ORDER BY r.created_at DESC, r.updated_at DESC, r.id DESC',
+            variables: ids.map(Variable<String>.new).toList(),
+          )
+          .get();
+      final seen = <String>{};
+      await db.batch((batch) {
+        for (final row in runs) {
+          final run = db.generationRunRows.map(row.data);
+          if (!seen.add(run.targetRevisionId)) continue;
+          final state = GenerationRunState.fromDatabase(run.state);
+          batch.insert(
+            db.generationRunRows,
+            _copiedRun(
+              oldRun: run,
+              generation:
+                  row.read<bool>('source_streaming') || !state.isTerminal
+                  ? GenerationRunState.interrupted
+                  : state,
+              targetConversationId: targetConversationId,
+              targetId: messageIdMap[run.targetRevisionId]!,
+              createdAt: run.createdAt,
+            ),
+          );
+        }
+      });
+    }
+  }
+
+  GenerationRunRowsCompanion _copiedRun({
+    required GenerationRunRow? oldRun,
+    required GenerationRunState generation,
+    required String targetConversationId,
+    required String targetId,
+    required DateTime createdAt,
+  }) {
+    final terminalAt = [
+      DateTime.now().toUtc(),
+      createdAt,
+      if (oldRun != null) oldRun.updatedAt,
+    ].reduce((a, b) => a.isAfter(b) ? a : b);
+    return GenerationRunRowsCompanion.insert(
+      id: const Uuid().v4(),
+      conversationId: targetConversationId,
+      targetRevisionId: targetId,
+      state: generation.databaseValue,
+      createdAt: createdAt,
+      updatedAt: oldRun?.terminalAt == null ? terminalAt : oldRun!.updatedAt,
+      terminalAt: Value(oldRun?.terminalAt ?? terminalAt),
+      errorCode: Value(
+        generation == GenerationRunState.completed ? null : oldRun?.errorCode,
+      ),
+    );
+  }
+
   Future<void> copy({
     required Map<String, UiRevisionTransfer> sources,
     required Map<String, String> messageIdMap,
@@ -288,32 +382,15 @@ final class UiStateTransfer {
       final generation = source.generation;
       if (generation != null) {
         if (target.run != null) throw StateError('genui_copy_target_not_new');
-        final now = DateTime.now().toUtc();
-        final oldRun = source.run;
-        final createdAt = oldRun?.createdAt ?? source.message.timestamp;
-        final terminalAt = [
-          now,
-          createdAt,
-          if (oldRun != null) oldRun.updatedAt,
-        ].reduce((a, b) => a.isAfter(b) ? a : b);
         await db
             .into(db.generationRunRows)
             .insert(
-              GenerationRunRowsCompanion.insert(
-                id: const Uuid().v4(),
-                conversationId: targetConversationId,
-                targetRevisionId: entry.value,
-                state: generation.databaseValue,
-                createdAt: createdAt,
-                updatedAt: oldRun?.terminalAt == null
-                    ? terminalAt
-                    : oldRun!.updatedAt,
-                terminalAt: Value(oldRun?.terminalAt ?? terminalAt),
-                errorCode: Value(
-                  generation == GenerationRunState.completed
-                      ? null
-                      : oldRun?.errorCode,
-                ),
+              _copiedRun(
+                oldRun: source.run,
+                generation: generation,
+                targetConversationId: targetConversationId,
+                targetId: entry.value,
+                createdAt: source.run?.createdAt ?? source.message.timestamp,
               ),
             );
       }

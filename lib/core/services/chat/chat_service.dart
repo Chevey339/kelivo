@@ -3113,52 +3113,115 @@ class ChatService extends ChangeNotifier {
     }
   }
 
+  Future<Set<String>> existingBackupMessageIds(Iterable<String> ids) async {
+    if (!_initialized) await init();
+    return {
+      ...await _repo.existingBackupMessageIds(ids),
+      for (final id in _temporaryConversationIds)
+        for (final m in _messagesCache[id] ?? const <ChatMessage>[]) m.id,
+    };
+  }
+
+  Future<void> mergeBackupArtifacts(
+    Map<String, List<Map<String, dynamic>>> toolEvents,
+    Map<String, String> signatures,
+  ) async {
+    if (toolEvents.isEmpty && signatures.isEmpty) return;
+    if (!_initialized) await init();
+    final temporaryIds = {
+      for (final id in _temporaryConversationIds)
+        for (final message in _messagesCache[id] ?? const <ChatMessage>[])
+          message.id,
+    };
+    await _repo.mergeBackupArtifacts(
+      toolEvents: toolEvents,
+      signatures: signatures,
+      temporaryMessageIds: temporaryIds,
+    );
+    for (final id in temporaryIds) {
+      if (toolEvents.containsKey(id) && getToolEvents(id).isEmpty) {
+        await setToolEvents(id, toolEvents[id]!);
+      }
+      if (signatures.containsKey(id) &&
+          (getGeminiThoughtSignature(id) ?? '').isEmpty) {
+        await setGeminiThoughtSignature(id, signatures[id]!);
+      }
+    }
+    // Refresh one retained revision at a time. Its persisted parts include
+    // the new tool result, so normal cache eviction charges its full size.
+    final cachedIds = [
+      for (final entry in _messagesCache.entries)
+        if (!_temporaryConversationIds.contains(entry.key))
+          for (final message in entry.value)
+            if (toolEvents.containsKey(message.id) ||
+                signatures.containsKey(message.id))
+              message.id,
+    ];
+    for (final id in cachedIds) {
+      final previous = _cachedMessage(id);
+      if (previous == null) continue;
+      final message = previous.isStreaming
+          ? previous
+          : await _repo.getMessage(id);
+      if (message == null) continue;
+      await _cacheMessageArtifacts(
+        [message],
+        beforePublish: () =>
+            identical(_cachedMessage(id), previous) &&
+            _replaceCachedMessage(message),
+      );
+    }
+    _enforceMessageCacheLimits();
+    if (toolEvents.isNotEmpty) await _backfillAssetReferencesForCurrentRoot();
+    notifyListeners();
+  }
+
+  Future<void> appendMessagesFromBackup(
+    String conversationId,
+    Iterable<ChatMessage> messages,
+  ) async {
+    if (!_initialized) await init();
+    if (_temporaryConversationIds.contains(conversationId)) {
+      for (final m in messages) {
+        await addMessageDirectly(conversationId, m);
+      }
+      return;
+    }
+    final count = await _repo.appendBackupMessages(conversationId, messages);
+    if (count == 0) return;
+    _messagesCache.remove(conversationId);
+    _messageOrderIds.remove(conversationId);
+    _messageCounts.remove(conversationId);
+    await _backfillAssetReferencesForCurrentRoot();
+    await _refreshConversation(conversationId);
+    _bumpContextRevision(conversationId);
+    notifyListeners();
+  }
+
   Future<void> restoreConversation(
     Conversation conversation,
     List<ChatMessage> messages,
   ) async {
     if (!_initialized) await init();
-    // Ensure messageIds are in the same order
-    final ids = messages.map((m) => m.id).toList();
-    final restored = Conversation(
-      id: conversation.id,
-      title: conversation.title,
-      createdAt: conversation.createdAt,
-      updatedAt: conversation.updatedAt,
-      messageIds: ids,
-      isPinned: conversation.isPinned,
-      mcpServerIds: List.of(conversation.mcpServerIds),
-      truncateIndex: conversation.truncateIndex,
-      assistantId: conversation.assistantId,
-      versionSelections: Map<String, int>.from(conversation.versionSelections),
-      summary: conversation.summary,
-      lastSummarizedMessageCount: conversation.lastSummarizedMessageCount,
-      chatSuggestions: List<String>.of(conversation.chatSuggestions),
-      injectedMemoryHash: conversation.injectedMemoryHash,
-      lastMemoryExtractedOrder: conversation.lastMemoryExtractedOrder,
-      chatModelProvider: conversation.chatModelProvider,
-      chatModelId: conversation.chatModelId,
-      extras: conversation.extras,
-    );
     await _repo.putMigrationBatch(
-      conversations: [restored],
-      messages: [
-        for (final (index, message) in messages.indexed)
-          (message: message, messageOrder: index),
-      ],
+      conversations: [conversation],
+      messages: messages.indexed.map(
+        (entry) => (message: entry.$2, messageOrder: entry.$1),
+      ),
       toolEventsByMessageId: const {},
       geminiSignaturesByMessageId: const {},
     );
     await _backfillAssetReferencesForCurrentRoot();
-    await _refreshConversation(restored.id);
-
-    // Update caches
-    _messagesCache[restored.id] = List.of(messages);
-    _messageOrderIds[restored.id] = messages
-        .map((message) => message.id)
-        .toList(growable: true);
-    _messageCounts[restored.id] = messages.length;
-    _bumpContextRevision(restored.id);
+    await _refreshConversation(conversation.id);
+    if (_temporaryConversationIds.contains(conversation.id)) {
+      _messagesCache[conversation.id] = List.of(messages);
+      _messageOrderIds[conversation.id] = messages.map((m) => m.id).toList();
+    } else {
+      _messagesCache.remove(conversation.id);
+      _messageOrderIds.remove(conversation.id);
+    }
+    _messageCounts[conversation.id] = messages.length;
+    _bumpContextRevision(conversation.id);
     _bumpConversationListRevision();
     notifyListeners();
   }
@@ -3209,21 +3272,10 @@ class ChatService extends ChangeNotifier {
     if (!_initialized) await init();
     await _contextCompression?.cancelAll();
 
-    final nextOrderByConversation = <String, int>{};
-    final orderedMessages = <({ChatMessage message, int messageOrder})>[];
-    for (final message in messages) {
-      final messageOrder = nextOrderByConversation.update(
-        message.conversationId,
-        (value) => value + 1,
-        ifAbsent: () => 0,
-      );
-      orderedMessages.add((message: message, messageOrder: messageOrder));
-    }
-
     await _repo.composerDrafts.overwrite(() async {
       await _repo.replaceBackupData(
         conversations: conversations,
-        messages: orderedMessages,
+        messages: ChatDatabaseRepository.orderBackupMessages(messages),
         toolEventsByMessageId: toolEventsByMessageId,
         geminiSignaturesByMessageId: geminiSignaturesByMessageId,
       );
