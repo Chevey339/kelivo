@@ -39,6 +39,7 @@ Widget _buildHarness({
   required Widget child,
   Brightness brightness = Brightness.light,
   SettingsProvider? settings,
+  Locale? locale,
 }) {
   SharedPreferences.setMockInitialValues(const {});
   return MultiProvider(
@@ -56,6 +57,7 @@ Widget _buildHarness({
     ],
     child: MaterialApp(
       theme: ThemeData(brightness: brightness),
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: child),
@@ -306,6 +308,42 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text(label), findsNothing);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('reasoning duration uses the localized seconds unit', (
+    tester,
+  ) async {
+    final startedAt = DateTime(2026, 1, 1, 12);
+    await tester.pumpWidget(
+      _buildHarness(
+        locale: const Locale('ru'),
+        child: ChatMessageWidget(
+          message: ChatMessage(
+            id: 'timed-reasoning',
+            role: 'assistant',
+            conversationId: 'c',
+            parts: const [ReasoningPart('THINK_PLAN'), TextPart('BODY')],
+          ),
+          showModelIcon: false,
+          reasoningSegments: [
+            ReasoningSegment(
+              text: 'THINK_PLAN',
+              expanded: false,
+              loading: false,
+              startAt: startedAt,
+              finishedAt: startedAt.add(const Duration(milliseconds: 2400)),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    final context = tester.element(find.byType(ChatMessageWidget));
+    final unit = AppLocalizations.of(context)!.workspaceToolDurationSec('2.4');
+    expect(unit, isNot('2.4s'));
+    expect(find.text('($unit)'), findsOneWidget);
+    expect(find.text('(2.4s)'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

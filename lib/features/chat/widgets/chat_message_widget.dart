@@ -6029,7 +6029,8 @@ class _ChainOfThoughtReasoningStepState
         widget.step.finishedAt ??
         (widget.step.loading ? DateTime.now() : start);
     final ms = end.difference(start).inMilliseconds;
-    return '(${(ms / 1000).toStringAsFixed(1)}s)';
+    final seconds = (ms / 1000).toStringAsFixed(1);
+    return '(${AppLocalizations.of(context)!.workspaceToolDurationSec(seconds)})';
   }
 
   void _syncElapsedTimer() {
@@ -8705,7 +8706,8 @@ class _ReasoningSectionState extends State<_ReasoningSection> {
     if (start == null) return '';
     final end = widget.finishedAt ?? (widget.loading ? DateTime.now() : start);
     final ms = end.difference(start).inMilliseconds;
-    return '(${(ms / 1000).toStringAsFixed(1)}s)';
+    final seconds = (ms / 1000).toStringAsFixed(1);
+    return '(${AppLocalizations.of(context)!.workspaceToolDurationSec(seconds)})';
   }
 
   void _syncElapsedTimer() {
