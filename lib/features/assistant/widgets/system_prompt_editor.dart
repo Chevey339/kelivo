@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:re_editor/re_editor.dart' show EditorInputConnectionScope;
 
 import '../../../l10n/app_localizations.dart';
 
@@ -450,7 +451,10 @@ class _SystemPromptEditorState extends State<SystemPromptEditor> {
         );
 
         final input = _androidPrompt
-            ? AndroidFlutterInputScope(connect: _connectAndroid, child: editor)
+            ? EditorInputConnectionScope(
+                connect: _connectAndroid,
+                child: editor,
+              )
             : editor;
         final material = MaterialLocalizations.of(context);
         String pageLabel(int page) =>

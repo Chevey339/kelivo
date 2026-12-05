@@ -1,4 +1,5 @@
 #include "my_application.h"
+#include "ime_cursor.h"
 
 #include <flutter_linux/flutter_linux.h>
 #include <gio/gio.h>
@@ -106,6 +107,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
+  register_ime_cursor(view);
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
   g_autoptr(FlStandardMethodCodec) startup_codec = fl_standard_method_codec_new();

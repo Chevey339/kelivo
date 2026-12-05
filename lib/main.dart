@@ -32,6 +32,7 @@ import 'core/services/linux_window_service.dart';
 import 'desktop/desktop_tray_controller.dart';
 import 'desktop/windows_paste_fix.dart';
 import 'shared/text_input/android_ime_selection.dart';
+import 'shared/text_input/desktop_ime_connection.dart';
 // import 'package:logging/logging.dart' as logging;
 // Theme is now managed in SettingsProvider
 import 'theme/theme_factory.dart';
@@ -1553,14 +1554,15 @@ class MyApp extends StatelessWidget {
                       ),
                     ),
                   );
+                  final inputScope = DesktopImeConnection.wrap(appWithOverlays);
                   // Enforce app font as a default across the tree for Texts without explicit family
                   return AnnotatedRegion<SystemUiOverlayStyle>(
                     value: overlay,
                     child: effectiveAppFont == null
-                        ? appWithOverlays
+                        ? inputScope
                         : DefaultTextStyle.merge(
                             style: TextStyle(fontFamily: effectiveAppFont),
-                            child: appWithOverlays,
+                            child: inputScope,
                           ),
                   );
                 },

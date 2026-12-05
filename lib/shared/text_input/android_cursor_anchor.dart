@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:re_editor/re_editor.dart' show CodeInputCaret;
+import 'package:re_editor/re_editor.dart' show EditorInputGeometry;
 
 /// Reads the painted caret after layout, only while the Android IME requests
 /// it. Scrolling and ancestor transforms can move it without a text edit.
@@ -101,29 +101,7 @@ class AndroidCursorAnchor {
   }
 
   ({Rect rect, int flags})? _marker() {
-    final input = client;
-    final CodeInputCaret? layout;
-    if (input is EditableTextState) {
-      if (!input.mounted) return null;
-      final editor = input.renderEditable;
-      final selection = editor.selection;
-      if (!editor.attached ||
-          !editor.hasSize ||
-          selection == null ||
-          !selection.isValid) {
-        return null;
-      }
-      layout = CodeInputCaret(
-        editor,
-        editor.getLocalRectForCaret(
-          selection.isCollapsed
-              ? selection.extent
-              : TextPosition(offset: selection.start),
-        ),
-      );
-    } else {
-      layout = CodeInputCaret.fromClient(input);
-    }
+    final layout = EditorInputGeometry.fromClient(client);
     if (layout == null) return null;
     final bounds = Offset.zero & layout.editor.size;
     final caret = layout.rect;

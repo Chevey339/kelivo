@@ -926,7 +926,10 @@ class LongMessageEditorState extends State<LongMessageEditor>
       );
       return _document?.nativeInputEnabled == true &&
               widget.inputConnectionFactory == null
-          ? AndroidFlutterInputScope(child: field)
+          ? EditorInputConnectionScope(
+              connect: AndroidFlutterInputConnection.new,
+              child: field,
+            )
           : field;
     }
     final theme = Theme.of(context);
