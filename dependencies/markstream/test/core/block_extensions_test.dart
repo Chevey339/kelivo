@@ -97,10 +97,9 @@ void main() {
     expect(open.tex, 'x+y');
     expect(open.closed, isFalse);
     expect(
-      const BlockParser(options: ParserOptions.commonMark())
-          .parse('\$\$\nx+y')
-          .children
-          .single,
+      const BlockParser(
+        options: ParserOptions.commonMark(),
+      ).parse('\$\$\nx+y').children.single,
       isA<ParagraphNode>(),
     );
   });
@@ -127,12 +126,9 @@ void main() {
     expect(list.children.first.children.single, isA<ParagraphNode>());
     expect(list.children.first.markerSpan!.slice(source), '[x] ');
     expect(
-      const BlockParser(options: ParserOptions.commonMark())
-          .parse(source)
-          .children
-          .single
-          .children
-          .first,
+      const BlockParser(
+        options: ParserOptions.commonMark(),
+      ).parse(source).children.single.children.first,
       isA<ListItemNode>().having((n) => n.checked, 'checked', isNull),
     );
   });
@@ -178,7 +174,7 @@ void main() {
       isA<ParagraphNode>(),
     );
     expect(
-      parser.parse('intro\na | b\n--- | ---').children.single,
+      parser.parse('a | b\nintro\n--- | ---').children.single,
       isA<ParagraphNode>(),
     );
     final table = parser
@@ -190,12 +186,55 @@ void main() {
       'line',
     );
     expect(
-      const BlockParser(options: ParserOptions.commonMark())
-          .parse('a | b\n--- | ---')
-          .children
-          .single,
+      const BlockParser(
+        options: ParserOptions.commonMark(),
+      ).parse('a | b\n--- | ---').children.single,
       isA<ParagraphNode>(),
     );
+  });
+  test('a table immediately after a bold label keeps its rows and spans', () {
+    const label = '**4. 可用工具探测**';
+    const header = '| 工具 | 状态 |';
+    const source =
+        '$label\n$header\n|---|---|\n'
+        '| python / python3 | 未安装 |\n| node | 未安装 |\n| perl | 未安装 |\n'
+        '| awk | 可用（`1+2+…+100 = 5050` ✔） |\n| bc | 可用（1.37.0） |';
+    final blocks = const MarkdownParser().parse(source).children;
+    expect(blocks.map((n) => n.type), ['paragraph', 'table']);
+    expect(blocks.first.span.slice(source), label);
+    expect(blocks.first.children.single.type, 'strong');
+    final table = blocks.last as TableNode;
+    expect(table.span.slice(source), source.substring(label.length + 1));
+    expect(table.children.first.span.slice(source), header);
+    expect(table.children.map((row) => _text(row.children.first)), [
+      '工具',
+      'python / python3',
+      'node',
+      'perl',
+      'awk',
+      'bc',
+    ]);
+    final status = table.children[4].children[1];
+    expect(
+      status.children.whereType<CodeSpanNode>().single.code,
+      '1+2+…+100 = 5050',
+    );
+  });
+  test('a table splits only the last line of a nested paragraph', () {
+    const source =
+        '> - first\r\n>   second\r\n>   A | B\r\n>   --- | ---\r\n>   one | two';
+    final quote = parser.parse(source).children.single as BlockQuoteNode;
+    final list = quote.children.single as ListNode;
+    final blocks = list.children.single.children;
+    expect(blocks.map((n) => n.type), ['paragraph', 'table']);
+    expect(_text(blocks.first), 'first\nsecond');
+    expect(blocks.first.span.slice(source), 'first\r\n>   second');
+    final table = blocks.last as TableNode;
+    expect(table.children.first.span.slice(source), 'A | B');
+    expect(table.children.map((row) => row.children.map(_text).toList()), [
+      ['A', 'B'],
+      ['one', 'two'],
+    ]);
   });
   test('tables remain inside list and quote containers', () {
     const source = '> - A | B\n>   --- | ---\n>   one | two\n> - Next';
@@ -248,18 +287,21 @@ void main() {
     expect(nested.children.single, isA<DetailsNode>());
     expect((nested.children.single as DetailsNode).closed, isTrue);
   });
-  test('details closing tags in code are literal; an open container stays open', () {
-    const source =
-        '<details><summary>A</summary>\n\n`</details>`\n\n```html\n</details>\n```';
-    final details = parser.parse(source).children.single as DetailsNode;
-    expect(details.closed, isFalse);
-    expect(details.children.last, isA<CodeBlockNode>());
-    expect(_text(details.children[1]), '`</details>`');
-    expect(
-      parser.parse('<detailsx>Text</detailsx>').children.single,
-      isA<ParagraphNode>(),
-    );
-  });
+  test(
+    'details closing tags in code are literal; an open container stays open',
+    () {
+      const source =
+          '<details><summary>A</summary>\n\n`</details>`\n\n```html\n</details>\n```';
+      final details = parser.parse(source).children.single as DetailsNode;
+      expect(details.closed, isFalse);
+      expect(details.children.last, isA<CodeBlockNode>());
+      expect(_text(details.children[1]), '`</details>`');
+      expect(
+        parser.parse('<detailsx>Text</detailsx>').children.single,
+        isA<ParagraphNode>(),
+      );
+    },
+  );
   test('task marker permits a tab but requires separation before label', () {
     final list =
         parser.parse('- [\t] task\n- [x]literal').children.single as ListNode;

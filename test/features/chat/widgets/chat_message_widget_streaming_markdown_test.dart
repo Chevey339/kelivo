@@ -293,7 +293,7 @@ void main() {
       const ToolCallPart(
         '{"id":"search","name":"search_web","content":"done"}',
       ),
-      const TextPart('| Day | Event |\n|---|---|\n'),
+      const TextPart('**Upcoming events**\n| Day | Event |\n|---|---|\n'),
     ];
     Future<void> showTable({required bool streaming, required int rows}) async {
       await tester.pumpWidget(
@@ -312,6 +312,10 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(MarkstreamView), findsOneWidget);
+      expect(
+        markdownParagraph(tester, 'Upcoming events').text.toPlainText(),
+        'Upcoming events',
+      );
       expect(
         tester.widget<Table>(find.byType(Table)).children,
         hasLength(rows),

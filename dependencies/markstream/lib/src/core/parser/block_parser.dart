@@ -129,6 +129,10 @@ final class _BlockSession {
     r'^(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$',
   );
   static final _setext = RegExp(r'^(=+|-+)[ \t]*$');
+  static final _tableDelimiterCharacters = RegExp(r'[|: \t-]+');
+
+  bool _isTableDelimiterCandidate(String text, int start, int end) =>
+      (_tableDelimiterCharacters.matchAsPrefix(text, start)?.end ?? -1) >= end;
 
   DocumentNode parse() {
     for (final line in SourceLine.scan(
@@ -148,10 +152,13 @@ final class _BlockSession {
       return;
     final mapped = MappedText(block.text.cast<TextNode>());
     final firstBreak = mapped.text.indexOf('\n');
-    if (firstBreak >= 0) {
-      final rest = mapped.text.substring(firstBreak + 1);
-      if (!RegExp(r'^[|:\- \t]+$').hasMatch(rest)) return;
-    }
+    if (firstBreak >= 0 &&
+        !_isTableDelimiterCandidate(
+          mapped.text,
+          firstBreak + 1,
+          mapped.text.length,
+        ))
+      return;
     final firstEnd = firstBreak < 0 ? mapped.text.length : firstBreak;
     if (!mapped.text.substring(0, firstEnd).trimLeft().startsWith('|')) return;
     final span = mapped.span(0, firstEnd);
@@ -508,12 +515,8 @@ final class _BlockSession {
   }
 
   bool _tableStart(LineCursor cursor) {
-    final block = leaf!;
     if (!options.tables ||
-        block.lastLine == null ||
-        block.text.any((n) => n is TextNode && n.text.contains('\n')))
-      return false;
-    if (!source.substring(block.start, cursor.line.end).contains('|'))
+        !_isTableDelimiterCandidate(source, cursor.offset, cursor.line.end))
       return false;
     final delimiter = splitTableLine(
       source,
@@ -525,10 +528,21 @@ final class _BlockSession {
     );
     final alignments = tableDelimiter(delimiter, source);
     if (alignments == null) return false;
+    // Only the last line of an open paragraph can be the header. Its text
+    // fragments already exclude list and quote prefixes.
+    final paragraph = leaf!;
+    final fragments = paragraph.text;
+    final lineBreak = fragments.lastIndexWhere(
+      (node) => node is TextNode && node.text == '\n',
+    );
+    final headerSpan = SourceSpan(
+      lineBreak < 0 ? paragraph.start : fragments[lineBreak + 1].span.start,
+      paragraph.end,
+    );
     final header = splitTableLine(
       source,
-      block.start,
-      block.end,
+      headerSpan.start,
+      headerSpan.end,
       math: options.inlineMath,
       dollarMath: options.dollarInlineMath,
       maxMathLength: options.maxInlineMathLength,
@@ -539,18 +553,21 @@ final class _BlockSession {
     if (header.cells.length != alignments.length ||
         !(header.hasPipe || delimiter.hasPipe))
       return false;
-    block
-      ..kind = _Kind.table
+    var table = paragraph;
+    if (lineBreak >= 0) {
+      paragraph.end = fragments[lineBreak].span.start;
+      fragments.removeRange(lineBreak, fragments.length);
+      table = leaf = _add(_Kind.table, headerSpan.start);
+    } else {
+      table.kind = _Kind.table;
+      fragments.clear();
+    }
+    table
       ..alignments = alignments
       ..end = cursor.line.end;
-    block.rows.add(
-      TableRowNode(
-        span: SourceSpan(block.start, block.lastLine!.end),
-        children: header.cells,
-        header: true,
-      ),
+    table.rows.add(
+      TableRowNode(span: headerSpan, children: header.cells, header: true),
     );
-    block.text.clear();
     _touch(cursor.line);
     return true;
   }

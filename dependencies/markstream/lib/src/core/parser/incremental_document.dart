@@ -23,11 +23,23 @@ final class IncrementalDocument {
     var start = 0;
     if (source.startsWith(_document.source) && _document.children.isNotEmpty) {
       prefixLength = _document.children.length - 1;
-      start = _lineStart(_document.source, _document.children.last.span.start);
-      // A still-growing opener can stop being a block (for example a
-      // backtick in a fence info string), joining the preceding paragraph.
+      final last = _document.children.last;
+      final previous = prefixLength == 0
+          ? null
+          : _document.children[prefixLength - 1];
+      start = _lineStart(_document.source, last.span.start);
+      // A growing opener or table delimiter can still become ordinary text
+      // and rejoin the preceding paragraph.
+      final openTableDelimiter =
+          last is TableNode &&
+          last.children.length == 1 &&
+          last.span.end == _document.source.length &&
+          (previous is ParagraphNode ||
+              previous is ReferenceDefinitionNode ||
+              parser.blockSyntaxes.isNotEmpty);
       if (prefixLength > 0 &&
-          start == _lineStart(_document.source, _document.source.length) &&
+          (openTableDelimiter ||
+              start == _lineStart(_document.source, _document.source.length)) &&
           !_blankLineBefore(_document.source, start)) {
         prefixLength--;
         start = _lineStart(
@@ -146,7 +158,9 @@ final class IncrementalDocument {
         end > 0 &&
         source.codeUnitAt(end - 1) == 13)
       end--;
-    return source.substring(_lineStart(source, end), end).trim().isEmpty;
+    return LineCursor(
+      SourceLine(source, _lineStart(source, end), end, start),
+    ).blank;
   }
 
   bool _sameReferences(

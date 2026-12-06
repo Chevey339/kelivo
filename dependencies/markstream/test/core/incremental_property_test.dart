@@ -13,6 +13,9 @@ void main() {
       'Before \$\$\nx+y\n\nq\n\$\$ after',
       'Before \$\$x+y\n\nq\$\$ after',
       '| A | B |\n| --- | --- |\n| \$|x|\$ | `y` |',
+      '**工具**\n| A | B |\n|---|---|\n| one | two |',
+      'intro\nA | B\n--- | --- | still prose',
+      'intro\n\u3000\nA | B\n--- | --- | still prose',
       '[ref]\n\n[ref]: /url "title"\n\nnext',
       '::::note[label]\n:::tip\ninside\n:::\n::::',
       '> **😀one\r\n> two**\r\n\r\nend',
@@ -74,6 +77,20 @@ void main() {
       second.toJson(),
       const MarkdownParser().parse(source, streaming: true).toJson(),
     );
+  });
+  test('a growing table delimiter reuses a preceding fenced code block', () {
+    const source = '```dart\nvalue\n```\n| A | B |\n| - | -';
+    final incremental = IncrementalDocument();
+    final code = incremental.update(source, streaming: true).children.first;
+    expect(code, isA<CodeBlockNode>());
+    for (final suffix in ['- |', '- | extra']) {
+      final updated = incremental.update(source + suffix, streaming: true);
+      expect(updated.children.first, same(code));
+      expect(
+        updated.toJson(),
+        const MarkdownParser().parse(source + suffix, streaming: true).toJson(),
+      );
+    }
   });
   test(
     'late display-math closers revisit literal prefixes for each policy',
