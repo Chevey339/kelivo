@@ -18496,6 +18496,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get worldBookOrder => 'Enjeksiyon sırasını düzenle';
 
   @override
+  String get worldBookGroupOrder => 'Grupları yeniden sırala';
+
+  @override
   String worldBookGroupSelectedBooks(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

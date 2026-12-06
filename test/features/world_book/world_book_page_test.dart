@@ -321,6 +321,88 @@ void main() {
     );
 
     testWidgets(
+      '$platform reorders empty World Book groups by dragging',
+      (tester) async {
+        const haptics = MethodChannel('haptic_feedback');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(haptics, (_) async => null);
+        addTearDown(() => messenger.setMockMethodCallHandler(haptics, null));
+        final provider = await mount(tester, desktop: desktop);
+        await tester.runAsync(() async {
+          await provider.deleteBook('book');
+          await provider.createGroup('Past');
+          await provider.createGroup('Present');
+          await provider.createGroup('Future');
+        });
+        await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(WorldBookLibrary)),
+        )!;
+        await tester.tap(find.byKey(const ValueKey('world-book-library-menu')));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.worldBookGroupSelectBooks), findsNothing);
+        await tester.tap(find.text(l10n.worldBookGroupOrder));
+        await tester.pumpAndSettle();
+
+        final handles = find.byType(ReorderableDragStartListener);
+        expect(handles, findsNWidgets(3));
+        Future<void> moveFirstToLast({bool pumpFrames = true}) async {
+          final start = tester.getCenter(handles.first);
+          final end = tester.getCenter(handles.last) + const Offset(0, 12);
+          final drag = await tester.startGesture(
+            start,
+            kind: desktop ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
+          );
+          for (var step = 1; step <= 12; step++) {
+            await drag.moveTo(Offset.lerp(start, end, step / 12)!);
+            if (pumpFrames) await tester.pump(const Duration(milliseconds: 30));
+          }
+          await drag.up();
+        }
+
+        await moveFirstToLast(pumpFrames: false);
+        await tester.pumpAndSettle();
+        await reloadBooks(tester, provider);
+        expect(provider.groups.values, ['Present', 'Past', 'Future']);
+        expect(
+          tester
+              .widgetList<ReorderableDragStartListener>(handles)
+              .every((handle) => handle.enabled),
+          isTrue,
+        );
+
+        final labels = WidgetsLocalizations.of(tester.element(handles.last));
+        tester.semantics.performAction(
+          find.semantics.byLabel('Future'),
+          ui.SemanticsAction.customAction,
+          args: CustomSemanticsAction.getIdentifier(
+            CustomSemanticsAction(label: labels.reorderItemToStart),
+          ),
+        );
+        await reloadBooks(tester, provider);
+        expect(provider.groups.values, ['Future', 'Present', 'Past']);
+
+        await moveFirstToLast();
+        await tester.pump(const Duration(milliseconds: 90));
+        await tester.tap(find.byTooltip(l10n.worldBookSelectionDone));
+        await reloadBooks(tester, provider);
+        expect(provider.groups.values, ['Present', 'Past', 'Future']);
+        expect(handles, findsNothing);
+        final headings = [
+          'Present',
+          'Past',
+          'Future',
+        ].map((name) => tester.getTopLeft(find.text(name)).dy).toList();
+        expect(headings[0], lessThan(headings[1]));
+        expect(headings[1], lessThan(headings[2]));
+      },
+      variant: TargetPlatformVariant({
+        desktop ? TargetPlatform.macOS : TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
       '$platform shows multiple World Book groups and keeps cards in selection',
       (tester) async {
         const haptics = MethodChannel('haptic_feedback');

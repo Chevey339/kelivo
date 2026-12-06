@@ -5317,6 +5317,7 @@
   "worldBookGroupActions": "Grup işlemleri",
   "worldBookGroupLabel": "Grup",
   "worldBookOrder": "Enjeksiyon sırasını düzenle",
+  "worldBookGroupOrder": "Grupları yeniden sırala",
   "worldBookGroupSelectedBooks": "{count, plural, =1{1 kitap seçildi} other{{count} kitap seçildi}}",
   "worldBookGroupUngrouped": "Gruplanmamış",
   "worldBookGroupNew": "Yeni grup",

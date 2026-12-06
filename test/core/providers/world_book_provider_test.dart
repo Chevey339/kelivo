@@ -103,10 +103,33 @@ void main() {
     expect(ungrouped.activeBookIdsFor('assistant'), ['source']);
   });
 
+  test('group order persists independently of books and selections', () async {
+    final places = await provider.createGroup('Places');
+    final people = await provider.createGroup('People');
+    final empty = await provider.createGroup('Empty');
+    await provider.moveBooksToGroup({'source'}, people);
+    await provider.moveBooksToGroup({'target'}, places);
+
+    await provider.reorderGroup(empty, places);
+    expect(provider.groups.keys, [people, places, empty]);
+    await provider.reorderGroup(places, people);
+    await provider.renameGroup(places, 'Locations');
+
+    final saved = await reload();
+    expect(saved.groups.keys, [places, people, empty]);
+    expect(saved.groups.values, ['Locations', 'People', 'Empty']);
+    expect(saved.books.map((book) => book.id), ['source', 'target']);
+    expect(saved.groupIdForBook('source'), people);
+    expect(saved.groupIdForBook('target'), places);
+    expect(saved.activeBookIdsFor('assistant'), ['source']);
+  });
+
   test('grouped creation and moves publish only after persistence', () async {
     final group = await provider.createGroup('Past');
+    final other = await provider.createGroup('Present');
     await harness.preferences.runWithRestoreWriteFence(() async {});
 
+    await expectLater(provider.reorderGroup(group, other), throwsStateError);
     await expectLater(
       provider.moveBooksToGroup({'source', 'target'}, group),
       throwsStateError,
@@ -125,6 +148,7 @@ void main() {
     );
     final saved = await reload();
     for (final current in [provider, saved]) {
+      expect(current.groups.keys, [other, group]);
       expect(current.booksInGroup(group), isEmpty);
       expect(current.getById('new'), isNull);
       expect(current.getById('source')!.enabled, isTrue);

@@ -5317,6 +5317,7 @@
   "worldBookGroupActions": "그룹 작업",
   "worldBookGroupLabel": "그룹",
   "worldBookOrder": "주입 순서 정렬",
+  "worldBookGroupOrder": "그룹 순서 변경",
   "worldBookGroupSelectedBooks": "{count, plural, other{{count}권 선택됨}}",
   "worldBookGroupUngrouped": "그룹 없음",
   "worldBookGroupNew": "새 그룹",

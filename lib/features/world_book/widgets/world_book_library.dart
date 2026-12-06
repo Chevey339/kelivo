@@ -18,6 +18,8 @@ import '../../../shared/widgets/snackbar.dart';
 import 'world_book_card_header.dart';
 import 'world_book_group_actions.dart';
 
+enum _OrderMode { books, groups }
+
 class WorldBookLibrary extends StatefulWidget {
   const WorldBookLibrary({
     super.key,
@@ -46,7 +48,9 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
   final _collapsedGroups = <String?>{};
   final _scroll = ScrollController();
   Set<String>? _selectedBooks;
-  bool _arranging = false;
+  _OrderMode? _orderMode;
+  int? _groupDragIndex;
+  List<MapEntry<String, String>>? _settlingGroups;
   bool _saving = false;
 
   @override
@@ -56,11 +60,19 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
   }
 
   void _leaveEditing() {
-    if (_saving) return;
+    if (_saving && _orderMode == null) return;
     setState(() {
       _selectedBooks = null;
-      _arranging = false;
+      _orderMode = null;
     });
+  }
+
+  void _startOrdering(_OrderMode mode) {
+    setState(() {
+      _settlingGroups = null;
+      _orderMode = mode;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _showSaveError() {
@@ -226,10 +238,13 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
     );
   }
 
-  Widget _bookList(WorldBookProvider provider, AppLocalizations l10n) {
-    final names = _arranging ? const <String, String>{} : provider.groups;
+  Widget _bookList(
+    WorldBookProvider provider,
+    AppLocalizations l10n,
+    Map<String, String> names,
+    List<WorldBook> books,
+  ) {
     final selected = _selectedBooks;
-    final books = provider.books;
     if (books.isEmpty && names.isEmpty) {
       final color = Theme.of(context).colorScheme.onSurfaceVariant;
       return Center(
@@ -243,6 +258,7 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
         ),
       );
     }
+    final showGroups = names.isNotEmpty && _orderMode != _OrderMode.books;
     final padding = widget.desktop
         ? EdgeInsets.zero
         : const EdgeInsets.symmetric(horizontal: 16);
@@ -250,10 +266,12 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
       controller: _scroll,
       slivers: [
         SliverPadding(
-          padding: padding.add(EdgeInsets.only(top: names.isEmpty ? 12 : 4)),
+          padding: padding.add(EdgeInsets.only(top: showGroups ? 4 : 12)),
           sliver: SliverMainAxisGroup(
             slivers: [
-              if (names.isEmpty)
+              if (_orderMode == _OrderMode.groups)
+                _groupOrderList(provider, names)
+              else if (!showGroups)
                 ..._section(provider, null, null, books, selected)
               else
                 for (final id in <String?>[...names.keys, null])
@@ -270,6 +288,56 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
         ),
         SliverToBoxAdapter(child: SizedBox(height: widget.desktop ? 0 : 84)),
       ],
+    );
+  }
+
+  Widget _groupOrderList(
+    WorldBookProvider provider,
+    Map<String, String> names,
+  ) {
+    final groups = _settlingGroups ?? names.entries.toList();
+    void reorder(int from, int to) {
+      Haptics.light();
+      _save(() => provider.reorderGroup(groups[from].key, groups[to].key));
+    }
+
+    return SliverReorderableList(
+      itemCount: groups.length,
+      onReorderStart: (index) {
+        _groupDragIndex = index;
+        Tooltip.dismissAllToolTips();
+      },
+      onReorderEnd: (slot) {
+        final from = _groupDragIndex;
+        _groupDragIndex = null;
+        if (from == null) return;
+        final to = slot > from ? slot - 1 : slot;
+        if (from == to) return;
+        // Save on release so Done can close the list during the drop animation.
+        // Flutter still animates the rows at their original indices.
+        setState(() => _settlingGroups = groups);
+        reorder(from, to);
+      },
+      proxyDecorator: _dragProxy,
+      onReorderItem: (from, to) {
+        // A drop before the first animation frame can reach this callback first.
+        _groupDragIndex = null;
+        if (_settlingGroups != null) {
+          setState(() => _settlingGroups = null);
+        } else {
+          // Fast drops and accessibility actions have no pending animation.
+          reorder(from, to);
+        }
+      },
+      itemBuilder: (context, index) {
+        final group = groups[index];
+        return _orderRow(
+          key: ValueKey('world-book-group-order-${group.key}'),
+          index: index,
+          icon: Lucide.Folder,
+          label: group.value,
+        );
+      },
     );
   }
 
@@ -292,7 +360,7 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
           key: ValueKey(('world-book-folder-contents', id)),
           itemCount: books.length,
           onReorderStart: (_) => Tooltip.dismissAllToolTips(),
-          proxyDecorator: _bookDragProxy,
+          proxyDecorator: _dragProxy,
           onReorderItem: (oldIndex, newIndex) async {
             Haptics.light();
             try {
@@ -307,7 +375,17 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
           },
           itemBuilder: (context, index) {
             final book = books[index];
-            if (_arranging) return _orderRow(book, index);
+            if (_orderMode == _OrderMode.books) {
+              final name = book.name.trim();
+              return _orderRow(
+                key: ValueKey('world-book-order-${book.id}'),
+                index: index,
+                icon: Lucide.BookOpen,
+                label: name.isEmpty
+                    ? AppLocalizations.of(context)!.worldBookUnnamed
+                    : name,
+              );
+            }
             return widget.buildBook(
               book,
               index,
@@ -329,16 +407,20 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
     ];
   }
 
-  Widget _orderRow(WorldBook book, int index) {
+  Widget _orderRow({
+    required Key key,
+    required int index,
+    required IconData icon,
+    required String label,
+  }) {
     final l10n = AppLocalizations.of(context)!;
     return IosNavRow(
-      key: ValueKey('world-book-order-${book.id}'),
-      icon: Lucide.BookOpen,
-      label: book.name.trim().isEmpty
-          ? l10n.worldBookUnnamed
-          : book.name.trim(),
+      key: key,
+      icon: icon,
+      label: label,
       trailing: ReorderableDragStartListener(
         index: index,
+        enabled: !_saving && _settlingGroups == null,
         child: Tooltip(
           message: l10n.worldBookDragToReorder,
           child: MouseRegion(
@@ -353,7 +435,7 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
     );
   }
 
-  Widget _bookDragProxy(Widget child, int index, Animation<double> animation) {
+  Widget _dragProxy(Widget child, int index, Animation<double> animation) {
     if (widget.desktop) return TooltipVisibility(visible: false, child: child);
     return AnimatedBuilder(
       animation: animation,
@@ -371,19 +453,27 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
     final l10n = AppLocalizations.of(context)!;
     final selected = _selectedBooks;
     final available = !_saving;
-    final title = _arranging
-        ? l10n.worldBookOrder
-        : selected == null
-        ? l10n.worldBookTitle
-        : l10n.worldBookGroupSelectedBooks(selected.length);
+    final groups = provider.groups;
+    final books = provider.books;
+    final canOrderGroups = groups.length > 1;
+    final canSelectBooks = groups.isNotEmpty && books.isNotEmpty;
+    final arranging = _orderMode != null;
+    final title = switch (_orderMode) {
+      _OrderMode.books => l10n.worldBookOrder,
+      _OrderMode.groups => l10n.worldBookGroupOrder,
+      null =>
+        selected == null
+            ? l10n.worldBookTitle
+            : l10n.worldBookGroupSelectedBooks(selected.length),
+    };
     final doneButton = IosIconButton(
-      icon: _arranging ? Lucide.Check : Lucide.X,
+      icon: arranging ? Lucide.Check : Lucide.X,
       minSize: 44,
       tooltip: l10n.worldBookSelectionDone,
-      enabled: !_saving,
+      enabled: arranging || !_saving,
       onTap: _leaveEditing,
     );
-    final actions = _arranging
+    final actions = arranging
         ? [doneButton]
         : selected == null
         ? [
@@ -402,7 +492,7 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
                 enabled: available,
                 onTap: _editGroupName,
               ),
-            if (provider.groups.isNotEmpty && provider.books.isNotEmpty)
+            if (canSelectBooks || canOrderGroups)
               Builder(
                 builder: (anchor) => IosIconButton(
                   key: const ValueKey('world-book-library-menu'),
@@ -413,19 +503,23 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
                   onTap: () => _showActions(
                     anchor,
                     items: [
-                      ActionSheetItem(
-                        icon: Lucide.ListChecks,
-                        label: l10n.worldBookGroupSelectBooks,
-                        onTap: () => setState(() => _selectedBooks = {}),
-                      ),
-                      if (provider.books.length > 1)
+                      if (canSelectBooks)
+                        ActionSheetItem(
+                          icon: Lucide.ListChecks,
+                          label: l10n.worldBookGroupSelectBooks,
+                          onTap: () => setState(() => _selectedBooks = {}),
+                        ),
+                      if (canOrderGroups)
+                        ActionSheetItem(
+                          icon: Lucide.Folder,
+                          label: l10n.worldBookGroupOrder,
+                          onTap: () => _startOrdering(_OrderMode.groups),
+                        ),
+                      if (books.length > 1)
                         ActionSheetItem(
                           icon: Lucide.ListOrdered,
                           label: l10n.worldBookOrder,
-                          onTap: () {
-                            setState(() => _arranging = true);
-                            if (_scroll.hasClients) _scroll.jumpTo(0);
-                          },
+                          onTap: () => _startOrdering(_OrderMode.books),
                         ),
                     ],
                   ),
@@ -454,7 +548,7 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
             ),
             doneButton,
           ];
-    final body = _bookList(provider, l10n);
+    final body = _bookList(provider, l10n, groups, books);
 
     if (widget.desktop) {
       return Container(
@@ -487,7 +581,7 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
       );
     }
     return SelectionBackScope(
-      selecting: selected != null || _arranging,
+      selecting: selected != null || arranging,
       onCancel: _leaveEditing,
       child: Scaffold(
         backgroundColor: Theme.of(context).colorScheme.surface,
@@ -497,7 +591,7 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
             icon: Lucide.ArrowLeft,
             minSize: 44,
             onTap: () {
-              if (selected != null || _arranging) {
+              if (selected != null || arranging) {
                 _leaveEditing();
               } else {
                 Navigator.of(context).maybePop();

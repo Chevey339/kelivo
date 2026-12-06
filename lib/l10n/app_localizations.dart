@@ -23349,7 +23349,7 @@ abstract class AppLocalizations {
   /// **'Allow activation only after the conversation has at least N messages. Count individual messages, not exchanges. 0 disables this effect.'**
   String get worldBookDelayHint;
 
-  /// Tooltip on the drag handle used to reorder world-book entries.
+  /// Tooltip on the drag handle for a World Book, an entry, or a group in World Book settings.
   ///
   /// In en, this message translates to:
   /// **'Drag to reorder'**
@@ -28128,7 +28128,7 @@ abstract class AppLocalizations {
   /// **'In use'**
   String get storageSpaceImageInUse;
 
-  /// Action button label to finish/cancel world book entry selection mode.
+  /// Label for the Done button in World Book settings. It exits selection or finishes arranging books or groups.
   ///
   /// In en, this message translates to:
   /// **'Done'**
@@ -32038,6 +32038,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Arrange injection order'**
   String get worldBookOrder;
+
+  /// Menu action and page title in World Book settings for dragging user-created groups into their preferred display order.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder groups'**
+  String get worldBookGroupOrder;
 
   /// Title in World Book settings while selecting books to move. count is the number selected across all folders.
   ///

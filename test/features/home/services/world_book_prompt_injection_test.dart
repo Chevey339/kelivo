@@ -630,8 +630,12 @@ void main() {
       tester,
     ) async {
       late String group;
+      late String present;
       await tester.runAsync(() async {
         group = await books.createGroup('Past timeline');
+        present = await books.createGroup('Present timeline');
+        await books.addBook(const WorldBook(id: 'present'), groupId: present);
+        await books.reorderGroup(group, present);
         await books.addBook(const WorldBook(id: 'lore', name: 'Lore'));
         await chat.updateConversationExtras(
           'one',
@@ -668,7 +672,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('world-book-assign-lore')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey('group-option-$group')));
+      final pastOption = find.byKey(ValueKey('group-option-$group'));
+      final presentOption = find.byKey(ValueKey('group-option-$present'));
+      expect(
+        tester.getTopLeft(pastOption).dy,
+        lessThan(tester.getTopLeft(presentOption).dy),
+      );
+      await tester.tap(pastOption);
       for (var attempt = 0; attempt < 100; attempt++) {
         await tester.pump();
         if (books.groupIdForBook('lore') == group) break;
@@ -684,7 +694,10 @@ void main() {
         ).worldBookIds,
         ['lore'],
       );
-      expect(find.text('Past timeline'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Past timeline')).dy,
+        lessThan(tester.getTopLeft(find.text('Present timeline')).dy),
+      );
     });
   }
 

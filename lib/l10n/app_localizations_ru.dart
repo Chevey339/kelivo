@@ -13329,7 +13329,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Разрешает срабатывание только после того, как в чате будет не менее N сообщений. Считаются отдельные сообщения, а не обмены. 0 отключает этот эффект.';
 
   @override
-  String get worldBookDragToReorder => 'Перетащите для изменения порядка';
+  String get worldBookDragToReorder => 'Перетащите, чтобы изменить порядок';
 
   @override
   String worldBookEnabledCount(int enabled, int total) {
@@ -18733,6 +18733,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get worldBookOrder => 'Настроить порядок внедрения';
+
+  @override
+  String get worldBookGroupOrder => 'Изменить порядок групп';
 
   @override
   String worldBookGroupSelectedBooks(int count) {

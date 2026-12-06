@@ -17828,6 +17828,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get worldBookOrder => '주입 순서 정렬';
 
   @override
+  String get worldBookGroupOrder => '그룹 순서 변경';
+
+  @override
   String worldBookGroupSelectedBooks(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

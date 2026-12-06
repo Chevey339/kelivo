@@ -6661,6 +6661,7 @@
   "worldBookGroupActions": "分组操作",
   "worldBookGroupLabel": "分组",
   "worldBookOrder": "调整注入顺序",
+  "worldBookGroupOrder": "调整分组顺序",
   "worldBookGroupSelectedBooks": "已选 {count} 本",
   "worldBookGroupUngrouped": "未分组",
   "worldBookGroupNew": "新建分组",

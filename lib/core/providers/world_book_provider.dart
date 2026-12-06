@@ -64,6 +64,21 @@ class WorldBookProvider with ChangeNotifier {
         );
       });
 
+  Future<void> reorderGroup(String id, String targetId) =>
+      _serializeBookOperation(() async {
+        final groups = _grouping.names.entries.toList();
+        final from = groups.indexWhere((group) => group.key == id);
+        final to = groups.indexWhere((group) => group.key == targetId);
+        if (from < 0 || to < 0 || from == to) return;
+        groups.insert(to, groups.removeAt(from));
+        await _saveGrouping(
+          WorldBookGrouping(
+            names: Map.fromEntries(groups),
+            memberships: _grouping.memberships,
+          ),
+        );
+      });
+
   Future<void> deleteGroup(String id) => _serializeBookOperation(() async {
     if (!_grouping.names.containsKey(id)) return;
     await _saveGrouping(

@@ -5,6 +5,7 @@ final class WorldBookGrouping {
 
   static const preferenceKey = 'world_books_grouping_v1';
 
+  /// Maps group IDs to their names in display order.
   final Map<String, String> names;
   final Map<String, String> memberships;
 
