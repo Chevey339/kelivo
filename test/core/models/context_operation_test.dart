@@ -44,6 +44,36 @@ void main() {
     createdAt: DateTime(2026),
   );
 
+  test(
+    'quick compaction includes an ordinary turn after an earlier summary',
+    () {
+      final previous = compact('old', ['a']);
+      final projected = ContextHistory.project(
+        [
+          for (final id in ['a', 'b', 'c', 'd'])
+            ContextMessageMetadata.fromMessage(message(id)),
+        ],
+        [previous],
+      );
+      final keep = quickCompressionKeep(projected, 6);
+      expect(keep, 2);
+      expect(quickCompressionKeep(projected, 6, characterBudget: 1), 1);
+      final range = selectCompressionRange(
+        [
+          for (final id in ['a', 'b', 'c', 'd'])
+            ContextMessageMetadata.fromMessage(message(id)),
+        ],
+        [previous],
+        CompressContextOptions(
+          mode: CompressContextLimitMode.keepRecent,
+          keepUserMessages: keep,
+        ),
+      );
+      expect(range.needsRegeneration, isFalse);
+      expect(range.covered.map((m) => m.id), contains('b'));
+    },
+  );
+
   test('metadata range and counts never decode opaque native payloads', () {
     final messages = ['A', 'B', 'C', 'D'].map(message).toList();
     // Deliberately not serializable: projection must only inspect native flags.

@@ -1,7 +1,35 @@
 import 'package:Kelivo/core/models/compression_config.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:Kelivo/core/models/compress_context_options.dart';
 
 void main() {
+  test(
+    'explicit gateway context limits exclude rate limits and invalid arguments',
+    () {
+      for (final error in [
+        'Range of input length should be [1, 32768]',
+        'Your request exceeded model token limit: 32768 (requested: 41000)',
+        "This model's maximum prompt length is 32,768 but the request contains 41000 tokens",
+        'request (41000 tokens) exceeds the available context size (32768 tokens)',
+        'prompt is too long: 41000 tokens > 32768 maximum',
+        'Input length must be less than 32768',
+      ]) {
+        expect(isContextLengthError(error), isTrue, reason: error);
+        expect(reportedContextLimit(error), 32768, reason: error);
+      }
+      for (final error in [
+        'HTTP 429: too many tokens',
+        'ThrottlingException: Too many tokens, please wait',
+        'HTTP 422: unsupported parameter',
+        'HTTP 403: unauthorized',
+        'SocketException: connection reset',
+      ]) {
+        expect(isCompressionCapacityError(error), isFalse);
+        expect(canProbeCompressionSize(error), isFalse);
+        expect(reportedContextLimit(error), isNull);
+      }
+    },
+  );
   test(
     'instruction references default on and inherit conversation overrides',
     () {
@@ -44,25 +72,27 @@ void main() {
     }
   });
 
-  test('output budget round trips and can be cleared independently', () {
+  test('retired numeric settings do not affect current defaults', () {
     final config = CompressionConfig.fromJson({
-      'summaryTokens': 4096,
-      'maxOutputTokens': 32768,
+      'summaryTokens': -1,
+      'maxOutputTokens': 0,
+      'planningWindow': 16,
+      'targetInputRatio': 3,
+      'nativeTriggerInputRatio': .2,
     });
-    final restored = CompressionConfig.fromJson(config.toJson());
-    expect(restored.summaryTokens, 4096);
-    expect(restored.maxOutputTokens, 32768);
-    final cleared = restored.withOverrides({'maxOutputTokens': null});
-    expect(cleared.summaryTokens, 4096);
-    expect(cleared.maxOutputTokens, isNull);
-  });
-
-  test('total output must cover the summary and remain bounded', () {
-    for (final budget in [-1, 0, 4095, 1048577]) {
-      expect(
-        () => CompressionConfig.fromJson({'maxOutputTokens': budget}),
-        throwsFormatException,
-      );
-    }
+    expect(config.toJson(), const CompressionConfig().toJson());
+    expect(config.mode, AutoCompressionMode.notify);
+    expect(config.confirmMultipleRequests, isFalse);
+    expect(
+      CompressionConfig.conversationValues({
+        'mode': 'notify',
+        'keepRecentUserTurns': 0,
+        'nativeEnabled': true,
+      }),
+      {'nativeEnabled': true},
+    );
+    expect(CompressionConfig.conversationValues({'mode': 'off'}), {
+      'mode': 'off',
+    });
   });
 }

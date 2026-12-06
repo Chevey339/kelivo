@@ -17010,7 +17010,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionAutoOff => 'Выкл.';
 
   @override
-  String get compressionAutoNotify => 'Только уведомлять';
+  String get compressionAutoNotify => 'Спрашивать';
 
   @override
   String get compressionAutoOn => 'Автоматически';
@@ -17069,7 +17069,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionChatModel => 'Следовать текущей модели чата';
 
   @override
-  String get compressionManageTemplates => 'Управление шаблонами и рецептами';
+  String get compressionManageTemplates => 'Управление шаблонами';
 
   @override
   String get compressionLocalPreview =>
@@ -20692,4 +20692,65 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get messageFavoritesCopy => 'Копировать';
+
+  @override
+  String get compressionSettingsTitle => 'Сжатие контекста';
+
+  @override
+  String get compressionQuickAction => 'Сжать сейчас';
+
+  @override
+  String get compressionCustomAction => 'Настраиваемое сжатие';
+
+  @override
+  String get compressionEnableGlobal => 'Включить автосжатие глобально';
+
+  @override
+  String get compressionDisableChat => 'Больше не спрашивать в этом чате';
+
+  @override
+  String get compressionCompressAndSend => 'Сжать и отправить';
+
+  @override
+  String get compressionConfirmMultiple =>
+      'Спрашивать перед использованием нескольких запросов на сводку';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return 'Сжатие может потребовать около $count запросов и прочитать $tokens токенов.';
+  }
+
+  @override
+  String get compressionAlwaysAllow => 'Всегда разрешать несколько запросов';
+
+  @override
+  String get compressionOverflowNotice =>
+      'Этот запрос превысил контекстное окно модели.';
+
+  @override
+  String get compressionLearnedWindow => 'Сообщено сервисом';
+
+  @override
+  String get compressionProviderWindow =>
+      'Контекстное окно по умолчанию для неизвестных моделей';
+
+  @override
+  String get compressionProviderWindowHint => 'Токены, необязательно';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return 'Сжатие начнётся примерно при $tokens входных токенах.';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return 'Сохранено частей: $count. Продолжите, чтобы завершить сжатие.';
+  }
+
+  @override
+  String get compressionTruncated => 'Модель остановилась, не завершив сводку.';
+
+  @override
+  String get compressionModelRefused =>
+      'Модель отказалась суммировать это содержимое.';
 }

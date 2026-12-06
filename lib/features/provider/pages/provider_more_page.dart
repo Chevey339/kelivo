@@ -1,3 +1,4 @@
+import '../../chat/widgets/compression_settings_page.dart';
 import 'package:flutter/material.dart';
 
 import '../../../icons/lucide_adapter.dart';
@@ -52,6 +53,7 @@ class ProviderMorePage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: SectionCard(
             children: [
+              ProviderCompressionWindowRow(providerId: providerKey),
               ProviderRequestBudgetRow(providerId: providerKey),
               IosNavRow(
                 label: l10n.providerDetailPageNetworkTab,

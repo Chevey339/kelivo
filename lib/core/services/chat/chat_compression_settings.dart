@@ -16,7 +16,9 @@ extension ChatCompressionSettings on ChatService {
         )
         .toList();
     if (overrides.isEmpty && operations.isEmpty) return null;
-    final config = defaults.withOverrides(overrides);
+    final config = defaults.withOverrides(
+      CompressionConfig.conversationValues(overrides),
+    );
     Map<String, dynamic>? template;
     try {
       template = (await _repo.compression.template(
@@ -63,8 +65,12 @@ extension ChatCompressionSettings on ChatService {
 
   Future<CompressionConfig> compressionConfig(
     String id,
-    CompressionConfig defaults,
-  ) async => defaults.withOverrides(await compressionOverrides(id));
+    CompressionConfig defaults, {
+    bool allowInheritedNative = true,
+  }) async => defaults.forConversation(
+    await compressionOverrides(id),
+    allowInheritedNative: allowInheritedNative,
+  );
 
   Future<void> setCompressionOverrides(
     String id,
@@ -82,14 +88,18 @@ extension ChatCompressionSettings on ChatService {
     } else {
       await _repo.compression.saveOverrides(id, values);
     }
+    compressionSettingsRevision.value++;
     _notifyContextChanged(id);
   }
 
-  Future<void> setAutoCompressionEnabled(String id, bool enabled) async {
+  Future<void> setConversationCompressionMode(
+    String id,
+    AutoCompressionMode? mode,
+  ) async {
     final overrides = await compressionOverrides(id);
-    await setCompressionOverrides(id, {
-      ...overrides,
-      'mode': enabled ? 'auto' : 'off',
-    });
+    final values = CompressionConfig.conversationValues(overrides)
+      ..remove('mode');
+    if (mode != null) values['mode'] = mode.name;
+    await setCompressionOverrides(id, values);
   }
 }

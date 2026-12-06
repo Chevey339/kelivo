@@ -14,6 +14,7 @@ class ContextManagementSheet extends StatelessWidget {
   const ContextManagementSheet({
     super.key,
     this.onCompress,
+    this.onCustomCompress,
     this.onClear,
     this.conversationId,
     this.draftText = '',
@@ -22,6 +23,7 @@ class ContextManagementSheet extends StatelessWidget {
   });
 
   final VoidCallback? onCompress;
+  final VoidCallback? onCustomCompress;
   final VoidCallback? onClear;
 
   final String? conversationId;
@@ -78,12 +80,19 @@ class ContextManagementSheet extends StatelessWidget {
                     AutoCompressionControl(conversationId: conversationId!),
                   ContextActionRow(
                     icon: Lucide.package2,
-                    label: l10n.compressContext,
+                    label: l10n.compressionQuickAction,
                     onTap: () {
                       Haptics.light();
                       onCompress?.call();
                     },
                   ),
+                  if (onCustomCompress != null)
+                    ContextActionRow(
+                      icon: Lucide.Settings2,
+                      label: l10n.compressionCustomAction,
+                      onTap: onCustomCompress,
+                      showChevron: true,
+                    ),
                   if (onOperations != null)
                     ContextActionRow(
                       icon: Lucide.History,

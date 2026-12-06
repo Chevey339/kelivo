@@ -28,23 +28,94 @@ class CompressionPlanner {
   }) : template = request.resolvedTemplate,
        focus = request.options.focus,
        locale = request.locale,
-       _summaryTokens = summaryTokens ?? request.config.summaryTokens {
-    final requestedOutput = request.config.maxOutputTokens ?? _summaryTokens;
-    outputTokens = math.min(
-      requestedOutput,
-      request.maxOutputTokens ?? requestedOutput,
-    );
+       _maxModelOutput = request.maxOutputTokens,
+       _targetLimit = summaryTokens ?? request.summaryTokenBudget,
+       _knownWindow = request.contextWindowTokens != null {
     _window =
         request.contextWindowTokens ??
         CompressContextOptions.defaultContextWindowTokens;
+    outputTokens = _initialOutput();
   }
 
   final List<String> materials;
   final CompressionTemplate template;
   final String focus;
   final String locale;
-  final int _summaryTokens;
-  late final int _window;
+  final int? _targetLimit;
+  final bool _knownWindow;
+  late int _summaryTokens = _initialTarget();
+  int _initialTarget() {
+    final size = materials.fold<int>(0, (total, text) => total + text.length);
+    final target = _knownWindow ? (size ~/ 12).clamp(512, 32768) : 4096;
+    return math.min(target, _targetLimit ?? target);
+  }
+
+  late int _window;
+  final int? _maxModelOutput;
+  int? _reportedOutput;
+  int? _probeBudget;
+  int? _failedProbeBudget;
+  int get _outputCeiling => math.max(
+    1,
+    math.min(
+      _window ~/ 2,
+      _reportedOutput ?? _maxModelOutput ?? (_window ~/ 2),
+    ),
+  );
+  int _initialOutput() => math.min(
+    (_window ~/ 8).clamp(4096, 32768),
+    math.min(_outputCeiling, _maxModelOutput ?? 8192),
+  );
+
+  bool useWindow(int tokens) {
+    if (tokens >= _window) return false;
+    _window = tokens;
+    outputTokens = math.min(outputTokens, _initialOutput());
+    return true;
+  }
+
+  bool reduceOutput(int? limit) {
+    final smaller = math.max(1, limit ?? (outputTokens ~/ 2));
+    if (smaller >= outputTokens) return false;
+    _reportedOutput = outputTokens = smaller;
+    return true;
+  }
+
+  bool increaseOutput() {
+    final more = math.min(
+      _outputCeiling,
+      math.max(outputTokens * 2, _maxModelOutput ?? 0),
+    );
+    if (more <= outputTokens) return false;
+    outputTokens = more;
+    return true;
+  }
+
+  void shortenSummary() {
+    _summaryTokens = math.min(_summaryTokens, math.max(128, targetTokens ~/ 2));
+  }
+
+  bool probeSmaller(CompressionSegment rejected) {
+    if (_probeBudget == null) {
+      if (estimateTokens(rejected.prompt) < 16384 ||
+          rejected.historyLength <= 1) {
+        return false;
+      }
+      _failedProbeBudget = rejected.historyBudget;
+      _probeBudget = 512;
+      outputTokens = math.min(outputTokens, 1024);
+      return true;
+    }
+    if (_probeBudget! <= 512 || rejected.historyLength <= 1) {
+      if (!hasReference) return false;
+      background = '';
+      return true;
+    }
+    _failedProbeBudget = _probeBudget;
+    _probeBudget = math.max(512, _probeBudget! ~/ 2);
+    return true;
+  }
+
   String background;
   int? _retryPromptLength;
   int _firstWorkingHistoryProbe = 0;
@@ -69,6 +140,8 @@ class CompressionPlanner {
     locale: locale,
     targetTokens: targetTokens,
   );
+
+  int estimatedRequestCount() => preview().estimatedRequests;
 
   CompressionRequestPreview preview() {
     final first = next();
@@ -110,7 +183,10 @@ class CompressionPlanner {
 
     // The estimate guides packing even when it leaves too little room.
     // After a rejection, reuse the size learned for the complete prompt.
-    final budget = math.max(128, available);
+    final budget = math.min(
+      math.max(128, available),
+      _probeBudget ?? math.max(128, available),
+    );
     final limit = _retryPromptLength;
     final historyLimit = limit == null
         ? null
@@ -261,6 +337,10 @@ class CompressionPlanner {
           ? segment.historyLength + _releasedOutputTokens
           : 0;
       _releasedOutputTokens = 0;
+    }
+    if (_probeBudget != null && _failedProbeBudget != null) {
+      final larger = _probeBudget! * 2;
+      if (larger < _failedProbeBudget!) _probeBudget = larger;
     }
     index = segment.nextIndex;
     offset = segment.nextOffset;

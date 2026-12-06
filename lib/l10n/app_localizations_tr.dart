@@ -16820,7 +16820,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get compressionAutoOff => 'Kapalı';
 
   @override
-  String get compressionAutoNotify => 'Yalnızca bildir';
+  String get compressionAutoNotify => 'Sor';
 
   @override
   String get compressionAutoOn => 'Otomatik';
@@ -16879,7 +16879,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get compressionChatModel => 'Geçerli sohbet modelini takip et';
 
   @override
-  String get compressionManageTemplates => 'Şablonları ve tarifleri yönet';
+  String get compressionManageTemplates => 'Şablonları yönet';
 
   @override
   String get compressionLocalPreview => 'İsteği önizle · model çağrısı yok';
@@ -20419,4 +20419,65 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get messageFavoritesCopy => 'Kopyala';
+
+  @override
+  String get compressionSettingsTitle => 'Bağlam sıkıştırma';
+
+  @override
+  String get compressionQuickAction => 'Şimdi sıkıştır';
+
+  @override
+  String get compressionCustomAction => 'Özel sıkıştırma';
+
+  @override
+  String get compressionEnableGlobal =>
+      'Otomatik sıkıştırmayı genel olarak etkinleştir';
+
+  @override
+  String get compressionDisableChat => 'Bu sohbette sormayı durdur';
+
+  @override
+  String get compressionCompressAndSend => 'Sıkıştır ve gönder';
+
+  @override
+  String get compressionConfirmMultiple =>
+      'Birden fazla özet isteği kullanmadan önce sor';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return 'Bu sıkıştırma yaklaşık $count istek gerektirebilir ve $tokens token okuyabilir.';
+  }
+
+  @override
+  String get compressionAlwaysAllow => 'Birden fazla isteğe her zaman izin ver';
+
+  @override
+  String get compressionOverflowNotice =>
+      'Bu istek modelin bağlam sınırını aştı.';
+
+  @override
+  String get compressionLearnedWindow => 'Hizmet tarafından bildirildi';
+
+  @override
+  String get compressionProviderWindow =>
+      'Bilinmeyen modeller için varsayılan bağlam penceresi';
+
+  @override
+  String get compressionProviderWindowHint => 'Token, isteğe bağlı';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return 'Sıkıştırma yaklaşık $tokens giriş tokenında başlar.';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return '$count parça kaydedildi. Devam etmek için sürdürün.';
+  }
+
+  @override
+  String get compressionTruncated => 'Model özeti tamamlamadan durdu.';
+
+  @override
+  String get compressionModelRefused => 'Model bu içeriği özetlemeyi reddetti.';
 }

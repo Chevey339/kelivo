@@ -15832,7 +15832,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get compressionAutoOff => '关闭';
 
   @override
-  String get compressionAutoNotify => '仅提醒';
+  String get compressionAutoNotify => '询问';
 
   @override
   String get compressionAutoOn => '自动';
@@ -15885,7 +15885,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get compressionChatModel => '跟随当前对话模型';
 
   @override
-  String get compressionManageTemplates => '管理模板与方案';
+  String get compressionManageTemplates => '管理模板';
 
   @override
   String get compressionLocalPreview => '预览发送内容 · 不调用模型';
@@ -19099,6 +19099,63 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get messageFavoritesCopy => '复制';
+
+  @override
+  String get compressionSettingsTitle => '上下文压缩';
+
+  @override
+  String get compressionQuickAction => '立即压缩';
+
+  @override
+  String get compressionCustomAction => '自定义压缩';
+
+  @override
+  String get compressionEnableGlobal => '全局开启自动压缩';
+
+  @override
+  String get compressionDisableChat => '本对话不再提醒';
+
+  @override
+  String get compressionCompressAndSend => '压缩并发送';
+
+  @override
+  String get compressionConfirmMultiple => '多次摘要请求前询问';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return '这次压缩预计需要 $count 次请求，约读 $tokens tokens。';
+  }
+
+  @override
+  String get compressionAlwaysAllow => '以后允许多次请求';
+
+  @override
+  String get compressionOverflowNotice => '这次请求超过了模型的上下文上限。';
+
+  @override
+  String get compressionLearnedWindow => '服务商报错确认';
+
+  @override
+  String get compressionProviderWindow => '未识别模型的默认上下文窗口';
+
+  @override
+  String get compressionProviderWindowHint => 'Token 数，可留空';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return '预计在输入达到 $tokens tokens 时触发压缩。';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return '已保存 $count 段，可以继续压缩。';
+  }
+
+  @override
+  String get compressionTruncated => '摘要模型的输出在完成前被截断。';
+
+  @override
+  String get compressionModelRefused => '摘要模型拒绝处理这段内容。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -34929,7 +34986,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get compressionAutoOff => '关闭';
 
   @override
-  String get compressionAutoNotify => '仅提醒';
+  String get compressionAutoNotify => '询问';
 
   @override
   String get compressionAutoOn => '自动';
@@ -34982,7 +35039,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get compressionChatModel => '跟随当前对话模型';
 
   @override
-  String get compressionManageTemplates => '管理模板与方案';
+  String get compressionManageTemplates => '管理模板';
 
   @override
   String get compressionLocalPreview => '预览发送内容 · 不调用模型';
@@ -38196,6 +38253,63 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get messageFavoritesCopy => '复制';
+
+  @override
+  String get compressionSettingsTitle => '上下文压缩';
+
+  @override
+  String get compressionQuickAction => '立即压缩';
+
+  @override
+  String get compressionCustomAction => '自定义压缩';
+
+  @override
+  String get compressionEnableGlobal => '全局开启自动压缩';
+
+  @override
+  String get compressionDisableChat => '本对话不再提醒';
+
+  @override
+  String get compressionCompressAndSend => '压缩并发送';
+
+  @override
+  String get compressionConfirmMultiple => '多次摘要请求前询问';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return '这次压缩预计需要 $count 次请求，约读 $tokens tokens。';
+  }
+
+  @override
+  String get compressionAlwaysAllow => '以后允许多次请求';
+
+  @override
+  String get compressionOverflowNotice => '这次请求超过了模型的上下文上限。';
+
+  @override
+  String get compressionLearnedWindow => '服务商报错确认';
+
+  @override
+  String get compressionProviderWindow => '未识别模型的默认上下文窗口';
+
+  @override
+  String get compressionProviderWindowHint => 'Token 数，可留空';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return '预计在输入达到 $tokens tokens 时触发压缩。';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return '已保存 $count 段，可以继续压缩。';
+  }
+
+  @override
+  String get compressionTruncated => '摘要模型的输出在完成前被截断。';
+
+  @override
+  String get compressionModelRefused => '摘要模型拒绝处理这段内容。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -54052,7 +54166,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get compressionAutoOff => '關閉';
 
   @override
-  String get compressionAutoNotify => '僅提醒';
+  String get compressionAutoNotify => '詢問';
 
   @override
   String get compressionAutoOn => '自動';
@@ -54106,7 +54220,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get compressionChatModel => '跟隨目前對話模型';
 
   @override
-  String get compressionManageTemplates => '管理範本與方案';
+  String get compressionManageTemplates => '管理範本';
 
   @override
   String get compressionLocalPreview => '預覽傳送內容 · 不呼叫模型';
@@ -57393,4 +57507,61 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get messageFavoritesCopy => '複製';
+
+  @override
+  String get compressionSettingsTitle => '上下文壓縮';
+
+  @override
+  String get compressionQuickAction => '立即壓縮';
+
+  @override
+  String get compressionCustomAction => '自訂壓縮';
+
+  @override
+  String get compressionEnableGlobal => '全域開啟自動壓縮';
+
+  @override
+  String get compressionDisableChat => '本對話不再提醒';
+
+  @override
+  String get compressionCompressAndSend => '壓縮並傳送';
+
+  @override
+  String get compressionConfirmMultiple => '多次摘要請求前詢問';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return '這次壓縮預計需要 $count 次請求，約讀取 $tokens tokens。';
+  }
+
+  @override
+  String get compressionAlwaysAllow => '以後允許多個請求';
+
+  @override
+  String get compressionOverflowNotice => '這次請求超過了模型的上下文上限。';
+
+  @override
+  String get compressionLearnedWindow => '服務商報錯確認';
+
+  @override
+  String get compressionProviderWindow => '未識別模型的預設上下文視窗';
+
+  @override
+  String get compressionProviderWindowHint => 'Token 數，可留空';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return '預計在輸入達到 $tokens tokens 時觸發壓縮。';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return '已儲存 $count 段，可以繼續壓縮。';
+  }
+
+  @override
+  String get compressionTruncated => '摘要模型的輸出在完成前被截斷。';
+
+  @override
+  String get compressionModelRefused => '摘要模型拒絕處理這段內容。';
 }

@@ -171,6 +171,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _suggestionPromptKey = 'suggestion_prompt_v1';
   static const String _suggestionInsertOnTapOnlyKey =
       'suggestion_insert_on_tap_only_v1';
+  static const String _compressionModeKey = 'auto_compression_mode_v1';
   static const String _compressionDefaultsKey = 'compression_defaults_v1';
   static const String _compressModelKey = 'compress_model_v1';
   static const String _compressPromptKey = 'compress_prompt_v1';
@@ -1051,11 +1052,15 @@ class SettingsProvider extends ChangeNotifier {
         CompressContextOptions.defaultMaxChars;
     final compressionDefaults = prefs.getString(_compressionDefaultsKey);
     if (compressionDefaults != null) {
-      _compressionDefaults = CompressionConfig.fromJson(
-        Map<String, dynamic>.from(jsonDecode(compressionDefaults) as Map),
-      );
+      _compressionDefaults = CompressionConfig.fromJson({
+        ...Map<String, dynamic>.from(jsonDecode(compressionDefaults) as Map),
+        'mode': prefs.getString(_compressionModeKey) ?? 'notify',
+      });
     } else {
       _compressionDefaults = CompressionConfig(
+        mode: AutoCompressionMode.values.byName(
+          prefs.getString(_compressionModeKey) ?? 'notify',
+        ),
         templateId: _compressPrompt == defaultCompressPrompt
             ? 'general'
             : 'original',
@@ -1065,7 +1070,7 @@ class SettingsProvider extends ChangeNotifier {
       );
       await prefs.setString(
         _compressionDefaultsKey,
-        jsonEncode(_compressionDefaults.toJson()),
+        jsonEncode(_compressionDefaults.toJson(includeMode: false)),
       );
     }
     // learning mode
@@ -3803,6 +3808,36 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> followSystem() => setThemeMode(ThemeMode.system);
 
+  Future<void> rememberContextWindow(
+    String key,
+    ProviderConfig requestConfig,
+    String modelId,
+    int tokens,
+  ) async {
+    final current = _providerConfigs[key];
+    if (current == null) return;
+    final route = requestConfig.contextWindowRoute(modelId);
+    if (route != current.contextWindowRoute(modelId) ||
+        current.learnedContextWindows[route] == tokens) {
+      return;
+    }
+    try {
+      await setProviderConfig(
+        key,
+        current.copyWith(
+          learnedContextWindows: {
+            ...current.learnedContextWindows,
+            route: tokens,
+          },
+        ),
+      );
+    } catch (error) {
+      debugPrint(
+        '[Compression] Could not persist the reported context window: $error',
+      );
+    }
+  }
+
   Future<void> setProviderConfig(String key, ProviderConfig config) async {
     _pendingProviderSaves++;
     _providerConfigs[key] = config;
@@ -4111,10 +4146,8 @@ class SettingsProvider extends ChangeNotifier {
       await prefs.setBool(_suggestionGenerationEnabledKey, false);
       changed = true;
     }
-    if (_compressModelProvider == providerKey) {
-      _compressModelProvider = null;
-      _compressModelId = null;
-      await prefs.remove(_compressModelKey);
+    if (compressModelProvider == providerKey) {
+      await resetCompressModel();
       changed = true;
     }
     if (_memoryModelProvider == providerKey) {
@@ -4179,10 +4212,8 @@ class SettingsProvider extends ChangeNotifier {
       await prefs.setBool(_suggestionGenerationEnabledKey, false);
       changed = true;
     }
-    if (_compressModelProvider == providerKey && _compressModelId == modelId) {
-      _compressModelProvider = null;
-      _compressModelId = null;
-      await prefs.remove(_compressModelKey);
+    if (compressModelProvider == providerKey && compressModelId == modelId) {
+      await resetCompressModel();
       changed = true;
     }
     if (_memoryModelProvider == providerKey && _memoryModelId == modelId) {
@@ -4260,10 +4291,8 @@ class SettingsProvider extends ChangeNotifier {
       await prefs.remove(_suggestionModelKey);
       await prefs.setBool(_suggestionGenerationEnabledKey, false);
     }
-    if (_compressModelProvider == key) {
-      _compressModelProvider = null;
-      _compressModelId = null;
-      await prefs.remove(_compressModelKey);
+    if (compressModelProvider == key) {
+      await resetCompressModel();
     }
     if (_memoryModelProvider == key) {
       _memoryModelProvider = null;
@@ -5005,12 +5034,21 @@ Requirements:
   CompressionConfig _compressionDefaults = const CompressionConfig();
   CompressionConfig get compressionDefaults => _compressionDefaults;
   Future<void> setCompressionDefaults(CompressionConfig value) async {
-    await _preferences.setString(
-      _compressionDefaultsKey,
-      jsonEncode(value.toJson()),
-    );
+    final previous = _compressionDefaults;
     _compressionDefaults = value;
     notifyListeners();
+    try {
+      await _preferences.setMany({
+        _compressionDefaultsKey: jsonEncode(value.toJson(includeMode: false)),
+        _compressionModeKey: value.mode.name,
+      });
+    } catch (_) {
+      if (identical(_compressionDefaults, value)) {
+        _compressionDefaults = previous;
+        notifyListeners();
+      }
+      rethrow;
+    }
   }
 
   String _compressPrompt = defaultCompressPrompt;
@@ -7683,6 +7721,27 @@ class ProviderConfig {
   // multiple logical models can share the same backend model with different params.
   // {'<key>': {'apiModelId': String?, 'name': String?, 'type': 'chat'|'embedding', 'input': ['text','image'], 'output': [...], 'abilities': ['tool','reasoning']}}
   final Map<String, dynamic> modelOverrides;
+  final int? defaultContextWindow;
+  final Map<String, int> learnedContextWindows;
+
+  String contextWindowRoute(String modelId, {String? apiId}) {
+    final route = forModelProtocol(modelId);
+    final raw = modelOverrides[modelId];
+    final upstream =
+        apiId ??
+        (raw is Map ? ModelSpecOverride.fromJson(raw).apiModelId : null) ??
+        modelId;
+    return jsonEncode([
+      route.baseUrl,
+      route.chatPath,
+      route.providerType?.name,
+      route.useResponseApi,
+      route.location,
+      route.projectId,
+      upstream,
+    ]);
+  }
+
   final RequestBudgetOverrides requestBudget;
 
   RequestBudget get defaultRequestBudget =>
@@ -7809,6 +7868,8 @@ class ProviderConfig {
     this.models = const [],
     this.disabledModels = const {},
     this.modelOverrides = const {},
+    this.defaultContextWindow,
+    this.learnedContextWindows = const {},
     this.requestBudget = const RequestBudgetOverrides(),
     this.customHeaders = const <Map<String, String>>[],
     this.customBody = const <Map<String, String>>[],
@@ -7875,6 +7936,8 @@ class ProviderConfig {
     List<String>? models,
     Set<String>? disabledModels,
     Map<String, dynamic>? modelOverrides,
+    Object? defaultContextWindow = _sentinel,
+    Map<String, int>? learnedContextWindows,
     RequestBudgetOverrides? requestBudget,
     List<Map<String, String>>? customHeaders,
     List<Map<String, String>>? customBody,
@@ -7934,6 +7997,10 @@ class ProviderConfig {
     models: models ?? this.models,
     disabledModels: disabledModels ?? this.disabledModels,
     modelOverrides: modelOverrides ?? this.modelOverrides,
+    defaultContextWindow: identical(defaultContextWindow, _sentinel)
+        ? this.defaultContextWindow
+        : defaultContextWindow as int?,
+    learnedContextWindows: learnedContextWindows ?? this.learnedContextWindows,
     requestBudget: requestBudget ?? this.requestBudget,
     customHeaders: customHeaders ?? this.customHeaders,
     customBody: customBody ?? this.customBody,
@@ -7975,6 +8042,10 @@ class ProviderConfig {
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    if (defaultContextWindow != null)
+      'defaultContextWindow': defaultContextWindow,
+    if (learnedContextWindows.isNotEmpty)
+      'learnedContextWindows': learnedContextWindows,
     'enabled': enabled,
     'name': name,
     'apiKey': apiKey,
@@ -8073,6 +8144,15 @@ class ProviderConfig {
         const [],
     disabledModels:
         (json['disabledModels'] as List?)?.cast<String>().toSet() ?? const {},
+    defaultContextWindow: (json['defaultContextWindow'] as int? ?? 0) > 0
+        ? json['defaultContextWindow'] as int
+        : null,
+    learnedContextWindows: {
+      for (final e
+          in (json['learnedContextWindows'] as Map? ?? const {}).entries)
+        if (e.key is String && e.value is int && (e.value as int) > 0)
+          e.key as String: e.value as int,
+    },
     modelOverrides:
         (json['modelOverrides'] as Map?)?.map(
           (k, v) => MapEntry(k.toString(), v),

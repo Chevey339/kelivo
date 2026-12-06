@@ -1,3 +1,4 @@
+import '../../chat/widgets/compression_settings_page.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../scheduled_tasks/pages/scheduled_tasks_page.dart';
@@ -219,6 +220,17 @@ class SettingsPage extends StatelessWidget {
                     MaterialPageRoute(builder: (_) => const DefaultModelPage()),
                   );
                 },
+              ),
+              _iosDivider(context),
+              _iosNavRow(
+                context,
+                icon: Lucide.package2,
+                label: l10n.compressionSettingsTitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const CompressionSettingsPage(),
+                  ),
+                ),
               ),
               _iosDivider(context),
               _iosNavRow(

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../support/compression_options_pump.dart';
 import 'package:Kelivo/core/models/compress_context_options.dart';
 import 'dart:io';
@@ -37,7 +38,7 @@ void main() {
             : TargetPlatform.macOS;
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = mobile
-            ? const Size(393, 852)
+            ? const Size(360, 800)
             : const Size(1200, 800);
         late SettingsProvider settings;
         late AssistantProvider assistants;
@@ -426,7 +427,7 @@ void main() {
           await tester.ensureVisible(find.text(l10n.compressionMore));
           await tester.tap(find.text(l10n.compressionMore));
           await settleCompressionOptions(tester);
-          await saveForm();
+          await tester.tap(find.text(l10n.homePageDone));
           await waitFor(find.text(l10n.compressionManage));
         }
         await tester.ensureVisible(find.text(l10n.compressionManage));
@@ -516,56 +517,11 @@ void main() {
         await screenshot('settings');
         expect(field(l10n.compressionTrigger), findsNothing);
         expect(field(l10n.compressionTarget), findsNothing);
-        await tester.ensureVisible(find.text(l10n.compressionAutoNotify));
-        await tester.tap(find.text(l10n.compressionAutoNotify));
+        expect(find.text(l10n.compressionAutoNotify), findsNothing);
+        await tester.tap(find.byIcon(LucideIcons.chevronLeft));
         await settleCompressionOptions(tester);
-        expect(field(l10n.compressionTrigger), findsOneWidget);
-        expect(field(l10n.compressionTarget), findsNothing);
-        await tester.enterText(field(l10n.compressionTrigger), '75');
-        await tester.tap(find.text(l10n.compressionAutoOn));
-        await settleCompressionOptions(tester);
-        await tester.ensureVisible(field(l10n.compressionTarget));
-        await tester.enterText(field(l10n.compressionTarget), '55');
-        await settleCompressionOptions(tester);
-        expect(tester.takeException(), isNull);
-        await screenshot('settings-auto');
-        await tester.ensureVisible(find.text(l10n.compressionAutoOff));
-        await tester.tap(find.text(l10n.compressionAutoOff));
-        await settleCompressionOptions(tester);
-        expect(field(l10n.compressionTrigger), findsNothing);
-        await tester.ensureVisible(find.text(l10n.compressionAdvancedOptions));
-        await tester.tap(find.text(l10n.compressionAdvancedOptions));
-        await settleCompressionOptions(tester);
-        await screenshot('settings-details');
-        final injections = find.text(l10n.compressionInstructionInjections);
-        final references = find.text(l10n.compressionReference);
-        await tester.ensureVisible(injections);
-        await tester.tap(injections);
-        await tester.ensureVisible(references);
-        await tester.tap(references);
-        await settleCompressionOptions(tester);
-        expect(injections, findsNothing);
-        await tester.tap(references);
-        await settleCompressionOptions(tester);
-        expect(injections, findsOneWidget);
-        await tester.ensureVisible(field(l10n.compressionWindow));
-        await tester.enterText(field(l10n.compressionWindow), '64000');
-        await tester.ensureVisible(find.text(l10n.compressionAdvancedOptions));
-        await tester.tap(find.text(l10n.compressionAdvancedOptions));
-        await settleCompressionOptions(tester);
-        expect(field(l10n.compressionWindow), findsNothing);
-        await saveForm();
-        await waitFor(find.text(l10n.compressionManage));
-        expect(settings.compressionDefaults.modelId, haikuModelId);
-        expect(settings.compressionDefaults.providerId, 'preview');
-        expect(settings.compressionDefaults.triggerInputRatio, .75);
-        expect(settings.compressionDefaults.targetInputRatio, .55);
-        expect(settings.compressionDefaults.planningWindow, 64000);
-        expect(settings.compressionDefaults.includeReference, isTrue);
-        expect(
-          settings.compressionDefaults.includeInstructionInjections,
-          isFalse,
-        );
+        expect(settings.compressionDefaults.modelId, isNull);
+        expect(settings.compressionDefaults.triggerInputRatio, .8);
         final selected = await tester.runAsync(
           () => chat.chatRepositoryOrNull!.compression.templates(),
         );

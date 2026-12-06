@@ -9,6 +9,41 @@ Future<int> estimateRequestInputAsync(
   ProviderKind kind,
 ) => Isolate.run(() => estimateRequestInput(body, kind));
 
+/// Cheap conservative bound for plain requests. String.length is constant
+/// time; six JSON bytes per code unit covers escaping. Media needs the exact
+/// projection, so callers skip this path when image context is present.
+bool plainRequestBelowThreshold(Map<String, dynamic> body, double threshold) {
+  var bytes = 0;
+  bool visit(Object? value) {
+    bytes += 8;
+    if (value is String) {
+      bytes += value.length * 6;
+    } else if (value is List) {
+      for (final item in value) {
+        if (!visit(item)) return false;
+      }
+    } else if (value is Map) {
+      if (value['type'] == 'compaction' ||
+          value['type'] == 'image' ||
+          value['type'] == 'image_url' ||
+          value['type'] == 'input_image' ||
+          value.containsKey('inline_data') ||
+          value.containsKey('inlineData')) {
+        return false;
+      }
+      for (final entry in value.entries) {
+        bytes += entry.key.toString().length * 6 + 4;
+        if (!visit(entry.value)) return false;
+      }
+    } else if (value is num) {
+      bytes += 32;
+    }
+    return bytes < threshold * 4;
+  }
+
+  return visit(body);
+}
+
 /// A dispatched body already includes the final history and media projection.
 Future<int> estimateSentRequestTotal(
   List<int> bodyBytes,

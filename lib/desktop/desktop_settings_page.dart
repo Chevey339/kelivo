@@ -1,3 +1,4 @@
+import '../features/chat/widgets/compression_settings_page.dart';
 import '../features/provider/widgets/provider_pricing_form.dart';
 import '../features/provider/widgets/request_budget_settings.dart';
 import '../features/home/widgets/model_icon.dart';
@@ -139,6 +140,7 @@ enum _SettingsMenuItem {
   assistant,
   providers,
   defaultModel,
+  compression,
   search,
   toolSchemas,
   mcp,
@@ -344,6 +346,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                         providerKey: _providerKey,
                         navigationRevision: _providerNavigation,
                       );
+                    case _SettingsMenuItem.compression:
+                      return const CompressionSettingsPage(desktop: true);
                     case _SettingsMenuItem.defaultModel:
                       return const DesktopDefaultModelPane(
                         key: ValueKey('defaultModel'),
@@ -447,6 +451,11 @@ class _SettingsMenu extends StatelessWidget {
         _SettingsMenuItem.defaultModel,
         lucide.Lucide.Heart,
         l10n.settingsPageDefaultModel,
+      ),
+      (
+        _SettingsMenuItem.compression,
+        lucide.Lucide.package2,
+        l10n.compressionSettingsTitle,
       ),
       (_SettingsMenuItem.search, lucide.Lucide.Earth, l10n.settingsPageSearch),
       (_SettingsMenuItem.mcp, lucide.Lucide.Terminal, l10n.settingsPageMcp),

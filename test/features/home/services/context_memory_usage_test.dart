@@ -524,14 +524,17 @@ void main() {
                 return request.config;
               }
 
+              await settings.setCompressionDefaults(
+                const CompressionConfig(requestTimeoutMinutes: 7),
+              );
               await chat.setCompressionOverrides('one', {});
               expect(
                 (await resolved()).requestTimeout,
                 const Duration(minutes: 7),
               );
-              await chat.setCompressionOverrides('one', {
-                'requestTimeoutMinutes': 10,
-              });
+              await settings.setCompressionDefaults(
+                const CompressionConfig(requestTimeoutMinutes: 10),
+              );
               expect(
                 (await resolved()).requestTimeout,
                 const Duration(minutes: 10),
@@ -545,6 +548,11 @@ void main() {
               await chat.setCompressionOverrides('one', {
                 'requestTimeoutMinutes': null,
               });
+              expect(
+                (await resolved()).requestTimeout,
+                const Duration(minutes: 10),
+              );
+              await settings.setCompressionDefaults(const CompressionConfig());
               expect((await resolved()).requestTimeout, isNull);
             }
           }
@@ -806,8 +814,6 @@ void main() {
           (true, false),
         ]) {
           final config = CompressionConfig(
-            summaryTokens: 512,
-            maxOutputTokens: 4096,
             includeReference: includeReference,
             includeInstructionInjections: includeInstructionInjections,
           );
@@ -831,10 +837,7 @@ void main() {
             preview.prompt.contains(card.prompt),
             includeReference && includeInstructionInjections,
           );
-          await chat.setCompressionOverrides('one', {
-            'includeReference': includeReference,
-            'includeInstructionInjections': includeInstructionInjections,
-          });
+          await settings.setCompressionDefaults(config);
           final request = await vm.buildCompressionRequest(
             'one',
             options: options,

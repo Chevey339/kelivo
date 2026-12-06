@@ -16713,7 +16713,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionAutoOff => 'Off';
 
   @override
-  String get compressionAutoNotify => 'Notify only';
+  String get compressionAutoNotify => 'Ask';
 
   @override
   String get compressionAutoOn => 'Automatic';
@@ -16772,7 +16772,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionChatModel => 'Follow the current chat model';
 
   @override
-  String get compressionManageTemplates => 'Manage templates & recipes';
+  String get compressionManageTemplates => 'Manage templates';
 
   @override
   String get compressionLocalPreview => 'Preview request · no model call';
@@ -20308,4 +20308,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageFavoritesCopy => 'Copy';
+
+  @override
+  String get compressionSettingsTitle => 'Context compression';
+
+  @override
+  String get compressionQuickAction => 'Compress now';
+
+  @override
+  String get compressionCustomAction => 'Custom compression';
+
+  @override
+  String get compressionEnableGlobal => 'Enable auto-compression globally';
+
+  @override
+  String get compressionDisableChat => 'Stop asking in this chat';
+
+  @override
+  String get compressionCompressAndSend => 'Compress and send';
+
+  @override
+  String get compressionConfirmMultiple =>
+      'Ask before using multiple summary requests';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return 'Compression may take about $count requests and read $tokens tokens.';
+  }
+
+  @override
+  String get compressionAlwaysAllow => 'Always allow multiple requests';
+
+  @override
+  String get compressionOverflowNotice =>
+      'This request exceeded the model’s context limit.';
+
+  @override
+  String get compressionLearnedWindow => 'Reported by the service';
+
+  @override
+  String get compressionProviderWindow =>
+      'Default context window for unknown models';
+
+  @override
+  String get compressionProviderWindowHint => 'Tokens, optional';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return 'Compression starts at about $tokens input tokens.';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return '$count parts saved. Resume to continue.';
+  }
+
+  @override
+  String get compressionTruncated =>
+      'The model stopped before finishing the summary.';
+
+  @override
+  String get compressionModelRefused =>
+      'The model declined to summarize this content.';
 }

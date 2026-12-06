@@ -17,7 +17,15 @@ import 'model_list_metadata_cache.dart';
 import 'ollama_model_service.dart';
 import 'vendor_defaults.dart';
 
-enum SpecSource { override, catalog, guess, vendor, fallback }
+enum SpecSource {
+  override,
+  catalog,
+  guess,
+  vendor,
+  fallback,
+  learned,
+  providerDefault,
+}
 
 enum ModelSpecField {
   type,
@@ -485,6 +493,18 @@ class ModelSpecResolver {
         sources[field] = SpecSource.vendor;
       }
     }
+    final learnedWindow =
+        cfg.learnedContextWindows[cfg.contextWindowRoute(
+          modelKey,
+          apiId: upstreamId,
+        )];
+    if (learnedWindow != null) {
+      base = base.copyWith(contextWindow: learnedWindow);
+      sources[ModelSpecField.contextWindow] = SpecSource.learned;
+    } else if (base.contextWindow == null && cfg.defaultContextWindow != null) {
+      base = base.copyWith(contextWindow: cfg.defaultContextWindow);
+      sources[ModelSpecField.contextWindow] = SpecSource.providerDefault;
+    }
     final spec = ov.applyTo(base, applyDisplayName: true);
     _markOverrideSources(ov, sources);
 
@@ -535,6 +555,8 @@ class ModelSpecResolver {
   static int _fingerprint(ProviderConfig cfg, String? displayName) {
     return Object.hash(
       cfg.baseUrl,
+      cfg.defaultContextWindow,
+      cfg.learnedContextWindows,
       cfg.providerType,
       cfg.vertexAI,
       cfg.projectId,

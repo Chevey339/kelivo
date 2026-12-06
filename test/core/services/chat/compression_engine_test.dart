@@ -46,7 +46,8 @@ void main() {
       quoteMarker: (_) => 'quote',
       contextWindowTokens: window,
       template: template,
-      config: CompressionConfig(summaryTokens: summaryTokens),
+      summaryTokenBudget: summaryTokens,
+      maxOutputTokens: summaryTokens,
     ),
     materials: materials,
     background: background,
@@ -131,15 +132,12 @@ void main() {
   test(
     'total output budget is independent of the visible summary target',
     () async {
-      const config = CompressionConfig(
-        summaryTokens: 512,
-        maxOutputTokens: 4096,
-      );
       final request = CompressionRequest(
         options: options,
         model: 'reasoning-model',
         quoteMarker: (_) => 'quote',
-        config: config,
+        summaryTokenBudget: 512,
+        maxOutputTokens: 4096,
         contextWindowTokens: 32000,
         generate: (prompt, _, maxTokens, _) async {
           expect(maxTokens, 4096);
@@ -188,10 +186,7 @@ void main() {
             options: options,
             model: 'limited',
             quoteMarker: (_) => 'quote',
-            config: const CompressionConfig(
-              summaryTokens: 512,
-              maxOutputTokens: 4096,
-            ),
+            summaryTokenBudget: 512,
             maxOutputTokens: cap,
             contextWindowTokens: 32000,
             generate: (_, _, _, _) async => result('summary'),
@@ -230,8 +225,192 @@ void main() {
         ),
       );
       expect(task.summary, isEmpty);
-      expect(task.usage!.completionTokens, 16384);
-      expect(task.usage!.reasoningTokens, 16384);
+      expect(task.usage!.completionTokens, 16384 * task.requestAttempts);
+      expect(task.usage!.reasoningTokens, 16384 * task.requestAttempts);
+    },
+  );
+
+  test(
+    'unknown output can grow after cutoff and a provider cap is respected',
+    () async {
+      final outputs = <int>[];
+      String? source;
+      final request = CompressionRequest(
+        options: options,
+        model: 'gateway',
+        quoteMarker: (_) => '',
+        generate: (prompt, _, max, _) async {
+          outputs.add(max);
+          source ??= historyIn(prompt);
+          expect(historyIn(prompt), source);
+          if (outputs.length == 1) return result('partial', reason: 'length');
+          if (outputs.length == 2) {
+            throw const HttpException(
+              'HTTP 400: max_output_tokens must be less than or equal to 10000',
+            );
+          }
+          return result('complete');
+        },
+      );
+      final outcome = await const CompressionEngine().run(
+        task: task,
+        request: request,
+        materials: ['entire input'],
+        background: '',
+        check: () {},
+        publish: () async {},
+      );
+      expect(outcome.summary, 'complete');
+      expect(outputs, [8192, 16384, 10000]);
+    },
+  );
+
+  test('reasoning-only cutoff can retry without thinking', () async {
+    var disabled = 0;
+    final request = CompressionRequest(
+      options: options,
+      model: 'thinking',
+      quoteMarker: (_) => '',
+      generate: (_, _, _, _) async => result('partial', reason: 'max_tokens'),
+      generateWithoutThinking: (_, _, _, _) async {
+        disabled++;
+        return result('full');
+      },
+    );
+    final outcome = await const CompressionEngine().run(
+      task: task,
+      request: request,
+      materials: ['text'],
+      background: '',
+      check: () {},
+      publish: () async {},
+    );
+    expect(disabled, 1);
+    expect(task.requestAttempts, 3);
+    expect(outcome.summary, 'full');
+  });
+
+  for (final change in ['append', 'edit', 'template']) {
+    test('interrupted compression validates checkpoint on $change', () async {
+      final original = List.generate(7, (i) => 'item_$i ' * 1000);
+      var accepted = 0;
+      var stop = true;
+      final seen = <String>[];
+      Future<String> resume(
+        List<String> input, {
+        CompressionTemplate? template,
+      }) => run(
+        input,
+        (prompt, _, _, _) async {
+          if (stop && accepted == 3) throw const SocketException('offline');
+          accepted++;
+          seen.add(historyIn(prompt));
+          return result('summary $accepted');
+        },
+        window: 3400,
+        template: template,
+      );
+      await expectLater(resume(original), throwsA(isA<SocketException>()));
+      expect(task.completedParts, 3);
+      expect(task.checkpoint, isNotNull);
+      final old = task..phase = CompressionPhase.interrupted;
+      task = ContextCompressionTask(
+        id: 'resumed',
+        conversationId: 'chat',
+        options: options,
+      )..inheritProgress(old);
+      stop = false;
+      final covered = seen.join();
+      seen.clear();
+      final input = [...original, 'appended'];
+      if (change == 'edit') input[0] = 'edited ${input[0]}';
+      await resume(
+        input,
+        template: change == 'template'
+            ? const CompressionTemplate(
+                id: 'other',
+                name: 'other',
+                prompt: 'Other instructions {content}',
+              )
+            : null,
+      );
+      final completed = seen.join().replaceAll('\n\n', '');
+      if (change == 'append') {
+        expect(seen.first, isNot(startsWith('item_0')));
+        expect((covered + completed).replaceAll('\n\n', ''), input.join());
+        expect(task.requestAttempts, accepted + 1);
+      } else {
+        expect(completed, input.join());
+        expect(task.requestAttempts, seen.length);
+      }
+    });
+  }
+
+  test(
+    'three million tokens preserve each source once and learn only an explicit limit',
+    () async {
+      final original = 'abc ' * 3000000;
+      var covered = 0;
+      var refused = 0;
+      final limits = <int>[];
+      final request = CompressionRequest(
+        options: options,
+        model: 'gateway',
+        quoteMarker: (_) => '',
+        onWindowReported: (n) async => limits.add(n),
+        generate: (prompt, _, max, _) async {
+          if ((prompt.length + 3) ~/ 4 + max > 131072) {
+            refused++;
+            throw const HttpException(
+              "HTTP 400: This model's maximum context length is 131072 tokens",
+            );
+          }
+          final part = historyIn(prompt);
+          expect(original.startsWith(part, covered), isTrue);
+          covered += part.length;
+          return result(
+            'complete',
+            usage: const TokenUsage(promptTokens: 5000),
+          );
+        },
+      );
+      await const CompressionEngine().run(
+        task: task,
+        request: request,
+        materials: [original],
+        background: '',
+        check: () {},
+        publish: () async {},
+      );
+      expect(refused, 1);
+      expect(limits, [131072]);
+      expect(covered, original.length);
+      expect(task.completedParts, inInclusiveRange(24, 30));
+    },
+  );
+
+  test(
+    'ambiguous gateway rejects large optional background and accepts complete history without it',
+    () async {
+      final original = 'word ' * 22000;
+      final parts = <String>[];
+      var rejected = 0;
+      final summary = await run(
+        [original],
+        (prompt, _, max, _) async {
+          if ((prompt.length + 3) ~/ 4 + max > 8192) {
+            rejected++;
+            throw const HttpException('HTTP 400: Bad Request');
+          }
+          parts.add(historyIn(prompt));
+          return result('complete');
+        },
+        window: 1048576,
+        background: 'background ' * 4000,
+      );
+      expect(rejected, inInclusiveRange(2, 5));
+      expect(parts.join(), original);
+      expect(summary, 'complete');
     },
   );
 
@@ -619,7 +798,8 @@ void main() {
         throwsStateError,
       );
       expect(task.summary, isEmpty);
-      expect(task.finishReasons, [reason]);
+      expect(task.finishReasons, isNotEmpty);
+      expect(task.finishReasons, everyElement(reason));
     });
   }
   test(

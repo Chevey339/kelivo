@@ -23,7 +23,6 @@ import '../../../shared/widgets/form_sheet.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
-import '../../../shared/widgets/segmented_tabs.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 
@@ -62,9 +61,7 @@ class _CompressionTemplateLibraryState
     extends State<CompressionTemplateLibrary> {
   final _search = TextEditingController();
   List<CompressionTemplate> _templates = [];
-  List<CompressionRecipe> _recipes = [];
   Map<String, DateTime> _lastUsed = {};
-  bool _showRecipes = false;
   late String? _selectedTemplateId = widget.selectedTemplateId;
   String? _error;
   String? _locale;
@@ -95,12 +92,10 @@ class _CompressionTemplateLibraryState
         await repository.importOriginalPrompt(settings.compressPrompt);
       }
       final templates = await repository.templates(locale: locale);
-      final recipes = await repository.recipes();
       final lastUsed = await repository.templateLastUsed();
       if (mounted && locale == _locale) {
         setState(() {
           _templates = templates;
-          _recipes = recipes;
           _lastUsed = lastUsed;
         });
       }
@@ -132,7 +127,6 @@ class _CompressionTemplateLibraryState
     final settings = context.read<SettingsProvider>();
     final chat = context.read<ChatService>();
     final used = await repository.conversationsUsing(template.id);
-    final recipes = await repository.recipes();
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     var replacement = 'general';
@@ -151,11 +145,6 @@ class _CompressionTemplateLibraryState
               Text(l10n.compressionTemplateReferences(used.length)),
               if (settings.compressionDefaults.templateId == template.id)
                 Text(l10n.compressionGlobalTemplateReference),
-              Text(
-                l10n.compressionRecipeReferences(
-                  recipes.where((r) => r.template.id == template.id).length,
-                ),
-              ),
               const SizedBox(height: 12),
               CompressionSectionTitle(
                 title: l10n.compressionReplacementTemplate,
@@ -451,56 +440,6 @@ class _CompressionTemplateLibraryState
     );
   }
 
-  Widget _recipeTile(CompressionRecipe recipe) {
-    final l10n = AppLocalizations.of(context)!;
-    return CompressionSettingRow(
-      label: recipe.name,
-      leading: Icon(
-        LucideIcons.bookmark,
-        size: 20,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-      subtitle: compressionTemplateName(l10n, recipe.template),
-      onTap: widget.selectionEnabled
-          ? () => Navigator.pop(context, recipe)
-          : null,
-      trailing: Builder(
-        builder: (anchorContext) => IosIconButton(
-          icon: LucideIcons.ellipsis,
-          minSize: 40,
-          size: 18,
-          tooltip: l10n.compressionMore,
-          onTap: () {
-            final box = anchorContext.findRenderObject()! as RenderBox;
-            showAdaptiveActionMenu(
-              context,
-              anchor: box.localToGlobal(
-                Offset(box.size.width, box.size.height),
-              ),
-              title: recipe.name,
-              items: [
-                ActionSheetItem(
-                  icon: LucideIcons.download,
-                  label: l10n.compressionExport,
-                  onTap: () => _export(_repository!.exportRecipe(recipe)),
-                ),
-                ActionSheetItem(
-                  icon: LucideIcons.trash2,
-                  label: l10n.homePageDelete,
-                  destructive: true,
-                  onTap: () async {
-                    await _repository!.deleteRecipe(recipe.id);
-                    if (mounted) await _load();
-                  },
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -519,12 +458,9 @@ class _CompressionTemplateLibraryState
         .toList();
     final builtIn = templates.where((t) => t.builtIn).toList();
     final personal = templates.where((t) => !t.builtIn).toList();
-    final recipes = _recipes
-        .where((r) => r.name.toLowerCase().contains(query))
-        .toList();
-    final count = _showRecipes ? recipes.length : templates.length;
+    final count = templates.length;
     return CompressionPanel(
-      title: l10n.compressionLibraryTitle,
+      title: l10n.compressionTemplates,
       sheet: widget.sheet,
       height: widget.sheet ? MediaQuery.sizeOf(context).height * .82 : 640,
       actions: Row(
@@ -537,36 +473,25 @@ class _CompressionTemplateLibraryState
             padding: EdgeInsets.zero,
           ),
           const Spacer(),
-          if (!_showRecipes)
-            Flexible(
-              child: SizedBox(
-                width: 170,
-                child: ContextDialogActionButton(
-                  label: l10n.compressionNewTemplate,
-                  primary: true,
-                  onTap: () => _edit(null),
-                ),
+          Flexible(
+            child: SizedBox(
+              width: 170,
+              child: ContextDialogActionButton(
+                label: l10n.compressionNewTemplate,
+                primary: true,
+                onTap: () => _edit(null),
               ),
             ),
+          ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SegmentedTabs(
-            tabs: [
-              SegmentedTab(label: l10n.compressionTemplates),
-              SegmentedTab(label: l10n.compressionRecipes),
-            ],
-            index: _showRecipes ? 1 : 0,
-            onChanged: (i) => setState(() => _showRecipes = i == 1),
-          ),
           IosFormTextField(
             label: '',
             controller: _search,
-            hintText: _showRecipes
-                ? l10n.compressionSearchRecipes
-                : l10n.compressionSearchTemplates,
+            hintText: l10n.compressionSearchTemplates,
             prefix: Icon(
               LucideIcons.search,
               size: 17,
@@ -585,18 +510,6 @@ class _CompressionTemplateLibraryState
                 style: TextStyle(fontSize: 13, color: cs.error),
               ),
             ),
-          if (_showRecipes && recipes.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Text(
-                l10n.compressionRecipeHint,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-            ),
           Expanded(
             child: count == 0
                 ? Center(
@@ -604,43 +517,19 @@ class _CompressionTemplateLibraryState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          _showRecipes
-                              ? LucideIcons.bookmark
-                              : LucideIcons.search,
+                          LucideIcons.search,
                           size: 30,
                           color: cs.onSurface.withValues(alpha: .3),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          _showRecipes
-                              ? l10n.compressionNoRecipes
-                              : l10n.compressionNoTemplatesFound,
+                          l10n.compressionNoTemplatesFound,
                           style: TextStyle(
                             fontSize: 14,
                             color: cs.onSurfaceVariant,
                           ),
                         ),
-                        if (_showRecipes && query.isEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            l10n.compressionRecipeCreateHint,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.5,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
                       ],
-                    ),
-                  )
-                : _showRecipes
-                ? SectionCard(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      itemCount: recipes.length,
-                      itemBuilder: (_, i) => _recipeTile(recipes[i]),
                     ),
                   )
                 : CustomScrollView(

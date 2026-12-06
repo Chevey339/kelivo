@@ -3643,6 +3643,9 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                               ],
                             ],
                             const SizedBox(height: 4),
+                            ProviderCompressionWindowRow(
+                              providerId: widget.providerKey,
+                            ),
                             ProviderRequestBudgetRow(
                               providerId: widget.providerKey,
                             ),

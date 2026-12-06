@@ -19,6 +19,7 @@ import '../../models/context_compression_task.dart';
 export '../../models/context_compression_task.dart';
 import '../../utils/token_estimator.dart';
 import 'compression_engine.dart';
+import 'compression_planner.dart';
 import '../../models/token_usage.dart';
 import '../api/chat_api_service.dart';
 import 'chat_service.dart';
@@ -29,9 +30,65 @@ Future<int> _estimateMaterials(List<String> materials) => Isolate.run(
 
 /// Owns only compression work. User input stays in HomeViewModel's existing
 /// QueuedChatInput/DraftSubmission path and is never copied into this service.
+enum CompressionNoticeKind { nearLimit, multipleRequests, overflow }
+
+class CompressionNotice {
+  const CompressionNotice(
+    this.kind, {
+    this.used = 0,
+    this.window = 0,
+    this.requests = 0,
+    this.failedMessage,
+    this.originalParts = const [],
+  });
+  final CompressionNoticeKind kind;
+  final int used, window, requests;
+  final ChatMessage? failedMessage;
+  final List<MessagePart> originalParts;
+}
+
 class ContextCompressionService extends ChangeNotifier {
   ContextCompressionService(this.chat);
   final ChatService chat;
+  final _notices = <String, CompressionNotice>{};
+  final _dismissed =
+      <String, ({CompressionNoticeKind kind, int used, int window})>{};
+
+  CompressionNotice? noticeFor(String id) => _notices[id];
+  void showNotice(String id, CompressionNotice notice) {
+    // A preflight notice cannot replace a rejected message that still needs retry.
+    final visible = _notices[id];
+    if (visible?.failedMessage != null &&
+        notice.kind != CompressionNoticeKind.overflow) {
+      return;
+    }
+    final previous = _dismissed[id];
+    if (notice.kind != CompressionNoticeKind.overflow &&
+        previous != null &&
+        previous.kind == notice.kind &&
+        previous.window == notice.window &&
+        notice.used < previous.used + (notice.window * .05).ceil()) {
+      return;
+    }
+    _dismissed.remove(id);
+    _notices[id] = notice;
+    notifyListeners();
+  }
+
+  void clearNotice(String id, {bool snooze = false}) {
+    final notice = _notices.remove(id);
+    if (snooze && notice != null) {
+      _dismissed[id] = (
+        kind: notice.kind,
+        used: notice.used,
+        window: notice.window,
+      );
+    } else {
+      _dismissed.remove(id);
+    }
+    if (notice != null) notifyListeners();
+  }
+
   final Map<String, ContextCompressionTask> _tasks = {};
   final _skipNextTurn = <String>{};
   void skipNextAutomaticTurn(String id) => _skipNextTurn.add(id);
@@ -349,7 +406,7 @@ class ContextCompressionService extends ChangeNotifier {
         budget =
             window -
             used -
-            (request.options.native ? 0 : request.config.summaryTokens);
+            (request.options.native ? 0 : (request.summaryTokenBudget ?? 4096));
       }
     }
     if (request.codex) return (budget ?? 64000).clamp(0, 64000);
@@ -590,6 +647,8 @@ class ContextCompressionService extends ChangeNotifier {
               ),
               phase: CompressionPhase.interrupted,
             )
+            ..checkpoint = (value['checkpoint'] as Map?)
+                ?.cast<String, dynamic>()
             ..summary = value['summary'] as String? ?? ''
             ..anchorGroupId = value['anchorGroupId'] as String?;
       if (value['startedAt'] case final String startedAt) {
@@ -673,6 +732,7 @@ class ContextCompressionService extends ChangeNotifier {
               : Set.unmodifiable(request.effectiveMessageIds!)
           ..templateSnapshot = request.resolvedTemplate.toJson()
           ..settingsSnapshot = request.config.toJson();
+    if (!request.options.native) task.inheritProgress(_tasks[id]);
     _tasks[id] = task;
     try {
       await _publish(task);
@@ -715,6 +775,7 @@ class ContextCompressionService extends ChangeNotifier {
               : Set.unmodifiable(request.effectiveMessageIds!)
           ..templateSnapshot = request.resolvedTemplate.toJson()
           ..settingsSnapshot = request.config.toJson();
+    if (!request.options.native) task.inheritProgress(_tasks[id]);
     _tasks[id] = task;
     final run = _run(task);
     _runs[id] = run;
@@ -860,7 +921,36 @@ class ContextCompressionService extends ChangeNotifier {
         task.options,
         quoteMarker: request.quoteMarker,
       );
+      _check(task);
       if (chunks.isEmpty) throw StateError('no_messages');
+      if (request.confirmMultipleRequests &&
+          request.contextWindowTokens != null) {
+        final planner = CompressionPlanner(
+          request: request,
+          materials: chunks,
+          background: background,
+        );
+        final count = await Isolate.run(planner.estimatedRequestCount);
+        _check(task);
+        if (count > 1) {
+          final used = await _estimateMaterials(chunks);
+          _check(task);
+          showNotice(
+            task.conversationId,
+            CompressionNotice(
+              CompressionNoticeKind.multipleRequests,
+              used: used,
+              window: request.contextWindowTokens!,
+              requests: count,
+            ),
+          );
+          task.phase = task.checkpoint == null
+              ? CompressionPhase.cancelled
+              : CompressionPhase.interrupted;
+          await _publish(task);
+          return;
+        }
+      }
       final result = await const CompressionEngine().run(
         task: task,
         request: request,
@@ -870,7 +960,7 @@ class ContextCompressionService extends ChangeNotifier {
                 request.carryBudgetTokens != null
             ? (request.carryBudgetTokens! + 128 - carry.totalTokens).clamp(
                 128,
-                request.config.summaryTokens,
+                (request.summaryTokenBudget ?? 4096),
               )
             : null,
         materials: chunks,
@@ -1374,6 +1464,8 @@ class ContextCompressionService extends ChangeNotifier {
   }
 
   void forget(String id) {
+    _notices.remove(id);
+    _dismissed.remove(id);
     for (final waiter in _idleWaiters.remove(id) ?? <Completer<void>>[]) {
       waiter.complete();
     }

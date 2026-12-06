@@ -9,6 +9,18 @@ class CompressionRepository {
   final ExtensionEntityStore store;
 
   Future<List<CompressionTemplate>> templates({String locale = 'en'}) async {
+    final old = await store.listByKind(CompressionRecipe.entityKind);
+    if (old.isNotEmpty) {
+      await store.transaction(() async {
+        for (final row in old) {
+          if (await store.get(CompressionRecipe.entityKind, row.id) == null) {
+            continue;
+          }
+          await convertSavedRecipe(row.payload);
+          await store.delete(CompressionRecipe.entityKind, row.id);
+        }
+      });
+    }
     final templates = {
       for (final template in builtInCompressionTemplatesForLocale(locale))
         template.id: template,
@@ -148,23 +160,29 @@ class CompressionRepository {
     });
   }
 
-  Future<List<CompressionRecipe>> recipes() async => [
-    for (final row in await store.listByKind(CompressionRecipe.entityKind))
-      CompressionRecipe.fromJson(row.payload),
-  ];
-
-  Future<void> saveRecipe(CompressionRecipe recipe) =>
-      store.upsert(CompressionRecipe.entityKind, recipe.id, recipe.toJson());
-  Future<void> deleteRecipe(String id) =>
-      store.delete(CompressionRecipe.entityKind, id);
+  Future<String> convertSavedRecipe(
+    Map<String, dynamic> payload, {
+    String? templateId,
+  }) async {
+    final recipe = CompressionRecipe.fromJson(payload);
+    final id = templateId ?? const Uuid().v4();
+    final snapshot = recipe.template.toJson();
+    await saveTemplate(
+      CompressionTemplate.fromJson({
+        ...snapshot,
+        'id': id,
+        'name': recipe.name,
+        if (recipe.focus.trim().isNotEmpty)
+          'prompt': '${recipe.template.prompt}\n\n${recipe.focus}',
+      }),
+    );
+    return id;
+  }
 
   String exportTemplate(CompressionTemplate template) =>
       const JsonEncoder.withIndent(
         '  ',
       ).convert({'type': 'kelivo-compression-template', ...template.toJson()});
-  String exportRecipe(CompressionRecipe recipe) => const JsonEncoder.withIndent(
-    '  ',
-  ).convert({'type': 'kelivo-compression-recipe', ...recipe.toJson()});
 
   /// Imports only add library entries. Caller chooses whether to apply later.
   /// IDs are always local, even for same-name/same-ID imported templates.
@@ -181,27 +199,6 @@ class CompressionRepository {
     if (json['type'] != 'kelivo-compression-recipe') {
       throw const FormatException('Unsupported compression file');
     }
-    final recipe = CompressionRecipe.fromJson(json);
-    final template = CompressionTemplate.fromJson({
-      ...recipe.template.toJson(),
-      'id': const Uuid().v4(),
-    });
-    final id = const Uuid().v4();
-    await store.transaction(() async {
-      await saveTemplate(template);
-      await saveRecipe(
-        CompressionRecipe(
-          id: id,
-          name: recipe.name,
-          template: template,
-          settings: recipe.settings.withOverrides({
-            'templateId': template.id,
-            'mode': 'off',
-          }),
-          focus: recipe.focus,
-        ),
-      );
-    });
-    return id;
+    return convertSavedRecipe(json);
   }
 }

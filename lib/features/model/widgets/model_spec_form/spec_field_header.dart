@@ -8,6 +8,8 @@ import '../../../../theme/app_font_weights.dart';
 
 String specSourceLabel(AppLocalizations l10n, SpecSource source) {
   return switch (source) {
+    SpecSource.learned => l10n.compressionLearnedWindow,
+    SpecSource.providerDefault => l10n.compressionProviderWindow,
     SpecSource.override => l10n.modelSpecFormSourceCustom,
     SpecSource.catalog => l10n.modelSpecFormSourceCatalog,
     SpecSource.guess => l10n.modelSpecFormSourceInferred,

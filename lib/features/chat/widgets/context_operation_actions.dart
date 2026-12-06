@@ -600,7 +600,7 @@ Future<void> showContextCompressionMenu(
   final l10n = AppLocalizations.of(context)!;
   final failed = !task.active;
   final details = task.error != null
-      ? compressionErrorLabel(l10n, task.error!)
+      ? compressionFailureLabel(l10n, task)
       : failed
       ? compressionStatusLabel(l10n, task)
       : task.totalParts == 0
@@ -639,6 +639,10 @@ Future<void> showContextCompressionMenu(
         native: task.options.native,
         onRetry: onRetry,
         onAdjust: onAdjust,
+        onDetails: task.error == null
+            ? null
+            : () => showCompressionErrorDetails(context, task.error!),
+        resumable: task.checkpoint != null,
       ))
         ActionSheetItem(
           icon: action.onTap == onRetry

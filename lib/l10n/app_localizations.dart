@@ -29328,10 +29328,10 @@ abstract class AppLocalizations {
   /// **'Off'**
   String get compressionAutoOff;
 
-  /// Segmented tab label meaning the app only warns about context limits without compressing automatically.
+  /// Global mode that shows a nonblocking chat notice near the context limit and lets the user decide.
   ///
   /// In en, this message translates to:
-  /// **'Notify only'**
+  /// **'Ask'**
   String get compressionAutoNotify;
 
   /// Segmented tab label meaning compression runs automatically when the trigger is reached.
@@ -29430,10 +29430,10 @@ abstract class AppLocalizations {
   /// **'Follow the current chat model'**
   String get compressionChatModel;
 
-  /// Button label for opening the template and recipe management screen.
+  /// Opens the compression template library to manage saved and built-in templates.
   ///
   /// In en, this message translates to:
-  /// **'Manage templates & recipes'**
+  /// **'Manage templates'**
   String get compressionManageTemplates;
 
   /// Panel title/button for previewing the request locally without calling a model.
@@ -35212,6 +35212,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy'**
   String get messageFavoritesCopy;
+
+  /// Title of the global context compression settings page.
+  ///
+  /// In en, this message translates to:
+  /// **'Context compression'**
+  String get compressionSettingsTitle;
+
+  /// Chat action that immediately summarizes earlier messages using the effective settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Compress now'**
+  String get compressionQuickAction;
+
+  /// Chat menu action and dialog title for choosing a summary template, range and other options.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom compression'**
+  String get compressionCustomAction;
+
+  /// Chat banner action that enables automatic compression by default and returns this conversation to the global mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable auto-compression globally'**
+  String get compressionEnableGlobal;
+
+  /// Chat banner action that turns off automatic compression for this conversation only.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop asking in this chat'**
+  String get compressionDisableChat;
+
+  /// Chat banner action that queues the current draft behind manual compression and sends it once.
+  ///
+  /// In en, this message translates to:
+  /// **'Compress and send'**
+  String get compressionCompressAndSend;
+
+  /// Optional cost confirmation in global compression settings, off by default.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask before using multiple summary requests'**
+  String get compressionConfirmMultiple;
+
+  /// Persistent chat notice before multi-request compression when cost confirmation is enabled. Count is the estimated request count and tokens is the estimated source size.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression may take about {count} requests and read {tokens} tokens.'**
+  String compressionMultipleNotice(int count, String tokens);
+
+  /// Chat cost notice action that disables future confirmations and starts the requested compression.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allow multiple requests'**
+  String get compressionAlwaysAllow;
+
+  /// Persistent chat notice shown after the provider rejects a request for excessive context length.
+  ///
+  /// In en, this message translates to:
+  /// **'This request exceeded the model’s context limit.'**
+  String get compressionOverflowNotice;
+
+  /// Model context-window source label when the service explicitly reported the limit in an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by the service'**
+  String get compressionLearnedWindow;
+
+  /// Provider setting and model specification source for the window used when model metadata is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Default context window for unknown models'**
+  String get compressionProviderWindow;
+
+  /// Placeholder for an optional provider-wide context window for unknown models.
+  ///
+  /// In en, this message translates to:
+  /// **'Tokens, optional'**
+  String get compressionProviderWindowHint;
+
+  /// Estimated token threshold in the context usage details and compression settings. Tokens is the formatted input token count.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression starts at about {tokens} input tokens.'**
+  String compressionTriggerPoint(String tokens);
+
+  /// Interrupted compression status. Count is the number of completed checkpointed parts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} parts saved. Resume to continue.'**
+  String compressionProgressAvailable(int count);
+
+  /// Compression error after recovery for an output limit is exhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'The model stopped before finishing the summary.'**
+  String get compressionTruncated;
+
+  /// Compression error shown for refusals or content filtering by the provider.
+  ///
+  /// In en, this message translates to:
+  /// **'The model declined to summarize this content.'**
+  String get compressionModelRefused;
 }
 
 class _AppLocalizationsDelegate

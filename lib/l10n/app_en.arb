@@ -8640,7 +8640,7 @@
   "compressionGlobalDescription": "Only affects conversations that follow the global defaults. Conversations with their own settings are unchanged.",
   "compressionAutoTitle": "Automatic compression",
   "compressionAutoOff": "Off",
-  "compressionAutoNotify": "Notify only",
+  "compressionAutoNotify": "Ask",
   "compressionAutoOn": "Automatic",
   "compressionNearLimit": "This chat is close to what the model can hold. You can keep sending, or compress first.",
   "compressionKeepTurns": "Keep recent",
@@ -8657,7 +8657,7 @@
   "compressionToolReferencesHint": "Only applies when tools are available. The latest unread results are kept in full. Results already read are kept as references — you can look them up, but not edit them.",
   "compressionSummaryScan": "Also match world-book keywords against the summary",
   "compressionChatModel": "Follow the current chat model",
-  "compressionManageTemplates": "Manage templates & recipes",
+  "compressionManageTemplates": "Manage templates",
   "compressionLocalPreview": "Preview request · no model call",
   "compressionTry": "Try a summary · uses model tokens",
   "compressionPreviewOnly": "This only creates a preview. Use it after you’ve reviewed it.",
@@ -9481,10 +9481,18 @@
   "@statsPageHeatmapDayDetails": {
     "description": "Tooltip for one day in the statistics heatmap, shown on hover or long press. {date} is the localized full date, {messages} and {tokens} are formatted daily counts, and {cost} is the formatted estimated cost in the display currency.",
     "placeholders": {
-      "date": { "type": "String" },
-      "messages": { "type": "String" },
-      "tokens": { "type": "String" },
-      "cost": { "type": "String" }
+      "date": {
+        "type": "String"
+      },
+      "messages": {
+        "type": "String"
+      },
+      "tokens": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      }
     }
   },
   "statsPageMetricTokens": "Tokens",
@@ -22642,7 +22650,7 @@
     "description": "Segmented tab label meaning automatic compression is disabled."
   },
   "@compressionAutoNotify": {
-    "description": "Segmented tab label meaning the app only warns about context limits without compressing automatically."
+    "description": "Global mode that shows a nonblocking chat notice near the context limit and lets the user decide."
   },
   "@compressionAutoOn": {
     "description": "Segmented tab label meaning compression runs automatically when the trigger is reached."
@@ -22693,7 +22701,7 @@
     "description": "Label/button meaning the compression model follows the current chat model; also shown as a subtitle."
   },
   "@compressionManageTemplates": {
-    "description": "Button label for opening the template and recipe management screen."
+    "description": "Opens the compression template library to manage saved and built-in templates."
   },
   "@compressionLocalPreview": {
     "description": "Panel title/button for previewing the request locally without calling a model."
@@ -23250,14 +23258,22 @@
   "@storageImagesConfirmRemoval": {
     "description": "Confirmation before deleting selected images from this device. count is the number eligible for removal and chats is the number of distinct affected conversations, including forks. Chat text is retained. Keep count and chats numeric in each plural form, including one for values like 21 in Russian.",
     "placeholders": {
-      "count": {"type": "int"},
-      "chats": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "chats": {
+        "type": "int"
+      }
     }
   },
   "storageImagesKeptCount": "{count, plural, one{{count} selected image will be kept.} other{{count} selected images will be kept.}}",
   "@storageImagesKeptCount": {
     "description": "Additional line in the image deletion confirmation when some selected images are protected or no longer match the selected files. count is the number skipped. Keep its numeric placeholder even in the one form.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "storageAttachmentImageCopiesPending": "Image deleted. Kelivo will retry cleaning up its conversation copies.",
   "@storageAttachmentImageCopiesPending": {
@@ -26356,5 +26372,91 @@
   "messageFavoritesCopy": "Copy",
   "@messageFavoritesCopy": {
     "description": "Copies the text of a starred reply. Tooltip on a row of the desktop Favorites panel and an item in the long-press menu of a row on mobile."
+  },
+  "compressionSettingsTitle": "Context compression",
+  "@compressionSettingsTitle": {
+    "description": "Title of the global context compression settings page."
+  },
+  "compressionQuickAction": "Compress now",
+  "@compressionQuickAction": {
+    "description": "Chat action that immediately summarizes earlier messages using the effective settings."
+  },
+  "compressionCustomAction": "Custom compression",
+  "@compressionCustomAction": {
+    "description": "Chat menu action and dialog title for choosing a summary template, range and other options."
+  },
+  "compressionEnableGlobal": "Enable auto-compression globally",
+  "@compressionEnableGlobal": {
+    "description": "Chat banner action that enables automatic compression by default and returns this conversation to the global mode."
+  },
+  "compressionDisableChat": "Stop asking in this chat",
+  "@compressionDisableChat": {
+    "description": "Chat banner action that turns off automatic compression for this conversation only."
+  },
+  "compressionCompressAndSend": "Compress and send",
+  "@compressionCompressAndSend": {
+    "description": "Chat banner action that queues the current draft behind manual compression and sends it once."
+  },
+  "compressionConfirmMultiple": "Ask before using multiple summary requests",
+  "@compressionConfirmMultiple": {
+    "description": "Optional cost confirmation in global compression settings, off by default."
+  },
+  "compressionMultipleNotice": "Compression may take about {count} requests and read {tokens} tokens.",
+  "@compressionMultipleNotice": {
+    "description": "Persistent chat notice before multi-request compression when cost confirmation is enabled. Count is the estimated request count and tokens is the estimated source size.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "compressionAlwaysAllow": "Always allow multiple requests",
+  "@compressionAlwaysAllow": {
+    "description": "Chat cost notice action that disables future confirmations and starts the requested compression."
+  },
+  "compressionOverflowNotice": "This request exceeded the model’s context limit.",
+  "@compressionOverflowNotice": {
+    "description": "Persistent chat notice shown after the provider rejects a request for excessive context length."
+  },
+  "compressionLearnedWindow": "Reported by the service",
+  "@compressionLearnedWindow": {
+    "description": "Model context-window source label when the service explicitly reported the limit in an error."
+  },
+  "compressionProviderWindow": "Default context window for unknown models",
+  "@compressionProviderWindow": {
+    "description": "Provider setting and model specification source for the window used when model metadata is unavailable."
+  },
+  "compressionProviderWindowHint": "Tokens, optional",
+  "@compressionProviderWindowHint": {
+    "description": "Placeholder for an optional provider-wide context window for unknown models."
+  },
+  "compressionTriggerPoint": "Compression starts at about {tokens} input tokens.",
+  "@compressionTriggerPoint": {
+    "description": "Estimated token threshold in the context usage details and compression settings. Tokens is the formatted input token count.",
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "compressionProgressAvailable": "{count} parts saved. Resume to continue.",
+  "@compressionProgressAvailable": {
+    "description": "Interrupted compression status. Count is the number of completed checkpointed parts.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "compressionTruncated": "The model stopped before finishing the summary.",
+  "@compressionTruncated": {
+    "description": "Compression error after recovery for an output limit is exhausted."
+  },
+  "compressionModelRefused": "The model declined to summarize this content.",
+  "@compressionModelRefused": {
+    "description": "Compression error shown for refusals or content filtering by the provider."
   }
 }

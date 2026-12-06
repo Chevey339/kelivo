@@ -4,13 +4,10 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/models/compression_config.dart';
-import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/chat/compression_templates.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_tactile.dart';
-import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/ios_form_text_field.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../../theme/app_font_weights.dart';
@@ -129,7 +126,8 @@ class CompressionDisclosure extends StatelessWidget {
     required this.onToggle,
     required this.child,
   });
-  final String title, description;
+  final String title;
+  final String? description;
   final bool expanded;
   final VoidCallback onToggle;
   final Widget child;
@@ -520,68 +518,67 @@ class CompressionSettingRow extends StatelessWidget {
   }
 }
 
-/// The quick switch is conversation-scoped; advanced settings expose notify
-/// and dynamic inheritance. It does not change any template or recipe.
-class AutoCompressionControl extends StatefulWidget {
+String conversationCompressionModeLabel(AppLocalizations l10n, String? mode) =>
+    switch (mode) {
+      'auto' => l10n.compressionAutoOn,
+      'off' => l10n.compressionAutoOff,
+      _ => l10n.compressionFollowGlobal,
+    };
+
+Future<void> chooseConversationCompressionMode(
+  BuildContext context,
+  String id,
+) async {
+  final chat = context.read<ChatService>();
+  final mode = (await chat.compressionOverrides(id))['mode'];
+  if (!context.mounted) return;
+  final l10n = AppLocalizations.of(context)!;
+  final selection = await showCompressionSheetOrDialog<String>(
+    context,
+    builder: (sheet) {
+      final body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CompressionPanelHeader(
+            title: l10n.compressionAutoTitle,
+            onClose: () => Navigator.pop(context),
+          ),
+          for (final value in ['inherit', 'auto', 'off'])
+            ContextActionRow(
+              icon:
+                  value == (mode == 'auto' || mode == 'off' ? mode : 'inherit')
+                  ? LucideIcons.check
+                  : LucideIcons.circle,
+              label: conversationCompressionModeLabel(l10n, value),
+              onTap: () => Navigator.pop(context, value),
+            ),
+        ],
+      );
+      return sheet
+          ? Padding(padding: const EdgeInsets.all(16), child: body)
+          : ContextDialog(child: body);
+    },
+  );
+  if (selection == null) return;
+  await chat.setConversationCompressionMode(
+    id,
+    selection == 'inherit'
+        ? null
+        : AutoCompressionMode.values.byName(selection),
+  );
+  if (chat.contextCompression.noticeFor(id)?.failedMessage == null) {
+    chat.contextCompression.clearNotice(id);
+  }
+}
+
+class AutoCompressionControl extends StatelessWidget {
   const AutoCompressionControl({super.key, required this.conversationId});
   final String conversationId;
   @override
-  State<AutoCompressionControl> createState() => _AutoCompressionControlState();
-}
-
-class _AutoCompressionControlState extends State<AutoCompressionControl> {
-  CompressionConfig? _config;
-  bool _saving = false;
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final chat = context.read<ChatService>();
-    final settings = context.read<SettingsProvider>();
-    final value = await chat.compressionConfig(
-      widget.conversationId,
-      settings.compressionDefaults,
-    );
-    if (mounted) setState(() => _config = value);
-  }
-
-  Future<void> _toggle(bool enabled) async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    final chat = context.read<ChatService>();
-    try {
-      await chat.setAutoCompressionEnabled(widget.conversationId, enabled);
-      if (mounted) await _load();
-    } catch (error) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          message: error.toString(),
-          type: NotificationType.error,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return ContextActionRow(
-      icon: LucideIcons.sparkles,
-      label: l10n.compressionAutoTitle,
-      onTap: _config == null || _saving
-          ? null
-          : () => _toggle(_config!.mode != AutoCompressionMode.auto),
-      trailing: IosSwitch(
-        value: _config?.mode == AutoCompressionMode.auto,
-        semanticLabel: l10n.compressionAutoTitle,
-        onChanged: _config == null || _saving ? null : _toggle,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ContextActionRow(
+    icon: LucideIcons.sparkles,
+    label: AppLocalizations.of(context)!.compressionAutoTitle,
+    showChevron: true,
+    onTap: () => chooseConversationCompressionMode(context, conversationId),
+  );
 }

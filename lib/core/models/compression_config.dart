@@ -11,20 +11,15 @@ enum AutoCompressionMode { off, notify, auto }
 /// the current global value, including an explicit `off` override.
 class CompressionConfig {
   const CompressionConfig({
-    this.mode = AutoCompressionMode.off,
+    this.mode = AutoCompressionMode.notify,
     this.nativeEnabled = false,
     this.carryOriginals = const CarrySetting(),
     this.nativeCarryOriginals = const CarrySetting(),
-    this.nativeKeepRecentUserTurns = 6,
-    this.nativeTriggerInputRatio = .8,
     this.templateId = 'general',
     this.keepRecentUserTurns = 6,
     this.triggerInputRatio = .8,
-    this.targetInputRatio = .6,
-    this.summaryTokens = 4096,
-    this.maxOutputTokens,
+    this.confirmMultipleRequests = false,
     this.requestTimeoutMinutes,
-    this.planningWindow,
     this.includeReference = true,
     this.includeInstructionInjections = true,
     this.replaceConsumedTools = false,
@@ -36,18 +31,29 @@ class CompressionConfig {
   static const conversationKind = 'conversationCompression';
   final AutoCompressionMode mode;
   final bool nativeEnabled;
+  final bool confirmMultipleRequests;
+  static const conversationKeys = {
+    'mode',
+    'templateId',
+    'providerId',
+    'modelId',
+    'nativeEnabled',
+    'carryOriginals',
+    'nativeCarryOriginals',
+  };
+
+  static Map<String, dynamic> conversationValues(Map<String, dynamic> values) =>
+      {
+        for (final entry in values.entries)
+          if (conversationKeys.contains(entry.key) &&
+              !(entry.key == 'mode' && entry.value == 'notify'))
+            entry.key: entry.value,
+      };
   final CarrySetting carryOriginals;
   final CarrySetting nativeCarryOriginals;
-  final int nativeKeepRecentUserTurns;
-  final double nativeTriggerInputRatio;
   final String templateId;
   final int keepRecentUserTurns;
   final double triggerInputRatio;
-  final double targetInputRatio;
-  final int summaryTokens;
-
-  /// Total generation budget, including reasoning. Null uses the summary target.
-  final int? maxOutputTokens;
 
   /// Per model invocation. Null preserves each compression mode's default.
   final num? requestTimeoutMinutes;
@@ -57,7 +63,6 @@ class CompressionConfig {
           microseconds:
               (requestTimeoutMinutes! * Duration.microsecondsPerMinute).ceil(),
         );
-  final int? planningWindow;
   final bool includeReference;
   final bool includeInstructionInjections;
   final bool replaceConsumedTools;
@@ -65,24 +70,27 @@ class CompressionConfig {
   final String? providerId;
   final String? modelId;
 
+  CompressionConfig forConversation(
+    Map<String, dynamic> values, {
+    bool allowInheritedNative = true,
+  }) => withOverrides({
+    if (!allowInheritedNative) 'nativeEnabled': false,
+    ...conversationValues(values),
+  });
+
   CompressionConfig withOverrides(Map<String, dynamic> overrides) =>
       CompressionConfig.fromJson({...toJson(), ...overrides});
 
   Map<String, dynamic> toJson({bool includeMode = true}) => {
     if (includeMode) 'mode': mode.name,
+    'confirmMultipleRequests': confirmMultipleRequests,
     'nativeEnabled': nativeEnabled,
     'carryOriginals': carryOriginals.toJson(),
     'nativeCarryOriginals': nativeCarryOriginals.toJson(),
-    'nativeKeepRecentUserTurns': nativeKeepRecentUserTurns,
-    'nativeTriggerInputRatio': nativeTriggerInputRatio,
     'templateId': templateId,
     'keepRecentUserTurns': keepRecentUserTurns,
     'triggerInputRatio': triggerInputRatio,
-    'targetInputRatio': targetInputRatio,
-    'summaryTokens': summaryTokens,
-    'maxOutputTokens': maxOutputTokens,
     'requestTimeoutMinutes': requestTimeoutMinutes,
-    'planningWindow': planningWindow,
     'includeReference': includeReference,
     'includeInstructionInjections': includeInstructionInjections,
     'replaceConsumedTools': replaceConsumedTools,
@@ -93,21 +101,17 @@ class CompressionConfig {
 
   factory CompressionConfig.fromJson(Map<String, dynamic> json) {
     final config = CompressionConfig(
-      mode: AutoCompressionMode.values.byName(json['mode'] as String? ?? 'off'),
+      mode: AutoCompressionMode.values.byName(
+        json['mode'] as String? ?? 'notify',
+      ),
       nativeEnabled: json['nativeEnabled'] == true,
       carryOriginals: CarrySetting.fromJson(json['carryOriginals']),
       nativeCarryOriginals: CarrySetting.fromJson(json['nativeCarryOriginals']),
-      nativeKeepRecentUserTurns: json['nativeKeepRecentUserTurns'] as int? ?? 6,
-      nativeTriggerInputRatio: (json['nativeTriggerInputRatio'] as num? ?? .8)
-          .toDouble(),
+      confirmMultipleRequests: json['confirmMultipleRequests'] == true,
       templateId: json['templateId'] as String? ?? 'general',
       keepRecentUserTurns: json['keepRecentUserTurns'] as int? ?? 6,
       triggerInputRatio: (json['triggerInputRatio'] as num? ?? .8).toDouble(),
-      targetInputRatio: (json['targetInputRatio'] as num? ?? .6).toDouble(),
-      summaryTokens: json['summaryTokens'] as int? ?? 4096,
-      maxOutputTokens: json['maxOutputTokens'] as int?,
       requestTimeoutMinutes: json['requestTimeoutMinutes'] as num?,
-      planningWindow: json['planningWindow'] as int?,
       includeReference: json['includeReference'] as bool? ?? true,
       includeInstructionInjections:
           json['includeInstructionInjections'] as bool? ?? true,
@@ -117,30 +121,17 @@ class CompressionConfig {
       modelId: json['modelId'] as String?,
     );
     if (config.templateId.isEmpty ||
-        config.nativeKeepRecentUserTurns < 0 ||
-        config.nativeKeepRecentUserTurns > 10000 ||
-        !config.nativeTriggerInputRatio.isFinite ||
-        config.nativeTriggerInputRatio <= 0 ||
-        config.nativeTriggerInputRatio >= 1 ||
         config.keepRecentUserTurns < 0 ||
         config.keepRecentUserTurns > 10000 ||
         !config.triggerInputRatio.isFinite ||
-        !config.targetInputRatio.isFinite ||
-        config.targetInputRatio <= 0 ||
+        config.triggerInputRatio <= 0 ||
         config.triggerInputRatio >= 1 ||
-        config.targetInputRatio >= config.triggerInputRatio ||
-        config.summaryTokens < 128 ||
-        config.summaryTokens > 65536 ||
-        (config.maxOutputTokens != null &&
-            (config.maxOutputTokens! < config.summaryTokens ||
-                config.maxOutputTokens! > 1048576)) ||
         (config.requestTimeoutMinutes != null &&
             (!config.requestTimeoutMinutes!.isFinite ||
                 config.requestTimeoutMinutes! <= 0 ||
                 !(config.requestTimeoutMinutes! *
                         Duration.microsecondsPerMinute)
                     .isFinite)) ||
-        (config.planningWindow != null && config.planningWindow! < 1024) ||
         (config.providerId == null) != (config.modelId == null)) {
       throw const FormatException('Invalid compression settings');
     }
@@ -246,11 +237,8 @@ class CompressionInputBudget {
   final int window;
   final int output;
   int get input => (window - output - (window * .05).ceil()).clamp(0, window);
+  int target(CompressionConfig config) =>
+      (input * config.triggerInputRatio * .75).floor();
   bool shouldTrigger(int tokens, CompressionConfig config) =>
-      input > 0 &&
-      tokens >=
-          input *
-              (config.nativeEnabled
-                  ? config.nativeTriggerInputRatio
-                  : config.triggerInputRatio);
+      input > 0 && tokens >= input * config.triggerInputRatio;
 }

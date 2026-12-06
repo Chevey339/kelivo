@@ -5,6 +5,38 @@ import 'package:Kelivo/core/services/api/request_token_estimate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'ordinary chat can skip counting only below a conservative threshold',
+    () {
+      final body = {
+        'messages': [
+          {'role': 'user', 'content': 'Hi 你好😀'},
+        ],
+        'tools': <Object>[],
+      };
+      expect(plainRequestBelowThreshold(body, 1000), isTrue);
+      expect(estimateRequestInput(body, ProviderKind.openai), lessThan(1000));
+      expect(
+        plainRequestBelowThreshold({
+          'messages': [
+            {'role': 'user', 'content': 'x' * 9000},
+          ],
+        }, 1000),
+        isFalse,
+      );
+      for (final type in ['image', 'image_url', 'input_image', 'compaction']) {
+        expect(
+          plainRequestBelowThreshold({
+            'input': [
+              {'type': type},
+            ],
+          }, 100000),
+          isFalse,
+        );
+      }
+    },
+  );
+
   test('native transport bytes do not count as prompt text', () {
     Map<String, dynamic> request(String encoded) => {
       'input': [

@@ -40,11 +40,28 @@ String compressionStatusLabel(
   ContextCompressionTask task,
 ) => switch (task.phase) {
   CompressionPhase.review => l10n.contextTaskReview,
-  CompressionPhase.interrupted => l10n.contextTaskInterrupted,
+  CompressionPhase.interrupted =>
+    task.checkpoint != null
+        ? l10n.compressionProgressAvailable(task.completedParts)
+        : l10n.contextTaskInterrupted,
   CompressionPhase.cancelled => l10n.contextTaskCancelled,
   CompressionPhase.completed => l10n.contextTaskCompleted,
   _ => compressionDividerLabel(l10n, task),
 };
+
+String compressionFailureLabel(
+  AppLocalizations l10n,
+  ContextCompressionTask task,
+) {
+  final message = task.error == null
+      ? compressionStatusLabel(l10n, task)
+      : compressionErrorLabel(l10n, task.error!);
+  return task.checkpoint != null &&
+          task.error != null &&
+          task.completedParts > 0
+      ? '$message · ${l10n.compressionProgressAvailable(task.completedParts)}'
+      : message;
+}
 
 String compressionErrorLabel(AppLocalizations l10n, String error) {
   if (error == 'compression_invalid_settings') {
@@ -78,6 +95,16 @@ String compressionErrorLabel(AppLocalizations l10n, String error) {
   }
   if (error.contains('compression_near_limit')) {
     return l10n.compressionNearLimit;
+  }
+  if (RegExp(
+    r'compression_incomplete:(length|max_tokens|max_output_tokens|max_token)\b',
+  ).hasMatch(error)) {
+    return l10n.compressionTruncated;
+  }
+  if (RegExp(
+    r'compression_incomplete:(content_filter|refusal|safety|blocked|recitation)\b',
+  ).hasMatch(error)) {
+    return l10n.compressionModelRefused;
   }
   if (error.contains('compression_incomplete')) {
     return l10n.compressionIncomplete;
@@ -124,32 +151,17 @@ String compressionErrorLabel(AppLocalizations l10n, String error) {
 /// The setting the user can change to address a failed compression. Kept
 /// separate from the displayed copy so all entry points offer the same action.
 enum CompressionRecoveryTarget {
-  outputBudget,
   model,
-  reference,
   template,
   range,
-  summaryLength,
-  timeout,
   nativeMode;
 
   String label(AppLocalizations l10n) => switch (this) {
-    outputBudget => l10n.compressionOutputBudget,
     model => l10n.compressContextModelLabel,
-    reference => l10n.compressionSourceSettings,
     template => l10n.compressionTemplate,
     range => l10n.compressionManualRange,
-    summaryLength => l10n.compressionLength,
-    timeout => l10n.compressionRequestTimeout,
     nativeMode => l10n.compressionNativeTitle,
   };
-
-  bool get advanced => switch (this) {
-    outputBudget || reference || summaryLength || timeout => true,
-    _ => false,
-  };
-
-  bool get details => this == reference;
 }
 
 CompressionRecoveryTarget? compressionRecoveryTarget(
@@ -158,7 +170,7 @@ CompressionRecoveryTarget? compressionRecoveryTarget(
 }) {
   if (error == null) return null;
   if (error.contains('request_timeout:')) {
-    return CompressionRecoveryTarget.timeout;
+    return null;
   }
   if (error.contains('native_compaction_unavailable') ||
       error.contains('native_compaction_originals_unavailable')) {
@@ -168,22 +180,20 @@ CompressionRecoveryTarget? compressionRecoveryTarget(
   if (error.contains('context_budget_exceeded') ||
       error.contains('compression_target_not_reached') ||
       error.contains('summary_not_smaller')) {
-    return native
-        ? CompressionRecoveryTarget.range
-        : CompressionRecoveryTarget.summaryLength;
+    return CompressionRecoveryTarget.range;
   }
   // Server-side compaction does not use the text summary model or its limits.
   if (native) return null;
   if (RegExp(
     r'compression_incomplete:(length|max_tokens|max_output_tokens|max_token)(?:\b|$)',
   ).hasMatch(error)) {
-    return CompressionRecoveryTarget.outputBudget;
+    return CompressionRecoveryTarget.model;
   }
   if (error.contains('compression_template_missing')) {
     return CompressionRecoveryTarget.template;
   }
   if (error.contains('compression_reference_changed')) {
-    return CompressionRecoveryTarget.reference;
+    return null;
   }
   if (error.contains('compression_incomplete') ||
       error.contains('empty_summary') ||
@@ -194,8 +204,7 @@ CompressionRecoveryTarget? compressionRecoveryTarget(
   return null;
 }
 
-bool compressionRetryFirst(CompressionRecoveryTarget? target) =>
-    target == null || target == CompressionRecoveryTarget.timeout;
+bool compressionRetryFirst(CompressionRecoveryTarget? target) => target == null;
 
 List<({String label, VoidCallback onTap})> compressionRecoveryActions(
   AppLocalizations l10n, {
@@ -203,9 +212,23 @@ List<({String label, VoidCallback onTap})> compressionRecoveryActions(
   required bool native,
   required VoidCallback onRetry,
   required VoidCallback onAdjust,
+  VoidCallback? onDetails,
+  bool resumable = false,
 }) {
   final target = compressionRecoveryTarget(error, native: native);
-  final retry = (label: l10n.compressTaskRetry, onTap: onRetry);
+  final retry = (
+    label: resumable
+        ? l10n.backupPageForwardCompatContinue
+        : l10n.compressTaskRetry,
+    onTap: onRetry,
+  );
+  if (error != null &&
+      onDetails != null &&
+      target == null &&
+      (compressionErrorLabel(l10n, error) == l10n.compressContextFailed ||
+          RegExp(r'HTTP (?:401|403|429)').hasMatch(error))) {
+    return [(label: l10n.startupRecoveryShowDetails, onTap: onDetails), retry];
+  }
   final adjust = (
     label: target?.label(l10n) ?? l10n.compressTaskAdjustRetry,
     onTap: onAdjust,

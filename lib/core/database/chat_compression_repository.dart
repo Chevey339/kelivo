@@ -27,14 +27,17 @@ extension ChatCompressionRepository on ChatDatabaseRepository {
         ? null
         : jsonDecode(defaultsRow.read<String>('value'));
     if (defaults is String) defaults = jsonDecode(defaults);
-    return {
-      ...const CompressionConfig().toJson(),
-      if (defaults is Map) ...defaults.cast<String, dynamic>(),
-      if (row != null)
-        ...Map<String, dynamic>.from(
-          jsonDecode(row.read<String>('payload')) as Map,
-        ),
-    };
+    final global = CompressionConfig.fromJson(
+      defaults is Map ? defaults.cast<String, dynamic>() : {},
+    );
+    final local = row == null
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(
+            jsonDecode(row.read<String>('payload')) as Map,
+          );
+    return CompressionConfig.conversationValues(
+      global.forConversation(local).toJson(),
+    );
   }
 
   Future<Map<String, String>> _importCompressionLibrary() async {
@@ -67,27 +70,12 @@ extension ChatCompressionRepository on ChatDatabaseRepository {
         .get();
     for (final row in recipes) {
       final raw = row.read<String>('payload');
-      final recipe = CompressionRecipe.fromJson(
+      await compression.convertSavedRecipe(
         Map<String, dynamic>.from(jsonDecode(raw) as Map),
-      );
-      final template = CompressionTemplate.fromJson({
-        ...recipe.template.toJson(),
-        'id': ids[recipe.template.id] ?? recipe.template.id,
-      });
-      await compression.saveRecipe(
-        CompressionRecipe(
-          id: _deterministicMergeId(
-            'compression-recipe',
-            row.read<String>('id'),
-            raw,
-          ),
-          name: recipe.name,
-          template: template,
-          focus: recipe.focus,
-          settings: recipe.settings.withOverrides({
-            'templateId': template.id,
-            'mode': 'off',
-          }),
+        templateId: _deterministicMergeId(
+          'compression-recipe',
+          row.read<String>('id'),
+          raw,
         ),
       );
     }

@@ -17,7 +17,6 @@ import 'package:Kelivo/features/chat/widgets/context_operation_actions.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/l10n/app_localizations_en.dart';
 import 'package:Kelivo/l10n/app_localizations_zh.dart';
-import 'package:Kelivo/shared/widgets/ios_form_text_field.dart';
 import 'package:Kelivo/shared/widgets/ios_text_button.dart';
 import 'package:Kelivo/theme/theme_factory.dart';
 
@@ -58,7 +57,7 @@ void main() {
         onRetry: () => retried = true,
         onAdjust: () => adjusted = true,
       );
-      expect(actions.first.label, en.compressionOutputBudget);
+      expect(actions.first.label, en.compressContextModelLabel);
       actions.first.onTap();
     }
     expect(adjusted, isTrue);
@@ -156,13 +155,8 @@ void main() {
     for (final entry in [
       (
         error: 'compression_incomplete:max_output_tokens',
-        label: zh.compressionOutputBudget,
+        label: zh.compressContextModelLabel,
       ),
-      (
-        error: 'compression_reference_changed',
-        label: zh.compressionSourceSettings,
-      ),
-      (error: 'request_timeout:120000000', label: zh.compressionRequestTimeout),
     ]) {
       check('failure action opens ${entry.error} setting on $platform', (
         tester,
@@ -265,13 +259,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text(entry.label));
         await settleCompressionOptions(tester);
-        final field = entry.error == 'compression_reference_changed'
-            ? find.text(zh.compressionReference)
-            : find.descendant(
-                of: find.widgetWithText(IosFormTextField, entry.label),
-                matching: find.byType(TextField),
-              );
-        expect(field.hitTestable(), findsOneWidget);
+        expect(
+          find.text(zh.compressContextModelLabel).hitTestable(),
+          findsOneWidget,
+        );
         expect(settings.compressionDefaults.toJson(), before);
         expect(retries, 0);
         expect(task.phase, CompressionPhase.failed);

@@ -18,6 +18,7 @@ class CompressContextOptions {
     this.regenerateExisting = false,
     this.newConversation = false,
     this.focus = '',
+    this.settingsOverrides = const {},
     this.previewOnly = false,
     this.native = false,
     this.carry,
@@ -41,6 +42,7 @@ class CompressContextOptions {
   final bool regenerateExisting;
   final bool newConversation;
   final String focus;
+  final Map<String, dynamic> settingsOverrides;
   final bool previewOnly;
   final bool native;
   final CarrySetting? carry;
@@ -58,6 +60,7 @@ class CompressContextOptions {
     'regenerateExisting': regenerateExisting,
     'newConversation': newConversation,
     'focus': focus,
+    if (settingsOverrides.isNotEmpty) 'settingsOverrides': settingsOverrides,
     'previewOnly': previewOnly,
     'native': native,
     'carry': carry?.toJson(),
@@ -77,6 +80,9 @@ class CompressContextOptions {
     includeAttachmentsAndTools: json['includeAttachmentsAndTools'] != false,
     regenerateExisting: json['regenerateExisting'] == true,
     newConversation: json['newConversation'] as bool,
+    settingsOverrides:
+        (json['settingsOverrides'] as Map?)?.cast<String, dynamic>() ??
+        const {},
     focus: json['focus'] as String? ?? '',
     previewOnly: json['previewOnly'] == true,
     native: json['native'] == true,
@@ -188,6 +194,32 @@ List<ContextMessageMetadata> _keepRecentMetadata(
     return messages.skipWhile((m) => m.isSummary).toList();
   }
   return messages.sublist(indices[indices.length - keep]);
+}
+
+/// Keep whole recent turns while leaving an older prefix available for compression.
+int quickCompressionKeep(
+  List<ContextMessageMetadata> messages,
+  int wanted, {
+  int? characterBudget,
+}) {
+  var users = 0;
+  var retained = 0;
+  var chars = 0;
+  var reachedBudget = false;
+  for (final message in messages.reversed) {
+    if (isCarriedMessageId(message.id)) continue;
+    chars += message.contentLength;
+    if (!message.isUserMessage) continue;
+    users++;
+    if (characterBudget != null && chars > characterBudget && retained > 0) {
+      reachedBudget = true;
+    }
+    if (!reachedBudget && retained < wanted) retained++;
+  }
+  if (users > 0 && retained == users) {
+    return retained - 1;
+  }
+  return retained;
 }
 
 /// The options preview and the actual task use the same range selection.
@@ -400,9 +432,45 @@ class CompressionTokenEstimate {
 /// Providers surface overflow as an HTTP / provider exception whose
 /// `toString()` includes the API body. Only phrases that strongly indicate
 /// an input-token overflow match; generic `max_tokens` config errors do not.
+final _contextLimitPatterns = [
+  RegExp(
+    r'(?:maximum|max|available)(?: model)? (?:context(?: window| length| size)?|prompt length)(?: is| of|:)?\s*\(?([\d,]+)',
+  ),
+  RegExp(r'model token limit:\s*([\d,]+)'),
+  RegExp(r'range of input length should be\s*[\[(]\s*1\s*,\s*([\d,]+)'),
+  RegExp(r'context window(?: of| is|:)\s*([\d,]+)'),
+  RegExp(r'prompt is too long:.*?>\s*([\d,]+)\s*(?:maximum|token)'),
+  RegExp(
+    r'input length(?: and [^\n]+?)? must be (?:less than|at most)\s*([\d,]+)',
+  ),
+];
+
+bool _rateLimited(String message) =>
+    message.contains('http 429') ||
+    message.contains('throttlingexception') ||
+    message.contains('rate limit') ||
+    message.contains('rate_limit') ||
+    message.contains('tokens per min');
+
+bool plausibleReportedWindow(int limit, int attemptedTokens) =>
+    attemptedTokens > 0 && limit < 2 * attemptedTokens;
+
+int? reportedContextLimit(Object error) {
+  final text = error.toString().toLowerCase();
+  if (_rateLimited(text)) return null;
+  for (final pattern in _contextLimitPatterns) {
+    final match = pattern.firstMatch(text);
+    if (match == null) continue;
+    final limit = int.tryParse(match[1]!.replaceAll(',', ''));
+    if (limit != null && limit >= 1024 && limit <= 10000000) return limit;
+  }
+  return null;
+}
+
 bool isContextLengthError(Object error) {
   final lower = error.toString().toLowerCase();
-  const phrases = <String>[
+  if (_rateLimited(lower)) return false;
+  const phrases = [
     'context_length',
     'context length',
     'context window',
@@ -416,13 +484,60 @@ bool isContextLengthError(Object error) {
     'reduce the length of the messages',
     'reduce the length of the prompt',
     'exceeds the maximum number of tokens',
+    'range of input length should be',
+    'exceeded model token limit',
+    'maximum prompt length',
+    'exceeds the context window',
+    'contextwindowexceeded',
+    'context_length_exceeded',
+    'exceeds the available context',
+    'exceeds the available context size',
   ];
-  if (phrases.any(lower.contains)) return true;
-  return false;
+  return phrases.any(lower.contains) || reportedContextLimit(error) != null;
 }
 
 bool isCompressionCapacityError(Object error) =>
     isContextLengthError(error) || error.toString().contains('HTTP 413:');
+
+final _outputParameter = RegExp(
+  r'\b(?:max_output_tokens|max_completion_tokens|max_tokens|output token limit)\b',
+);
+final _outputLimit = RegExp(
+  r'(?:at most|less than or equal to|maximum(?: value)?(?: is| of)?|supports at most|must be <=|up to)\s*[:=]?\s*([\d,]+)|(?:between\s+[\d,]+\s+and|,\s*)([\d,]+)\s*[\])]',
+);
+
+({int? limit})? rejectedCompressionOutput(Object error) {
+  final text = error.toString().toLowerCase();
+  if (_rateLimited(text) ||
+      isContextLengthError(error) ||
+      !_outputParameter.hasMatch(text)) {
+    return null;
+  }
+  if (!RegExp(
+    r'too (?:large|high)|at most|exceed|maximum|range|less than|must be <=|between|supports up to',
+  ).hasMatch(text)) {
+    return null;
+  }
+  final match = _outputLimit.firstMatch(text);
+  final value = match == null
+      ? null
+      : int.tryParse((match[1] ?? match[2]!).replaceAll(',', ''));
+  return (limit: value);
+}
+
+bool canProbeCompressionSize(Object error) {
+  final text = error.toString().toLowerCase();
+  if (!RegExp(r'\bhttp (400|422):').hasMatch(text) ||
+      rejectedCompressionOutput(error) != null) {
+    return false;
+  }
+  if (RegExp(
+    r'api.?key|auth|unauthori|permission|forbidden|rate.?limit|throttl|unsupported|invalid.parameter|content.filter|safety|model.not.found|invalid.model|unknown.model',
+  ).hasMatch(text)) {
+    return false;
+  }
+  return true;
+}
 
 /// Estimate the token budget of a keep-recent compression result.
 ///

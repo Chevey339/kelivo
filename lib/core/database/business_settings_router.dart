@@ -190,6 +190,7 @@ final class BusinessKeyRegistry {
     'compress_prompt_v1',
     'native_compression_v1',
     'compression_defaults_v1',
+    'auto_compression_mode_v1',
     'reasoning_choice_by_model_v1',
     'image_cropper_enabled_v1',
     'image_upload_quality_v1',

@@ -211,10 +211,14 @@ class MessageGenerationService {
 
     var cfg = settings.getProviderConfig(providerKey).forModelProtocol(modelId);
     final compression = currentConversation == null
-        ? settings.compressionDefaults
+        ? settings.compressionDefaults.forConversation(
+            const {},
+            allowInheritedNative: inheritsNativeCompression(cfg),
+          )
         : await chatService.compressionConfig(
             currentConversation.id,
             settings.compressionDefaults,
+            allowInheritedNative: inheritsNativeCompression(cfg),
           );
     if (forceResponses ||
         (compression.nativeEnabled &&

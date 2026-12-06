@@ -1,10 +1,12 @@
+import '../../chat/widgets/compression_controls.dart';
+import '../../chat/widgets/compression_notice_banner.dart';
+import '../../../core/services/chat/context_compression_service.dart';
 import '../../../shared/utils/attachment_read_labels.dart';
 import '../../../core/models/image_edit_document.dart';
 import '../../chat/pages/image_viewer_page.dart';
 import '../../chat/pages/image_editor_page.dart';
 import '../../chat/models/image_viewer_draft_mode.dart';
 import '../../chat/utils/image_edit_renderer.dart';
-import '../../../core/models/compression_config.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../chat/controllers/quote_editing_controller.dart';
 import '../../intelligent_ui/models/ui_context_attachment.dart';
@@ -762,6 +764,8 @@ class ChatInputBar extends StatefulWidget {
     this.onOpenWorldBook,
     this.onClearContext,
     this.onCompressContext,
+    this.onQuickCompression,
+    this.onCustomCompress,
     this.onContextOperations,
     this.onLongPressLearning,
     this.learningModeActive = false,
@@ -834,6 +838,9 @@ class ChatInputBar extends StatefulWidget {
   final VoidCallback? onOpenWorldBook;
   final VoidCallback? onClearContext;
   final VoidCallback? onCompressContext;
+  final VoidCallback? onCustomCompress;
+  final Future<bool> Function(String id, CompressionNotice notice)?
+  onQuickCompression;
   final VoidCallback? onContextOperations;
   final VoidCallback? onLongPressLearning;
   final bool learningModeActive;
@@ -957,7 +964,6 @@ class _ChatInputBarState extends State<ChatInputBar>
     debugLabel: 'context-mgmt-anchor',
   );
   bool _contextManagementMenuOpen = false;
-  bool _savingAutoCompression = false;
   static const double _imageRemoveButtonSize = 18;
   // Suppress context menu briefly after app resume to avoid flickering
   bool _suppressContextMenu = false;
@@ -3749,12 +3755,6 @@ class _ChatInputBarState extends State<ChatInputBar>
             try {
               final conversationId = widget.conversationId;
               final chat = context.read<ChatService?>();
-              final config = conversationId == null || chat == null
-                  ? null
-                  : await chat.compressionConfig(
-                      conversationId,
-                      context.read<SettingsProvider>().compressionDefaults,
-                    );
               if (!context.mounted || widget.conversationId != conversationId) {
                 return;
               }
@@ -3762,33 +3762,14 @@ class _ChatInputBarState extends State<ChatInputBar>
                 context,
                 anchorKey: _contextMgmtAnchorKey,
                 items: [
-                  if (conversationId != null && chat != null && config != null)
+                  if (conversationId != null && chat != null)
                     DesktopContextMenuItem(
                       icon: Lucide.Sparkles,
                       label: l10n.compressionAutoTitle,
-                      checked: config.mode == AutoCompressionMode.auto,
-                      onTap: _savingAutoCompression
-                          ? null
-                          : () async {
-                              if (_savingAutoCompression) return;
-                              _savingAutoCompression = true;
-                              try {
-                                await chat.setAutoCompressionEnabled(
-                                  conversationId,
-                                  config.mode != AutoCompressionMode.auto,
-                                );
-                              } catch (error) {
-                                if (context.mounted) {
-                                  showAppSnackBar(
-                                    context,
-                                    message: error.toString(),
-                                    type: NotificationType.error,
-                                  );
-                                }
-                              } finally {
-                                _savingAutoCompression = false;
-                              }
-                            },
+                      onTap: () => chooseConversationCompressionMode(
+                        context,
+                        conversationId,
+                      ),
                     ),
                   if (widget.onContextOperations != null)
                     DesktopContextMenuItem(
@@ -3799,8 +3780,14 @@ class _ChatInputBarState extends State<ChatInputBar>
                   if (widget.onCompressContext != null)
                     DesktopContextMenuItem(
                       icon: Lucide.package2,
-                      label: l10n.compressContext,
+                      label: l10n.compressionQuickAction,
                       onTap: lockTap(widget.onCompressContext),
+                    ),
+                  if (widget.onCustomCompress != null)
+                    DesktopContextMenuItem(
+                      icon: Lucide.Settings2,
+                      label: l10n.compressionCustomAction,
+                      onTap: lockTap(widget.onCustomCompress),
                     ),
                   DesktopContextMenuItem(
                     icon: Lucide.Eraser,
@@ -4600,6 +4587,35 @@ class _ChatInputBarState extends State<ChatInputBar>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.conversationId != null &&
+                  widget.onQuickCompression != null)
+                CompressionNoticeBanner(
+                  key: ValueKey(widget.conversationId),
+                  conversationId: widget.conversationId!,
+                  hasDraft: hasInput,
+                  onCompress: (notice) async {
+                    final id = widget.conversationId!;
+                    final draft = _controller.value;
+                    final images = List.of(_images);
+                    final docs = List.of(_docs);
+                    final uiContext = _uiContext;
+                    final started = await widget.onQuickCompression!(
+                      id,
+                      notice,
+                    );
+                    if (started &&
+                        hasInput &&
+                        notice.kind == CompressionNoticeKind.nearLimit &&
+                        mounted &&
+                        widget.conversationId == id &&
+                        draft == _controller.value &&
+                        listEquals(images, _images) &&
+                        listEquals(docs, _docs) &&
+                        identical(uiContext, _uiContext)) {
+                      await _handleSend();
+                    }
+                  },
+                ),
               if (_docs.any((doc) => _missingDocumentPaths.contains(doc.path)))
                 Padding(
                   padding: const EdgeInsets.all(4),

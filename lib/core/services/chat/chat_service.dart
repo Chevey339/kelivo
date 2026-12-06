@@ -479,6 +479,7 @@ class ChatService extends ChangeNotifier {
     );
   }
 
+  final compressionSettingsRevision = ValueNotifier<int>(0);
   final _temporaryCompressionSettings = <String, Map<String, dynamic>>{};
   final _temporaryImageSettings = <String, ImageContextSettings>{};
 
@@ -659,6 +660,7 @@ class ChatService extends ChangeNotifier {
 
   @override
   void dispose() {
+    compressionSettingsRevision.dispose();
     _removedImageRevisions.close();
     _contextCompression?.removeListener(notifyListeners);
     _contextCompression?.dispose();

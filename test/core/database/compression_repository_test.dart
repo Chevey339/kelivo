@@ -20,6 +20,12 @@ void main() {
     scene: 'roleplay',
     outputLanguage: 'zh',
   );
+  Future<void> saveLegacyRecipe(CompressionRecipe recipe) => repo
+      .compression
+      .store
+      .upsert(CompressionRecipe.entityKind, recipe.id, recipe.toJson());
+  Future<CompressionTemplate> converted(String name) async =>
+      (await repo.compression.templates()).singleWhere((t) => t.name == name);
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('compression_library_');
     repo = ChatDatabaseRepository.open(
@@ -47,8 +53,7 @@ void main() {
       const config = CompressionConfig(
         mode: AutoCompressionMode.auto,
         nativeEnabled: true,
-        nativeKeepRecentUserTurns: 2,
-        nativeTriggerInputRatio: .5,
+        triggerInputRatio: .5,
         keepRecentUserTurns: 6,
       );
       await repo.compression.saveOverrides('chat', config.toJson());
@@ -58,12 +63,9 @@ void main() {
       final restored = CompressionConfig.fromJson(
         stored.toJson(includeMode: false),
       );
-      expect(restored.mode, AutoCompressionMode.off);
+      expect(restored.mode, AutoCompressionMode.notify);
       expect(restored.nativeEnabled, isTrue);
-      expect(restored.nativeKeepRecentUserTurns, 2);
-      expect(restored.nativeTriggerInputRatio, .5);
-      expect(restored.triggerInputRatio, .8);
-      expect(restored.targetInputRatio, .6);
+      expect(restored.triggerInputRatio, .5);
       expect(restored.keepRecentUserTurns, 6);
       const budget = CompressionInputBudget(window: 10000, output: 1500);
       expect(budget.shouldTrigger(4000, restored), isTrue);
@@ -72,7 +74,7 @@ void main() {
           4000,
           restored.withOverrides({'nativeEnabled': false}),
         ),
-        isFalse,
+        isTrue,
       );
     },
   );
@@ -87,7 +89,7 @@ void main() {
         (await repo.compression.templates(locale: 'en-US')).first.prompt,
         builtInCompressionTemplatesForLocale('en-US').first.prompt,
       );
-      await repo.compression.saveRecipe(
+      await saveLegacyRecipe(
         CompressionRecipe(
           id: 'zh-snapshot',
           name: 'Saved Chinese instructions',
@@ -109,10 +111,7 @@ void main() {
         (await repo.compression.template('code', locale: 'zh-CN')).prompt,
         zh.prompt,
       );
-      expect(
-        (await repo.compression.recipes()).single.template.prompt,
-        zh.prompt,
-      );
+      expect((await converted('Saved Chinese instructions')).prompt, zh.prompt);
     },
   );
 
@@ -120,7 +119,7 @@ void main() {
     'built-in edits persist under the same ID without changing snapshots',
     () async {
       final original = await repo.compression.template('general');
-      await repo.compression.saveRecipe(
+      await saveLegacyRecipe(
         CompressionRecipe(
           id: 'original-recipe',
           name: 'Original instructions',
@@ -154,14 +153,17 @@ void main() {
         contains('Keep verified changes.'),
       );
       final library = await repo.compression.templates();
-      expect(library.length, builtInCompressionTemplates.length);
+      expect(library.length, builtInCompressionTemplates.length + 1);
       expect(
         library.where((template) => template.id == 'general').single.prompt,
         edited.prompt,
       );
-      expect(library.every((template) => template.builtIn), isTrue);
       expect(
-        (await repo.compression.recipes()).single.template.prompt,
+        library.where((t) => t.builtIn),
+        hasLength(builtInCompressionTemplates.length),
+      );
+      expect(
+        (await converted('Original instructions')).prompt,
         original.prompt,
       );
       final importedId = await repo.compression.importJson(
@@ -255,7 +257,7 @@ void main() {
       mode: AutoCompressionMode.auto,
       keepRecentUserTurns: 9,
     );
-    expect(const CompressionConfig().mode, AutoCompressionMode.off);
+    expect(const CompressionConfig().mode, AutoCompressionMode.notify);
     expect(defaults.withOverrides({}).mode, AutoCompressionMode.auto);
     final overridden = defaults.withOverrides({'mode': 'off'});
     expect(overridden.mode, AutoCompressionMode.off);
@@ -280,13 +282,18 @@ void main() {
         ),
         focus: 'identity',
       );
-      final json = repo.compression.exportRecipe(recipe);
+      final json = jsonEncode({
+        'type': 'kelivo-compression-recipe',
+        ...recipe.toJson(),
+      });
       expect((jsonDecode(json) as Map)['settings'], isNot(contains('mode')));
-      await repo.compression.importJson(json);
-      final saved = (await repo.compression.recipes()).single;
-      expect(saved.settings.mode, AutoCompressionMode.off);
-      expect(saved.template.id, isNot(custom.id));
-      expect(saved.settings.templateId, saved.template.id);
+      final saved = await repo.compression.template(
+        await repo.compression.importJson(json),
+      );
+      expect(saved.name, 'RP');
+      expect(saved.id, isNot(custom.id));
+      expect(saved.prompt, contains(custom.prompt));
+      expect(saved.prompt, endsWith('identity'));
       expect(await repo.compression.overrides('chat'), isEmpty);
     },
   );
@@ -298,7 +305,7 @@ void main() {
         'templateId': custom.id,
         'mode': 'off',
       });
-      await repo.compression.saveRecipe(
+      await saveLegacyRecipe(
         CompressionRecipe(
           id: 'r',
           name: 'recipe',
@@ -314,10 +321,7 @@ void main() {
         'templateId': 'general',
         'mode': 'off',
       });
-      expect(
-        (await repo.compression.recipes()).single.template.prompt,
-        custom.prompt,
-      );
+      expect((await converted('recipe')).prompt, custom.prompt);
       await expectLater(repo.compression.template('custom'), throwsStateError);
     },
   );

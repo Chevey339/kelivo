@@ -1407,6 +1407,7 @@ class HomeViewModel extends ChangeNotifier {
     Future<bool> Function(ContextOperation)? acceptCandidate,
     CompressionConfig? configOverride,
     int? carryBudgetTokens,
+    int? summaryTokenBudget,
     stream_ctrl.GenerationContext? activeGeneration,
   }) async {
     final conversation = _chatService.getConversation(conversationId);
@@ -1436,9 +1437,11 @@ class HomeViewModel extends ChangeNotifier {
           );
     final preferences =
         configOverride ??
-        await _chatService.compressionConfig(
+        (await _chatService.compressionConfig(
           conversationId,
           settings.compressionDefaults,
+        )).withOverrides(
+          CompressionConfig.conversationValues(options.settingsOverrides),
         );
     if (options.native) {
       final provider = chatModel.providerKey;
@@ -1544,6 +1547,28 @@ class HomeViewModel extends ChangeNotifier {
     final referenceTime = DateTime.now();
 
     final spec = ModelSpecResolver.instance.spec(config, modelId);
+    CompressionGenerate generate(ReasoningRequest choice) =>
+        (prompt, requestId, maxTokens, onUsage) =>
+            ChatApiService.generateMessage(
+              attribution: UsageAttribution(
+                UsagePurpose.compression,
+                conversationId: conversationId,
+                assistantId: assistant?.id,
+              ),
+              conversationId: conversationId,
+              requestId: requestId,
+              config: config,
+              modelId: modelId,
+              reasoning: choice,
+              textOnly: true,
+              maxTokens: maxTokens,
+              retryOverride: const AutoRetryOptions.defaults(),
+              requestTimeout: preferences.requestTimeout,
+              onUsage: (update) => onUsage(update.usage),
+              messages: [
+                {'role': 'user', 'content': prompt},
+              ],
+            );
     return CompressionRequest(
       options: options,
       carryBudgetTokens: carryBudgetTokens,
@@ -1585,43 +1610,42 @@ class HomeViewModel extends ChangeNotifier {
                   includeInstructionInjections:
                       preferences.includeInstructionInjections,
                 ),
-      generate: (prompt, requestId, maxTokens, onUsage) =>
-          ChatApiService.generateMessage(
-            attribution: UsageAttribution(
-              UsagePurpose.compression,
-              conversationId: conversationId,
-              assistantId: assistant?.id,
-            ),
-            conversationId: conversationId,
-            requestId: requestId,
-            config: config,
-            modelId: modelId,
-            reasoning: reasoning,
-            textOnly: true,
-            maxTokens: maxTokens,
-            retryOverride: const AutoRetryOptions.defaults(),
-            requestTimeout: preferences.requestTimeout,
-            onUsage: (update) => onUsage(update.usage),
-            messages: [
-              {'role': 'user', 'content': prompt},
-            ],
-          ),
+      generate: generate(reasoning),
+      generateWithoutThinking:
+          reasoning == ReasoningRequest.off || !spec.reasoning.canDisable
+          ? null
+          : generate(ReasoningRequest.off),
+      onWindowReported: (value) =>
+          settings.rememberContextWindow(provider, config, modelId, value),
+      modelRoute: config.contextWindowRoute(modelId),
+      summaryTokenBudget: summaryTokenBudget,
+      confirmMultipleRequests: automatic && preferences.confirmMultipleRequests,
     );
   }
 
-  Future<void> compressAndRetryContext(
+  Future<bool> compressAndRetryContext(
     ChatMessage failed, {
     required List<MessagePart> originalParts,
   }) async {
     final id = failed.conversationId;
+    final service = _chatService.contextCompression;
+    final notice = service.noticeFor(id);
+    void clearOriginalNotice() {
+      if (notice?.failedMessage?.id == failed.id &&
+          identical(service.noticeFor(id), notice)) {
+        service.clearNotice(id);
+      }
+    }
+
     try {
       if (_isConversationBusy(id) || currentConversation?.id != id) {
         throw StateError('context_changed');
       }
       final snapshot = await _chatService.loadContextSnapshot(id);
-      if (!_contextProvider.mounted) return;
+      if (!_contextProvider.mounted) return false;
       if (snapshot.messages.lastOrNull?.id != failed.id ||
           !listEquals(snapshot.messages.last.parts, failed.parts)) {
+        clearOriginalNotice();
         throw StateError('context_changed');
       }
       final user = snapshot.messages.where(isCompressionUserMessage).lastOrNull;
@@ -1645,7 +1669,7 @@ class HomeViewModel extends ChangeNotifier {
           _chatService.contextCompression.refreshInputStatus();
         }
         onError?.call(task.error ?? 'compression_incomplete');
-        return;
+        return false;
       }
       final current = await _chatService.loadContextSnapshot(id);
       if (current.messages.lastOrNull?.id != failed.id ||
@@ -1653,18 +1677,21 @@ class HomeViewModel extends ChangeNotifier {
           currentConversation?.id != id) {
         throw StateError('context_changed');
       }
-      // The error bubble is presentation, not assistant output. Restore the
-      // captured protocol parts before resuming the same response.
-      await _chatService.updateMessage(failed.id, parts: originalParts);
+      // Keep the rejected message retryable until its continuation owns the write.
       final result = await _chatActions.continueAssistantMessageAfterToolAnswer(
-        message: current.messages.last.copyWith(parts: originalParts),
+        message: current.messages.last,
         conversation: _chatService.getConversation(id)!,
+        overflowParts: originalParts,
       );
       if (!result.success) {
         onError?.call(result.errorMessage ?? 'context_changed');
+      } else {
+        clearOriginalNotice();
       }
+      return result.success;
     } catch (error) {
       onError?.call(error.toString());
+      return false;
     }
   }
 

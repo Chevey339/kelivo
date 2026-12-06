@@ -116,6 +116,62 @@ void main() {
   }
 
   test(
+    'cost confirmation and restart preserve completed paid chunks',
+    () async {
+      final messages = (await chat.loadContextSnapshot(id)).messages;
+      final longId = messages.first.id;
+      await chat.updateMessage(longId, content: 'long source ' * 13000);
+      final protected = messages.lastWhere((m) => m.role == 'user').id;
+      var calls = 0;
+      var offline = true;
+      final successful = <String>{};
+      CompressionRequest make({required bool confirm}) => CompressionRequest(
+        options: const CompressContextOptions(
+          mode: CompressContextLimitMode.keepRecent,
+          keepUserMessages: 1,
+        ),
+        model: 'test',
+        contextWindowTokens: 8192,
+        maxOutputTokens: 1024,
+        automatic: true,
+        beforeMessageId: protected,
+        confirmMultipleRequests: confirm,
+        quoteMarker: (_) => 'quote',
+        generate: (prompt, _, _, _) async {
+          calls++;
+          if (offline && calls == 3) throw const SocketException('offline');
+          expect(
+            successful.add(prompt),
+            isTrue,
+            reason: 'a completed segment must not be requested twice',
+          );
+          return const TextGenerationResult(parts: [TextPart('summary')]);
+        },
+      );
+      final failed = await compression.runAtSafePoint(id, make(confirm: false));
+      expect(failed.phase, CompressionPhase.failed);
+      expect(failed.completedParts, 2);
+      final checkpoint = failed.checkpoint;
+      expect(checkpoint, isNotNull);
+      final paused = await compression.runAtSafePoint(id, make(confirm: true));
+      expect(
+        compression.noticeFor(id)?.kind,
+        CompressionNoticeKind.multipleRequests,
+      );
+      expect(paused.phase, CompressionPhase.interrupted);
+      expect(paused.checkpoint, checkpoint);
+      expect(calls, 3);
+      await compression.restore();
+      expect(compression.taskFor(id)!.completedParts, 2);
+      offline = false;
+      final result = await compression.runAtSafePoint(id, make(confirm: false));
+      expect(result.phase, CompressionPhase.completed);
+      expect(result.requestAttempts, calls);
+      expect(result.completedParts, successful.length);
+    },
+  );
+
+  test(
     'carried estimate allows a summary request and retains selected copies',
     () async {
       var calls = 0;
@@ -284,7 +340,8 @@ void main() {
           model: 'test',
           quoteMarker: (_) => '',
           carryBudgetTokens: one,
-          generate: (_, _, max, _) async {
+          generate: (prompt, _, max, _) async {
+            expect(prompt, contains('at most 128 tokens'));
             output = max;
             return const TextGenerationResult(parts: [TextPart('summary')]);
           },
@@ -293,7 +350,7 @@ void main() {
       expect(task.phase, CompressionPhase.completed);
       expect(task.candidate!.carried!.items, hasLength(1));
       expect(task.candidate!.carried!.notFit, 1);
-      expect(output, 128);
+      expect(output, greaterThan(128));
       expect(task.candidate!.carried!.items.single.reply, isNull);
     },
   );

@@ -16201,7 +16201,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionAutoOff => '끔';
 
   @override
-  String get compressionAutoNotify => '알림만';
+  String get compressionAutoNotify => '묻기';
 
   @override
   String get compressionAutoOn => '자동';
@@ -16256,7 +16256,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionChatModel => '현재 대화 모델 따르기';
 
   @override
-  String get compressionManageTemplates => '템플릿 및 레시피 관리';
+  String get compressionManageTemplates => '템플릿 관리';
 
   @override
   String get compressionLocalPreview => '요청 미리보기 · 모델 호출 없음';
@@ -19686,4 +19686,61 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get messageFavoritesCopy => '복사';
+
+  @override
+  String get compressionSettingsTitle => '컨텍스트 압축';
+
+  @override
+  String get compressionQuickAction => '지금 압축';
+
+  @override
+  String get compressionCustomAction => '사용자 지정 압축';
+
+  @override
+  String get compressionEnableGlobal => '전역 자동 압축 켜기';
+
+  @override
+  String get compressionDisableChat => '이 대화에서 묻지 않기';
+
+  @override
+  String get compressionCompressAndSend => '압축 후 보내기';
+
+  @override
+  String get compressionConfirmMultiple => '여러 번의 요약 요청 전에 묻기';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return '이번 압축에는 약 $count회의 요청이 필요하며 약 $tokens 토큰을 읽습니다.';
+  }
+
+  @override
+  String get compressionAlwaysAllow => '앞으로 여러 번의 요청 허용';
+
+  @override
+  String get compressionOverflowNotice => '이번 요청이 모델의 컨텍스트 한도를 초과했습니다.';
+
+  @override
+  String get compressionLearnedWindow => '서비스에서 보고됨';
+
+  @override
+  String get compressionProviderWindow => '알 수 없는 모델의 기본 컨텍스트 창';
+
+  @override
+  String get compressionProviderWindowHint => '토큰 수, 선택 사항';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return '입력이 약 $tokens 토큰에 도달하면 압축이 시작됩니다.';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return '$count개 부분이 저장되었습니다. 계속하려면 재개하세요.';
+  }
+
+  @override
+  String get compressionTruncated => '모델이 요약을 완료하기 전에 중단되었습니다.';
+
+  @override
+  String get compressionModelRefused => '모델이 이 콘텐츠 요약을 거부했습니다.';
 }

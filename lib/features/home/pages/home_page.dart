@@ -1,3 +1,8 @@
+import '../../../core/services/api/native_compaction_context.dart';
+import '../../../core/services/chat/context_compression_service.dart';
+import '../../../core/models/compression_config.dart';
+import '../../../core/services/api/request_token_estimate.dart';
+import '../services/context_usage_service.dart';
 import '../../../core/database/business_preferences.dart';
 import '../../../core/database/business_repository.dart';
 import '../../../core/models/conversation.dart';
@@ -19,7 +24,6 @@ import 'package:Kelivo/features/intelligent_ui/host/ui_search_navigation.dart';
 import '../../intelligent_ui/host/ui_host_scope.dart';
 import '../../chat/widgets/context_dialog.dart';
 import '../../chat/widgets/image_context_panel.dart';
-import '../../../core/models/context_compression_task.dart';
 import '../../../core/models/context_operation.dart';
 import '../services/tool_approval_service.dart';
 import '../../chat/widgets/compress_context_options_dialog.dart';
@@ -711,12 +715,7 @@ class _HomePageState extends State<HomePage>
           return;
         }
         final l10n = AppLocalizations.of(context)!;
-        void retry() => _controller.compressContext(
-          options: task.options,
-          targetConversationId: task.conversationId,
-          beforeMessageId: task.protectedMessageId,
-          effectiveMessageIds: task.effectiveMessageIds,
-        );
+        void retry() => _retryCompressionTask(task);
         void options() => _showCompressContextOptions(
           targetConversationId: task.conversationId,
           initialOptions: task.options,
@@ -786,12 +785,14 @@ class _HomePageState extends State<HomePage>
               native: task.options.native,
               onRetry: retry,
               onAdjust: options,
+              resumable: task.checkpoint != null,
+              onDetails: task.error == null
+                  ? null
+                  : () => showCompressionErrorDetails(context, task.error!),
             ).first;
             showAppSnackBar(
               context,
-              message: task.error == null
-                  ? compressionStatusLabel(l10n, task)
-                  : compressionErrorLabel(l10n, task.error!),
+              message: compressionFailureLabel(l10n, task),
               type: NotificationType.warning,
               actionLabel: action.label,
               onAction: action.onTap,
@@ -1740,12 +1741,7 @@ class _HomePageState extends State<HomePage>
         chat: chat,
         task: task,
         anchor: anchor,
-        onRetry: () => _controller.compressContext(
-          options: task.options,
-          targetConversationId: task.conversationId,
-          beforeMessageId: task.protectedMessageId,
-          effectiveMessageIds: task.effectiveMessageIds,
-        ),
+        onRetry: () => _retryCompressionTask(task),
         onAdjust: () => _showCompressContextOptions(
           targetConversationId: task.conversationId,
           initialOptions: task.options,
@@ -2077,7 +2073,10 @@ class _HomePageState extends State<HomePage>
       onOpenWorldBook: _openWorldBookPopover,
       onLongPressLearning: _showLearningPromptSheet,
       onClearContext: _clearContextWithNotice,
-      onCompressContext: _handleDesktopCompressContext,
+      onCompressContext: () =>
+          _quickCompress(_controller.currentConversation?.id),
+      onCustomCompress: _handleDesktopCompressContext,
+      onQuickCompression: (id, notice) => _quickCompress(id, notice: notice),
       onContextOperations: _showContextOperations,
       backgroundImageActive: _assistantBackgroundActive(context),
     );
@@ -2558,6 +2557,11 @@ class _HomePageState extends State<HomePage>
               quoteMarker: AppLocalizations.of(context)!.selectionQuoteMarker,
             ),
             onCompress: () async {
+              final id = _controller.currentConversation?.id;
+              await Navigator.of(ctx).maybePop();
+              if (mounted) await _quickCompress(id);
+            },
+            onCustomCompress: () async {
               await Navigator.of(ctx).maybePop();
               if (!mounted) return;
               await _showCompressContextOptions();
@@ -2570,6 +2574,103 @@ class _HomePageState extends State<HomePage>
         );
       },
     );
+  }
+
+  Future<void> _retryCompressionTask(ContextCompressionTask task) async {
+    final notice = context.read<ChatService>().contextCompression.noticeFor(
+      task.conversationId,
+    );
+    if (notice?.failedMessage case final failed?) {
+      await _controller.retryCompressionOverflow(failed, notice!.originalParts);
+      return;
+    }
+    await _controller.compressContext(
+      options: task.options,
+      targetConversationId: task.conversationId,
+      beforeMessageId: task.protectedMessageId,
+      effectiveMessageIds: task.effectiveMessageIds,
+    );
+  }
+
+  Future<bool> _quickCompress(String? id, {CompressionNotice? notice}) async {
+    if (id == null || _controller.currentConversation?.id != id) return false;
+    final chat = context.read<ChatService>();
+    if (notice?.failedMessage case final failed?) {
+      return _controller.retryCompressionOverflow(
+        failed,
+        notice!.originalParts,
+      );
+    }
+    final settings = context.read<SettingsProvider>();
+    final model = _resolvedChatModel();
+    final provider = model.providerKey == null || model.modelId == null
+        ? null
+        : settings
+              .getProviderConfig(model.providerKey!)
+              .forModelProtocol(model.modelId!);
+    final config = await chat.compressionConfig(
+      id,
+      settings.compressionDefaults,
+      allowInheritedNative:
+          provider != null && inheritsNativeCompression(provider),
+    );
+    final history = await chat.loadCompressionHistory(id);
+    if (!mounted || _controller.currentConversation?.id != id) return false;
+    final metadata = ContextHistory.project(
+      history.messages,
+      history.operations,
+    );
+    final usage = context.read<ContextUsageService?>()?.snapshot(id);
+    final assistant = context
+        .read<AssistantProvider>()
+        .resolveConversationAssistant(
+          _controller.currentConversation?.assistantId,
+        );
+    final spec = provider == null
+        ? null
+        : ModelSpecResolver.instance.spec(provider, model.modelId!);
+    final budget = CompressionInputBudget(
+      window:
+          spec?.contextWindow ??
+          CompressContextOptions.defaultContextWindowTokens,
+      output:
+          assistant?.maxTokens ??
+          normalizedRequestOutputReserve(const {}, spec?.maxOutput),
+    );
+    final totalChars = metadata.fold<int>(0, (sum, m) => sum + m.contentLength);
+    final used = usage?.usedTokens ?? 0;
+    final historyTokens = usage?.buckets.history ?? 0;
+    final target = budget.target(config);
+    final chars = historyTokens > 0 && used > target
+        ? (totalChars * (target - (used - historyTokens)) / historyTokens)
+              .floor()
+              .clamp(0, totalChars)
+        : target * 4;
+    final keep = quickCompressionKeep(
+      metadata,
+      config.keepRecentUserTurns,
+      characterBudget: chars,
+    );
+    final error = await _controller.compressContext(
+      targetConversationId: id,
+      options: CompressContextOptions(
+        mode: CompressContextLimitMode.keepRecent,
+        keepUserMessages: keep,
+        native: config.nativeEnabled,
+      ),
+    );
+    if (error == null &&
+        identical(chat.contextCompression.noticeFor(id), notice)) {
+      chat.contextCompression.clearNotice(id);
+    }
+    if (error != null && mounted) {
+      showAppSnackBar(
+        context,
+        message: compressionErrorLabel(AppLocalizations.of(context)!, error),
+        type: NotificationType.warning,
+      );
+    }
+    return error == null;
   }
 
   void _handleDesktopCompressContext() async {
@@ -2606,12 +2707,7 @@ class _HomePageState extends State<HomePage>
             _showCompressContextOptions(targetConversationId: id),
         onOpenConversation: _controller.switchConversationAnimated,
       ),
-      onRetry: (task) => _controller.compressContext(
-        options: task.options,
-        targetConversationId: id,
-        beforeMessageId: task.protectedMessageId,
-        effectiveMessageIds: task.effectiveMessageIds,
-      ),
+      onRetry: _retryCompressionTask,
       onAdjust: (task) => _showCompressContextOptions(
         targetConversationId: id,
         initialOptions: task.options,

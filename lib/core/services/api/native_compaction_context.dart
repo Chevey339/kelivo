@@ -38,6 +38,15 @@ String nativeCompactionScope(ProviderConfig config) => sha256
     )
     .toString();
 
+/// Inherit server compaction only on connections that speak Responses. A
+/// conversation can explicitly opt a multi-protocol gateway into this route.
+bool inheritsNativeCompression(ProviderConfig config) =>
+    config.oauthProvider == OAuthProvider.chatgpt ||
+    (ProviderConfig.classify(config.id, explicitType: config.providerType) ==
+            ProviderKind.openai &&
+        (config.useResponseApi == true ||
+            Uri.tryParse(config.baseUrl)?.host == 'api.openai.com'));
+
 ProviderConfig nativeResponsesConfig(ProviderConfig config) => config.copyWith(
   providerType: ProviderKind.openai,
   useResponseApi: true,

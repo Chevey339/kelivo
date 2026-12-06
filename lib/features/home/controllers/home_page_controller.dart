@@ -1,7 +1,6 @@
+import '../../../core/services/chat/context_compression_service.dart';
 import '../../safe_launch/safe_launch.dart' show SafeChatStart;
 import '../../../shared/utils/attachment_read_labels.dart';
-import '../../../core/models/context_compression_task.dart'
-    show CompressionRequestPreview;
 import '../../chat/widgets/context_compression_status.dart';
 import '../../../core/models/compression_config.dart';
 import '../../chat/controllers/quote_editing_controller.dart';
@@ -973,15 +972,11 @@ class HomePageController extends ChangeNotifier {
 
   void _wireViewModelCallbacks() {
     _viewModel.onContextOverflow = (message, error, originalParts) {
-      if (!_context.mounted) return;
-      final l10n = AppLocalizations.of(_context)!;
-      showAppSnackBar(
-        _context,
-        message: _localizeGenerationError(l10n, error),
-        type: NotificationType.warning,
-        actionLabel: l10n.compressionOverflowAction,
-        onAction: () => _viewModel.compressAndRetryContext(
-          message,
+      _chatService.contextCompression.showNotice(
+        message.conversationId,
+        CompressionNotice(
+          CompressionNoticeKind.overflow,
+          failedMessage: message,
           originalParts: originalParts,
         ),
       );
@@ -2350,6 +2345,11 @@ class HomePageController extends ChangeNotifier {
     config,
     history: history,
   );
+
+  Future<bool> retryCompressionOverflow(
+    ChatMessage failed,
+    List<MessagePart> originalParts,
+  ) => _viewModel.compressAndRetryContext(failed, originalParts: originalParts);
 
   Future<String?> compressContext({
     required CompressContextOptions options,

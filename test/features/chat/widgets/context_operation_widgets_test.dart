@@ -1,7 +1,6 @@
 import 'dart:async';
 import '../../../support/compression_options_pump.dart';
 import 'package:Kelivo/shared/widgets/form_sheet.dart';
-import 'package:Kelivo/shared/widgets/segmented_tabs.dart';
 import 'package:Kelivo/shared/widgets/ios_form_text_field.dart';
 import 'package:Kelivo/features/chat/widgets/message_export_sheet.dart'
     show exportContextNodeText;
@@ -204,44 +203,6 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-
-  check('explicit preview explains invalid numeric settings', (tester) async {
-    await prepare(tester, TargetPlatform.macOS);
-    final l10n = AppLocalizationsEn();
-    await tester.pumpWidget(
-      app(
-        CompressContextOptionsDialog(
-          loadHistory: () async => CompressionHistory.fromMessages([
-            for (var i = 0; i < 10; i++)
-              ChatMessage(
-                id: 'u$i',
-                role: 'user',
-                content: 'Turn $i',
-                conversationId: 'chat',
-              ),
-          ], const []),
-          previewRequest: (_, _) async =>
-              (prompt: 'Preview', estimatedRequests: 1),
-        ),
-      ),
-    );
-    await settleCompressionOptions(tester);
-    await tester.ensureVisible(find.text('More settings'));
-    await tester.tap(find.text('More settings'));
-    await settleCompressionOptions(tester);
-    final field = find.descendant(
-      of: find.widgetWithText(IosFormTextField, l10n.compressionLength),
-      matching: find.byType(TextField),
-    );
-    await tester.ensureVisible(field);
-    await tester.enterText(field, '');
-    final preview = find.text(l10n.compressionPreviewAction);
-    await tester.ensureVisible(preview);
-    await tester.tap(preview);
-    await tester.pump();
-    expect(find.text(l10n.compressionInvalidSettings), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
 
   check('automatic and explicit previews retain unknown error details', (
     tester,
@@ -846,8 +807,14 @@ void main() {
       await tester.ensureVisible(find.text('More settings'));
       await tester.tap(find.text('More settings'));
       await settleCompressionOptions(tester);
+      expect(carryToggle, findsNothing);
+      final carryTitle = find
+          .text(AppLocalizationsEn().compressionCarryTitle)
+          .first;
+      await tester.ensureVisible(carryTitle);
+      await tester.tap(carryTitle);
+      await settleCompressionOptions(tester);
       expect(tester.widget<IosSwitch>(carryToggle).value, isFalse);
-      expect(tester.widget<SegmentedTabs>(find.byType(SegmentedTabs)).index, 0);
       expect(field, findsNothing);
       await tester.tap(find.byIcon(LucideIcons.chevronLeft));
       await settleCompressionOptions(tester);
@@ -960,13 +927,7 @@ void main() {
       await settleCompressionOptions(tester);
       expect(scope, findsNothing);
       expect(keep, findsNothing);
-      await tester.ensureVisible(find.text(l10n.compressionAutoOn));
-      await tester.tap(find.text(l10n.compressionAutoOn));
-      await settleCompressionOptions(tester);
-      expect(tester.widget<TextField>(keep).controller!.text, '2');
-      expect(find.text(l10n.compressionAutoKeepHint), findsOneWidget);
-      await tester.ensureVisible(find.text(l10n.compressionAutoOff));
-      await tester.tap(find.text(l10n.compressionAutoOff));
+      expect(find.text(l10n.compressionAutoOn), findsNothing);
       await tester.tap(find.byIcon(LucideIcons.chevronLeft));
       await settleCompressionOptions(tester);
       expect(
@@ -992,7 +953,7 @@ void main() {
       expect(selected!.mode, CompressContextLimitMode.unlimited);
       expect(selected!.keepUserMessages, isNull);
       expect(selected!.maxChars, isNull);
-      expect(settings.compressionDefaults.keepRecentUserTurns, 2);
+      expect(settings.compressionDefaults.keepRecentUserTurns, 6);
       expect(settings.compressLimitMode, CompressContextLimitMode.unlimited);
       await tester.tap(find.text('open range options'));
       await settleCompressionOptions(tester);
@@ -1012,71 +973,11 @@ void main() {
       await tester.tap(find.text('open range options'));
       await settleCompressionOptions(tester);
 
-      // Save settings without running compression, including its character budget.
-      await choose(l10n.compressContextKeepRecent);
-      await tester.enterText(maxChars, '12000');
-      await tester.ensureVisible(find.text(l10n.compressionMore));
-      await tester.tap(find.text(l10n.compressionMore));
-      await settleCompressionOptions(tester);
-      await tester.tap(find.text(l10n.multiKeyPageSave));
-      for (var i = 0; i < 100 && scope.evaluate().isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump();
-      }
-      await settleCompressionOptions(tester);
-      expect(scope, findsOneWidget);
-      expect(settings.compressLimitMode, CompressContextLimitMode.recent);
-      expect(settings.compressMaxChars, 12000);
-      await tester.tap(find.text(l10n.homePageCancel));
-      await settleCompressionOptions(tester);
-      await tester.tap(find.text('open range options'));
-      await settleCompressionOptions(tester);
-      expect(
-        tester
-            .widget<DesktopSelectDropdown<CompressContextLimitMode>>(scope)
-            .value,
-        CompressContextLimitMode.recent,
-      );
-      expect(tester.widget<TextField>(maxChars).controller!.text, '12000');
-
-      // Explicit global defaults and restoring them include the manual range.
       await choose(l10n.compressContextKeepStart);
       await tester.enterText(maxChars, '18000');
-      await tester.ensureVisible(find.text(l10n.compressionMore));
-      await tester.tap(find.text(l10n.compressionMore));
+      await tester.tap(find.text(l10n.homePageCancel));
       await settleCompressionOptions(tester);
-      await tester.ensureVisible(find.text(l10n.compressionAdvancedOptions));
-      await tester.tap(find.text(l10n.compressionAdvancedOptions));
-      await settleCompressionOptions(tester);
-      await tester.ensureVisible(find.text(l10n.compressionSetGlobal));
-      await tester.tap(find.text(l10n.compressionSetGlobal));
-      for (var i = 0; i < 100 && settings.compressMaxChars != 18000; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump();
-      }
-      expect(settings.compressLimitMode, CompressContextLimitMode.start);
-      expect(settings.compressMaxChars, 18000);
-      await tester.tap(find.byIcon(LucideIcons.chevronLeft));
-      await settleCompressionOptions(tester);
-      await choose(l10n.compressContextUnlimited);
-      await tester.ensureVisible(find.text(l10n.compressionMore));
-      await tester.tap(find.text(l10n.compressionMore));
-      await settleCompressionOptions(tester);
-      await tester.ensureVisible(find.text(l10n.compressionFollowGlobal));
-      await tester.tap(find.text(l10n.compressionFollowGlobal));
-      await tester.tap(find.byIcon(LucideIcons.chevronLeft));
-      await settleCompressionOptions(tester);
-      expect(
-        tester
-            .widget<DesktopSelectDropdown<CompressContextLimitMode>>(scope)
-            .value,
-        CompressContextLimitMode.start,
-      );
-      expect(tester.widget<TextField>(maxChars).controller!.text, '18000');
+      expect(settings.compressLimitMode, CompressContextLimitMode.unlimited);
       expect(tester.takeException(), isNull);
     });
   }
