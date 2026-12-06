@@ -512,7 +512,7 @@ void main() {
 
   for (final api in _Api.values) {
     test(
-      '${api.name} preserves the original mixed Markdown request before eviction',
+      '${api.name} preserves the original mixed Markdown request by default',
       () async {
         final png = img.encodePng(img.Image(width: 4, height: 4));
         final file = File('${imageRoot.path}/images/attachment.png');
@@ -669,7 +669,7 @@ void main() {
           final baselineMessages = (jsonDecode(jsonEncode(messages)) as List)
               .cast<Map<String, dynamic>>();
           final imageContext = RequestImageContext(
-            settings: const ImageContextSettings(),
+            settings: const ImageContextSettings(automatic: true),
             images: RequestImageContext.collect([user, old]),
             latestUserId: user.id,
             targetMessageId: 'active',

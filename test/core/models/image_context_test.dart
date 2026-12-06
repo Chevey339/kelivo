@@ -20,14 +20,16 @@ Set<String> omitted(List<ImageContextCandidate> items, {int bytes = 100}) =>
     );
 
 void main() {
-  test('recall is opt-in and survives JSON and pin changes independently', () {
+  test('management and recall are opt-in and survive JSON and pin changes', () {
+    expect(const ImageContextSettings().automatic, isFalse);
+    expect(ImageContextSettings.fromJson(const {}).automatic, isFalse);
     expect(const ImageContextSettings().allowRecall, isFalse);
     expect(ImageContextSettings.fromJson(const {}).allowRecall, isFalse);
     expect(
       ImageContextSettings.fromJson(const {'allowRecall': false}).allowRecall,
       isFalse,
     );
-    const settings = ImageContextSettings(allowRecall: true);
+    const settings = ImageContextSettings(automatic: true, allowRecall: true);
     final restored = ImageContextSettings.fromJson(settings.toJson());
     expect(restored.allowRecall, isTrue);
     expect(restored.automatic, isTrue);

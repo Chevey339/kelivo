@@ -757,13 +757,16 @@ void main() {
             historyBudget: history,
             budget: sending,
           );
-      final automatic = request(const ImageContextSettings());
+      final automatic = request(const ImageContextSettings(automatic: true));
       expect(await automatic.historyOmissions(), {
         'm0|tool:call0|0',
         'm1|tool:call1|0',
       });
       final pinned = request(
-        ImageContextSettings(pinned: images.map((im) => im.key).toSet()),
+        ImageContextSettings(
+          automatic: true,
+          pinned: images.map((im) => im.key).toSet(),
+        ),
       );
       expect(await pinned.historyOmissions(), isEmpty);
       final output = await pinned.project(
@@ -781,7 +784,7 @@ void main() {
       final large = image(1);
       var loads = 0;
       final request = RequestImageContext(
-        settings: ImageContextSettings(pinned: {large.key}),
+        settings: ImageContextSettings(automatic: true, pinned: {large.key}),
         images: [old, large],
         budget: const RequestBudget(singleImageBytes: 3),
         loader: (_) async {
@@ -809,7 +812,7 @@ void main() {
     () async {
       final old = image(0, source: ContextImageSource.user);
       final request = RequestImageContext(
-        settings: const ImageContextSettings(),
+        settings: const ImageContextSettings(automatic: true),
         images: [old],
         latestUserId: 'new-text',
         budget: const RequestBudget(singleImageBytes: 3),
@@ -920,6 +923,7 @@ void main() {
     ];
     final catalog = RequestImageContext.collect(messages);
     final settings = ImageContextSettings(
+      automatic: true,
       pinned: catalog.take(3).map((im) => im.key).toSet(),
     );
     Future<Map<String, dynamic>> project(String user) =>
@@ -1086,7 +1090,7 @@ void main() {
       var loads = 0;
       final current = image(0, source: ContextImageSource.user);
       final one = RequestImageContext(
-        settings: const ImageContextSettings(),
+        settings: const ImageContextSettings(automatic: true),
         images: [current],
         latestUserId: 'm0',
         budget: RequestBudget(singleImageBytes: 2),
@@ -1113,6 +1117,7 @@ void main() {
       final pinned = [for (var i = 0; i < 6; i++) image(i)];
       final many = RequestImageContext(
         settings: ImageContextSettings(
+          automatic: true,
           pinned: pinned.map((im) => im.key).toSet(),
         ),
         images: pinned,
@@ -1296,7 +1301,7 @@ void main() {
         var loads = 0;
         final images = [for (var i = 0; i < 13; i++) image(i)];
         final request = RequestImageContext(
-          settings: const ImageContextSettings(),
+          settings: const ImageContextSettings(automatic: true),
           images: images,
           loader: (_) async {
             loads++;
@@ -1430,7 +1435,7 @@ void main() {
   );
 
   test(
-    'a protocol continuation evicts accumulated references when the 13th screenshot arrives',
+    'the 13th screenshot preserves the previous request prefix by default',
     () async {
       final originals = [for (var i = 0; i < 12; i++) image(i)];
       final request = RequestImageContext(
@@ -1468,8 +1473,10 @@ void main() {
         yield 0;
       }).drain<void>();
       final after = await request.project({'input': input});
-      expect('YWJj'.allMatches(jsonEncode(after)).length, 4);
-      expect((after['input'] as List).length, 13);
+      final items = after['input'] as List;
+      expect(items, hasLength(13));
+      expect(items.take(12).toList(), before['input']);
+      expect('YWJj'.allMatches(jsonEncode(after)).length, 13);
     },
   );
 
@@ -1525,7 +1532,7 @@ void main() {
     () async {
       final images = [for (var i = 0; i < 13; i++) image(i)];
       final request = RequestImageContext(
-        settings: const ImageContextSettings(),
+        settings: const ImageContextSettings(automatic: true),
         images: images,
         loader: (_) async => pixels,
       );
@@ -1589,7 +1596,7 @@ void main() {
     () async {
       final im = image(0);
       final request = RequestImageContext(
-        settings: const ImageContextSettings(),
+        settings: const ImageContextSettings(automatic: true),
         images: [im],
         loader: (_) async => pixels,
       );

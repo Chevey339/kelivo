@@ -39,7 +39,7 @@ class ContextImageIdentity {
 
 class ImageContextSettings {
   const ImageContextSettings({
-    this.automatic = true,
+    this.automatic = false,
     this.allowRecall = false,
     this.pinned = const {},
     this.excluded = const {},
@@ -53,7 +53,7 @@ class ImageContextSettings {
 
   factory ImageContextSettings.fromJson(Map<String, dynamic> json) =>
       ImageContextSettings(
-        automatic: json['automatic'] != false,
+        automatic: json['automatic'] == true,
         allowRecall: json['allowRecall'] == true,
         pinned: Set.unmodifiable(
           (json['pinned'] as List? ?? const []).whereType<String>(),
