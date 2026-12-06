@@ -8564,9 +8564,9 @@
     "description": "Button below the context operation history list. Loads and appends the next ten older records; initially only the three most recent records are shown. Hidden when all records are loaded. No placeholders."
   },
   "contextOperationsDescription": "Review compressions and clears, and undo them if needed.",
-  "contextOperationsEmpty": "No compressions or clears yet.",
-  "contextOperationsStored": "Saved chat: {count} messages",
-  "contextOperationsEffective": "The next send will include {summaries} summaries and {messages} original messages.",
+  "contextOperationsEmpty": "No records yet",
+  "contextOperationsStored": "{count} saved",
+  "contextOperationsEffective": "Next send · {summaries, plural, =0{} one{1 summary + } other{{summaries} summaries + }}{messages, plural, one{1 original message} other{{messages} original messages}}",
   "contextOperationsScope": "This uses the current history-length limit. System instructions, memory, tools, and unsent input are also added to the context. Open a record to view its summary, original range, or undo it.",
   "contextOperationsLoadFailed": "Couldn’t load these records. Please try again.",
   "compressNewConversation": "Compress into a new chat",
@@ -8577,7 +8577,7 @@
         "type": "int"
       }
     },
-    "description": "Overview line showing the saved history size; {count} is the number of stored messages."
+    "description": "Secondary total in compression history when stored and effective message counts differ. {count} is the stored message count."
   },
   "@contextOperationsEffective": {
     "placeholders": {
@@ -8588,7 +8588,7 @@
         "type": "int"
       }
     },
-    "description": "Overview line describing the history sent in the next request: {summaries} summaries plus {messages} original messages."
+    "description": "Compact compression history overview. The next request includes {messages} original messages plus {summaries} summaries. Omit the summary count when zero."
   },
   "contextViewBoundary": "Jump to where the context was cleared",
   "contextFixedStart": "Fixed context start",
@@ -8662,7 +8662,7 @@
   "compressionTry": "Try a summary · uses model tokens",
   "compressionPreviewOnly": "This only creates a preview. Use it after you’ve reviewed it.",
   "compressionTemplateChanged": "The new template applies to future summaries only. Existing summaries stay as they are. To fill in details, regenerate from the originals.",
-  "compressionRange": "Summarize {count} messages · keep {turns} user turns verbatim",
+  "compressionRange": "Summarize {count} messages{turns, plural, =0{} one{ · keep the last turn} other{ · keep the last {turns} turns}}",
   "compressionCalls": "{count} model request(s)",
   "compressionActualUsage": "Summary model usage",
   "compressionUsageValues": "Input {input} · output {output} tokens",
@@ -8705,7 +8705,7 @@
         "type": "int"
       }
     },
-    "description": "Summary line showing how many messages will be compressed and how many user turns kept verbatim; {count} and {turns} are integers."
+    "description": "Short range preview in manual compression. The selected message count is {count}. Only show the retained user-turn count {turns} when positive."
   },
   "@compressionCalls": {
     "placeholders": {
@@ -22539,7 +22539,7 @@
     "description": "Subtitle of the compression and clear history entry; users can inspect records and undo operations."
   },
   "@contextOperationsEmpty": {
-    "description": "Empty-state text in the context operations panel when no operations have been recorded."
+    "description": "Empty state in the compression and clear history when there is no current task or past operation."
   },
   "@contextOperationsScope": {
     "description": "Explanatory note in the context operations panel: the history limit applies, other context parts add on, and records can be opened to view or undo."
@@ -22626,7 +22626,7 @@
     "description": "Label/header for opening the advanced compression settings panel."
   },
   "@compressionFocus": {
-    "description": "Label above the optional multiline field on the compression options panel for what the user wants this summary to focus on."
+    "description": "Placeholder in the manual compression form for an optional instruction about what the summary should preserve."
   },
   "@compressionFocusHint": {
     "description": "Placeholder hint for the focus field, suggesting key decisions, progress or character details."
@@ -26490,5 +26490,51 @@
   "compressionSummaryContent": "Summary content",
   "@compressionSummaryContent": {
     "description": "Section in global compression settings for background references, tool results and retained user messages."
+  },
+  "compressionHttpSource": "Model service (HTTP {status})",
+  "@compressionHttpSource": {
+    "description": "Source of a compression error with the HTTP response code returned by the model service. {status} is the status code.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "compressionProviderSource": "Model service",
+  "@compressionProviderSource": {
+    "description": "Source label before the actual error returned by the model service during compression."
+  },
+  "compressionLocalSource": "On this device",
+  "@compressionLocalSource": {
+    "description": "Source label for a compression failure in local storage, settings, or conversation state."
+  },
+  "compressionNetworkSource": "Connection",
+  "@compressionNetworkSource": {
+    "description": "Source label for a transport failure while connecting to the compression model."
+  },
+  "compressionUnknownSource": "Cause unknown",
+  "@compressionUnknownSource": {
+    "description": "Source label before an unrecognized compression error when Kelivo cannot determine its origin."
+  },
+  "compressionHttpAuthFailed": "Authentication failed. Check the model credentials.",
+  "@compressionHttpAuthFailed": {
+    "description": "Brief fallback for an HTTP 401 model service compression response without a readable message."
+  },
+  "compressionHttpDenied": "Access denied.",
+  "@compressionHttpDenied": {
+    "description": "Brief fallback for an HTTP 403 compression response without a readable message."
+  },
+  "compressionHttpUnavailable": "Service temporarily unavailable.",
+  "@compressionHttpUnavailable": {
+    "description": "Brief fallback for a 5xx compression response without a readable message."
+  },
+  "compressionPartsDone": "{count, plural, one{1 part complete} other{{count} parts complete}}",
+  "@compressionPartsDone": {
+    "description": "Live compression history status when length is not yet known. {count} is the number of completed parts.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

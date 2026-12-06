@@ -15,7 +15,7 @@ import 'package:Kelivo/theme/app_semantic_colors.dart';
 /// Mirrors `message_more_sheet.dart` `_actionItem`.
 class ActionSheetItem {
   const ActionSheetItem({
-    required this.icon,
+    this.icon,
     required this.label,
     required this.onTap,
     this.destructive = false,
@@ -26,7 +26,7 @@ class ActionSheetItem {
     this.key,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final VoidCallback onTap;
   final bool destructive;
@@ -203,8 +203,10 @@ class _ActionTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(item.icon, size: 20, color: fg),
-              const SizedBox(width: 10),
+              if (item.icon case final icon?) ...[
+                Icon(icon, size: 20, color: fg),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

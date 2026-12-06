@@ -29,7 +29,6 @@ import 'context_dialog.dart';
 import 'compression_controls.dart';
 import 'compression_template_library.dart';
 import '../../../shared/widgets/ios_text_button.dart';
-import '../../../shared/widgets/section_card.dart';
 import '../../home/utils/model_display_helper.dart' show resolveChatModel;
 
 Future<CompressContextOptions?> showCompressContextOptions({
@@ -566,7 +565,10 @@ class _CompressContextOptionsDialogState
           },
         ),
         if (_carryError != null) ...[
-          CompressionErrorNotice(error: _carryError.toString()),
+          CompressionErrorNotice(
+            error: _carryError.toString(),
+            localOperation: true,
+          ),
           IosTextButton(
             label: AppLocalizations.of(context)!.retry,
             onPressed: () => setState(() => _carryKey = null),
@@ -629,10 +631,8 @@ class _CompressContextOptionsDialogState
       if (mounted && route?.isCurrent != false) {
         Navigator.pop(context, options);
       }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'compression_invalid_settings');
-      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -807,18 +807,6 @@ class _CompressContextOptionsDialogState
         CompressContextLimitMode.recent => l10n.compressContextKeepRecent,
       };
 
-  String _rangeHint(
-    AppLocalizations l10n,
-    CompressContextLimitMode mode,
-  ) => switch (mode) {
-    CompressContextLimitMode.keepRecent =>
-      _native ? l10n.compressionNativeScopeHint : l10n.compressionScopeKeepHint,
-    CompressContextLimitMode.unlimited =>
-      _native ? l10n.compressionNativeAllHint : l10n.compressionScopeAllHint,
-    CompressContextLimitMode.start => l10n.compressionScopeStartHint,
-    CompressContextLimitMode.recent => l10n.compressionScopeRecentHint,
-  };
-
   Widget _rangeRow(AppLocalizations l) => Builder(
     builder: (anchor) => CompressionSettingRow(
       key: const ValueKey('compression-range'),
@@ -838,11 +826,7 @@ class _CompressContextOptionsDialogState
               if (!_native) CompressContextLimitMode.recent,
             ])
               ActionSheetItem(
-                icon: mode == _mode
-                    ? LucideIcons.check
-                    : LucideIcons.messageSquare,
                 label: _rangeLabel(l, mode),
-                subtitle: _rangeHint(l, mode),
                 checked: mode == _mode,
                 onTap: () => _selectRange(mode),
               ),
@@ -958,17 +942,7 @@ class _CompressContextOptionsDialogState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.initialError case final error?)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: SectionCard(
-                      padding: const EdgeInsets.all(12),
-                      child: CompressionErrorNotice(error: error),
-                    ),
-                  ),
-                SectionCard(
-                  padding: EdgeInsets.zero,
-                  dividers: true,
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _recoverySetting(
@@ -1017,22 +991,25 @@ class _CompressContextOptionsDialogState
                   ],
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 7, 4, 10),
-                  child: Text(
-                    _rangeError != null
-                        ? l10n.contextOperationsLoadFailed
-                        : _selection == null
-                        ? l10n.contextLogLoading
-                        : selection.covered.isEmpty
-                        ? l10n.compressContextKeepAllMessages
-                        : l10n.compressionRange(
-                            selection.covered.length,
-                            selection.retained
-                                .where((m) => m.isUserMessage)
-                                .length,
-                          ),
-                    style: hintStyle,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+                  child: _rangeError != null
+                      ? CompressionErrorNotice(
+                          error: _rangeError!,
+                          localOperation: true,
+                        )
+                      : Text(
+                          _selection == null
+                              ? l10n.contextLogLoading
+                              : selection.covered.isEmpty
+                              ? l10n.compressContextKeepAllMessages
+                              : l10n.compressionRange(
+                                  selection.covered.length,
+                                  selection.retained
+                                      .where((m) => m.isUserMessage)
+                                      .length,
+                                ),
+                          style: hintStyle,
+                        ),
                 ),
                 if (_rangeError != null)
                   IosTextButton(
@@ -1048,14 +1025,14 @@ class _CompressContextOptionsDialogState
                   ),
                 if (!_native)
                   IosFormTextField(
-                    label: l10n.compressionFocus,
+                    label: '',
                     controller: _focus,
-                    hintText: l10n.compressionFocusHint,
+                    hintText: l10n.compressionFocus,
                     inlineLabel: false,
                     minLines: 1,
                     maxLines: 3,
                     outerPadding: const EdgeInsets.symmetric(
-                      horizontal: 4,
+                      horizontal: 12,
                       vertical: 4,
                     ),
                   ),
@@ -1116,42 +1093,49 @@ class _CompressContextOptionsDialogState
                       style: TextStyle(fontSize: 13, color: cs.error),
                     ),
                   ),
-                if (!_configLoaded && _error != null)
-                  IosTextButton(label: l10n.retry, onPressed: _load),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: CompressionErrorNotice(error: _error!),
-                  ),
               ],
             ),
           ),
         ),
         CompressionPanelFooter(
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              if (!_native && widget.previewRequest != null) ...[
-                IosTextButton(
-                  label: l10n.compressionPreviewAction,
-                  icon: LucideIcons.eye,
-                  onPressed: canRun && !_previewing ? _preview : null,
+              if (_error ?? widget.initialError case final error?)
+                CompressionErrorNotice(
+                  error: error,
+                  localOperation: _error != null,
+                  maxLines: 3,
                 ),
-                const SizedBox(width: 16),
-              ],
-              Expanded(
-                child: ContextDialogActionButton(
-                  key: const ValueKey('compression-submit'),
-                  primary: true,
-                  maxLines: 2,
-                  label: selection.needsRegeneration
-                      ? l10n.compressRegenerate
-                      : _newConversation
-                      ? l10n.compressNewConversation
-                      : l10n.compressContextStartButton,
-                  onTap: canRun && !_previewing
-                      ? () => _submit(regenerate: selection.needsRegeneration)
-                      : null,
-                ),
+              if (!_configLoaded && _error != null)
+                IosTextButton(label: l10n.retry, onPressed: _load),
+              Row(
+                children: [
+                  if (!_native && widget.previewRequest != null) ...[
+                    IosTextButton(
+                      label: l10n.compressionPreviewAction,
+                      icon: LucideIcons.eye,
+                      onPressed: canRun && !_previewing ? _preview : null,
+                    ),
+                    const SizedBox(width: 16),
+                  ],
+                  Expanded(
+                    child: ContextDialogActionButton(
+                      key: const ValueKey('compression-submit'),
+                      primary: true,
+                      maxLines: 2,
+                      label: selection.needsRegeneration
+                          ? l10n.compressRegenerate
+                          : _newConversation
+                          ? l10n.compressNewConversation
+                          : l10n.compressContextStartButton,
+                      onTap: canRun && !_previewing
+                          ? () =>
+                                _submit(regenerate: selection.needsRegeneration)
+                          : null,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

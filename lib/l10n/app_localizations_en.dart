@@ -16568,16 +16568,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'Review compressions and clears, and undo them if needed.';
 
   @override
-  String get contextOperationsEmpty => 'No compressions or clears yet.';
+  String get contextOperationsEmpty => 'No records yet';
 
   @override
   String contextOperationsStored(int count) {
-    return 'Saved chat: $count messages';
+    return '$count saved';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return 'The next send will include $summaries summaries and $messages original messages.';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries summaries + ',
+      one: '1 summary + ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      messages,
+      locale: localeName,
+      other: '$messages original messages',
+      one: '1 original message',
+    );
+    return 'Next send · $_temp0$_temp1';
   }
 
   @override
@@ -16789,7 +16802,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String compressionRange(int count, int turns) {
-    return 'Summarize $count messages · keep $turns user turns verbatim';
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: ' · keep the last $turns turns',
+      one: ' · keep the last turn',
+      zero: '',
+    );
+    return 'Summarize $count messages$_temp0';
   }
 
   @override
@@ -20392,4 +20412,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compressionSummaryContent => 'Summary content';
+
+  @override
+  String compressionHttpSource(int status) {
+    return 'Model service (HTTP $status)';
+  }
+
+  @override
+  String get compressionProviderSource => 'Model service';
+
+  @override
+  String get compressionLocalSource => 'On this device';
+
+  @override
+  String get compressionNetworkSource => 'Connection';
+
+  @override
+  String get compressionUnknownSource => 'Cause unknown';
+
+  @override
+  String get compressionHttpAuthFailed =>
+      'Authentication failed. Check the model credentials.';
+
+  @override
+  String get compressionHttpDenied => 'Access denied.';
+
+  @override
+  String get compressionHttpUnavailable => 'Service temporarily unavailable.';
+
+  @override
+  String compressionPartsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parts complete',
+      one: '1 part complete',
+    );
+    return '$_temp0';
+  }
 }

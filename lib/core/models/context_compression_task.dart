@@ -4,12 +4,23 @@ import 'context_operation.dart';
 import 'compression_config.dart';
 import 'token_usage.dart';
 import 'native_compaction.dart';
+import 'provider_oauth.dart';
 import '../services/api/generation/text_generation_result.dart';
 import '../services/chat/compression_templates.dart';
 
 typedef CompressionRequestPreview = ({String prompt, int estimatedRequests});
 
 typedef CompressionBudget = ({int usedTokens, int? contextWindow});
+
+/// OAuth exceptions leave their sanitized service explanation out of toString().
+String compressionErrorText(Object error) {
+  if (error is ProviderOAuthException) {
+    final detail = error.message?.trim();
+    final reason = detail == null || detail.isEmpty ? error.code : detail;
+    if (reason != null && reason.isNotEmpty) return '$error\n$reason';
+  }
+  return error.toString();
+}
 
 enum CompressionPhase {
   waiting,

@@ -477,7 +477,11 @@ void main() {
       await tester.tap(scope);
       await settleCompressionOptions(tester);
       expect(find.text(l10n.compressionScopeKeepHint), findsNothing);
-      expect(find.text(l10n.compressionNativeScopeHint), findsWidgets);
+      expect(find.text(l10n.compressionNativeScopeHint), findsNothing);
+      expect(
+        find.text(l10n.compressContextUnlimited).hitTestable(),
+        findsOneWidget,
+      );
       expect(
         find.text(l10n.compressContextKeepRecent).hitTestable(),
         findsNothing,

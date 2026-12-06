@@ -16862,16 +16862,33 @@ class AppLocalizationsRu extends AppLocalizations {
       'Просматривайте сжатия и очистки, при необходимости отменяйте их.';
 
   @override
-  String get contextOperationsEmpty => 'Пока нет сжатий или очисток.';
+  String get contextOperationsEmpty => 'Записей пока нет';
 
   @override
   String contextOperationsStored(int count) {
-    return 'Сохранённый чат: сообщений — $count';
+    return 'Сохранено: $count';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return 'Следующая отправка включит сводок: $summaries, исходных сообщений: $messages.';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries сводки + ',
+      many: '$summaries сводок + ',
+      few: '$summaries сводки + ',
+      one: '1 сводка + ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      messages,
+      locale: localeName,
+      other: '$messages исходного сообщения',
+      many: '$messages исходных сообщений',
+      few: '$messages исходных сообщения',
+      one: '1 исходное сообщение',
+    );
+    return 'Следующая отправка · $_temp0$_temp1';
   }
 
   @override
@@ -16982,7 +16999,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionMore => 'Дополнительные настройки';
 
   @override
-  String get compressionFocus => 'Фокус резюме (необязательно)';
+  String get compressionFocus => 'Акцент сводки (необязательно)';
 
   @override
   String get compressionFocusHint =>
@@ -17088,7 +17105,24 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String compressionRange(int count, int turns) {
-    return 'Сжать $count сообщений · сохранить $turns раундов дословно';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сообщения',
+      many: '$count сообщений',
+      few: '$count сообщения',
+      one: '$count сообщение',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: ' · сохранить последние $turns хода',
+      many: ' · сохранить последние $turns ходов',
+      few: ' · сохранить последние $turns хода',
+      one: ' · сохранить последний ход',
+      zero: '',
+    );
+    return 'Сжать $_temp0$_temp1';
   }
 
   @override
@@ -20776,4 +20810,44 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressionSummaryContent => 'Содержимое сводки';
+
+  @override
+  String compressionHttpSource(int status) {
+    return 'Сервис модели (HTTP $status)';
+  }
+
+  @override
+  String get compressionProviderSource => 'Сервис модели';
+
+  @override
+  String get compressionLocalSource => 'На этом устройстве';
+
+  @override
+  String get compressionNetworkSource => 'Соединение';
+
+  @override
+  String get compressionUnknownSource => 'Причина неизвестна';
+
+  @override
+  String get compressionHttpAuthFailed =>
+      'Ошибка аутентификации. Проверьте учётные данные модели.';
+
+  @override
+  String get compressionHttpDenied => 'Доступ запрещён.';
+
+  @override
+  String get compressionHttpUnavailable => 'Сервис временно недоступен.';
+
+  @override
+  String compressionPartsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count части завершены',
+      many: '$count частей завершено',
+      few: '$count части завершены',
+      one: '$count часть завершена',
+    );
+    return '$_temp0';
+  }
 }

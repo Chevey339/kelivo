@@ -1392,7 +1392,7 @@ class HomeViewModel extends ChangeNotifier {
       await _chatService.contextCompression.start(conversationId, request);
       return null;
     } catch (error) {
-      return error.toString();
+      return compressionErrorText(error);
     }
   }
 

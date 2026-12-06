@@ -2132,6 +2132,33 @@ void main() {
   );
 
   test(
+    'restoring a failed request preserves its provider response and progress',
+    () async {
+      const reason =
+          'HttpException: HTTP 401: {"error":{"message":"Invalid API key"}}';
+      await chat.saveCompressionTaskRecord(id, {
+        'id': 'saved-failure',
+        'options': const CompressContextOptions(
+          mode: CompressContextLimitMode.unlimited,
+        ).toJson(),
+        'phase': 'failed',
+        'error': reason,
+        'completedParts': 2,
+        'requestAttempts': 3,
+      });
+      final recovered = ContextCompressionService(chat);
+      addTearDown(recovered.dispose);
+      await recovered.restore();
+      final task = recovered.taskFor(id)!;
+      expect(task.phase, CompressionPhase.failed);
+      expect(task.error, reason);
+      expect(task.completedParts, 2);
+      expect(task.requestAttempts, 3);
+      expect(recovered.blocksSending(id), isFalse);
+    },
+  );
+
+  test(
     'restore interrupted work exposes saved summary without starting a request',
     () async {
       var calls = 0;

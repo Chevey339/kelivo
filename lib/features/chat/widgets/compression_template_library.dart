@@ -1,4 +1,3 @@
-import 'package:intl/intl.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -61,7 +60,6 @@ class _CompressionTemplateLibraryState
     extends State<CompressionTemplateLibrary> {
   final _search = TextEditingController();
   List<CompressionTemplate> _templates = [];
-  Map<String, DateTime> _lastUsed = {};
   late String? _selectedTemplateId = widget.selectedTemplateId;
   String? _error;
   String? _locale;
@@ -92,11 +90,9 @@ class _CompressionTemplateLibraryState
         await repository.importOriginalPrompt(settings.compressPrompt);
       }
       final templates = await repository.templates(locale: locale);
-      final lastUsed = await repository.templateLastUsed();
       if (mounted && locale == _locale) {
         setState(() {
           _templates = templates;
-          _lastUsed = lastUsed;
         });
       }
     } catch (error) {
@@ -295,18 +291,9 @@ class _CompressionTemplateLibraryState
     List<CompressionTemplate> templates,
     String defaultId,
   ) {
-    final cs = Theme.of(context).colorScheme;
     return SliverMainAxisGroup(
       slivers: [
-        SliverToBoxAdapter(
-          child: CompressionSectionTitle(
-            title: title,
-            action: Text(
-              '${templates.length}',
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-            ),
-          ),
-        ),
+        SliverToBoxAdapter(child: CompressionSectionTitle(title: title)),
         DecoratedSliver(
           decoration: BoxDecoration(
             color: context.appColors.surfaceCard,
@@ -409,19 +396,6 @@ class _CompressionTemplateLibraryState
                       color: cs.onSurface.withValues(alpha: .6),
                     ),
                   ),
-                  if (_lastUsed[template.id] case final DateTime date)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Text(
-                        l10n.compressionLastUsed(
-                          DateFormat.yMd().format(date.toLocal()),
-                        ),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurface.withValues(alpha: .45),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -463,44 +437,41 @@ class _CompressionTemplateLibraryState
       title: l10n.compressionTemplates,
       sheet: widget.sheet,
       height: widget.sheet ? MediaQuery.sizeOf(context).height * .82 : 640,
-      actions: Row(
-        children: [
-          IosTextButton(
-            label: l10n.compressionImport,
-            icon: LucideIcons.upload,
-            onPressed: _import,
-            color: cs.onSurface.withValues(alpha: .7),
-            padding: EdgeInsets.zero,
-          ),
-          const Spacer(),
-          Flexible(
-            child: SizedBox(
-              width: 170,
-              child: ContextDialogActionButton(
-                label: l10n.compressionNewTemplate,
-                primary: true,
-                onTap: () => _edit(null),
-              ),
-            ),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          IosFormTextField(
-            label: '',
-            controller: _search,
-            hintText: l10n.compressionSearchTemplates,
-            prefix: Icon(
-              LucideIcons.search,
-              size: 17,
-              color: cs.onSurfaceVariant,
-            ),
-            inlineLabel: false,
-            outerPadding: const EdgeInsets.symmetric(vertical: 12),
-            compact: true,
-            onChanged: (_) => setState(() {}),
+          Row(
+            children: [
+              Expanded(
+                child: IosFormTextField(
+                  label: '',
+                  controller: _search,
+                  hintText: l10n.compressionSearchTemplates,
+                  prefix: Icon(
+                    LucideIcons.search,
+                    size: 17,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  inlineLabel: false,
+                  outerPadding: const EdgeInsets.symmetric(vertical: 8),
+                  compact: true,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IosIconButton(
+                icon: LucideIcons.upload,
+                tooltip: l10n.compressionImport,
+                semanticLabel: l10n.compressionImport,
+                onTap: _import,
+              ),
+              IosIconButton(
+                icon: LucideIcons.plus,
+                tooltip: l10n.compressionNewTemplate,
+                semanticLabel: l10n.compressionNewTemplate,
+                onTap: () => _edit(null),
+              ),
+            ],
           ),
           if (_error != null)
             Padding(

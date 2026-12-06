@@ -207,7 +207,10 @@ void main() {
         }
 
         await screenshot('manual');
-        expect(field(l10n.compressionFocus), findsOneWidget);
+        expect(
+          find.widgetWithText(TextField, l10n.compressionFocus),
+          findsOneWidget,
+        );
         expect(find.text(l10n.compressionTemplate), findsOneWidget);
         expect(find.text(l10n.compressionFollowChat), findsOneWidget);
         expect(find.text(l10n.compressionCarryTitle), findsNothing);
@@ -396,7 +399,7 @@ void main() {
         );
         await tester.tap(find.text(l10n.compressionTemplate));
         await waitFor(library);
-        await tester.tap(find.text(l10n.compressionNewTemplate));
+        await tester.tap(find.byTooltip(l10n.compressionNewTemplate));
         await settleCompressionOptions(tester);
         await tester.enterText(
           field(l10n.compressionTemplateName),
@@ -515,7 +518,10 @@ void main() {
         );
         await toggleCompressionSources(tester);
         expect(field(l10n.compressionKeepTurns), findsOneWidget);
-        expect(field(l10n.compressionFocus), findsOneWidget);
+        expect(
+          find.widgetWithText(TextField, l10n.compressionFocus),
+          findsOneWidget,
+        );
         await screenshot('settings');
         await toggleCompressionSources(tester);
         expect(settings.compressionDefaults.modelId, isNull);

@@ -3812,7 +3812,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                       more: showOptions == null
                           ? null
                           : (
-                              label: l10n.compressionCustomize,
+                              label: l10n.compressionCustomAction,
                               onTap: showOptions,
                             ),
                     ),

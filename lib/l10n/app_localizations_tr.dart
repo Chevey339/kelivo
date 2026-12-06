@@ -16675,16 +16675,29 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sıkıştırmaları ve temizlemeleri inceleyin, gerekirse geri alın.';
 
   @override
-  String get contextOperationsEmpty => 'Henüz sıkıştırma veya temizleme yok.';
+  String get contextOperationsEmpty => 'Henüz kayıt yok';
 
   @override
   String contextOperationsStored(int count) {
-    return 'Kayıtlı sohbet: $count mesaj';
+    return '$count kaydedildi';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return 'Sonraki gönderim $summaries özet ve $messages orijinal mesaj içerecek.';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries özet + ',
+      one: '1 özet + ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      messages,
+      locale: localeName,
+      other: '$messages orijinal mesaj',
+      one: '1 orijinal mesaj',
+    );
+    return 'Sonraki gönderim · $_temp0$_temp1';
   }
 
   @override
@@ -16896,7 +16909,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String compressionRange(int count, int turns) {
-    return '$count mesajı özetle · $turns kullanıcı turunu olduğu gibi koru';
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: ' · son $turns turu koru',
+      one: ' · son turu koru',
+      zero: '',
+    );
+    return '$count mesajı özetle$_temp0';
   }
 
   @override
@@ -20502,4 +20522,43 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get compressionSummaryContent => 'Özet içeriği';
+
+  @override
+  String compressionHttpSource(int status) {
+    return 'Model hizmeti (HTTP $status)';
+  }
+
+  @override
+  String get compressionProviderSource => 'Model hizmeti';
+
+  @override
+  String get compressionLocalSource => 'Bu cihazda';
+
+  @override
+  String get compressionNetworkSource => 'Bağlantı';
+
+  @override
+  String get compressionUnknownSource => 'Neden bilinmiyor';
+
+  @override
+  String get compressionHttpAuthFailed =>
+      'Kimlik doğrulama başarısız. Model kimlik bilgilerini kontrol edin.';
+
+  @override
+  String get compressionHttpDenied => 'Erişim reddedildi.';
+
+  @override
+  String get compressionHttpUnavailable =>
+      'Hizmet geçici olarak kullanılamıyor.';
+
+  @override
+  String compressionPartsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bölüm tamamlandı',
+      one: '$count bölüm tamamlandı',
+    );
+    return '$_temp0';
+  }
 }

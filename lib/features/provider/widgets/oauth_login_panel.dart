@@ -14,37 +14,12 @@ import '../../../shared/widgets/ios_form_text_field.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import 'provider_avatar.dart';
+import '../utils/oauth_failure_summary.dart';
 
 String oauthErrorText(BuildContext context, Object error) {
   final l = AppLocalizations.of(context)!;
   if (error is! ProviderOAuthException) return l.oauthNetworkError;
-  final transportSummary = switch (error.transportFailure) {
-    ProviderOAuthTransportFailure.dns => l.oauthDnsError,
-    ProviderOAuthTransportFailure.tls => l.oauthTlsError,
-    ProviderOAuthTransportFailure.proxy => l.oauthProxyError,
-    ProviderOAuthTransportFailure.connection => l.oauthConnectionError,
-    ProviderOAuthTransportFailure.connectionTimeout => l.oauthConnectionTimeout,
-    ProviderOAuthTransportFailure.sendTimeout => l.oauthSendTimeout,
-    ProviderOAuthTransportFailure.receiveTimeout => l.oauthReceiveTimeout,
-    ProviderOAuthTransportFailure.requestTimeout => l.oauthRequestTimeout,
-    _ => null,
-  };
-  final summary =
-      transportSummary ??
-      switch (error.kind) {
-        ProviderOAuthFailure.loginRequired => l.oauthNeedsLogin,
-        ProviderOAuthFailure.timeout => l.oauthTimeout,
-        ProviderOAuthFailure.denied => l.oauthDenied,
-        ProviderOAuthFailure.network => l.oauthNetworkError,
-        ProviderOAuthFailure.quotaExceeded => l.oauthQuotaExceeded,
-        ProviderOAuthFailure.usageUnavailable => l.oauthUsageUnavailable,
-        ProviderOAuthFailure.requestRejected => switch (error.statusCode) {
-          429 => l.oauthRateLimited,
-          403 => l.oauthPermissionDenied,
-          _ => l.oauthRequestFailed,
-        },
-        _ => l.oauthInvalidResponse,
-      };
+  final summary = oauthFailureSummary(l, error);
   final status = [
     if (error.statusCode != null) 'HTTP ${error.statusCode}',
     if (error.transportFailure != null) error.transportFailure!.name,

@@ -983,14 +983,20 @@ class HomePageController extends ChangeNotifier {
     };
     _viewModel.onError = (error) {
       final l10n = AppLocalizations.of(_context)!;
+      final taskError = _chatService.contextCompression
+          .taskFor(currentConversation?.id ?? '')
+          ?.error;
       final compressionFailure =
           error != 'compression_near_limit' &&
-          (error.contains('compression_') ||
+          (error == taskError ||
+              error.contains('compression_') ||
               error.contains('native_compaction_'));
       showAppSnackBar(
         _context,
         message: error == 'compression_near_limit'
             ? l10n.compressionNearLimit
+            : compressionFailure
+            ? compressionErrorLabel(l10n, error)
             : _localizeGenerationError(l10n, error),
         type: error == 'compression_near_limit'
             ? NotificationType.info

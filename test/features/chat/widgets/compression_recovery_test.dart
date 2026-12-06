@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/compress_context_options.dart';
+import 'package:Kelivo/core/models/provider_oauth.dart';
 import 'package:Kelivo/core/models/context_compression_task.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
@@ -36,6 +37,86 @@ void check(String name, WidgetTesterCallback body) {
 void main() {
   final en = AppLocalizationsEn();
   final zh = AppLocalizationsZh();
+
+  test(
+    'inline diagnostics keep the real origin and recognizable service messages',
+    () {
+      String label(String error) => compressionErrorLabel(en, error);
+      final large = 'x' * 12000;
+      for (final (raw, actual) in [
+        (
+          'HttpException: HTTP 400: {"error":{"message":"[gateway] deployment unavailable"},"metadata":"$large"}',
+          '[gateway] deployment unavailable',
+        ),
+        (
+          'HTTP 400: {"metadata":"$large","error":{"message":"model busy"}}',
+          'model busy',
+        ),
+        (
+          'HTTP 400: {"detail":[{"msg":"unsupported format"}]}',
+          'unsupported format',
+        ),
+        ('HTTP 400: {"error":{"code":"model_not_found"}}', 'model_not_found'),
+      ]) {
+        expect(label(raw), '${en.compressionHttpSource(400)} · $actual');
+      }
+      expect(
+        label('HTTP 502: <html>proxy error</html>'),
+        '${en.compressionHttpSource(502)} · ${en.compressionHttpUnavailable}',
+      );
+      expect(
+        label('HttpException: Provider error (refused): denied'),
+        '${en.compressionProviderSource} · denied',
+      );
+      for (final reason in [
+        'Response blocked (SAFETY): policy',
+        'Gemini function call failed (MALFORMED_FUNCTION_CALL)',
+        'Invalid JSON: unexpected character',
+      ]) {
+        expect(
+          label('HttpException: $reason'),
+          '${en.compressionProviderSource} · $reason',
+        );
+      }
+      const disk =
+          'FileSystemException: Cannot open /tmp/context_length_no_model.txt';
+      expect(label(disk), '${en.compressionLocalSource} · $disk');
+      expect(compressionRecoveryTarget(disk), isNull);
+      for (final (kind, expected) in [
+        ('connection timeout', en.oauthConnectionTimeout),
+        ('send timeout', en.oauthSendTimeout),
+        ('receive timeout', en.oauthReceiveTimeout),
+        ('bad certificate', en.oauthTlsError),
+      ]) {
+        final error =
+            'ClientException: DioException [$kind]: the request was aborted';
+        expect(label(error), '${en.compressionNetworkSource} · $expected');
+        expect(compressionRecoveryTarget(error), isNull);
+      }
+      const oauthNetwork = ProviderOAuthException(
+        ProviderOAuthFailure.network,
+        stage: ProviderOAuthStage.refreshToken,
+        transportFailure: ProviderOAuthTransportFailure.dns,
+      );
+      expect(
+        label(compressionErrorText(oauthNetwork)),
+        '${en.compressionNetworkSource} · ${en.oauthDnsError}',
+      );
+      const auth = ProviderOAuthException(
+        ProviderOAuthFailure.requestRejected,
+        statusCode: 401,
+        message: 'Login expired',
+      );
+      expect(
+        label(compressionErrorText(auth)),
+        '${en.compressionHttpSource(401)} · Login expired',
+      );
+      expect(
+        label('Unrecognized fixture'),
+        '${en.compressionUnknownSource} · Unrecognized fixture',
+      );
+    },
+  );
 
   test('empty model output is not treated as a blank summary editor', () {
     for (final l10n in [en, zh]) {
@@ -104,7 +185,7 @@ void main() {
         en,
         'Bad state: native_compaction_input_overridden',
       ),
-      en.compressionNativeInputOverride,
+      '${en.compressionLocalSource} · ${en.compressionNativeInputOverride}',
     );
     expect(
       compressionRecoveryTarget('compression_incomplete:length', native: true),
@@ -116,40 +197,47 @@ void main() {
     );
   });
 
-  check('unknown error stays in expandable, copyable details', (tester) async {
-    const raw = 'HTTP 503\n{"error":"upstream overloaded","request_id":"test"}';
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') copied = call.arguments['text'];
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+  check(
+    'provider reason and status are visible immediately and full error is copyable',
+    (tester) async {
+      const raw =
+          'HTTP 503\n{"error":"upstream overloaded","request_id":"test"}';
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
-        null,
-      ),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(body: CompressionErrorNotice(error: raw)),
-      ),
-    );
-    expect(find.text(en.compressContextFailed), findsOneWidget);
-    expect(find.text(raw), findsNothing);
-    await tester.tap(find.text(en.startupRecoveryShowDetails));
-    await tester.pumpAndSettle();
-    expect(find.text(raw), findsOneWidget);
-    await tester.tap(find.text(en.backupProgressCopyError));
-    await tester.pump();
-    expect(copied, raw);
-    expect(tester.takeException(), isNull);
-  });
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = call.arguments['text'];
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: CompressionErrorNotice(error: raw)),
+        ),
+      );
+      expect(
+        find.text('${en.compressionHttpSource(503)} · upstream overloaded'),
+        findsOneWidget,
+      );
+      expect(find.text(raw), findsNothing);
+      expect(find.text(en.startupRecoveryShowDetails), findsNothing);
+      await tester.tap(find.byTooltip(en.backupProgressCopyError));
+      await tester.pump();
+      expect(copied, raw);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
     for (final entry in [
@@ -275,7 +363,7 @@ void main() {
     const error = 'HttpException: HTTP 400: context_length_exceeded';
     expect(
       compressionErrorLabel(en, error),
-      en.compressionProviderContextRejected,
+      '${en.compressionHttpSource(400)} · context_length_exceeded',
     );
     expect(compressionRecoveryTarget(error), CompressionRecoveryTarget.model);
   });

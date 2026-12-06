@@ -34,23 +34,6 @@ class CompressionRepository {
     return templates.values.toList();
   }
 
-  Future<Map<String, DateTime>> templateLastUsed() async {
-    final result = <String, DateTime>{};
-    for (final row in await store.listByKind('contextCompressionTask')) {
-      final snapshot = row.payload['template'];
-      final id = snapshot is Map ? snapshot['id'] : null;
-      final started = DateTime.tryParse(
-        row.payload['startedAt']?.toString() ?? '',
-      );
-      if (id is String &&
-          started != null &&
-          (result[id] == null || started.isAfter(result[id]!))) {
-        result[id] = started;
-      }
-    }
-    return result;
-  }
-
   Future<CompressionTemplate> template(
     String id, {
     String locale = 'en',

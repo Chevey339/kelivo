@@ -6,10 +6,9 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_text_button.dart';
-import '../../../shared/widgets/section_card.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/snackbar.dart';
 import 'context_dialog.dart';
 
@@ -65,10 +64,10 @@ class _ConversationCompressionActionsState
     final defaults = context.select<SettingsProvider?, AutoCompressionMode?>(
       (s) => s?.compressionDefaults.mode,
     );
-    return SectionCard(
-      padding: EdgeInsets.zero,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (chat != null && defaults != null) ...[
+        if (chat != null && defaults != null)
           ValueListenableBuilder<int>(
             valueListenable: chat.compressionSettingsRevision,
             builder: (context, revision, _) {
@@ -112,26 +111,21 @@ class _ConversationCompressionActionsState
               );
             },
           ),
-          const IosRowDivider(indent: 43),
-        ],
-        Row(
-          children: [
-            Expanded(
-              child: ContextActionRow(
-                icon: Lucide.package2,
-                label: l.compressionQuickAction,
-                onTap: widget.onCompress,
-              ),
-            ),
-            if (widget.onCustomize != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 10),
-                child: IosTextButton(
-                  label: l.compressionCustomize,
-                  onPressed: widget.onCustomize,
+
+        ContextActionRow(
+          icon: Lucide.package2,
+          label: l.compressionQuickAction,
+          onTap: widget.onCompress,
+          trailing: widget.onCustomize == null
+              ? null
+              : IosIconButton(
+                  icon: Lucide.Ellipsis,
+                  size: 18,
+                  minSize: 44,
+                  tooltip: l.compressionCustomAction,
+                  semanticLabel: l.compressionCustomAction,
+                  onTap: widget.onCustomize,
                 ),
-              ),
-          ],
         ),
       ],
     );

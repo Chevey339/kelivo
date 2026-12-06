@@ -693,12 +693,13 @@ class _HomePageState extends State<HomePage>
     super.dispose();
   }
 
-  final Map<String, String> _compressionNotices = {};
+  final Map<String, (String, CompressionPhase, String?)> _compressionNotices =
+      {};
 
   void _observeCompression() {
     final chat = context.read<ChatService>();
     for (final task in chat.contextCompression.tasks.toList()) {
-      final state = '${task.id}:${task.phase.name}:${task.error}';
+      final state = (task.id, task.phase, task.error);
       if (_compressionNotices[task.conversationId] == state) continue;
       _compressionNotices[task.conversationId] = state;
       final phase = task.phase;
@@ -786,9 +787,6 @@ class _HomePageState extends State<HomePage>
               onRetry: retry,
               onAdjust: options,
               resumable: task.checkpoint != null,
-              onDetails: task.error == null
-                  ? null
-                  : () => showCompressionErrorDetails(context, task.error!),
             ).first;
             showAppSnackBar(
               context,

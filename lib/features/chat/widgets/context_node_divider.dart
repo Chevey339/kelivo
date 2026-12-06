@@ -101,7 +101,12 @@ class _ContextOperationDividerState extends State<ContextOperationDivider> {
     final symmetricIcons = showUndo && !desktop;
     final undoSize = desktop ? 18.0 : 28.0;
     final color = _highlight ? cs.primary : cs.onSurface.withValues(alpha: .6);
-    final label = task != null
+    final failed =
+        task?.phase == CompressionPhase.failed ||
+        task?.phase == CompressionPhase.interrupted;
+    final label = failed && task?.error != null
+        ? compressionFailureLabel(l10n, task!)
+        : task != null
         ? compressionDividerLabel(
             l10n,
             task,
@@ -122,9 +127,6 @@ class _ContextOperationDividerState extends State<ContextOperationDivider> {
         : operation?.isCompression == true
         ? l10n.contextUndoCompressTooltip
         : l10n.contextUndoClearTooltip;
-    final failed =
-        task?.phase == CompressionPhase.failed ||
-        task?.phase == CompressionPhase.interrupted;
     final review = task?.phase == CompressionPhase.review;
     return LayoutBuilder(
       builder: (context, constraints) {

@@ -193,7 +193,7 @@ void main() {
       tester,
       () =>
           find
-              .text(AppLocalizationsEn().contextOperationsStored(60))
+              .byKey(const ValueKey('context-history-counts'))
               .evaluate()
               .isNotEmpty &&
           find.text('Loading...').evaluate().isEmpty,
@@ -240,7 +240,7 @@ void main() {
       tester,
       () =>
           find
-              .text(AppLocalizationsEn().contextOperationsStored(60))
+              .byKey(const ValueKey('context-history-counts'))
               .evaluate()
               .isNotEmpty &&
           find.text('Loading...').evaluate().isEmpty,
@@ -848,6 +848,29 @@ void main() {
       );
     }
   }
+
+  check('shows multi-part progress before the total is known', (tester) async {
+    final pending = Completer<String>();
+    await tester.runAsync(() async {
+      await start((_, _) => pending.future);
+      await until(
+        () => chat.contextCompression.taskFor(id)?.requestAttempts == 1,
+      );
+    });
+    final task = chat.contextCompression.taskFor(id)!;
+    await pumpPanel(tester);
+    final l = AppLocalizationsEn();
+    expect(find.text(l.compressionCalls(1)), findsNothing);
+    expect(find.text(l.contextOperationsEmpty), findsNothing);
+    task.completedParts = 2;
+    chat.contextCompression.refreshInputStatus();
+    await tester.pump();
+    expect(find.textContaining(l.compressionPartsDone(2)), findsOneWidget);
+    await tester.runAsync(() async {
+      await chat.contextCompression.cancel(id);
+      pending.complete('unused');
+    });
+  });
 
   for (final phase in [
     CompressionPhase.waiting,

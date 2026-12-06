@@ -1,56 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/ios_text_button.dart';
+import '../../../shared/widgets/ios_tactile.dart';
+import '../../../utils/utf16_safe_cut.dart';
 import 'context_compression_status.dart';
 
-/// Keep the next step readable, with the full provider error available on demand.
-class CompressionErrorNotice extends StatefulWidget {
+class CompressionErrorNotice extends StatelessWidget {
   const CompressionErrorNotice({
     super.key,
     required this.error,
-    this.initiallyExpanded = false,
+    this.showOriginal = false,
+    this.localOperation = false,
+    this.maxLines,
   });
 
   final String error;
-  final bool initiallyExpanded;
-
-  @override
-  State<CompressionErrorNotice> createState() => _CompressionErrorNoticeState();
-}
-
-class _CompressionErrorNoticeState extends State<CompressionErrorNotice> {
-  late bool _expanded = widget.initiallyExpanded;
-
-  @override
-  void didUpdateWidget(covariant CompressionErrorNotice oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.error != widget.error) _expanded = widget.initiallyExpanded;
-  }
+  final int? maxLines;
+  final bool showOriginal, localOperation;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l = AppLocalizations.of(context)!;
+    final reason = compressionErrorLabel(
+      l,
+      error,
+      localOperation: localOperation,
+    );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(compressionErrorLabel(l10n, widget.error)),
-        IosTextButton(
-          label: _expanded
-              ? l10n.startupRecoveryHideDetails
-              : l10n.startupRecoveryShowDetails,
-          onPressed: () => setState(() => _expanded = !_expanded),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SelectableText(reason, maxLines: maxLines),
+              ),
+            ),
+            IosIconButton(
+              icon: LucideIcons.copy,
+              size: 15,
+              minSize: 32,
+              tooltip: l.backupProgressCopyError,
+              semanticLabel: l.backupProgressCopyError,
+              onTap: () => Clipboard.setData(ClipboardData(text: error)),
+            ),
+          ],
         ),
-        if (_expanded) ...[
-          SelectableText(widget.error),
-          IosTextButton(
-            label: l10n.backupProgressCopyError,
-            onPressed: () =>
-                Clipboard.setData(ClipboardData(text: widget.error)),
+        if (showOriginal && error != reason)
+          SelectableText(
+            truncateHeadUtf16Safe(error, 4096),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-        ],
       ],
     );
   }

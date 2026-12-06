@@ -15697,16 +15697,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contextOperationsDescription => '查看压缩和清空的记录，也可以撤销';
 
   @override
-  String get contextOperationsEmpty => '还没有压缩或清空的记录。';
+  String get contextOperationsEmpty => '暂无记录';
 
   @override
   String contextOperationsStored(int count) {
-    return '聊天记录里有 $count 条消息';
+    return '共 $count 条消息';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return '下次发送会带上：$summaries 条摘要，以及 $messages 条原文';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries 条摘要、',
+      zero: '',
+    );
+    return '下次发送 · $_temp0$messages 条原文';
   }
 
   @override
@@ -15902,7 +15908,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String compressionRange(int count, int turns) {
-    return '压缩 $count 条历史 · 保留 $turns 轮原文';
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: '，保留最近 $turns 轮',
+      zero: '',
+    );
+    return '压缩 $count 条消息$_temp0';
   }
 
   @override
@@ -19180,6 +19192,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get compressionSummaryContent => '摘要内容';
+
+  @override
+  String compressionHttpSource(int status) {
+    return '模型服务（HTTP $status）';
+  }
+
+  @override
+  String get compressionProviderSource => '模型服务';
+
+  @override
+  String get compressionLocalSource => '本地处理';
+
+  @override
+  String get compressionNetworkSource => '网络连接';
+
+  @override
+  String get compressionUnknownSource => '原因未明';
+
+  @override
+  String get compressionHttpAuthFailed => '验证失败，请检查模型凭据。';
+
+  @override
+  String get compressionHttpDenied => '模型服务拒绝访问。';
+
+  @override
+  String get compressionHttpUnavailable => '服务暂时不可用。';
+
+  @override
+  String compressionPartsDone(int count) {
+    return '已完成 $count 段';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -34875,16 +34918,22 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get contextOperationsDescription => '查看压缩和清空的记录，也可以撤销';
 
   @override
-  String get contextOperationsEmpty => '还没有压缩或清空的记录。';
+  String get contextOperationsEmpty => '暂无记录';
 
   @override
   String contextOperationsStored(int count) {
-    return '聊天记录里有 $count 条消息';
+    return '共 $count 条消息';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return '下次发送会带上：$summaries 条摘要，以及 $messages 条原文';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries 条摘要、',
+      zero: '',
+    );
+    return '下次发送 · $_temp0$messages 条原文';
   }
 
   @override
@@ -35080,7 +35129,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String compressionRange(int count, int turns) {
-    return '压缩 $count 条历史 · 保留 $turns 轮原文';
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: '，保留最近 $turns 轮',
+      zero: '',
+    );
+    return '压缩 $count 条消息$_temp0';
   }
 
   @override
@@ -38358,6 +38413,37 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get compressionSummaryContent => '摘要内容';
+
+  @override
+  String compressionHttpSource(int status) {
+    return '模型服务（HTTP $status）';
+  }
+
+  @override
+  String get compressionProviderSource => '模型服务';
+
+  @override
+  String get compressionLocalSource => '本地处理';
+
+  @override
+  String get compressionNetworkSource => '网络连接';
+
+  @override
+  String get compressionUnknownSource => '原因未明';
+
+  @override
+  String get compressionHttpAuthFailed => '验证失败，请检查模型凭据。';
+
+  @override
+  String get compressionHttpDenied => '模型服务拒绝访问。';
+
+  @override
+  String get compressionHttpUnavailable => '服务暂时不可用。';
+
+  @override
+  String compressionPartsDone(int count) {
+    return '已完成 $count 段';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -54079,16 +54165,27 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get contextOperationsDescription => '查看壓縮和清空的記錄，也可以撤銷';
 
   @override
-  String get contextOperationsEmpty => '還沒有壓縮或清空的記錄。';
+  String get contextOperationsEmpty => '暫無記錄';
 
   @override
   String contextOperationsStored(int count) {
-    return '聊天記錄裡有 $count 則訊息';
+    return '已儲存 $count 則';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return '下次傳送會帶上：$summaries 則摘要，以及 $messages 則原文';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries 則摘要 + ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      messages,
+      locale: localeName,
+      other: '$messages 則原始訊息',
+    );
+    return '下次傳送 · $_temp0$_temp1';
   }
 
   @override
@@ -54285,7 +54382,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String compressionRange(int count, int turns) {
-    return '壓縮 $count 則歷史 · 保留 $turns 輪原文';
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: ' · 保留最近 $turns 輪',
+      zero: '',
+    );
+    return '摘要 $count 則訊息$_temp0';
   }
 
   @override
@@ -57636,4 +57739,40 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get compressionSummaryContent => '摘要內容';
+
+  @override
+  String compressionHttpSource(int status) {
+    return '模型服務（HTTP $status）';
+  }
+
+  @override
+  String get compressionProviderSource => '模型服務';
+
+  @override
+  String get compressionLocalSource => '本機處理';
+
+  @override
+  String get compressionNetworkSource => '網路連線';
+
+  @override
+  String get compressionUnknownSource => '原因不明';
+
+  @override
+  String get compressionHttpAuthFailed => '驗證失敗，請檢查模型憑證。';
+
+  @override
+  String get compressionHttpDenied => '模型服務拒絕存取。';
+
+  @override
+  String get compressionHttpUnavailable => '服務暫時無法使用。';
+
+  @override
+  String compressionPartsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已完成 $count 段',
+    );
+    return '$_temp0';
+  }
 }

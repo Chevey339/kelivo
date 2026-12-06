@@ -645,8 +645,15 @@ class ContextCompressionService extends ChangeNotifier {
               options: CompressContextOptions.fromJson(
                 Map<String, dynamic>.from(value['options'] as Map),
               ),
-              phase: CompressionPhase.interrupted,
+              phase: phase == CompressionPhase.failed
+                  ? phase
+                  : CompressionPhase.interrupted,
             )
+            ..error =
+                phase == CompressionPhase.failed ||
+                    phase == CompressionPhase.interrupted
+                ? value['error'] as String?
+                : null
             ..checkpoint = (value['checkpoint'] as Map?)
                 ?.cast<String, dynamic>()
             ..summary = value['summary'] as String? ?? ''
@@ -740,7 +747,7 @@ class ContextCompressionService extends ChangeNotifier {
       resumeIfReady(id);
     } catch (error) {
       task.phase = CompressionPhase.failed;
-      task.error = error.toString();
+      task.error = compressionErrorText(error);
       _releaseRequest(task);
       if (!_disposed) notifyListeners();
       rethrow;
@@ -836,7 +843,7 @@ class ContextCompressionService extends ChangeNotifier {
       if (identical(_tasks[id], task) &&
           task.phase == CompressionPhase.cancelled) {
         task.phase = CompressionPhase.interrupted;
-        task.error = error.toString();
+        task.error = compressionErrorText(error);
         if (!_disposed) notifyListeners();
       }
       rethrow;
@@ -1146,7 +1153,7 @@ class ContextCompressionService extends ChangeNotifier {
                 !task.options.native
           ? CompressionPhase.review
           : CompressionPhase.failed;
-      task.error = error.toString();
+      task.error = compressionErrorText(error);
       debugPrint('[ContextCompression] $error\n$stack');
       try {
         await _publish(task);
@@ -1366,7 +1373,7 @@ class ContextCompressionService extends ChangeNotifier {
             task.phase != CompressionPhase.interrupted &&
             task.phase != CompressionPhase.completed) {
           task.phase = CompressionPhase.review;
-          task.error = error.toString();
+          task.error = compressionErrorText(error);
           await _publish(task);
         }
         rethrow;

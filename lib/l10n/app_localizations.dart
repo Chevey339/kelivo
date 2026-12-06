@@ -29082,22 +29082,22 @@ abstract class AppLocalizations {
   /// **'Review compressions and clears, and undo them if needed.'**
   String get contextOperationsDescription;
 
-  /// Empty-state text in the context operations panel when no operations have been recorded.
+  /// Empty state in the compression and clear history when there is no current task or past operation.
   ///
   /// In en, this message translates to:
-  /// **'No compressions or clears yet.'**
+  /// **'No records yet'**
   String get contextOperationsEmpty;
 
-  /// Overview line showing the saved history size; {count} is the number of stored messages.
+  /// Secondary total in compression history when stored and effective message counts differ. {count} is the stored message count.
   ///
   /// In en, this message translates to:
-  /// **'Saved chat: {count} messages'**
+  /// **'{count} saved'**
   String contextOperationsStored(int count);
 
-  /// Overview line describing the history sent in the next request: {summaries} summaries plus {messages} original messages.
+  /// Compact compression history overview. The next request includes {messages} original messages plus {summaries} summaries. Omit the summary count when zero.
   ///
   /// In en, this message translates to:
-  /// **'The next send will include {summaries} summaries and {messages} original messages.'**
+  /// **'Next send · {summaries, plural, =0{} one{1 summary + } other{{summaries} summaries + }}{messages, plural, one{1 original message} other{{messages} original messages}}'**
   String contextOperationsEffective(int summaries, int messages);
 
   /// Explanatory note in the context operations panel: the history limit applies, other context parts add on, and records can be opened to view or undo.
@@ -29280,7 +29280,7 @@ abstract class AppLocalizations {
   /// **'More settings'**
   String get compressionMore;
 
-  /// Label above the optional multiline field on the compression options panel for what the user wants this summary to focus on.
+  /// Placeholder in the manual compression form for an optional instruction about what the summary should preserve.
   ///
   /// In en, this message translates to:
   /// **'Summary focus (optional)'**
@@ -29460,10 +29460,10 @@ abstract class AppLocalizations {
   /// **'The new template applies to future summaries only. Existing summaries stay as they are. To fill in details, regenerate from the originals.'**
   String get compressionTemplateChanged;
 
-  /// Summary line showing how many messages will be compressed and how many user turns kept verbatim; {count} and {turns} are integers.
+  /// Short range preview in manual compression. The selected message count is {count}. Only show the retained user-turn count {turns} when positive.
   ///
   /// In en, this message translates to:
-  /// **'Summarize {count} messages · keep {turns} user turns verbatim'**
+  /// **'Summarize {count} messages{turns, plural, =0{} one{ · keep the last turn} other{ · keep the last {turns} turns}}'**
   String compressionRange(int count, int turns);
 
   /// Detail value showing the number of model calls made; {count} is an integer.
@@ -35362,6 +35362,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Summary content'**
   String get compressionSummaryContent;
+
+  /// Source of a compression error with the HTTP response code returned by the model service. {status} is the status code.
+  ///
+  /// In en, this message translates to:
+  /// **'Model service (HTTP {status})'**
+  String compressionHttpSource(int status);
+
+  /// Source label before the actual error returned by the model service during compression.
+  ///
+  /// In en, this message translates to:
+  /// **'Model service'**
+  String get compressionProviderSource;
+
+  /// Source label for a compression failure in local storage, settings, or conversation state.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get compressionLocalSource;
+
+  /// Source label for a transport failure while connecting to the compression model.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get compressionNetworkSource;
+
+  /// Source label before an unrecognized compression error when Kelivo cannot determine its origin.
+  ///
+  /// In en, this message translates to:
+  /// **'Cause unknown'**
+  String get compressionUnknownSource;
+
+  /// Brief fallback for an HTTP 401 model service compression response without a readable message.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed. Check the model credentials.'**
+  String get compressionHttpAuthFailed;
+
+  /// Brief fallback for an HTTP 403 compression response without a readable message.
+  ///
+  /// In en, this message translates to:
+  /// **'Access denied.'**
+  String get compressionHttpDenied;
+
+  /// Brief fallback for a 5xx compression response without a readable message.
+  ///
+  /// In en, this message translates to:
+  /// **'Service temporarily unavailable.'**
+  String get compressionHttpUnavailable;
+
+  /// Live compression history status when length is not yet known. {count} is the number of completed parts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 part complete} other{{count} parts complete}}'**
+  String compressionPartsDone(int count);
 }
 
 class _AppLocalizationsDelegate

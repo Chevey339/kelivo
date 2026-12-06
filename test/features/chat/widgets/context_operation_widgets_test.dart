@@ -253,7 +253,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  check('an explicit preview retains upstream error details', (tester) async {
+  check('a failed local preview shows the reason beside the action', (
+    tester,
+  ) async {
     await prepare(tester, TargetPlatform.macOS);
     final l10n = AppLocalizationsEn();
     final failure = StateError('preview_read_failed: disk I/O error');
@@ -275,21 +277,19 @@ void main() {
     );
     await settleCompressionOptions(tester);
     expect(find.text(l10n.startupRecoveryShowDetails), findsNothing);
-    Future<void> viewDetails() async {
-      final show = find.text(l10n.startupRecoveryShowDetails);
-      await tester.ensureVisible(show);
-      await tester.tap(show);
-      await tester.pumpAndSettle();
-      final raw = find.text(failure.toString());
-      await tester.ensureVisible(raw);
-      expect(raw.hitTestable(), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    }
-
     await tester.ensureVisible(find.text(l10n.compressionPreviewAction));
     await tester.tap(find.text(l10n.compressionPreviewAction));
     await tester.pumpAndSettle();
-    await viewDetails();
+    expect(
+      find
+          .text(
+            '${l10n.compressionLocalSource} · preview_read_failed: disk I/O error',
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.startupRecoveryShowDetails), findsNothing);
+    expect(find.byTooltip(l10n.backupProgressCopyError), findsOneWidget);
   });
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
@@ -611,7 +611,7 @@ void main() {
           find.text(
             failure == 'context_budget_exceeded'
                 ? AppLocalizationsEn().compressOverSnack
-                : AppLocalizationsEn().compressContextFailed,
+                : '${AppLocalizationsEn().compressionLocalSource} · $failure',
           ),
           findsOneWidget,
         );
@@ -620,15 +620,14 @@ void main() {
           'over budget draft',
         );
         expect(closed, 0);
-        final details = find.text(
-          AppLocalizationsEn().startupRecoveryShowDetails,
+        expect(
+          find.text(AppLocalizationsEn().startupRecoveryShowDetails),
+          findsNothing,
         );
-        await tester.ensureVisible(details);
-        await tester.tap(details);
-        await tester.pumpAndSettle();
-        final raw = find.text(StateError(failure).toString());
-        await tester.ensureVisible(raw);
-        expect(raw.hitTestable(), findsOneWidget);
+        expect(
+          find.byTooltip(AppLocalizationsEn().backupProgressCopyError),
+          findsOneWidget,
+        );
         await tester.enterText(find.byType(TextField), 'shorter draft');
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
@@ -785,7 +784,12 @@ void main() {
     task.phase = CompressionPhase.failed;
     task.error = 'Network interrupted';
     await pump();
-    expect(find.text('Compression didn’t finish'), findsOneWidget);
+    expect(
+      find.text(
+        '${AppLocalizationsEn().compressionNetworkSource} · Network interrupted',
+      ),
+      findsOneWidget,
+    );
     expect(find.byIcon(LucideIcons.circleAlert), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
     for (final state in [
@@ -799,7 +803,7 @@ void main() {
     task.phase = CompressionPhase.failed;
     task.error = 'context_changed';
     await pump();
-    expect(find.text('Compression didn’t finish'), findsOneWidget);
+    expect(find.text(AppLocalizationsEn().compressStaleSnack), findsOneWidget);
     task.phase = CompressionPhase.review;
     await pump();
     expect(
@@ -852,7 +856,7 @@ void main() {
       expect(tester.widget<IosSwitch>(carryToggle).value, isFalse);
       expect(tester.widget<ContextDialogActionButton>(start).onTap, isNotNull);
       expect(
-        find.text('Summarize 3 messages · keep 1 user turns verbatim'),
+        find.text(AppLocalizationsEn().compressionRange(3, 1)),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

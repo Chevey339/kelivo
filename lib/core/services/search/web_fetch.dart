@@ -1,3 +1,6 @@
+export '../network/provider_http_exception.dart' show fetchErrorDetail;
+
+import '../network/provider_http_exception.dart' show fetchErrorDetail;
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -117,30 +120,4 @@ extension WebFetchRequests on SearchService {
     }
     return jsonDecode(text);
   }
-}
-
-/// Pulls a readable message out of a provider error body.
-String fetchErrorDetail(String body) {
-  final trimmed = body.trim();
-  if (trimmed.isEmpty) return '';
-  try {
-    final decoded = jsonDecode(trimmed);
-    if (decoded is Map) {
-      for (final key in const [
-        'readableMessage',
-        'error_msg',
-        'errMsg',
-        'message',
-        'detail',
-        'error',
-      ]) {
-        final value = decoded[key];
-        if (value is String && value.trim().isNotEmpty) return value.trim();
-        if (value is Map && value['message'] is String) {
-          return (value['message'] as String).trim();
-        }
-      }
-    }
-  } catch (_) {}
-  return trimmed.length > 300 ? '${trimmed.substring(0, 300)}…' : trimmed;
 }

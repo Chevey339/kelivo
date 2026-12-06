@@ -76,14 +76,12 @@ class ContextManagementSheet extends StatelessWidget {
                     draftText: draftText,
                   ),
                   const SizedBox(height: 6),
-                  if (conversationId case final id?) ...[
+                  if (conversationId case final id?)
                     ConversationCompressionActions(
                       conversationId: id,
                       onCompress: onCompress,
                       onCustomize: onCustomCompress,
                     ),
-                    const SizedBox(height: 8),
-                  ],
                   if (onOperations != null)
                     ContextActionRow(
                       icon: Lucide.History,

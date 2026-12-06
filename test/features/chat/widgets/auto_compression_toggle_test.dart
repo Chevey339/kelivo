@@ -259,7 +259,7 @@ void main() {
           (w) => w is IosSwitch && w.semanticLabel == l.compressionThisChatAuto,
         );
         expect(toggle, findsOneWidget);
-        expect(find.text(l.compressionCustomize), findsOneWidget);
+        expect(find.byTooltip(l.compressionCustomAction), findsOneWidget);
         expect(tester.widget<IosSwitch>(visualSwitch).value, isTrue);
         for (final enabled in [false, true]) {
           await tester.tap(toggle);
@@ -283,7 +283,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(compressions, 1);
         await openMenu();
-        await tester.tap(find.text(l.compressionCustomize));
+        await tester.tap(find.byTooltip(l.compressionCustomAction));
         await settleCompressionOptions(tester);
         final form = find.byType(CompressContextOptionsDialog);
         expect(form, findsOneWidget);

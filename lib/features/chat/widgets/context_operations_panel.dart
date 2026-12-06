@@ -46,7 +46,9 @@ class ContextTaskBar extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final status = contextTaskIndicator(task, inputPaused: false);
     final running = status == ContextTaskIndicator.running;
-    final label = compressionStatusLabel(l10n, task);
+    final label = status == ContextTaskIndicator.failed && task.error != null
+        ? compressionFailureLabel(l10n, task)
+        : compressionStatusLabel(l10n, task);
     final color = status == ContextTaskIndicator.failed
         ? cs.error
         : cs.onSurfaceVariant;
@@ -94,6 +96,8 @@ class ContextTaskBar extends StatelessWidget {
                       enabled: running,
                       child: Text(
                         label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: AppFontWeights.medium,
@@ -148,7 +152,7 @@ class _ContextOperationsPanelState extends State<ContextOperationsPanel> {
   int _loadGeneration = 0;
   String? _operationsRevision;
   bool _loadingOperations = false;
-  bool _operationsFailed = false;
+  String? _operationsError;
   bool _retryAppend = false;
   bool _hasMore = false;
   bool _openingOperation = false;
@@ -200,7 +204,7 @@ class _ContextOperationsPanelState extends State<ContextOperationsPanel> {
   Future<void> _loadOperations({bool append = false}) async {
     final generation = ++_loadGeneration;
     _loadingOperations = true;
-    _operationsFailed = false;
+    _operationsError = null;
     try {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted || generation != _loadGeneration) return;
@@ -231,11 +235,11 @@ class _ContextOperationsPanelState extends State<ContextOperationsPanel> {
         _hasMore = page.hasMore;
         _loadingOperations = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _loadingOperations = false;
-        _operationsFailed = true;
+        _operationsError = error.toString();
         _retryAppend = append;
       });
     }
@@ -258,14 +262,8 @@ class _ContextOperationsPanelState extends State<ContextOperationsPanel> {
       if (!current()) return;
       if (operation == null) throw StateError('context_operation_missing');
       widget.onOpenOperation(operation);
-    } catch (_) {
-      if (current()) {
-        setState(
-          () => _error = AppLocalizations.of(
-            context,
-          )!.contextOperationsLoadFailed,
-        );
-      }
+    } catch (error) {
+      if (current()) setState(() => _error = error.toString());
     } finally {
       if (current()) setState(() => _openingOperation = false);
     }
@@ -332,26 +330,53 @@ class _ContextOperationsPanelState extends State<ContextOperationsPanel> {
 
   Widget _task(ContextCompressionTask task) {
     final l10n = AppLocalizations.of(context)!;
+    var status = compressionStatusLabel(l10n, task);
+    if (task.phase == CompressionPhase.summarizing) {
+      if (task.totalParts > 1) {
+        status = l10n.contextTaskProgress(
+          (task.completedParts + 1).clamp(1, task.totalParts),
+          task.totalParts,
+        );
+      } else if (task.completedParts > 0) {
+        status = '$status · ${l10n.compressionPartsDone(task.completedParts)}';
+      } else if (task.requestAttempts > 1) {
+        status = '$status · ${l10n.compressionCalls(task.requestAttempts)}';
+      }
+    }
     return SectionCard(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            compressionStatusLabel(l10n, task),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          if (task.requestAttempts > 0)
-            Text(l10n.compressionCalls(task.requestAttempts)),
-          if (task.usage != null)
-            Text(
-              l10n.compressionUsageValues(
-                contextTokenValue(task.usage!.promptTokens),
-                contextTokenValue(task.usage!.completionTokens),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  status,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
+              if (task.active && task.phase != CompressionPhase.applying)
+                IosTextButton(
+                  label: l10n.contextTaskCancel,
+                  onPressed: _busy ? null : () => _stop(task),
+                ),
+            ],
+          ),
+          if (!task.active && task.requestAttempts > 0)
+            Text(
+              [
+                l10n.compressionCalls(task.requestAttempts),
+                if (task.usage case final usage?)
+                  l10n.compressionUsageValues(
+                    contextTokenValue(usage.promptTokens),
+                    contextTokenValue(usage.completionTokens),
+                  ),
+                if (task.unknownUsageAttempts > 0)
+                  l10n.compressionUsageUnknown(task.unknownUsageAttempts),
+              ].join(' · '),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-          if (task.unknownUsageAttempts > 0)
-            Text(l10n.compressionUsageUnknown(task.unknownUsageAttempts)),
           if (task.error != null) ...[
             const SizedBox(height: 6),
             CompressionErrorNotice(error: task.error!),
@@ -391,21 +416,15 @@ class _ContextOperationsPanelState extends State<ContextOperationsPanel> {
                   onPressed: () =>
                       widget.onOpenConversation(task.resultConversationId!),
                 ),
-              if (task.phase != CompressionPhase.applying &&
-                  task.phase != CompressionPhase.completed)
+              if (!task.active && task.phase != CompressionPhase.completed)
                 IosTextButton(
-                  label: task.active
-                      ? l10n.contextTaskCancel
-                      : l10n.contextTaskDismiss,
+                  label: l10n.contextTaskDismiss,
                   onPressed: _busy ? null : () => _stop(task),
                 ),
             ],
           ),
           if (_error != null)
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            CompressionErrorNotice(error: _error!, localOperation: true),
         ],
       ),
     );
@@ -461,37 +480,43 @@ class _ContextOperationsPanelState extends State<ContextOperationsPanel> {
                           if (snapshot.connectionState ==
                                   ConnectionState.done &&
                               snapshot.hasData) ...[
-                            Text(
-                              l10n.contextOperationsStored(
-                                snapshot.data!.stored,
-                              ),
-                            ),
-                            Text(
-                              l10n.contextOperationsEffective(
-                                snapshot.data!.summaries,
-                                snapshot.data!.messages,
-                              ),
+                            Wrap(
+                              key: const ValueKey('context-history-counts'),
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  l10n.contextOperationsEffective(
+                                    snapshot.data!.summaries,
+                                    snapshot.data!.messages,
+                                  ),
+                                ),
+                                if (snapshot.data!.stored !=
+                                    snapshot.data!.messages)
+                                  Text(
+                                    l10n.contextOperationsStored(
+                                      snapshot.data!.stored,
+                                    ),
+                                    style: TextStyle(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
-                          Text(
-                            l10n.contextOperationsScope,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
                           if (snapshot.hasError) ...[
-                            Text(
-                              l10n.contextOperationsLoadFailed,
-                              style: TextStyle(color: cs.error),
+                            CompressionErrorNotice(
+                              error: snapshot.error.toString(),
+                              localOperation: true,
                             ),
                             IosTextButton(
                               label: l10n.compressTaskRetry,
                               onPressed: () => setState(_load),
                             ),
                           ],
-                          if (!_loadingOperations &&
-                              !_operationsFailed &&
+                          if (!showTask &&
+                              !_loadingOperations &&
+                              _operationsError == null &&
                               operations.isEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 12),
@@ -505,13 +530,16 @@ class _ContextOperationsPanelState extends State<ContextOperationsPanel> {
                     return Column(
                       children: [
                         if (_error != null && !showTask)
-                          Text(_error!, style: TextStyle(color: cs.error)),
+                          CompressionErrorNotice(
+                            error: _error!,
+                            localOperation: true,
+                          ),
                         if (_loadingOperations)
                           Text(l10n.contextLogLoading)
-                        else if (_operationsFailed) ...[
-                          Text(
-                            l10n.contextOperationsLoadFailed,
-                            style: TextStyle(color: cs.error),
+                        else if (_operationsError case final error?) ...[
+                          CompressionErrorNotice(
+                            error: error,
+                            localOperation: true,
                           ),
                           IosTextButton(
                             label: l10n.compressTaskRetry,

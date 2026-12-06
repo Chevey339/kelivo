@@ -168,98 +168,91 @@ class _CarriedOptionsSectionState extends State<CarriedOptionsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionCard(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            CompressionSettingRow(
-              label: l.compressionCarryTitle,
-              subtitle: l.compressionCarryHint,
-              onTap: () => _set(_on ? CarryMode.off : CarryMode.count),
-              trailing: IosSwitch(
-                value: _on,
-                semanticLabel: l.compressionCarryTitle,
-                onChanged: (v) => _set(v ? CarryMode.count : CarryMode.off),
+        CompressionSettingRow(
+          label: l.compressionCarryTitle,
+          onTap: () => _set(_on ? CarryMode.off : CarryMode.count),
+          trailing: IosSwitch(
+            value: _on,
+            semanticLabel: l.compressionCarryTitle,
+            onChanged: (v) => _set(v ? CarryMode.count : CarryMode.off),
+          ),
+        ),
+        if (_on) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+            child: SegmentedTabs(
+              radioGroup: true,
+              height: 42,
+              backgroundColor: context.appColors.surfaceFill,
+              tabs: [
+                SegmentedTab(label: l.compressionCarryModeCount),
+                SegmentedTab(label: l.compressionCarryAll),
+              ],
+              index: _all ? 1 : 0,
+              onChanged: (index) =>
+                  _set(index == 1 ? CarryMode.all : CarryMode.count),
+            ),
+          ),
+          if (_all)
+            note(l.compressionCarryAllHint)
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.compressionCarryCountLabel,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 68,
+                    child: Semantics(
+                      label: l.compressionCarryCountLabel,
+                      child: IosFormTextField(
+                        label: '',
+                        inlineLabel: false,
+                        compact: true,
+                        outerPadding: EdgeInsets.zero,
+                        controller: _count,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        selectAllOnFocus: true,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (v) {
+                          final n = int.tryParse(v);
+                          if (n == null || n < 1 || n > 10000) {
+                            if (!_invalidCount) {
+                              setState(() => _invalidCount = true);
+                            }
+                            widget.onValidity?.call(false);
+                          } else {
+                            _set(CarryMode.count, n);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(l.compressionCarryUnit, style: secondary),
+                ],
               ),
             ),
-            if (_on) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                child: SegmentedTabs(
-                  radioGroup: true,
-                  height: 42,
-                  backgroundColor: context.appColors.surfaceFill,
-                  tabs: [
-                    SegmentedTab(label: l.compressionCarryModeCount),
-                    SegmentedTab(label: l.compressionCarryAll),
-                  ],
-                  index: _all ? 1 : 0,
-                  onChanged: (index) =>
-                      _set(index == 1 ? CarryMode.all : CarryMode.count),
-                ),
+          if (_invalidCount)
+            note(l.compressionCarryInvalidCount, warning: true),
+          if (widget.hasSummaries)
+            CompressionSettingRow(
+              label: l.compressionCarryEarlier,
+              onTap: () => widget.onEarlier(!widget.earlier),
+              trailing: IosCheckbox(
+                value: widget.earlier,
+                onChanged: widget.onEarlier,
+                semanticLabel: l.compressionCarryEarlier,
               ),
-              if (_all)
-                note(l.compressionCarryAllHint)
-              else
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l.compressionCarryCountLabel,
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 68,
-                        child: Semantics(
-                          label: l.compressionCarryCountLabel,
-                          child: IosFormTextField(
-                            label: '',
-                            inlineLabel: false,
-                            compact: true,
-                            outerPadding: EdgeInsets.zero,
-                            controller: _count,
-                            keyboardType: TextInputType.number,
-                            textAlign: TextAlign.center,
-                            selectAllOnFocus: true,
-                            textInputAction: TextInputAction.done,
-                            onChanged: (v) {
-                              final n = int.tryParse(v);
-                              if (n == null || n < 1 || n > 10000) {
-                                if (!_invalidCount) {
-                                  setState(() => _invalidCount = true);
-                                }
-                                widget.onValidity?.call(false);
-                              } else {
-                                _set(CarryMode.count, n);
-                              }
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(l.compressionCarryUnit, style: secondary),
-                    ],
-                  ),
-                ),
-              if (_invalidCount)
-                note(l.compressionCarryInvalidCount, warning: true),
-              if (widget.hasSummaries)
-                CompressionSettingRow(
-                  label: l.compressionCarryEarlier,
-                  subtitle: l.compressionCarryEarlierHint,
-                  onTap: () => widget.onEarlier(!widget.earlier),
-                  trailing: IosCheckbox(
-                    value: widget.earlier,
-                    onChanged: widget.onEarlier,
-                    semanticLabel: l.compressionCarryEarlier,
-                  ),
-                ),
-              if (widget.automatic) note(l.compressionCarryAutoToo),
-            ],
-          ],
-        ),
+            ),
+          if (widget.automatic) note(l.compressionCarryAutoToo),
+        ],
         if (_on) ...[
           Padding(
             padding: const EdgeInsets.only(top: 12),

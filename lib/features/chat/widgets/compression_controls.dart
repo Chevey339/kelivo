@@ -510,63 +510,66 @@ class CompressionSettingRow extends StatelessWidget {
     return IosCardPress(
       baseColor: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       focusable: true,
       onTap: onTap,
       haptics: false,
-      child: Row(
-        children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 12)],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: AppFontWeights.medium,
-                    color: cs.onSurface,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 4),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    subtitle!,
+                    label,
                     style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: cs.onSurface.withValues(alpha: .58),
+                      fontSize: 15,
+                      fontWeight: AppFontWeights.medium,
+                      color: cs.onSurface,
                     ),
                   ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: cs.onSurface.withValues(alpha: .58),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          if (value case final text?) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                text,
-                textAlign: TextAlign.end,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
               ),
             ),
+            if (value case final text?) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  text,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
+                ),
+              ),
+            ],
+            if (trailing != null) ...[
+              const SizedBox(width: 12),
+              trailing!,
+            ] else if (onTap != null) ...[
+              const SizedBox(width: 12),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 17,
+                color: cs.onSurface.withValues(alpha: .4),
+              ),
+            ],
           ],
-          if (trailing != null) ...[
-            const SizedBox(width: 12),
-            trailing!,
-          ] else if (onTap != null) ...[
-            const SizedBox(width: 12),
-            Icon(
-              LucideIcons.chevronRight,
-              size: 17,
-              color: cs.onSurface.withValues(alpha: .4),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

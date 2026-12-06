@@ -175,15 +175,15 @@ void main() {
       );
       final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
       for (final entry in [
-        (l.compressionQuickAction, 'run'),
-        (l.compressionCustomize, 'options'),
+        (find.text(l.compressionQuickAction), 'run'),
+        (find.byTooltip(l.compressionCustomAction), 'options'),
       ]) {
         await tester.tap(
           find.byKey(const ValueKey('open-context-usage-popover')),
         );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text(entry.$1));
-        await tester.tap(find.text(entry.$1));
+        await tester.ensureVisible(entry.$1);
+        await tester.tap(entry.$1);
         await tester.pumpAndSettle();
         expect(find.byKey(contextUsagePopoverKey), findsNothing);
         expect(invoked.last, entry.$2);

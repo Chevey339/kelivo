@@ -16062,16 +16062,27 @@ class AppLocalizationsKo extends AppLocalizations {
       '압축 및 비우기 기록을 확인하고 필요하면 취소할 수 있습니다.';
 
   @override
-  String get contextOperationsEmpty => '아직 압축 또는 비우기 기록이 없습니다.';
+  String get contextOperationsEmpty => '기록 없음';
 
   @override
   String contextOperationsStored(int count) {
-    return '저장된 채팅: 메시지 $count개';
+    return '$count개 저장됨';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return '다음 전송에는 요약 $summaries개와 원문 메시지 $messages개가 포함됩니다.';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries개 요약 + ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      messages,
+      locale: localeName,
+      other: '원본 메시지 $messages개',
+    );
+    return '다음 전송 · $_temp0$_temp1';
   }
 
   @override
@@ -16273,7 +16284,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String compressionRange(int count, int turns) {
-    return '$count개 메시지 압축 · $turns개 사용자 턴 원문 유지';
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: ' · 최근 $turns턴 유지',
+      zero: '',
+    );
+    return '$count개 메시지 요약$_temp0';
   }
 
   @override
@@ -19767,4 +19784,40 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get compressionSummaryContent => '요약 내용';
+
+  @override
+  String compressionHttpSource(int status) {
+    return '모델 서비스 (HTTP $status)';
+  }
+
+  @override
+  String get compressionProviderSource => '모델 서비스';
+
+  @override
+  String get compressionLocalSource => '이 기기에서';
+
+  @override
+  String get compressionNetworkSource => '연결';
+
+  @override
+  String get compressionUnknownSource => '원인 미상';
+
+  @override
+  String get compressionHttpAuthFailed => '인증에 실패했습니다. 모델 자격 증명을 확인하세요.';
+
+  @override
+  String get compressionHttpDenied => '액세스가 거부되었습니다.';
+
+  @override
+  String get compressionHttpUnavailable => '서비스를 일시적으로 사용할 수 없습니다.';
+
+  @override
+  String compressionPartsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 부분 완료',
+    );
+    return '$_temp0';
+  }
 }

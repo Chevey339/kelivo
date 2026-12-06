@@ -4,7 +4,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../icons/lucide_adapter.dart';
 import '../shared/widgets/ios_tactile.dart';
 import '../shared/widgets/ios_switch.dart';
-import '../shared/widgets/ios_text_button.dart';
 import '../core/services/haptics.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'desktop_overlay_backdrop.dart';
@@ -117,7 +116,8 @@ Future<void> showDesktopContextMenuAt(
           action();
         }
 
-        final row = _GlassMenuItem(
+        final more = item.more;
+        return _GlassMenuItem(
           compact: compact,
           icon: item.icon,
           svgAsset: item.svgAsset,
@@ -127,19 +127,16 @@ Future<void> showDesktopContextMenuAt(
           checked: item.checked,
           switchValue: item.switchValue,
           onTap: item.onTap == null ? null : () => select(item.onTap!),
-        );
-        final more = item.more;
-        if (more == null) return row;
-        return Row(
-          children: [
-            Expanded(child: row),
-            IosTextButton(
-              label: more.label,
-              fontSize: 12,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              onPressed: () => select(more.onTap),
-            ),
-          ],
+          trailing: more == null
+              ? null
+              : IosIconButton(
+                  icon: Lucide.Ellipsis,
+                  size: 17,
+                  minSize: 32,
+                  tooltip: more.label,
+                  semanticLabel: more.label,
+                  onTap: () => select(more.onTap),
+                ),
         );
       }
 
@@ -289,18 +286,7 @@ double _estimateMenuWidth(
     if (it.icon != null || it.svgAsset != null) {
       width += 18 /*icon*/ + 10 /*gap*/;
     }
-    if (it.more case final more?) {
-      final label = TextPainter(
-        text: TextSpan(
-          text: more.label,
-          style: textStyle.copyWith(fontSize: 12),
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      width += label.width + 20;
-      label.dispose();
-    }
+    if (it.more != null) width += 32;
     if (it.switchValue != null) {
       width += 8 + 34;
     } else if (it.checked) {
@@ -382,6 +368,7 @@ class _GlassMenuItem extends StatefulWidget {
     this.checked = false,
     this.switchValue,
     this.compact = false,
+    this.trailing,
   });
   final IconData? icon;
   final String? svgAsset;
@@ -392,6 +379,7 @@ class _GlassMenuItem extends StatefulWidget {
   final bool checked;
   final bool? switchValue;
   final bool compact;
+  final Widget? trailing;
 
   @override
   State<_GlassMenuItem> createState() => _GlassMenuItemState();
@@ -484,6 +472,7 @@ class _GlassMenuItemState extends State<_GlassMenuItem> {
                   ],
                 ),
               ),
+              if (widget.trailing case final trailing?) trailing,
               if (widget.switchValue case final value?) ...[
                 const SizedBox(width: 8),
                 IosSwitch(
