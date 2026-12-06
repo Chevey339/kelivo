@@ -8485,6 +8485,40 @@ FROM json_each(?2) s WHERE NOT EXISTS (
     };
   }
 
+  /// The last measured reply is usually the newest assistant in the preview.
+  /// Look it up by primary key before consuming any older message ids.
+  Future<ProviderArtifactRow?> mostRecentSelectedArtifact(
+    Iterable<String> newestFirst,
+    String kind,
+  ) async {
+    final ids = newestFirst.iterator;
+    if (!ids.moveNext()) return null;
+    final newest =
+        await (_db.select(_db.providerArtifactRows)..where(
+              (row) =>
+                  row.revisionId.equals(ids.current) & row.kind.equals(kind),
+            ))
+            .getSingleOrNull();
+    if (newest != null) return newest;
+    final older = <String>[];
+    while (ids.moveNext()) {
+      older.add(ids.current);
+    }
+    if (older.isEmpty) return null;
+    // One bound array handles long histories and keeps unselected branches out.
+    final row = await _db
+        .customSelect(
+          'SELECT a.* FROM json_each(?) ids JOIN provider_artifact_rows a '
+          'ON a.revision_id = ids.value AND a.kind = ? ORDER BY ids.key LIMIT 1',
+          variables: [
+            Variable<String>(jsonEncode(older)),
+            Variable<String>(kind),
+          ],
+        )
+        .getSingleOrNull();
+    return row == null ? null : _db.providerArtifactRows.map(row.data);
+  }
+
   Future<void> setProviderArtifact(
     String messageId,
     String kind,
@@ -8695,25 +8729,27 @@ FROM json_each(?2) s WHERE NOT EXISTS (
     String kind,
     String payload,
   ) async {
-    final message = await (_db.select(
-      _db.messageRows,
-    )..where((row) => row.id.equals(messageId))).getSingleOrNull();
-    if (message == null) {
+    final messages = _db.messageRows;
+    final owner =
+        await (_db.selectOnly(messages)
+              ..addColumns([messages.conversationId, messages.timestamp])
+              ..where(messages.id.equals(messageId)))
+            .getSingleOrNull();
+    if (owner == null) {
       throw StateError('provider_artifact_revision_missing');
     }
+    final createdAt = owner.readWithConverter(messages.timestamp)!;
     final now = DateTime.now().toUtc();
     await _db
         .into(_db.providerArtifactRows)
         .insertOnConflictUpdate(
           ProviderArtifactRowsCompanion.insert(
-            conversationId: message.conversationId,
+            conversationId: owner.read(messages.conversationId)!,
             revisionId: messageId,
             kind: kind,
             payload: payload,
-            createdAt: message.timestamp,
-            updatedAt: now.isBefore(message.timestamp)
-                ? message.timestamp
-                : now,
+            createdAt: createdAt,
+            updatedAt: now.isBefore(createdAt) ? createdAt : now,
           ),
         );
   }

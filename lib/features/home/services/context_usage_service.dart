@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/chat_database_repository.dart';
@@ -40,7 +41,7 @@ enum ContextUsageState {
 }
 
 typedef ContextUsageConfiguration = ({
-  Object settings,
+  ({ModelSpec spec, String options}) settings,
   String? memorySnapshotHash,
 });
 
@@ -76,56 +77,69 @@ ContextUsageConfiguration contextUsageConfiguration({
   Conversation? conversation,
   String? assistantId,
   String? memorySnapshotHash,
-}) => (
-  memorySnapshotHash: memorySnapshotHash,
-  settings: (
-    providerKey,
-    modelId,
-    assistant?.id ?? assistantId,
-    ProviderConfig.classify(providerKey, explicitType: config.providerType),
-    ModelSpecResolver.instance.spec(config, modelId),
-    config.baseUrl,
-    config.chatPath,
-    config.useResponseApi,
-    config.oauthProvider,
-    jsonEncode(config.customBody),
-    jsonEncode(config.customHeaders),
-    jsonEncode(config.modelOverrides[modelId]),
-    jsonEncode(config.requestBudgetForModel(modelId).toJson()),
-    settings.textAttachmentLimitBytes,
-    jsonEncode(assistant?.toJson()),
-    settings.legacyMemoryMode,
-    settings.memoryInjectionMaxItems,
-    settings.resolvedMemoryPromptLang,
-    settings.memoryRulesPromptEn,
-    settings.memoryRulesPromptZh,
-    settings.legacyMemoryPromptEn,
-    settings.legacyMemoryPromptZh,
-    instructions?.promptFor(
-          assistant?.id ?? assistantId,
-          instructionIds: assistant?.allowConversationPromptInjection == true
-              ? ConversationPromptSettings.fromExtras(
-                  conversation?.extras ?? const {},
-                ).instructionIds
-              : null,
-        ) ??
-        '',
-    jsonEncode(
-      worldBooks
-              ?.activeBooksFor(
-                assistant?.id ?? assistantId,
-                bookIds: assistant?.allowConversationPromptInjection == true
-                    ? ConversationPromptSettings.fromExtras(
-                        conversation?.extras ?? const {},
-                      ).worldBookIds
-                    : null,
-              )
-              .map((book) => book.toJson())
-              .toList() ??
-          const [],
+}) {
+  final spec = ModelSpecResolver.instance.spec(config, modelId);
+  return (
+    memorySnapshotHash: memorySnapshotHash,
+    // This value also identifies the request configuration after a cold start.
+    // Only its digest is written to the receipt, never prompts or headers.
+    settings: (
+      spec: spec,
+      options: jsonEncode([
+        providerKey,
+        modelId,
+        assistant?.id ?? assistantId,
+        ProviderConfig.classify(
+          providerKey,
+          explicitType: config.providerType,
+        ).name,
+        config.baseUrl,
+        config.chatPath,
+        config.useResponseApi,
+        config.oauthProvider?.name,
+        config.vertexAI,
+        config.projectId,
+        config.location,
+        config.oauthCredentials?.sessionId,
+        config.customBody,
+        config.customHeaders,
+        config.modelOverrides[modelId],
+        config.requestBudgetForModel(modelId).toJson(),
+        settings.textAttachmentLimitBytes,
+        assistant?.toJson(),
+        settings.legacyMemoryMode,
+        settings.memoryInjectionMaxItems,
+        settings.resolvedMemoryPromptLang.name,
+        settings.memoryRulesPromptEn,
+        settings.memoryRulesPromptZh,
+        settings.legacyMemoryPromptEn,
+        settings.legacyMemoryPromptZh,
+        instructions?.promptFor(
+              assistant?.id ?? assistantId,
+              instructionIds:
+                  assistant?.allowConversationPromptInjection == true
+                  ? ConversationPromptSettings.fromExtras(
+                      conversation?.extras ?? const {},
+                    ).instructionIds
+                  : null,
+            ) ??
+            '',
+        worldBooks
+                ?.activeBooksFor(
+                  assistant?.id ?? assistantId,
+                  bookIds: assistant?.allowConversationPromptInjection == true
+                      ? ConversationPromptSettings.fromExtras(
+                          conversation?.extras ?? const {},
+                        ).worldBookIds
+                      : null,
+                )
+                .map((book) => book.toJson())
+                .toList() ??
+            const [],
+      ]),
     ),
-  ),
-);
+  );
+}
 
 class ContextUsageBuckets {
   const ContextUsageBuckets({
@@ -174,6 +188,37 @@ class ContextUsageBuckets {
   final int workspace;
   final int search;
   final int mcpTools;
+
+  // Stable order for proportional calibration and compact on-disk receipts.
+  List<int> get _values => [
+    system,
+    injections,
+    history,
+    tools,
+    attachments,
+    memory,
+    worldBook,
+    skills,
+    workspace,
+    search,
+    mcpTools,
+  ];
+
+  factory ContextUsageBuckets._fromValues(List<int> values, {int draft = 0}) =>
+      ContextUsageBuckets(
+        system: values[0],
+        injections: values[1],
+        history: values[2],
+        tools: values[3],
+        attachments: values[4],
+        draft: draft,
+        memory: values[5],
+        worldBook: values[6],
+        skills: values[7],
+        workspace: values[8],
+        search: values[9],
+        mcpTools: values[10],
+      );
 
   int get nonDraftTotal =>
       system +
@@ -227,19 +272,7 @@ ContextUsageBuckets? calibrateContextUsageBuckets({
   required ContextUsageBuckets estimated,
   required int anchorTotal,
 }) {
-  final values = <int>[
-    estimated.system,
-    estimated.injections,
-    estimated.history,
-    estimated.tools,
-    estimated.attachments,
-    estimated.memory,
-    estimated.worldBook,
-    estimated.skills,
-    estimated.workspace,
-    estimated.search,
-    estimated.mcpTools,
-  ];
+  final values = estimated._values;
   final estimatedNonDraft = values.fold<int>(0, (sum, value) => sum + value);
   if (estimatedNonDraft <= 0) return null;
   final scaled = [
@@ -260,20 +293,7 @@ ContextUsageBuckets? calibrateContextUsageBuckets({
     scaled[largest] += correction;
     residual -= correction;
   }
-  return ContextUsageBuckets(
-    system: scaled[0],
-    injections: scaled[1],
-    history: scaled[2],
-    tools: scaled[3],
-    attachments: scaled[4],
-    draft: estimated.draft,
-    memory: scaled[5],
-    worldBook: scaled[6],
-    skills: scaled[7],
-    workspace: scaled[8],
-    search: scaled[9],
-    mcpTools: scaled[10],
-  );
+  return ContextUsageBuckets._fromValues(scaled, draft: estimated.draft);
 }
 
 class ContextUsageSnapshot {
@@ -408,6 +428,61 @@ class ContextUsageService extends ChangeNotifier {
   final Map<String, int> _previewHistoryRevisions = {};
   final Map<String, String?> _memorySnapshotHashes = {};
   final Map<String, DraftTokenCounter> _draftCounters = {};
+
+  ({ContextUsageConfiguration config, Future<String> kind})? _receiptScope;
+
+  Future<String> _receiptKind(ContextUsageConfiguration config) {
+    final cached = _receiptScope;
+    if (cached != null && cached.config == config) return cached.kind;
+    final kind = _UsageAnchor.artifactKind(config);
+    _receiptScope = (config: config, kind: kind);
+    return kind;
+  }
+
+  // A missing receipt is common on upgrade. Reopening the same preview, or
+  // overlapping refreshes, should not repeatedly probe an unchanged history.
+  ({
+    (String, int, String, ContextUsageConfiguration) key,
+    Future<_UsageAnchor?> read,
+  })?
+  _lastReceiptLookup;
+
+  Future<_UsageAnchor?> _loadReceipt(
+    ChatDatabaseRepository repository,
+    String conversationId,
+    int historyRevision,
+    String newest,
+    Iterable<String> replyIds,
+    _ResolvedIdentity resolved,
+  ) {
+    final key = (
+      conversationId,
+      historyRevision,
+      newest,
+      resolved.configuration,
+    );
+    final cached = _lastReceiptLookup;
+    if (cached != null && cached.key == key) return cached.read;
+    late final Future<_UsageAnchor?> read;
+    read =
+        _UsageAnchor.load(
+          repository,
+          replyIds,
+          resolved,
+          _receiptKind(resolved.configuration),
+        ).onError<Object>((error, stack) {
+          if (identical(_lastReceiptLookup?.read, read)) {
+            _lastReceiptLookup = null;
+          }
+          FlutterLogger.log(
+            'Could not restore context usage receipt: $error',
+            tag: 'ContextUsage',
+          );
+          return null;
+        });
+    _lastReceiptLookup = (key: key, read: read);
+    return read;
+  }
 
   String? _activeConversationId;
   VoidCallback? _revisionListener;
@@ -608,7 +683,7 @@ class ContextUsageService extends ChangeNotifier {
     final draft = _draftCounters[conversationId]?.tokens ?? 0;
     final computedAt = DateTime.now();
     final storedAssistantId = resolved.assistantId;
-    final configuration = requestConfiguration;
+    final configuration = resolved.configuration;
     _snapshotConfigurations[conversationId] = configuration;
     // A previously queued estimate (including its error handler) cannot replace this receipt.
     _inFlight[conversationId] = (_inFlight[conversationId] ?? 0) + 1;
@@ -619,6 +694,7 @@ class ContextUsageService extends ChangeNotifier {
           : (id: assistantMessage.id, text: assistantMessage.content),
       measuredOutput: usage.completionTokens > 0,
       total: used,
+      inputTokens: usage.promptTokens,
       revision: requestRevision,
       computedAt: computedAt,
       providerKey: providerKey,
@@ -698,9 +774,11 @@ class ContextUsageService extends ChangeNotifier {
       // A cache hit must not cancel an already-running forced recalibration.
       generation = (_inFlight[conversationId] ?? 0) + 1;
       _inFlight[conversationId] = generation;
-      final anchor = _anchors[conversationId];
-      final matching = anchor != null && anchor.matches(resolved);
-      final sameRevision = matching && anchor.revision == revision;
+      var anchor = _anchors[conversationId];
+      final sameRevision =
+          anchor != null &&
+          anchor.matches(resolved) &&
+          anchor.revision == revision;
       _snapshotConfigurations[conversationId] = resolved.configuration;
       if (!sameRevision) {
         _snapshots[conversationId] = ContextUsageSnapshot(
@@ -743,6 +821,33 @@ class ContextUsageService extends ChangeNotifier {
       final opaque = preview.apiMessages.any(
         (m) => m[nativeCompactionMessageKey] is Map,
       );
+      final repository = _chatService.isTemporaryConversation(conversationId)
+          ? null
+          : _chatService.chatRepositoryOrNull;
+      if (!opaque &&
+          anchor == null &&
+          repository != null &&
+          !_usageReceipts.containsKey(conversationId)) {
+        final replyIds = preview.newestAssistantIds;
+        final newest = replyIds.firstOrNull;
+        if (newest != null) {
+          final saved = await _loadReceipt(
+            repository,
+            conversationId,
+            historyRevision,
+            newest,
+            replyIds,
+            resolved,
+          );
+          if (_disposed ||
+              _inFlight[conversationId] != generation ||
+              _usageReceipts.containsKey(conversationId)) {
+            return;
+          }
+          if (saved != null) _anchors[conversationId] = anchor = saved;
+        }
+      }
+      final matching = anchor != null && anchor.matches(resolved);
       final job = ContextEstimateJob(
         preview: preview,
         kind: resolved.kind,
@@ -752,6 +857,30 @@ class ContextUsageService extends ChangeNotifier {
       );
       final measurement = await _runEstimate(job.measure);
       if (_disposed || _inFlight[conversationId] != generation) return;
+      final replyId = anchor?.reply?.id;
+      final verified = measurement.boundary;
+      final prefix = measurement.measuredPrefix;
+      final measuredBuckets = anchor != null && prefix != null
+          ? calibrateContextUsageBuckets(
+              estimated: ContextUsageBuckets.fromEstimate(prefix),
+              anchorTotal: anchor.total,
+            )
+          : null;
+      if (repository != null &&
+          replyId != null &&
+          verified != null &&
+          prefix != null) {
+        // Save the proof before publishing the exact total. A restored proof
+        // has no pending reply and does not rewrite the database on refresh.
+        await anchor!.save(
+          repository,
+          replyId,
+          verified,
+          measuredBuckets,
+          _receiptKind(resolved.configuration),
+        );
+        if (_disposed || _inFlight[conversationId] != generation) return;
+      }
       final latestMemoryHash = await _readMemoryHash(resolved);
       if (_disposed || _inFlight[conversationId] != generation) return;
       if (_chatService.contextRevision(conversationId) != revision ||
@@ -784,6 +913,7 @@ class ContextUsageService extends ChangeNotifier {
         revision: revision,
         resolved: resolved,
         measurement: measurement,
+        measuredBuckets: measuredBuckets,
         opaque: opaque,
         sameRevision: sameRevision,
         messageCount: preview.apiMessages.length,
@@ -850,13 +980,14 @@ class ContextUsageService extends ChangeNotifier {
     required int revision,
     required _ResolvedIdentity resolved,
     required ContextEstimateMeasurement measurement,
+    required ContextUsageBuckets? measuredBuckets,
     required bool opaque,
     required bool sameRevision,
     required int messageCount,
   }) {
     final anchor = _anchors[conversationId];
     final previous = _snapshots[conversationId];
-    final lastRequestInputTokens =
+    var lastRequestInputTokens =
         previous?.providerKey == resolved.providerKey &&
             previous?.modelId == resolved.modelId
         ? previous?.lastRequestInputTokens
@@ -870,11 +1001,9 @@ class ContextUsageService extends ChangeNotifier {
     var computedAt = DateTime.now();
     final boundary = measurement.boundary;
     if (!opaque && anchor != null && boundary != null) {
-      if (measurement.measuredPrefix case final prefix?) {
-        anchor.buckets = calibrateContextUsageBuckets(
-          estimated: ContextUsageBuckets.fromEstimate(prefix),
-          anchorTotal: anchor.total,
-        );
+      lastRequestInputTokens ??= anchor.inputTokens;
+      if (measurement.measuredPrefix != null) {
+        anchor.buckets = measuredBuckets;
         anchor.boundary = boundary;
         anchor.sentInput = null;
         anchor.reply = null;
@@ -1109,7 +1238,8 @@ class _UsageAnchor {
     required this.reply,
     required this.measuredOutput,
     required this.total,
-    required this.revision,
+    required this.inputTokens,
+    this.revision,
     required this.computedAt,
     required this.providerKey,
     required this.modelId,
@@ -1123,6 +1253,132 @@ class _UsageAnchor {
   ContextEstimateBoundary? boundary;
   ContextUsageBuckets? buckets;
 
+  // The immutable model spec is compared directly in memory. Serialize its
+  // request settings only when a durable scope key is needed, off the UI isolate.
+  static Future<String> artifactKind(ContextUsageConfiguration cfg) =>
+      Isolate.run(() {
+        final spec = cfg.settings.spec;
+        final scope = jsonEncode([
+          cfg.settings.options,
+          cfg.memorySnapshotHash,
+          spec.id,
+          spec.apiModelId,
+          spec.displayName,
+          spec.type.name,
+          [for (final value in spec.input) value.name],
+          [for (final value in spec.output) value.name],
+          [for (final value in spec.abilities) value.name],
+          spec.reasoning.toJson(),
+          spec.sampling.name,
+          spec.contextWindow,
+          spec.maxOutput,
+          spec.pricing?.toJson(),
+          spec.headers,
+          spec.body,
+          spec.builtInTools,
+          spec.dynamicWebSearch,
+          spec.remoteImageUrls,
+          spec.promptCacheControl,
+        ]);
+        return 'context_usage_v1_${sha256.convert(utf8.encode(scope))}';
+      });
+
+  ({ContextEstimateBoundary boundary, Future<void> write})? _pendingSave;
+
+  Future<void> save(
+    ChatDatabaseRepository repository,
+    String replyId,
+    ContextEstimateBoundary verified,
+    ContextUsageBuckets? measuredBuckets,
+    Future<String> kind,
+  ) {
+    final pending = _pendingSave;
+    if (pending != null && pending.boundary == verified) return pending.write;
+    Future<void> writeReceipt() =>
+        _write(repository, replyId, verified, measuredBuckets, kind);
+    final write = pending == null
+        ? writeReceipt()
+        : pending.write.then((_) => writeReceipt());
+    _pendingSave = (boundary: verified, write: write);
+    return write;
+  }
+
+  Future<void> _write(
+    ChatDatabaseRepository repository,
+    String replyId,
+    ContextEstimateBoundary verified,
+    ContextUsageBuckets? measuredBuckets,
+    Future<String> kind,
+  ) async {
+    try {
+      await repository.setProviderArtifact(
+        replyId,
+        await kind,
+        jsonEncode({
+          'length': verified.length,
+          'digest': verified.digest,
+          'total': total,
+          'input': inputTokens,
+          'measuredOutput': measuredOutput,
+          'buckets': measuredBuckets?._values,
+        }),
+      );
+    } catch (error) {
+      FlutterLogger.log(
+        'Could not save context usage receipt: $error',
+        tag: 'ContextUsage',
+      );
+    }
+  }
+
+  static Future<_UsageAnchor?> load(
+    ChatDatabaseRepository repository,
+    Iterable<String> replyIds,
+    _ResolvedIdentity identity,
+    Future<String> kind,
+  ) async {
+    final artifact = await repository.mostRecentSelectedArtifact(
+      replyIds,
+      await kind,
+    );
+    if (artifact == null) return null;
+    if (jsonDecode(artifact.payload) case {
+      'length': final int length,
+      'digest': final String digest,
+      'total': final int total,
+      'input': final int input,
+      'measuredOutput': final bool measuredOutput,
+      'buckets': final rawBuckets,
+    } when length > 0 && digest.length == 64 && input > 0 && total >= 0) {
+      ContextUsageBuckets? buckets;
+      if (rawBuckets != null) {
+        if (rawBuckets is! List || rawBuckets.length != 11) return null;
+        var remaining = total;
+        for (final value in rawBuckets) {
+          if (value is! int || value < 0 || value > remaining) return null;
+          remaining -= value;
+        }
+        if (remaining != 0) return null;
+        buckets = ContextUsageBuckets._fromValues(rawBuckets.cast<int>());
+      }
+      return _UsageAnchor(
+          sentInput: null,
+          reply: null,
+          total: total,
+          inputTokens: input,
+          measuredOutput: measuredOutput,
+          computedAt: artifact.updatedAt,
+          providerKey: identity.providerKey,
+          modelId: identity.modelId,
+          assistantId: identity.assistantId,
+          configuration: identity.configuration,
+        )
+        ..boundary = (length: length, digest: digest)
+        ..buckets = buckets;
+    }
+    return null;
+  }
+
   ContextUsageState get state =>
       measuredOutput ? ContextUsageState.exact : ContextUsageState.estimated;
 
@@ -1133,12 +1389,13 @@ class _UsageAnchor {
       configuration == identity.configuration;
 
   final int total;
-  final int revision;
+  final int inputTokens;
+  final int? revision;
   final DateTime computedAt;
   final String providerKey;
   final String modelId;
   final String? assistantId;
-  final Object? configuration;
+  final ContextUsageConfiguration configuration;
 }
 
 class _ResolvedIdentity {
@@ -1158,7 +1415,7 @@ class _ResolvedIdentity {
   final ProviderKind kind;
   final ModelSpec spec;
   final Assistant? assistant;
-  final Object configuration;
+  final ContextUsageConfiguration configuration;
 
   int? get contextWindow => spec.contextWindow;
 }

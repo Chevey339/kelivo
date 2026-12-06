@@ -1483,6 +1483,90 @@ void main() {
   );
 
   testWidgets(
+    'a reopened real request restores input-only usage only under the measured configuration',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        await putProfile('Keeps a garden');
+        await seedUser('What was my hobby?');
+        final prepared = await prepare(generation());
+        final reply = ChatMessage(
+          id: 'measured',
+          conversationId: 'one',
+          role: 'assistant',
+          content: 'done',
+          // Message totals can include several HTTP tool rounds.
+          promptTokens: 9000,
+          completionTokens: 800,
+        );
+        await append(reply);
+
+        Future<ContextUsageSnapshot> reopen() async {
+          final usage = usageService(generation())
+            ..setActiveConversation('one');
+          try {
+            await usage.refresh('one');
+            return usage.current!;
+          } finally {
+            usage.dispose();
+          }
+        }
+
+        // Older messages have usage but no proof of which request it covered.
+        expect((await reopen()).calibrated, isFalse);
+        final live = usageService(generation())..setActiveConversation('one');
+        late final ContextUsageSnapshot measured;
+        try {
+          await recordInput(live, prepared, reply, completion: 0);
+          await live.lastRefresh;
+          measured = live.current!;
+          expect(measured.usedTokens, 601);
+          expect(measured.calibrated, isTrue);
+        } finally {
+          live.dispose();
+        }
+        final restored = await reopen();
+        expect(restored.state, ContextUsageState.estimated);
+        expect(restored.usedTokens, measured.usedTokens);
+        expect(restored.lastRequestInputTokens, 600);
+        expect(restored.buckets.history, measured.buckets.history);
+        expect(restored.buckets.memory, measured.buckets.memory);
+        expect(restored.buckets.tools, measured.buckets.tools);
+
+        final artifacts = harness.database.providerArtifactRows;
+        final receipt = await (harness.database.select(
+          artifacts,
+        )..where((a) => a.revisionId.equals(reply.id))).getSingle();
+        final payload = jsonDecode(receipt.payload) as Map<String, dynamic>;
+        await repository.setProviderArtifact(
+          reply.id,
+          receipt.kind,
+          jsonEncode({...payload, 'total': 999999}),
+        );
+        final damaged = await reopen();
+        expect(damaged.state, ContextUsageState.estimated);
+        expect(damaged.calibrated, isFalse);
+        await repository.setProviderArtifact(
+          reply.id,
+          receipt.kind,
+          receipt.payload,
+        );
+        expect((await reopen()).usedTokens, measured.usedTokens);
+
+        final cfg = settings.getProviderConfig('Test');
+        await settings.setProviderConfig(
+          'Test',
+          cfg.copyWith(baseUrl: 'https://another.example.test'),
+        );
+        expect((await reopen()).calibrated, isFalse);
+        await settings.setProviderConfig('Test', cfg);
+        await putProfile('Collects stamps');
+        expect((await reopen()).calibrated, isFalse);
+      });
+    },
+  );
+
+  testWidgets(
     'queued send preserves a receipt while the first preview is pending',
     (tester) async {
       await mount(tester);

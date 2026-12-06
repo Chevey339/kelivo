@@ -1858,6 +1858,125 @@ void main() {
   });
 
   test(
+    'reopening the chat database restores verified usage and prices only the new tail',
+    () async {
+      var chat = await createChat();
+      var providers = await createProviders();
+      final id = (await chat.createConversation(title: 'Cold start')).id;
+      final first = await chat.addMessage(
+        conversationId: id,
+        role: 'user',
+        content: 'old',
+      );
+      final reply = await chat.addMessage(
+        conversationId: id,
+        role: 'assistant',
+        content: 'done',
+      );
+      Map<String, dynamic> message(ChatMessage m) => {
+        'role': m.role,
+        'content': m.content,
+        imageContextOwnerKey: m.id,
+      };
+      ContextUsageService openUsage() {
+        final source = chat;
+        return createUsage(
+          chat: source,
+          settings: providers.settings,
+          assistants: providers.assistants,
+          assemble:
+              ({
+                required conversationId,
+                required providerKey,
+                required modelId,
+                required assistantId,
+              }) async => ContextAssemblyPreview.fromApiMessages(
+                apiMessages: [
+                  for (final m in await source.loadMessages(conversationId))
+                    message(m),
+                ],
+                tools: const [],
+                mcpToolNames: const {},
+                images: const [],
+              ),
+        )..setActiveConversation(id);
+      }
+
+      var usage = openUsage();
+      Future<void> restart() async {
+        disposers.remove(usage.dispose);
+        usage.dispose();
+        services.remove(chat);
+        await chat.close();
+        chat = await createChat();
+        providers = await createProviders();
+        usage = openUsage();
+      }
+
+      await usage.recordUsage(
+        conversationId: id,
+        providerKey: 'TestProvider',
+        modelId: 'window-model',
+        assistantId: null,
+        usage: const TokenUsage(promptTokens: 21400, completionTokens: 200),
+        assistantMessage: reply,
+        requestConfiguration: requestConfiguration(providers),
+        requestRevision: chat.contextRevision(id),
+        sentInput: ContextSentInput(
+          messages: [message(first)],
+          tools: [],
+          imageCount: 0,
+        ),
+      );
+      await usage.refresh(id, force: true);
+      expect(usage.current!.state, ContextUsageState.exact);
+      expect(usage.current!.usedTokens, 21600);
+
+      await restart();
+      await usage.refresh(id);
+      expect(usage.current!.usedTokens, 21600);
+      expect(usage.current!.state, ContextUsageState.exact);
+      expect(usage.current!.buckets.history, 21600);
+      expect(usage.current!.lastRequestInputTokens, 21400);
+
+      await chat.addMessage(
+        conversationId: id,
+        role: 'user',
+        content: '你好hello',
+      );
+      await restart();
+      await usage.refresh(id, draftText: 'draft');
+      expect(usage.current!.state, ContextUsageState.estimated);
+      expect(usage.current!.usedTokens, 21600 + 3 + 2);
+      expect(usage.current!.buckets.history, 21603);
+      expect(usage.current!.lastRequestInputTokens, 21400);
+
+      await chat.addMessage(
+        conversationId: id,
+        role: 'assistant',
+        content: 'unreported',
+      );
+      await restart();
+      await usage.refresh(id);
+      expect(
+        usage.current!.usedTokens,
+        21600 + estimateTokens('你好hellounreported'),
+      );
+      expect(usage.current!.lastRequestInputTokens, 21400);
+
+      await chat.updateMessage(first.id, content: 'changed');
+      await restart();
+      await usage.refresh(id);
+      expect(usage.current!.state, ContextUsageState.estimated);
+      expect(usage.current!.calibrated, isFalse);
+      expect(
+        usage.current!.usedTokens,
+        estimateTokens('changeddone你好hellounreported'),
+      );
+    },
+  );
+
+  test(
     'append uses the final request once, and an edit drops its receipt',
     () async {
       final chat = await createChat();

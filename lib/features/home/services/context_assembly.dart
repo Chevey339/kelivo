@@ -69,6 +69,19 @@ class ContextAssemblyPreview {
   final List<Map<String, dynamic>> mcpTools;
   final List<Map<String, dynamic>>? requestTools;
 
+  Iterable<String> get newestAssistantIds sync* {
+    String? previous;
+    for (final message in apiMessages.reversed) {
+      if (message case {
+        'role': 'assistant',
+        imageContextOwnerKey: final String id,
+      } when id != previous) {
+        previous = id;
+        yield id;
+      }
+    }
+  }
+
   /// Attribute the assembled, trimmed payload by origin, not by message role.
   /// World books can occupy any role; memory snapshots live in user messages.
   /// [tools] are the declarations selected for this request.
@@ -182,7 +195,7 @@ typedef ContextAssemblyPreviewFn =
 
 /// Only this small receipt survives a refresh. The digest covers the ordered
 /// messages, tool declarations and images included through the measured reply.
-typedef ContextEstimateBoundary = ({int length, Digest digest});
+typedef ContextEstimateBoundary = ({int length, String digest});
 
 class ContextSentInput {
   const ContextSentInput({
@@ -380,7 +393,7 @@ class ContextEstimateJob {
     return sawAssistant && offset == reply.text.length ? end : 0;
   }
 
-  Digest? _digest(
+  String? _digest(
     List<Map<String, dynamic>> messages,
     List<ContextImageRef> refs,
   ) {
@@ -411,7 +424,7 @@ class ContextEstimateJob {
           ],
         ])
         ..close();
-      return digest;
+      return digest.toString();
     } on JsonUnsupportedObjectError {
       return null;
     }
