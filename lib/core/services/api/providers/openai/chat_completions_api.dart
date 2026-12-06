@@ -292,12 +292,27 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
   final prefersStructuredReasoning =
       replayField == ReasoningReplayField.reasoningDetails ||
       BuiltInToolsHelper.isOpenRouterProvider(nativeInputs.config);
-  // Assistant turns cannot carry image_url/video_url; stash for the last user
-  // message (same pattern as Responses shouldAttachAssistantImage).
-  // Use last *user* index — not array-tail — so tool follow-ups that append
-  // assistant tool_calls / tool results still receive stashed assistant media.
   final lastUserIndex = lastUserInputIndex(messages);
-  final pendingAssistantMediaUrls = <String>[];
+  final hasOwners = messages.any((m) => m.containsKey(imageContextOwnerKey));
+  final pendingAssistantMediaUrls = <String>{};
+  final pendingAssistantVideoUrls = <String>{};
+  // Assistant media belongs on the first subsequent real user turn, even
+  // after later questions or tool results extend the conversation.
+  void attachPendingMedia(
+    void Function(String) addImage,
+    void Function(String) addVideo,
+  ) {
+    for (final url in pendingAssistantMediaUrls) {
+      if (pendingAssistantVideoUrls.contains(url)) {
+        addVideo(url);
+      } else {
+        addImage(url);
+      }
+    }
+    pendingAssistantMediaUrls.clear();
+    pendingAssistantVideoUrls.clear();
+  }
+
   final pendingToolImageParts = <Map<String, dynamic>>[];
   Object? pendingToolOwner;
   void flushToolImages() {
@@ -310,7 +325,6 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
     pendingToolImageParts.clear();
   }
 
-  final pendingAssistantVideoUrls = <String>{};
   final toolTurnIds = <int>{};
   final messageTurnIds = <int>[];
   var currentTurnId = -1;
@@ -460,10 +474,8 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
         i == lastUserIndex &&
         (userMediaPaths?.isNotEmpty == true);
     final shouldAttachAssistantMedia =
-        canImageInput &&
-        role == 'user' &&
-        i == lastUserIndex &&
-        pendingAssistantMediaUrls.isNotEmpty;
+        pendingAssistantMediaUrls.isNotEmpty &&
+        isUserInputMessage(m, hasOwners: hasOwners);
     final hasInternalMedia = canImageInput && internalMediaRefs.isNotEmpty;
 
     if (originalContent is List) {
@@ -474,10 +486,8 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
                       .where((part) => !_isRemoteImageContentPart(part))
                       .toList(growable: false))
           : raw;
-      // List-shaped content used to early-return before assistant-media /
-      // userImagePaths attachment. Merge those onto the last user turn, and
-      // still stash assistant media — including image_url/video_url already
-      // embedded in the List with no structured sidecar refs.
+      // List-shaped assistant messages can carry embedded media even without
+      // structured sidecar refs.
       final listHasEmbeddedMedia =
           canImageInput &&
           content is List &&
@@ -528,9 +538,7 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
           if (url.isEmpty) return;
           if (!allowRemoteImages && isRemoteHttpUrl(url)) return;
           if (isAssistant) {
-            if (!pendingAssistantMediaUrls.contains(url)) {
-              pendingAssistantMediaUrls.add(url);
-            }
+            pendingAssistantMediaUrls.add(url);
             return;
           }
           addImageUrl(url);
@@ -539,9 +547,7 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
         void stashOrAddVideoUrl(String url) {
           if (url.isEmpty) return;
           if (isAssistant) {
-            if (!pendingAssistantMediaUrls.contains(url)) {
-              pendingAssistantMediaUrls.add(url);
-            }
+            pendingAssistantMediaUrls.add(url);
             pendingAssistantVideoUrls.add(url);
             return;
           }
@@ -549,7 +555,7 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
         }
 
         // Index existing List media; on assistant turns also stash them so the
-        // role gate moves unsupported image_url/video_url onto the last user.
+        // role gate moves unsupported image_url/video_url onto the next user.
         for (final part in List<Map<String, dynamic>>.from(parts)) {
           final type = (part['type'] ?? '').toString();
           if (type == 'image_url') {
@@ -614,13 +620,7 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
           }
         }
         if (shouldAttachAssistantMedia) {
-          for (final url in pendingAssistantMediaUrls) {
-            if (pendingAssistantVideoUrls.contains(url)) {
-              addVideoUrl(url);
-            } else {
-              addImageUrl(url);
-            }
-          }
+          attachPendingMedia(addImageUrl, addVideoUrl);
         }
         if (isAssistant) {
           // Keep assistant List content image-free; media is stashed above.
@@ -747,9 +747,7 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
       if (url.isEmpty) return;
       if (!allowRemoteImages && isRemoteHttpUrl(url)) return;
       if (isAssistant) {
-        if (!pendingAssistantMediaUrls.contains(url)) {
-          pendingAssistantMediaUrls.add(url);
-        }
+        pendingAssistantMediaUrls.add(url);
         return;
       }
       addImageUrl(url);
@@ -758,9 +756,7 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
     void stashOrAddVideoUrl(String url) {
       if (url.isEmpty) return;
       if (isAssistant) {
-        if (!pendingAssistantMediaUrls.contains(url)) {
-          pendingAssistantMediaUrls.add(url);
-        }
+        pendingAssistantMediaUrls.add(url);
         pendingAssistantVideoUrls.add(url);
         return;
       }
@@ -818,15 +814,8 @@ Future<List<Map<String, dynamic>>> buildOpenAIChatCompletionMessages(
         stashOrAddImageUrl(dataUrl);
       }
     }
-    // Attach stashed assistant media to the last user message.
     if (shouldAttachAssistantMedia) {
-      for (final url in pendingAssistantMediaUrls) {
-        if (pendingAssistantVideoUrls.contains(url)) {
-          addVideoUrl(url);
-        } else {
-          addImageUrl(url);
-        }
-      }
+      attachPendingMedia(addImageUrl, addVideoUrl);
     }
     // Assistant content stays string or multimodal text-only parts.
     if (isAssistant) {

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
+import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
 
 ProviderConfig _openAiConfig(String baseUrl, {bool useResponseApi = false}) {
@@ -238,6 +239,66 @@ Future<Map<String, dynamic>> _sendAndCaptureResponsesBody(
 }
 
 void main() {
+  for (final responses in [false, true]) {
+    test('assistant images keep their user turn as history grows '
+        '(responses=$responses)', () async {
+      const first = 'data:image/png;base64,AQID';
+      const second = 'data:image/png;base64,BAUG';
+      final capture = responses
+          ? _sendAndCaptureResponsesBody
+          : _sendAndCaptureRequestBody;
+      Future<List> send(List<Map<String, dynamic>> messages) async {
+        final body = await capture(
+          (baseUrl) => ChatApiService.sendMessageStream(
+            config: _openAiConfig(baseUrl, useResponseApi: responses),
+            modelId: 'gpt-4.1',
+            messages: messages,
+            stream: false,
+          ).toList(),
+        );
+        return body[responses ? 'input' : 'messages'] as List;
+      }
+
+      final history = <Map<String, dynamic>>[
+        {'role': 'user', 'content': 'draw', imageContextOwnerKey: 'q1'},
+        {
+          'role': 'assistant',
+          'content': 'first drawing',
+          multimodalInternalMediaPathsKey: [first],
+          imageContextOwnerKey: 'a1',
+        },
+        {'role': 'user', 'content': 'injected lore'},
+        {
+          'role': 'user',
+          'content': [
+            {'type': 'text', 'text': 'change its color'},
+          ],
+          imageContextOwnerKey: 'q2',
+        },
+      ];
+      final before = await send(history);
+      expect(jsonEncode(before[2]), isNot(contains(first)));
+      expect(jsonEncode(before.last), contains(first));
+      final after = await send([
+        ...history,
+        {
+          'role': 'assistant',
+          'content': 'revised drawing',
+          multimodalInternalMediaPathsKey: [second],
+          imageContextOwnerKey: 'a2',
+        },
+        {'role': 'user', 'content': 'describe it', imageContextOwnerKey: 'q3'},
+        {'role': 'assistant', 'content': 'red', imageContextOwnerKey: 'a3'},
+        {'role': 'user', 'content': 'thanks', imageContextOwnerKey: 'q4'},
+      ]);
+      expect(after.take(before.length).toList(), before);
+      expect(jsonEncode(after[5]), contains(second));
+      for (final url in [first, second]) {
+        expect(url.allMatches(jsonEncode(after)).length, 1);
+      }
+    });
+  }
+
   group('ChatApiService structured media paths (no custom markers)', () {
     test('encodes local media paths as data URLs', () async {
       final body = await _sendAndCaptureRequestBody((baseUrl) async {

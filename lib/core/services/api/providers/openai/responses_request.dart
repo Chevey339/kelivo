@@ -66,10 +66,11 @@ Future<Map<String, dynamic>> buildOpenAIResponsesBody(
   for (final tool in builtInPayload.tools) {
     addResponsesBuiltInTool(tool);
   }
-  // Collect assistant images to attach to the last user message.
-  // Use last *user* index so tool follow-ups still receive stashed media.
-  final List<String> lastAssistantImageUrls = <String>[];
+  // Each assistant image travels with the next real user message so later
+  // turns can replay the same request prefix.
+  final pendingAssistantImages = <String>{};
   final lastResponsesUserIndex = lastUserInputIndex(messages);
+  final hasOwners = messages.any((m) => m.containsKey(imageContextOwnerKey));
   for (int i = 0; i < messages.length; i++) {
     final m = messages[i];
     final sourceStart = input.length;
@@ -214,12 +215,9 @@ Future<Map<String, dynamic>> buildOpenAIResponsesBody(
           (m['role'] == 'user') &&
           i == lastResponsesUserIndex &&
           (userImagePaths?.isNotEmpty == true);
-      // For the last user message, also attach the last assistant image if available
       final shouldAttachAssistantImage =
-          canImageInput &&
-          (m['role'] == 'user') &&
-          i == lastResponsesUserIndex &&
-          lastAssistantImageUrls.isNotEmpty;
+          pendingAssistantImages.isNotEmpty &&
+          isUserInputMessage(m, hasOwners: hasOwners);
 
       if (hasMarkdownImages ||
           hasAttachedImages ||
@@ -287,9 +285,7 @@ Future<Map<String, dynamic>> buildOpenAIResponsesBody(
           }
           // For assistant messages, collect images; for user messages, add directly
           if (isAssistant) {
-            if (!lastAssistantImageUrls.contains(url)) {
-              lastAssistantImageUrls.add(url);
-            }
+            pendingAssistantImages.add(url);
           } else {
             addImage(url);
           }
@@ -338,18 +334,16 @@ Future<Map<String, dynamic>> buildOpenAIResponsesBody(
           // Assistant Responses messages may only contain output_text/refusal.
           // Mirror the markdown path: stash for the following user turn.
           if (isAssistant) {
-            if (!lastAssistantImageUrls.contains(dataUrl)) {
-              lastAssistantImageUrls.add(dataUrl);
-            }
+            pendingAssistantImages.add(dataUrl);
           } else {
             addImage(dataUrl);
           }
         }
-        // Attach all stashed assistant images to the last user message
         if (shouldAttachAssistantImage) {
-          for (final url in lastAssistantImageUrls) {
+          for (final url in pendingAssistantImages) {
             addImage(url);
           }
+          pendingAssistantImages.clear();
         }
         // Use proper message object format for assistant messages
         if (isAssistant) {
