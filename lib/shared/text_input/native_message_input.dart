@@ -124,10 +124,7 @@ class NativeMessageInput with TextInputControl {
   FutureOr<void> Function(KeyboardInsertedContent content)? onContent;
   static final _commandZone = Object();
   int _commandsExecuting = 0;
-  Map<String, Object> _hardware = const {
-    'enter': 'newline',
-    'commands': <String>[],
-  };
+  List<String> _hardwareCommands = const [];
   int _nextCommand = 0;
   final _commands = <int, Completer<void>>{};
 
@@ -168,17 +165,11 @@ class NativeMessageInput with TextInputControl {
     }
   }
 
-  Future<void> configureHardware({
-    required String enter,
-    required List<String> commands,
-  }) async {
-    if (_hardware['enter'] == enter &&
-        listEquals(_hardware['commands'] as List<String>, commands)) {
-      return;
-    }
-    _hardware = {'enter': enter, 'commands': commands};
+  Future<void> configureHardware(List<String> commands) async {
+    if (listEquals(_hardwareCommands, commands)) return;
+    _hardwareCommands = commands;
     if (nativeValue != null && !_closed) {
-      await command('hardware', {'configuration': _hardware});
+      await command('hardware', {'commands': commands});
     }
   }
 
@@ -513,7 +504,7 @@ class NativeMessageInput with TextInputControl {
       unawaited(
         command('open', {
           'configuration': _configuration!.toJson(),
-          'hardware': _hardware,
+          'commands': _hardwareCommands,
           'text': value.text,
           'base': value.selection.baseOffset,
           'extent': value.selection.extentOffset,

@@ -115,17 +115,15 @@ public final class NativeMessageInputPlugin implements MethodChannel.MethodCallH
     TextInputChannel.Configuration configuration=TextInputChannel.Configuration.fromJson(new JSONObject(values));
     configurations.put(document,configuration);
     document.mimeTypes=configuration.contentCommitMimeTypes;
+    document.enterToSend = configuration.inputAction == EditorInfo.IME_ACTION_SEND;
   }
 
-  void configureHardware(MirrorConnection document, Map<String,Object> values) {
-    String enter=(String)values.get("enter");
-    if(!java.util.Set.of("newline","send","controlSend").contains(enter))throw new IllegalArgumentException("Unknown Enter behavior");
+  void configureHardware(MirrorConnection document, List<String> values) {
     HashSet<String> commands=new HashSet<>();
-    for(Object command:(List<?>)values.get("commands")) {
+    for(String command:values) {
       if(!java.util.Set.of("paste","escape","undo","redo","submit").contains(command))throw new IllegalArgumentException("Unknown owner command");
-      commands.add((String)command);
+      commands.add(command);
     }
-    document.enterMode=enter;
     document.ownerCommands.clear();
     document.ownerCommands.addAll(commands);
   }
@@ -143,7 +141,7 @@ public final class NativeMessageInputPlugin implements MethodChannel.MethodCallH
             imm.updateSelection(host,document.base(),document.extent(),document.composingStart(),document.composingEnd());
         };
         configure(document,call.argument("configuration"));
-        configureHardware(document,call.argument("hardware"));
+        configureHardware(document,call.argument("commands"));
         document.interactionSink = event -> channel.invokeMethod((String)event.get("type"),event);
         documents.put(id,document);
         document.navigationSink = request -> channel.invokeMethod("navigate",request,new MethodChannel.Result() {
@@ -167,7 +165,7 @@ public final class NativeMessageInputPlugin implements MethodChannel.MethodCallH
         throw new IllegalStateException("Unknown native document");
       }
       switch(call.method) {
-        case "hardware": configureHardware(document,call.argument("configuration")); break;
+        case "hardware": configureHardware(document,call.argument("commands")); break;
         case "command": {
           String name=call.argument("command");
           if(!document.canAccept()||!document.ownerCommands.contains(name))throw new IllegalStateException("Owner command unavailable");

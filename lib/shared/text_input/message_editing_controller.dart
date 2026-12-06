@@ -42,7 +42,6 @@ class MessageEditingController extends TextEditingController {
   int _inputGeneration = 0;
   MessageInputCommand? _ownerCommand;
   FutureOr<void> Function(KeyboardInsertedContent)? _ownerContent;
-  String _enter = 'newline';
   List<String> _commands = const ['undo', 'redo', 'paste'];
   static final _workZone = Object();
   final _work = <Future<void>>{};
@@ -73,12 +72,10 @@ class MessageEditingController extends TextEditingController {
   void configureOwner({
     MessageInputCommand? onCommand,
     FutureOr<void> Function(KeyboardInsertedContent)? onContent,
-    String enter = 'newline',
     List<String> commands = const ['undo', 'redo', 'paste'],
   }) {
     _ownerCommand = onCommand;
     _ownerContent = onContent;
-    _enter = enter;
     _commands = List.of(commands);
     final input = _input;
     if (input != null && !isDraining) _configure(input);
@@ -92,7 +89,7 @@ class MessageEditingController extends TextEditingController {
     input.onContent = content == null
         ? null
         : (value) => _trackWork(() => content(value));
-    unawaited(input.configureHardware(enter: _enter, commands: _commands));
+    unawaited(input.configureHardware(_commands));
   }
 
   Future<void> _executeCommand(

@@ -46,7 +46,7 @@ public final class MirrorConnection extends BaseInputConnection {
   Consumer<Map<String,Object>> interactionSink;
   Runnable selectionSink;
   boolean selectionDirty;
-  String enterMode = "newline";
+  boolean enterToSend;
   final HashSet<String> ownerCommands = new HashSet<>();
 
   void ownerCommand(String command, Long request) {
@@ -256,7 +256,9 @@ public final class MirrorConnection extends BaseInputConnection {
 
   @Override public boolean performEditorAction(int action) {
     if (!canAccept()) return false;
-    if (action == EditorInfo.IME_ACTION_NONE) return commitText("\n",1);
+    if (action == EditorInfo.IME_ACTION_NONE || (action == EditorInfo.IME_ACTION_SEND && !enterToSend)) {
+      return commitText("\n", 1);
+    }
     if (interactionSink == null) return false;
     executeOrQueue(() -> {
       forcePublish();
@@ -352,9 +354,9 @@ public final class MirrorConnection extends BaseInputConnection {
     if(code==KeyEvent.KEYCODE_ENTER||code==KeyEvent.KEYCODE_NUMPAD_ENTER) {
       if(event.getAction()!=KeyEvent.ACTION_DOWN)return true;
       executeOrQueue(()->{
-        if(event.getRepeatCount()!=0&&!enterMode.equals("newline"))return;
+        if(event.getRepeatCount()!=0 && enterToSend)return;
         boolean composing=composingStart()>=0&&composingEnd()>composingStart();
-        boolean send=enterMode.equals("controlSend")?modifier:enterMode.equals("send")&&!modifier&&!event.isShiftPressed();
+        boolean send=enterToSend && !modifier && !event.isShiftPressed();
         if(send&&!composing)performEditorAction(EditorInfo.IME_ACTION_SEND);
         else batch(()->TextKeyListener.getInstance().onKeyDown(view,text,code,event));
       });

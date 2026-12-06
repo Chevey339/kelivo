@@ -10,6 +10,7 @@ import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/features/home/widgets/chat_input_bar.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/text_input/message_editing_controller.dart';
 import 'package:Kelivo/shared/widgets/long_message_editor.dart';
 
 import '../../../support/business_test_harness.dart';
@@ -21,7 +22,7 @@ void main() {
     TargetPlatform.linux,
   });
 
-  Future<void> pumpBar(
+  Future<SettingsProvider> pumpBar(
     WidgetTester tester,
     TextEditingController controller,
     List<ChatInputData> submissions, {
@@ -70,6 +71,7 @@ void main() {
     );
     focus.requestFocus();
     await tester.pumpAndSettle();
+    return settings;
   }
 
   Future<void> pressEnter(
@@ -280,39 +282,127 @@ void main() {
     );
   }
 
+  for (final longDraft in [false, true]) {
+    testWidgets(
+      'mobile Enter follows its setting across the tablet breakpoint '
+      '(${longDraft ? 'long' : 'short'} draft)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(400, 800);
+        addTearDown(tester.view.reset);
+        final source = longDraft ? 'draft line\n' * 300 : 'draft line';
+        final controller = TextEditingController(text: source);
+        addTearDown(controller.dispose);
+        final submissions = <ChatInputData>[];
+        final settings = await pumpBar(tester, controller, submissions);
+        expect(
+          find.byType(CodeEditor),
+          longDraft ? findsOneWidget : findsNothing,
+        );
+
+        for (final enabled in [false, true]) {
+          // A conflicting desktop shortcut must have no effect on mobile.
+          await settings.setDesktopSendShortcut(
+            enabled ? DesktopSendShortcut.ctrlEnter : DesktopSendShortcut.enter,
+          );
+          await settings.setEnterToSendOnMobile(enabled);
+          for (final width in [400.0, 899.0, 900.0, 1200.0, 899.0]) {
+            tester.view.physicalSize = Size(width, 800);
+            controller.value = TextEditingValue(
+              text: source,
+              selection: const TextSelection.collapsed(offset: 5),
+            );
+            final editor = tester.widget<LongMessageEditor>(
+              find.byType(LongMessageEditor),
+            );
+            editor.focusNode!.requestFocus();
+            await tester.pumpAndSettle();
+            final action = longDraft
+                ? tester
+                      .widget<CodeEditor>(find.byType(CodeEditor))
+                      .textInputAction
+                : tester
+                      .widget<TextField>(find.byType(TextField))
+                      .textInputAction;
+            expect(
+              action,
+              enabled ? TextInputAction.send : TextInputAction.newline,
+            );
+            submissions.clear();
+            final handled = await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+            if (!enabled && !longDraft) {
+              // The ordinary field lets the IME deliver the editing value.
+              expect(handled, isFalse, reason: 'width=$width');
+              tester.testTextInput.updateEditingValue(
+                controller.value.replaced(controller.selection, '\n'),
+              );
+            }
+            await tester.pumpAndSettle();
+            expect(
+              submissions.map((e) => e.text),
+              enabled ? [source.trim()] : isEmpty,
+            );
+            expect(
+              controller.text,
+              enabled ? source : source.replaceRange(5, 5, '\n'),
+            );
+          }
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+  }
+
   testWidgets(
-    'mobile Enter remains a newline when mobile send is disabled',
+    'Android native long editor updates the IME action across the tablet breakpoint',
     (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(400, 800);
+      tester.view.physicalSize = const Size(899, 800);
       addTearDown(tester.view.reset);
-      final controller = TextEditingController(text: 'draft');
-      addTearDown(controller.dispose);
-      final submissions = <ChatInputData>[];
-      await pumpBar(tester, controller, submissions);
-      controller.selection = const TextSelection.collapsed(offset: 5);
-      await tester.pump();
-      expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
-      expect(
-        tester.widget<TextField>(find.byType(TextField)).textInputAction,
-        TextInputAction.newline,
+      final document = MessageEditingController(
+        text: 'draft line\n' * 300,
+        nativeInputEnabled: true,
       );
-      // The unhandled Enter is forwarded to the native text input, which
-      // returns the edit; widget tests have no native keyboard to do that.
-      tester.testTextInput.updateEditingValue(
-        const TextEditingValue(
-          text: 'draft\n',
-          selection: TextSelection.collapsed(offset: 6),
-        ),
+      String? nativeAction;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        document.inputChannel,
+        (call) async {
+          if (call.method == 'open' || call.method == 'configure') {
+            nativeAction =
+                call.arguments['configuration']['inputAction'] as String;
+          }
+          if (call.method == 'close' || call.method == 'flush') {
+            return {'revision': 0};
+          }
+          return null;
+        },
       );
-      await tester.pump();
-      expect(submissions, isEmpty);
-      expect(controller.text, 'draft\n');
+      final settings = await pumpBar(tester, document, []);
+      for (final width in [899.0, 900.0, 1200.0, 899.0]) {
+        tester.view.physicalSize = Size(width, 800);
+        await tester.pumpAndSettle();
+        for (final enabled in [true, false]) {
+          await settings.setEnterToSendOnMobile(enabled);
+          await tester.pumpAndSettle();
+          expect(document.hasNativeInput, isTrue);
+          expect(
+            nativeAction,
+            (enabled ? TextInputAction.send : TextInputAction.newline)
+                .toString(),
+          );
+        }
+      }
       await tester.pumpWidget(const SizedBox.shrink());
+      await document.disposeAfterInput();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        document.inputChannel,
+        null,
+      );
     },
-    variant: const TargetPlatformVariant({
-      TargetPlatform.android,
-      TargetPlatform.iOS,
-    }),
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
   );
 }

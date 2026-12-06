@@ -1051,15 +1051,9 @@ class _ChatInputBarState extends State<ChatInputBar>
         _setExpanded(false);
       }
     };
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
     controller.configureOwner(
       onCommand: owner.command,
       onContent: owner.insertContent,
-      enter: wide
-          ? (settings.desktopSendShortcut == DesktopSendShortcut.ctrlEnter
-                ? 'controlSend'
-                : 'send')
-          : 'newline',
       commands: const ['undo', 'redo', 'paste', 'escape', 'submit'],
     );
   }
@@ -2740,11 +2734,6 @@ class _ChatInputBarState extends State<ChatInputBar>
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    // Enhance hardware keyboard behavior
-    final w = MediaQuery.sizeOf(node.context!).width;
-    final isTabletOrDesktop = w >= AppBreakpoints.tablet;
-    final isIosTablet = Platform.isIOS && isTabletOrDesktop;
-
     final isDown = event is KeyDownEvent;
     final key = event.logicalKey;
     final isEnter =
@@ -2763,47 +2752,27 @@ class _ChatInputBarState extends State<ChatInputBar>
       return KeyEventResult.handled;
     }
 
-    // Desktop send shortcuts must survive resizing below the tablet breakpoint.
-    if (isEnter && (PlatformUtils.isDesktopTarget || isTabletOrDesktop)) {
-      if (!isDown) return KeyEventResult.handled; // ignore key up
+    if (isEnter) {
       if (_composerLocked || _ownsVoiceSession) return KeyEventResult.handled;
-      // Respect IME composition (e.g., Chinese Pinyin). If composing, let IME handle Enter.
-      final composing = _controller.value.composing;
-      final composingActive = composing.isValid && !composing.isCollapsed;
-      if (composingActive) return KeyEventResult.ignored;
-      final keys = HardwareKeyboard.instance.logicalKeysPressed;
-      final shift =
-          keys.contains(LogicalKeyboardKey.shiftLeft) ||
-          keys.contains(LogicalKeyboardKey.shiftRight);
-      final ctrl =
-          keys.contains(LogicalKeyboardKey.controlLeft) ||
-          keys.contains(LogicalKeyboardKey.controlRight);
-      final meta =
-          keys.contains(LogicalKeyboardKey.metaLeft) ||
-          keys.contains(LogicalKeyboardKey.metaRight);
-      final ctrlOrMeta = ctrl || meta;
-      // Get send shortcut setting
-      final sendShortcut = Provider.of<SettingsProvider>(
-        node.context!,
-        listen: false,
-      ).desktopSendShortcut;
-      if (sendShortcut == DesktopSendShortcut.ctrlEnter) {
-        // Ctrl/Cmd+Enter to send, Enter to newline
-        if (ctrlOrMeta) {
-          unawaited(_handleSend());
-        } else if (!shift) {
-          _insertNewlineAtCursor();
-        } else {
-          // Shift+Enter also newline
-          _insertNewlineAtCursor();
-        }
+      final settings = context.read<SettingsProvider>();
+      final desktop = PlatformUtils.isDesktopTarget;
+      // Some mobile IMEs deliver the return key as a key event.
+      if (imeComposing || (!desktop && !settings.enterToSendOnMobile)) {
+        return KeyEventResult.ignored;
+      }
+      if (!isDown) return KeyEventResult.handled;
+      final keyboard = HardwareKeyboard.instance;
+      final ctrlOrMeta = keyboard.isControlPressed || keyboard.isMetaPressed;
+      final sendWithModifier =
+          desktop &&
+          settings.desktopSendShortcut == DesktopSendShortcut.ctrlEnter;
+      final shouldSend = sendWithModifier
+          ? ctrlOrMeta
+          : !ctrlOrMeta && !keyboard.isShiftPressed;
+      if (shouldSend) {
+        unawaited(_handleSend());
       } else {
-        // Enter to send, Shift+Enter or Ctrl/Cmd+Enter to newline (default)
-        if (shift || ctrlOrMeta) {
-          _insertNewlineAtCursor();
-        } else {
-          unawaited(_handleSend());
-        }
+        _insertNewlineAtCursor();
       }
       return KeyEventResult.handled;
     }
@@ -2824,7 +2793,11 @@ class _ChatInputBarState extends State<ChatInputBar>
     }
 
     // Arrow repeat fix only needed on iOS tablets
-    if (!isIosTablet || !isArrow) return KeyEventResult.ignored;
+    if (!isArrow ||
+        !Platform.isIOS ||
+        MediaQuery.sizeOf(node.context!).width < AppBreakpoints.tablet) {
+      return KeyEventResult.ignored;
+    }
 
     final keys = HardwareKeyboard.instance.logicalKeysPressed;
     final shift =
