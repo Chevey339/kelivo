@@ -53,30 +53,25 @@ class BatchDeleteGroupPlan {
     required this.groupId,
     required this.versionsBefore,
     required this.deletedMessageIds,
-    required this.nextVersionSelection,
   });
 
   final String groupId;
   final List<ChatMessage> versionsBefore;
   final Set<String> deletedMessageIds;
-  final int? nextVersionSelection;
 }
 
 class BatchDeletePlan {
   const BatchDeletePlan({
     required this.groups,
-    required this.nextVersionSelections,
     required this.clearedVersionSelectionGroupIds,
   });
 
   static const empty = BatchDeletePlan(
     groups: <String, BatchDeleteGroupPlan>{},
-    nextVersionSelections: <String, int>{},
     clearedVersionSelectionGroupIds: <String>{},
   );
 
   final Map<String, BatchDeleteGroupPlan> groups;
-  final Map<String, int> nextVersionSelections;
   final Set<String> clearedVersionSelectionGroupIds;
 
   bool get isEmpty => groups.isEmpty;
@@ -883,43 +878,9 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   @visibleForTesting
-  static int? computeNextVersionSelection({
-    required List<ChatMessage> versionsBefore,
-    required Set<String> deletedMessageIds,
-    required int? oldSelection,
-  }) {
-    final sorted = List<ChatMessage>.of(versionsBefore)
-      ..sort((a, b) => a.version.compareTo(b.version));
-    if (sorted.isEmpty) return null;
-
-    final remainingVersions =
-        sorted
-            .where((message) => !deletedMessageIds.contains(message.id))
-            .map((message) => message.version)
-            .toSet()
-            .toList()
-          ..sort();
-    if (remainingVersions.isEmpty) return null;
-
-    final newSelection = oldSelection ?? sorted.last.version;
-    final selectedVersionWasDeleted = sorted.any(
-      (message) =>
-          deletedMessageIds.contains(message.id) &&
-          message.version == newSelection,
-    );
-    if (!selectedVersionWasDeleted) return newSelection;
-
-    for (final version in remainingVersions.reversed) {
-      if (version < newSelection) return version;
-    }
-    return remainingVersions.first;
-  }
-
-  @visibleForTesting
   static BatchDeletePlan buildBatchDeletePlan({
     required List<ChatMessage> messages,
     required Set<String> selectedMessageIds,
-    required Map<String, int> versionSelections,
     bool deleteAllVersions = false,
   }) {
     if (selectedMessageIds.isEmpty || messages.isEmpty) {
@@ -942,7 +903,6 @@ class HomeViewModel extends ChangeNotifier {
     if (deletedByGroup.isEmpty) return BatchDeletePlan.empty;
 
     final groups = <String, BatchDeleteGroupPlan>{};
-    final nextVersionSelections = <String, int>{};
     final clearedVersionSelectionGroupIds = <String>{};
 
     for (final entry in deletedByGroup.entries) {
@@ -953,77 +913,45 @@ class HomeViewModel extends ChangeNotifier {
       final deletedMessageIds = deleteAllVersions
           ? versionsBefore.map((message) => message.id).toSet()
           : Set<String>.of(entry.value);
-      final oldSelection =
-          versionSelections[groupId] ??
-          (versionsBefore.isNotEmpty ? versionsBefore.last.version : 0);
-      final nextVersionSelection = computeNextVersionSelection(
-        versionsBefore: versionsBefore,
-        deletedMessageIds: deletedMessageIds,
-        oldSelection: oldSelection,
-      );
-
       groups[groupId] = BatchDeleteGroupPlan(
         groupId: groupId,
         versionsBefore: versionsBefore,
         deletedMessageIds: deletedMessageIds,
-        nextVersionSelection: nextVersionSelection,
       );
 
-      if (nextVersionSelection == null) {
+      if (deletedMessageIds.length == versionsBefore.length) {
         clearedVersionSelectionGroupIds.add(groupId);
-      } else {
-        nextVersionSelections[groupId] = nextVersionSelection;
       }
     }
 
     return BatchDeletePlan(
       groups: groups,
-      nextVersionSelections: nextVersionSelections,
       clearedVersionSelectionGroupIds: clearedVersionSelectionGroupIds,
     );
   }
 
-  Future<void> deleteMessages({
+  Future<BatchDeletePlan> planMessageDeletion({
+    required String conversationId,
     required Set<String> messageIds,
-    bool deleteAllVersions = false,
-    String? expectedContextState,
+    required bool deleteAllVersions,
   }) async {
-    if (messageIds.isEmpty) return;
-
-    // Only the selected groups matter for the plan; resolve their group ids
-    // from the selected revisions, then load just those groups' versions.
-    final selected = await _chatService.loadMessagesByIds(
-      messageIds.toList(growable: false),
-    );
-    if (selected.isEmpty) return;
-    // The confirmation dialog and the projection loads run before this, so
-    // the user may have switched conversations since selecting. The loaded
-    // revisions know which conversation they belong to; deleting against the
-    // current one would silently no-op.
-    final conversationId = selected.first.conversationId;
-    bool isCurrentConversation() => currentConversation?.id == conversationId;
-    final groupIds = selected
-        .map((message) => message.groupId ?? message.id)
-        .toSet();
-    final scopedMessages = await _chatService.loadMessagesForGroups(
+    final versions = await _chatService.loadVersionHeadersForRevisions(
       conversationId,
-      groupIds,
+      messageIds,
     );
-    Map<String, int> selections = const <String, int>{};
-    if (isCurrentConversation()) {
-      selections = _chatController.versionSelections;
-    } else {
-      try {
-        selections = _chatService.getVersionSelections(conversationId);
-      } catch (_) {}
-    }
-    final plan = buildBatchDeletePlan(
-      messages: scopedMessages,
+    return buildBatchDeletePlan(
+      messages: versions,
       selectedMessageIds: messageIds,
-      versionSelections: selections,
       deleteAllVersions: deleteAllVersions,
     );
-    if (plan.isEmpty) return;
+  }
+
+  Future<Set<String>> deleteMessages({
+    required String conversationId,
+    required BatchDeletePlan plan,
+    String? expectedContextState,
+  }) async {
+    if (plan.isEmpty) return const {};
 
     // Deleting the row an active generation checkpoints into would make the
     // next streaming write hit a foreign key on deleted messages; stop the
@@ -1042,38 +970,34 @@ class HomeViewModel extends ChangeNotifier {
       expectedContextState: expectedContextState,
       conversationId: conversationId,
       messageIds: plan.deletedMessageIds,
-      versionSelectionChanges: {
-        for (final groupId in plan.clearedVersionSelectionGroupIds)
-          groupId: null,
-        ...plan.nextVersionSelections,
+      expectedGroupRevisionIds: {
+        for (final group in plan.groups.values)
+          for (final version in group.versionsBefore) version.id,
       },
+      versionSelectionChanges: null,
     );
+    if (deletedMessageIds.isEmpty) return deletedMessageIds;
     for (final id in deletedMessageIds) {
       _streamController.clearMessageState(id);
     }
-    if (isCurrentConversation()) {
-      _chatController.loadVersionSelections();
+    if (currentConversation?.id == conversationId) {
       _chatController.updateCurrentConversation(
         _chatService.getConversation(conversationId),
       );
-
-      // scopedMessages holds every pre-deletion version of every affected
-      // group, so the per-group survivors are complete.
-      final survivingVersionsByGroup = <String, List<ChatMessage>>{};
-      for (final message in scopedMessages) {
-        final groupId = message.groupId ?? message.id;
-        final survivors = survivingVersionsByGroup.putIfAbsent(
-          groupId,
-          () => <ChatMessage>[],
-        );
-        if (!deletedMessageIds.contains(message.id)) survivors.add(message);
-      }
+      _chatController.loadVersionSelections();
       await _chatController.refreshTimelineAfterMutation(
         removedRevisionIds: deletedMessageIds,
-        survivingVersionsByGroup: survivingVersionsByGroup,
+        survivingVersionsByGroup: {
+          for (final group in plan.groups.values)
+            group.groupId: [
+              for (final version in group.versionsBefore)
+                if (!deletedMessageIds.contains(version.id)) version,
+            ],
+        },
       );
     }
     notifyListeners();
+    return deletedMessageIds;
   }
 
   /// Applies the exact revisions confirmed for one message group.
@@ -1087,9 +1011,6 @@ class HomeViewModel extends ChangeNotifier {
     final conversationId = message.conversationId;
     bool isCurrentConversation() => currentConversation?.id == conversationId;
     final keepingCurrent = !deletedMessageIds.contains(message.id);
-    final selections = isCurrentConversation()
-        ? versionSelections
-        : _chatService.getVersionSelections(conversationId);
     final streamingId = _chatActions.activeStreamingMessageId(conversationId);
     if (streamingId != null && deletedMessageIds.contains(streamingId)) {
       if (keepingCurrent &&
@@ -1109,14 +1030,7 @@ class HomeViewModel extends ChangeNotifier {
     final removedIds = await _chatService.deleteMessages(
       conversationId: conversationId,
       messageIds: deletedMessageIds,
-      versionSelectionChanges: {
-        if (!keepingCurrent)
-          gid: computeNextVersionSelection(
-            versionsBefore: versionsBefore,
-            deletedMessageIds: deletedMessageIds,
-            oldSelection: selections[gid],
-          ),
-      },
+      versionSelectionChanges: keepingCurrent ? const {} : null,
       retainedMessageId: keepingCurrent ? message.id : null,
       expectedContextState: expectedContextState,
     );

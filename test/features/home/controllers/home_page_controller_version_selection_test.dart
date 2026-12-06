@@ -222,6 +222,16 @@ class _SelectionFakeChatService extends ChatService {
   ) async => getFirstMessageIndicesForGroups(conversationId, groupIds);
 
   @override
+  Future<List<ChatMessage>> loadVersionHeadersForRevisions(
+    String conversationId,
+    Set<String> ids,
+  ) async => getMessagesForGroups(conversationId, {
+    for (final m in _messages)
+      if (m.conversationId == conversationId && ids.contains(m.id))
+        m.groupId ?? m.id,
+  });
+
+  @override
   Future<List<ChatMessage>> loadMessagesByIds(List<String> ids) async {
     final wanted = ids.toSet();
     return _messages.where((m) => wanted.contains(m.id)).toList();
@@ -253,7 +263,8 @@ class _SelectionFakeChatService extends ChatService {
   Future<Set<String>> deleteMessages({
     required String conversationId,
     required Set<String> messageIds,
-    required Map<String, int?> versionSelectionChanges,
+    required Map<String, int?>? versionSelectionChanges,
+    Set<String>? expectedGroupRevisionIds,
     String? retainedMessageId,
     String? expectedContextState,
   }) async {
@@ -629,6 +640,7 @@ void main() {
         // multi-version assistant group so delete paths exercise group APIs.
         controller!.toggleSelection('user-1', false);
 
+        final loadsBeforeDelete = service.fullLoadCalls;
         await controller!.deleteSelectedMessages(deleteAllVersions: false);
         expect(service.lastDeletedIds, {'a-v1'});
 
@@ -639,6 +651,7 @@ void main() {
         controller!.toggleSelection('user-1', false);
         await controller!.deleteSelectedMessages(deleteAllVersions: true);
         expect(service.lastDeletedIds, {'a-v0', 'a-v1'});
+        expect(service.fullLoadCalls, loadsBeforeDelete);
         expect(service.rangeQueries.where((q) => q.limit < 0), isEmpty);
 
         await tester.pumpWidget(const SizedBox.shrink());

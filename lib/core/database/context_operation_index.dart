@@ -72,6 +72,11 @@ END
   }
 
   Future<void> ensure(String id) async {
+    await _ensureInstalled();
+    await _materialize(id);
+  }
+
+  Future<void> _ensureInstalled() async {
     // A caller may roll back the transaction that first creates this index.
     // Check its presence instead of caching an installation Future in Dart.
     if (await database
@@ -82,6 +87,9 @@ END
         null) {
       await install(database);
     }
+  }
+
+  Future<void> _materialize(String id) async {
     // Lazy per-conversation materialization keeps startup independent of the
     // number and size of stored compression records.
     await database.customStatement(
@@ -95,23 +103,34 @@ AND NOT EXISTS(SELECT 1 FROM context_operation_state s WHERE s.conversation_id=c
     );
   }
 
-  Future<ContextMutationState> read(String id) async {
-    await ensure(id);
-    final row = await database
+  Future<({int truncateIndex, ContextMutationState state})> read(
+    String id,
+  ) async {
+    await _ensureInstalled();
+    Future<QueryRow?> readRow() => database
         .customSelect(
-          'SELECT revision,metadata FROM context_operation_state WHERE conversation_id=?',
+          'SELECT c.truncate_index,s.revision,s.metadata FROM context_operation_state s '
+          'JOIN conversation_rows c ON c.id=s.conversation_id WHERE s.conversation_id=?',
           variables: [Variable<String>(id)],
         )
         .getSingleOrNull();
+    var row = await readRow();
+    if (row == null) {
+      await _materialize(id);
+      row = await readRow();
+    }
     if (row == null) throw StateError('conversation_not_found');
     return (
-      revision: row.read<String>('revision'),
-      operations: [
-        for (final value in jsonDecode(row.read<String>('metadata')) as List)
-          ContextOperationMetadata.fromJson(
-            Map<String, dynamic>.from(value as Map),
-          ),
-      ],
+      truncateIndex: row.read<int>('truncate_index'),
+      state: (
+        revision: row.read<String>('revision'),
+        operations: [
+          for (final value in jsonDecode(row.read<String>('metadata')) as List)
+            ContextOperationMetadata.fromJson(
+              Map<String, dynamic>.from(value as Map),
+            ),
+        ],
+      ),
     );
   }
 }

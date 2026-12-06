@@ -11,6 +11,9 @@ import 'workspace_paths.dart';
 /// editors and processes started outside these tools do not share this lock.
 class WorkspaceFileCoordinator {
   static final _pending = <_FileOperation>[];
+
+  /// Includes both acquired scopes and waiters already ordered behind them.
+  static bool get hasPendingOperations => _pending.isNotEmpty;
   static final _changes = StreamController<String>.broadcast(sync: true);
   static Stream<String> get changes => _changes.stream;
   static void changed(String path) => _changes.add(path);

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/models/message_version_selection.dart';
 import 'package:Kelivo/features/home/controllers/home_view_model.dart';
 
 ChatMessage _message(String id, int version) {
@@ -14,11 +15,11 @@ ChatMessage _message(String id, int version) {
 }
 
 void main() {
-  group('HomeViewModel.computeNextVersionSelection', () {
+  group('nextMessageVersionAfterDeletion', () {
     test('删除较早版本时保留当前真实版本号', () {
       final versions = <ChatMessage>[_message('v0', 0), _message('v2', 2)];
 
-      final nextSelection = HomeViewModel.computeNextVersionSelection(
+      final nextSelection = nextMessageVersionAfterDeletion(
         versionsBefore: versions,
         deletedMessageIds: const {'v0'},
         oldSelection: 2,
@@ -30,7 +31,7 @@ void main() {
     test('删除当前首个版本时会落到下一个真实版本号', () {
       final versions = <ChatMessage>[_message('v0', 0), _message('v2', 2)];
 
-      final nextSelection = HomeViewModel.computeNextVersionSelection(
+      final nextSelection = nextMessageVersionAfterDeletion(
         versionsBefore: versions,
         deletedMessageIds: const {'v0'},
         oldSelection: 0,
@@ -42,7 +43,7 @@ void main() {
     test('删除全部版本时会清空选中状态', () {
       final versions = <ChatMessage>[_message('v0', 0), _message('v1', 1)];
 
-      final nextSelection = HomeViewModel.computeNextVersionSelection(
+      final nextSelection = nextMessageVersionAfterDeletion(
         versionsBefore: versions,
         deletedMessageIds: const {'v0', 'v1'},
         oldSelection: 1,
@@ -69,14 +70,21 @@ void main() {
       final plan = HomeViewModel.buildBatchDeletePlan(
         messages: versions,
         selectedMessageIds: const {'v0', 'v2', 'user-1'},
-        versionSelections: const {'group-1': 2},
       );
 
       expect(plan.groups, hasLength(2));
       expect(plan.groups['group-1']!.deletedMessageIds, {'v0', 'v2'});
-      expect(plan.nextVersionSelections['group-1'], 1);
+      final remaining = plan.groups['group-1']!;
+      expect(
+        nextMessageVersionAfterDeletion(
+          versionsBefore: remaining.versionsBefore,
+          deletedMessageIds: remaining.deletedMessageIds,
+          oldSelection: 2,
+        ),
+        1,
+      );
       expect(plan.groups['user-1']!.deletedMessageIds, {'user-1'});
-      expect(plan.nextVersionSelections.containsKey('user-1'), isFalse);
+      expect(plan.clearedVersionSelectionGroupIds, isNot(contains('group-1')));
     });
 
     test('删除全部版本会扩展选中消息所在消息组的所有版本', () {
@@ -97,7 +105,6 @@ void main() {
       final plan = HomeViewModel.buildBatchDeletePlan(
         messages: versions,
         selectedMessageIds: const {'v1', 'assistant-2'},
-        versionSelections: const {'group-1': 1},
         deleteAllVersions: true,
       );
 
@@ -137,7 +144,6 @@ void main() {
         ),
       ];
       const selected = {'v0', 'v2', 'user-1'};
-      const selections = {'group-1': 2};
 
       // Mirror the scoped load in deleteMessages: keep only the groups the
       // selected revisions belong to.
@@ -155,13 +161,11 @@ void main() {
         final full = HomeViewModel.buildBatchDeletePlan(
           messages: messages,
           selectedMessageIds: selected,
-          versionSelections: selections,
           deleteAllVersions: deleteAllVersions,
         );
         final narrowed = HomeViewModel.buildBatchDeletePlan(
           messages: scoped,
           selectedMessageIds: selected,
-          versionSelections: selections,
           deleteAllVersions: deleteAllVersions,
         );
 
@@ -176,12 +180,7 @@ void main() {
             narrowedGroup.versionsBefore.map((message) => message.id),
             entry.value.versionsBefore.map((message) => message.id),
           );
-          expect(
-            narrowedGroup.nextVersionSelection,
-            entry.value.nextVersionSelection,
-          );
         }
-        expect(narrowed.nextVersionSelections, full.nextVersionSelections);
         expect(
           narrowed.clearedVersionSelectionGroupIds,
           full.clearedVersionSelectionGroupIds,

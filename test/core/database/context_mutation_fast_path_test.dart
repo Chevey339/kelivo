@@ -30,6 +30,117 @@ SELECT 'm'||n,'c',CASE WHEN n%2=0 THEN 'user' ELSE 'assistant' END,1,n,0 FROM se
   });
   tearDown(() => repo.close());
 
+  test(
+    'counts after deletion leave a restored timeline unmaterialized',
+    () async {
+      Future<bool> hasTimeline() async =>
+          (await db
+                  .customSelect(
+                    "SELECT 1 FROM sqlite_master WHERE name='timeline_state'",
+                  )
+                  .get())
+              .isNotEmpty;
+      expect(await hasTimeline(), isFalse);
+      expect(await repo.getMessageCount('c'), 558);
+      await repo.deleteMessages(
+        conversationId: 'c',
+        messageIds: {'m3'},
+        versionSelectionChanges: {},
+        includeMessageIds: false,
+      );
+      expect(await repo.getMessageCount('c'), 557);
+      expect(await hasTimeline(), isFalse);
+    },
+  );
+
+  test('a stale group snapshot cannot remove newly edited history', () async {
+    final result = await repo.deleteMessages(
+      conversationId: 'c',
+      messageIds: {'m1'},
+      versionSelectionChanges: {'m1': null},
+      expectedGroupRevisionIds: {'m1'},
+    );
+    expect(result, isNull);
+    final current = await repo.getMessageVersionHeaders('c', ['m1']);
+    expect(current.map((m) => m.id), ['m1', 'a1']);
+    final retried = await repo.deleteMessages(
+      conversationId: 'c',
+      messageIds: {'m1', 'a1'},
+      versionSelectionChanges: {'m1': null},
+      expectedGroupRevisionIds: {'m1', 'a1'},
+    );
+    expect(retried!.messages.map((m) => m.id), ['m1', 'a1']);
+  });
+
+  test(
+    'interactive deletion respects a committed version switch and gaps',
+    () async {
+      await db.customStatement(
+        "INSERT INTO message_rows(id,conversation_id,role,timestamp,message_order,group_id,version) VALUES('a3','c','assistant',1,558,'m1',3)",
+      );
+      await repo.setSelectedVersion(
+        conversationId: 'c',
+        groupId: 'm1',
+        version: 3,
+      );
+      await repo.deleteMessages(
+        conversationId: 'c',
+        messageIds: {'a1'},
+        expectedGroupRevisionIds: {'m1', 'a1', 'a3'},
+        versionSelectionChanges: null,
+      );
+      expect((await repo.getConversation('c'))!.versionSelections['m1'], 3);
+      await repo.deleteMessages(
+        conversationId: 'c',
+        messageIds: {'a3'},
+        expectedGroupRevisionIds: {'m1', 'a3'},
+        versionSelectionChanges: null,
+      );
+      expect((await repo.getConversation('c'))!.versionSelections['m1'], 0);
+    },
+  );
+
+  test('bulk deletion keeps the surviving anchor and scopes every batch', () async {
+    await db.customStatement(
+      "INSERT INTO conversation_rows(id,title,created_at,updated_at) VALUES('other','Other',1,1)",
+    );
+    await db.customStatement(
+      "INSERT INTO message_rows(id,conversation_id,role,timestamp,message_order,group_id) VALUES('foreign','other','assistant',1,0,'m1')",
+    );
+    final ids = {
+      for (var i = 0; i < 505; i++)
+        if (i != 2) 'm$i',
+    };
+    await repo.favorites.add('m503');
+    await repo.favorites.add('a1');
+    await expectLater(
+      repo.deleteMessages(
+        conversationId: 'c',
+        messageIds: {...ids, 'foreign'},
+        versionSelectionChanges: {},
+      ),
+      throwsStateError,
+    );
+    expect(await repo.getMessageCount('c'), 558);
+    expect(await repo.favorites.countAmong(['m503', 'a1']), 2);
+
+    final result = await repo.deleteMessages(
+      conversationId: 'c',
+      messageIds: ids,
+      versionSelectionChanges: {},
+      includeMessageIds: false,
+    );
+    expect(result!.messages.map((m) => m.id).toSet(), ids);
+    expect(result.anchorReplacements, {'m1': 'a1'});
+    expect(await repo.getMessageIds('c'), [
+      'a1',
+      'm2',
+      for (var i = 505; i <= 556; i++) 'm$i',
+    ]);
+    expect(await repo.favorites.countAmong(['m503', 'a1']), 1);
+    expect(await repo.getMessageIds('other'), ['foreign']);
+  });
+
   ContextOperation operation({String summary = 'summary'}) => ContextOperation(
     id: 's',
     kind: ContextOperationKind.compress,

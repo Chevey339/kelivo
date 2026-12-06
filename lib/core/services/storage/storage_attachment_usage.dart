@@ -308,20 +308,30 @@ class StorageAttachmentUsage {
   }) async {
     final sessions =
         sessionsDirectory ?? await AppDirectories.getSessionsDirectory();
+    if (!includeOrphans) {
+      // An empty observation can complete without a worker or a lock. An
+      // overlapping tool may still create a session, so honor existing
+      // waiters and always recheck under the directory lock before deleting.
+      if (!WorkspaceFileCoordinator.hasPendingOperations &&
+          ((sessionsDirectory != null && !await sessions.exists()) ||
+              await sessions.list(followLinks: false).isEmpty) &&
+          !WorkspaceFileCoordinator.hasPendingOperations) {
+        return (bytes: 0, files: 0, directories: 0);
+      }
+      return WorkspaceFileCoordinator.run(
+        sessions.path,
+        () => Isolate.run(() => _pruneEmptySessions(sessions)),
+      );
+    }
     final root = (await AppDirectories.getContentDirectory()).path;
     final databasePath = p.join(
       (await AppDirectories.getAppDataDirectory()).path,
       AppDatabase.databaseFileName,
     );
-    final transient = includeOrphans
-        ? AttachmentFileLock.captureTransient()
-        : null;
+    final transient = AttachmentFileLock.captureTransient();
     return WorkspaceFileCoordinator.run(
       sessions.path,
       () => Isolate.run(() {
-        // Empty roots contain no user data. Avoid a database writer lock (and
-        // a full reference scan) for the routine post-deletion pruning pass.
-        if (!includeOrphans) return _pruneEmptySessions(sessions);
         if (!sessions.existsSync() ||
             sessions.listSync(followLinks: false).isEmpty) {
           return (bytes: 0, files: 0, directories: 0);
@@ -339,7 +349,7 @@ class StorageAttachmentUsage {
                 : _readReferences(database, true, root),
           );
           usage.includeConversations(
-            transient!.resolve(),
+            transient.resolve(),
             generationActive: transient.generationActive,
           );
           usage._protected.addAll(usage._resolveSet(protectedPaths));
@@ -375,9 +385,8 @@ class StorageAttachmentUsage {
             );
             if (!empty && usage.hasReferencesWithin(session.path)) continue;
             if (!empty &&
-                !(includeOrphans &&
-                    !usage._references.hasActiveGenerations &&
-                    !ids.contains(p.basename(session.path)))) {
+                (usage._references.hasActiveGenerations ||
+                    ids.contains(p.basename(session.path)))) {
               continue;
             }
             final size = content.fold<int>(

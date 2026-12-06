@@ -178,19 +178,24 @@ void main() {
       final result = await repository.deleteMessages(
         conversationId: 'conversation-1',
         messageIds: {'message-v0', 'user-1'},
-        versionSelectionChanges: const {'group-1': 0},
+        versionSelectionChanges: const {
+          'group-1': 0,
+          'user-2': 12,
+          'missing-group': 3,
+        },
       );
 
       expect(result?.messages.map((message) => message.id), [
         'message-v0',
         'user-1',
       ]);
+      expect(result?.conversation.messageIds, ['message-v1', 'user-2']);
       expect(await repository.getMessageIds('conversation-1'), [
         'message-v1',
         'user-2',
       ]);
       final persisted = await repository.getConversation('conversation-1');
-      expect(persisted?.versionSelections, const {'group-1': 1});
+      expect(persisted?.versionSelections, const {'group-1': 1, 'user-2': 0});
       expect(persisted?.chatSuggestions, isEmpty);
       expect(await repository.getToolEvents('message-v0'), isEmpty);
       expect(await repository.getGeminiThoughtSignature('message-v0'), isNull);

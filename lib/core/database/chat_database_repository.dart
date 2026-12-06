@@ -43,6 +43,7 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:uuid/uuid.dart';
 
 import '../models/chat_message.dart';
+import '../models/message_version_selection.dart';
 import '../models/context_operation.dart';
 import '../models/context_operation_summary.dart';
 import '../models/compress_context_options.dart';
@@ -177,6 +178,7 @@ typedef PersistedChatMessage = ({
 typedef DeletedMessagesResult = ({
   Conversation conversation,
   List<ChatMessage> messages,
+  Map<String, String> anchorReplacements,
 });
 
 typedef GenerationBeginResult = ({
@@ -2514,28 +2516,30 @@ class ChatDatabaseRepository {
     );
   });
 
-  Future<Conversation?> getConversation(String id) async {
+  Future<Conversation?> getConversation(
+    String id, {
+    bool includeMessageIds = true,
+  }) async {
     return _observer.measure(ChatDatabaseOperation.queryConversation, () async {
       final row = await (_db.select(
         _db.conversationRows,
       )..where((t) => t.id.equals(id))).getSingleOrNull();
       if (row == null) return null;
-      return _conversationFromRow(row);
+      return _conversationFromRow(row, includeMessageIds: includeMessageIds);
     }, resultCount: (conversation) => conversation == null ? 0 : 1);
   }
 
   Future<int> getMessageCount(String conversationId) async {
     return _observer.measure(ChatDatabaseOperation.queryMessageCount, () async {
-      if ((await _timelineSource(conversationId)).isNotEmpty) {
-        final row = await _db
-            .customSelect(
-              'SELECT COUNT(*) AS n FROM message_rows WHERE conversation_id=?',
-              variables: [Variable<String>(conversationId)],
-            )
-            .getSingle();
-        return row.read<int>('n');
-      }
-      return _indexedMessageCount(conversationId);
+      final count = await _timelineIndex.readyMessageCount(conversationId);
+      if (count != null) return count;
+      final row = await _db
+          .customSelect(
+            'SELECT COUNT(*) AS n FROM message_rows WHERE conversation_id=?',
+            variables: [Variable<String>(conversationId)],
+          )
+          .getSingle();
+      return row.read<int>('n');
     }, resultCount: (count) => count);
   }
 
@@ -4040,24 +4044,46 @@ ORDER BY m.message_order DESC LIMIT 20
   Future<List<ChatMessage>> getMessageVersionHeaders(
     String conversationId,
     Iterable<String> groupIds,
+  ) => _versionHeadersForGroups(
+    conversationId,
+    groupIds,
+    'SELECT value FROM json_each(?2)',
+  );
+
+  Future<List<ChatMessage>> getVersionHeadersForRevisions(
+    String conversationId,
+    Set<String> revisionIds,
+  ) => _versionHeadersForGroups(conversationId, revisionIds, '''
+    SELECT DISTINCT COALESCE(m.group_id,m.id) FROM json_each(?2) ids
+    CROSS JOIN message_rows m ON m.id=ids.value WHERE m.conversation_id=?1
+  ''');
+
+  /// Drive both indexed lookups from the requested groups. A revision whose
+  /// group_id is null can still anchor siblings whose group_id is its id.
+  Future<List<ChatMessage>> _versionHeadersForGroups(
+    String conversationId,
+    Iterable<String> ids,
+    String groupQuery,
   ) async {
-    final ids = groupIds.toSet();
     if (ids.isEmpty) return const [];
-    final placeholders = List.filled(ids.length, '?').join(',');
+    const columns =
+        'm.id,m.role,m.timestamp,m.group_id,m.version,m.message_order';
     final rows = await _db
         .customSelect(
-          'SELECT id,role,timestamp,group_id,version,message_order FROM message_rows '
-          'WHERE conversation_id=? AND group_id IN ($placeholders) '
-          'UNION ALL '
-          'SELECT id,role,timestamp,group_id,version,message_order FROM message_rows '
-          'WHERE conversation_id=? AND group_id IS NULL AND id IN ($placeholders) '
-          'ORDER BY message_order',
+          '''
+WITH groups(id) AS MATERIALIZED ($groupQuery)
+SELECT $columns FROM groups g CROSS JOIN message_rows m
+  ON m.conversation_id=?1 AND m.group_id=g.id
+UNION ALL
+SELECT $columns FROM groups g CROSS JOIN message_rows m ON m.id=g.id
+WHERE m.conversation_id=?1 AND m.group_id IS NULL
+ORDER BY message_order
+''',
           variables: [
             Variable<String>(conversationId),
-            ...ids.map(Variable<String>.new),
-            Variable<String>(conversationId),
-            ...ids.map(Variable<String>.new),
+            Variable<String>(jsonEncode(ids.toSet().toList())),
           ],
+          readsFrom: {_db.messageRows},
         )
         .get();
     return [
@@ -4070,7 +4096,7 @@ ORDER BY m.message_order DESC LIMIT 20
           timestamp: _dateTimeFromSqlite(row.data['timestamp']),
           groupId: row.readNullable<String>('group_id'),
           version: row.read<int>('version'),
-        ),
+        )..hydrateStorageOrder(row.read<int>('message_order')),
     ];
   }
 
@@ -4640,6 +4666,12 @@ ORDER BY m.message_order DESC LIMIT 20
       [revisionId, assetId],
     );
   }
+
+  Future<bool> hasTrackedAssets() async =>
+      await _db
+          .customSelect('SELECT 1 FROM asset_rows LIMIT 1')
+          .getSingleOrNull() !=
+      null;
 
   Future<int> getAttachmentRetentionDays() async => AttachmentRetention.days(
     await BusinessRepository(
@@ -5832,41 +5864,42 @@ ORDER BY m.message_order DESC LIMIT 20
     );
   }
 
+  Future<int> _groupAnchorOrder(String conversationId, String groupId) async {
+    await _timelineIndex.ensureConversation(conversationId);
+    final row = await _db
+        .customSelect(
+          'SELECT anchor_order FROM timeline_group_rows WHERE conversation_id=? AND group_id=?',
+          variables: [
+            Variable<String>(conversationId),
+            Variable<String>(groupId),
+          ],
+        )
+        .getSingleOrNull();
+    if (row == null) throw StateError('linear_message_group_missing');
+    return row.read<int>('anchor_order');
+  }
+
   Future<Conversation> _truncateLinearMessageGroupsAfter({
     required Conversation conversation,
     required String anchorGroupId,
   }) async {
-    final rows =
-        await (_db.select(_db.messageRows)
-              ..where((row) => row.conversationId.equals(conversation.id))
-              ..orderBy([(row) => OrderingTerm.asc(row.messageOrder)]))
-            .get();
-    final firstOrderByGroup = <String, int>{};
-    for (final row in rows) {
-      final groupId = row.groupId ?? row.id;
-      final current = firstOrderByGroup[groupId];
-      if (current == null || row.messageOrder < current) {
-        firstOrderByGroup[groupId] = row.messageOrder;
-      }
-    }
-    final anchorOrder = firstOrderByGroup[anchorGroupId];
-    if (anchorOrder == null) {
-      throw StateError('linear_message_group_missing');
-    }
-    final trailingGroupIds = {
-      for (final entry in firstOrderByGroup.entries)
-        if (entry.value > anchorOrder) entry.key,
-    };
-    if (trailingGroupIds.isEmpty) return conversation;
-
-    final trailing = rows
-        .where((row) => trailingGroupIds.contains(row.groupId ?? row.id))
-        .toList(growable: false);
+    final anchor = await _groupAnchorOrder(conversation.id, anchorGroupId);
+    final trailing = await _db
+        .customSelect(
+          '''
+SELECT r.revision_id, g.group_id FROM timeline_group_rows g
+CROSS JOIN timeline_revision_rows r ON r.conversation_id=g.conversation_id AND r.group_id=g.group_id
+WHERE g.conversation_id=? AND g.anchor_order>?
+''',
+          variables: [Variable<String>(conversation.id), Variable<int>(anchor)],
+        )
+        .get();
+    if (trailing.isEmpty) return conversation;
     final deleted = await _deleteMessages(
       conversationId: conversation.id,
-      messageIds: trailing.map((row) => row.id).toSet(),
+      messageIds: {for (final row in trailing) row.read<String>('revision_id')},
       versionSelectionChanges: {
-        for (final groupId in trailingGroupIds) groupId: null,
+        for (final row in trailing) row.read<String>('group_id'): null,
       },
     );
     return deleted?.conversation ?? conversation;
@@ -6135,7 +6168,7 @@ ORDER BY m.message_order DESC LIMIT 20
                 ..where((row) => row.id.equals(originalRow.conversationId)))
               .getSingleOrNull();
       if (conversationRow == null) return null;
-      await _assertContextState(
+      final checkedState = await _assertContextState(
         originalRow.conversationId,
         expectedContextState,
       );
@@ -6143,7 +6176,9 @@ ORDER BY m.message_order DESC LIMIT 20
       await _invalidateEmptyAcknowledgement();
       // Metadata only — body text is written via message parts.
       final groupId = originalRow.groupId ?? originalRow.id;
-      await _revokeContextForGroups(originalRow.conversationId, {groupId});
+      await _revokeContextForGroups(originalRow.conversationId, {
+        groupId,
+      }, checkedState: checkedState);
       final maxVersion = _db.messageRows.version.max();
       final maxVersionRow =
           await (_db.selectOnly(_db.messageRows)
@@ -6236,9 +6271,7 @@ ORDER BY m.message_order DESC LIMIT 20
           await _upsertProviderArtifact(message.id, artifact.kind, payload);
         }
       }
-      await (_db.update(_db.conversationRows)
-            ..where((row) => row.id.equals(conversation.id)))
-          .write(_conversationCompanion(conversation));
+      await _writeConversationVersions(conversation);
       if (draftSubmission != null) {
         await composerDrafts.consumeInTransaction(draftSubmission);
       }
@@ -6276,16 +6309,18 @@ ORDER BY m.message_order DESC LIMIT 20
       throw ArgumentError.value(version, 'version', 'must not be negative');
     }
     return _db.transaction(() async {
-      await _assertContextState(conversationId, expectedContextState);
+      final checkedState = await _assertContextState(
+        conversationId,
+        expectedContextState,
+      );
       final row =
           await (_db.select(_db.conversationRows)..where(
                 (conversation) => conversation.id.equals(conversationId),
               ))
               .getSingleOrNull();
       if (row == null) return null;
-      if (expectedContextState == null) {
-        await readContextMutationState(conversationId);
-      }
+      final state =
+          checkedState ?? await _readContextMutationState(conversationId);
       final current = await _conversationFromRow(row, includeMessageIds: false);
       final selections = Map<String, int>.from(current.versionSelections);
       if (version == null) {
@@ -6294,19 +6329,40 @@ ORDER BY m.message_order DESC LIMIT 20
         selections[groupId] = version;
       }
       if (jsonEncode(selections) != jsonEncode(current.versionSelections)) {
-        await _revokeContextForGroups(conversationId, {groupId});
+        await _revokeContextForGroups(conversationId, {
+          groupId,
+        }, checkedState: state);
       }
       final conversation = current.copyWith(
         truncateIndex: -1,
         versionSelections: selections,
         updatedAt: DateTime.now(),
       );
-      await (_db.update(_db.conversationRows)
-            ..where((conversation) => conversation.id.equals(conversationId)))
-          .write(_conversationCompanion(conversation));
+      await _writeConversationVersions(conversation);
       return conversation;
     });
   }
+
+  // Updating the conversation primary key, even to itself, makes SQLite check
+  // its foreign keys against the entire message history.
+  Future<int> _writeConversationVersions(
+    Conversation conversation, {
+    bool clearSuggestions = false,
+  }) =>
+      (_db.update(
+        _db.conversationRows,
+      )..where((row) => row.id.equals(conversation.id))).write(
+        ConversationRowsCompanion(
+          updatedAt: Value(conversation.updatedAt),
+          truncateIndex: Value(conversation.truncateIndex),
+          versionSelectionsJson: Value(
+            jsonEncode(conversation.versionSelections),
+          ),
+          chatSuggestionsJson: clearSuggestions
+              ? const Value('[]')
+              : const Value.absent(),
+        ),
+      );
 
   Future<void> putMigrationBatch({
     required List<Conversation> conversations,
@@ -7990,13 +8046,23 @@ ORDER BY m.message_order DESC LIMIT 20
     return query.get();
   }
 
+  Future<String?> getMessageConversationId(String messageId) async {
+    final row =
+        await (_db.selectOnly(_db.messageRows)
+              ..addColumns([_db.messageRows.conversationId])
+              ..where(_db.messageRows.id.equals(messageId)))
+            .getSingleOrNull();
+    return row?.read(_db.messageRows.conversationId);
+  }
+
   Future<void> deleteMessage(String messageId) async {
-    final row = await getMessage(messageId);
-    if (row == null) return;
+    final conversationId = await getMessageConversationId(messageId);
+    if (conversationId == null) return;
     await deleteMessages(
-      conversationId: row.conversationId,
+      conversationId: conversationId,
       messageIds: {messageId},
       versionSelectionChanges: const {},
+      includeMessageIds: false,
     );
   }
 
@@ -8008,25 +8074,40 @@ ORDER BY m.message_order DESC LIMIT 20
     if (messageIds.isEmpty || messageIds.contains(retainedMessageId)) {
       return false;
     }
-    final window = await loadLinearMessageWindow(
-      conversationId: conversationId,
-      aroundRevisionId: retainedMessageId,
-      limit: 1,
-    );
-    final slot = window.slots.singleOrNull;
-    if (slot == null ||
-        slot.revisionId != retainedMessageId ||
-        slot.versionCount != messageIds.length + 1) {
-      return false;
-    }
-    final ids = await getMessageIdsForGroups(conversationId, {slot.groupId});
-    return ids.containsAll(messageIds);
+    await _timelineIndex.ensureConversation(conversationId);
+    // Confirm exact group membership and its current selection, without
+    // counting earlier slots just to find the retained revision's index.
+    final row = await _db
+        .customSelect(
+          '''
+SELECT g.version_count, ${MessageTimelineIndex.selectedRevision('g')} AS selected_id,
+  (SELECT COUNT(*) FROM json_each(?3) ids
+   CROSS JOIN timeline_revision_rows r ON r.revision_id=ids.value
+   WHERE r.conversation_id=g.conversation_id AND r.group_id=g.group_id) AS matched
+FROM timeline_revision_rows kept
+JOIN timeline_group_rows g ON g.conversation_id=kept.conversation_id AND g.group_id=kept.group_id
+LEFT JOIN timeline_selection_rows s ON s.conversation_id=g.conversation_id AND s.group_id=g.group_id
+WHERE kept.conversation_id=?1 AND kept.revision_id=?2
+''',
+          variables: [
+            Variable<String>(conversationId),
+            Variable<String>(retainedMessageId),
+            Variable<String>(jsonEncode(messageIds.toList())),
+          ],
+        )
+        .getSingleOrNull();
+    return row != null &&
+        row.read<String>('selected_id') == retainedMessageId &&
+        row.read<int>('version_count') == messageIds.length + 1 &&
+        row.read<int>('matched') == messageIds.length;
   });
 
   Future<DeletedMessagesResult?> deleteMessages({
     required String conversationId,
     required Set<String> messageIds,
-    required Map<String, int?> versionSelectionChanges,
+    required Map<String, int?>? versionSelectionChanges,
+    Set<String>? expectedGroupRevisionIds,
+    bool includeMessageIds = true,
     String? retainedMessageId,
     String? expectedContextState,
   }) {
@@ -8034,10 +8115,16 @@ ORDER BY m.message_order DESC LIMIT 20
       ChatDatabaseOperation.commandDeleteMessages,
       () async {
         return _deleteMessages(
+          includeMessageIds: includeMessageIds,
+          expectedGroupRevisionIds: expectedGroupRevisionIds == null
+              ? null
+              : Set.unmodifiable(expectedGroupRevisionIds),
           expectedContextState: expectedContextState,
           conversationId: conversationId,
-          messageIds: messageIds,
-          versionSelectionChanges: versionSelectionChanges,
+          messageIds: Set.unmodifiable(messageIds),
+          versionSelectionChanges: versionSelectionChanges == null
+              ? null
+              : Map.unmodifiable(versionSelectionChanges),
           retainedMessageId: retainedMessageId,
         );
       },
@@ -8047,12 +8134,15 @@ ORDER BY m.message_order DESC LIMIT 20
   Future<DeletedMessagesResult?> _deleteMessages({
     required String conversationId,
     required Set<String> messageIds,
-    required Map<String, int?> versionSelectionChanges,
+    required Map<String, int?>? versionSelectionChanges,
+    Set<String>? expectedGroupRevisionIds,
+    bool includeMessageIds = false,
     String? retainedMessageId,
     String? expectedContextState,
   }) async {
     if (messageIds.isEmpty) return null;
-    for (final entry in versionSelectionChanges.entries) {
+    for (final entry
+        in (versionSelectionChanges ?? const <String, int?>{}).entries) {
       if (entry.key.isEmpty || (entry.value != null && entry.value! < 0)) {
         throw ArgumentError.value(
           versionSelectionChanges,
@@ -8062,19 +8152,31 @@ ORDER BY m.message_order DESC LIMIT 20
       }
     }
     return _writeTransaction(() async {
-      await _assertContextState(conversationId, expectedContextState);
+      final checkedState = await _assertContextState(
+        conversationId,
+        expectedContextState,
+      );
       final conversationRow = await (_db.select(
         _db.conversationRows,
       )..where((row) => row.id.equals(conversationId))).getSingleOrNull();
       if (conversationRow == null) return null;
-      final rows =
-          await (_db.select(_db.messageRows)
-                ..where((row) => row.conversationId.equals(conversationId))
-                ..orderBy([(row) => OrderingTerm.asc(row.messageOrder)]))
-              .get();
-      final deletedRows = rows
-          .where((row) => messageIds.contains(row.id))
-          .toList(growable: false);
+      final headers = await getVersionHeadersForRevisions(
+        conversationId,
+        messageIds,
+      );
+      // A concurrent edit may have committed before the service published its
+      // revision. Apply only the group membership the window will display.
+      if (expectedGroupRevisionIds != null &&
+          (headers.length != expectedGroupRevisionIds.length ||
+              headers.any(
+                (row) => !expectedGroupRevisionIds.contains(row.id),
+              ))) {
+        return null;
+      }
+      final deletedRows = [
+        for (final header in headers)
+          if (messageIds.contains(header.id)) header,
+      ];
       if (deletedRows.isEmpty) return null;
       // Only inactive siblings may be removed without invalidating context.
       // Recheck the confirmed set and selection inside the write transaction.
@@ -8090,94 +8192,6 @@ ORDER BY m.message_order DESC LIMIT 20
         throw StateError('delete_messages_not_found');
       }
 
-      // Version groups are anchored at MIN(message_order) in the timeline
-      // queries, while appended revisions get end-of-conversation orders.
-      // Deleting the anchor row would therefore make the surviving revisions
-      // drift to the appended position (e.g. edit mid-conversation, then
-      // delete the old version -> group jumps to the bottom). Keep the group
-      // in place by moving the earliest surviving revision back onto the
-      // freed anchor order. The anchor slot is guaranteed free: it belonged
-      // to a row of this same group that is deleted in this transaction, and
-      // distinct groups never share an anchor row.
-      final anchorRewrites = <String, int>{};
-      final rowsByGroup = <String, List<MessageRow>>{};
-      for (final row in rows) {
-        rowsByGroup
-            .putIfAbsent(row.groupId ?? row.id, () => <MessageRow>[])
-            .add(row);
-      }
-      for (final group in rowsByGroup.values) {
-        // `rows` is ordered by message_order, so group.first is the anchor.
-        final anchor = group.first;
-        if (!messageIds.contains(anchor.id)) continue;
-        MessageRow? survivor;
-        for (final row in group) {
-          if (!messageIds.contains(row.id)) {
-            survivor = row;
-            break;
-          }
-        }
-        if (survivor == null) continue;
-        anchorRewrites[survivor.id] = anchor.messageOrder;
-      }
-
-      final remainingRows = rows
-          .where((row) => !messageIds.contains(row.id))
-          .toList(growable: false);
-      final effectiveOrders = <String, int>{
-        for (final row in remainingRows)
-          row.id: anchorRewrites[row.id] ?? row.messageOrder,
-      };
-      final orderedIds = remainingRows.map((row) => row.id).toList()
-        ..sort((a, b) => effectiveOrders[a]!.compareTo(effectiveOrders[b]!));
-
-      await _revokeContextForGroups(
-        conversationId,
-        {
-          if (retainedMessageId == null)
-            for (final row in deletedRows) row.groupId ?? row.id,
-          ...versionSelectionChanges.keys,
-        },
-        removedGroups: {
-          if (retainedMessageId == null)
-            for (final row in deletedRows)
-              if (!remainingRows.any(
-                (remaining) =>
-                    (remaining.groupId ?? remaining.id) ==
-                    (row.groupId ?? row.id),
-              ))
-                row.groupId ?? row.id,
-        },
-      );
-      final deletedIds = deletedRows
-          .map((row) => row.id)
-          .toList(growable: false);
-      genUiStates.invalidateAfterCommit(revisions: deletedIds.toSet());
-      await (_db.delete(
-        _db.generationRunRows,
-      )..where((row) => row.targetRevisionId.isIn(deletedIds))).go();
-      await (_db.delete(
-        _db.providerArtifactRows,
-      )..where((row) => row.revisionId.isIn(deletedIds))).go();
-      await (_db.delete(_db.extensionEntityRows)..where(
-            (row) =>
-                row.kind.equals(MessageFavoritesRepository.kind) &
-                row.id.isIn(deletedIds),
-          ))
-          .go();
-      await (_db.delete(
-        _db.messageRows,
-      )..where((row) => row.id.isIn(deletedIds))).go();
-      for (final rewrite in anchorRewrites.entries) {
-        await (_db.update(
-          _db.messageRows,
-        )..where((row) => row.id.equals(rewrite.key))).write(
-          MessageRowsCompanion(
-            messageOrder: Value(rewrite.value),
-            updatedAt: Value(DateTime.now().toUtc()),
-          ),
-        );
-      }
       final currentConversation = await _conversationFromRow(
         conversationRow,
         includeMessageIds: false,
@@ -8185,7 +8199,19 @@ ORDER BY m.message_order DESC LIMIT 20
       final selections = Map<String, int>.from(
         currentConversation.versionSelections,
       );
-      for (final entry in versionSelectionChanges.entries) {
+      final byGroup = headers.groupListsBy(ContextHistory.group);
+      // A version switch may have committed before the new body is visible.
+      final changes =
+          versionSelectionChanges ??
+          {
+            for (final group in byGroup.entries)
+              group.key: nextMessageVersionAfterDeletion(
+                versionsBefore: group.value,
+                deletedMessageIds: messageIds,
+                oldSelection: selections[group.key],
+              ),
+          };
+      for (final entry in changes.entries) {
         final version = entry.value;
         if (version == null) {
           selections.remove(entry.key);
@@ -8193,56 +8219,124 @@ ORDER BY m.message_order DESC LIMIT 20
           selections[entry.key] = version;
         }
       }
-      final remainingByGroup = <String, List<MessageRow>>{};
-      for (final row in rows) {
-        if (messageIds.contains(row.id)) continue;
-        remainingByGroup
-            .putIfAbsent(row.groupId ?? row.id, () => <MessageRow>[])
-            .add(row);
-      }
-      for (final groupId in selections.keys.toList(growable: false)) {
-        final remaining = remainingByGroup[groupId];
-        if (remaining == null || remaining.isEmpty) {
-          selections.remove(groupId);
-          continue;
-        }
-        final selectedVersion = selections[groupId];
-        if (!remaining.any((row) => row.version == selectedVersion)) {
-          selections[groupId] = remaining
-              .map((row) => row.version)
-              .reduce((left, right) => left > right ? left : right);
+      final changedGroups = deletedRows.map(ContextHistory.group).toSet();
+      final removedGroups = <String>{};
+      final anchors = <ChatMessage, ChatMessage>{};
+      for (final entry in byGroup.entries) {
+        final versions = entry.value;
+        final anchor = versions.first;
+        if (!messageIds.contains(anchor.id)) continue;
+        final survivor = versions.firstWhereOrNull(
+          (m) => !messageIds.contains(m.id),
+        );
+        if (survivor == null) {
+          removedGroups.add(entry.key);
+          selections.remove(entry.key);
+        } else {
+          anchors[anchor] = survivor;
         }
       }
+
+      await _revokeContextForGroups(
+        conversationId,
+        {if (retainedMessageId == null) ...changedGroups, ...changes.keys},
+        checkedState: checkedState,
+        removedGroups: retainedMessageId == null ? removedGroups : const {},
+      );
+      genUiStates.invalidateAfterCommit(revisions: messageIds);
+      // Child tables without a cascading foreign key must be cleaned first.
+      // SQL parameter counts stay bounded even for a select-all deletion.
+      await _db.batch((batch) {
+        for (final ids in messageIds.slices(500)) {
+          batch.deleteWhere(
+            _db.generationRunRows,
+            (row) => row.targetRevisionId.isIn(ids),
+          );
+          batch.deleteWhere(
+            _db.providerArtifactRows,
+            (row) => row.revisionId.isIn(ids),
+          );
+          batch.deleteWhere(
+            _db.extensionEntityRows,
+            (row) =>
+                row.kind.equals(MessageFavoritesRepository.kind) &
+                row.id.isIn(ids),
+          );
+          batch.deleteWhere(_db.messageRows, (row) => row.id.isIn(ids));
+        }
+        // The deleted anchor's order is now free. Reuse it even when the
+        // surviving sibling was appended at the end of the conversation.
+        for (final entry in anchors.entries) {
+          batch.update(
+            _db.messageRows,
+            MessageRowsCompanion(
+              messageOrder: Value(entry.key.storageOrder!),
+              updatedAt: Value(DateTime.now().toUtc()),
+            ),
+            where: (row) => row.id.equals(entry.value.id),
+          );
+        }
+      });
+      await _normalizeVersionSelections(conversationId, selections);
       final conversation = currentConversation.copyWith(
         truncateIndex: -1,
-        messageIds: orderedIds,
+        messageIds: includeMessageIds
+            ? await getMessageIds(conversationId)
+            : const [],
         versionSelections: selections,
         chatSuggestions: retainedMessageId == null
             ? const <String>[]
             : currentConversation.chatSuggestions,
         updatedAt: DateTime.now(),
       );
-      await (_db.update(_db.conversationRows)
-            ..where((row) => row.id.equals(conversationId)))
-          .write(_conversationCompanion(conversation));
-      // Callers (ChatService.deleteMessages) only need message.id for cache
-      // invalidation; body text is intentionally omitted.
+      await _writeConversationVersions(
+        conversation,
+        clearSuggestions: retainedMessageId == null,
+      );
       return (
         conversation: conversation,
-        messages: [
-          for (final row in deletedRows)
-            ChatMessage(
-              id: row.id,
-              role: row.role,
-              content: '',
-              timestamp: row.timestamp,
-              conversationId: row.conversationId,
-              groupId: row.groupId,
-              version: row.version,
-            ),
-        ],
+        messages: deletedRows,
+        anchorReplacements: {
+          for (final entry in anchors.entries) entry.key.id: entry.value.id,
+        },
       );
     });
+  }
+
+  /// A deletion also repairs stale selections from imports. Probe the saved
+  /// versions by index; only missing selections need a replacement.
+  Future<void> _normalizeVersionSelections(
+    String conversationId,
+    Map<String, int> selections,
+  ) async {
+    if (selections.isEmpty) return;
+    final rows = await _db
+        .customSelect(
+          '''
+SELECT s.key AS group_id, (SELECT MAX(version) FROM (
+  SELECT MAX(m.version) AS version FROM message_rows m WHERE m.conversation_id=?1 AND m.group_id=s.key
+  UNION ALL SELECT m.version FROM message_rows m WHERE m.conversation_id=?1 AND m.id=s.key AND m.group_id IS NULL
+)) AS latest
+FROM json_each(?2) s WHERE NOT EXISTS (
+  SELECT 1 FROM message_rows m WHERE m.conversation_id=?1 AND m.group_id=s.key AND m.version=s.value
+  UNION ALL SELECT 1 FROM message_rows m WHERE m.conversation_id=?1 AND m.id=s.key AND m.group_id IS NULL AND m.version=s.value
+)
+''',
+          variables: [
+            Variable<String>(conversationId),
+            Variable<String>(jsonEncode(selections)),
+          ],
+        )
+        .get();
+    for (final row in rows) {
+      final groupId = row.read<String>('group_id');
+      final latest = row.readNullable<int>('latest');
+      if (latest == null) {
+        selections.remove(groupId);
+      } else {
+        selections[groupId] = latest;
+      }
+    }
   }
 
   Future<void> clearAllData() async {
@@ -8732,21 +8826,7 @@ ORDER BY m.message_order DESC LIMIT 20
     String conversationId,
     String groupId,
   ) async {
-    final minOrder = _db.messageRows.messageOrder.min();
-    final anchorRow =
-        await (_db.selectOnly(_db.messageRows)
-              ..addColumns([minOrder])
-              ..where(
-                _db.messageRows.conversationId.equals(conversationId) &
-                    (_db.messageRows.id.equals(groupId) |
-                        _db.messageRows.groupId.equals(groupId)),
-              ))
-            .getSingle();
-    final anchorOrder = anchorRow.read(minOrder);
-    if (anchorOrder == null) {
-      throw StateError('linear_message_group_missing');
-    }
-
+    final anchorOrder = await _groupAnchorOrder(conversationId, groupId);
     final insertionOrder = anchorOrder + 1;
     final occupied =
         await (_db.selectOnly(_db.messageRows)

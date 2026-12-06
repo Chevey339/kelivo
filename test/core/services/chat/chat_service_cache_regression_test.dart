@@ -39,6 +39,43 @@ class _DelayedSnapshotRepository extends ChatDatabaseRepository {
   Completer<void>? captured;
   Completer<void>? pageGate;
   Completer<void>? pageCaptured;
+  Future<void> Function()? afterDeleteCommit;
+  Future<void> Function(Iterable<String>)? onNextArtifactRead;
+
+  @override
+  Future<Map<String, List<Map<String, dynamic>>>> getToolEventsForMessages(
+    Iterable<String> ids,
+  ) async {
+    final events = await super.getToolEventsForMessages(ids);
+    final callback = onNextArtifactRead;
+    onNextArtifactRead = null;
+    await callback?.call(ids);
+    return events;
+  }
+
+  @override
+  Future<DeletedMessagesResult?> deleteMessages({
+    required String conversationId,
+    required Set<String> messageIds,
+    required Map<String, int?>? versionSelectionChanges,
+    Set<String>? expectedGroupRevisionIds,
+    bool includeMessageIds = true,
+    String? retainedMessageId,
+    String? expectedContextState,
+  }) async {
+    final result = await super.deleteMessages(
+      conversationId: conversationId,
+      messageIds: messageIds,
+      versionSelectionChanges: versionSelectionChanges,
+      expectedGroupRevisionIds: expectedGroupRevisionIds,
+      includeMessageIds: includeMessageIds,
+      retainedMessageId: retainedMessageId,
+      expectedContextState: expectedContextState,
+    );
+    await afterDeleteCommit?.call();
+    return result;
+  }
+
   @override
   Future<List<ChatMessage>> getMessagesByIds(
     List<String> ids, {
@@ -268,6 +305,162 @@ void main() {
       orderedEquals(remaining),
     );
   });
+
+  test(
+    'a full order read after the delete commit keeps the promoted version',
+    () async {
+      final repository = _DelayedSnapshotRepository(
+        AppDatabase.open(file: File('${tempDir.path}/kelivo.db')),
+      );
+      final service = ChatService(existingRepository: repository);
+      addTearDown(() async {
+        await service.close();
+        await repository.close();
+      });
+      await service.init();
+      final chat = await service.createConversation();
+      final original = await service.addMessage(
+        conversationId: chat.id,
+        role: 'assistant',
+        content: 'first',
+      );
+      final neighbor = await service.addMessage(
+        conversationId: chat.id,
+        role: 'user',
+        content: 'next',
+      );
+      final edited = (await service.appendMessageVersion(
+        messageId: original.id,
+        content: 'edited',
+      ))!;
+      expect(service.debugHasMessageOrderSkeleton(chat.id), isFalse);
+      repository.afterDeleteCommit = () async {
+        expect(await service.loadPersistedMessageIds(chat.id), {
+          edited.id,
+          neighbor.id,
+        });
+      };
+      await service.deleteMessages(
+        conversationId: chat.id,
+        messageIds: {original.id},
+        versionSelectionChanges: {},
+      );
+      expect(await service.getMessageIds(chat.id), [edited.id, neighbor.id]);
+      expect(service.getMessageCount(chat.id), 2);
+    },
+  );
+
+  for (final keepEdit in [false, true]) {
+    test(
+      'an edit published after deletion uses the committed history (keep edit: $keepEdit)',
+      () async {
+        final repository = _DelayedSnapshotRepository(
+          AppDatabase.open(file: File('${tempDir.path}/kelivo.db')),
+        );
+        final service = ChatService(
+          existingRepository: repository,
+          safeLaunch: true,
+        );
+        addTearDown(() async {
+          await service.close();
+          await repository.close();
+        });
+        await service.init();
+        final chat = await service.createConversation();
+        final original = await service.addMessage(
+          conversationId: chat.id,
+          role: 'assistant',
+          content: 'old',
+        );
+        final neighbor = keepEdit
+            ? await service.addMessage(
+                conversationId: chat.id,
+                role: 'user',
+                content: 'next',
+              )
+            : null;
+        repository.onNextArtifactRead = (ids) async {
+          final editedId = ids.single;
+          await service.deleteMessages(
+            conversationId: chat.id,
+            messageIds: {original.id, if (!keepEdit) editedId},
+            versionSelectionChanges: null,
+          );
+          await service.loadTimelinePage(chat.id);
+        };
+        final edited = await service.appendMessageVersion(
+          messageId: original.id,
+          content: 'new',
+        );
+        if (keepEdit) {
+          expect(edited!.storageOrder, original.storageOrder);
+        } else {
+          expect(edited, isNull);
+        }
+        final expected = [
+          if (keepEdit) edited!.id,
+          if (neighbor != null) neighbor.id,
+        ];
+        expect(
+          (await service.loadMessages(chat.id)).map((m) => m.id),
+          expected,
+        );
+        expect(
+          (await service.loadTimelinePage(
+            chat.id,
+          ))!.slots.map((s) => s.message.id),
+          expected,
+        );
+        expect(await repository.getMessageIds(chat.id), expected);
+        expect(
+          service.getVersionSelections(chat.id),
+          (await repository.getConversation(chat.id))!.versionSelections,
+        );
+      },
+    );
+  }
+
+  for (final loadFullOrder in [false, true]) {
+    test(
+      'deleting anchors preserves order and count (full order: $loadFullOrder)',
+      () async {
+        final (service, id, ids) = await seedRestartedService(messageCount: 5);
+        await service.loadTimelinePage(id);
+        final later = (await service.appendMessageVersion(
+          messageId: ids[3],
+          content: 'later',
+        ))!;
+        final earlier = (await service.appendMessageVersion(
+          messageId: ids[1],
+          content: 'earlier',
+        ))!;
+        if (loadFullOrder) await service.loadPersistedMessageIds(id);
+        expect(service.debugHasMessageOrderSkeleton(id), loadFullOrder);
+
+        await service.deleteMessages(
+          conversationId: id,
+          messageIds: {ids[1], ids[2], ids[3]},
+          versionSelectionChanges: {},
+        );
+        final remaining = [ids.first, earlier.id, later.id, ids.last];
+        expect(service.debugHasMessageOrderSkeleton(id), loadFullOrder);
+        expect(service.getMessageCount(id), remaining.length);
+        expect(await service.getMessageIds(id), remaining);
+        expect(
+          await service.chatRepositoryOrNull!.getMessageIds(id),
+          remaining,
+        );
+        final page = await service.loadTimelinePage(id);
+        expect(page!.slots.map((slot) => slot.message.id), remaining);
+        expect(page.slots.map((slot) => slot.message.content), [
+          'message 0',
+          'earlier',
+          'later',
+          'message 4',
+        ]);
+      },
+    );
+  }
   test(
     'merging tool results into loaded history respects the cache budget',
     () async {

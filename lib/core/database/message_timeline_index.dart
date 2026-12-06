@@ -131,23 +131,28 @@ FROM conversation_rows c,json_each(c.version_selections_json) j WHERE c.id = ?
     if (ready == null) await install(database);
   }
 
-  /// Restores omit the derived index. Until it has been rebuilt, group only
-  /// the requested conversation's headers without acquiring a write lock.
-  Future<String> readSource(String id) async {
+  /// Read an already materialized count without installing or rebuilding
+  /// derived tables. Restored conversations can still use their source index.
+  Future<int?> readyMessageCount(String id) async {
     final table = await database
         .customSelect(
           "SELECT 1 FROM sqlite_master WHERE type='table' AND name='timeline_state'",
         )
         .getSingleOrNull();
-    if (table != null) {
-      final ready = await database
-          .customSelect(
-            'SELECT ready FROM timeline_state WHERE conversation_id=?',
-            variables: [Variable<String>(id)],
-          )
-          .getSingleOrNull();
-      if (ready?.read<int>('ready') == 1) return '';
-    }
+    if (table == null) return null;
+    final row = await database
+        .customSelect(
+          'SELECT message_count FROM timeline_state WHERE conversation_id=? AND ready=1',
+          variables: [Variable<String>(id)],
+        )
+        .getSingleOrNull();
+    return row?.read<int>('message_count');
+  }
+
+  /// Restores omit the derived index. Until it has been rebuilt, group only
+  /// the requested conversation's headers without acquiring a write lock.
+  Future<String> readSource(String id) async {
+    if (await readyMessageCount(id) != null) return '';
     return '''
 WITH timeline_group_rows AS (
   SELECT conversation_id, COALESCE(group_id,id) AS group_id,
