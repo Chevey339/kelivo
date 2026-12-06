@@ -1,3 +1,4 @@
+import '../../../shared/widgets/action_sheet.dart';
 import '../../../core/services/api/native_compaction_context.dart';
 import '../../../core/models/carried_original.dart';
 import '../../../core/models/provider_oauth.dart';
@@ -23,17 +24,12 @@ import '../../../core/services/chat/compression_templates.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_form_text_field.dart';
-import '../../../theme/app_semantic_colors.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../model/widgets/model_select_sheet.dart';
 import 'context_dialog.dart';
 import 'compression_controls.dart';
 import 'compression_template_library.dart';
-import '../../../desktop/widgets/desktop_select_dropdown.dart';
-import '../../../shared/widgets/form_sheet.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
-import '../../home/widgets/model_icon.dart';
 import '../../home/utils/model_display_helper.dart' show resolveChatModel;
 
 Future<CompressContextOptions?> showCompressContextOptions({
@@ -106,8 +102,8 @@ class _CompressContextOptionsDialogState
   late CompressContextLimitMode _mode;
   late ContextHistorySource _source;
   late bool _newConversation;
-  bool _advanced = false;
-  bool _savingMode = false;
+  bool _sourcesOpen = false;
+  bool _previewing = false;
   bool _native = false;
   late NativeCompressionPreferences _nativePreferences;
   late CompressContextLimitMode _textMode;
@@ -118,12 +114,6 @@ class _CompressContextOptionsDialogState
   final _focus = TextEditingController();
   final _keep = TextEditingController();
   final _maxChars = TextEditingController();
-  String? _planKey;
-  Future<CompressionRequestPreview?>? _planFuture;
-  Future<CompressionRequestPreview>? _runningPlan;
-  int _planGeneration = 0;
-  Timer? _planTimer;
-  Completer<void>? _planDelay;
   Future<CompressionHistory>? _history;
   CompressionHistory? _loadedHistory;
   CompressionRangeSelection? _selection;
@@ -180,7 +170,6 @@ class _CompressContextOptionsDialogState
       widget.initialError,
       native: _native,
     );
-    _advanced = widget.initialError != null;
   }
 
   @override
@@ -194,13 +183,6 @@ class _CompressContextOptionsDialogState
     }
   }
 
-  void _cancelPlanDelay() {
-    _planTimer?.cancel();
-    _planTimer = null;
-    _planDelay?.complete();
-    _planDelay = null;
-  }
-
   void _historyChanged() {
     setState(() {
       _carryGeneration++;
@@ -212,9 +194,6 @@ class _CompressContextOptionsDialogState
       _rangeKey = null;
       _selection = null;
       _rangeGeneration++;
-      _planKey = null;
-      _planGeneration++;
-      _cancelPlanDelay();
     });
   }
 
@@ -230,9 +209,6 @@ class _CompressContextOptionsDialogState
       options.regenerateExisting,
     );
     if (_rangeKey == key) return;
-    _planGeneration++;
-    _planKey = null;
-    _cancelPlanDelay();
     _rangeKey = key;
     _carryKey = null;
     _carryGeneration++;
@@ -348,6 +324,7 @@ class _CompressContextOptionsDialogState
       setState(() {
         _templates = templates;
         if (!_configLoaded) {
+          _error = null;
           _configLoaded = true;
           _overrides = {
             ...CompressionConfig.conversationValues(overrides),
@@ -412,8 +389,6 @@ class _CompressContextOptionsDialogState
   void dispose() {
     widget.historyRevision?.removeListener(_historyChanged);
     _rangeGeneration++;
-    _planGeneration++;
-    _cancelPlanDelay();
     for (final controller in [_focus, _keep, _maxChars]) {
       controller.dispose();
     }
@@ -619,38 +594,6 @@ class _CompressContextOptionsDialogState
     _changedOverrides.addAll(changes);
   });
 
-  Future<void> _setAutomatic(bool enable) async {
-    final id = widget.conversationId;
-    if (id == null || !_configLoaded || _savingMode) return;
-    final chat = context.read<ChatService>();
-    final defaults = context.read<SettingsProvider>().compressionDefaults;
-    final mode = enable == (defaults.mode == AutoCompressionMode.auto)
-        ? null
-        : enable
-        ? AutoCompressionMode.auto
-        : AutoCompressionMode.off;
-    setState(() => _savingMode = true);
-    try {
-      await chat.setConversationCompressionMode(id, mode);
-      if (chat.contextCompression.noticeFor(id)?.failedMessage == null) {
-        chat.contextCompression.clearNotice(id);
-      }
-      if (!mounted || widget.conversationId != id) return;
-      setState(() {
-        if (mode == null) {
-          _overrides.remove('mode');
-        } else {
-          _overrides['mode'] = mode.name;
-        }
-        _config = _config.withOverrides({'mode': (mode ?? defaults.mode).name});
-      });
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _savingMode = false);
-    }
-  }
-
   Future<void> _saveSettings() async {
     final chat = context.read<ChatService?>();
     final id = widget.conversationId;
@@ -672,15 +615,19 @@ class _CompressContextOptionsDialogState
     }
   }
 
+  bool get _carryReady =>
+      !_sourcesOpen ||
+      (_carryCountValid && !_carryLoading && _carryError == null);
+
   Future<void> _submit({bool trial = false, bool regenerate = false}) async {
-    if (_saving || _carryLoading || _carryError != null || !_carryCountValid) {
-      return;
-    }
+    if (_saving || !_carryReady) return;
+    final route = ModalRoute.of(context);
+    final options = _options(trial: trial, regenerate: regenerate);
     setState(() => _saving = true);
     try {
       if (!trial) await _saveSettings();
-      if (mounted) {
-        Navigator.pop(context, _options(trial: trial, regenerate: regenerate));
+      if (mounted && route?.isCurrent != false) {
+        Navigator.pop(context, options);
       }
     } catch (_) {
       if (mounted) {
@@ -740,77 +687,45 @@ class _CompressContextOptionsDialogState
     }
   }
 
-  Future<CompressionRequestPreview?>? _plan() {
-    if (widget.previewRequest == null || _selection == null) return null;
-    try {
-      final values = _config;
-      final options = _options(regenerate: true);
-      final key = jsonEncode([
-        _locale,
-        values.toJson(),
-        options.toJson(),
-        widget.historyRevision?.value,
-      ]);
-      if (_planKey != key) {
-        _planKey = key;
-        final generation = ++_planGeneration;
-        _planFuture = _runPlan(generation, options, values);
-      }
-      return _planFuture;
-    } catch (_) {
-      _planGeneration++;
-      _planKey = null;
-      _cancelPlanDelay();
-      return null;
-    }
-  }
-
-  Future<CompressionRequestPreview?> _runPlan(
-    int generation,
-    CompressContextOptions options,
-    CompressionConfig config,
-  ) async {
-    _cancelPlanDelay();
-    final delay = Completer<void>();
-    _planDelay = delay;
-    _planTimer = Timer(const Duration(milliseconds: 250), () {
-      _planTimer = null;
-      _planDelay = null;
-      delay.complete();
-    });
-    await delay.future;
-    if (!mounted || generation != _planGeneration) return null;
-    try {
-      await _runningPlan;
-    } catch (_) {
-      /* A failed older preview does not block the latest settings. */
-    }
-    if (!mounted || generation != _planGeneration) return null;
-    final running = widget.previewRequest!(options, config);
-    _runningPlan = running;
-    try {
-      final result = await running;
-      return mounted && generation == _planGeneration ? result : null;
-    } finally {
-      if (identical(_runningPlan, running)) _runningPlan = null;
-    }
-  }
-
   Future<void> _preview() async {
+    final generatePreview = widget.previewRequest;
+    if (generatePreview == null ||
+        _previewing ||
+        _saving ||
+        _selection == null) {
+      return;
+    }
+    final options = _options(regenerate: true);
+    final route = ModalRoute.of(context);
+    final signature = jsonEncode(options.toJson());
+    final revision = _rangeGeneration;
+    final config = _config;
+    bool current() =>
+        mounted &&
+        route?.isCurrent != false &&
+        revision == _rangeGeneration &&
+        identical(config, _config) &&
+        signature == jsonEncode(_options(regenerate: true).toJson());
+    setState(() {
+      _previewing = true;
+      _error = null;
+    });
     try {
-      // Automatic previews tolerate unfinished fields; an explicit click must
-      // explain why a request cannot be previewed.
-      final plan = await _plan();
-      if (!mounted || plan == null) return;
-      await showCompressionPromptPreview(context, plan.prompt);
-    } on FormatException {
-      if (mounted) {
-        setState(() => _error = 'compression_invalid_settings');
+      final plan = await generatePreview(options, config);
+      if (!mounted || !current()) return;
+      final trial = await showCompressionPromptPreview(
+        context,
+        plan.prompt,
+        requests: plan.estimatedRequests,
+        trialLabel: AppLocalizations.of(context)!.compressionTry,
+      );
+      if (trial == true && current()) {
+        await _submit(trial: true, regenerate: true);
       }
     } catch (error) {
-      if (mounted) {
-        setState(() => _error = error.toString());
-      }
+      if (current()) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _previewing = false);
     }
   }
 
@@ -866,20 +781,6 @@ class _CompressContextOptionsDialogState
     trailing: IosSwitch(value: value, semanticLabel: label, onChanged: change),
   );
 
-  Widget _section(String title, List<Widget> children) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        CompressionSectionTitle(title: title),
-        SectionCard(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ],
-    ),
-  );
-
   void _selectRange(CompressContextLimitMode mode) => setState(() {
     if (mode != CompressContextLimitMode.keepRecent) {
       // An abandoned, invalid value must not block a scope that does not use it.
@@ -918,102 +819,52 @@ class _CompressContextOptionsDialogState
     CompressContextLimitMode.recent => l10n.compressionScopeRecentHint,
   };
 
-  Widget _rangeSettings(CompressionRangeSelection selection) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    return _section(l10n.compressionManualRange, [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-        child: DesktopSelectDropdown<CompressContextLimitMode>(
-          value: _mode,
-          minHeight: 44,
-          maxLabelWidth: 320,
-          semanticLabel: l10n.compressionManualRange,
-          options: [
+  Widget _rangeRow(AppLocalizations l) => Builder(
+    builder: (anchor) => CompressionSettingRow(
+      key: const ValueKey('compression-range'),
+      label: l.compressionManualRange,
+      value: _rangeLabel(l, _mode),
+      onTap: () {
+        final box = anchor.findRenderObject() as RenderBox;
+        showAdaptiveActionMenu(
+          context,
+          anchor: box.localToGlobal(Offset(0, box.size.height)),
+          title: l.compressionManualRange,
+          items: [
             for (final mode in [
               CompressContextLimitMode.keepRecent,
               CompressContextLimitMode.unlimited,
               if (!_native) CompressContextLimitMode.start,
               if (!_native) CompressContextLimitMode.recent,
             ])
-              DesktopSelectOption(
-                value: mode,
-                label: _rangeLabel(l10n, mode),
-                subtitle: _rangeHint(l10n, mode),
+              ActionSheetItem(
+                icon: mode == _mode
+                    ? LucideIcons.check
+                    : LucideIcons.messageSquare,
+                label: _rangeLabel(l, mode),
+                subtitle: _rangeHint(l, mode),
+                checked: mode == _mode,
+                onTap: () => _selectRange(mode),
               ),
           ],
-          onSelected: _selectRange,
-        ),
-      ),
-      if (_mode == CompressContextLimitMode.keepRecent)
-        _number(
-          l10n.compressionKeepTurns,
-          _keep,
-          unit: l10n.compressionTurnUnit,
-        ),
-      if (_mode == CompressContextLimitMode.start ||
-          _mode == CompressContextLimitMode.recent)
-        _number(l10n.compressContextMaxCharsLabel, _maxChars),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _rangeHint(l10n, _mode),
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            if (_mode == CompressContextLimitMode.keepRecent) ...[
-              const SizedBox(height: 4),
-              Text(
-                l10n.compressionKeepHint,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              _rangeError != null
-                  ? l10n.contextOperationsLoadFailed
-                  : _selection == null
-                  ? l10n.contextLogLoading
-                  : l10n.compressionRange(
-                      selection.covered.length,
-                      selection.retained.where((m) => m.isUserMessage).length,
-                    ),
-              style: TextStyle(fontSize: 12, height: 1.4, color: cs.onSurface),
-            ),
-            if (_rangeError != null)
-              IosTextButton(
-                label: l10n.compressTaskRetry,
-                onPressed: _historyChanged,
-              ),
-          ],
-        ),
-      ),
-    ]);
-  }
+        );
+      },
+    ),
+  );
 
   Future<void> _selectModel(
     ({String? providerKey, String? modelId}) resolved,
   ) async {
-    final selected = await showModelSelector(
+    final choice = await pickCompressionModel(
       context,
-      initialProviderKey: resolved.providerKey,
-      initialModelId: resolved.modelId,
+      provider: _config.providerId ?? resolved.providerKey,
+      model: _config.modelId ?? resolved.modelId,
+      native: _native,
     );
-    if (selected != null && mounted) {
-      _change({
-        'providerId': selected.providerKey,
-        'modelId': selected.modelId,
-      });
+    if (choice == null || !mounted) return;
+    if (_native != choice.native) _setNative(choice.native);
+    if (!choice.native) {
+      _change({'providerId': choice.provider, 'modelId': choice.model});
     }
   }
 
@@ -1034,9 +885,6 @@ class _CompressContextOptionsDialogState
           missingOriginals: false,
         );
     final settings = context.watch<SettingsProvider>();
-    final automatic =
-        (_overrides['mode'] ?? settings.compressionDefaults.mode.name) ==
-        AutoCompressionMode.auto.name;
     final chat = context.read<ChatService?>();
     final conversation = chat?.getConversation(widget.conversationId ?? '');
     final assistant = context
@@ -1065,19 +913,24 @@ class _CompressContextOptionsDialogState
         modelId ??
         l10n.compressContextModelUnset;
     final codex = provider?.oauthProvider == OAuthProvider.chatgpt;
-    _ensureCarryPreview(codex, chatModel.providerKey, chatModel.modelId);
+    if (_sourcesOpen) {
+      _ensureCarryPreview(codex, chatModel.providerKey, chatModel.modelId);
+    }
     final selectedTemplate = _templates
         .where((t) => t.id == _config.templateId)
         .firstOrNull;
-    final quickTemplates = _templates
-        .where((t) => t.builtIn || t.id == _config.templateId)
-        .toList();
     final hintStyle = TextStyle(
       fontSize: 12,
       height: 1.45,
       color: cs.onSurface.withValues(alpha: .55),
     );
 
+    final canRun =
+        _configLoaded &&
+        !_saving &&
+        _carryReady &&
+        !selection.missingOriginals &&
+        selection.covered.isNotEmpty;
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1096,7 +949,7 @@ class _CompressContextOptionsDialogState
           ),
         ],
         CompressionPanelHeader(
-          title: l10n.compressionOptionsLabel,
+          title: l10n.compressionCustomAction,
           onClose: () => Navigator.pop(context),
         ),
         Flexible(
@@ -1113,308 +966,148 @@ class _CompressContextOptionsDialogState
                       child: CompressionErrorNotice(error: error),
                     ),
                   ),
-                if (widget.conversationId != null && chat != null)
-                  SectionCard(
-                    child: CompressionSettingRow(
-                      label: l10n.compressionThisChatAuto,
-                      onTap: !_configLoaded || _savingMode
-                          ? null
-                          : () => _setAutomatic(!automatic),
-                      trailing: IosSwitch(
-                        value: automatic,
-                        semanticLabel: l10n.compressionThisChatAuto,
-                        onChanged: !_configLoaded || _savingMode
-                            ? null
-                            : _setAutomatic,
+                SectionCard(
+                  padding: EdgeInsets.zero,
+                  dividers: true,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _recoverySetting(
+                      CompressionRecoveryTarget.range,
+                      _rangeRow(l10n),
+                    ),
+                    if (_mode == CompressContextLimitMode.keepRecent)
+                      _number(
+                        l10n.compressionKeepTurns,
+                        _keep,
+                        unit: l10n.compressionTurnUnit,
+                      ),
+                    if (_mode == CompressContextLimitMode.start ||
+                        _mode == CompressContextLimitMode.recent)
+                      _number(l10n.compressContextMaxCharsLabel, _maxChars),
+                    if (!_native)
+                      _recoverySetting(
+                        CompressionRecoveryTarget.template,
+                        CompressionSettingRow(
+                          label: l10n.compressionTemplate,
+                          value: selectedTemplate == null
+                              ? _config.templateId
+                              : compressionTemplateName(l10n, selectedTemplate),
+                          onTap: _library,
+                        ),
+                      ),
+                    _recoverySetting(
+                      _recoveryTarget == CompressionRecoveryTarget.nativeMode
+                          ? CompressionRecoveryTarget.nativeMode
+                          : CompressionRecoveryTarget.model,
+                      CompressionSettingRow(
+                        label: l10n.compressContextModelLabel,
+                        value: _native
+                            ? l10n.compressionViaServer
+                            : _config.providerId == null
+                            ? l10n.compressionFollowChat
+                            : modelLabel,
+                        onTap: () => _selectModel(resolved),
                       ),
                     ),
-                  ),
-                if (!_native)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: IosFormTextField(
-                      label: l10n.compressionFocus,
-                      controller: _focus,
-                      hintText: l10n.compressionFocusHint,
-                      inlineLabel: false,
-                      minLines: 1,
-                      maxLines: 3,
+                    _switch(
+                      l10n.compressionContinueInNewChat,
+                      _newConversation,
+                      (v) => setState(() => _newConversation = v),
                     ),
-                  ),
-                Semantics(
-                  expanded: _advanced,
-                  child: CompressionSettingRow(
-                    label: l10n.compressionAdvancedOptions,
-                    onTap: () => setState(() {
-                      _advanced = !_advanced;
-                      // Collapsing disposes the count editor and its invalid, unsaved draft.
-                      if (!_advanced) _carryCountValid = true;
-                    }),
-                    trailing: Icon(
-                      _advanced
-                          ? LucideIcons.chevronUp
-                          : LucideIcons.chevronDown,
-                      size: 18,
-                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 7, 4, 10),
+                  child: Text(
+                    _rangeError != null
+                        ? l10n.contextOperationsLoadFailed
+                        : _selection == null
+                        ? l10n.contextLogLoading
+                        : selection.covered.isEmpty
+                        ? l10n.compressContextKeepAllMessages
+                        : l10n.compressionRange(
+                            selection.covered.length,
+                            selection.retained
+                                .where((m) => m.isUserMessage)
+                                .length,
+                          ),
+                    style: hintStyle,
                   ),
                 ),
-                if (_advanced) ...[
-                  if (_native) ...[
-                    Text(l10n.compressionNativeHint, style: hintStyle),
-                    const SizedBox(height: 12),
-                    SectionCard(
-                      child: CompressionSettingRow(
-                        leading: CurrentModelIcon(
-                          providerKey: resolved.providerKey,
-                          modelId: resolved.modelId,
-                          size: 34,
-                          iconScale: .65,
-                          withBackground: false,
-                        ),
-                        label: modelLabel,
-                        subtitle:
-                            '${provider?.name ?? ''} · ${l10n.compressionChatModel}',
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                  ] else ...[
-                    const SizedBox(height: 10),
-                    CompressionSectionTitle(
-                      title: l10n.compressionTemplate,
-                      action: IosTextButton(
-                        label: l10n.compressionManage,
-                        icon: LucideIcons.library,
-                        padding: const EdgeInsets.only(left: 10),
-                        onPressed: _library,
-                      ),
-                    ),
-                    _recoverySetting(
-                      CompressionRecoveryTarget.template,
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final columns = constraints.maxWidth < 420 ? 3 : 5;
-                          final width =
-                              (constraints.maxWidth - 8 * (columns - 1)) /
-                              columns;
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final template in quickTemplates)
-                                SizedBox(
-                                  width: width,
-                                  child: CompressionTemplateChoice(
-                                    label: compressionTemplateName(
-                                      l10n,
-                                      template,
-                                    ),
-                                    selected: template.id == _config.templateId,
-                                    onTap: () =>
-                                        _change({'templateId': template.id}),
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                    if (selectedTemplate != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(2, 10, 2, 20),
-                        child: Text(
-                          compressionTemplateDescription(
-                            l10n,
-                            selectedTemplate,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: hintStyle,
-                        ),
-                      ),
-                    CompressionSectionTitle(
-                      title: l10n.compressContextModelLabel,
-                      action: _config.providerId == null
-                          ? null
-                          : IosTextButton(
-                              label: l10n.compressionChatModel,
-                              fontSize: 12,
-                              padding: const EdgeInsets.only(left: 8),
-                              onPressed: () => _change({
-                                'providerId': null,
-                                'modelId': null,
-                              }),
-                            ),
-                    ),
-                    _recoverySetting(
-                      CompressionRecoveryTarget.model,
-                      SectionCard(
-                        child: CompressionSettingRow(
-                          leading: resolved.modelId == null
-                              ? Icon(
-                                  LucideIcons.bot,
-                                  size: 28,
-                                  color: cs.onSurfaceVariant,
-                                )
-                              : CurrentModelIcon(
-                                  providerKey: resolved.providerKey,
-                                  modelId: resolved.modelId,
-                                  size: 34,
-                                  iconScale: .65,
-                                  withBackground: false,
-                                ),
-                          label: modelLabel,
-                          subtitle: [
-                            if (provider != null) provider.name,
-                            if (_config.providerId == null)
-                              l10n.compressionChatModel,
-                          ].join(' · '),
-                          onTap: () => _selectModel(resolved),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                  ],
-                  _recoverySetting(
-                    CompressionRecoveryTarget.range,
-                    _rangeSettings(selection),
+                if (_rangeError != null)
+                  IosTextButton(
+                    label: l10n.compressTaskRetry,
+                    onPressed: _historyChanged,
                   ),
-                  if (_native && _newConversation)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        chat?.isTemporaryConversation(widget.conversationId) ==
-                                true
-                            ? l10n.compressionNativeTemporaryCopyHint
-                            : l10n.compressionNativeCopyHint,
-                        style: hintStyle,
-                      ),
+                if (_native && _newConversation)
+                  Text(
+                    chat?.isTemporaryConversation(widget.conversationId) == true
+                        ? l10n.compressionNativeTemporaryCopyHint
+                        : l10n.compressionNativeCopyHint,
+                    style: hintStyle,
+                  ),
+                if (!_native)
+                  IosFormTextField(
+                    label: l10n.compressionFocus,
+                    controller: _focus,
+                    hintText: l10n.compressionFocusHint,
+                    inlineLabel: false,
+                    minLines: 1,
+                    maxLines: 3,
+                    outerPadding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
                     ),
-                  SectionCard(
-                    children: [
+                  ),
+                if (!_native || codex) ...[
+                  Semantics(
+                    expanded: _sourcesOpen,
+                    child: CompressionSettingRow(
+                      label: l10n.compressionSources,
+                      trailing: Icon(
+                        _sourcesOpen
+                            ? LucideIcons.chevronUp
+                            : LucideIcons.chevronDown,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      onTap: () => setState(() {
+                        _sourcesOpen = !_sourcesOpen;
+                        if (!_sourcesOpen) _carryCountValid = true;
+                      }),
+                    ),
+                  ),
+                  if (_sourcesOpen) ...[
+                    if (!_native) ...[
                       _switch(
-                        l10n.compressNewConversation,
-                        _newConversation,
-                        (v) => setState(() => _newConversation = v),
-                        hint: l10n.compressNewConversationDescription,
+                        l10n.compressIncludeAttachments,
+                        _includeAttachments,
+                        (v) => setState(() => _includeAttachments = v),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Container(
-                          height: .6,
-                          color: context.appColors.hairline,
-                        ),
-                      ),
-                      _recoverySetting(
-                        CompressionRecoveryTarget.nativeMode,
+                      if (_source != ContextHistorySource.effective ||
+                          (_loadedHistory?.operations.any(
+                                (op) => op.isCompression && !op.revoked,
+                              ) ??
+                              false))
                         _switch(
-                          l10n.compressionNativeTitle,
-                          _native,
-                          (value) => _setNative(value),
+                          l10n.compressReread,
+                          _source == ContextHistorySource.original,
+                          (v) => setState(
+                            () => _source = v
+                                ? ContextHistorySource.original
+                                : ContextHistorySource.effective,
+                          ),
                         ),
-                      ),
+                      if (_source != ContextHistorySource.effective)
+                        _switch(
+                          l10n.compressIncludeManual(0),
+                          _includeManual,
+                          (v) => setState(() => _includeManual = v),
+                        ),
                     ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 16, 2, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!_native &&
-                            widget.previewRequest != null &&
-                            selection.covered.isNotEmpty)
-                          FutureBuilder<CompressionRequestPreview?>(
-                            future: _plan(),
-                            builder: (context, snapshot) {
-                              if (snapshot.hasError) {
-                                if (snapshot.error.toString() == _error) {
-                                  return const SizedBox.shrink();
-                                }
-                                return CompressionErrorNotice(
-                                  error: snapshot.error.toString(),
-                                );
-                              }
-                              final plan = snapshot.data;
-                              if (plan == null) return const SizedBox.shrink();
-                              return Text(
-                                l10n.compressionPlannedCalls(
-                                  plan.estimatedRequests,
-                                ),
-                                style: hintStyle,
-                              );
-                            },
-                          ),
-                        if (!_native &&
-                            (_loadedHistory?.operations ??
-                                    const <ContextOperation>[])
-                                .any((op) => op.isCompression && !op.revoked))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              l10n.compressionTemplateChanged,
-                              style: hintStyle,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  _carrySection(codex),
-                  if (!_native) ...[
-                    _switch(
-                      l10n.compressIncludeAttachments,
-                      _includeAttachments,
-                      (v) => setState(() => _includeAttachments = v),
-                    ),
-                    _switch(
-                      l10n.compressReread,
-                      _source == ContextHistorySource.original,
-                      (v) => setState(
-                        () => _source = v
-                            ? ContextHistorySource.original
-                            : ContextHistorySource.effective,
-                      ),
-                      hint: l10n.compressRereadDesc,
-                    ),
-                    if (_source != ContextHistorySource.effective)
-                      _switch(
-                        l10n.compressIncludeManual(0),
-                        _includeManual,
-                        (v) => setState(() => _includeManual = v),
-                      ),
-                    IosTextButton(
-                      label: l10n.compressionPreviewAction,
-                      icon: LucideIcons.fileText,
-                      onPressed:
-                          _selection == null || widget.previewRequest == null
-                          ? null
-                          : _preview,
-                    ),
-                    IosTextButton(
-                      label: l10n.compressionTry,
-                      icon: LucideIcons.play,
-                      onPressed: selection.covered.isEmpty
-                          ? null
-                          : () => _submit(trial: true, regenerate: true),
-                    ),
+                    _carrySection(codex),
                   ],
                 ],
-                if (!_advanced && _selection == null)
-                  if (_rangeError == null)
-                    Text(l10n.contextLogLoading, style: hintStyle)
-                  else ...[
-                    CompressionErrorNotice(error: _rangeError!),
-                    IosTextButton(
-                      label: l10n.compressTaskRetry,
-                      onPressed: _historyChanged,
-                    ),
-                  ],
-                if (_selection != null && selection.covered.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      l10n.compressContextKeepAllMessages,
-                      style: hintStyle,
-                    ),
-                  ),
                 if (selection.missingOriginals)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -1423,6 +1116,8 @@ class _CompressContextOptionsDialogState
                       style: TextStyle(fontSize: 13, color: cs.error),
                     ),
                   ),
+                if (!_configLoaded && _error != null)
+                  IosTextButton(label: l10n.retry, onPressed: _load),
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -1433,25 +1128,32 @@ class _CompressContextOptionsDialogState
           ),
         ),
         CompressionPanelFooter(
-          child: FormSheetActions(
-            cancelLabel: l10n.commonClose,
-            confirmLabel: selection.needsRegeneration
-                ? l10n.compressRegenerate
-                : _newConversation
-                ? l10n.compressNewConversation
-                : l10n.compressContextStartButton,
-            onCancel: () => Navigator.pop(context),
-            busy: _saving,
-            onConfirm:
-                _saving ||
-                    _savingMode ||
-                    !_carryCountValid ||
-                    _carryLoading ||
-                    _carryError != null
-                ? null
-                : selection.covered.isEmpty || selection.missingOriginals
-                ? null
-                : () => _submit(regenerate: selection.needsRegeneration),
+          child: Row(
+            children: [
+              if (!_native && widget.previewRequest != null) ...[
+                IosTextButton(
+                  label: l10n.compressionPreviewAction,
+                  icon: LucideIcons.eye,
+                  onPressed: canRun && !_previewing ? _preview : null,
+                ),
+                const SizedBox(width: 16),
+              ],
+              Expanded(
+                child: ContextDialogActionButton(
+                  key: const ValueKey('compression-submit'),
+                  primary: true,
+                  maxLines: 2,
+                  label: selection.needsRegeneration
+                      ? l10n.compressRegenerate
+                      : _newConversation
+                      ? l10n.compressNewConversation
+                      : l10n.compressContextStartButton,
+                  onTap: canRun && !_previewing
+                      ? () => _submit(regenerate: selection.needsRegeneration)
+                      : null,
+                ),
+              ),
+            ],
           ),
         ),
       ],

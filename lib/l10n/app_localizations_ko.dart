@@ -16179,7 +16179,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionFocus => '요약 중점 (선택 사항)';
 
   @override
-  String get compressionFocusHint => '선택 사항: 핵심 결정, 진행 상황 또는 캐릭터 세부 정보';
+  String get compressionFocusHint => '예: 주요 결정 사항 및 미완료 작업';
 
   @override
   String get compressionForConversation => '이 대화에 적용';
@@ -16262,7 +16262,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionLocalPreview => '요청 미리보기 · 모델 호출 없음';
 
   @override
-  String get compressionTry => '요약 시험 생성 · 모델 토큰 사용';
+  String get compressionTry => '요약 시도 · 모델 토큰 사용';
 
   @override
   String get compressionPreviewOnly => '먼저 미리보기를 생성합니다. 확인한 후 사용할지 결정하세요.';
@@ -16541,7 +16541,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionSaveRecipeAction => '레시피 저장';
 
   @override
-  String get compressionManualRange => '이번 압축 범위';
+  String get compressionManualRange => '기록 범위';
 
   @override
   String get compressionScopeKeepHint =>
@@ -17377,7 +17377,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get storageAttachmentDetailsTitle => '파일 정보';
 
   @override
-  String get compressionCarryTitle => '이전에 보낸 메시지도 원문 그대로 함께 보내기';
+  String get compressionCarryTitle => '내 메시지를 원문 그대로 유지';
 
   @override
   String get compressionCarryHint =>
@@ -19745,8 +19745,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionModelRefused => '모델이 이 콘텐츠 요약을 거부했습니다.';
 
   @override
-  String get compressionOptionsLabel => '압축 옵션';
+  String get compressionThisChatAuto => '이 대화 자동 압축';
 
   @override
-  String get compressionThisChatAuto => '이 대화 자동 압축';
+  String get compressionCustomize => '사용자 지정';
+
+  @override
+  String get compressionSources => '원문 메시지 및 첨부 파일';
+
+  @override
+  String get compressionContinueInNewChat => '새 대화에서 계속';
+
+  @override
+  String get compressionViaServer => '서버 압축';
+
+  @override
+  String get compressionFollowChat => '대화 모델 사용';
+
+  @override
+  String get compressionAutoRules => '자동 압축 규칙';
+
+  @override
+  String get compressionSummaryContent => '요약 내용';
 }

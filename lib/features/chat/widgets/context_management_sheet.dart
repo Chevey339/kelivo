@@ -1,4 +1,4 @@
-import '../../../shared/widgets/ios_tactile.dart';
+import 'conversation_compression_actions.dart';
 import 'context_dialog.dart';
 import 'context_message_count.dart';
 import 'package:flutter/material.dart';
@@ -76,30 +76,14 @@ class ContextManagementSheet extends StatelessWidget {
                     draftText: draftText,
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ContextActionRow(
-                          icon: Lucide.package2,
-                          label: l10n.compressContext,
-                          onTap: onCompress == null
-                              ? null
-                              : () {
-                                  Haptics.light();
-                                  onCompress!();
-                                },
-                        ),
-                      ),
-                      if (onCustomCompress != null)
-                        IosIconButton(
-                          icon: Lucide.Ellipsis,
-                          tooltip: l10n.compressionOptionsLabel,
-                          semanticLabel: l10n.compressionOptionsLabel,
-                          minSize: 44,
-                          onTap: onCustomCompress,
-                        ),
-                    ],
-                  ),
+                  if (conversationId case final id?) ...[
+                    ConversationCompressionActions(
+                      conversationId: id,
+                      onCompress: onCompress,
+                      onCustomize: onCustomCompress,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (onOperations != null)
                     ContextActionRow(
                       icon: Lucide.History,

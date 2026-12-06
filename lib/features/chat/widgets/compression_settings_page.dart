@@ -9,7 +9,6 @@ import '../../../shared/widgets/ios_form_text_field.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
-import '../../model/widgets/model_select_sheet.dart';
 import 'compression_template_library.dart';
 import 'compression_controls.dart';
 import 'context_dialog.dart';
@@ -139,7 +138,8 @@ class CompressionSettingsPage extends StatefulWidget {
 }
 
 class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
-  bool advanced = false;
+  bool _rulesOpen = false;
+  bool _contentOpen = false;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -175,53 +175,52 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
             ),
           ),
         SectionCard(
-          child: IosSwitchRow(
-            label: l.compressionAutoTitle,
-            value: config.mode == AutoCompressionMode.auto,
-            onChanged: (enabled) => save({
-              'mode': enabled
-                  ? AutoCompressionMode.auto.name
-                  : AutoCompressionMode.notify.name,
-            }),
-          ),
+          children: [
+            IosSwitchRow(
+              label: l.compressionAutoTitle,
+              value: config.mode == AutoCompressionMode.auto,
+              onChanged: (enabled) => save({
+                'mode': enabled
+                    ? AutoCompressionMode.auto.name
+                    : AutoCompressionMode.notify.name,
+              }),
+            ),
+            CompressionSettingRow(
+              label: l.compressContextModelLabel,
+              value: config.nativeEnabled
+                  ? l.compressionViaServer
+                  : config.modelId ?? l.compressionFollowChat,
+              onTap: () async {
+                final choice = await pickCompressionModel(
+                  context,
+                  provider: config.providerId ?? settings.currentModelProvider,
+                  model: config.modelId ?? settings.currentModelId,
+                  native: config.nativeEnabled,
+                );
+                if (choice != null) {
+                  await save({
+                    'nativeEnabled': choice.native,
+                    if (!choice.native) 'providerId': choice.provider,
+                    if (!choice.native) 'modelId': choice.model,
+                  });
+                }
+              },
+            ),
+            IosNavRow(
+              label: l.compressionManageTemplates,
+              onTap: () => showCompressionTemplateLibrary(context),
+            ),
+          ],
         ),
-
         const SizedBox(height: 12),
         SectionCard(
           child: CompressionDisclosure(
-            title: l.compressionAdvancedOptions,
+            title: l.compressionAutoRules,
             description: null,
-            expanded: advanced,
-            onToggle: () => setState(() => advanced = !advanced),
+            expanded: _rulesOpen,
+            onToggle: () => setState(() => _rulesOpen = !_rulesOpen),
             child: Column(
               children: [
-                IosNavRow(
-                  label: l.compressContextModelLabel,
-                  subtitle: config.modelId ?? l.compressionChatModel,
-                  onTap: () async {
-                    final result =
-                        await showModelSelectorWithCurrentChatFallback(
-                          context,
-                          initialProviderKey: config.providerId,
-                          initialModelId: config.modelId,
-                        );
-                    if (result != null) {
-                      await save({
-                        'providerId': result.providerKey,
-                        'modelId': result.modelId,
-                      });
-                    }
-                  },
-                ),
-                if (config.modelId != null)
-                  IosNavRow(
-                    label: l.compressionChatModel,
-                    onTap: () => save({'providerId': null, 'modelId': null}),
-                  ),
-                IosNavRow(
-                  label: l.compressionManageTemplates,
-                  onTap: () => showCompressionTemplateLibrary(context),
-                ),
                 CompressionNumberSetting(
                   label: l.compressionTrigger,
                   value: (config.triggerInputRatio * 100).round(),
@@ -250,11 +249,19 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
                   hint: l.compressionRequestTimeoutDefault,
                   onChanged: (v) => save({'requestTimeoutMinutes': v}),
                 ),
-                toggle(
-                  l.compressionNativeTitle,
-                  'nativeEnabled',
-                  config.nativeEnabled,
-                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SectionCard(
+          child: CompressionDisclosure(
+            title: l.compressionSummaryContent,
+            description: null,
+            expanded: _contentOpen,
+            onToggle: () => setState(() => _contentOpen = !_contentOpen),
+            child: Column(
+              children: [
                 toggle(
                   l.compressionReference,
                   'includeReference',

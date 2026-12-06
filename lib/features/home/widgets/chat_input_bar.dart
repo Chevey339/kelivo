@@ -1,3 +1,5 @@
+import '../../../core/models/compression_config.dart';
+import '../../../core/services/chat/chat_service.dart';
 import '../../chat/widgets/compression_notice_banner.dart';
 import '../../../core/services/chat/context_compression_service.dart';
 import '../../../shared/utils/attachment_read_labels.dart';
@@ -3751,6 +3753,27 @@ class _ChatInputBarState extends State<ChatInputBar>
             if (_contextManagementMenuOpen) return;
             _contextManagementMenuOpen = true;
             try {
+              final id = widget.conversationId;
+              final chat = context.read<ChatService?>();
+              final settings = context.read<SettingsProvider>();
+              CompressionConfig? config;
+              if (id != null && chat != null) {
+                try {
+                  config = await chat.compressionConfig(
+                    id,
+                    settings.compressionDefaults,
+                  );
+                } catch (error) {
+                  if (!context.mounted) return;
+                  showAppSnackBar(
+                    context,
+                    message: error.toString(),
+                    type: NotificationType.error,
+                  );
+                }
+              }
+              final automatic = config?.mode == AutoCompressionMode.auto;
+              if (!context.mounted || widget.conversationId != id) return;
               final showOptions = lockTap(widget.onCustomCompress);
               await showDesktopAnchoredMenu(
                 context,
@@ -3758,23 +3781,46 @@ class _ChatInputBarState extends State<ChatInputBar>
                     ? _leftOverflowAnchorKey
                     : _contextMgmtAnchorKey,
                 items: [
+                  if (config != null && id != null && chat != null)
+                    DesktopContextMenuItem(
+                      icon: Lucide.Sparkles,
+                      label: l10n.compressionThisChatAuto,
+                      switchValue: automatic,
+                      onTap: () async {
+                        try {
+                          await chat.setConversationAutoCompression(
+                            id,
+                            !automatic,
+                            settings.compressionDefaults,
+                          );
+                        } catch (error) {
+                          if (context.mounted) {
+                            showAppSnackBar(
+                              context,
+                              message: error.toString(),
+                              type: NotificationType.error,
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  if (widget.onCompressContext != null)
+                    DesktopContextMenuItem(
+                      icon: Lucide.package2,
+                      label: l10n.compressionQuickAction,
+                      onTap: lockTap(widget.onCompressContext),
+                      more: showOptions == null
+                          ? null
+                          : (
+                              label: l10n.compressionCustomize,
+                              onTap: showOptions,
+                            ),
+                    ),
                   if (widget.onContextOperations != null)
                     DesktopContextMenuItem(
                       icon: Lucide.History,
                       label: l10n.contextOperationsTitle,
                       onTap: widget.onContextOperations,
-                    ),
-                  if (widget.onCompressContext != null)
-                    DesktopContextMenuItem(
-                      icon: Lucide.package2,
-                      label: l10n.compressContext,
-                      onTap: lockTap(widget.onCompressContext),
-                      more: showOptions == null
-                          ? null
-                          : (
-                              label: l10n.compressionOptionsLabel,
-                              onTap: showOptions,
-                            ),
                     ),
                   DesktopContextMenuItem(
                     icon: Lucide.Eraser,

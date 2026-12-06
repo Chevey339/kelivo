@@ -111,6 +111,8 @@ void main() {
     WidgetTester tester, {
     required _RecordingUsage usage,
     Future<void> Function()? onOperations,
+    Future<void> Function()? onCompress,
+    Future<void> Function()? onCustomize,
   }) {
     final settings = SettingsProvider(createBusinessTestPreferences());
     addTearDown(settings.dispose);
@@ -143,6 +145,8 @@ void main() {
                           conversationId: 'c1',
                           draftText: 'hello',
                           onOperations: onOperations,
+                          onCompress: onCompress,
+                          onCustomize: onCustomize,
                         );
                       },
                       child: const Text('open'),
@@ -156,6 +160,37 @@ void main() {
       ),
     );
   }
+
+  testWidgets(
+    'quick compression and customization close the popover before dispatch',
+    (tester) async {
+      final usage = await _createUsage();
+      usage.seeded = usageSnap();
+      final invoked = <String>[];
+      await pumpOpenButton(
+        tester,
+        usage: usage,
+        onCompress: () async => invoked.add('run'),
+        onCustomize: () async => invoked.add('options'),
+      );
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
+      for (final entry in [
+        (l.compressionQuickAction, 'run'),
+        (l.compressionCustomize, 'options'),
+      ]) {
+        await tester.tap(
+          find.byKey(const ValueKey('open-context-usage-popover')),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text(entry.$1));
+        await tester.tap(find.text(entry.$1));
+        await tester.pumpAndSettle();
+        expect(find.byKey(contextUsagePopoverKey), findsNothing);
+        expect(invoked.last, entry.$2);
+      }
+      expect(invoked, ['run', 'options']);
+    },
+  );
 
   testWidgets('opens with an estimated snapshot and refreshes once', (
     tester,

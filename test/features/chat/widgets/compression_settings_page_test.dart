@@ -65,7 +65,9 @@ void main() {
           tester.element(find.byType(CompressionSettingsPage)),
         )!;
         expect(settings.compressionDefaults.mode, AutoCompressionMode.notify);
-        expect(find.text(l.compressContextModelLabel), findsNothing);
+        expect(find.text(l.compressContextModelLabel), findsOneWidget);
+        expect(find.text(l.compressionManageTemplates), findsOneWidget);
+        expect(find.text(l.compressionTrigger), findsNothing);
         expect(find.text(l.compressionAutoNotify), findsNothing);
         await tester.tap(find.text(l.compressionAutoTitle));
         await tester.pumpAndSettle();
@@ -75,7 +77,7 @@ void main() {
         expect(settings.compressionDefaults.mode, AutoCompressionMode.notify);
         await tester.tap(find.text(l.compressionAutoTitle));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(l.compressionAdvancedOptions));
+        await tester.tap(find.text(l.compressionAutoRules));
         await tester.pumpAndSettle();
         expect(settings.compressionDefaults.confirmMultipleRequests, isFalse);
         await tester.ensureVisible(find.text(l.compressionConfirmMultiple));

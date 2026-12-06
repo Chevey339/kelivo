@@ -16,11 +16,10 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
-import 'package:Kelivo/desktop/widgets/desktop_select_dropdown.dart';
+import 'package:Kelivo/features/chat/widgets/context_dialog.dart';
 import 'package:Kelivo/features/chat/widgets/carried_options_section.dart';
 import 'package:Kelivo/features/chat/widgets/compress_context_options_dialog.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
-import 'package:Kelivo/shared/widgets/form_sheet.dart';
 import 'package:Kelivo/shared/widgets/ios_form_text_field.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import '../../../support/business_test_harness.dart';
@@ -81,10 +80,12 @@ void main() {
     'Codex retention survives switching modes and allows deselecting replies',
     (tester) async {
       late SettingsProvider settings;
+      late AssistantProvider assistants;
       await tester.runAsync(() async {
         final harness = await createBusinessTestHarness();
         settings = SettingsProvider(harness.preferences);
-        await settings.loaded;
+        assistants = AssistantProvider(preferences: harness.preferences);
+        await Future.wait([settings.loaded, assistants.loaded]);
         await settings.setProviderConfig(
           'codex',
           ProviderConfig(
@@ -100,10 +101,15 @@ void main() {
         await settings.setCurrentModel('codex', 'chat-model');
       });
       addTearDown(settings.dispose);
+      addTearDown(assistants.dispose);
       late CompressContextOptions lastPreview;
+      var previewReads = 0;
       await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: settings,
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: settings),
+            ChangeNotifierProvider.value(value: assistants),
+          ],
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -129,6 +135,7 @@ void main() {
                   ),
                 ], const []),
                 previewCarried: (options, _) async {
+                  previewReads++;
                   lastPreview = options;
                   return options.carryReplies.isEmpty
                       ? preview
@@ -146,9 +153,7 @@ void main() {
       await settleCompressionOptions(tester);
       final context = tester.element(find.byType(CompressContextOptionsDialog));
       final l = AppLocalizations.of(context)!;
-      final native = find.byWidgetPredicate(
-        (w) => w is IosSwitch && w.semanticLabel == l.compressionNativeTitle,
-      );
+      final model = find.text(l.compressContextModelLabel);
       final selectReplies = find.text(l.compressionCarrySelectAllReplies);
       Future<void> tap(Finder finder) async {
         await tester.ensureVisible(finder);
@@ -156,12 +161,24 @@ void main() {
         await settleCompressionOptions(tester);
       }
 
-      await toggleCompressionDetails(tester);
+      expect(previewReads, 0);
+      expect(
+        tester
+            .widget<ContextDialogActionButton>(
+              find.byKey(const ValueKey('compression-submit')),
+            )
+            .onTap,
+        isNotNull,
+      );
+      await toggleCompressionSources(tester);
+      expect(previewReads, greaterThan(0));
       await tap(selectReplies);
       expect(lastPreview.carry?.mode, CarryMode.all);
       expect(lastPreview.carryReplies, [candidate.sourceMessageId]);
-      await tap(native);
-      await tap(native);
+      await tap(model);
+      await tap(find.text(l.compressionChatModel));
+      await tap(model);
+      await tap(find.text(l.compressionNativeTitle));
       expect(lastPreview.native, isTrue);
       expect(lastPreview.carryReplies, [candidate.sourceMessageId]);
       await tap(find.text(l.compressionCarryDeselectAllReplies));
@@ -304,30 +321,46 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 50)),
         );
         await settleCompressionOptions(tester);
-        await toggleCompressionDetails(tester);
+        if (find
+            .text(
+              AppLocalizations.of(
+                tester.element(find.byType(CompressContextOptionsDialog)),
+              )!.compressionSources,
+            )
+            .evaluate()
+            .isNotEmpty) {
+          await toggleCompressionSources(tester);
+        }
       }
 
       await open();
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CompressContextOptionsDialog)),
       )!;
-      final toggle = find.byWidgetPredicate(
-        (w) => w is IosSwitch && w.semanticLabel == l10n.compressionNativeTitle,
-      );
+      final modelRow = find.text(l10n.compressContextModelLabel);
+      bool isNative() =>
+          find.text(l10n.compressionViaServer).evaluate().isNotEmpty;
       Finder keep() => find.descendant(
         of: find.widgetWithText(IosFormTextField, l10n.compressionKeepTurns),
         matching: find.byType(TextField),
       );
       Future<void> flip() async {
+        final choice = isNative()
+            ? 'summary-model'
+            : l10n.compressionNativeTitle;
         FocusManager.instance.primaryFocus?.unfocus();
         await settleCompressionOptions(tester);
-        await tester.ensureVisible(toggle);
+        await tester.ensureVisible(modelRow);
         await settleCompressionOptions(tester);
-        await tester.tap(toggle);
+        await tester.tap(modelRow);
+        await settleCompressionOptions(tester);
+        expect(find.text(choice), findsWidgets);
+        await tester.ensureVisible(find.text(choice).last);
+        await tester.tap(find.text(choice).last);
         await settleCompressionOptions(tester);
       }
 
-      expect(tester.widget<IosSwitch>(toggle).value, isFalse);
+      expect(isNative(), isFalse);
       final carryToggle = find.byWidgetPredicate(
         (w) => w is IosSwitch && w.semanticLabel == l10n.compressionCarryTitle,
       );
@@ -337,8 +370,10 @@ void main() {
       await settleCompressionOptions(tester);
       expect(
         tester
-            .widget<FormSheetActions>(find.byType(FormSheetActions))
-            .onConfirm,
+            .widget<ContextDialogActionButton>(
+              find.byKey(const ValueKey('compression-submit')),
+            )
+            .onTap,
         isNull,
       );
       final retry = find.text(l10n.retry);
@@ -347,8 +382,10 @@ void main() {
       await settleCompressionOptions(tester);
       expect(
         tester
-            .widget<FormSheetActions>(find.byType(FormSheetActions))
-            .onConfirm,
+            .widget<ContextDialogActionButton>(
+              find.byKey(const ValueKey('compression-submit')),
+            )
+            .onTap,
         isNotNull,
       );
       Finder candidateCheck() => find.byWidgetPredicate(
@@ -365,8 +402,10 @@ void main() {
       );
       expect(
         tester
-            .widget<FormSheetActions>(find.byType(FormSheetActions))
-            .onConfirm,
+            .widget<ContextDialogActionButton>(
+              find.byKey(const ValueKey('compression-submit')),
+            )
+            .onTap,
         isNull,
       );
       // Returning to the previous selection while its replacement is pending
@@ -413,15 +452,15 @@ void main() {
       await tester.ensureVisible(countField);
       await tester.enterText(countField, '0');
       await tester.pumpAndSettle();
-      final footer = find.byType(FormSheetActions);
-      expect(tester.widget<FormSheetActions>(footer).onConfirm, isNull);
-      await toggleCompressionDetails(tester);
-      expect(tester.widget<FormSheetActions>(footer).onConfirm, isNotNull);
-      await toggleCompressionDetails(tester);
+      final footer = find.byKey(const ValueKey('compression-submit'));
+      expect(tester.widget<ContextDialogActionButton>(footer).onTap, isNull);
+      await toggleCompressionSources(tester);
+      expect(tester.widget<ContextDialogActionButton>(footer).onTap, isNotNull);
+      await toggleCompressionSources(tester);
       await flip();
-      expect(find.text(l10n.compressionManage), findsNothing);
+      expect(find.text(l10n.compressionTemplate), findsNothing);
       expect(find.text(l10n.compressionMore), findsNothing);
-      expect(find.text('unknown-model'), findsOneWidget);
+      expect(isNative(), isTrue);
       await tester.ensureVisible(keep());
       await tester.enterText(keep(), '');
       await flip(); // Invalid native draft must still allow returning to text.
@@ -432,9 +471,7 @@ void main() {
       await tester.enterText(keep(), '3');
       expect(find.text(l10n.compressionTrigger), findsNothing);
       expect(find.text(l10n.compressionRequestTimeout), findsNothing);
-      final scope = find.byWidgetPredicate(
-        (w) => w is DesktopSelectDropdown<CompressContextLimitMode>,
-      );
+      final scope = find.byKey(const ValueKey('compression-range'));
       await tester.ensureVisible(scope);
       await settleCompressionOptions(tester);
       await tester.tap(scope);
@@ -481,24 +518,25 @@ void main() {
       });
       expect(settings.compressLimitMode, CompressContextLimitMode.keepRecent);
       await open();
-      expect(tester.widget<IosSwitch>(toggle).value, isTrue);
+      expect(isNative(), isTrue);
       expect(keep(), findsNothing);
       await flip();
       expect(tester.widget<TextField>(keep()).controller!.text, '2');
-      expect(find.text(l10n.compressionManage), findsOneWidget);
+      expect(find.text(l10n.compressionTemplate), findsOneWidget);
       expect(find.text(l10n.compressionRequestTimeout), findsNothing);
       expect(settings.compressionDefaults.requestTimeoutMinutes, 7);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text(l10n.commonClose));
+      await tester.tap(find.byTooltip(l10n.statsPageClose));
       await settleCompressionOptions(tester);
       conversationId = 'other';
       (chat as _NativeOptionsChat).temporary = true;
       await open();
-      expect(tester.widget<IosSwitch>(toggle).value, isFalse);
+      expect(isNative(), isFalse);
       await flip();
       final newChat = find.byWidgetPredicate(
         (w) =>
-            w is IosSwitch && w.semanticLabel == l10n.compressNewConversation,
+            w is IosSwitch &&
+            w.semanticLabel == l10n.compressionContinueInNewChat,
       );
       await tester.ensureVisible(newChat);
       await tester.tap(newChat);

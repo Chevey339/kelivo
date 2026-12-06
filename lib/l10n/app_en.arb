@@ -8633,7 +8633,7 @@
   "compressionOriginalPrompt": "My original prompt",
   "compressionMore": "More settings",
   "compressionFocus": "Summary focus (optional)",
-  "compressionFocusHint": "Optional: key decisions, progress or character details",
+  "compressionFocusHint": "For example, decisions and open tasks",
   "compressionForConversation": "For this conversation",
   "compressionFollowGlobal": "Follow global defaults",
   "compressionSetGlobal": "Set as global defaults",
@@ -8839,7 +8839,7 @@
   "compressionBudgetHint": "These percentages are based on the input capacity still available.",
   "compressionPreviewAction": "Local preview",
   "compressionSaveRecipeAction": "Save recipe",
-  "compressionManualRange": "Scope for this compression",
+  "compressionManualRange": "History range",
   "compressionScopeKeepHint": "Keep the most recent turns as-is, and summarize earlier history. Automatic compression uses this same turn count.",
   "compressionScopeAllHint": "Summarize all history currently in context, without keeping a separate recent original. The original messages can still be viewed.",
   "compressionScopeStartHint": "Within the character limit, compress earlier complete messages. Messages not selected stay as original text.",
@@ -22707,7 +22707,7 @@
     "description": "Panel title/button for previewing the request locally without calling a model."
   },
   "@compressionTry": {
-    "description": "Button label for generating a trial summary, noting it consumes model tokens."
+    "description": "Button in the local prompt preview to generate a trial summary using model tokens."
   },
   "@compressionPreviewOnly": {
     "description": "Notification text stating only a candidate was produced and can be reviewed and applied later."
@@ -22896,7 +22896,7 @@
     "description": "Hint in compression options clarifying that percentages are based on the available input budget."
   },
   "@compressionPreviewAction": {
-    "description": "Button in the compression options dialog that generates a local preview."
+    "description": "Footer action in the manual compression form that builds a local preview of the request without contacting the model."
   },
   "@compressionSaveRecipeAction": {
     "description": "Button in the compression options dialog that saves the current configuration as a recipe."
@@ -23303,7 +23303,7 @@
   "@storageAttachmentDetailsTitle": {
     "description": "Title of the information dialog opened by tapping an attachment status label. Shows its chats or cleanup status; this is not the automatic-cleanup settings dialog."
   },
-  "compressionCarryTitle": "Also send your earlier messages as written",
+  "compressionCarryTitle": "Keep my messages verbatim",
   "@compressionCarryTitle": {
     "description": "Compression options panel: Also send your earlier messages as written Refers to original user messages additionally sent with a summary; replies are optional text-only copies."
   },
@@ -26383,7 +26383,7 @@
   },
   "compressionCustomAction": "Custom compression",
   "@compressionCustomAction": {
-    "description": "Chat menu action and dialog title for choosing a summary template, range and other options."
+    "description": "Title of the manual form for choosing a summary template, model, range and destination."
   },
   "compressionEnableGlobal": "Enable auto-compression globally",
   "@compressionEnableGlobal": {
@@ -26459,12 +26459,36 @@
   "@compressionModelRefused": {
     "description": "Compression error shown for refusals or content filtering by the provider."
   },
-  "compressionOptionsLabel": "Compression options",
-  "@compressionOptionsLabel": {
-    "description": "Tooltip for the optional settings button next to the one-tap Compress context action and title of its options panel."
-  },
   "compressionThisChatAuto": "Auto-compress this chat",
   "@compressionThisChatAuto": {
-    "description": "Switch in compression options that turns automatic context compression on or off for the selected conversation."
+    "description": "Switch in the context window and desktop chat toolbar. Toggles automatic compression for the selected conversation."
+  },
+  "compressionCustomize": "Customize",
+  "@compressionCustomize": {
+    "description": "Secondary action next to Compress now which opens the manual compression form without starting a model request."
+  },
+  "compressionSources": "Source messages and attachments",
+  "@compressionSources": {
+    "description": "Expandable row for original messages, attachments and tool results included in this manual compression."
+  },
+  "compressionContinueInNewChat": "Continue in a new chat",
+  "@compressionContinueInNewChat": {
+    "description": "Switch on the manual compression form selecting a new conversation as the destination for the summary."
+  },
+  "compressionViaServer": "Server compaction",
+  "@compressionViaServer": {
+    "description": "Current compression method shown in place of a summary model when the server processes the chat."
+  },
+  "compressionFollowChat": "Use chat model",
+  "@compressionFollowChat": {
+    "description": "Short value for a compression model that follows the active chat model."
+  },
+  "compressionAutoRules": "Automatic compression rules",
+  "@compressionAutoRules": {
+    "description": "Section for trigger threshold, retained turns, cost confirmation and timeout in global compression settings."
+  },
+  "compressionSummaryContent": "Summary content",
+  "@compressionSummaryContent": {
+    "description": "Section in global compression settings for background references, tool results and retained user messages."
   }
 }

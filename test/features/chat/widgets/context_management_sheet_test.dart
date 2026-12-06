@@ -150,7 +150,7 @@ void main() {
       tester.element(find.byType(ContextManagementSheet)),
     )!;
     await tester.tap(find.text(l10n.imageContextTitle));
-    await tester.tap(find.text(l10n.compressContext));
+    await tester.tap(find.text(l10n.compressionQuickAction));
     await tester.tap(find.text(l10n.bottomToolsSheetClearContext));
     expect(imagesOpened, 1);
     expect(compressionsOpened, 1);

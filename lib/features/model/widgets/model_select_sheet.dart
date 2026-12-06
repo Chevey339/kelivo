@@ -76,6 +76,7 @@ Future<ModelSelection?> showModelSelector(
   bool allowInherit = false,
   String? inheritLabel,
   String? inheritModelName,
+  WidgetBuilder? extraAction,
 }) async {
   if (_modelSelectorOpen) return null;
   _modelSelectorOpen = true;
@@ -90,6 +91,7 @@ Future<ModelSelection?> showModelSelector(
       allowInherit: allowInherit,
       inheritLabel: inheritLabel,
       inheritModelName: inheritModelName,
+      extraAction: extraAction,
       onOpenProvider: (key) {
         if (context.mounted) openDesktopProviderSettings(context, key);
       },
@@ -278,11 +280,13 @@ class _ModelPicker extends StatefulWidget {
     required this.allowInherit,
     this.inheritLabel,
     this.inheritModelName,
+    this.extraAction,
   });
 
   final bool desktop, allowInherit;
   final String? limitProviderKey, initialProviderKey, initialModelId;
   final String? inheritLabel, inheritModelName;
+  final WidgetBuilder? extraAction;
   final CreationModelSlot? creationSlot;
   final ValueChanged<String> onOpenProvider;
 
@@ -536,6 +540,24 @@ class _ModelPickerState extends State<_ModelPicker> {
             model: widget.inheritModelName,
           )
         : null;
+    final extra = _search.text.trim().isEmpty
+        ? widget.extraAction?.call(context)
+        : null;
+    final header = extra == null
+        ? toolbar
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              toolbar,
+              if (inherit != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: inherit,
+                ),
+              extra,
+            ],
+          );
     final list = _PickerList(
       key: _list,
       desktop: desktop,
@@ -545,7 +567,7 @@ class _ModelPickerState extends State<_ModelPicker> {
       selected: _selected,
       query: _search.text.trim(),
       sorting: _sort,
-      inherit: desktop ? inherit : null,
+      inherit: desktop && extra == null ? inherit : null,
       onToggle: _toggleGroup,
       onEdit: _edit,
       onSort: () => setState(() => _sort = !_sort),
@@ -558,16 +580,16 @@ class _ModelPickerState extends State<_ModelPicker> {
     if (desktop) {
       return TextFieldTapRegion(
         child: _DesktopPickerPanel(
-          toolbar: toolbar,
+          toolbar: header,
           list: list,
           grouped: grouped,
         ),
       );
     }
     return _MobilePickerSheet(
-      toolbar: toolbar,
+      toolbar: header,
       list: list,
-      inherit: inherit,
+      inherit: extra == null ? inherit : null,
       dock: grouped && _providers.isNotEmpty
           ? _ProviderDock(
               key: _dock,

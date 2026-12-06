@@ -2352,6 +2352,17 @@ class _HomePageState extends State<HomePage>
         _inputController.quotes,
         quoteMarker: AppLocalizations.of(context)!.selectionQuoteMarker,
       ),
+      onCompress: () async {
+        await _quickCompress(conversationId);
+      },
+      onCustomize: () async {
+        if (_controller.currentConversation?.id == conversationId) {
+          await _showCompressContextOptions(
+            targetConversationId: conversationId,
+            reviewPending: false,
+          );
+        }
+      },
       onOperations: () =>
           _showContextOperations(targetConversationId: conversationId),
     );

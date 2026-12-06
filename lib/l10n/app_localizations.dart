@@ -29289,7 +29289,7 @@ abstract class AppLocalizations {
   /// Placeholder hint for the focus field, suggesting key decisions, progress or character details.
   ///
   /// In en, this message translates to:
-  /// **'Optional: key decisions, progress or character details'**
+  /// **'For example, decisions and open tasks'**
   String get compressionFocusHint;
 
   /// Label indicating compression settings apply only to the current conversation.
@@ -29442,7 +29442,7 @@ abstract class AppLocalizations {
   /// **'Preview request · no model call'**
   String get compressionLocalPreview;
 
-  /// Button label for generating a trial summary, noting it consumes model tokens.
+  /// Button in the local prompt preview to generate a trial summary using model tokens.
   ///
   /// In en, this message translates to:
   /// **'Try a summary · uses model tokens'**
@@ -29904,7 +29904,7 @@ abstract class AppLocalizations {
   /// **'These percentages are based on the input capacity still available.'**
   String get compressionBudgetHint;
 
-  /// Button in the compression options dialog that generates a local preview.
+  /// Footer action in the manual compression form that builds a local preview of the request without contacting the model.
   ///
   /// In en, this message translates to:
   /// **'Local preview'**
@@ -29919,7 +29919,7 @@ abstract class AppLocalizations {
   /// Section title and dropdown label in compression options for choosing the scope of this compression.
   ///
   /// In en, this message translates to:
-  /// **'Scope for this compression'**
+  /// **'History range'**
   String get compressionManualRange;
 
   /// Hint describing the keep-recent scope: recent turns kept verbatim, older history summarized; turn count also used by auto-compression.
@@ -31316,7 +31316,7 @@ abstract class AppLocalizations {
   /// Compression options panel: Also send your earlier messages as written Refers to original user messages additionally sent with a summary; replies are optional text-only copies.
   ///
   /// In en, this message translates to:
-  /// **'Also send your earlier messages as written'**
+  /// **'Keep my messages verbatim'**
   String get compressionCarryTitle;
 
   /// Compression options panel: From the part that becomes a summary, your own messages are sent to the model as you wrote them, not just as the summary retells them. Refers to original user messages additionally sent with a summary; replies are optional text-only copies.
@@ -35225,7 +35225,7 @@ abstract class AppLocalizations {
   /// **'Compress now'**
   String get compressionQuickAction;
 
-  /// Chat menu action and dialog title for choosing a summary template, range and other options.
+  /// Title of the manual form for choosing a summary template, model, range and destination.
   ///
   /// In en, this message translates to:
   /// **'Custom compression'**
@@ -35315,17 +35315,53 @@ abstract class AppLocalizations {
   /// **'The model declined to summarize this content.'**
   String get compressionModelRefused;
 
-  /// Tooltip for the optional settings button next to the one-tap Compress context action and title of its options panel.
-  ///
-  /// In en, this message translates to:
-  /// **'Compression options'**
-  String get compressionOptionsLabel;
-
-  /// Switch in compression options that turns automatic context compression on or off for the selected conversation.
+  /// Switch in the context window and desktop chat toolbar. Toggles automatic compression for the selected conversation.
   ///
   /// In en, this message translates to:
   /// **'Auto-compress this chat'**
   String get compressionThisChatAuto;
+
+  /// Secondary action next to Compress now which opens the manual compression form without starting a model request.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize'**
+  String get compressionCustomize;
+
+  /// Expandable row for original messages, attachments and tool results included in this manual compression.
+  ///
+  /// In en, this message translates to:
+  /// **'Source messages and attachments'**
+  String get compressionSources;
+
+  /// Switch on the manual compression form selecting a new conversation as the destination for the summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue in a new chat'**
+  String get compressionContinueInNewChat;
+
+  /// Current compression method shown in place of a summary model when the server processes the chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Server compaction'**
+  String get compressionViaServer;
+
+  /// Short value for a compression model that follows the active chat model.
+  ///
+  /// In en, this message translates to:
+  /// **'Use chat model'**
+  String get compressionFollowChat;
+
+  /// Section for trigger threshold, retained turns, cost confirmation and timeout in global compression settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic compression rules'**
+  String get compressionAutoRules;
+
+  /// Section in global compression settings for background references, tool results and retained user messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary content'**
+  String get compressionSummaryContent;
 }
 
 class _AppLocalizationsDelegate

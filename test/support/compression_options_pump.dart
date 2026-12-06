@@ -23,13 +23,13 @@ Future<void> settleCompressionOptions(WidgetTester tester) async {
   fail('Compression range did not finish loading');
 }
 
-/// Opens or closes the in-place options for tests exercising custom settings.
-Future<void> toggleCompressionDetails(WidgetTester tester) async {
+/// Opens or closes the original-message and attachment controls.
+Future<void> toggleCompressionSources(WidgetTester tester) async {
   final dialog = find.byType(CompressContextOptionsDialog);
   final l = AppLocalizations.of(tester.element(dialog))!;
   final details = find.descendant(
     of: dialog,
-    matching: find.text(l.compressionAdvancedOptions),
+    matching: find.text(l.compressionSources),
   );
   await tester.ensureVisible(details);
   await tester.tap(details);

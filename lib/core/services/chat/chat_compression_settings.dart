@@ -92,6 +92,28 @@ extension ChatCompressionSettings on ChatService {
     _notifyContextChanged(id);
   }
 
+  Future<void> setConversationAutoCompression(
+    String id,
+    bool enabled,
+    CompressionConfig defaults,
+  ) async {
+    final inherited = defaults.mode == AutoCompressionMode.auto;
+    final mode = enabled == inherited
+        ? null
+        : enabled
+        ? AutoCompressionMode.auto
+        : AutoCompressionMode.off;
+    if (!enabled &&
+        mode == null &&
+        contextCompression.taskFor(id)?.automatic == true) {
+      await contextCompression.cancel(id);
+    }
+    await setConversationCompressionMode(id, mode);
+    if (contextCompression.noticeFor(id)?.failedMessage == null) {
+      contextCompression.clearNotice(id);
+    }
+  }
+
   Future<void> setConversationCompressionMode(
     String id,
     AutoCompressionMode? mode,

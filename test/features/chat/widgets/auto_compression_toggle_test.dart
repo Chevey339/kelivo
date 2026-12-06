@@ -227,7 +227,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.contextManagement));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l.compressContext));
+      await tester.tap(find.text(l.compressionQuickAction));
       await tester.pumpAndSettle();
       expect(calls, 1);
       expect(tester.takeException(), isNull);
@@ -254,23 +254,18 @@ void main() {
         }
 
         await openMenu();
-        expect(find.text(l.compressionThisChatAuto), findsNothing);
-        expect(find.text(l.compressionCustomAction), findsNothing);
-        await tester.tap(find.text(l.compressContext));
-        await tester.pumpAndSettle();
-        expect(compressions, 1);
-        await openMenu();
-        await tester.tap(find.byTooltip(l.compressionOptionsLabel));
-        await settleCompressionOptions(tester);
-        expect(compressions, 1);
-        final toggle = find.byWidgetPredicate(
+        final toggle = find.text(l.compressionThisChatAuto);
+        final visualSwitch = find.byWidgetPredicate(
           (w) => w is IosSwitch && w.semanticLabel == l.compressionThisChatAuto,
         );
-        expect(tester.widget<IosSwitch>(toggle).value, isTrue);
+        expect(toggle, findsOneWidget);
+        expect(find.text(l.compressionCustomize), findsOneWidget);
+        expect(tester.widget<IosSwitch>(visualSwitch).value, isTrue);
         for (final enabled in [false, true]) {
           await tester.tap(toggle);
-          await settleCompressionOptions(tester);
-          expect(tester.widget<IosSwitch>(toggle).value, enabled);
+          await tester.pumpAndSettle();
+          await openMenu();
+          expect(tester.widget<IosSwitch>(visualSwitch).value, enabled);
           expect(await fixture.chat.compressionOverrides('chat'), {
             'templateId': 'code',
             if (!enabled) 'mode': 'off',
@@ -283,6 +278,28 @@ void main() {
             AutoCompressionMode.auto,
           );
         }
+        expect(compressions, 0);
+        await tester.tap(find.text(l.compressionQuickAction));
+        await tester.pumpAndSettle();
+        expect(compressions, 1);
+        await openMenu();
+        await tester.tap(find.text(l.compressionCustomize));
+        await settleCompressionOptions(tester);
+        final form = find.byType(CompressContextOptionsDialog);
+        expect(form, findsOneWidget);
+        for (final label in [
+          l.compressionManualRange,
+          l.compressionTemplate,
+          l.compressContextModelLabel,
+          l.compressionContinueInNewChat,
+        ]) {
+          expect(
+            find.descendant(of: form, matching: find.text(label)),
+            findsOneWidget,
+          );
+        }
+        expect(find.descendant(of: form, matching: toggle), findsNothing);
+        expect(compressions, 1);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },

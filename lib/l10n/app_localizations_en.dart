@@ -16690,8 +16690,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionFocus => 'Summary focus (optional)';
 
   @override
-  String get compressionFocusHint =>
-      'Optional: key decisions, progress or character details';
+  String get compressionFocusHint => 'For example, decisions and open tasks';
 
   @override
   String get compressionForConversation => 'For this conversation';
@@ -17069,7 +17068,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionSaveRecipeAction => 'Save recipe';
 
   @override
-  String get compressionManualRange => 'Scope for this compression';
+  String get compressionManualRange => 'History range';
 
   @override
   String get compressionScopeKeepHint =>
@@ -17923,8 +17922,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageAttachmentDetailsTitle => 'File info';
 
   @override
-  String get compressionCarryTitle =>
-      'Also send your earlier messages as written';
+  String get compressionCarryTitle => 'Keep my messages verbatim';
 
   @override
   String get compressionCarryHint =>
@@ -20372,8 +20370,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'The model declined to summarize this content.';
 
   @override
-  String get compressionOptionsLabel => 'Compression options';
+  String get compressionThisChatAuto => 'Auto-compress this chat';
 
   @override
-  String get compressionThisChatAuto => 'Auto-compress this chat';
+  String get compressionCustomize => 'Customize';
+
+  @override
+  String get compressionSources => 'Source messages and attachments';
+
+  @override
+  String get compressionContinueInNewChat => 'Continue in a new chat';
+
+  @override
+  String get compressionViaServer => 'Server compaction';
+
+  @override
+  String get compressionFollowChat => 'Use chat model';
+
+  @override
+  String get compressionAutoRules => 'Automatic compression rules';
+
+  @override
+  String get compressionSummaryContent => 'Summary content';
 }

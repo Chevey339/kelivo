@@ -1,3 +1,4 @@
+import '../features/chat/widgets/conversation_compression_actions.dart';
 import '../features/chat/widgets/image_context_panel.dart';
 import 'dart:async';
 
@@ -22,6 +23,8 @@ Future<void> showContextUsagePopover(
   required String draftText,
   ValueChanged<String>? onAttachImage,
   Future<void> Function()? onOperations,
+  Future<void> Function()? onCompress,
+  Future<void> Function()? onCustomize,
 }) async {
   final keyContext = anchorKey.currentContext;
   if (keyContext == null) return;
@@ -42,7 +45,7 @@ Future<void> showContextUsagePopover(
 
   var requestSetWindow = false;
   var requestImages = false;
-  var requestOperations = false;
+  Future<void> Function()? afterClose;
   await showDesktopGlassPopover(
     context,
     anchorRect: anchorRect,
@@ -52,7 +55,19 @@ Future<void> showContextUsagePopover(
       onOperations: onOperations == null
           ? null
           : () async {
-              requestOperations = true;
+              afterClose = onOperations;
+              await handle.close();
+            },
+      onCompress: onCompress == null
+          ? null
+          : () async {
+              afterClose = onCompress;
+              await handle.close();
+            },
+      onCustomize: onCustomize == null
+          ? null
+          : () async {
+              afterClose = onCustomize;
               await handle.close();
             },
       onImages: () async {
@@ -66,8 +81,8 @@ Future<void> showContextUsagePopover(
     ),
   );
   if (!context.mounted) return;
-  if (requestOperations) {
-    await onOperations!();
+  if (afterClose case final action?) {
+    await action();
     return;
   }
   if (requestImages) {
@@ -100,8 +115,11 @@ class _ContextUsagePopoverContent extends StatelessWidget {
     required this.onRequestSetWindow,
     required this.onImages,
     this.onOperations,
+    this.onCompress,
+    this.onCustomize,
   });
 
+  final VoidCallback? onCompress, onCustomize;
   final String conversationId;
   final Future<void> Function() onImages;
   final Future<void> Function()? onOperations;
@@ -149,6 +167,14 @@ class _ContextUsagePopoverContent extends StatelessWidget {
                 ).colorScheme.onSurface.withValues(alpha: 0.08),
               ),
             ),
+            if (onCompress != null) ...[
+              ConversationCompressionActions(
+                conversationId: conversationId,
+                onCompress: onCompress,
+                onCustomize: onCustomize,
+              ),
+              const SizedBox(height: 8),
+            ],
             if (onOperations != null) ...[
               _ActionRow(
                 icon: Lucide.History,
