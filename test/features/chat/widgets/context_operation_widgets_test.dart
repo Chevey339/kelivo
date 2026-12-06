@@ -101,6 +101,7 @@ void main() {
     Widget child, {
     Brightness brightness = Brightness.light,
     double scale = 1,
+    Locale locale = const Locale('en'),
   }) => MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: settings),
@@ -109,7 +110,7 @@ void main() {
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('en'),
+      locale: locale,
       theme: brightness == Brightness.light
           ? buildLightTheme(null)
           : buildDarkTheme(null),
@@ -161,6 +162,61 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  for (final direction in TextDirection.values) {
+    check('desktop compression menus open from the action column ($direction)', (
+      tester,
+    ) async {
+      await prepare(tester, TargetPlatform.macOS);
+      await tester.pumpWidget(
+        app(
+          Directionality(
+            textDirection: direction,
+            child: CompressContextOptionsDialog(
+              loadHistory: () async =>
+                  CompressionHistory.fromMessages(const [], const []),
+            ),
+          ),
+          locale: const Locale('zh'),
+        ),
+      );
+      await settleCompressionOptions(tester);
+      final l = AppLocalizations.of(
+        tester.element(find.byType(CompressContextOptionsDialog)),
+      )!;
+      final toggle = find.byWidgetPredicate(
+        (w) =>
+            w is IosSwitch && w.semanticLabel == l.compressionContinueInNewChat,
+      );
+      final switchBounds = tester.getRect(toggle);
+      final columnX = direction == TextDirection.rtl
+          ? switchBounds.left + 4
+          : switchBounds.right - 4;
+      Future<void> open(String label) async {
+        await tester.tapAt(
+          Offset(columnX, tester.getCenter(find.text(label)).dy),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await open(l.compressionManualRange);
+      await tester.tap(find.text(l.compressContextKeepStart));
+      await settleCompressionOptions(tester);
+      expect(find.text(l.compressContextMaxCharsLabel), findsOneWidget);
+
+      await open(l.compressionMethod);
+      final method = find.byType(DesktopSelectDropdown<bool>);
+      final trigger = tester.getRect(method);
+      final native = find.text(l.compressionViaServer);
+      // The wider popup remains selectable beyond the trigger toward the label.
+      final insideMenu = direction == TextDirection.rtl
+          ? trigger.right + 2
+          : trigger.left - 2;
+      await tester.tapAt(Offset(insideMenu, tester.getCenter(native).dy));
+      await settleCompressionOptions(tester);
+      expect(tester.widget<DesktopSelectDropdown<bool>>(method).value, isTrue);
+    });
+  }
 
   check('preview runs only on request and drops a stale result', (
     tester,
@@ -258,7 +314,11 @@ void main() {
     addTearDown(
       () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
     );
-    await tester.tap(find.byTooltip(l.selectCopyPageCopyAll));
+    final copy = tester.getCenter(find.byTooltip(l.selectCopyPageCopyAll));
+    final trial = tester.getRect(
+      find.widgetWithText(IosTextButton, l.compressionTry),
+    );
+    await tester.tapAt(Offset(copy.dx, trial.bottom - 2));
     await tester.pump();
     expect(copied, longPrompt);
     expect(tester.takeException(), isNull);

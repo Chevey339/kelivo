@@ -164,6 +164,7 @@ class _DesktopSelectDropdownState<T> extends State<DesktopSelectDropdown<T>> {
     if (rb == null) return;
     final triggerSize = rb.size;
     final triggerWidth = triggerSize.width;
+    final direction = Directionality.of(context);
     final hasSubtitles = widget.options.any(_optionHasSubtitle);
     final desktop =
         PlatformUtils.isDesktopTarget || ResponsiveHelper.isDesktop(context);
@@ -176,7 +177,7 @@ class _DesktopSelectDropdownState<T> extends State<DesktopSelectDropdown<T>> {
       for (final option in widget.options) {
         final painter = TextPainter(
           text: TextSpan(text: option.label, style: labelStyle),
-          textDirection: Directionality.of(context),
+          textDirection: direction,
           textScaler: MediaQuery.textScalerOf(context),
         )..layout();
         labelWidth = math.max(
@@ -197,7 +198,10 @@ class _DesktopSelectDropdownState<T> extends State<DesktopSelectDropdown<T>> {
     final origin = rb.localToGlobal(Offset.zero, ancestor: overlayBox);
     final size = overlayBox.size;
     overlayWidth = overlayWidth.clamp(0, math.max(0, size.width - 16));
-    final left = (origin.dx + triggerWidth - overlayWidth).clamp(
+    final anchorLeft = direction == TextDirection.rtl
+        ? origin.dx
+        : origin.dx + triggerWidth - overlayWidth;
+    final left = anchorLeft.clamp(
       8.0,
       math.max(8, size.width - overlayWidth - 8),
     );

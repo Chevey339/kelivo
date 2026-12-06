@@ -51,16 +51,19 @@ class CompressionSelectRow<T> extends StatelessWidget {
     if (PlatformUtils.isDesktopTarget || ResponsiveHelper.isDesktop(context)) {
       return CompressionSettingRow(
         label: label,
-        trailing: Flexible(
-          child: DesktopSelectDropdown<T>(
-            semanticLabel: label,
-            value: value,
-            options: options,
-            compact: true,
-            minHeight: 32,
-            minWidth: 90,
-            enabled: onSelected != null,
-            onSelected: (value) => onSelected?.call(value),
+        trailing: Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: DesktopSelectDropdown<T>(
+              semanticLabel: label,
+              value: value,
+              options: options,
+              compact: true,
+              minHeight: 32,
+              minWidth: 140,
+              enabled: onSelected != null,
+              onSelected: (value) => onSelected?.call(value),
+            ),
           ),
         ),
       );
@@ -337,11 +340,14 @@ Future<bool?> showCompressionPromptPreview(
             ? null
             : Wrap(
                 alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 children: [
                   if (prompt.length > chunkSize)
                     IosIconButton(
                       icon: LucideIcons.copy,
+                      minSize: 44,
+                      visualSize: 32,
                       tooltip: l.selectCopyPageCopyAll,
                       onTap: () =>
                           Clipboard.setData(ClipboardData(text: prompt)),
