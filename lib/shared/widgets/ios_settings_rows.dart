@@ -4,6 +4,7 @@ import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
+import 'package:Kelivo/utils/platform_utils.dart';
 
 /// Settings-style rows matching Backup (`_iosNavRow` / `_iosSwitchRow` /
 /// `_iosDivider` / `header()` / snapshot footer) and World Book
@@ -44,6 +45,8 @@ class IosNavRow extends StatelessWidget {
 
   /// `null` lets a long subtitle wrap. Defaults to one line with ellipsis.
   final int? subtitleMaxLines;
+
+  /// A mobile row can place a long detail below its label.
   final String? detailText;
   final Widget? labelTrailing;
   final Widget? trailing;
@@ -54,6 +57,8 @@ class IosNavRow extends StatelessWidget {
   /// `null` matches Backup (no weight). World Book rows pass
   /// [AppFontWeights.medium].
   final FontWeight? labelWeight;
+
+  /// Line limit for a dedicated label column. Mobile label/detail pairs wrap.
   final int? labelMaxLines;
   final Color? iconColor;
   final bool haptics;
@@ -68,6 +73,64 @@ class IosNavRow extends StatelessWidget {
         : cs.onSurface.withValues(alpha: 0.9);
     final resolvedIconColor = iconColor ?? baseColor;
     final interactive = onTap != null || onLongPress != null;
+    final wrapDetail =
+        detailText != null &&
+        labelTrailing == null &&
+        PlatformUtils.isMobileTarget;
+    final nameLines = labelTrailing != null || wrapDetail
+        ? null
+        : labelMaxLines;
+    final name = Text(
+      label,
+      style: TextStyle(fontSize: 15, color: baseColor, fontWeight: labelWeight),
+      maxLines: nameLines,
+      overflow: nameLines == null
+          ? TextOverflow.visible
+          : TextOverflow.ellipsis,
+    );
+    final content = subtitle == null && caption == null
+        ? name
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              name,
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurface.withValues(alpha: 0.6),
+                  ),
+                  maxLines: subtitleMaxLines,
+                  overflow: subtitleMaxLines == null
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                ),
+              if (caption != null)
+                Text(
+                  caption!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: cs.onSurface.withValues(alpha: 0.55),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          );
+    final detail = detailText == null
+        ? null
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: Text(
+              detailText!,
+              style: TextStyle(
+                fontSize: 13,
+                color: cs.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+          );
 
     return IosCardPress(
       baseColor: Colors.transparent,
@@ -91,75 +154,21 @@ class IosNavRow extends StatelessWidget {
               ),
               const SizedBox(width: 12),
             ],
-            Expanded(
-              child: (subtitle == null && caption == null)
-                  ? Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: baseColor,
-                        fontWeight: labelWeight,
-                      ),
-                      maxLines: labelTrailing == null ? labelMaxLines : null,
-                      overflow: labelTrailing == null
-                          ? TextOverflow.ellipsis
-                          : TextOverflow.visible,
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: baseColor,
-                            fontWeight: labelWeight,
-                          ),
-                          maxLines: labelTrailing == null
-                              ? labelMaxLines
-                              : null,
-                          overflow: labelTrailing == null
-                              ? TextOverflow.ellipsis
-                              : TextOverflow.visible,
-                        ),
-                        if (subtitle != null)
-                          Text(
-                            subtitle!,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: cs.onSurface.withValues(alpha: 0.6),
-                            ),
-                            maxLines: subtitleMaxLines,
-                            overflow: subtitleMaxLines == null
-                                ? TextOverflow.visible
-                                : TextOverflow.ellipsis,
-                          ),
-                        if (caption != null)
-                          Text(
-                            caption!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: cs.onSurface.withValues(alpha: 0.55),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                      ],
-                    ),
-            ),
-            if (labelTrailing != null) labelTrailing!,
-            if (detailText != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Text(
-                  detailText!,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurface.withValues(alpha: 0.6),
-                  ),
+            if (detail != null && wrapDetail)
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 2,
+                  children: [content, detail],
                 ),
-              ),
+              )
+            else ...[
+              Expanded(child: content),
+              ?labelTrailing,
+              ?detail,
+            ],
             if (trailing != null)
               trailing!
             else if (onTap != null)

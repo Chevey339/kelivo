@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/icons/lucide_adapter.dart';
@@ -195,4 +196,43 @@ void main() {
     expect(subtitle.maxLines, isNull);
     expect(subtitle.overflow, TextOverflow.visible);
   });
+
+  testWidgets(
+    'mobile rows keep short details inline and move them below the label when space runs out',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(640, 600);
+      addTearDown(tester.view.reset);
+      var opened = false;
+      await tester.pumpWidget(
+        wrap(
+          IosNavRow(
+            label: 'Image & request budgets',
+            detailText: 'Inherit defaults',
+            onTap: () => opened = true,
+          ),
+        ),
+      );
+      final label = find.text('Image & request budgets');
+      final detail = find.text('Inherit defaults');
+      expect(tester.getCenter(detail).dy, tester.getCenter(label).dy);
+
+      tester.view.physicalSize = const Size(320, 600);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pump();
+      expect(
+        tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+        isFalse,
+      );
+      expect(
+        tester.getTopLeft(detail).dy,
+        greaterThan(tester.getBottomLeft(label).dy),
+      );
+      await tester.tap(detail);
+      expect(opened, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 }

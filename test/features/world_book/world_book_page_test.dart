@@ -876,6 +876,22 @@ void main() {
           await screenshot(tester, '$platform-${brightness.name}-list');
           await tester.tap(find.text('Alpha'));
           await tester.pumpAndSettle();
+          if (!desktop) {
+            final position = find.text('Injection position');
+            await tester.ensureVisible(position);
+            expect(
+              tester.renderObject<RenderParagraph>(position).didExceedMaxLines,
+              isFalse,
+            );
+            await tester.tap(position);
+            await tester.pumpAndSettle();
+            expect(
+              find.text('After system prompt').hitTestable(),
+              findsOneWidget,
+            );
+            await tester.tap(find.text('After system prompt').hitTestable());
+            await tester.pumpAndSettle();
+          }
           final timed = find.byType(WorldBookTimedEffectsFields);
           await tester.ensureVisible(timed);
           await tester.pumpAndSettle();
@@ -901,7 +917,12 @@ void main() {
           await reloadBooks(tester, provider);
           final entry = provider.books.single.entries.first;
           expect((entry.sticky, entry.cooldown, entry.delay), (5, 4, 3));
-          expect(entry.position, WorldBookInjectionPosition.beforeSystemPrompt);
+          expect(
+            entry.position,
+            desktop
+                ? WorldBookInjectionPosition.beforeSystemPrompt
+                : WorldBookInjectionPosition.afterSystemPrompt,
+          );
           expect(tester.takeException(), isNull);
         },
       );

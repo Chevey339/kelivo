@@ -38,12 +38,16 @@ void main() {
       reopened.dispose();
     },
   );
-  for (final desktop in [false, true]) {
+  for (final (platform, width, desktop) in [
+    (TargetPlatform.iOS, 360.0, false),
+    (TargetPlatform.macOS, 1000.0, true),
+    (TargetPlatform.iOS, 1200.0, true),
+  ]) {
     testWidgets(
-      'global compression controls at width ${desktop ? 1000 : 360}',
+      'global compression controls on ${platform.name} at width $width',
       (tester) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = Size(desktop ? 1000 : 360, 800);
+        tester.view.physicalSize = Size(width, 800);
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         late SettingsProvider settings;
@@ -104,6 +108,10 @@ void main() {
         await tester.ensureVisible(find.text(l.compressionTrigger));
         await tester.tap(find.text(l.compressionTrigger));
         await tester.pumpAndSettle();
+        expect(
+          find.byType(BottomSheet),
+          desktop ? findsNothing : findsOneWidget,
+        );
         await tester.enterText(find.byType(TextField), '75');
         await tester.pump();
         await tester.tap(find.text(l.multiKeyPageSave));
@@ -113,6 +121,7 @@ void main() {
         expect(settings.compressionDefaults.mode, AutoCompressionMode.auto);
         expect(tester.takeException(), isNull);
       },
+      variant: TargetPlatformVariant.only(platform),
     );
   }
 }

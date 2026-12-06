@@ -16,6 +16,7 @@ import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_form_text_field.dart';
 import '../../../shared/widgets/ios_checkbox.dart';
+import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/selection_back_scope.dart';
@@ -1089,48 +1090,20 @@ class _WorldBookEntryEditSheetState extends State<_WorldBookEntryEditSheet> {
       required String label,
       required String valueText,
       required VoidCallback onTap,
-    }) {
-      return IosCardPress(
-        baseColor: Colors.transparent,
-        borderRadius: BorderRadius.zero,
-        pressedBlendStrength: 0,
-        pressedScale: 1.0,
-        haptics: false,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: AppFontWeights.medium,
-                    color: cs.onSurface.withValues(alpha: 0.9),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Text(
-                valueText,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: cs.onSurface.withValues(alpha: 0.62),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Icon(
-                Lucide.ChevronRight,
-                size: 16,
-                color: cs.onSurface.withValues(alpha: 0.55),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    }) => IosNavRow(
+      label: label,
+      labelMaxLines: null,
+      labelWeight: AppFontWeights.medium,
+      detailText: valueText,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      trailing: Icon(
+        Lucide.ChevronRight,
+        size: 16,
+        color: cs.onSurface.withValues(alpha: 0.55),
+      ),
+      haptics: false,
+      onTap: onTap,
+    );
 
     Widget keywordChip(String keyword) {
       final color = cs.primary;
