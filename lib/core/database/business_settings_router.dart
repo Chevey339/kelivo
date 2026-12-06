@@ -24,6 +24,8 @@ final class BusinessKeyRegistry {
   static const balanceRefreshOnReplyKey = 'balance_refresh_on_reply_v1';
   static const codexClientVersionCacheKey = 'codex_client_version_v1';
   static const modelListMetadataCacheKey = 'model_list_metadata_v1';
+  static const modelSelectorCollapsedGroupsKey =
+      'model_selector_collapsed_groups_v1';
   static const mobileSidebarStyleKey = 'mobile_sidebar_style_v1';
   static const mobileSidebarBlockOrderKey = 'mobile_sidebar_block_order_v1';
   static const mobileSidebarCenterSearchKey = 'mobile_sidebar_center_search_v1';
@@ -100,6 +102,7 @@ final class BusinessKeyRegistry {
     'selected_model_v1',
     'per_chat_model_enabled_v1',
     'pinned_models_v1',
+    modelSelectorCollapsedGroupsKey,
     'provider_group_map_v1',
     'provider_group_collapsed_v1',
     'provider_ungrouped_position_v1',

@@ -1,5 +1,6 @@
 import '../models/backup_scope.dart';
 import 'business_data.dart';
+import 'business_settings_router.dart';
 
 /// Assigns each portable business key to exactly one backup category.
 final class BackupContentFilter {
@@ -18,6 +19,7 @@ final class BackupContentFilter {
     if (key.startsWith('provider') ||
         key == 'selected_model_v1' ||
         key == 'pinned_models_v1' ||
+        key == BusinessKeyRegistry.modelSelectorCollapsedGroupsKey ||
         key == 'reasoning_choice_by_model_v1') {
       return BackupCategory.providers;
     }

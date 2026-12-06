@@ -145,6 +145,22 @@ final class BusinessSettingsMerger {
               .map((row) => row.id)
               .toSet(),
         );
+      } else if (key == BusinessKeyRegistry.modelSelectorCollapsedGroupsKey &&
+          imported is List) {
+        final local = preferences[key];
+        const kind = BusinessEntityKind.provider;
+        // An existing layout owns Favorites ('') and every local provider,
+        // including expanded groups which have no entry in the stored list.
+        final localGroups = local is List
+            ? {'', for (final row in existing.entities[kind]!) row.id}
+            : const <String>{};
+        final mergedGroups = {'', for (final row in entities[kind]!) row.id};
+        preferences[key] = <String>{
+          if (local is List)
+            ...local.whereType<String>().where(localGroups.contains),
+          for (final id in imported.whereType<String>())
+            if (!localGroups.contains(id) && mergedGroups.contains(id)) id,
+        }.toList();
       } else if (key == _pinnedModelsKey) {
         preferences[key] = _mergeStringLists(
           existing.preferences.containsKey(key)

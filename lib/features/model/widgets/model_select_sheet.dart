@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -294,8 +295,8 @@ class _ModelPickerState extends State<_ModelPicker> {
   late final _focus = FocusNode(onKeyEvent: _onKey);
   final _list = GlobalKey<_PickerListState>();
   final _dock = GlobalKey<_ProviderDockState>();
-  final _collapsed = <String?>{};
   final _filteredCollapsed = <String?>{};
+  final _dockExpanded = <String>{};
   var _filter = _ModelFilter.all;
   var _sort = false;
   late List<_PickerModel> _models;
@@ -306,7 +307,11 @@ class _ModelPickerState extends State<_ModelPicker> {
 
   bool get _filtering =>
       _search.text.trim().isNotEmpty || _filter != _ModelFilter.all;
-  Set<String?> get _folded => _filtering ? _filteredCollapsed : _collapsed;
+  Set<String?> get _folded {
+    if (_filtering) return Set.of(_filteredCollapsed);
+    final saved = context.read<SettingsProvider>().collapsedModelSelectorGroups;
+    return _dockExpanded.isEmpty ? saved : saved.difference(_dockExpanded);
+  }
 
   @override
   void didChangeDependencies() {
@@ -366,15 +371,34 @@ class _ModelPickerState extends State<_ModelPicker> {
       _filter = filter;
       _sort = false;
       _filteredCollapsed.clear();
+      _dockExpanded.clear();
       _applyFilters();
     });
     _list.currentState?.resetPosition();
     if (widget.desktop) _focus.requestFocus();
   }
 
+  void _setGroupsCollapsed(Iterable<String?> keys, {required bool collapsed}) {
+    if (_filtering) {
+      if (collapsed) {
+        _filteredCollapsed.addAll(keys);
+      } else {
+        _filteredCollapsed.removeAll(keys);
+      }
+      return;
+    }
+    _dockExpanded.removeAll(keys);
+    unawaited(
+      context.read<SettingsProvider>().setModelSelectorGroupsCollapsed(
+        keys,
+        collapsed: collapsed,
+      ),
+    );
+  }
+
   void _toggleGroup(String? key) {
     setState(() {
-      if (!_folded.remove(key)) _folded.add(key);
+      _setGroupsCollapsed([key], collapsed: !_folded.contains(key));
       if (key == null) _sort = false;
     });
   }
@@ -382,11 +406,7 @@ class _ModelPickerState extends State<_ModelPicker> {
   void _toggleAll(bool expand) {
     setState(() {
       final keys = _results.sections.map((s) => s.providerKey);
-      if (expand) {
-        _folded.removeAll(keys);
-      } else {
-        _folded.addAll(keys);
-      }
+      _setGroupsCollapsed(keys, collapsed: !expand);
       _sort = false;
     });
     _list.currentState?.resetPosition();
@@ -398,7 +418,15 @@ class _ModelPickerState extends State<_ModelPicker> {
         !_results.sections.any((s) => s.providerKey == key)) {
       _changeFilter(_ModelFilter.all, clearSearch: true);
     }
-    if (_folded.contains(key)) setState(() => _folded.remove(key));
+    if (_folded.contains(key)) {
+      setState(() {
+        if (_filtering) {
+          _filteredCollapsed.remove(key);
+        } else {
+          _dockExpanded.add(key);
+        }
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _list.currentState?.jumpToGroup(key),
     );
@@ -484,9 +512,10 @@ class _ModelPickerState extends State<_ModelPicker> {
     final l10n = AppLocalizations.of(context)!;
     final grouped = widget.limitProviderKey == null;
     final canFold = grouped && _results.sections.isNotEmpty;
+    final folded = _folded;
     final allFolded =
         canFold &&
-        _results.sections.every((s) => _folded.contains(s.providerKey));
+        _results.sections.every((s) => folded.contains(s.providerKey));
     final toolbar = _PickerToolbar(
       desktop: desktop,
       search: _search,
@@ -512,7 +541,7 @@ class _ModelPickerState extends State<_ModelPicker> {
       desktop: desktop,
       grouped: grouped,
       sections: _results.sections,
-      folded: Set.of(_folded),
+      folded: folded,
       selected: _selected,
       query: _search.text.trim(),
       sorting: _sort,

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/database/business_data.dart';
 import 'package:Kelivo/core/database/business_settings_merger.dart';
+import 'package:Kelivo/core/database/business_settings_router.dart';
 
 void main() {
   test('snapshot merge preserves unrelated local row identities', () {
@@ -523,6 +524,34 @@ void main() {
           'imported-again': 'local-group',
         },
       });
+    },
+  );
+
+  test(
+    'model selector merge keeps local folds and imports new provider folds',
+    () {
+      const key = BusinessKeyRegistry.modelSelectorCollapsedGroupsKey;
+      String providers(List<String> ids) => jsonEncode({
+        for (final id in ids) id: {'id': id},
+      });
+      final local = {
+        'provider_configs_v1': providers(['local', 'shared']),
+        key: ['local', 'stale'],
+      };
+      final incoming = {
+        'provider_configs_v1': providers(['shared', 'new', 'stale']),
+        key: ['shared', 'new', '', 'unknown'],
+      };
+      expect(BusinessSettingsMerger.merge(local, incoming)[key], [
+        'local',
+        'new',
+      ]);
+      local.remove(key);
+      expect(BusinessSettingsMerger.merge(local, incoming)[key], [
+        'shared',
+        'new',
+        '',
+      ]);
     },
   );
 

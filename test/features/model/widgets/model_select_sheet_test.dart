@@ -164,6 +164,13 @@ bool _providerTabSelected(WidgetTester tester, String providerKey) {
 
 Finder get _modelList => find.byKey(const ValueKey('model-selector-scroll'));
 
+Future<void> _reopenModelSelector(WidgetTester tester) async {
+  Navigator.of(tester.element(_modelList)).pop();
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('open-model-selector')));
+  await tester.pumpAndSettle();
+}
+
 class _CountingTextScaler extends TextScaler {
   const _CountingTextScaler(this.onScale);
   final VoidCallback onScale;
@@ -829,7 +836,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
-  testWidgets('mobile dock opens a collapsed provider and reveals its models', (
+  testWidgets('mobile dock temporarily reveals a collapsed provider', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -848,6 +855,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('provider-4-model-00').hitTestable(), findsOneWidget);
     expect(_providerTabSelected(tester, 'provider-4'), isTrue);
+    // Saving another group must not also save the temporary dock expansion.
+    final next = find.byKey(const ValueKey('model-section-provider-5'));
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    await _reopenModelSelector(tester);
+    expect(find.text('provider-4-model-00'), findsNothing);
+    expect(find.text('provider-5-model-00'), findsOneWidget);
     await _dismissModelSelector(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -860,6 +875,9 @@ void main() {
       try {
         final settings = await _settingsWithProviders(tester);
         await settings.setCurrentModel('provider-6', 'provider-6-model-02');
+        await settings.setModelSelectorGroupsCollapsed([
+          'provider-6',
+        ], collapsed: true);
         await _pumpModelSelector(
           tester,
           settings: settings,
@@ -1365,6 +1383,76 @@ void main() {
   }
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('only manual folds survive reopening on $platform', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = platform == TargetPlatform.iOS
+          ? const Size(390, 844)
+          : const Size(1100, 800);
+      addTearDown(tester.view.reset);
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      await settings.togglePinModel('provider-0', 'provider-0-model-01');
+      await _pumpModelSelector(tester, settings: settings);
+      final first = find.byKey(const ValueKey('model-section-provider-0'));
+      final favorites = find.byKey(const ValueKey('model-section-favorites'));
+      final model = find.text('provider-0-model-00');
+      final favorite = find.text('provider-0-model-01 | Provider 0 Long Name');
+      final otherModel = find.text('provider-1-model-00');
+      final search = find.byType(EditableText);
+      try {
+        expect(favorite, findsOneWidget);
+        await tester.tap(favorites);
+        await tester.pumpAndSettle();
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        await _reopenModelSelector(tester);
+        expect(favorite, findsNothing);
+        expect(model, findsNothing);
+        expect(otherModel.hitTestable(), findsOneWidget);
+
+        await tester.enterText(search, 'provider-');
+        await tester.pumpAndSettle();
+        expect(model, findsOneWidget);
+        await tester.tap(find.byTooltip('Collapse all groups'));
+        await tester.pumpAndSettle();
+        expect(otherModel, findsNothing);
+        await tester.enterText(search, '');
+        await tester.pumpAndSettle();
+        expect(model, findsNothing);
+        expect(otherModel.hitTestable(), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('model-filter-favorites')));
+        await tester.pumpAndSettle();
+        expect(find.text('provider-0-model-01'), findsOneWidget);
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Expand all groups'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('model-filter-all')));
+        await tester.pumpAndSettle();
+        expect(model, findsNothing);
+        expect(favorite, findsNothing);
+
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        await _reopenModelSelector(tester);
+        expect(model.hitTestable(), findsOneWidget);
+        expect(favorite, findsNothing);
+        await tester.tap(find.byTooltip('Collapse all groups'));
+        await tester.pumpAndSettle();
+        await _reopenModelSelector(tester);
+        await tester.tap(find.byTooltip('Expand all groups'));
+        await tester.pumpAndSettle();
+        await _reopenModelSelector(tester);
+        expect(model.hitTestable(), findsOneWidget);
+        expect(favorite, findsOneWidget);
+      } finally {
+        Navigator.of(tester.element(_modelList)).pop();
+        await tester.pumpAndSettle();
+      }
+    }, variant: TargetPlatformVariant.only(platform));
+
     testWidgets('single and bulk folds animate and can reverse on $platform', (
       tester,
     ) async {

@@ -74,6 +74,80 @@ void main() {
     },
   );
 
+  test('model selector folds survive reload and follow provider IDs', () async {
+    const id = 'favorites'; // A provider may have the same name as the section.
+    final settings = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(settings.dispose);
+    await settings.loaded;
+    await settings.setProviderConfig(id, ProviderConfig.defaultsFor(id));
+    expect(settings.collapsedModelSelectorGroups, isEmpty);
+
+    var notifications = 0;
+    settings.addListener(() => notifications++);
+    await Future.wait([
+      settings.setModelSelectorGroupsCollapsed([id, null], collapsed: true),
+      settings.setModelSelectorGroupsCollapsed([id], collapsed: false),
+      settings.setModelSelectorGroupsCollapsed(['OpenAI'], collapsed: true),
+    ]);
+    expect(notifications, 0);
+    final reloaded = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(reloaded.dispose);
+    await reloaded.loaded;
+    expect(reloaded.collapsedModelSelectorGroups, {null, 'OpenAI'});
+
+    await reloaded.setModelSelectorGroupsCollapsed([id], collapsed: true);
+    await reloaded.setProviderConfig(
+      id,
+      reloaded.getProviderConfig(id).copyWith(name: 'Renamed', enabled: false),
+    );
+    expect(reloaded.collapsedModelSelectorGroups, contains(id));
+    await reloaded.removeProviderConfig(id);
+    await reloaded.setProviderConfig(id, ProviderConfig.defaultsFor(id));
+    final fresh = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(fresh.dispose);
+    await fresh.loaded;
+    expect(fresh.collapsedModelSelectorGroups, {null, 'OpenAI'});
+  });
+
+  test(
+    'stale fold IDs cannot attach to a provider created after restore',
+    () async {
+      const key = BusinessKeyRegistry.modelSelectorCollapsedGroupsKey;
+      const id = 'missing-provider';
+      final prefs = BusinessPreferences(repository);
+      await prefs.setStringList(key, [id, 'OpenAI', '']);
+      final settings = SettingsProvider(prefs);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      expect(await repository.getPreference(key), ['OpenAI', '']);
+      await settings.setProviderConfig(id, ProviderConfig.defaultsFor(id));
+      final fresh = SettingsProvider(BusinessPreferences(repository));
+      addTearDown(fresh.dispose);
+      await fresh.loaded;
+      expect(fresh.collapsedModelSelectorGroups, {'OpenAI', null});
+    },
+  );
+
+  test('a repeated explicit fold retries an interrupted save', () async {
+    const key = BusinessKeyRegistry.modelSelectorCollapsedGroupsKey;
+    final prefs = BusinessPreferences(repository);
+    final settings = SettingsProvider(prefs);
+    addTearDown(settings.dispose);
+    await settings.loaded;
+    await expectLater(
+      prefs.runWithRestoreWriteFence(() async {
+        await settings.setModelSelectorGroupsCollapsed([
+          'OpenAI',
+        ], collapsed: true);
+        expect(await repository.getPreference(key), isNull);
+        throw StateError('cancel test restore');
+      }),
+      throwsStateError,
+    );
+    await settings.setModelSelectorGroupsCollapsed(['OpenAI'], collapsed: true);
+    expect(await repository.getPreference(key), ['OpenAI']);
+  });
+
   test('fresh built-in provider reordering survives a cold reload', () async {
     final settings = SettingsProvider(BusinessPreferences(repository));
     await settings.loaded;
