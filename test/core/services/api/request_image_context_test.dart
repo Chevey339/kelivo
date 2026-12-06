@@ -45,6 +45,29 @@ void main() {
     ],
   };
 
+  test('collects image tool results with formatted or escaped JSON keys', () {
+    final message = ChatMessage(
+      id: 'reply',
+      conversationId: 'chat',
+      role: 'assistant',
+      parts: const [
+        ToolCallPart(
+          '{"id":"empty","metadata":{"mcpResult":{"version":1,"imageUris":[]}}}',
+        ),
+        ToolCallPart(
+          '{"id":"formatted","metadata":{"mcpResult":{"version":1, "imageUris" : [ null, "one.png"]}}}',
+        ),
+        ToolCallPart(
+          r'{"id":"escaped","metadata":{"mcpResult":{"version":1,"image\u0055ris":["two.png"]}}}',
+        ),
+      ],
+    );
+    expect(RequestImageContext.collect([message]).map((image) => image.uri), [
+      'one.png',
+      'two.png',
+    ]);
+  });
+
   test('manual exclusion overrides pins, replay and history recall', () async {
     final a = image(0, source: ContextImageSource.user);
     final b = image(1, source: ContextImageSource.user);

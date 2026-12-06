@@ -311,6 +311,10 @@ class RequestImageContext {
     controller.onCancel = () => requestZone.run(subscription.cancel);
   });
 
+  static final _nonEmptyToolImageList = RegExp(
+    r'"imageUris"\s*:\s*\[\s*[^\s\]]',
+  );
+
   static List<ChatContextImage> collect(List<ChatMessage> messages) {
     final out = <ChatContextImage>[];
     for (final message in messages) {
@@ -351,8 +355,15 @@ class RequestImageContext {
             ),
           );
         } else if (part is ToolCallPart) {
+          // Most tool results are text. Avoid decoding the entire payload just
+          // to find a missing or empty image list. Imported JSON can escape keys.
+          final payload = part.payloadJson;
+          if (!_nonEmptyToolImageList.hasMatch(payload) &&
+              !payload.contains(r'\u')) {
+            continue;
+          }
           try {
-            final event = jsonDecode(part.payloadJson);
+            final event = jsonDecode(payload);
             if (event is! Map) continue;
             final rawMetadata = event['metadata'];
             final metadata = rawMetadata is Map

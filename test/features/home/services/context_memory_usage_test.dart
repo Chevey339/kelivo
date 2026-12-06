@@ -1289,6 +1289,60 @@ void main() {
     chat.storedMessages.add(message);
   }
 
+  testWidgets(
+    'ordinary sends reuse the selected history while image policies and previews see older uploads',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        final older = ChatMessage(
+          id: 'older-upload',
+          conversationId: 'one',
+          role: 'user',
+          parts: const [ImagePart(uri: 'data:image/png;base64,AQID')],
+        );
+        await repository.putMessage(older);
+        await seedUser('current window');
+        final image = RequestImageContext.collect([older]).single;
+        final service = generation();
+        final ordinary = await prepare(service);
+        expect(ordinary.imageContext!.images, isEmpty);
+        expect(ordinary.imageContext!.latestUserId, 'user');
+        final panel = await service.previewContextAssembly(
+          conversationId: 'one',
+          providerKey: 'Test',
+          modelId: 'opaque',
+          assistantId: 'assistant',
+          messagesOverride: chat.storedMessages,
+        );
+        expect(panel.imageContext!.images.single.handle, image.handle);
+        for (final policy in [
+          const ImageContextSettings(automatic: true),
+          const ImageContextSettings(allowRecall: true),
+          ImageContextSettings(excluded: {image.exclusionKey}),
+        ]) {
+          await chat.setImageContextSettings('one', policy);
+          final managed = await prepare(service);
+          expect(managed.imageContext!.images.single.handle, image.handle);
+          expect(managed.apiMessages, ordinary.apiMessages);
+        }
+        await chat.setImageContextSettings('one', const ImageContextSettings());
+        chat.storedMessages.insert(
+          0,
+          ChatMessage(
+            id: '${ContextOperation.summaryPrefix}op',
+            conversationId: 'one',
+            role: 'user',
+            content: 'summary',
+          ),
+        );
+        expect(
+          (await prepare(service)).imageContext!.images.single.handle,
+          image.handle,
+        );
+      });
+    },
+  );
+
   for (final ocr in [false, true]) {
     testWidgets(
       'new image references extend user messages without changing tool definitions: OCR=$ocr',

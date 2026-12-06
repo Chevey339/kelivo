@@ -411,6 +411,7 @@ void main() {
         ]);
         final generation = _PackedGenerationService(
           packed: UnprocessedRequestContext(
+            selectedMessages: [message],
             apiMessages: apiMessages,
             toolDefs: tools,
             hasBuiltInSearch: false,

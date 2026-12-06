@@ -92,6 +92,7 @@ Map<String, String>? buildConversationRequestHeaders({
 /// Result of preparing a message generation
 class UnprocessedRequestContext {
   UnprocessedRequestContext({
+    required this.selectedMessages,
     required this.apiMessages,
     required this.toolDefs,
     required this.hasBuiltInSearch,
@@ -101,6 +102,7 @@ class UnprocessedRequestContext {
     required this.cfg,
   });
 
+  final List<ChatMessage> selectedMessages;
   final List<Map<String, dynamic>> apiMessages;
   final List<Map<String, dynamic>> toolDefs;
   final bool hasBuiltInSearch;
@@ -329,6 +331,10 @@ class MessageGenerationService {
       conversationScoped: assistant?.allowConversationPromptInjection ?? false,
     );
     var afterWorldBook = '';
+    final selectedMessages = messageBuilderService.collapseVersions(
+      messages,
+      versionSelections,
+    );
     await messageBuilderService.injectWorldBookPrompts(
       apiMessages,
       assistantId,
@@ -337,10 +343,7 @@ class MessageGenerationService {
       persistActivation: persistWorldBookActivation,
       deferAfterSystemPrompt: (content) => afterWorldBook = content,
       onActivationPersisted: onWorldBookActivationPersisted,
-      sourceMessages: messageBuilderService.collapseVersions(
-        messages,
-        versionSelections,
-      ),
+      sourceMessages: selectedMessages,
     );
 
     WorkspaceToolContext? workspaceContext;
@@ -430,6 +433,7 @@ class MessageGenerationService {
             conversationId: currentConversation?.id,
           );
     return UnprocessedRequestContext(
+      selectedMessages: selectedMessages,
       apiMessages: apiMessages,
       toolDefs: toolDefs,
       hasBuiltInSearch: hasBuiltInSearch,
@@ -646,6 +650,7 @@ class MessageGenerationService {
             settings,
             modelId,
             imageSettings: imageSettings,
+            includeFullHistory: true,
           );
     if (imageContext != null) {
       await imageContext.prepareMessages(
@@ -698,6 +703,7 @@ class MessageGenerationService {
     SettingsProvider settings,
     String modelId, {
     required ImageContextSettings imageSettings,
+    bool includeFullHistory = false,
     bool omitImages = false,
   }) async {
     final cfg = packed.cfg;
@@ -705,20 +711,31 @@ class MessageGenerationService {
       cfg.id,
       explicitType: cfg.providerType,
     );
-    final original = await chatService.imageContextHistory(
-      conversationId,
-      throughMessageId: messages
-          .where(
-            (m) => !ContextOperation.isSummary(m) && !isCarriedMessageId(m.id),
-          )
-          .lastOrNull
-          ?.id,
-    );
-    final history =
-        chatService.chatRepositoryOrNull == null &&
-            !chatService.isTemporaryConversation(conversationId)
-        ? messages
-        : original;
+    // Ordinary sends already have the selected revisions in memory. The image
+    // panel, history policies and compressed turns also need the original branch.
+    final needsOriginals =
+        includeFullHistory ||
+        imageSettings.automatic ||
+        imageSettings.allowRecall ||
+        imageSettings.excluded.isNotEmpty ||
+        packed.selectedMessages.any(
+          (m) => ContextOperation.isSummary(m) || isCarriedMessageId(m.id),
+        );
+    var history = needsOriginals ? messages : packed.selectedMessages;
+    if (needsOriginals &&
+        (chatService.chatRepositoryOrNull != null ||
+            chatService.isTemporaryConversation(conversationId))) {
+      history = await chatService.imageContextHistory(
+        conversationId,
+        throughMessageId: history
+            .where(
+              (m) =>
+                  !ContextOperation.isSummary(m) && !isCarriedMessageId(m.id),
+            )
+            .lastOrNull
+            ?.id,
+      );
+    }
     final spec = ModelSpecResolver.instance.spec(cfg, modelId);
     final remoteImages =
         (kind == ProviderKind.openai && spec.remoteImageUrls) ||
