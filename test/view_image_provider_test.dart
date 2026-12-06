@@ -669,7 +669,10 @@ void main() {
           final baselineMessages = (jsonDecode(jsonEncode(messages)) as List)
               .cast<Map<String, dynamic>>();
           final imageContext = RequestImageContext(
-            settings: const ImageContextSettings(automatic: true),
+            settings: const ImageContextSettings(
+              automatic: true,
+              historyImageLimit: 13,
+            ),
             images: RequestImageContext.collect([user, old]),
             latestUserId: user.id,
             targetMessageId: 'active',
@@ -753,8 +756,8 @@ void main() {
           );
           expect(
             _imagePayloads(requests[1]).length,
-            5,
-            reason: 'one user attachment and four tool observations',
+            11,
+            reason: 'one user attachment and ten tool observations',
           );
           for (final body in requests) {
             expect(jsonEncode(body), isNot(contains('kelivo-image-ref:')));
@@ -763,7 +766,7 @@ void main() {
               expect(jsonEncode(body), contains('old text $i'));
             }
           }
-          expect('omitted'.allMatches(jsonEncode(requests[1])).length, 9);
+          expect('omitted'.allMatches(jsonEncode(requests[1])).length, 3);
           await ChatApiService.sendMessageStream(
             config: config,
             modelId: model,

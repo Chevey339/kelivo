@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 
@@ -40,13 +41,18 @@ class ContextImageIdentity {
 class ImageContextSettings {
   const ImageContextSettings({
     this.automatic = false,
+    this.historyImageLimit = defaultHistoryImageLimit,
     this.allowRecall = false,
     this.pinned = const {},
     this.excluded = const {},
-  });
+  }) : assert(historyImageLimit >= 0);
 
   static const entityKind = 'conversationImageContext';
+  static const defaultHistoryImageLimit = 20;
   final bool automatic;
+
+  /// Zero uses only the model's sending budget.
+  final int historyImageLimit;
   final bool allowRecall;
   final Set<String> pinned;
   final Set<String> excluded;
@@ -54,6 +60,10 @@ class ImageContextSettings {
   factory ImageContextSettings.fromJson(Map<String, dynamic> json) =>
       ImageContextSettings(
         automatic: json['automatic'] == true,
+        historyImageLimit: switch (json['historyImageLimit']) {
+          final int count when count >= 0 => count,
+          _ => defaultHistoryImageLimit,
+        },
         allowRecall: json['allowRecall'] == true,
         pinned: Set.unmodifiable(
           (json['pinned'] as List? ?? const []).whereType<String>(),
@@ -65,6 +75,8 @@ class ImageContextSettings {
 
   Map<String, dynamic> toJson() => {
     'automatic': automatic,
+    if (historyImageLimit != defaultHistoryImageLimit)
+      'historyImageLimit': historyImageLimit,
     'allowRecall': allowRecall,
     'pinned': pinned.toList()..sort(),
     if (excluded.isNotEmpty) 'excluded': excluded.toList()..sort(),
@@ -90,11 +102,13 @@ class ImageContextSettings {
 
   ImageContextSettings copyWith({
     bool? automatic,
+    int? historyImageLimit,
     bool? allowRecall,
     Set<String>? pinned,
     Set<String>? excluded,
   }) => ImageContextSettings(
     automatic: automatic ?? this.automatic,
+    historyImageLimit: historyImageLimit ?? this.historyImageLimit,
     allowRecall: allowRecall ?? this.allowRecall,
     pinned: pinned ?? this.pinned,
     excluded: excluded ?? this.excluded,
@@ -176,11 +190,14 @@ abstract final class ImageContextPlanner {
     required int maxBytes,
     required int maxSingleBytes,
     int maxImages = 24,
+    int historyImageLimit = ImageContextSettings.defaultHistoryImageLimit,
     String? latestUserId,
   }) {
     final retained = <ImageContextCandidate>[];
     final omitted = <String>{};
-    final tools = <ImageContextCandidate>[];
+    final countLimit = historyImageLimit == 0
+        ? maxImages
+        : math.min(maxImages, historyImageLimit);
     String? currentUser;
     bool protected(ImageContextCandidate item) =>
         item.protected ||
@@ -193,9 +210,15 @@ abstract final class ImageContextPlanner {
         }
       }
       var bytes = retained.fold<int>(0, (sum, item) => sum + item.encodedBytes);
+      // Make room for a few future appends on count overflow. Byte pressure
+      // alone retires only as many images as needed.
+      final batchSize = (countLimit ~/ 4).clamp(1, 5);
+      final targetCount = retained.length > countLimit
+          ? countLimit + 1 - batchSize
+          : countLimit;
       for (final user in [false, true]) {
         for (final old in List<ImageContextCandidate>.of(retained)) {
-          if (bytes <= maxBytes && retained.length <= maxImages) break;
+          if (bytes <= maxBytes && retained.length <= targetCount) break;
           if (protected(old) ||
               identical(old, newest) ||
               (old.source == ContextImageSource.user) != user) {
@@ -207,7 +230,7 @@ abstract final class ImageContextPlanner {
         }
       }
       if (newest != null &&
-          (bytes > maxBytes || retained.length > maxImages) &&
+          (bytes > maxBytes || retained.length > countLimit) &&
           !protected(newest) &&
           newest.source == ContextImageSource.user) {
         omitted.add(newest.key);
@@ -223,16 +246,6 @@ abstract final class ImageContextPlanner {
         trim();
       }
       retained.add(image);
-      if (image.source != ContextImageSource.user) tools.add(image);
-      if (tools.length > 12) {
-        for (final old in List<ImageContextCandidate>.of(tools)) {
-          if (tools.length <= 4) break;
-          if (protected(old)) continue;
-          omitted.add(old.key);
-          tools.remove(old);
-          retained.remove(old);
-        }
-      }
       trim(newest: image);
     }
     if (latestUserId != currentUser) {

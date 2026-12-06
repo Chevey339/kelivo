@@ -16518,7 +16518,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get imageContextAutomaticDescription =>
-      'Keep your attachments longer and set aside older tool images.';
+      'Set aside older images when the count or image budget is exceeded. Your uploads have priority.';
+
+  @override
+  String get imageContextHistoryLimit => 'History image limit';
+
+  @override
+  String get imageContextBudgetOnly => 'Use image budget only';
 
   @override
   String get imageContextActionsHint =>
@@ -17143,7 +17149,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get requestBudgetRetentionHelp =>
-      'Raising these limits does not increase automatic history image retention. Pin images to keep them. Larger budgets can increase device memory use.';
+      'Automatic image management uses these limits and any image count you set in Image context. Larger budgets can increase device memory use.';
 
   @override
   String get requestBudgetInvalid =>

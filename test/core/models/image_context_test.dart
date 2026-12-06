@@ -29,10 +29,16 @@ void main() {
       ImageContextSettings.fromJson(const {'allowRecall': false}).allowRecall,
       isFalse,
     );
-    const settings = ImageContextSettings(automatic: true, allowRecall: true);
+    expect(ImageContextSettings.fromJson(const {}).historyImageLimit, 20);
+    const settings = ImageContextSettings(
+      automatic: true,
+      historyImageLimit: 0,
+      allowRecall: true,
+    );
     final restored = ImageContextSettings.fromJson(settings.toJson());
     expect(restored.allowRecall, isTrue);
     expect(restored.automatic, isTrue);
+    expect(restored.historyImageLimit, 0);
     final pinned = restored.pin('message|part:1|0', true);
     expect(pinned.pinned, {'message|part:1|0'});
     expect(pinned.allowRecall, isTrue);
@@ -44,15 +50,18 @@ void main() {
   });
 
   test(
-    'tool images retire in batches; user attachments have a separate lifetime',
+    'count overflow retires a batch at 21, leaving the next four appends stable',
     () {
       final history = [
         image(0, user: true),
-        for (var i = 1; i <= 13; i++) image(i),
+        for (var i = 1; i <= 20; i++) image(i),
       ];
-      expect(omitted(history.take(13).toList()), isEmpty);
-      expect(omitted(history), {for (var i = 1; i <= 9; i++) '$i'});
-      expect(omitted([...history, image(14)]), omitted(history));
+      expect(omitted(history.take(20).toList()), isEmpty);
+      expect(omitted(history), {for (var i = 1; i <= 5; i++) '$i'});
+      expect(
+        omitted([...history, for (var i = 21; i <= 24; i++) image(i)]),
+        omitted(history),
+      );
     },
   );
   test(
@@ -87,7 +96,7 @@ void main() {
       expect(
         omitted([
           image(0, pinned: true),
-          for (var i = 1; i <= 13; i++) image(i),
+          for (var i = 1; i <= 21; i++) image(i),
         ]),
         isNot(contains('0')),
       );

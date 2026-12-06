@@ -143,7 +143,8 @@ void main() {
         );
         await chat.updateImageContextSettings(
           sourceId,
-          (settings) => settings.copyWith(automatic: true),
+          (settings) =>
+              settings.copyWith(automatic: true, historyImageLimit: 0),
         );
         final before = await chat.loadContextSnapshot(sourceId);
         final expected = [
@@ -163,7 +164,9 @@ void main() {
         expect(nodes.single.sourceGroups, [copied.first.id]);
         expect(created.chatModelProvider, 'pinned-provider');
         expect(created.chatModelId, 'pinned-model');
-        expect((await chat.imageContextSettings(created.id)).automatic, isTrue);
+        final imageSettings = await chat.imageContextSettings(created.id);
+        expect(imageSettings.automatic, isTrue);
+        expect(imageSettings.historyImageLimit, 0);
         expect(
           (await chat.loadSelectedContextMessages(
             created.id,

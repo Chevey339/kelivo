@@ -15651,7 +15651,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get imageContextEntryDescription => '查看和管理本轮使用的图片';
 
   @override
-  String get imageContextAutomaticDescription => '优先保留你上传的图片，分批收起较早的工具图片。';
+  String get imageContextAutomaticDescription => '超过保留张数或图片预算时收起旧图，优先保留你上传的图片。';
+
+  @override
+  String get imageContextHistoryLimit => '历史图片保留张数';
+
+  @override
+  String get imageContextBudgetOnly => '仅按图片预算';
 
   @override
   String get imageContextActionsHint => '可逐张排除、固定以优先保留，或再次添加到输入框。';
@@ -16217,7 +16223,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get requestBudgetRetentionHelp =>
-      '调大限制不会增加自动保留的历史图片，可固定需要保留的图片。较大的预算会增加设备内存占用。';
+      '自动管理图片时，会同时遵循这里的预算和「图片上下文」中设置的保留张数。较大的预算会增加设备内存占用。';
 
   @override
   String get requestBudgetInvalid => '请输入正数大小和正整数图片数量，或留空继承默认值。';
@@ -34881,7 +34887,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get imageContextEntryDescription => '查看和管理本轮使用的图片';
 
   @override
-  String get imageContextAutomaticDescription => '优先保留你上传的图片，分批收起较早的工具图片。';
+  String get imageContextAutomaticDescription => '超过保留张数或图片预算时收起旧图，优先保留你上传的图片。';
+
+  @override
+  String get imageContextHistoryLimit => '历史图片保留张数';
+
+  @override
+  String get imageContextBudgetOnly => '仅按图片预算';
 
   @override
   String get imageContextActionsHint => '可逐张排除、固定以优先保留，或再次添加到输入框。';
@@ -35447,7 +35459,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get requestBudgetRetentionHelp =>
-      '调大限制不会增加自动保留的历史图片，可固定需要保留的图片。较大的预算会增加设备内存占用。';
+      '自动管理图片时，会同时遵循这里的预算和「图片上下文」中设置的保留张数。较大的预算会增加设备内存占用。';
 
   @override
   String get requestBudgetInvalid => '请输入正数大小和正整数图片数量，或留空继承默认值。';
@@ -54137,7 +54149,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get imageContextEntryDescription => '檢視與管理本輪使用的圖片';
 
   @override
-  String get imageContextAutomaticDescription => '優先保留你上傳的圖片，分批收起較早的工具圖片。';
+  String get imageContextAutomaticDescription => '超過保留張數或圖片預算時收起舊圖，優先保留你上傳的圖片。';
+
+  @override
+  String get imageContextHistoryLimit => '歷史圖片保留張數';
+
+  @override
+  String get imageContextBudgetOnly => '僅按圖片預算';
 
   @override
   String get imageContextActionsHint => '可逐張排除、固定以優先保留，或再次加入輸入框。';
@@ -54709,7 +54727,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get requestBudgetRetentionHelp =>
-      '調高限制不會增加自動保留的歷史圖片，可固定需要保留的圖片。較大的預算會增加裝置記憶體用量。';
+      '自動管理圖片時，會同時遵循這裡的預算和「圖片上下文」中設置的保留張數。較大的預算會增加設備記憶體佔用。';
 
   @override
   String get requestBudgetInvalid => '請輸入正數大小和正整數圖片數量，或留空繼承預設值。';

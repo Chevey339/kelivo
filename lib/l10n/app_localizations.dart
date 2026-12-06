@@ -28998,11 +28998,23 @@ abstract class AppLocalizations {
   /// **'Review and manage images for this turn'**
   String get imageContextEntryDescription;
 
-  /// Description under the automatic management setting; explains keeping user attachments longer and setting aside older tool images.
+  /// Subtitle for automatic history image management in the Image context panel. Older images are set aside under count or image budget pressure, with priority for user uploads.
   ///
   /// In en, this message translates to:
-  /// **'Keep your attachments longer and set aside older tool images.'**
+  /// **'Set aside older images when the count or image budget is exceeded. Your uploads have priority.'**
   String get imageContextAutomaticDescription;
+
+  /// Row and numeric editor title in the Image context panel when automatic management is enabled. Sets the number of images that can be retained before older images are set aside in batches.
+  ///
+  /// In en, this message translates to:
+  /// **'History image limit'**
+  String get imageContextHistoryLimit;
+
+  /// Action in the history image limit editor and selected value in the Image context panel. Removes the optional history count limit and applies only the sending budget for images.
+  ///
+  /// In en, this message translates to:
+  /// **'Use image budget only'**
+  String get imageContextBudgetOnly;
 
   /// Hint above the image rows in the Image context panel summarizing the row actions: exclude an image from model requests, pin it to prioritize retention, or add it to the composer again.
   ///
@@ -30012,10 +30024,10 @@ abstract class AppLocalizations {
   /// **'Override local sending limits for this model. Empty fields inherit the provider settings shown. Image sizes include Base64 encoding; request size includes the complete JSON body.'**
   String get requestBudgetModelHelp;
 
-  /// Help text warning that raising budgets does not increase automatic history image retention; images must be pinned, and larger budgets use more memory.
+  /// Help in the request budget dialog explaining how these sending limits interact with the optional count in Image context and that higher budgets may use more memory.
   ///
   /// In en, this message translates to:
-  /// **'Raising these limits does not increase automatic history image retention. Pin images to keep them. Larger budgets can increase device memory use.'**
+  /// **'Automatic image management uses these limits and any image count you set in Image context. Larger budgets can increase device memory use.'**
   String get requestBudgetRetentionHelp;
 
   /// Validation error shown when a budget field is not a positive number or the image count is not a positive integer.

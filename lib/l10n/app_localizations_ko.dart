@@ -16014,7 +16014,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get imageContextAutomaticDescription =>
-      '업로드한 첨부 파일을 더 오래 유지하고 오래된 도구 이미지는 따로 보관합니다.';
+      '개수 또는 이미지 예산을 초과하면 오래된 이미지를 제외합니다. 업로드한 이미지가 우선됩니다.';
+
+  @override
+  String get imageContextHistoryLimit => '기록 이미지 제한';
+
+  @override
+  String get imageContextBudgetOnly => '이미지 예산만 사용';
 
   @override
   String get imageContextActionsHint =>
@@ -16614,7 +16620,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get requestBudgetRetentionHelp =>
-      '한도를 높여도 자동으로 보관되는 기록 이미지가 늘어나지 않습니다. 이미지를 고정하여 보관하세요. 예산이 클수록 기기 메모리 사용량이 증가할 수 있습니다.';
+      '자동 이미지 관리는 여기의 제한과 이미지 컨텍스트에서 설정한 이미지 개수를 함께 따릅니다. 예산이 클수록 기기 메모리 사용량이 늘어날 수 있습니다.';
 
   @override
   String get requestBudgetInvalid =>

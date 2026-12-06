@@ -7,7 +7,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 
@@ -151,7 +150,6 @@ class RequestImageContext {
     this.latestUserId,
     this.targetMessageId = '',
     this.budget = const RequestBudget(),
-    this.historyBudget = const RequestBudget(),
     bool canRecall = true,
     this.canImageInput = true,
     this.loader,
@@ -182,9 +180,6 @@ class RequestImageContext {
   final String? latestUserId;
   String targetMessageId;
   final RequestBudget budget;
-  // Automatic retention stays conservative when users raise sending limits.
-  // Lower sending limits also constrain retention, so old images can be trimmed.
-  final RequestBudget historyBudget;
   final bool canRecall;
   final bool canViewNewOutput;
   final _newOutputHandles = <String>{};
@@ -667,6 +662,17 @@ class RequestImageContext {
     return image;
   }
 
+  bool _preferForSending(
+    ChatContextImage candidate,
+    ChatContextImage? previous,
+  ) {
+    if (previous == null) return true;
+    if (!_isRecallable(candidate)) return false;
+    return !_isRecallable(previous) ||
+        (settings.pinned.contains(candidate.key) &&
+            !settings.pinned.contains(previous.key));
+  }
+
   ChatContextImage _userImage(
     String owner,
     String uri,
@@ -674,22 +680,20 @@ class RequestImageContext {
     ContextImageSource source,
   ) {
     final normalized = SandboxPathResolver.dedupeKey(uri);
-    ChatContextImage? firstMatch;
+    ChatContextImage? selected;
     for (final image in images) {
       if (image.identity.messageId == owner &&
           image.source == source &&
           SandboxPathResolver.dedupeKey(image.uri) == normalized) {
-        firstMatch ??= image;
-        // Providers deduplicate copies of the same URI within one message.
-        // Use a remaining occurrence if the user excluded one of the copies.
-        if (!_isExcluded(image)) {
-          firstMatch = image;
+        if (_preferForSending(image, selected)) selected = image;
+        if (_isRecallable(image) &&
+            (settings.pinned.isEmpty || settings.pinned.contains(image.key))) {
           break;
         }
       }
     }
     final added =
-        firstMatch ??
+        selected ??
         _add(
           ChatContextImage(
             identity: ContextImageIdentity.markdown(owner, normalized),
@@ -778,7 +782,7 @@ class RequestImageContext {
             (message[carriedImageHandlesKey] as List?)?.whereType<String>() ??
             const <String>[];
         final sourceId = carriedSourceId(owner);
-        final refs = <Map<String, dynamic>>[];
+        final selected = <String, ChatContextImage>{};
         for (final handle in handles) {
           final image = _byHandle[handle];
           if (image == null ||
@@ -790,7 +794,12 @@ class RequestImageContext {
               (!allowRemoteImages && isRemoteHttpUrl(image.uri))) {
             continue;
           }
-          activeHandles.add(handle);
+          final uri = SandboxPathResolver.dedupeKey(image.uri);
+          if (_preferForSending(image, selected[uri])) selected[uri] = image;
+        }
+        final refs = <Map<String, dynamic>>[];
+        for (final image in selected.values) {
+          activeHandles.add(image.handle);
           refs.add({'uri': image.reference, 'mime': image.mediaType});
         }
         message[multimodalInternalMediaPathsKey] = refs;
@@ -1095,7 +1104,7 @@ class RequestImageContext {
     if (isRemoteHttpUrl(image.uri)) {
       // Reserve a stable upper bound for inline URLs, including cold previews.
       return image.source == ContextImageSource.tool || inlineRemoteUsers
-          ? math.min(budget.singleImageBytes, historyBudget.singleImageBytes)
+          ? budget.singleImageBytes
           : 0;
     }
     final file = await _localAssetFile(image);
@@ -1299,9 +1308,22 @@ class RequestImageContext {
         if (_isExcluded(image)) image.key,
     };
     if (!settings.automatic) return excluded;
-    final candidates = <ImageContextCandidate>[];
+    // The adapters merge duplicate attachments within one message. Tool
+    // results and later messages still own independent image occurrences.
+    final groups =
+        <(String, ContextImageSource, String), List<ChatContextImage>>{};
     for (final image in images) {
-      if (excluded.contains(image.key)) continue;
+      if (excluded.contains(image.key) ||
+          image.unavailable ||
+          image.invalidCreationOrigin) {
+        continue;
+      }
+      // Chat generation outputs are replayed as IDs. An explicit view_image
+      // result or reattachment has its own pixel-bearing occurrence.
+      if (image.source == ContextImageSource.assistant &&
+          image.creationItemId != null) {
+        continue;
+      }
       if (image.source != ContextImageSource.tool &&
           isRemoteHttpUrl(image.uri) &&
           !allowsRemoteUserImages) {
@@ -1312,34 +1334,43 @@ class RequestImageContext {
           !activeHandles.contains(image.handle)) {
         continue;
       }
+      final ref = image.source == ContextImageSource.tool
+          ? image.key
+          : SandboxPathResolver.dedupeKey(image.uri);
+      (groups[(image.identity.messageId, image.source, ref)] ??= []).add(image);
+    }
+    final candidates = <ImageContextCandidate>[];
+    for (final group in groups.values) {
+      final image = group.first;
+      final bytes = await estimatedBytes(image);
+      if (bytes == null) continue;
       candidates.add(
         ImageContextCandidate(
           key: image.key,
           source: image.source,
-          encodedBytes: await estimatedBytes(image) ?? 0,
+          encodedBytes: bytes,
           userMessageId: image.source == ContextImageSource.user
               ? image.identity.messageId
               : null,
           userTurnId: _userTurns[image.identity.messageId],
-          protected: settings.pinned.contains(image.key),
+          protected: group.any((item) => settings.pinned.contains(item.key)),
         ),
       );
     }
-    return excluded..addAll(
-      ImageContextPlanner.historyOmissions(
-        candidates,
-        maxBytes: math.min(
-          budget.totalImageBytes,
-          historyBudget.totalImageBytes,
-        ),
-        maxSingleBytes: math.min(
-          budget.singleImageBytes,
-          historyBudget.singleImageBytes,
-        ),
-        maxImages: math.min(budget.imageCount, historyBudget.imageCount),
-        latestUserId: latestUserId,
-      ),
+    final omitted = ImageContextPlanner.historyOmissions(
+      candidates,
+      maxBytes: budget.totalImageBytes,
+      maxSingleBytes: budget.singleImageBytes,
+      maxImages: budget.imageCount,
+      historyImageLimit: settings.historyImageLimit,
+      latestUserId: latestUserId,
     );
+    return {
+      ...excluded,
+      for (final group in groups.values)
+        if (omitted.contains(group.first.key))
+          for (final image in group) image.key,
+    };
   }
 
   /// Match a deferred occurrence from an earlier carried turn to the frozen
@@ -1695,10 +1726,7 @@ class RequestImageContext {
           settings.pinned.contains(entry.key) ||
           (entry.source == ContextImageSource.user &&
               entry.identity.messageId == latestUserId);
-      final limit = protected || !settings.automatic
-          ? budget.singleImageBytes
-          : math.min(budget.singleImageBytes, historyBudget.singleImageBytes);
-      if (singleBytes > limit) {
+      if (singleBytes > budget.singleImageBytes) {
         if (protected || !settings.automatic) {
           checkSingle(singleBytes, entry.key);
         }

@@ -25,6 +25,7 @@ import '../../../utils/platform_utils.dart';
 import '../../home/services/context_usage_service.dart';
 import '../../workspace/widgets/files/file_browser_ops.dart';
 import '../../workspace/widgets/files/workspace_file_thumbnail.dart';
+import 'context_number_setting.dart';
 
 Future<void> showImageContextPanel(
   BuildContext context,
@@ -272,6 +273,28 @@ class _ImageContextPanelState extends State<ImageContextPanel> {
                           (current) => current.copyWith(automatic: value),
                         ),
                       ),
+                      if (settings.automatic) ...[
+                        const SizedBox(height: 10),
+                        SectionCard(
+                          child: IgnorePointer(
+                            ignoring: _busy,
+                            child: ContextNumberSetting(
+                              label: l10n.imageContextHistoryLimit,
+                              value: settings.historyImageLimit == 0
+                                  ? null
+                                  : settings.historyImageLimit,
+                              min: 1,
+                              allowEmpty: true,
+                              clearLabel: l10n.imageContextBudgetOnly,
+                              onChanged: (count) => _save(
+                                (current) => current.copyWith(
+                                  historyImageLimit: count?.toInt() ?? 0,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       _settingCard(
                         label: l10n.imageContextAllowRecall,

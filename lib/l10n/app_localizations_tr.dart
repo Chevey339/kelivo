@@ -16625,7 +16625,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get imageContextAutomaticDescription =>
-      'Eklerinizi daha uzun süre saklayın ve eski araç görsellerini bir kenara ayırın.';
+      'Görsel sayısı veya görsel bütçesi aşıldığında eski görselleri bir kenara ayırır. Yüklediğiniz görseller önceliklidir.';
+
+  @override
+  String get imageContextHistoryLimit => 'Geçmiş görsel sınırı';
+
+  @override
+  String get imageContextBudgetOnly => 'Yalnızca görsel bütçesini kullan';
 
   @override
   String get imageContextActionsHint =>
@@ -17251,7 +17257,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get requestBudgetRetentionHelp =>
-      'Bu sınırları yükseltmek otomatik geçmiş görsel saklamayı artırmaz. Görselleri korumak için sabitleyin. Daha büyük bütçeler cihaz belleği kullanımını artırabilir.';
+      'Otomatik görsel yönetimi bu sınırları ve Görsel bağlamında belirlediğiniz görsel sayısını kullanır. Daha büyük bütçeler cihaz belleği kullanımını artırabilir.';
 
   @override
   String get requestBudgetInvalid =>

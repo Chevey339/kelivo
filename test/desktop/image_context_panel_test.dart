@@ -309,6 +309,32 @@ void main() {
     expect((await chat.imageContextSettings('chat')).excluded, {image.key});
   });
 
+  testWidgets('automatic management offers a count or the image budget', (
+    tester,
+  ) async {
+    usage.images = [];
+    await openPanel(tester);
+    final automatic = imageSwitch('Manage history images automatically');
+    final limit = find.text('History image limit');
+    expect(limit, findsNothing);
+    await tester.tap(automatic);
+    await settlePanel(tester);
+    expect(find.text('20'), findsOneWidget);
+    await tester.tap(limit);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '7');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await settlePanel(tester);
+    expect((await chat.imageContextSettings('chat')).historyImageLimit, 7);
+    await tester.tap(limit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use image budget only'));
+    await settlePanel(tester);
+    expect((await chat.imageContextSettings('chat')).historyImageLimit, 0);
+    expect(find.text('Use image budget only'), findsOneWidget);
+  });
+
   testWidgets('image panel allows recall control before the first image', (
     tester,
   ) async {

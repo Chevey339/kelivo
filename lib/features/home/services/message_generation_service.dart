@@ -730,7 +730,6 @@ class MessageGenerationService {
           .lastOrNull
           ?.id,
       budget: cfg.requestBudgetForModel(modelId),
-      historyBudget: cfg.defaultRequestBudget,
       canImageInput: spec.supportsImageInput,
       canRecall: packed.toolDefs.any(ViewImageTool.supportsHistory),
       viewImageUris: packed.toolDefs.any(ViewImageTool.supportsFiles)

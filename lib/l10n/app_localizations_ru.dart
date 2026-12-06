@@ -16811,7 +16811,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get imageContextAutomaticDescription =>
-      'Дольше сохранять ваши вложения и откладывать более старые изображения инструментов.';
+      'Старые изображения откладываются при превышении лимита количества или бюджета изображений. Ваши загруженные изображения имеют приоритет.';
+
+  @override
+  String get imageContextHistoryLimit => 'Лимит изображений в истории';
+
+  @override
+  String get imageContextBudgetOnly => 'Только по бюджету изображений';
 
   @override
   String get imageContextActionsHint =>
@@ -17460,7 +17466,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get requestBudgetRetentionHelp =>
-      'Увеличение этих лимитов не увеличивает автоматическое сохранение изображений в истории. Закрепляйте изображения, чтобы сохранить их. Большие лимиты могут увеличить расход памяти устройства.';
+      'Автоматическое управление изображениями учитывает эти лимиты и заданное количество изображений в разделе «Контекст изображений». Больший бюджет может увеличить потребление памяти устройства.';
 
   @override
   String get requestBudgetInvalid =>

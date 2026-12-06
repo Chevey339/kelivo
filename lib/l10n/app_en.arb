@@ -8528,7 +8528,15 @@
   "imageContextEmpty": "No images yet",
   "imageContextUnavailable": "This image is unavailable in the current context.",
   "imageContextEntryDescription": "Review and manage images for this turn",
-  "imageContextAutomaticDescription": "Keep your attachments longer and set aside older tool images.",
+  "imageContextAutomaticDescription": "Set aside older images when the count or image budget is exceeded. Your uploads have priority.",
+  "imageContextHistoryLimit": "History image limit",
+  "@imageContextHistoryLimit": {
+    "description": "Row and numeric editor title in the Image context panel when automatic management is enabled. Sets the number of images that can be retained before older images are set aside in batches."
+  },
+  "imageContextBudgetOnly": "Use image budget only",
+  "@imageContextBudgetOnly": {
+    "description": "Action in the history image limit editor and selected value in the Image context panel. Removes the optional history count limit and applies only the sending budget for images."
+  },
   "imageContextActionsHint": "Exclude individual images, pin them for priority, or add them to the composer again.",
   "imageContextEmptyDescription": "Images you send or tools read will appear here.",
   "imageContextUserImages": "Your images",
@@ -8855,7 +8863,7 @@
   "requestBudgetBody": "Request body (MiB)",
   "requestBudgetProviderHelp": "Local checks before sending, not provider limits. Leave a field empty to use the default shown. Image sizes include Base64 encoding; request size includes the complete JSON body.",
   "requestBudgetModelHelp": "Override local sending limits for this model. Empty fields inherit the provider settings shown. Image sizes include Base64 encoding; request size includes the complete JSON body.",
-  "requestBudgetRetentionHelp": "Raising these limits does not increase automatic history image retention. Pin images to keep them. Larger budgets can increase device memory use.",
+  "requestBudgetRetentionHelp": "Automatic image management uses these limits and any image count you set in Image context. Larger budgets can increase device memory use.",
   "requestBudgetInvalid": "Enter positive sizes and a positive whole image count, or leave fields empty to inherit.",
   "requestBudgetBytes": "{mib} MiB ({bytes} bytes)",
   "@requestBudgetBytes": {
@@ -22506,7 +22514,7 @@
     "description": "Description under the image context entry in the context usage popover; says review and manage images for this turn."
   },
   "@imageContextAutomaticDescription": {
-    "description": "Description under the automatic management setting; explains keeping user attachments longer and setting aside older tool images."
+    "description": "Subtitle for automatic history image management in the Image context panel. Older images are set aside under count or image budget pressure, with priority for user uploads."
   },
   "@imageContextActionsHint": {
     "description": "Hint above the image rows in the Image context panel summarizing the row actions: exclude an image from model requests, pin it to prioritize retention, or add it to the composer again."
@@ -22950,7 +22958,7 @@
     "description": "Help text in the model-level request budget dialog: overrides local sending limits for this model, empty fields inherit provider settings, sizes include Base64 and full JSON."
   },
   "@requestBudgetRetentionHelp": {
-    "description": "Help text warning that raising budgets does not increase automatic history image retention; images must be pinned, and larger budgets use more memory."
+    "description": "Help in the request budget dialog explaining how these sending limits interact with the optional count in Image context and that higher budgets may use more memory."
   },
   "@requestBudgetInvalid": {
     "description": "Validation error shown when a budget field is not a positive number or the image count is not a positive integer."
