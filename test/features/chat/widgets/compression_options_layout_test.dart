@@ -1,4 +1,3 @@
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../support/compression_options_pump.dart';
 import 'package:Kelivo/core/models/compress_context_options.dart';
 import 'dart:io';
@@ -208,13 +207,17 @@ void main() {
         }
 
         await screenshot('manual');
-        // Both daily controls must be usable directly from the first screen.
+        expect(field(l10n.compressionFocus), findsOneWidget);
+        expect(find.text(l10n.compressionManage), findsNothing);
+        await toggleCompressionDetails(tester);
+        await tester.ensureVisible(find.text('Claude Sonnet 4'));
         await tester.tap(find.text('Claude Sonnet 4'));
         await waitFor(find.text('Claude Haiku 4.5'));
         await tester.tap(find.text('Claude Haiku 4.5'));
         await settleCompressionOptions(tester);
         expect(find.text('Claude Haiku 4.5'), findsOneWidget);
         expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text(l10n.compressionManage));
         await tester.tap(find.text(l10n.compressionManage));
         await waitFor(
           find.descendant(
@@ -422,13 +425,9 @@ void main() {
         await settleCompressionOptions(tester);
         expect(find.byType(CompressionTemplateLibrary), findsNothing);
         expect(find.text('Project notes'), findsOneWidget);
-        // Cover both a persisted default and a selection not saved yet.
         if (dark) {
-          await tester.ensureVisible(find.text(l10n.compressionMore));
-          await tester.tap(find.text(l10n.compressionMore));
-          await settleCompressionOptions(tester);
-          await tester.tap(find.text(l10n.homePageDone));
-          await waitFor(find.text(l10n.compressionManage));
+          await toggleCompressionDetails(tester);
+          await toggleCompressionDetails(tester);
         }
         await tester.ensureVisible(find.text(l10n.compressionManage));
         await tester.tap(find.text(l10n.compressionManage));
@@ -509,17 +508,11 @@ void main() {
             extentOffset: keepField.controller!.text.length,
           ),
         );
-        await tester.ensureVisible(find.text(l10n.compressionMore));
-        await tester.tap(find.text(l10n.compressionMore));
-        await settleCompressionOptions(tester);
-        expect(tester.takeException(), isNull);
+        await toggleCompressionDetails(tester);
         expect(field(l10n.compressionKeepTurns), findsNothing);
+        expect(field(l10n.compressionFocus), findsOneWidget);
         await screenshot('settings');
-        expect(field(l10n.compressionTrigger), findsNothing);
-        expect(field(l10n.compressionTarget), findsNothing);
-        expect(find.text(l10n.compressionAutoNotify), findsNothing);
-        await tester.tap(find.byIcon(LucideIcons.chevronLeft));
-        await settleCompressionOptions(tester);
+        await toggleCompressionDetails(tester);
         expect(settings.compressionDefaults.modelId, isNull);
         expect(settings.compressionDefaults.triggerInputRatio, .8);
         final selected = await tester.runAsync(

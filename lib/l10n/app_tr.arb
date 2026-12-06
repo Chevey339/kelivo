@@ -4858,7 +4858,7 @@
   "compressionRoleplay": "Rol yapma",
   "compressionOriginalPrompt": "Orijinal istemim",
   "compressionMore": "Daha fazla ayar",
-  "compressionFocus": "Bu sefer odakta tutulacaklar",
+  "compressionFocus": "Özet odağı (isteğe bağlı)",
   "compressionFocusHint": "İsteğe bağlı: temel kararlar, ilerleme veya karakter ayrıntıları",
   "compressionForConversation": "Bu sohbet için",
   "compressionFollowGlobal": "Genel varsayılanları izle",
@@ -5862,5 +5862,7 @@
   "compressionTriggerPoint": "Sıkıştırma yaklaşık {tokens} giriş tokenında başlar.",
   "compressionProgressAvailable": "{count} parça kaydedildi. Devam etmek için sürdürün.",
   "compressionTruncated": "Model özeti tamamlamadan durdu.",
-  "compressionModelRefused": "Model bu içeriği özetlemeyi reddetti."
+  "compressionModelRefused": "Model bu içeriği özetlemeyi reddetti.",
+  "compressionOptionsLabel": "Sıkıştırma seçenekleri",
+  "compressionThisChatAuto": "Bu sohbeti otomatik sıkıştır"
 }

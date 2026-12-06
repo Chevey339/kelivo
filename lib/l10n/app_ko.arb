@@ -4858,7 +4858,7 @@
   "compressionRoleplay": "역할극",
   "compressionOriginalPrompt": "내 원본 프롬프트",
   "compressionMore": "추가 설정",
-  "compressionFocus": "이번에 중점적으로 남길 내용",
+  "compressionFocus": "요약 중점 (선택 사항)",
   "compressionFocusHint": "선택 사항: 핵심 결정, 진행 상황 또는 캐릭터 세부 정보",
   "compressionForConversation": "이 대화에 적용",
   "compressionFollowGlobal": "전역 기본값 따르기",
@@ -5862,5 +5862,7 @@
   "compressionTriggerPoint": "입력이 약 {tokens} 토큰에 도달하면 압축이 시작됩니다.",
   "compressionProgressAvailable": "{count}개 부분이 저장되었습니다. 계속하려면 재개하세요.",
   "compressionTruncated": "모델이 요약을 완료하기 전에 중단되었습니다.",
-  "compressionModelRefused": "모델이 이 콘텐츠 요약을 거부했습니다."
+  "compressionModelRefused": "모델이 이 콘텐츠 요약을 거부했습니다.",
+  "compressionOptionsLabel": "압축 옵션",
+  "compressionThisChatAuto": "이 대화 자동 압축"
 }

@@ -2073,9 +2073,19 @@ class _HomePageState extends State<HomePage>
       onOpenWorldBook: _openWorldBookPopover,
       onLongPressLearning: _showLearningPromptSheet,
       onClearContext: _clearContextWithNotice,
-      onCompressContext: () =>
-          _quickCompress(_controller.currentConversation?.id),
-      onCustomCompress: _handleDesktopCompressContext,
+      onCompressContext: conversation == null
+          ? null
+          : () => _quickCompress(conversation.id),
+      onCustomCompress: conversation == null
+          ? null
+          : () {
+              if (_controller.currentConversation?.id == conversation.id) {
+                _showCompressContextOptions(
+                  targetConversationId: conversation.id,
+                  reviewPending: false,
+                );
+              }
+            },
       onQuickCompression: (id, notice) => _quickCompress(id, notice: notice),
       onContextOperations: _showContextOperations,
       backgroundImageActive: _assistantBackgroundActive(context),
@@ -2550,22 +2560,31 @@ class _HomePageState extends State<HomePage>
                       },
                     );
                   },
-            conversationId: _controller.currentConversation?.id,
+            conversationId: imageConversationId,
             draftText: formatQuotedMessage(
               _inputController.text,
               _inputController.quotes,
               quoteMarker: AppLocalizations.of(context)!.selectionQuoteMarker,
             ),
-            onCompress: () async {
-              final id = _controller.currentConversation?.id;
-              await Navigator.of(ctx).maybePop();
-              if (mounted) await _quickCompress(id);
-            },
-            onCustomCompress: () async {
-              await Navigator.of(ctx).maybePop();
-              if (!mounted) return;
-              await _showCompressContextOptions();
-            },
+            onCompress: imageConversationId == null
+                ? null
+                : () async {
+                    await Navigator.of(ctx).maybePop();
+                    if (mounted) await _quickCompress(imageConversationId);
+                  },
+            onCustomCompress: imageConversationId == null
+                ? null
+                : () async {
+                    await Navigator.of(ctx).maybePop();
+                    if (!mounted) return;
+                    if (_controller.currentConversation?.id ==
+                        imageConversationId) {
+                      await _showCompressContextOptions(
+                        targetConversationId: imageConversationId,
+                        reviewPending: false,
+                      );
+                    }
+                  },
             onClear: () async {
               Navigator.of(ctx).maybePop();
               await _clearContextWithNotice();
@@ -2671,10 +2690,6 @@ class _HomePageState extends State<HomePage>
       );
     }
     return error == null;
-  }
-
-  void _handleDesktopCompressContext() async {
-    await _showCompressContextOptions();
   }
 
   Future<void> _showContextOperations({String? targetConversationId}) async {

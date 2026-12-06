@@ -65,7 +65,15 @@ void main() {
           tester.element(find.byType(CompressionSettingsPage)),
         )!;
         expect(settings.compressionDefaults.mode, AutoCompressionMode.notify);
-        await tester.tap(find.text(l.compressionAutoOn));
+        expect(find.text(l.compressContextModelLabel), findsNothing);
+        expect(find.text(l.compressionAutoNotify), findsNothing);
+        await tester.tap(find.text(l.compressionAutoTitle));
+        await tester.pumpAndSettle();
+        expect(settings.compressionDefaults.mode, AutoCompressionMode.auto);
+        await tester.tap(find.text(l.compressionAutoTitle));
+        await tester.pumpAndSettle();
+        expect(settings.compressionDefaults.mode, AutoCompressionMode.notify);
+        await tester.tap(find.text(l.compressionAutoTitle));
         await tester.pumpAndSettle();
         await tester.tap(find.text(l.compressionAdvancedOptions));
         await tester.pumpAndSettle();

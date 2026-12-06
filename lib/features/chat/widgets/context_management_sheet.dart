@@ -1,4 +1,4 @@
-import 'compression_controls.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import 'context_dialog.dart';
 import 'context_message_count.dart';
 import 'package:flutter/material.dart';
@@ -76,23 +76,30 @@ class ContextManagementSheet extends StatelessWidget {
                     draftText: draftText,
                   ),
                   const SizedBox(height: 6),
-                  if (conversationId != null)
-                    AutoCompressionControl(conversationId: conversationId!),
-                  ContextActionRow(
-                    icon: Lucide.package2,
-                    label: l10n.compressionQuickAction,
-                    onTap: () {
-                      Haptics.light();
-                      onCompress?.call();
-                    },
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ContextActionRow(
+                          icon: Lucide.package2,
+                          label: l10n.compressContext,
+                          onTap: onCompress == null
+                              ? null
+                              : () {
+                                  Haptics.light();
+                                  onCompress!();
+                                },
+                        ),
+                      ),
+                      if (onCustomCompress != null)
+                        IosIconButton(
+                          icon: Lucide.Ellipsis,
+                          tooltip: l10n.compressionOptionsLabel,
+                          semanticLabel: l10n.compressionOptionsLabel,
+                          minSize: 44,
+                          onTap: onCustomCompress,
+                        ),
+                    ],
                   ),
-                  if (onCustomCompress != null)
-                    ContextActionRow(
-                      icon: Lucide.Settings2,
-                      label: l10n.compressionCustomAction,
-                      onTap: onCustomCompress,
-                      showChevron: true,
-                    ),
                   if (onOperations != null)
                     ContextActionRow(
                       icon: Lucide.History,

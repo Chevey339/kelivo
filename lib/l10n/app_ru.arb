@@ -4858,7 +4858,7 @@
   "compressionRoleplay": "Ролевая игра",
   "compressionOriginalPrompt": "Мой исходный промпт",
   "compressionMore": "Дополнительные настройки",
-  "compressionFocus": "На чём сделать акцент в этот раз",
+  "compressionFocus": "Фокус резюме (необязательно)",
   "compressionFocusHint": "Необязательно: ключевые решения, прогресс или детали персонажей",
   "compressionForConversation": "Для этого чата",
   "compressionFollowGlobal": "Следовать глобальным настройкам по умолчанию",
@@ -5862,5 +5862,7 @@
   "compressionTriggerPoint": "Сжатие начнётся примерно при {tokens} входных токенах.",
   "compressionProgressAvailable": "Сохранено частей: {count}. Продолжите, чтобы завершить сжатие.",
   "compressionTruncated": "Модель остановилась, не завершив сводку.",
-  "compressionModelRefused": "Модель отказалась суммировать это содержимое."
+  "compressionModelRefused": "Модель отказалась суммировать это содержимое.",
+  "compressionOptionsLabel": "Параметры сжатия",
+  "compressionThisChatAuto": "Автоматически сжимать этот чат"
 }

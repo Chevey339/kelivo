@@ -29280,10 +29280,10 @@ abstract class AppLocalizations {
   /// **'More settings'**
   String get compressionMore;
 
-  /// Field label for optional focus instructions to emphasize in this compression run.
+  /// Label above the optional multiline field on the compression options panel for what the user wants this summary to focus on.
   ///
   /// In en, this message translates to:
-  /// **'What to keep in focus this time'**
+  /// **'Summary focus (optional)'**
   String get compressionFocus;
 
   /// Placeholder hint for the focus field, suggesting key decisions, progress or character details.
@@ -35314,6 +35314,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The model declined to summarize this content.'**
   String get compressionModelRefused;
+
+  /// Tooltip for the optional settings button next to the one-tap Compress context action and title of its options panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression options'**
+  String get compressionOptionsLabel;
+
+  /// Switch in compression options that turns automatic context compression on or off for the selected conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-compress this chat'**
+  String get compressionThisChatAuto;
 }
 
 class _AppLocalizationsDelegate

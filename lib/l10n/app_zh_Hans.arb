@@ -6222,7 +6222,7 @@
   "compressionRoleplay": "角色扮演",
   "compressionOriginalPrompt": "我的原提示词",
   "compressionMore": "更多设置",
-  "compressionFocus": "这次希望重点留下的内容",
+  "compressionFocus": "压缩重点（可选）",
   "compressionFocusHint": "可选：关键决定、任务进展、人物状态",
   "compressionForConversation": "用于此会话",
   "compressionFollowGlobal": "跟随全局默认",
@@ -7258,5 +7258,7 @@
   "compressionTriggerPoint": "预计在输入达到 {tokens} tokens 时触发压缩。",
   "compressionProgressAvailable": "已保存 {count} 段，可以继续压缩。",
   "compressionTruncated": "摘要模型的输出在完成前被截断。",
-  "compressionModelRefused": "摘要模型拒绝处理这段内容。"
+  "compressionModelRefused": "摘要模型拒绝处理这段内容。",
+  "compressionOptionsLabel": "压缩选项",
+  "compressionThisChatAuto": "本对话自动压缩"
 }

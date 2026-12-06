@@ -4858,7 +4858,7 @@
   "compressionRoleplay": "角色扮演",
   "compressionOriginalPrompt": "我的原提示詞",
   "compressionMore": "更多設定",
-  "compressionFocus": "這次希望重點留下的內容",
+  "compressionFocus": "摘要重點（選填）",
   "compressionFocusHint": "選填：關鍵決定、任務進展、人物狀態",
   "compressionForConversation": "用於此對話",
   "compressionFollowGlobal": "跟隨全域預設",
@@ -5862,5 +5862,7 @@
   "compressionTriggerPoint": "預計在輸入達到 {tokens} tokens 時觸發壓縮。",
   "compressionProgressAvailable": "已儲存 {count} 段，可以繼續壓縮。",
   "compressionTruncated": "摘要模型的輸出在完成前被截斷。",
-  "compressionModelRefused": "摘要模型拒絕處理這段內容。"
+  "compressionModelRefused": "摘要模型拒絕處理這段內容。",
+  "compressionOptionsLabel": "壓縮選項",
+  "compressionThisChatAuto": "自動壓縮此對話"
 }

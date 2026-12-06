@@ -8,7 +8,11 @@ import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
-import 'package:Kelivo/features/chat/widgets/compression_controls.dart';
+import 'package:Kelivo/core/models/compress_context_options.dart';
+import 'package:Kelivo/features/chat/widgets/compress_context_options_dialog.dart';
+import 'package:Kelivo/features/chat/widgets/context_management_sheet.dart';
+import 'package:Kelivo/shared/widgets/ios_switch.dart';
+import '../../../support/compression_options_pump.dart';
 import 'package:Kelivo/features/chat/widgets/compression_notice_banner.dart';
 import 'package:Kelivo/core/services/chat/context_compression_service.dart';
 import 'package:Kelivo/features/home/widgets/chat_input_bar.dart';
@@ -31,6 +35,8 @@ void main() {
     WidgetTester tester, {
     required bool desktop,
     bool inheritedAuto = false,
+    VoidCallback? onCompress,
+    bool narrow = false,
   }) async {
     const haptics = MethodChannel('haptic_feedback');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -85,11 +91,45 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: Align(
-              alignment: Alignment.bottomCenter,
-              child: desktop
-                  ? ChatInputBar(conversationId: 'chat', onClearContext: () {})
-                  : const AutoCompressionControl(conversationId: 'chat'),
+            body: Builder(
+              builder: (context) {
+                void options() => showCompressContextOptions(
+                  context: context,
+                  builder: (sheet) => CompressContextOptionsDialog(
+                    sheet: sheet,
+                    conversationId: 'chat',
+                    loadHistory: () async =>
+                        CompressionHistory.fromMessages([], []),
+                  ),
+                );
+                return Align(
+                  alignment: Alignment.bottomCenter,
+                  child: desktop
+                      ? SizedBox(
+                          width: narrow ? 300 : null,
+                          child: ChatInputBar(
+                            supportsReasoning: narrow,
+                            showWorkspaceButton: narrow,
+                            showToolsButton: narrow,
+                            showQuickPhraseButton: narrow,
+                            onOpenSkills: narrow ? () {} : null,
+                            onPickCamera: narrow ? () {} : null,
+                            onOpenSearch: () {},
+                            onQuickPhrase: () {},
+                            onOpenWorldBook: () {},
+                            conversationId: 'chat',
+                            onClearContext: () {},
+                            onCompressContext: onCompress,
+                            onCustomCompress: options,
+                          ),
+                        )
+                      : ContextManagementSheet(
+                          conversationId: 'chat',
+                          onCompress: onCompress,
+                          onCustomCompress: options,
+                        ),
+                );
+              },
             ),
           ),
         ),
@@ -171,30 +211,69 @@ void main() {
     );
     expect(service.noticeFor('chat')?.used, 8700);
   });
+  testWidgets(
+    'a narrow desktop composer opens compression from its overflow menu',
+    (tester) async {
+      var calls = 0;
+      await pumpControls(
+        tester,
+        desktop: true,
+        narrow: true,
+        onCompress: () => calls++,
+      );
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
+      expect(find.byTooltip(l.contextManagement), findsNothing);
+      await tester.tap(find.byTooltip(l.chatInputBarMoreTooltip).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.contextManagement));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.compressContext));
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
   for (final desktop in [false, true]) {
     testWidgets(
       'chat mode follows global until overridden desktop=$desktop',
       (tester) async {
+        var compressions = 0;
         final fixture = await pumpControls(
           tester,
           desktop: desktop,
           inheritedAuto: true,
+          onCompress: () => compressions++,
         );
         final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
-        for (final mode in ['off', 'auto', 'inherit']) {
+        Future<void> openMenu() async {
           if (desktop) {
             await tester.tap(find.byTooltip(l.contextManagement));
             await tester.pumpAndSettle();
           }
-          await tester.tap(find.text(l.compressionAutoTitle));
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.text(conversationCompressionModeLabel(l, mode)),
-          );
-          await tester.pumpAndSettle();
+        }
+
+        await openMenu();
+        expect(find.text(l.compressionThisChatAuto), findsNothing);
+        expect(find.text(l.compressionCustomAction), findsNothing);
+        await tester.tap(find.text(l.compressContext));
+        await tester.pumpAndSettle();
+        expect(compressions, 1);
+        await openMenu();
+        await tester.tap(find.byTooltip(l.compressionOptionsLabel));
+        await settleCompressionOptions(tester);
+        expect(compressions, 1);
+        final toggle = find.byWidgetPredicate(
+          (w) => w is IosSwitch && w.semanticLabel == l.compressionThisChatAuto,
+        );
+        expect(tester.widget<IosSwitch>(toggle).value, isTrue);
+        for (final enabled in [false, true]) {
+          await tester.tap(toggle);
+          await settleCompressionOptions(tester);
+          expect(tester.widget<IosSwitch>(toggle).value, enabled);
           expect(await fixture.chat.compressionOverrides('chat'), {
             'templateId': 'code',
-            if (mode != 'inherit') 'mode': mode,
+            if (!enabled) 'mode': 'off',
           });
           expect(
             (await fixture.chat.compressionConfig(

@@ -16982,7 +16982,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionMore => 'Дополнительные настройки';
 
   @override
-  String get compressionFocus => 'На чём сделать акцент в этот раз';
+  String get compressionFocus => 'Фокус резюме (необязательно)';
 
   @override
   String get compressionFocusHint =>
@@ -20753,4 +20753,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get compressionModelRefused =>
       'Модель отказалась суммировать это содержимое.';
+
+  @override
+  String get compressionOptionsLabel => 'Параметры сжатия';
+
+  @override
+  String get compressionThisChatAuto => 'Автоматически сжимать этот чат';
 }

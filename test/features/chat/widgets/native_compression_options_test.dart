@@ -146,10 +146,6 @@ void main() {
       await settleCompressionOptions(tester);
       final context = tester.element(find.byType(CompressContextOptionsDialog));
       final l = AppLocalizations.of(context)!;
-      final more = find.text(l.compressionMore);
-      final back = find.byTooltip(
-        MaterialLocalizations.of(context).backButtonTooltip,
-      );
       final native = find.byWidgetPredicate(
         (w) => w is IosSwitch && w.semanticLabel == l.compressionNativeTitle,
       );
@@ -160,15 +156,12 @@ void main() {
         await settleCompressionOptions(tester);
       }
 
-      await tap(more);
-      await tap(find.text(l.compressionCarryTitle).first);
+      await toggleCompressionDetails(tester);
       await tap(selectReplies);
       expect(lastPreview.carry?.mode, CarryMode.all);
       expect(lastPreview.carryReplies, [candidate.sourceMessageId]);
-      await tap(back);
       await tap(native);
       await tap(native);
-      await tap(more);
       expect(lastPreview.native, isTrue);
       expect(lastPreview.carryReplies, [candidate.sourceMessageId]);
       await tap(find.text(l.compressionCarryDeselectAllReplies));
@@ -311,6 +304,7 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 50)),
         );
         await settleCompressionOptions(tester);
+        await toggleCompressionDetails(tester);
       }
 
       await open();
@@ -337,12 +331,7 @@ void main() {
       final carryToggle = find.byWidgetPredicate(
         (w) => w is IosSwitch && w.semanticLabel == l10n.compressionCarryTitle,
       );
-      expect(carryToggle, findsNothing);
-      await tester.ensureVisible(find.text(l10n.compressionMore));
-      await tester.tap(find.text(l10n.compressionMore));
-      await settleCompressionOptions(tester);
-      await tester.tap(find.text(l10n.compressionCarryTitle).first);
-      await settleCompressionOptions(tester);
+      expect(find.text(l10n.compressionMore), findsNothing);
       await tester.ensureVisible(carryToggle);
       await tester.tap(carryToggle);
       await settleCompressionOptions(tester);
@@ -418,22 +407,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(candidateCheck(), findsNothing);
       expect(find.text(l10n.compressionCarryOverBudget), findsNothing);
-      await tester.tap(
-        find.byTooltip(
-          MaterialLocalizations.of(
-            tester.element(find.byType(CompressContextOptionsDialog)),
-          ).backButtonTooltip,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.compressionCarryOverBudget), findsNothing);
-      expect(find.text(l10n.compressionCarryPreview(1, 1, '43')), findsNothing);
       pendingRange.complete(withReply);
       await settleCompressionOptions(tester);
       expect(find.text(l10n.compressionCarryOverBudget), findsOneWidget);
+      await tester.ensureVisible(countField);
+      await tester.enterText(countField, '0');
+      await tester.pumpAndSettle();
+      final footer = find.byType(FormSheetActions);
+      expect(tester.widget<FormSheetActions>(footer).onConfirm, isNull);
+      await toggleCompressionDetails(tester);
+      expect(tester.widget<FormSheetActions>(footer).onConfirm, isNotNull);
+      await toggleCompressionDetails(tester);
       await flip();
       expect(find.text(l10n.compressionManage), findsNothing);
-      expect(find.text(l10n.compressionMore), findsOneWidget);
+      expect(find.text(l10n.compressionMore), findsNothing);
       expect(find.text('unknown-model'), findsOneWidget);
       await tester.ensureVisible(keep());
       await tester.enterText(keep(), '');
@@ -443,13 +430,8 @@ void main() {
       await flip();
       await tester.ensureVisible(keep());
       await tester.enterText(keep(), '3');
-      await tester.ensureVisible(find.text(l10n.compressionMore));
-      await tester.tap(find.text(l10n.compressionMore));
-      await settleCompressionOptions(tester);
       expect(find.text(l10n.compressionTrigger), findsNothing);
       expect(find.text(l10n.compressionRequestTimeout), findsNothing);
-      await tester.tap(find.text(l10n.homePageDone));
-      await settleCompressionOptions(tester);
       final scope = find.byWidgetPredicate(
         (w) => w is DesktopSelectDropdown<CompressContextLimitMode>,
       );
@@ -504,13 +486,10 @@ void main() {
       await flip();
       expect(tester.widget<TextField>(keep()).controller!.text, '2');
       expect(find.text(l10n.compressionManage), findsOneWidget);
-      await tester.ensureVisible(find.text(l10n.compressionMore));
-      await tester.tap(find.text(l10n.compressionMore));
-      await settleCompressionOptions(tester);
       expect(find.text(l10n.compressionRequestTimeout), findsNothing);
       expect(settings.compressionDefaults.requestTimeoutMinutes, 7);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text(l10n.homePageCancel));
+      await tester.tap(find.text(l10n.commonClose));
       await settleCompressionOptions(tester);
       conversationId = 'other';
       (chat as _NativeOptionsChat).temporary = true;

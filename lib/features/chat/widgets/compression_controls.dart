@@ -1,10 +1,8 @@
 import '../../../utils/utf16_safe_cut.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:provider/provider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/models/compression_config.dart';
-import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/chat/compression_templates.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
@@ -516,69 +514,4 @@ class CompressionSettingRow extends StatelessWidget {
       ),
     );
   }
-}
-
-String conversationCompressionModeLabel(AppLocalizations l10n, String? mode) =>
-    switch (mode) {
-      'auto' => l10n.compressionAutoOn,
-      'off' => l10n.compressionAutoOff,
-      _ => l10n.compressionFollowGlobal,
-    };
-
-Future<void> chooseConversationCompressionMode(
-  BuildContext context,
-  String id,
-) async {
-  final chat = context.read<ChatService>();
-  final mode = (await chat.compressionOverrides(id))['mode'];
-  if (!context.mounted) return;
-  final l10n = AppLocalizations.of(context)!;
-  final selection = await showCompressionSheetOrDialog<String>(
-    context,
-    builder: (sheet) {
-      final body = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CompressionPanelHeader(
-            title: l10n.compressionAutoTitle,
-            onClose: () => Navigator.pop(context),
-          ),
-          for (final value in ['inherit', 'auto', 'off'])
-            ContextActionRow(
-              icon:
-                  value == (mode == 'auto' || mode == 'off' ? mode : 'inherit')
-                  ? LucideIcons.check
-                  : LucideIcons.circle,
-              label: conversationCompressionModeLabel(l10n, value),
-              onTap: () => Navigator.pop(context, value),
-            ),
-        ],
-      );
-      return sheet
-          ? Padding(padding: const EdgeInsets.all(16), child: body)
-          : ContextDialog(child: body);
-    },
-  );
-  if (selection == null) return;
-  await chat.setConversationCompressionMode(
-    id,
-    selection == 'inherit'
-        ? null
-        : AutoCompressionMode.values.byName(selection),
-  );
-  if (chat.contextCompression.noticeFor(id)?.failedMessage == null) {
-    chat.contextCompression.clearNotice(id);
-  }
-}
-
-class AutoCompressionControl extends StatelessWidget {
-  const AutoCompressionControl({super.key, required this.conversationId});
-  final String conversationId;
-  @override
-  Widget build(BuildContext context) => ContextActionRow(
-    icon: LucideIcons.sparkles,
-    label: AppLocalizations.of(context)!.compressionAutoTitle,
-    showChevron: true,
-    onTap: () => chooseConversationCompressionMode(context, conversationId),
-  );
 }

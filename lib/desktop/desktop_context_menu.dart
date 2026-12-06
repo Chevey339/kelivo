@@ -17,6 +17,7 @@ class DesktopContextMenuItem {
   final String? groupLabel;
   final VoidCallback? onTap;
   final bool danger;
+  final ({String label, VoidCallback onTap})? more;
   final bool checked;
   final bool startsGroup;
 
@@ -30,6 +31,7 @@ class DesktopContextMenuItem {
     this.danger = false,
     this.checked = false,
     this.startsGroup = false,
+    this.more,
   });
 }
 
@@ -104,6 +106,39 @@ Future<void> showDesktopContextMenuAt(
       double y = placeAbove
           ? (local.dy - gap - estMenuHeight).clamp(minY, maxY)
           : (local.dy + gap).clamp(minY, maxY);
+
+      Widget buildItem(DesktopContextMenuItem item) {
+        void select(VoidCallback action) {
+          Navigator.of(ctx).pop();
+          action();
+        }
+
+        final row = _GlassMenuItem(
+          compact: compact,
+          icon: item.icon,
+          svgAsset: item.svgAsset,
+          label: item.label,
+          subtitle: item.subtitle,
+          danger: item.danger,
+          checked: item.checked,
+          onTap: item.onTap == null ? null : () => select(item.onTap!),
+        );
+        final more = item.more;
+        if (more == null) return row;
+        return Row(
+          children: [
+            Expanded(child: row),
+            IosIconButton(
+              icon: Lucide.Ellipsis,
+              size: 17,
+              minSize: 32,
+              tooltip: more.label,
+              semanticLabel: more.label,
+              onTap: () => select(more.onTap),
+            ),
+          ],
+        );
+      }
 
       return Material(
         type: MaterialType.transparency,
@@ -185,21 +220,7 @@ Future<void> showDesktopContextMenuAt(
                                             ),
                                           ),
                                         ),
-                                      _GlassMenuItem(
-                                        compact: compact,
-                                        icon: it.icon,
-                                        svgAsset: it.svgAsset,
-                                        label: it.label,
-                                        subtitle: it.subtitle,
-                                        danger: it.danger,
-                                        checked: it.checked,
-                                        onTap: it.onTap == null
-                                            ? null
-                                            : () {
-                                                Navigator.of(ctx).pop();
-                                                it.onTap!();
-                                              },
-                                      ),
+                                      buildItem(it),
                                     ],
                                   ],
                                 ),
@@ -265,6 +286,7 @@ double _estimateMenuWidth(
     if (it.icon != null || it.svgAsset != null) {
       width += 18 /*icon*/ + 10 /*gap*/;
     }
+    if (it.more != null) width += 32;
     if (it.checked) {
       width += 8 /*gap*/ + 16 /*check*/;
     }

@@ -16176,7 +16176,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionMore => '추가 설정';
 
   @override
-  String get compressionFocus => '이번에 중점적으로 남길 내용';
+  String get compressionFocus => '요약 중점 (선택 사항)';
 
   @override
   String get compressionFocusHint => '선택 사항: 핵심 결정, 진행 상황 또는 캐릭터 세부 정보';
@@ -19743,4 +19743,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get compressionModelRefused => '모델이 이 콘텐츠 요약을 거부했습니다.';
+
+  @override
+  String get compressionOptionsLabel => '압축 옵션';
+
+  @override
+  String get compressionThisChatAuto => '이 대화 자동 압축';
 }

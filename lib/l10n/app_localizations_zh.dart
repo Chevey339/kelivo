@@ -15808,7 +15808,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get compressionMore => '更多设置';
 
   @override
-  String get compressionFocus => '这次希望重点留下的内容';
+  String get compressionFocus => '压缩重点（可选）';
 
   @override
   String get compressionFocusHint => '可选：关键决定、任务进展、人物状态';
@@ -19156,6 +19156,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get compressionModelRefused => '摘要模型拒绝处理这段内容。';
+
+  @override
+  String get compressionOptionsLabel => '压缩选项';
+
+  @override
+  String get compressionThisChatAuto => '本对话自动压缩';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -34962,7 +34968,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get compressionMore => '更多设置';
 
   @override
-  String get compressionFocus => '这次希望重点留下的内容';
+  String get compressionFocus => '压缩重点（可选）';
 
   @override
   String get compressionFocusHint => '可选：关键决定、任务进展、人物状态';
@@ -38310,6 +38316,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get compressionModelRefused => '摘要模型拒绝处理这段内容。';
+
+  @override
+  String get compressionOptionsLabel => '压缩选项';
+
+  @override
+  String get compressionThisChatAuto => '本对话自动压缩';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -54142,7 +54154,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get compressionMore => '更多設定';
 
   @override
-  String get compressionFocus => '這次希望重點留下的內容';
+  String get compressionFocus => '摘要重點（選填）';
 
   @override
   String get compressionFocusHint => '選填：關鍵決定、任務進展、人物狀態';
@@ -57564,4 +57576,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get compressionModelRefused => '摘要模型拒絕處理這段內容。';
+
+  @override
+  String get compressionOptionsLabel => '壓縮選項';
+
+  @override
+  String get compressionThisChatAuto => '自動壓縮此對話';
 }

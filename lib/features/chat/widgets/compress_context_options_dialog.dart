@@ -107,7 +107,7 @@ class _CompressContextOptionsDialogState
   late ContextHistorySource _source;
   late bool _newConversation;
   bool _advanced = false;
-  bool _carryExpanded = false;
+  bool _savingMode = false;
   bool _native = false;
   late NativeCompressionPreferences _nativePreferences;
   late CompressContextLimitMode _textMode;
@@ -180,6 +180,7 @@ class _CompressContextOptionsDialogState
       widget.initialError,
       native: _native,
     );
+    _advanced = widget.initialError != null;
   }
 
   @override
@@ -304,7 +305,6 @@ class _CompressContextOptionsDialogState
       _newConversation = _textNewConversation;
     }
     _native = value;
-    _advanced = false;
     _error = null;
   });
 
@@ -618,6 +618,38 @@ class _CompressContextOptionsDialogState
     _overrides.addAll(changes);
     _changedOverrides.addAll(changes);
   });
+
+  Future<void> _setAutomatic(bool enable) async {
+    final id = widget.conversationId;
+    if (id == null || !_configLoaded || _savingMode) return;
+    final chat = context.read<ChatService>();
+    final defaults = context.read<SettingsProvider>().compressionDefaults;
+    final mode = enable == (defaults.mode == AutoCompressionMode.auto)
+        ? null
+        : enable
+        ? AutoCompressionMode.auto
+        : AutoCompressionMode.off;
+    setState(() => _savingMode = true);
+    try {
+      await chat.setConversationCompressionMode(id, mode);
+      if (chat.contextCompression.noticeFor(id)?.failedMessage == null) {
+        chat.contextCompression.clearNotice(id);
+      }
+      if (!mounted || widget.conversationId != id) return;
+      setState(() {
+        if (mode == null) {
+          _overrides.remove('mode');
+        } else {
+          _overrides['mode'] = mode.name;
+        }
+        _config = _config.withOverrides({'mode': (mode ?? defaults.mode).name});
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _savingMode = false);
+    }
+  }
 
   Future<void> _saveSettings() async {
     final chat = context.read<ChatService?>();
@@ -1002,6 +1034,9 @@ class _CompressContextOptionsDialogState
           missingOriginals: false,
         );
     final settings = context.watch<SettingsProvider>();
+    final automatic =
+        (_overrides['mode'] ?? settings.compressionDefaults.mode.name) ==
+        AutoCompressionMode.auto.name;
     final chat = context.read<ChatService?>();
     final conversation = chat?.getConversation(widget.conversationId ?? '');
     final assistant = context
@@ -1061,21 +1096,11 @@ class _CompressContextOptionsDialogState
           ),
         ],
         CompressionPanelHeader(
-          title: _advanced
-              ? l10n.compressionMore
-              : l10n.compressionCustomAction,
-          onBack: _advanced
-              ? () => setState(() {
-                  _advanced = false;
-                  // Leaving the number field discards an unfinished, unsaved value.
-                  _carryCountValid = true;
-                })
-              : null,
+          title: l10n.compressionOptionsLabel,
           onClose: () => Navigator.pop(context),
         ),
         Flexible(
           child: SingleChildScrollView(
-            key: ValueKey(_advanced),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1088,7 +1113,52 @@ class _CompressContextOptionsDialogState
                       child: CompressionErrorNotice(error: error),
                     ),
                   ),
-                if (!_advanced) ...[
+                if (widget.conversationId != null && chat != null)
+                  SectionCard(
+                    child: CompressionSettingRow(
+                      label: l10n.compressionThisChatAuto,
+                      onTap: !_configLoaded || _savingMode
+                          ? null
+                          : () => _setAutomatic(!automatic),
+                      trailing: IosSwitch(
+                        value: automatic,
+                        semanticLabel: l10n.compressionThisChatAuto,
+                        onChanged: !_configLoaded || _savingMode
+                            ? null
+                            : _setAutomatic,
+                      ),
+                    ),
+                  ),
+                if (!_native)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: IosFormTextField(
+                      label: l10n.compressionFocus,
+                      controller: _focus,
+                      hintText: l10n.compressionFocusHint,
+                      inlineLabel: false,
+                      minLines: 1,
+                      maxLines: 3,
+                    ),
+                  ),
+                Semantics(
+                  expanded: _advanced,
+                  child: CompressionSettingRow(
+                    label: l10n.compressionAdvancedOptions,
+                    onTap: () => setState(() {
+                      _advanced = !_advanced;
+                      // Collapsing disposes the count editor and its invalid, unsaved draft.
+                      if (!_advanced) _carryCountValid = true;
+                    }),
+                    trailing: Icon(
+                      _advanced
+                          ? LucideIcons.chevronUp
+                          : LucideIcons.chevronDown,
+                      size: 18,
+                    ),
+                  ),
+                ),
+                if (_advanced) ...[
                   if (_native) ...[
                     Text(l10n.compressionNativeHint, style: hintStyle),
                     const SizedBox(height: 12),
@@ -1108,8 +1178,7 @@ class _CompressContextOptionsDialogState
                     ),
                     const SizedBox(height: 18),
                   ] else ...[
-                    Text(l10n.compressContextOptionsDesc, style: hintStyle),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                     CompressionSectionTitle(
                       title: l10n.compressionTemplate,
                       action: IosTextButton(
@@ -1235,33 +1304,6 @@ class _CompressContextOptionsDialogState
                           color: context.appColors.hairline,
                         ),
                       ),
-                      CompressionSettingRow(
-                        label: l10n.compressionMore,
-                        subtitle: _carryError != null
-                            ? l10n.contextOperationsLoadFailed
-                            : _carryLoading || _carryPreview == null
-                            ? null
-                            : _carryPreview!.overBudget
-                            ? l10n.compressionCarryOverBudget
-                            : l10n.compressionCarryPreview(
-                                _carryPreview!.items.length,
-                                _carryPreview!.replyCount,
-                                contextTokenValue(_carryPreview!.totalTokens),
-                              ),
-                        leading: Icon(
-                          LucideIcons.slidersHorizontal,
-                          size: 18,
-                          color: cs.onSurface.withValues(alpha: .7),
-                        ),
-                        onTap: () => setState(() => _advanced = true),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Container(
-                          height: .6,
-                          color: context.appColors.hairline,
-                        ),
-                      ),
                       _recoverySetting(
                         CompressionRecoveryTarget.nativeMode,
                         _switch(
@@ -1284,6 +1326,9 @@ class _CompressContextOptionsDialogState
                             future: _plan(),
                             builder: (context, snapshot) {
                               if (snapshot.hasError) {
+                                if (snapshot.error.toString() == _error) {
+                                  return const SizedBox.shrink();
+                                }
                                 return CompressionErrorNotice(
                                   error: snapshot.error.toString(),
                                 );
@@ -1297,11 +1342,6 @@ class _CompressContextOptionsDialogState
                                 style: hintStyle,
                               );
                             },
-                          ),
-                        if (_selection != null && selection.covered.isEmpty)
-                          Text(
-                            l10n.compressContextKeepAllMessages,
-                            style: hintStyle,
                           ),
                         if (!_native &&
                             (_loadedHistory?.operations ??
@@ -1317,21 +1357,8 @@ class _CompressContextOptionsDialogState
                       ],
                     ),
                   ),
-                ] else ...[
-                  CompressionDisclosure(
-                    title: l10n.compressionCarryTitle,
-                    description: null,
-                    expanded: _carryExpanded,
-                    onToggle: () =>
-                        setState(() => _carryExpanded = !_carryExpanded),
-                    child: _carrySection(codex),
-                  ),
+                  _carrySection(codex),
                   if (!_native) ...[
-                    IosFormTextField(
-                      label: l10n.compressionFocus,
-                      controller: _focus,
-                      hintText: l10n.compressionFocusHint,
-                    ),
                     _switch(
                       l10n.compressIncludeAttachments,
                       _includeAttachments,
@@ -1370,6 +1397,24 @@ class _CompressContextOptionsDialogState
                     ),
                   ],
                 ],
+                if (!_advanced && _selection == null)
+                  if (_rangeError == null)
+                    Text(l10n.contextLogLoading, style: hintStyle)
+                  else ...[
+                    CompressionErrorNotice(error: _rangeError!),
+                    IosTextButton(
+                      label: l10n.compressTaskRetry,
+                      onPressed: _historyChanged,
+                    ),
+                  ],
+                if (_selection != null && selection.covered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      l10n.compressContextKeepAllMessages,
+                      style: hintStyle,
+                    ),
+                  ),
                 if (selection.missingOriginals)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -1389,10 +1434,8 @@ class _CompressContextOptionsDialogState
         ),
         CompressionPanelFooter(
           child: FormSheetActions(
-            cancelLabel: l10n.homePageCancel,
-            confirmLabel: _advanced
-                ? l10n.homePageDone
-                : selection.needsRegeneration
+            cancelLabel: l10n.commonClose,
+            confirmLabel: selection.needsRegeneration
                 ? l10n.compressRegenerate
                 : _newConversation
                 ? l10n.compressNewConversation
@@ -1401,12 +1444,11 @@ class _CompressContextOptionsDialogState
             busy: _saving,
             onConfirm:
                 _saving ||
+                    _savingMode ||
                     !_carryCountValid ||
                     _carryLoading ||
                     _carryError != null
                 ? null
-                : _advanced
-                ? () => setState(() => _advanced = false)
                 : selection.covered.isEmpty || selection.missingOriginals
                 ? null
                 : () => _submit(regenerate: selection.needsRegeneration),

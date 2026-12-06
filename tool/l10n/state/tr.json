@@ -4858,7 +4858,7 @@
   "compressionRoleplay": "57fa56c53d825c60401b1ccfd75a5b99939c6a456151547b286ef53af6a077bd",
   "compressionOriginalPrompt": "60d6893bd41720e8b2371d7f968a6094955c2f8d733624d47d629be82007d035",
   "compressionMore": "bf3ea1d19d2d82dff54531e6310a2bd6e02f67cbfe95186f2c7ac16b4329cc5f",
-  "compressionFocus": "ce3536fa33288e357cc19e27f8fa9f9afa95499d02985c5e0bd53625d165d580",
+  "compressionFocus": "fa7675f05b2eb497900df37389d8e8dac15b6e0bdf77847f0917957ab9625129",
   "compressionFocusHint": "3e6c97d6ecdec254c58b6f04a246935c69ed5aed96e5cdbb231496cc09b8aac8",
   "compressionForConversation": "4e4cf2f19deec111a919430393462a5ec2b7b747ec2862afa3726d4f01c39b14",
   "compressionFollowGlobal": "8f15376c11c2c570124fdd13dba42649ae05123410df23ec3ba4ded426324b7e",
@@ -5862,5 +5862,7 @@
   "compressionTriggerPoint": "07cc348368f4131b7bafc10c490cc7c4a95e898b8c6bdd382b92c850633f6ab3",
   "compressionProgressAvailable": "933329fc36f6319c68d2d67effb5c4e6124e29884613d718e3f24db09b75bc79",
   "compressionTruncated": "b1d58b9b51d4a23ed6cd2f44f5e0ec52b3549558a0de0bbe22dcaea837e9ef35",
-  "compressionModelRefused": "bdd1ae25b32e01c8061160b5f0267bbc8b45fb864b02d3dbaea72f5a73f182fd"
+  "compressionModelRefused": "bdd1ae25b32e01c8061160b5f0267bbc8b45fb864b02d3dbaea72f5a73f182fd",
+  "compressionOptionsLabel": "766000a6cd59dd7a4d64c23358cfa61bb1147f57f40fae55feccba846122c462",
+  "compressionThisChatAuto": "5bfab5d2d7344ad0bf8fad2453b104382a7878e332dbbf1477c92e997d21ecc1"
 }

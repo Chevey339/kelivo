@@ -1,10 +1,3 @@
-import 'package:provider/provider.dart';
-import '../../core/models/compression_config.dart';
-import '../../core/models/compress_context_options.dart';
-import '../../core/providers/settings_provider.dart';
-import '../../core/providers/assistant_provider.dart';
-import '../../core/services/model_spec/model_spec_resolver.dart';
-import '../../core/services/api/request_token_estimate.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -290,12 +283,10 @@ class ContextUsageStackedBar extends StatelessWidget {
     super.key,
     required this.snapshot,
     this.height = 8,
-    this.trigger,
   });
 
   final ContextUsageSnapshot snapshot;
   final double height;
-  final int? trigger;
 
   @override
   Widget build(BuildContext context) {
@@ -319,18 +310,7 @@ class ContextUsageStackedBar extends StatelessWidget {
                 ),
             ],
           ),
-          child: trigger != null && (snapshot.contextWindow ?? 0) > 0
-              ? Align(
-                  alignment: Alignment(
-                    (2 * trigger! / snapshot.contextWindow! - 1).clamp(-1, 1),
-                    0,
-                  ),
-                  child: ColoredBox(
-                    color: cs.onSurface,
-                    child: SizedBox(width: 2, height: height),
-                  ),
-                )
-              : const SizedBox.expand(),
+          child: const SizedBox.expand(),
         ),
       ),
     );
@@ -514,29 +494,6 @@ class ContextUsageBreakdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final settings = context.watch<SettingsProvider?>();
-    final current = snapshot;
-    int? trigger;
-    if (current != null && settings != null) {
-      final spec = ModelSpecResolver.instance.spec(
-        settings.getProviderConfig(current.providerKey),
-        current.modelId,
-      );
-      final assistant = context.read<AssistantProvider?>()?.getById(
-        current.assistantId ?? '',
-      );
-      final output =
-          assistant?.maxTokens ??
-          normalizedRequestOutputReserve(const {}, spec.maxOutput);
-      final budget = CompressionInputBudget(
-        window:
-            current.contextWindow ??
-            CompressContextOptions.defaultContextWindowTokens,
-        output: output,
-      );
-      trigger = (budget.input * settings.compressionDefaults.triggerInputRatio)
-          .ceil();
-    }
     final segments = snapshot == null
         ? const <ContextUsageSegment>[]
         : buildContextUsageSegments(snapshot!);
@@ -546,11 +503,6 @@ class ContextUsageBreakdown extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ContextUsageSummaryHeader(snapshot: snapshot, trailing: headerTrailing),
-        if (trigger != null)
-          Text(
-            l10n.compressionTriggerPoint(formatTokenCount(trigger)),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
         if (segments.isNotEmpty ||
             (snapshot?.hasUsage == true &&
                 snapshot!.hasUnknownNativeTokens)) ...[
@@ -558,7 +510,6 @@ class ContextUsageBreakdown extends StatelessWidget {
             const SizedBox(height: 10),
             ContextUsageStackedBar(
               key: const ValueKey('context-usage-stacked-bar'),
-              trigger: trigger,
               snapshot: snapshot!,
             ),
           ],

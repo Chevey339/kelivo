@@ -2,19 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/models/carried_original.dart';
-import '../../../core/models/compress_context_options.dart';
 import '../../../core/models/compression_config.dart';
 import '../../../core/providers/settings_provider.dart';
-import '../../../core/providers/assistant_provider.dart';
-import '../../home/utils/model_display_helper.dart';
-import '../../../core/services/api/request_token_estimate.dart';
-import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_form_text_field.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
-import '../../../shared/widgets/segmented_tabs.dart';
 import '../../model/widgets/model_select_sheet.dart';
 import 'compression_template_library.dart';
 import 'compression_controls.dart';
@@ -155,29 +149,6 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
         settings.setCompressionDefaults(
           settings.compressionDefaults.withOverrides(changes),
         );
-    final assistant = context.watch<AssistantProvider?>()?.currentAssistant;
-    final active = resolveChatModel(settings, assistant: assistant);
-    final provider = active.providerKey;
-    final model = active.modelId;
-    final spec = provider == null || model == null
-        ? null
-        : ModelSpecResolver.instance.spec(
-            settings.getProviderConfig(provider),
-            model,
-          );
-    final input = CompressionInputBudget(
-      window:
-          spec?.contextWindow ??
-          CompressContextOptions.defaultContextWindowTokens,
-      output:
-          assistant?.maxTokens ??
-          normalizedRequestOutputReserve(const {}, spec?.maxOutput),
-    ).input;
-    final modeOptions = [
-      AutoCompressionMode.notify,
-      AutoCompressionMode.auto,
-      AutoCompressionMode.off,
-    ];
     Widget toggle(String label, String key, bool value) => IosSwitchRow(
       label: label,
       value: value,
@@ -204,47 +175,17 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
             ),
           ),
         SectionCard(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SegmentedTabs(
-                tabs: [
-                  SegmentedTab(label: l.compressionAutoNotify),
-                  SegmentedTab(label: l.compressionAutoOn),
-                  SegmentedTab(label: l.compressionAutoOff),
-                ],
-                index: modeOptions.indexOf(config.mode),
-                onChanged: (i) => save({'mode': modeOptions[i].name}),
-              ),
-            ),
-            IosNavRow(
-              label: l.compressContextModelLabel,
-              subtitle: config.modelId ?? l.compressionChatModel,
-              onTap: () async {
-                final result = await showModelSelectorWithCurrentChatFallback(
-                  context,
-                  initialProviderKey: config.providerId,
-                  initialModelId: config.modelId,
-                );
-                if (result != null) {
-                  await save({
-                    'providerId': result.providerKey,
-                    'modelId': result.modelId,
-                  });
-                }
-              },
-            ),
-            if (config.modelId != null)
-              IosNavRow(
-                label: l.compressionChatModel,
-                onTap: () => save({'providerId': null, 'modelId': null}),
-              ),
-            IosNavRow(
-              label: l.compressionManageTemplates,
-              onTap: () => showCompressionTemplateLibrary(context),
-            ),
-          ],
+          child: IosSwitchRow(
+            label: l.compressionAutoTitle,
+            value: config.mode == AutoCompressionMode.auto,
+            onChanged: (enabled) => save({
+              'mode': enabled
+                  ? AutoCompressionMode.auto.name
+                  : AutoCompressionMode.notify.name,
+            }),
+          ),
         ),
+
         const SizedBox(height: 12),
         SectionCard(
           child: CompressionDisclosure(
@@ -254,18 +195,39 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
             onToggle: () => setState(() => advanced = !advanced),
             child: Column(
               children: [
+                IosNavRow(
+                  label: l.compressContextModelLabel,
+                  subtitle: config.modelId ?? l.compressionChatModel,
+                  onTap: () async {
+                    final result =
+                        await showModelSelectorWithCurrentChatFallback(
+                          context,
+                          initialProviderKey: config.providerId,
+                          initialModelId: config.modelId,
+                        );
+                    if (result != null) {
+                      await save({
+                        'providerId': result.providerKey,
+                        'modelId': result.modelId,
+                      });
+                    }
+                  },
+                ),
+                if (config.modelId != null)
+                  IosNavRow(
+                    label: l.compressionChatModel,
+                    onTap: () => save({'providerId': null, 'modelId': null}),
+                  ),
+                IosNavRow(
+                  label: l.compressionManageTemplates,
+                  onTap: () => showCompressionTemplateLibrary(context),
+                ),
                 CompressionNumberSetting(
                   label: l.compressionTrigger,
                   value: (config.triggerInputRatio * 100).round(),
                   min: 1,
                   max: 99,
                   onChanged: (v) => save({'triggerInputRatio': v! / 100}),
-                ),
-                Text(
-                  l.compressionTriggerPoint(
-                    (input * config.triggerInputRatio).ceil().toString(),
-                  ),
-                  style: Theme.of(context).textTheme.bodySmall,
                 ),
                 CompressionNumberSetting(
                   label: l.compressionKeepTurns,

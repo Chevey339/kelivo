@@ -16687,7 +16687,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionMore => 'More settings';
 
   @override
-  String get compressionFocus => 'What to keep in focus this time';
+  String get compressionFocus => 'Summary focus (optional)';
 
   @override
   String get compressionFocusHint =>
@@ -20370,4 +20370,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get compressionModelRefused =>
       'The model declined to summarize this content.';
+
+  @override
+  String get compressionOptionsLabel => 'Compression options';
+
+  @override
+  String get compressionThisChatAuto => 'Auto-compress this chat';
 }

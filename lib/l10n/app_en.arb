@@ -8632,7 +8632,7 @@
   "compressionRoleplay": "Roleplay",
   "compressionOriginalPrompt": "My original prompt",
   "compressionMore": "More settings",
-  "compressionFocus": "What to keep in focus this time",
+  "compressionFocus": "Summary focus (optional)",
   "compressionFocusHint": "Optional: key decisions, progress or character details",
   "compressionForConversation": "For this conversation",
   "compressionFollowGlobal": "Follow global defaults",
@@ -22626,7 +22626,7 @@
     "description": "Label/header for opening the advanced compression settings panel."
   },
   "@compressionFocus": {
-    "description": "Field label for optional focus instructions to emphasize in this compression run."
+    "description": "Label above the optional multiline field on the compression options panel for what the user wants this summary to focus on."
   },
   "@compressionFocusHint": {
     "description": "Placeholder hint for the focus field, suggesting key decisions, progress or character details."
@@ -26458,5 +26458,13 @@
   "compressionModelRefused": "The model declined to summarize this content.",
   "@compressionModelRefused": {
     "description": "Compression error shown for refusals or content filtering by the provider."
+  },
+  "compressionOptionsLabel": "Compression options",
+  "@compressionOptionsLabel": {
+    "description": "Tooltip for the optional settings button next to the one-tap Compress context action and title of its options panel."
+  },
+  "compressionThisChatAuto": "Auto-compress this chat",
+  "@compressionThisChatAuto": {
+    "description": "Switch in compression options that turns automatic context compression on or off for the selected conversation."
   }
 }
