@@ -8,6 +8,8 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/providers/claude_official.dart';
 import 'package:Kelivo/core/services/api/providers/google_common.dart';
 import 'package:Kelivo/core/services/api/providers/openai/openai_provider.dart';
+import 'package:Kelivo/core/services/api/request_token_estimate.dart';
+import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_handler.dart';
 
 Map<String, dynamic> _response(String transport, bool first, bool missing) {
@@ -196,9 +198,10 @@ void main() {
         test(
           '$transport stream=$stream missingFinal=$missingFinalUsage',
           () async {
-            var requests = 0;
+            final requests = <http.Request>[];
             final client = MockClient((request) async {
-              final first = requests++ == 0;
+              final first = requests.isEmpty;
+              requests.add(request);
               final body = _response(
                 transport,
                 first,
@@ -266,8 +269,18 @@ void main() {
               onToolCall: (name, arguments, {toolCallId}) async => 'ok',
             ).toList();
             final result = StreamChunkHandler.collect(chunks);
-            expect(requests, 2);
-            expect(result.usage!.totalTokens, missingFinalUsage ? 0 : 230);
+            expect(requests, hasLength(2));
+            final expectsEstimate = openai && missingFinalUsage;
+            var expectedFinalTotal = missingFinalUsage ? 0 : 230;
+            if (expectsEstimate) {
+              final body =
+                  jsonDecode(requests.last.body) as Map<String, dynamic>;
+              // The final reply, 'done', contributes one estimated output token.
+              expectedFinalTotal =
+                  estimateRequestInput(body, ProviderKind.openai) + 1;
+            }
+            expect(chunks.whereType<Usage>().last.estimated, expectsEstimate);
+            expect(result.usage!.totalTokens, expectedFinalTotal);
             expect(
               result.totalUsage!.promptTokens,
               missingFinalUsage ? 100 : 300,
@@ -280,10 +293,7 @@ void main() {
               result.totalUsage!.cachedTokens,
               missingFinalUsage ? 10 : 70,
             );
-            expect(
-              result.totalUsage!.totalTokens,
-              missingFinalUsage ? 120 : 350,
-            );
+            expect(result.totalUsage!.totalTokens, 120 + expectedFinalTotal);
             final claude = transport == 'claude' || transport == 'vertex';
             expect(result.totalUsage!.cacheWriteTokens, claude ? 30 : 0);
             expect(result.totalUsage!.reasoningTokens, claude ? 0 : 5);
