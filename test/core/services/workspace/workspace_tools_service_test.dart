@@ -15,7 +15,6 @@ import 'package:path/path.dart' as p;
 import 'package:Kelivo/core/models/workspace.dart';
 import 'package:Kelivo/core/models/environment_variable.dart';
 import 'package:Kelivo/core/models/workspace_binding.dart';
-import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
 import 'package:Kelivo/core/services/workspace/file_link_resolver.dart';
 import 'package:Kelivo/core/services/workspace/tool_run_registry.dart';
 import 'package:Kelivo/core/services/workspace/workspace_app_storage.dart';
@@ -71,9 +70,6 @@ class _InterruptedWriter extends FakeWorkspaceRuntime {
 }
 
 class _PausedShellRuntime extends FakeWorkspaceRuntime {
-  _PausedShellRuntime({this.finishFirst});
-
-  final Future<void> Function()? finishFirst;
   final firstStarted = Completer<void>();
   final secondStarted = Completer<void>();
   final releaseFirst = Completer<void>();
@@ -85,7 +81,6 @@ class _PausedShellRuntime extends FakeWorkspaceRuntime {
     if (request.command == 'first') {
       firstStarted.complete();
       await releaseFirst.future;
-      await finishFirst?.call();
     } else {
       secondStarted.complete();
     }
@@ -779,141 +774,86 @@ void main() {
     );
 
     test(
-      'changed_files lists the model path of a new workspace file',
+      'shell results do not report the files a command wrote',
       skip: canRunReal ? false : 'needs /bin/sh',
       () async {
         final tools = service(
           runtime: FakeWorkspaceRuntime(useRealProcess: true),
         );
-        final context = ctx();
-        final result = await tools.handle(context, 'shell', {
+        final result = await tools.handle(ctx(), 'shell', {
           'command': 'echo hi > new.txt',
         }, toolCallId: 'run-write');
-        final payload = jsonOf(result);
-        final changed = (payload['changed_files'] as List?)?.cast<String>();
-        expect(changed, isNotNull);
-        expect(changed, anyElement(contains('new.txt')));
         expect(File(p.join(workspaceDir.path, 'new.txt')).existsSync(), isTrue);
+        expect(jsonOf(result).containsKey('changed_files'), isFalse);
+        expect(metaOf(result).files, isEmpty);
       },
     );
 
-    test('shared workspace shells attribute only their own changes', () async {
+    test('shells sharing a workspace run at the same time', () async {
       final secondSession = await Directory(
         p.join(tmp.path, 'session-2'),
       ).create();
-      final projectA = await Directory(
-        p.join(workspaceDir.path, 'project-a'),
-      ).create();
-      final projectB = await Directory(
-        p.join(workspaceDir.path, 'project-b'),
-      ).create();
       final runtime = _PausedShellRuntime();
-      final first = service(runtime: runtime).handle(ctx(), 'shell', {
-        'command': 'first',
-        'cwd': projectA.path,
-      }, toolCallId: 'first');
+      final first = service(
+        runtime: runtime,
+      ).handle(ctx(), 'shell', {'command': 'first'}, toolCallId: 'first');
       await runtime.firstStarted.future.timeout(const Duration(seconds: 3));
       final second = service(runtime: runtime).handle(
         ctx(sessionOverride: secondSession, conversationId: 'conv-2'),
         'shell',
-        {'command': 'second', 'cwd': projectB.path},
+        {'command': 'second'},
         toolCallId: 'second',
       );
       try {
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        expect(runtime.secondStarted.isCompleted, isFalse);
+        final result = await second.timeout(const Duration(seconds: 3));
+        expect(runtime.releaseFirst.isCompleted, isFalse);
+        expect(metaOf(result).status, 'ok');
+        // The other conversation's shell is still writing into the same
+        // workspace; nothing of it may be attributed to this call.
+        expect(metaOf(result).files, isEmpty);
+        expect(jsonOf(result).containsKey('changed_files'), isFalse);
       } finally {
         runtime.releaseFirst.complete();
         await Future.wait([first, second]);
       }
-      for (final pair in [
-        (await first, 'first.txt'),
-        (await second, 'second.txt'),
-      ]) {
-        final files = metaOf(pair.$1).files;
-        expect(files.map((file) => p.basename(file.path)), [pair.$2]);
-        expect(
-          jsonOf(pair.$1)['changed_files'],
-          files.map((file) => file.path).toList(),
-        );
-      }
+      expect(metaOf(await first).files, isEmpty);
     });
 
     for (final tool in ['write_file', 'edit_file']) {
-      test(
-        '$tool changes cannot become another conversation shell output',
-        () async {
-          final other = File(p.join(workspaceDir.path, 'other.txt'));
-          if (tool == 'edit_file') {
-            await other.writeAsString('original');
-            await other.setLastModified(DateTime.utc(2000));
-          }
-          final runtime = _PausedShellRuntime();
-          final tools = service(runtime: runtime);
-          final first = tools.handle(ctx(), 'shell', {
-            'command': 'first',
-          }, toolCallId: 'first');
-          await runtime.firstStarted.future.timeout(const Duration(seconds: 3));
-          final write = tools.handle(ctx(conversationId: 'conv-2'), tool, {
-            'path': other.path,
-            if (tool == 'write_file') 'content': 'updated',
-            if (tool == 'edit_file') ...{
-              'old_string': 'original',
-              'new_string': 'updated',
-            },
-          }, toolCallId: 'write');
-          try {
-            await Future<void>.delayed(const Duration(milliseconds: 30));
-            expect(
-              await other.exists() ? await other.readAsString() : null,
-              tool == 'edit_file' ? 'original' : null,
-            );
-          } finally {
-            runtime.releaseFirst.complete();
-            await Future.wait([first, write]);
-          }
-          expect(
-            metaOf(await first).files.map((file) => p.basename(file.path)),
-            ['first.txt'],
-          );
-          expect(
-            metaOf(await write).files.map((file) => p.basename(file.path)),
-            ['other.txt'],
-          );
+      test('$tool does not wait for a running shell', () async {
+        final other = File(p.join(workspaceDir.path, 'other.txt'));
+        if (tool == 'edit_file') await other.writeAsString('original');
+        final runtime = _PausedShellRuntime();
+        final tools = service(runtime: runtime);
+        final first = tools.handle(ctx(), 'shell', {
+          'command': 'first',
+        }, toolCallId: 'first');
+        await runtime.firstStarted.future.timeout(const Duration(seconds: 3));
+        try {
+          final write = await tools
+              .handle(ctx(conversationId: 'conv-2'), tool, {
+                'path': other.path,
+                if (tool == 'write_file') 'content': 'updated',
+                if (tool == 'edit_file') ...{
+                  'old_string': 'original',
+                  'new_string': 'updated',
+                },
+              }, toolCallId: 'write')
+              .timeout(const Duration(seconds: 3));
+          expect(runtime.releaseFirst.isCompleted, isFalse);
           expect(await other.readAsString(), 'updated');
-        },
-      );
+          expect(metaOf(write).files.map((file) => p.basename(file.path)), [
+            'other.txt',
+          ]);
+        } finally {
+          runtime.releaseFirst.complete();
+          await first;
+        }
+        expect(metaOf(await first).files, isEmpty);
+      });
     }
 
-    test('skill edits wait for shell changes to the shared library', () async {
-      final entrypoint = File(p.join(skillsDir.path, 'demo', 'SKILL.md'));
-      await entrypoint.parent.create();
-      await entrypoint.writeAsString('original\n');
-      final runtime = _PausedShellRuntime(
-        finishFirst: () => entrypoint.writeAsString('original\nshell note\n'),
-      );
-      final tools = service(runtime: runtime);
-      final first = tools.handle(ctx(), 'shell', {
-        'command': 'first',
-      }, toolCallId: 'first');
-      await runtime.firstStarted.future.timeout(const Duration(seconds: 3));
-      final edit = tools.handle(ctx(conversationId: 'conv-2'), 'edit_file', {
-        'path': entrypoint.path,
-        'old_string': 'original',
-        'new_string': 'edited',
-      }, toolCallId: 'edit-skill');
-      try {
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        expect(await entrypoint.readAsString(), 'original\n');
-      } finally {
-        runtime.releaseFirst.complete();
-        await Future.wait([first, edit]);
-      }
-      expect(metaOf(await edit).status, 'ok');
-      expect(await entrypoint.readAsString(), 'edited\nshell note\n');
-    });
-
-    test('shell snapshot waits for in-flight web app storage writes', () async {
+    test('a shell starts while a web app storage write is in flight', () async {
       final entered = Completer<void>();
       final release = Completer<void>();
       final storage = WorkspaceAppStorage(
@@ -929,156 +869,17 @@ void main() {
       final write = storage.write('state.txt', 'web app data', null);
       await entered.future.timeout(const Duration(seconds: 3));
       final runtime = _PausedShellRuntime()..releaseFirst.complete();
-      final shell = service(
-        runtime: runtime,
-      ).handle(ctx(), 'shell', {'command': 'first'}, toolCallId: 'shell');
       try {
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        expect(runtime.firstStarted.isCompleted, isFalse);
+        final shell = await service(runtime: runtime)
+            .handle(ctx(), 'shell', {'command': 'first'}, toolCallId: 'shell')
+            .timeout(const Duration(seconds: 3));
+        expect(metaOf(shell).status, 'ok');
       } finally {
         release.complete();
-        await Future.wait<Object?>([write, shell]);
+        await write;
       }
-      expect(metaOf(await shell).files.map((file) => p.basename(file.path)), [
-        'first.txt',
-      ]);
       expect((await storage.read('state.txt'))['content'], 'web app data');
     });
-
-    test(
-      'cancelling a queued shell does not release the active shell',
-      () async {
-        final runtime = _PausedShellRuntime();
-        final tools = service(runtime: runtime);
-        final first = tools.handle(ctx(), 'shell', {
-          'command': 'first',
-        }, toolCallId: 'first');
-        await runtime.firstStarted.future.timeout(const Duration(seconds: 3));
-        final cancelled = Completer<void>();
-        final cancellation = ToolCallCancellation(
-          isCancelled: () => cancelled.isCompleted,
-          cancelled: cancelled.future,
-        );
-        final second = cancellation.run(
-          () => tools.handle(ctx(), 'shell', {
-            'command': 'cancelled',
-          }, toolCallId: 'cancelled'),
-        );
-        try {
-          await Future.doWhile(() async {
-            await Future<void>.delayed(const Duration(milliseconds: 1));
-            return cancellation.listenerCount == 0;
-          }).timeout(const Duration(seconds: 3));
-          cancelled.complete();
-          final result = await second.timeout(const Duration(seconds: 3));
-          expect(jsonOf(result)['message'], contains('tool_call_cancelled'));
-          expect(cancellation.listenerCount, 0);
-          final third = tools.handle(ctx(), 'shell', {
-            'command': 'third',
-          }, toolCallId: 'third');
-          try {
-            await Future<void>.delayed(const Duration(milliseconds: 30));
-            expect(runtime.secondStarted.isCompleted, isFalse);
-          } finally {
-            runtime.releaseFirst.complete();
-            await Future.wait([first, third]);
-          }
-          expect(
-            metaOf(await third).files.map((file) => p.basename(file.path)),
-            ['third.txt'],
-          );
-          expect(runtime.requests.map((request) => request.command), [
-            'first',
-            'third',
-          ]);
-        } finally {
-          if (!runtime.releaseFirst.isCompleted) {
-            runtime.releaseFirst.complete();
-          }
-          if (!cancelled.isCompleted) cancelled.complete();
-          await Future.wait([first, second]);
-        }
-      },
-    );
-
-    test('independent workspace shells still run concurrently', () async {
-      final otherWorkspace = await Directory(
-        p.join(tmp.path, 'workspace-2'),
-      ).create();
-      final otherSession = await Directory(
-        p.join(tmp.path, 'session-2'),
-      ).create();
-      final runtime = _PausedShellRuntime();
-      final tools = service(runtime: runtime);
-      final first = tools.handle(ctx(), 'shell', {
-        'command': 'first',
-      }, toolCallId: 'first');
-      await runtime.firstStarted.future.timeout(const Duration(seconds: 3));
-      final second = tools.handle(
-        ctx(
-          workspaceOverride: otherWorkspace,
-          sessionOverride: otherSession,
-          conversationId: 'conv-2',
-        ),
-        'shell',
-        {'command': 'second'},
-        toolCallId: 'second',
-      );
-      try {
-        final result = await second.timeout(const Duration(seconds: 3));
-        expect(metaOf(result).files.map((file) => p.basename(file.path)), [
-          'second.txt',
-        ]);
-        expect(runtime.releaseFirst.isCompleted, isFalse);
-      } finally {
-        runtime.releaseFirst.complete();
-        await Future.wait([first, second]);
-      }
-    });
-
-    test(
-      'native cwd in another workspace shares its snapshot exclusion',
-      () async {
-        final otherWorkspace = await Directory(
-          p.join(tmp.path, 'workspace-2'),
-        ).create();
-        final otherSession = await Directory(
-          p.join(tmp.path, 'session-2'),
-        ).create();
-        final runtime = _PausedShellRuntime();
-        final tools = service(runtime: runtime);
-        final first = tools.handle(ctx(), 'shell', {
-          'command': 'first',
-          'cwd': otherWorkspace.path,
-        }, toolCallId: 'first');
-        await runtime.firstStarted.future.timeout(const Duration(seconds: 3));
-        final second = tools.handle(
-          ctx(
-            workspaceOverride: otherWorkspace,
-            sessionOverride: otherSession,
-            conversationId: 'conv-2',
-          ),
-          'shell',
-          {'command': 'second'},
-          toolCallId: 'second',
-        );
-        try {
-          await Future<void>.delayed(const Duration(milliseconds: 30));
-          expect(runtime.secondStarted.isCompleted, isFalse);
-        } finally {
-          runtime.releaseFirst.complete();
-          await Future.wait([first, second]);
-        }
-        expect(
-          metaOf(await second).files.map((file) => p.basename(file.path)),
-          ['second.txt'],
-        );
-        expect(
-          await File(p.join(otherWorkspace.path, 'first.txt')).readAsString(),
-          'done',
-        );
-      },
-    );
 
     test('environment_not_ready when runtime is null', () async {
       final tools = service(registerRuntime: false);
@@ -1663,48 +1464,6 @@ void main() {
     },
   );
 
-  test(
-    'shell retains changes after failure and scans only workspace and session',
-    skip: canRunReal ? false : 'needs /bin/sh',
-    () async {
-      final existing = File(p.join(workspaceDir.path, 'existing.txt'))
-        ..writeAsStringSync('old');
-      existing.setLastModifiedSync(DateTime.utc(2000));
-      final tools = service(
-        runtime: FakeWorkspaceRuntime(useRealProcess: true),
-      );
-      final result = metaOf(
-        await tools.handle(ctx(), 'shell', {
-          'command':
-              'printf new > existing.txt; printf new > result.csv; printf session > ../session/note.txt; printf outside > ../outside.txt; exit 1',
-        }, toolCallId: 'failed-with-output'),
-      );
-      expect(result.exitCode, 1);
-      expect(result.files.map((f) => p.basename(f.path)).toSet(), {
-        'existing.txt',
-        'result.csv',
-        'note.txt',
-      });
-      expect(result.files.every((f) => f.link != null && f.isProduced), isTrue);
-      expect(
-        result.files
-            .firstWhere((f) => p.basename(f.path) == 'existing.txt')
-            .role,
-        WorkspaceFileRole.modified,
-      );
-      expect(
-        result.files.firstWhere((f) => p.basename(f.path) == 'note.txt').link,
-        'kelivo://session/note.txt',
-      );
-      final noChanges = metaOf(
-        await tools.handle(ctx(), 'shell', {
-          'command': 'cat result.csv',
-        }, toolCallId: 'read-only-shell'),
-      );
-      expect(noChanges.files, isEmpty);
-    },
-  );
-
   test('newline-only edits remain produced files', () async {
     final tools = service();
     final context = ctx(sandboxed: true);
@@ -1781,7 +1540,7 @@ void main() {
     );
   }
 
-  test('runtime failures still report files already written', () async {
+  test('runtime failures do not attribute files to the command', () async {
     for (final throwError in [true, false]) {
       final result = metaOf(
         await service(runtime: _InterruptedWriter(throwError)).handle(
@@ -1792,8 +1551,7 @@ void main() {
         ),
       );
       expect(result.status, 'error');
-      expect(result.files.single.link, 'kelivo://workspace/partial.txt');
-      expect(result.files.single.isProduced, isTrue);
+      expect(result.files, isEmpty);
       File(p.join(workspaceDir.path, 'partial.txt')).deleteSync();
     }
   });

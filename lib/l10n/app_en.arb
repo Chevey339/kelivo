@@ -5290,7 +5290,7 @@
   "workspacesItemMore": "Workspace actions",
   "workspaceToolDenied": "Denied",
   "workspaceToolTimeout": "timeout",
-  "workspaceToolCancelled": "cancelled",
+  "workspaceToolCancelled": "stopped",
   "workspaceToolInterrupted": "interrupted",
   "workspaceToolEnvironmentNotReady": "Sandbox environment not installed",
   "workspaceToolInstall": "Install",
@@ -5319,8 +5319,126 @@
   "workspaceToolTitleWriteFile": "Write file",
   "workspaceToolTitleEditFile": "Edit file",
   "workspaceToolTitleListDir": "List directory",
-  "workspaceToolTitleGlob": "Glob",
-  "workspaceToolTitleGrep": "Grep",
+  "workspaceToolTitleGlob": "Find files",
+  "workspaceToolTitleGrep": "Search in files",
+  "workspaceToolStepRead": "Read {name}",
+  "@workspaceToolStepRead": {
+    "description": "Title of a chat timeline step where the AI reads a file with the read_file tool; {name} is the file name, e.g. 'Read sales.csv'.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepView": "View {name}",
+  "@workspaceToolStepView": {
+    "description": "Title of a chat timeline step where the AI looks at an image with the view_image tool; {name} is the image file name or host.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepWrite": "Write {name}",
+  "@workspaceToolStepWrite": {
+    "description": "Title of a chat timeline step where the AI creates or overwrites a file with the write_file tool; {name} is the file name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepEdit": "Edit {name}",
+  "@workspaceToolStepEdit": {
+    "description": "Title of a chat timeline step where the AI edits part of a file with the edit_file tool; {name} is the file name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepList": "List {path}",
+  "@workspaceToolStepList": {
+    "description": "Title of a chat timeline step where the AI lists a directory with the list_dir tool; {path} is the directory path.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepGlob": "Find {pattern}",
+  "@workspaceToolStepGlob": {
+    "description": "Title of a chat timeline step where the AI finds files by a glob pattern; {pattern} is the pattern, e.g. '**/*.csv'.",
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepGrep": "Search “{pattern}”",
+  "@workspaceToolStepGrep": {
+    "description": "Title of a chat timeline step where the AI searches file contents; {pattern} is the text or regular expression searched for, shown in quotes.",
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolGroupTitle": "View files",
+  "@workspaceToolGroupTitle": {
+    "description": "Title of a collapsed chat timeline row that folds several consecutive look-only workspace steps (read file, list directory, find files, search contents) into one."
+  },
+  "workspaceToolGroupSteps": "{count} steps",
+  "@workspaceToolGroupSteps": {
+    "description": "Shown after the 'View files' group title in the chat timeline; {count} is how many workspace steps the row folds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolStop": "Stop this command",
+  "@workspaceToolStop": {
+    "description": "Accessibility label and tooltip of the round stop button on a running shell command step in the chat timeline. Ends that one command; the AI keeps going with the output so far."
+  },
+  "workspaceToolWaitingOutput": "Waiting for output…",
+  "@workspaceToolWaitingOutput": {
+    "description": "Placeholder in the output area of a running shell command step before the command has printed anything."
+  },
+  "workspaceToolShowHiddenLines": "Show {count} hidden lines",
+  "@workspaceToolShowHiddenLines": {
+    "description": "Button inside a long shell command awaiting approval. The middle of the command is folded; tapping reveals the {count} hidden lines.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolApprovalMore": "More options",
+  "@workspaceToolApprovalMore": {
+    "description": "Accessibility label and tooltip of the '…' button beside Deny and Allow on a tool approval card. Opens a menu with 'Deny with reason' and 'Switch to full access'."
+  },
+  "workspaceToolDurationMin": "{minutes} min",
+  "@workspaceToolDurationMin": {
+    "description": "Formats a tool duration of whole minutes, e.g. '15 min'. Shown beside a workspace step in the chat timeline.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolDurationMinSec": "{minutes} min {seconds} s",
+  "@workspaceToolDurationMinSec": {
+    "description": "Formats a tool duration of a minute or more with leftover seconds, e.g. '1 min 12 s'. Shown beside a workspace step in the chat timeline.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "workspaceToolCount": "{count}",
   "@workspaceToolCount": {
     "placeholders": {
@@ -5339,23 +5457,23 @@
     },
     "description": "Overflow indicator like '+3' showing additional files beyond those displayed."
   },
-  "workspaceToolDurationMs": "{ms}ms",
+  "workspaceToolDurationMs": "{ms} ms",
   "@workspaceToolDurationMs": {
     "placeholders": {
       "ms": {
         "type": "int"
       }
     },
-    "description": "Formats a tool duration under one second as milliseconds, e.g. '450ms'."
+    "description": "Formats a tool duration under one second as milliseconds, e.g. '450 ms'."
   },
-  "workspaceToolDurationSec": "{sec}s",
+  "workspaceToolDurationSec": "{sec} s",
   "@workspaceToolDurationSec": {
     "placeholders": {
       "sec": {
         "type": "String"
       }
     },
-    "description": "Formats a tool duration of one second or more as seconds, e.g. '1.5s'."
+    "description": "Formats a tool duration between one second and one minute as seconds, e.g. '1.5 s'; {sec} is the already formatted number."
   },
   "workspaceEnvTitle": "Environment",
   "workspaceEnvEngineUbuntu": "Ubuntu {version} (PRoot)",
@@ -5817,14 +5935,14 @@
   "skillsSearchClear": "Clear",
   "skillsSessionEmpty": "No enabled skills yet. Enable skills in the library first.",
   "workspaceToolRunning": "Running",
-  "workspaceToolExitCode": "exit {code}",
+  "workspaceToolExitCode": "exit code {code}",
   "@workspaceToolExitCode": {
     "placeholders": {
       "code": {
         "type": "int"
       }
     },
-    "description": "Status badge label for a shell tool result showing its exit code; {code} is the integer exit code."
+    "description": "Status text beside a failed shell step in the chat timeline showing its exit code; {code} is the integer exit code."
   },
   "workspaceToolAwaitingApproval": "Awaiting approval",
   "workspaceToolCompleted": "Done",
@@ -17892,7 +18010,7 @@
     "description": "Status badge label shown on a workspace tool card when the tool call timed out."
   },
   "@workspaceToolCancelled": {
-    "description": "Status badge label shown on a workspace tool card when the tool call was cancelled."
+    "description": "Status text beside a workspace tool step in the chat timeline when the command was stopped before it finished, by the user's stop button or because the reply was cancelled."
   },
   "@workspaceToolInterrupted": {
     "description": "Status badge label shown on a workspace tool card when the tool call was interrupted."
@@ -17979,10 +18097,10 @@
     "description": "Title for the list_dir tool card."
   },
   "@workspaceToolTitleGlob": {
-    "description": "Title for the glob tool card; kept as the technical term 'Glob'."
+    "description": "Name of the workspace tool that finds files by a name or path pattern (glob). Label of the tool in workspace tool settings, and the chat timeline step title when the pattern is not known."
   },
   "@workspaceToolTitleGrep": {
-    "description": "Title for the grep tool card; kept as the technical term 'Grep'."
+    "description": "Name of the workspace tool that searches text inside files (grep). Label of the tool in workspace tool settings, and the chat timeline step title when the pattern is not known."
   },
   "@workspaceEnvTitle": {
     "description": "Title for the sandbox environment section/page and the storage category action label."

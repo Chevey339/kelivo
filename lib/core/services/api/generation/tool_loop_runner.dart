@@ -4,6 +4,7 @@ import 'dart:async';
 import '../../../../utils/mcp_structured_image.dart';
 import '../../../models/token_usage.dart';
 import '../chat_api_helpers.dart';
+import '../tool_call_cancellation.dart';
 import '../stream/stream_chunk.dart';
 import '../stream/stream_chunk_emit.dart';
 
@@ -64,25 +65,176 @@ EmitToolResult _emitExecuted(ExecutedClientTool item) {
   );
 }
 
-/// Execute [calls] and yield [ToolCallResult]s (and optionally [ToolCall*]).
-Stream<StreamChunk> executeClientTools({
-  required List<EmitToolCall> calls,
-  required ToolCallHandler onToolCall,
-  bool emitCalls = false,
+/// Client tools that only look: reading and listing files, searching file
+/// contents, viewing an image, searching the web and fetching a page.
+///
+/// Several of them asked for in a row run at the same time. Every other tool
+/// (commands, writes, edits, MCP tools, questions to the user) runs alone, in
+/// the order the model asked for it.
+const Set<String> parallelSafeToolNames = {
+  'read_file',
+  'list_dir',
+  'glob',
+  'grep',
+  'view_image',
+  'search_web',
+  'fetch_url',
+};
+
+/// How many look-only tools of one round run at the same time.
+const int maxParallelToolCalls = 8;
+
+/// The client tools of one model round, run as their calls come in.
+///
+/// Look-only tools ([parallelSafeToolNames]) run together, up to
+/// [maxParallelToolCalls] at a time. A tool of any other kind waits for every
+/// call before it and holds back every call after it. Results are handed out
+/// in the order the model asked for them, whatever order they finish in.
+///
+/// A host that executes while the response is still streaming reads its
+/// events through [alongside], [add]s each call as it ends, reports
+/// [takeFinished] at every turn of that loop, and [finish]es once the stream
+/// is over. Reading the stream never waits for a tool, and a result never
+/// waits for the stream. Every host [close]s the round when it leaves it.
+final class ClientToolRound {
+  ClientToolRound(this._onToolCall);
+
+  final ToolCallHandler _onToolCall;
+  final _calls = <_RoundCall>[];
+  var _nextToStart = 0;
+  var _nextToReport = 0;
+  var _running = 0;
+  var _exclusiveRunning = false;
+  var _stopped = false;
+  Completer<void>? _resultFinished;
+
+  void add(EmitToolCall call) {
+    _calls.add(_RoundCall(call));
+    _startReady();
+  }
+
+  /// [events], with a `null` in between whenever a result is waiting to be
+  /// reported, so the host can report it while the server is silent.
+  ///
+  /// Events are pulled one at a time, as a plain `await for` would pull them:
+  /// the source stays paused while the host handles an event, so a host that
+  /// leaves at the protocol's end marker is not kept waiting for a server
+  /// that holds the connection open.
+  Stream<T?> alongside<T extends Object>(Stream<T> events) async* {
+    final source = StreamIterator<T>(events);
+    Future<bool>? next;
+    try {
+      while (true) {
+        if (_resultWaiting) {
+          yield null;
+          continue;
+        }
+        final finished = _resultFinished = Completer<void>();
+        final hasEvent = await Future.any<bool?>([
+          next ??= source.moveNext(),
+          finished.future.then((_) => null),
+        ]);
+        if (hasEvent == null) continue;
+        next = null;
+        if (!hasEvent) return;
+        yield source.current;
+      }
+    } finally {
+      _resultFinished = null;
+      await source.cancel();
+    }
+  }
+
+  bool get _resultWaiting =>
+      _nextToReport < _calls.length && _calls[_nextToReport].item != null;
+
+  /// No call that has not started will start. For a host leaving the round,
+  /// above all one whose reply failed or was cancelled: nothing would carry
+  /// a later tool's result back.
+  void close() => _stopped = true;
+
+  /// Results that are in, in call order, up to the first call still running.
+  List<ExecutedClientTool> takeFinished() {
+    final finished = <ExecutedClientTool>[];
+    while (_nextToReport < _calls.length) {
+      final item = _calls[_nextToReport].item;
+      if (item == null) break;
+      finished.add(item);
+      _nextToReport++;
+    }
+    return finished;
+  }
+
+  /// Every result not yet handed out, in call order, each as soon as it and
+  /// all before it are in. A handler's failure is rethrown when its turn comes.
+  Stream<ExecutedClientTool> finish() async* {
+    while (_nextToReport < _calls.length) {
+      yield await _calls[_nextToReport++].done.future;
+    }
+  }
+
+  void _startReady() {
+    // After a failure nothing new starts either: the round ends when
+    // [finish] reaches the failed call. A cancelled generation is checked
+    // here because its host only notices at its next event.
+    while (!_stopped && _nextToStart < _calls.length) {
+      if (ToolCallCancellation.current?.isCancelled() ?? false) {
+        _stopped = true;
+        return;
+      }
+      final entry = _calls[_nextToStart];
+      final shared = parallelSafeToolNames.contains(entry.call.name);
+      if (_exclusiveRunning ||
+          _running >= (shared ? maxParallelToolCalls : 1)) {
+        return;
+      }
+      _nextToStart++;
+      _running++;
+      _exclusiveRunning = !shared;
+      _executeClientTool(entry.call, _onToolCall).then(
+        (item) {
+          _running--;
+          _exclusiveRunning = false;
+          entry.item = item;
+          entry.done.complete(item);
+          _startReady();
+          final finished = _resultFinished;
+          _resultFinished = null;
+          finished?.complete();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          _running--;
+          _exclusiveRunning = false;
+          _stopped = true;
+          entry.done.completeError(error, stackTrace);
+        },
+      );
+    }
+  }
+}
+
+class _RoundCall {
+  _RoundCall(this.call) {
+    // Rethrown by [ClientToolRound.finish] in its turn. A round abandoned
+    // before then (a cancelled stream) must not report it as unhandled.
+    done.future.ignore();
+  }
+
+  final EmitToolCall call;
+  final done = Completer<ExecutedClientTool>();
+  ExecutedClientTool? item;
+}
+
+/// The chunks that report [item]'s result.
+Stream<StreamChunk> emitExecutedClientTool(
+  ExecutedClientTool item, {
   TokenUsage? usage,
   int totalTokens = 0,
-}) async* {
-  if (calls.isEmpty) return;
-  if (emitCalls) {
-    yield* emitToolCalls(calls, usage: usage, totalTokens: totalTokens);
-  }
-  yield* _executeWithResults(
-    calls,
-    onToolCall,
-    usage: usage,
-    totalTokens: totalTokens,
-  );
-}
+}) => emitToolResults(
+  [_emitExecuted(item)],
+  usage: usage,
+  totalTokens: totalTokens,
+);
 
 Stream<StreamChunk> _executeWithResults(
   List<EmitToolCall> calls,
@@ -91,14 +243,21 @@ Stream<StreamChunk> _executeWithResults(
   TokenUsage? usage,
   int totalTokens = 0,
 }) async* {
-  for (final (index, call) in calls.indexed) {
-    final item = await _executeClientTool(call, onToolCall);
-    transcript?.add(item);
-    yield* emitToolResults(
-      [_emitExecuted(item)],
-      usage: index == 0 ? usage : null,
-      totalTokens: index == 0 ? totalTokens : 0,
-    );
+  final round = ClientToolRound(onToolCall);
+  try {
+    calls.forEach(round.add);
+    var first = true;
+    await for (final item in round.finish()) {
+      transcript?.add(item);
+      yield* emitExecutedClientTool(
+        item,
+        usage: first ? usage : null,
+        totalTokens: first ? totalTokens : 0,
+      );
+      first = false;
+    }
+  } finally {
+    round.close();
   }
 }
 

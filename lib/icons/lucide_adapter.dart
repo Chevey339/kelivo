@@ -199,6 +199,7 @@ class Lucide {
   static const IconData Maximize2 = lucide.LucideIcons.maximize2;
   static const IconData Minimize2 = lucide.LucideIcons.minimize2;
   static const IconData FolderOpen = lucide.LucideIcons.folderOpen;
+  static const IconData FolderSearch = lucide.LucideIcons.folderSearch;
   static const IconData FolderPlus = lucide.LucideIcons.folderPlus;
   static const IconData FileQuestion = lucide.LucideIcons.fileQuestionMark;
   static const IconData FileClock = lucide.LucideIcons.fileClock;

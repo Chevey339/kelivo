@@ -2,6 +2,7 @@ import '../../../core/services/api/request_image_context.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/message_part.dart';
@@ -12,6 +13,7 @@ import '../../../core/services/api/stream/stream_chunk.dart';
 import '../../../core/services/api/stream/stream_chunk_handler.dart';
 import 'assistant_part_snapshots.dart';
 import '../../../core/services/api/stream/stream_text_buffer.dart';
+import '../../../core/services/workspace/workspace_tool_preview.dart';
 import '../../chat/widgets/chat_message_widget.dart';
 import '../../chat/utils/tool_event_deduplication.dart';
 import '../../../utils/markdown_media_sanitizer.dart';
@@ -917,6 +919,7 @@ class StreamController {
         arguments: call.arguments,
         metadata: call.metadata,
         loading: true,
+        inputStreaming: chunk is ToolCallStart,
       );
       _storeToolPart(
         state,
@@ -943,6 +946,51 @@ class StreamController {
       if (call.metadata != null && call.metadata!.isNotEmpty)
         'metadata': call.metadata,
     });
+  }
+
+  /// Show a workspace step's title, and a command as it is typed, while the
+  /// call's arguments still stream.
+  void handleToolCallDelta(String id, StreamingState state) {
+    final previous = _toolParts[state.messageId];
+    if (previous == null) return;
+    final index = state._toolIndex.lookup(previous, id);
+    if (index == null || index < 0) return;
+    final current = previous[index];
+    if (!current.loading) return;
+    // Some OpenAI-compatible streams send the call id first and the tool's
+    // name in a later event.
+    final name = current.toolName.isNotEmpty
+        ? current.toolName
+        : (state.pendingToolNames[id] ?? '');
+    final preview = workspaceToolPreviewArguments(
+      name,
+      state.partsHandler.toolInputHead(id),
+    );
+    if (name == current.toolName &&
+        (preview == null || mapEquals(preview, current.arguments))) {
+      return;
+    }
+    _storeToolPart(
+      state,
+      previous,
+      index,
+      index,
+      ToolUIPart(
+        id: current.id,
+        toolName: name,
+        arguments: preview ?? current.arguments,
+        metadata: current.metadata,
+        loading: true,
+        inputStreaming: true,
+      ),
+    );
+    _toolPartsChanged(
+      state.messageId,
+      state.conversationId,
+      state.contentSplitOffsets,
+      state.reasoningCountAtSplit,
+      state.toolCountAtSplit,
+    );
   }
 
   /// Process a tool-result [StreamChunk] (local result, server tool, or citations).

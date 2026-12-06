@@ -20,7 +20,9 @@ import 'package:Kelivo/features/home/controllers/generation_controller.dart';
 import 'package:Kelivo/features/home/controllers/home_view_model.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart';
 import 'package:Kelivo/features/home/services/message_builder_service.dart';
+import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
 import 'package:Kelivo/features/home/services/message_generation_service.dart';
+import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -459,6 +461,106 @@ void main() {
       },
     );
   }
+
+  testWidgets('a failed reply withdraws the approvals it was waiting for', (
+    tester,
+  ) async {
+    final service = _ThrowingFinalizeChatService(failCompletion: false);
+    final settings = SettingsProvider(createBusinessTestPreferences());
+    final background = MobileBackgroundCoordinator(
+      platform: TargetPlatform.linux,
+    );
+    final approvals = ToolApprovalService();
+    final questions = AskUserInteractionService();
+    addTearDown(background.dispose);
+    addTearDown(settings.dispose);
+    late ChatActions actions;
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+          ChangeNotifierProvider<ChatService>.value(value: service),
+          ChangeNotifierProvider<ToolApprovalService>.value(value: approvals),
+          ChangeNotifierProvider<AskUserInteractionService>.value(
+            value: questions,
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) {
+              actions = _actionsFor(
+                context,
+                service,
+                settings,
+                background,
+              ).actions;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    final state = StreamingState(
+      GenerationContext(
+        assistantMessage: ChatMessage(
+          id: 'assistant-1',
+          role: 'assistant',
+          content: '',
+          conversationId: 'conversation-1',
+          isStreaming: true,
+        ),
+        apiMessages: const [],
+        userImagePaths: const [],
+        providerKey: 'test',
+        modelId: 'test',
+        assistant: null,
+        settings: settings,
+        config: ProviderConfig(
+          id: 'test',
+          enabled: true,
+          name: 'Test',
+          apiKey: '',
+          baseUrl: '',
+        ),
+        toolDefs: const [],
+        supportsReasoning: false,
+        enableReasoning: false,
+        streamOutput: true,
+      ),
+    );
+    // A write of this reply is waiting for the user, and so is one of a
+    // reply in another conversation.
+    Future<ToolApprovalResult> ask(String conversationId) =>
+        approvals.requestApproval(
+          toolCallId: 'write-1',
+          toolName: 'write_file',
+          arguments: const {'path': 'notes.txt'},
+          conversationId: conversationId,
+        );
+    final mine = ask('conversation-1');
+    final other = ask('conversation-2');
+    var otherAnswered = false;
+    unawaited(other.then((_) => otherAnswered = true));
+
+    await actions.debugHandleStreamError(StateError('server failed'), state);
+
+    // Nothing would carry the write's result back, so Allow must be gone.
+    expect(
+      approvals.isPending('write-1', conversationId: 'conversation-1'),
+      isFalse,
+    );
+    final result = await mine;
+    expect(result.approved, isFalse);
+    expect(result.denyReason, 'cancelled');
+    expect(
+      approvals.isPending('write-1', conversationId: 'conversation-2'),
+      isTrue,
+    );
+    expect(otherAnswered, isFalse);
+    approvals.deny('write-1', conversationId: 'conversation-2');
+  });
 
   testWidgets('OAuth 失效保留部分回复并持久化恢复入口，不触发普通错误提示', (tester) async {
     final service = _ThrowingFinalizeChatService(failCompletion: false);

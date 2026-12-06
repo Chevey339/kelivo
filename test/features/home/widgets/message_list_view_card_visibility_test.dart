@@ -43,7 +43,7 @@ void main() {
       conversationId: 'conversation-1',
       parts: [
         const ReasoningPart('first thought'),
-        const ToolCallPart('{"id":"t1","name":"read_file","arguments":{}}'),
+        const ToolCallPart('{"id":"t1","name":"write_file","arguments":{}}'),
         ReasoningPart(List.filled(lines, 'second thought').join('\n')),
         const TextPart('answer'),
       ],
@@ -69,7 +69,7 @@ void main() {
           TextPart(
             '<thinking>${List.filled(lines, 'reasoning line').join('\n')}</thinking>',
           ),
-          const ToolCallPart('{"id":"t1","name":"read_file","arguments":{}}'),
+          const ToolCallPart('{"id":"t1","name":"write_file","arguments":{}}'),
           const TextPart('answer'),
         ],
       );
@@ -236,7 +236,7 @@ void main() {
       for (var i = 0; i < 12; i++)
         ToolUIPart(
           id: 'tool-$i',
-          toolName: 'read_file',
+          toolName: 'write_file',
           arguments: {'path': 'lib/foo_$i.dart'},
           content: 'tool result $i',
         ),
@@ -291,7 +291,7 @@ void main() {
     );
 
     expect(empty, 96);
-    expect(withTools, closeTo(96 + 12 * _workspaceReadFileCard, 0.1));
+    expect(withTools, closeTo(96 + 12 * _workspaceStepCard, 0.1));
     expect(hiddenTools, 96);
     expect(withSummary, greaterThan(headerOnly));
   });
@@ -303,7 +303,7 @@ void main() {
       for (var i = 0; i < 30; i++)
         ToolUIPart(
           id: 'tool-$i',
-          toolName: 'read_file',
+          toolName: 'write_file',
           arguments: {'path': 'lib/foo_$i.dart'},
           content: 'ok',
         ),
@@ -327,8 +327,8 @@ void main() {
       toolParts: {'tools-collapse': tools},
     );
 
-    expect(collapsed, closeTo(96 + 36 + 2 * _workspaceReadFileCard, 0.1));
-    expect(expanded, closeTo(96 + 30 * _workspaceReadFileCard, 0.1));
+    expect(collapsed, closeTo(96 + 36 + 2 * _workspaceStepCard, 0.1));
+    expect(expanded, closeTo(96 + 30 * _workspaceStepCard, 0.1));
     expect(collapsed, lessThan(expanded * 0.25));
   });
 
@@ -374,7 +374,7 @@ void main() {
         'tool-images': const [
           ToolUIPart(
             id: 'img-1',
-            toolName: 'read_file',
+            toolName: 'write_file',
             arguments: {},
             content: 'no image here',
           ),
@@ -388,7 +388,7 @@ void main() {
         'tool-images': const [
           ToolUIPart(
             id: 'img-1',
-            toolName: 'read_file',
+            toolName: 'write_file',
             arguments: {},
             content: 'caption\n![shot](https://example.com/a.png)',
           ),
@@ -403,7 +403,7 @@ void main() {
         'tool-images': const [
           ToolUIPart(
             id: 'img-1',
-            toolName: 'read_file',
+            toolName: 'write_file',
             arguments: {},
             content: 'caption\n![shot](https://example.com/a.png)',
           ),
@@ -471,7 +471,7 @@ void main() {
           'special-tools': const [
             ToolUIPart(
               id: 'plain',
-              toolName: 'read_file',
+              toolName: 'write_file',
               arguments: {},
               content: 'plain',
             ),
@@ -551,7 +551,7 @@ void main() {
       for (var i = 0; i < 12; i++)
         ToolUIPart(
           id: 'tool-$i',
-          toolName: 'read_file',
+          toolName: 'write_file',
           arguments: {'path': 'lib/foo_$i.dart'},
           content: 'tool result $i',
         ),
@@ -668,7 +668,7 @@ void main() {
         for (var i = 0; i < 15; i++) ...[
           ReasoningPart('plan $i'),
           ToolCallPart(
-            '{"id":"t$i","name":"read_file","arguments":{"path":"$i.dart"},"content":"ok"}',
+            '{"id":"t$i","name":"write_file","arguments":{"path":"$i.dart"},"content":"ok"}',
           ),
         ],
       ];
@@ -1007,14 +1007,14 @@ void main() {
         parts.add(ReasoningPart('plan block $i with enough text to wrap'));
         parts.add(
           ToolCallPart(
-            '{"id":"t$i","name":"read_file","arguments":{"path":"$i.dart"},"content":"ok"}',
+            '{"id":"t$i","name":"write_file","arguments":{"path":"$i.dart"},"content":"ok"}',
           ),
         );
         parts.add(TextPart('visible answer block $i'));
         tools.add(
           ToolUIPart(
             id: 't$i',
-            toolName: 'read_file',
+            toolName: 'write_file',
             arguments: {'path': '$i.dart'},
             content: 'ok',
           ),
@@ -1088,14 +1088,14 @@ void main() {
   );
 
   testWidgets(
-    'pending approval is conversation-scoped and adds no extra 36px',
+    'pending approval is conversation-scoped and reserves the approval card',
     (tester) async {
       final approval = ToolApprovalService();
       addTearDown(approval.dispose);
       unawaited(
         approval.requestApproval(
           toolCallId: 'shared-tool',
-          toolName: 'read_file',
+          toolName: 'write_file',
           arguments: {'path': 'lib/a.dart'},
           conversationId: 'conversation-a',
         ),
@@ -1116,7 +1116,7 @@ void main() {
       final tools = const [
         ToolUIPart(
           id: 'shared-tool',
-          toolName: 'read_file',
+          toolName: 'write_file',
           arguments: {'path': 'lib/a.dart'},
           loading: true,
         ),
@@ -1149,7 +1149,7 @@ void main() {
           'idle': const [
             ToolUIPart(
               id: 'shared-tool',
-              toolName: 'read_file',
+              toolName: 'write_file',
               arguments: {'path': 'lib/a.dart'},
             ),
           ],
@@ -1163,11 +1163,45 @@ void main() {
       );
 
       expect(pendingThere, idle);
-      expect(pendingHere, greaterThan(idle));
-      expect(pendingHere - idle, lessThan(36));
-      expect(pendingNoSummary, closeTo(idle, 0.1));
+      // The path block (one line) plus the Deny / Allow row under it.
+      expect(pendingHere - idle, closeTo(36 + kEstimateApprovalActions, 0.1));
+      // What is being approved shows whether or not result summaries are on.
+      expect(pendingNoSummary, pendingHere);
     },
   );
+
+  testWidgets('a finished command without a description reserves its line', (
+    tester,
+  ) async {
+    Future<double> extent(Map<String, dynamic> arguments) => _estimateExtent(
+      tester,
+      message: ChatMessage(
+        id: 'shell-done',
+        role: 'assistant',
+        content: '',
+        conversationId: 'conversation-a',
+      ),
+      toolParts: {
+        'shell-done': [
+          ToolUIPart(
+            id: 'shell-1',
+            toolName: 'shell',
+            arguments: arguments,
+            content: '{}',
+            metadata: const {
+              'workspace': {'tool': 'shell', 'status': 'ok', 'exitCode': 0},
+            },
+          ),
+        ],
+      },
+    );
+    final described = await extent(const {
+      'description': 'List files',
+      'command': 'ls',
+    });
+    final undescribed = await extent(const {'command': 'ls'});
+    expect(undescribed - described, kEstimateWorkspaceSummaryLine);
+  });
 
   testWidgets('ChatMessageWidget receives MessageListView card flags', (
     tester,
@@ -1427,9 +1461,9 @@ List<String> _timelineStepKeys(WidgetTester tester) {
   return keys;
 }
 
-/// Timeline shell + inline body for a `read_file` with a path: 44px + summary + chip.
-const double _workspaceReadFileCard =
-    44.0 + kEstimateWorkspaceSummaryLine + kEstimateWorkspaceChipRow;
+/// A finished workspace step is one line: the 44px timeline shell. `write_file`
+/// is used because adjacent look-only steps would fold into a single row.
+const double _workspaceStepCard = 44.0;
 
 Future<double> _estimateExtent(
   WidgetTester tester, {

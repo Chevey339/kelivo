@@ -44,7 +44,7 @@ Path zones:
 cwd: /workspace/editorial
 The current tool definitions and workspace path permissions take precedence over descriptions of tool availability or path access in installed skills.
 
-Cite files as [name](kelivo://workspace/rel/path), outputs as kelivo://chat/outputs/x.txt, images as ![alt](kelivo://workspace/plot.png). Percent-encode each path segment (spaces, non-ASCII); raw UTF-8 is also accepted.
+Cite files as [name](kelivo://workspace/rel/path), outputs as kelivo://chat/outputs/x.txt, images as ![alt](kelivo://workspace/plot.png). Percent-encode each path segment (spaces, non-ASCII); raw UTF-8 is also accepted. Shell results do not list written files: link or embed any file a command produced for the user.
 
 Engine: Linux (PRoot); check /etc/os-release for distro
 </workspace>
@@ -174,7 +174,10 @@ identity 身份信息；workflow 做事方式与工具偏好；voice 表达风�
 只在指定会话内搜索。省略则搜索除当前会话外、当前助手可见的会话。
 
 [shell]
-Fresh non-interactive configured shell -lc per call; no cwd/env persists. Use the syntax of the selected shell. Uses the Shell path configured in Environment > PRoot settings; when unset, prefers /bin/bash if available, otherwise /bin/sh. This is not an interactive shell; do not assume ~/.bashrc is loaded. Use non-interactive flags (e.g. -y). Output is capped; long output is saved to /chat/outputs/<id>.txt. Network is available on mobile sandboxes.
+Fresh non-interactive configured shell -lc per call; no cwd/env persists. Use the syntax of the selected shell. Uses the Shell path configured in Environment > PRoot settings; when unset, prefers /bin/bash if available, otherwise /bin/sh. This is not an interactive shell; do not assume ~/.bashrc is loaded. Use non-interactive flags (e.g. -y). Output is capped; long output is saved to /chat/outputs/<id>.txt. Network is available on mobile sandboxes. Write description before command: the user sees it as the title of this step.
+
+[shell.parameters.properties.description]
+One short sentence in the user's language saying what this command does, in the active voice (e.g. "Install project dependencies"). No trailing period, no command text.
 
 [shell.parameters.properties.command]
 Shell command to run with configured shell -lc.

@@ -578,6 +578,47 @@ Stream<StreamChunk> sendClaudeStream(
         sourceId: 'round-${streamRound++}',
       );
       final executedToolIds = <String>{};
+      // Tools run alongside the stream too, look-only ones together.
+      final toolRound = onToolCall == null ? null : ClientToolRound(onToolCall);
+      Stream<StreamChunk> reportToolResults(
+        Iterable<ExecutedClientTool> executed,
+      ) async* {
+        for (final item in executed) {
+          await for (final resultChunk in emitExecutedClientTool(
+            item,
+            usage: decoder.usage,
+            totalTokens: decoder.usage?.totalTokens ?? 0,
+          )) {
+            if (resultChunk is ToolCallResult) {
+              decoder.recordToolResult(
+                item.call.id,
+                ClientToolResult(
+                  (resultChunk.output ?? '').toString(),
+                  metadata: resultChunk.metadata,
+                ),
+              );
+            }
+            yield resultChunk;
+          }
+        }
+      }
+
+      void startClientTool(StreamChunk chunk) {
+        if (chunk is ToolCallEnd &&
+            decoder.isClientTool(chunk.id) &&
+            toolRound != null &&
+            executedToolIds.add(chunk.id)) {
+          final tool = decoder.clientTools[chunk.id]!;
+          toolRound.add(
+            emitToolCall(
+              id: tool.id,
+              name: tool.name,
+              arguments: tool.decodedArguments,
+            ),
+          );
+        }
+      }
+
       // Downloads run alongside the stream: awaiting one here would leave the
       // SSE events unread, and the text after the tool frozen, for as long as
       // the file takes.
@@ -585,7 +626,13 @@ Stream<StreamChunk> sendClaudeStream(
       var streamCompleted = false;
 
       try {
-        await for (final event in parseSseEventStrings(sse)) {
+        final events = parseSseEventStrings(sse);
+        await for (final event in toolRound?.alongside(events) ?? events) {
+          if (event == null) {
+            // A tool finished while the server had nothing to say.
+            yield* reportToolResults(toolRound!.takeFinished());
+            continue;
+          }
           throwIfInBandStreamError(event.data);
           final decoded = decoder.accept(event);
           for (final chunk in decoded.chunks) {
@@ -606,40 +653,28 @@ Stream<StreamChunk> sendClaudeStream(
                 );
               }
             }
-            if (chunk is ToolCallEnd &&
-                decoder.isClientTool(chunk.id) &&
-                onToolCall != null &&
-                executedToolIds.add(chunk.id)) {
-              final tool = decoder.clientTools[chunk.id]!;
-              final args = tool.decodedArguments;
-              final call = emitToolCall(
-                id: tool.id,
-                name: tool.name,
-                arguments: args,
-              );
-              await for (final resultChunk in executeClientTools(
-                calls: [call],
-                onToolCall: onToolCall,
-                usage: decoder.usage,
-                totalTokens: decoder.usage?.totalTokens ?? 0,
-              )) {
-                if (resultChunk is ToolCallResult) {
-                  decoder.recordToolResult(
-                    tool.id,
-                    ClientToolResult(
-                      (resultChunk.output ?? '').toString(),
-                      metadata: resultChunk.metadata,
-                    ),
-                  );
-                }
-                yield resultChunk;
-              }
-            }
+            startClientTool(chunk);
+          }
+          if (toolRound != null) {
+            yield* reportToolResults(toolRound.takeFinished());
           }
           if (decoded.completed) break;
         }
+        // Some relays never close a tool block; the decoder ends those calls
+        // here, and they run like any other.
+        for (final chunk in decoder.onClosed()) {
+          yield chunk;
+          startClientTool(chunk);
+        }
+        if (toolRound != null) {
+          await for (final item in toolRound.finish()) {
+            yield* reportToolResults([item]);
+          }
+        }
         streamCompleted = true;
       } finally {
+        // A reply that failed or was cancelled starts no tool still waiting.
+        toolRound?.close();
         // A turn that stops here — cancelled, or on an in-band error — still
         // sees its downloads out rather than closing the client under them;
         // what they wrote has no message to go to, so it is removed again.
@@ -649,9 +684,6 @@ Stream<StreamChunk> sendClaudeStream(
             if (file != null) await discardClaudeGeneratedFile(file);
           }
         }
-      }
-      for (final chunk in decoder.onClosed()) {
-        yield chunk;
       }
       for (final download in downloads) {
         final file = await download;
@@ -684,16 +716,7 @@ Stream<StreamChunk> sendClaudeStream(
           ),
       ];
       for (final tool in decoder.clientTools.values) {
-        var res = toolResultsContent[tool.id];
-        if (res == null && onToolCall != null) {
-          res = ClientToolResult.fromHandler(
-            await onToolCall(
-              tool.name,
-              tool.decodedArguments,
-              toolCallId: tool.id,
-            ),
-          );
-        }
+        final res = toolResultsContent[tool.id];
         lastStreamResults.add({
           'type': 'tool_result',
           'tool_use_id': tool.id,

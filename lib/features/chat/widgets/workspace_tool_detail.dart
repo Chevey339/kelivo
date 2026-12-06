@@ -20,6 +20,7 @@ import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/ios_tile_button.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
+import 'package:Kelivo/theme/app_semantic_colors.dart';
 
 import 'quote_interaction_scope.dart';
 import 'tool_detail_text_section.dart';
@@ -36,7 +37,7 @@ Future<void> showWorkspaceToolDetail(
   required ChatMessage message,
 }) {
   final l10n = AppLocalizations.of(context)!;
-  final title = workspaceToolTitle(l10n, part.toolName);
+  final title = workspaceStepTitle(l10n, part.toolName, part.arguments);
   final quotes = part.toolName == 'shell'
       ? QuoteInteractionScope.maybeOf(context)
       : null;
@@ -233,6 +234,72 @@ class _CopyIcon extends StatelessWidget {
   }
 }
 
+/// How a command ended and how long it ran, e.g. "Done · 2.1 s".
+class _OutcomeLine extends StatelessWidget {
+  const _OutcomeLine({required this.view});
+
+  final WorkspaceStepView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final colors = context.appColors;
+    final code = view.exitCode;
+    final (label, color) = switch (view.phase) {
+      WorkspaceStepPhase.preparing ||
+      WorkspaceStepPhase.running => (l10n.workspaceToolRunning, cs.primary),
+      WorkspaceStepPhase.awaitingApproval => (
+        l10n.workspaceToolAwaitingApproval,
+        cs.primary,
+      ),
+      WorkspaceStepPhase.done => (l10n.workspaceToolCompleted, colors.success),
+      WorkspaceStepPhase.failed => (
+        code == null
+            ? l10n.workspaceToolSectionError
+            : l10n.workspaceToolExitCode(code),
+        cs.error,
+      ),
+      WorkspaceStepPhase.timedOut => (
+        l10n.workspaceToolTimeout,
+        colors.warning,
+      ),
+      WorkspaceStepPhase.stopped => (
+        l10n.workspaceToolCancelled,
+        cs.onSurface.withValues(alpha: 0.7),
+      ),
+      WorkspaceStepPhase.interrupted => (
+        l10n.workspaceToolInterrupted,
+        colors.warning,
+      ),
+      WorkspaceStepPhase.denied => (l10n.workspaceToolDenied, cs.error),
+    };
+    final duration = view.busy
+        ? ''
+        : formatWorkspaceDuration(
+            l10n,
+            workspaceDurationMs(view.meta, view.run),
+          );
+    return Text.rich(
+      key: const ValueKey<String>('workspace-tool-detail-outcome'),
+      TextSpan(
+        children: [
+          TextSpan(
+            text: label,
+            style: TextStyle(color: color, fontWeight: AppFontWeights.semibold),
+          ),
+          if (duration.isNotEmpty) TextSpan(text: ' · $duration'),
+        ],
+      ),
+      style: TextStyle(
+        fontSize: 12.5,
+        color: cs.onSurface.withValues(alpha: 0.6),
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+}
+
 class _MutedSectionLabel extends StatelessWidget {
   const _MutedSectionLabel({required this.label});
 
@@ -413,6 +480,20 @@ class _UnifiedDetailState extends State<_UnifiedDetail> {
 
     final slivers = <Widget>[];
     var hasSection = false;
+    if (isShell) {
+      hasSection = true;
+      slivers.add(
+        SliverToBoxAdapter(
+          child: _OutcomeLine(
+            view: WorkspaceStepView(
+              part: widget.part,
+              conversationId: widget.message.conversationId,
+              run: widget.run,
+            ),
+          ),
+        ),
+      );
+    }
 
     void addGap() {
       if (hasSection) {

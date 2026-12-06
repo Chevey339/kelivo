@@ -9,7 +9,6 @@ import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/action_sheet.dart';
-import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import 'tools_sheet_row.dart';
@@ -202,37 +201,6 @@ class ToolPermissionRow extends StatelessWidget {
       ),
     );
   }
-}
-
-class SwitchToFullAccess extends StatelessWidget {
-  const SwitchToFullAccess({super.key, required this.conversationId});
-  final String conversationId;
-  @override
-  Widget build(BuildContext context) => IosCardPress(
-    baseColor: Colors.transparent,
-    borderRadius: BorderRadius.circular(8),
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    onTap: () => unawaited(
-      setToolPermissionFromUi(
-        context,
-        conversationId,
-        ToolPermissionMode.fullAccess,
-      ),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Lucide.ShieldAlert, size: 13, color: context.appColors.warning),
-        const SizedBox(width: 5),
-        Flexible(
-          child: Text(
-            AppLocalizations.of(context)!.toolApprovalSwitchToFullAccess,
-            style: TextStyle(fontSize: 12.5, color: context.appColors.warning),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class ToolPermissionDot extends StatelessWidget {

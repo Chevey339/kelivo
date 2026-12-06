@@ -5,6 +5,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import '../../../support/android_selection_menu_mock.dart';
 import '../../../support/business_test_harness.dart';
+import '../../../support/fake_workspace_runtime.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +21,7 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/tts_provider.dart';
 import 'package:Kelivo/core/providers/user_provider.dart';
 import 'package:Kelivo/core/services/workspace/tool_run_registry.dart';
+import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Kelivo/core/services/workspace/workspace_tool_metadata.dart';
 import 'package:Kelivo/features/chat/controllers/quote_editing_controller.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
@@ -36,6 +38,7 @@ import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/custom_bottom_sheet.dart';
 import 'package:Kelivo/shared/widgets/ios_form_text_field.dart';
+import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 
 class _FakeChatService extends ChatService {
   Conversation conversation = Conversation(
@@ -58,6 +61,13 @@ class _FakeChatService extends ChatService {
     conversation = conversation.copyWith(extras: update(conversation.extras));
     notifyListeners();
   }
+}
+
+class _RecordingRuntime extends FakeWorkspaceRuntime {
+  final cancelled = <String>[];
+
+  @override
+  Future<void> cancel(String runId) async => cancelled.add(runId);
 }
 
 ToolUIPart _uiPart({
@@ -132,6 +142,16 @@ Widget _harness({
   );
 }
 
+List<String?> _outputLines(WidgetTester tester) => tester
+    .widgetList<Text>(
+      find.descendant(
+        of: find.byKey(WorkspaceStepBody.outputKey),
+        matching: find.byType(Text),
+      ),
+    )
+    .map((text) => text.data)
+    .toList();
+
 Finder get _timelineIconColumn =>
     find.byKey(const ValueKey('chatMessageTimelineIconColumn:true:true'));
 
@@ -199,54 +219,60 @@ void main() {
     WorkspaceNavigation.onOpenWorkspaceFiles = null;
   });
 
-  testWidgets(
-    'each workspace tool renders its title and icon in the timeline',
-    (tester) async {
-      const cases = <(String, IconData, String)>[
-        ('shell', Lucide.Terminal, 'Run command'),
-        ('read_file', Lucide.FileText, 'Read file'),
-        ('view_image', Lucide.Image, 'View image'),
-        ('write_file', Lucide.FilePlus, 'Write file'),
-        ('edit_file', Lucide.FilePen, 'Edit file'),
-        ('list_dir', Lucide.FolderOpen, 'List directory'),
-        ('glob', Lucide.FileSearch, 'Glob'),
-        ('grep', Lucide.TextSearch, 'Grep'),
-      ];
-      for (final (tool, icon, title) in cases) {
-        await tester.pumpWidget(
-          _harness(
-            toolParts: [
-              _uiPart(
-                tool: tool,
-                arguments: {
-                  'command': 'ls',
-                  'path': 'src/app.dart',
-                  'pattern': '*.dart',
-                  'content': 'a\nb\n',
-                },
-                meta: WorkspaceToolMetadata(
-                  tool: tool,
-                  status: 'ok',
-                  path: 'src/app.dart',
-                  command: 'ls',
-                  added: 1,
-                  removed: 1,
-                  count: 2,
-                ),
-              ),
-            ],
-          ),
-        );
-        await tester.pump();
-        expect(_timelineIconColumn, findsOneWidget);
-        expect(find.text(title), findsOneWidget);
-        expect(find.byIcon(icon), findsWidgets);
-        expect(find.byIcon(Lucide.ChevronRight), findsOneWidget);
-      }
-    },
-  );
+  testWidgets('each workspace step says what it is doing', (tester) async {
+    const cases = <(String, Map<String, dynamic>, IconData, String)>[
+      (
+        'shell',
+        {'description': 'Install dependencies', 'command': 'npm ci'},
+        Lucide.Terminal,
+        'Install dependencies',
+      ),
+      ('shell', {'command': 'npm ci'}, Lucide.Terminal, 'Run command'),
+      ('read_file', {'path': 'src/app.dart'}, Lucide.FileText, 'Read app.dart'),
+      (
+        'view_image',
+        {'path': 'https://example.com/a/plot.png?x=1'},
+        Lucide.Image,
+        'View plot.png',
+      ),
+      (
+        'write_file',
+        {'path': r'C:\work\app.dart', 'content': 'a\nb\n'},
+        Lucide.FilePlus,
+        'Write app.dart',
+      ),
+      ('edit_file', {'path': 'src/app.dart'}, Lucide.FilePen, 'Edit app.dart'),
+      (
+        'list_dir',
+        {'path': '/workspace'},
+        Lucide.FolderOpen,
+        'List /workspace',
+      ),
+      ('list_dir', {}, Lucide.FolderOpen, 'List directory'),
+      ('glob', {'pattern': '**/*.csv'}, Lucide.FileSearch, 'Find **/*.csv'),
+      ('grep', {'pattern': 'TODO'}, Lucide.TextSearch, 'Search “TODO”'),
+    ];
+    for (final (tool, arguments, icon, title) in cases) {
+      await tester.pumpWidget(
+        _harness(
+          toolParts: [
+            _uiPart(
+              tool: tool,
+              arguments: arguments,
+              meta: WorkspaceToolMetadata(tool: tool, status: 'ok'),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(_timelineIconColumn, findsOneWidget);
+      expect(find.text(title), findsOneWidget, reason: tool);
+      expect(find.byIcon(icon), findsWidgets);
+      expect(find.byIcon(Lucide.ChevronRight), findsOneWidget);
+    }
+  });
 
-  testWidgets('hiding produced files leaves the tool file chip available', (
+  testWidgets('a finished step is one line; its file stays under the reply', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -254,6 +280,10 @@ void main() {
         toolParts: [
           _uiPart(
             tool: 'write_file',
+            arguments: const {
+              'path': '/workspace/result.txt',
+              'content': 'a\nb\nc\n',
+            },
             meta: const WorkspaceToolMetadata(
               tool: 'write_file',
               status: 'ok',
@@ -271,76 +301,176 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('Write result.txt'), findsOneWidget);
+    expect(find.text('3 lines'), findsOneWidget);
+    expect(find.byType(WorkspaceStepBody), findsNothing);
     expect(find.byKey(ProducedFilesRow.rowKey), findsOneWidget);
-    expect(find.text('result.txt'), findsNWidgets(2));
+    expect(find.text('result.txt'), findsOneWidget);
     final settings = tester
         .element(find.byType(ChatMessageWidget))
         .read<SettingsProvider>();
     await settings.setShowProducedFiles(false);
     await tester.pump();
     expect(find.byKey(ProducedFilesRow.rowKey), findsNothing);
-    expect(find.text('result.txt'), findsOneWidget);
-    expect(find.text('Write file'), findsOneWidget);
-    await settings.setShowProducedFiles(true);
-    await tester.pump();
-    expect(find.byKey(ProducedFilesRow.rowKey), findsOneWidget);
+    expect(find.text('Write result.txt'), findsOneWidget);
   });
 
-  testWidgets('status for running / exit 0 / exit 1', (tester) async {
+  testWidgets('a command is shown as it is typed, then stays where it is', (
+    tester,
+  ) async {
+    ToolUIPart streaming(Map<String, dynamic> arguments, {bool done = false}) =>
+        ToolUIPart(
+          id: 'run-1',
+          toolName: 'shell',
+          arguments: arguments,
+          loading: true,
+          inputStreaming: !done,
+        );
+    Future<void> show(ToolUIPart part) async {
+      await tester.pumpWidget(_harness(toolParts: [part]));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    // Only the description so far: the title, and a caret where the command
+    // is about to appear.
+    await show(streaming({'description': 'Install pandas'}));
+    expect(find.text('Install pandas'), findsOneWidget);
+    expect(find.byKey(WorkspaceStatusBadge.runningKey), findsOneWidget);
+    final typing = find.byKey(WorkspaceStepBody.typingKey);
+    final empty = tester.getRect(typing);
+    expect(
+      find.descendant(of: typing, matching: find.byType(Text)),
+      findsNothing,
+    );
+
+    await show(
+      streaming({'description': 'Install pandas', 'command': 'pip inst'}),
+    );
+    expect(find.text('pip inst'), findsOneWidget);
+    expect(tester.getRect(typing), empty);
+    final typed = tester.getTopLeft(find.text('pip inst'));
+
+    // Finished: the same line, in the same place, without the caret.
+    await show(
+      streaming({
+        'description': 'Install pandas',
+        'command': 'pip install -q pandas\necho done',
+      }, done: true),
+    );
+    expect(typing, findsNothing);
+    final command = find.text('pip install -q pandas');
+    expect(tester.getTopLeft(command), typed);
+    expect(tester.getSize(command).height, empty.height);
+  });
+
+  testWidgets('metadata a provider attaches to a call is not a result', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _harness(
         toolParts: [
           const ToolUIPart(
             id: 'run-1',
             toolName: 'shell',
-            arguments: {'command': 'sleep 1'},
+            arguments: {'description': 'List files', 'command': 'ls'},
+            metadata: {'thoughtSignature': 'abc'},
             loading: true,
           ),
         ],
       ),
     );
     await tester.pump();
-    expect(find.byType(LoadingIndicator), findsOneWidget);
     expect(find.byKey(WorkspaceStatusBadge.runningKey), findsOneWidget);
-    expect(find.text('Running'), findsNothing);
+    expect(find.text('ls'), findsOneWidget);
+  });
 
+  testWidgets('a quick success shows no duration, a slow one does', (
+    tester,
+  ) async {
+    for (final (durationMs, label) in const [(1200, null), (8300, '8.3 s')]) {
+      await tester.pumpWidget(
+        _harness(
+          toolParts: [
+            _uiPart(
+              tool: 'shell',
+              arguments: const {'description': 'List files'},
+              meta: WorkspaceToolMetadata(
+                tool: 'shell',
+                status: 'ok',
+                command: 'ls -la',
+                exitCode: 0,
+                durationMs: durationMs,
+                stdoutPreview: 'a\nb\n',
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('List files'), findsOneWidget);
+      // Neither the command nor its output: both are one tap away.
+      expect(find.text('ls -la'), findsNothing);
+      expect(find.byType(WorkspaceStepBody), findsNothing);
+      expect(find.textContaining('exit'), findsNothing);
+      expect(
+        find.byKey(WorkspaceStatusBadge.completedKey),
+        label == null ? findsNothing : findsOneWidget,
+      );
+      if (label != null) expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('a command without a description keeps its command in view', (
+    tester,
+  ) async {
+    // Older messages, and models that skip the description, have only the
+    // tool's name for a title: several of them in a reply would be
+    // indistinguishable without their commands.
+    for (final status in ['ok', 'cancelled']) {
+      await tester.pumpWidget(
+        _harness(
+          toolParts: [
+            _uiPart(
+              tool: 'shell',
+              arguments: const {'command': 'npm ci\nnpm test'},
+              meta: WorkspaceToolMetadata(
+                tool: 'shell',
+                status: status,
+                command: 'npm ci\nnpm test',
+                exitCode: 0,
+                cancelled: status == 'cancelled',
+                durationMs: 300,
+                stdoutPreview: 'ok\n',
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Run command'), findsOneWidget);
+      expect(find.text('npm ci'), findsOneWidget);
+      expect(find.byKey(WorkspaceStepBody.outputKey), findsNothing);
+    }
+  });
+
+  testWidgets('a failed command keeps its reason in view', (tester) async {
     await tester.pumpWidget(
       _harness(
         toolParts: [
           _uiPart(
             tool: 'shell',
+            arguments: const {'description': 'Summarise sales'},
             meta: const WorkspaceToolMetadata(
               tool: 'shell',
               status: 'ok',
-              command: 'ls -la',
-              exitCode: 0,
-              durationMs: 1200,
-            ),
-          ),
-        ],
-      ),
-    );
-    await tester.pump();
-
-    expect(find.text('ls -la'), findsOneWidget);
-    expect(find.byKey(WorkspaceStatusBadge.exitZeroKey), findsOneWidget);
-    expect(find.textContaining('exit 0'), findsOneWidget);
-    expect(find.textContaining('1.2s'), findsOneWidget);
-    final exitZero = tester.widget<Text>(
-      find.byKey(WorkspaceStatusBadge.exitZeroKey),
-    );
-    expect(exitZero.style?.color, isNotNull);
-
-    await tester.pumpWidget(
-      _harness(
-        toolParts: [
-          _uiPart(
-            tool: 'shell',
-            meta: const WorkspaceToolMetadata(
-              tool: 'shell',
-              status: 'error',
-              command: 'false',
+              command: 'python3 analyze.py',
               exitCode: 1,
+              durationMs: 1400,
+              stderrPreview:
+                  'Traceback (most recent call last):\n'
+                  '  File "analyze.py", line 14\n'
+                  "    df['date'].dt.month\n"
+                  "KeyError: 'date'\n",
             ),
           ),
         ],
@@ -348,87 +478,110 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byKey(WorkspaceStatusBadge.exitErrorKey), findsOneWidget);
-    expect(find.textContaining('exit 1'), findsOneWidget);
-    final errorStatus = tester.widget<Text>(
+    final status = tester.widget<Text>(
       find.byKey(WorkspaceStatusBadge.exitErrorKey),
     );
-    final errorContext = tester.element(
-      find.byKey(WorkspaceStatusBadge.exitErrorKey),
+    final error = Theme.of(
+      tester.element(find.byKey(WorkspaceStatusBadge.exitErrorKey)),
+    ).colorScheme.error;
+    expect(status.data, 'exit code 1 · 1.4 s');
+    expect(status.style?.color, error);
+    expect(
+      tester.widget<Text>(find.text('Summarise sales')).style?.color,
+      error,
     );
-    expect(errorStatus.style?.color, Theme.of(errorContext).colorScheme.error);
+    expect(find.byIcon(Lucide.CircleAlert), findsOneWidget);
+    expect(find.text('python3 analyze.py'), findsOneWidget);
+    // The last three lines, one row each: the traceback header is dropped
+    // and the error itself is never pushed out by a long line above it.
+    expect(_outputLines(tester), [
+      '  File "analyze.py", line 14',
+      "    df['date'].dt.month",
+      "KeyError: 'date'",
+    ]);
   });
 
-  testWidgets('status for cancelled / timeout', (tester) async {
+  testWidgets('stopped, timed out and denied steps', (tester) async {
     await tester.pumpWidget(
       _harness(
         toolParts: [
           _uiPart(
             tool: 'shell',
+            arguments: const {'description': 'Start preview server'},
             meta: const WorkspaceToolMetadata(
               tool: 'shell',
               status: 'cancelled',
-              command: 'sleep 99',
+              command: 'python3 -m http.server',
               cancelled: true,
+              durationMs: 42000,
+              stdoutPreview: 'Serving HTTP on :: port 8000\n',
             ),
           ),
         ],
       ),
     );
     await tester.pump();
-    expect(find.byKey(WorkspaceStatusBadge.cancelledKey), findsOneWidget);
-    expect(find.textContaining('cancelled'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(WorkspaceStatusBadge.cancelledKey)).data,
+      'stopped · 42 s',
+    );
+    expect(find.byType(WorkspaceStepBody), findsNothing);
 
     await tester.pumpWidget(
       _harness(
         toolParts: [
           _uiPart(
             tool: 'shell',
+            arguments: const {'description': 'Start preview server'},
             meta: const WorkspaceToolMetadata(
               tool: 'shell',
               status: 'timeout',
-              command: 'sleep 99',
+              command: 'python3 -m http.server',
               timedOut: true,
+              durationMs: 900000,
+              stdoutPreview: 'one\ntwo\nthree\n',
             ),
           ),
         ],
       ),
     );
     await tester.pump();
-    expect(find.byKey(WorkspaceStatusBadge.timeoutKey), findsOneWidget);
-    expect(find.textContaining('timeout'), findsOneWidget);
-  });
-
-  testWidgets('shell timeout and denied badges', (tester) async {
-    await tester.pumpWidget(
-      _harness(
-        toolParts: [
-          _uiPart(
-            tool: 'shell',
-            meta: const WorkspaceToolMetadata(
-              tool: 'shell',
-              status: 'timeout',
-              command: 'sleep 99',
-              timedOut: true,
-            ),
-          ),
-        ],
+    final timeout = tester.widget<Text>(
+      find.byKey(WorkspaceStatusBadge.timeoutKey),
+    );
+    expect(timeout.data, 'timeout · 15 min');
+    // The title warns in the same colour as the status, apart from the red
+    // of a failure.
+    expect(
+      tester.widget<Text>(find.text('Start preview server')).style?.color,
+      timeout.style?.color,
+    );
+    expect(
+      timeout.style?.color,
+      isNot(
+        Theme.of(
+          tester.element(find.byKey(WorkspaceStatusBadge.timeoutKey)),
+        ).colorScheme.error,
       ),
     );
-    await tester.pump();
-    expect(find.byKey(WorkspaceStatusBadge.timeoutKey), findsOneWidget);
-    expect(find.textContaining('timeout'), findsOneWidget);
+    expect(find.byIcon(Lucide.Timer), findsOneWidget);
+    expect(find.text('python3 -m http.server'), findsOneWidget);
+    expect(_outputLines(tester), ['two', 'three']);
 
     await tester.pumpWidget(
       _harness(
         toolParts: [
           _uiPart(
             tool: 'shell',
-            meta: const WorkspaceToolMetadata(
-              tool: 'shell',
-              status: 'denied',
-              command: 'rm -rf /',
-            ),
+            arguments: const {
+              'description': 'Install pandas',
+              'command': 'pip install pandas',
+            },
+            content: jsonEncode({
+              'error': 'approval_denied',
+              'message': 'Not into the system environment',
+            }),
+            meta: const WorkspaceToolMetadata(tool: 'shell', status: 'denied'),
           ),
         ],
       ),
@@ -436,6 +589,9 @@ void main() {
     await tester.pump();
     expect(find.byKey(WorkspaceStatusBadge.deniedKey), findsOneWidget);
     expect(find.text('Denied'), findsOneWidget);
+    expect(find.byIcon(Lucide.Ban), findsOneWidget);
+    expect(find.text('Not into the system environment'), findsOneWidget);
+    expect(find.text('pip install pandas'), findsNothing);
   });
 
   testWidgets('environment_not_ready shows Install and opens environment', (
@@ -462,14 +618,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('Sandbox environment not installed'), findsOneWidget);
-    await tester.tap(find.byKey(WorkspaceToolCardBody.installButtonKey));
+    expect(find.text('environment_not_ready'), findsNothing);
+    await tester.tap(find.byKey(WorkspaceStepBody.installButtonKey));
     await tester.pump();
     expect(opened, 1);
   });
 
-  testWidgets('edit_file shows path and +N −N without an inline diff', (
-    tester,
-  ) async {
+  testWidgets('file steps show what they did on the right', (tester) async {
     await tester.pumpWidget(
       _harness(
         toolParts: [
@@ -482,74 +637,30 @@ void main() {
               path: 'src/app.dart',
               added: 4,
               removed: 2,
-              strategy: 'line_trimmed',
               diff: '--- a/src/app.dart\n+++ b/src/app.dart\n+ok\n-old\n',
-            ),
-          ),
-        ],
-      ),
-    );
-    await tester.pump();
-
-    expect(find.textContaining('src/app.dart'), findsWidgets);
-    expect(find.textContaining('+4'), findsWidgets);
-    expect(find.textContaining('−2'), findsWidgets);
-    expect(find.text('Expand'), findsNothing);
-    expect(find.textContaining('--- a/src/app.dart'), findsNothing);
-  });
-
-  testWidgets('write_file / read_file chips; list_dir is path and count', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _harness(
-        toolParts: [
-          _uiPart(
-            tool: 'write_file',
-            arguments: const {
-              'path': 'notes/hello.txt',
-              'content': 'a\nb\nc\n',
-            },
-            meta: const WorkspaceToolMetadata(
-              tool: 'write_file',
-              status: 'ok',
-              path: 'notes/hello.txt',
-              created: true,
-              bytes: 12,
             ),
           ),
           _uiPart(
             id: 'tc-2',
-            tool: 'read_file',
-            extraMetadata: const {'mcpResult': <String, dynamic>{}},
-            meta: const WorkspaceToolMetadata(
-              tool: 'read_file',
-              status: 'ok',
-              path: 'plot.png',
-            ),
-          ),
-          _uiPart(
-            id: 'tc-3',
             tool: 'list_dir',
             arguments: const {'path': 'src'},
-            content: 'empty.md\nattachments/\noutputs/\n',
             meta: const WorkspaceToolMetadata(
               tool: 'list_dir',
               status: 'ok',
               path: 'src',
               count: 8,
-              truncated: true,
-              files: [
-                WorkspaceToolFile(
-                  path: 'src/empty.md',
-                  link: 'kelivo://workspace/src/empty.md',
-                ),
-                WorkspaceToolFile(
-                  path: 'src/attachments',
-                  link: 'kelivo://workspace/src/attachments',
-                  isDirectory: true,
-                ),
-              ],
+              files: [WorkspaceToolFile(path: 'src/empty.md')],
+            ),
+          ),
+          _uiPart(
+            id: 'tc-3',
+            tool: 'read_file',
+            arguments: const {'path': 'missing.txt'},
+            content: jsonEncode({'message': 'No such file'}),
+            meta: const WorkspaceToolMetadata(
+              tool: 'read_file',
+              status: 'error',
+              code: 'not_found',
             ),
           ),
         ],
@@ -557,22 +668,193 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('hello.txt'), findsWidgets);
-    expect(find.text('plot.png'), findsWidgets);
-    expect(find.textContaining('src'), findsWidgets);
-    expect(find.textContaining('3 lines'), findsOneWidget);
-    expect(find.textContaining('8 items'), findsOneWidget);
-    expect(find.text('empty.md'), findsOneWidget);
-    expect(find.text('attachments'), findsOneWidget);
-    expect(find.text('outputs'), findsNothing);
+    expect(find.text('Edit app.dart'), findsOneWidget);
+    expect(find.text('+4'), findsOneWidget);
+    expect(find.text('−2'), findsOneWidget);
+    expect(find.textContaining('--- a/src/app.dart'), findsNothing);
+    expect(find.text('List src'), findsOneWidget);
+    expect(find.text('8 items'), findsOneWidget);
+    expect(find.byType(WorkspaceFileChip), findsNothing);
+    expect(find.text('Read missing.txt'), findsOneWidget);
+    expect(find.text('No such file'), findsOneWidget);
   });
 
-  testWidgets('live tail updates from an injected ToolRun', (tester) async {
+  group('look-only steps', () {
+    ToolUIPart look(
+      String id,
+      String tool,
+      Map<String, dynamic> arguments, {
+      int? count,
+      String status = 'ok',
+      bool loading = false,
+      Map<String, dynamic>? extraMetadata,
+    }) => _uiPart(
+      id: id,
+      tool: tool,
+      arguments: arguments,
+      loading: loading,
+      extraMetadata: extraMetadata,
+      meta: loading
+          ? null
+          : WorkspaceToolMetadata(tool: tool, status: status, count: count),
+    );
+
+    testWidgets('fold into one row that opens to each step', (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _harness(
+          toolParts: [
+            look('l1', 'list_dir', {'path': '/workspace'}, count: 12),
+            look('l2', 'read_file', {'path': 'sales_q3.csv'}),
+            look('l3', 'grep', {'pattern': 'refund'}, count: 3),
+            _uiPart(
+              id: 'w1',
+              tool: 'write_file',
+              arguments: const {'path': 'analyze.py', 'content': 'x\n'},
+              meta: const WorkspaceToolMetadata(
+                tool: 'write_file',
+                status: 'ok',
+              ),
+            ),
+            look('l4', 'glob', {'pattern': '*.md'}, count: 1),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('View files'), findsOneWidget);
+      expect(find.text('· 3 steps'), findsOneWidget);
+      expect(find.text('Read sales_q3.csv'), findsNothing);
+      // Writes always get their own row; a single look step is not a group.
+      expect(find.text('Write analyze.py'), findsOneWidget);
+      expect(find.text('Find *.md'), findsOneWidget);
+
+      await tester.tap(find.text('View files'));
+      await tester.pumpAndSettle();
+      expect(find.text('List /workspace · 12 items'), findsOneWidget);
+      expect(find.text('Read sales_q3.csv'), findsOneWidget);
+      expect(find.text('Search “refund” · 3 matches'), findsOneWidget);
+
+      await tester.tap(find.text('Read sales_q3.csv'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(CustomBottomSheet.panelKey), findsOneWidget);
+      expect(find.byType(WorkspaceToolDetailBody), findsOneWidget);
+    });
+
+    testWidgets('a stored empty result does not read as still running', (
+      tester,
+    ) async {
+      // Reopened history marks a call with empty content as loading. An
+      // empty directory and a search without matches both end that way.
+      await tester.pumpWidget(
+        _harness(
+          toolParts: [
+            _uiPart(
+              id: 'l1',
+              tool: 'list_dir',
+              arguments: const {'path': '/workspace/empty'},
+              content: '',
+              loading: true,
+              meta: const WorkspaceToolMetadata(
+                tool: 'list_dir',
+                status: 'ok',
+                count: 0,
+              ),
+            ),
+            _uiPart(
+              id: 'l2',
+              tool: 'grep',
+              arguments: const {'pattern': 'nothing'},
+              content: '',
+              loading: true,
+              meta: const WorkspaceToolMetadata(
+                tool: 'grep',
+                status: 'ok',
+                count: 0,
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('View files'), findsOneWidget);
+      expect(find.byType(LoadingIndicator), findsNothing);
+      expect(find.byIcon(Lucide.FolderSearch), findsOneWidget);
+    });
+
+    testWidgets('calls stored without an id open as separate rows', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(
+          toolParts: [
+            look('', 'read_file', {'path': 'a.txt'}),
+            look('', 'read_file', {'path': 'b.txt'}),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('· 2 steps'), findsOneWidget);
+      await tester.tap(find.text('View files'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Read a.txt'), findsOneWidget);
+      expect(find.text('Read b.txt'), findsOneWidget);
+    });
+
+    testWidgets('leave out failures, approvals and image reads', (
+      tester,
+    ) async {
+      final approval = ToolApprovalService();
+      unawaited(
+        approval.requestApproval(
+          toolCallId: 'l4',
+          toolName: 'list_dir',
+          arguments: const {'path': '/etc'},
+          conversationId: 'c1',
+        ),
+      );
+      await tester.pumpWidget(
+        _harness(
+          approval: approval,
+          toolParts: [
+            look('l1', 'read_file', {'path': 'a.txt'}),
+            look('l2', 'read_file', {'path': 'gone.txt'}, status: 'error'),
+            look(
+              'l3',
+              'read_file',
+              {'path': 'plot.png'},
+              extraMetadata: const {'mcpResult': <String, dynamic>{}},
+            ),
+            look('l4', 'list_dir', {'path': '/etc'}, loading: true),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('View files'), findsNothing);
+      for (final title in [
+        'Read a.txt',
+        'Read gone.txt',
+        'Read plot.png',
+        'List /etc',
+      ]) {
+        expect(find.text(title), findsOneWidget);
+      }
+      expect(find.byKey(WorkspaceStatusBadge.approvalKey), findsOneWidget);
+      approval.deny('l4', conversationId: 'c1');
+    });
+  });
+
+  testWidgets('a running command shows its last two lines of output', (
+    tester,
+  ) async {
     final registry = ToolRunRegistry();
     final run = registry.start(
       'live-1',
       'shell',
-      command: 'echo hi',
+      command: 'python3 analyze.py',
       conversationId: 'c1',
     );
     await tester.pumpWidget(
@@ -582,283 +864,338 @@ void main() {
           const ToolUIPart(
             id: 'live-1',
             toolName: 'shell',
-            arguments: {'command': 'echo hi'},
+            arguments: {
+              'description': 'Summarise sales',
+              'command': 'python3 analyze.py',
+            },
             loading: true,
           ),
         ],
       ),
     );
     await tester.pump();
-    expect(find.byType(LoadingIndicator), findsOneWidget);
     expect(find.byKey(WorkspaceStatusBadge.runningKey), findsOneWidget);
+    expect(find.text('python3 analyze.py'), findsOneWidget);
+    expect(_outputLines(tester), ['Waiting for output…', '']);
+    final waiting = tester.getSize(find.byKey(WorkspaceStepBody.outputKey));
 
     run.appendStdout(utf8.encode('alpha\nbeta\ngamma\n'));
     await tester.pump(const Duration(milliseconds: 60));
-    expect(find.textContaining('gamma'), findsOneWidget);
-    expect(find.textContaining('beta'), findsOneWidget);
-  });
-
-  testWidgets('pending workspace approval uses header buttons and allow-all', (
-    tester,
-  ) async {
-    final approval = ToolApprovalService();
-    unawaited(
-      approval.requestApproval(
-        toolCallId: 'pending-1',
-        toolName: 'shell',
-        arguments: const {'command': 'ls'},
-        conversationId: 'c1',
-      ),
-    );
-    await tester.pumpWidget(
-      _harness(
-        approval: approval,
-        toolParts: [
-          const ToolUIPart(
-            id: 'pending-1',
-            toolName: 'shell',
-            arguments: {'command': 'ls'},
-            loading: true,
-          ),
-        ],
-      ),
-    );
-    await tester.pump();
-
-    expect(find.byKey(WorkspaceStatusBadge.approvalKey), findsOneWidget);
-    expect(find.bySemanticsLabel('Deny'), findsOneWidget);
-    expect(find.bySemanticsLabel('Allow'), findsOneWidget);
-    expect(find.text('Switch to full access'), findsOneWidget);
-    expect(find.text('ls'), findsWidgets);
-    expect(find.byIcon(Lucide.Terminal), findsWidgets);
-  });
-
-  testWidgets('card allow-all saves grant and releases all pending shells', (
-    tester,
-  ) async {
-    final chat = _FakeChatService();
-    addTearDown(chat.dispose);
-    final approval = ToolApprovalService();
-    final pending = [
-      for (final id in ['pending-1', 'pending-2'])
-        approval.requestApproval(
-          toolCallId: id,
-          toolName: 'shell',
-          arguments: const {'command': 'ls'},
-          conversationId: 'c1',
-          workspaceId: 'ws1',
-        ),
-    ];
-    await tester.pumpWidget(
-      _harness(
-        chat: chat,
-        approval: approval,
-        toolParts: [
-          const ToolUIPart(
-            id: 'pending-1',
-            toolName: 'shell',
-            arguments: {'command': 'ls'},
-            loading: true,
-          ),
-        ],
-      ),
-    );
-    await tester.tap(find.byKey(WorkspaceToolCardBody.fullAccessKey));
-    await tester.pump();
+    expect(_outputLines(tester), ['beta', 'gamma']);
+    // Output arriving does not resize the step.
+    expect(tester.getSize(find.byKey(WorkspaceStepBody.outputKey)), waiting);
+    // Too soon for a timer or a stop button, but their place is taken.
+    expect(tester.widget<Visibility>(find.byType(Visibility)).visible, isFalse);
     expect(
-      ToolPermissionMode.fromExtras(chat.conversation.extras) ==
-          ToolPermissionMode.fullAccess,
-      isTrue,
+      tester.getSize(find.byKey(WorkspaceStatusBadge.stopKey)).width,
+      greaterThan(0),
     );
-    expect(approval.hasPending, isFalse);
-    for (final result in pending) {
-      expect((await result).approved, isTrue);
-    }
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pump(const Duration(milliseconds: 400));
+    run.complete(status: ToolRunStatus.succeeded, exitCode: 0);
   });
 
-  testWidgets('long pressing deny offers an optional denial reason', (
+  testWidgets('a command that has run a while can be stopped from its step', (
     tester,
   ) async {
-    final approval = ToolApprovalService();
-    final pending = approval.requestApproval(
-      toolCallId: 'pending-deny',
+    final runtime = _RecordingRuntime();
+    final run = ToolRun(
+      toolCallId: 'slow',
       toolName: 'shell',
-      arguments: const {'command': 'ls'},
-      conversationId: 'c1',
+      runtimeRunId: 'runtime-slow',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 67)),
     );
+    addTearDown(run.dispose);
     await tester.pumpWidget(
-      _harness(
-        approval: approval,
-        toolParts: [
-          const ToolUIPart(
-            id: 'pending-deny',
-            toolName: 'shell',
-            arguments: {'command': 'ls'},
-            loading: true,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) => WorkspaceRuntimeProvider()..register(runtime),
           ),
         ],
-      ),
-    );
-    await tester.pump();
-
-    await tester.longPress(find.bySemanticsLabel('Deny'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(IosFormTextField), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(approval.isPending('pending-deny', conversationId: 'c1'), isTrue);
-    await tester.enterText(
-      find.byType(EditableText),
-      'Use the project directory',
-    );
-    await tester.tap(find.text('Deny').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    final result = await pending;
-    expect(result.approved, isFalse);
-    expect(result.denyReason, 'Use the project directory');
-  });
-
-  for (final tool in ['shell', 'lookup']) {
-    testWidgets(
-      'pending $tool details show the complete request before approval',
-      (tester) async {
-        tester.view.physicalSize = const Size(1000, 800);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        const command =
-            'echo first\necho second\necho third\necho review-the-last-command';
-        final arguments = tool == 'shell'
-            ? <String, dynamic>{'command': command}
-            : <String, dynamic>{
-                'first': 'a' * 60,
-                'second': 'b' * 60,
-                'third': 'review-the-hidden-parameter',
-              };
-        final approval = ToolApprovalService();
-        final pending = approval.requestApproval(
-          toolCallId: 'pending-detail',
-          toolName: tool,
-          arguments: arguments,
-          conversationId: 'c1',
-        );
-        await tester.pumpWidget(
-          _harness(
-            approval: approval,
-            toolParts: [
-              _uiPart(
-                id: 'pending-detail',
-                tool: tool,
-                arguments: arguments,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: WorkspaceStepBuilder(
+              part: const WorkspaceToolPart(
+                id: 'slow',
+                toolName: 'shell',
+                arguments: {'command': 'python3 -m http.server'},
                 loading: true,
               ),
-            ],
-          ),
-        );
-        await tester.pump();
-        await tester.tap(find.byIcon(Lucide.ChevronRight).last);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(find.byType(IosFormTextField), findsNothing);
-        final detail = tool == 'shell'
-            ? find.byType(WorkspaceToolDetailBody)
-            : find.byKey(const ValueKey('tool_detail_desktop_dialog'));
-        expect(detail, findsOneWidget);
-        expect(
-          find.descendant(
-            of: detail,
-            matching: find.text(
-              tool == 'shell'
-                  ? command
-                  : const JsonEncoder.withIndent('  ').convert(arguments),
+              conversationId: 'c1',
+              run: run,
+              builder: (context, view) => WorkspaceStepTrailing(view: view),
             ),
           ),
-          findsOneWidget,
-        );
-        expect(
-          approval.isPending('pending-detail', conversationId: 'c1'),
-          isTrue,
-        );
-        approval.deny('pending-detail', conversationId: 'c1');
-        expect((await pending).approved, isFalse);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.linux),
-    );
-  }
-
-  testWidgets('assistant shell tool sits in the timeline card', (tester) async {
-    await tester.pumpWidget(
-      _harness(
-        toolParts: [
-          _uiPart(
-            tool: 'shell',
-            arguments: const {'command': 'uname'},
-            content: 'Darwin',
-            meta: const WorkspaceToolMetadata(
-              tool: 'shell',
-              status: 'ok',
-              command: 'uname',
-              exitCode: 0,
-              durationMs: 8,
-            ),
-          ),
-        ],
+        ),
       ),
     );
-    await tester.pump();
-    expect(_timelineIconColumn, findsOneWidget);
-    expect(find.byType(WorkspaceToolCardBody), findsOneWidget);
-    expect(find.text('Tool Call: shell'), findsNothing);
-    expect(find.text('uname'), findsWidgets);
+    expect(tester.widget<Visibility>(find.byType(Visibility)).visible, isTrue);
+    expect(
+      tester.widget<Text>(find.byKey(WorkspaceStatusBadge.elapsedKey)).data,
+      '1:07',
+    );
+    expect(find.bySemanticsLabel('Stop this command'), findsOneWidget);
+    await tester.tap(find.byKey(WorkspaceStatusBadge.stopKey));
+    expect(runtime.cancelled, ['runtime-slow']);
   });
 
-  testWidgets('shell tool uses the timeline while running and when completed', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _harness(
-        toolParts: [
-          const ToolUIPart(
-            id: 'tc-run',
-            toolName: 'shell',
-            arguments: {'command': 'ls -la'},
-            loading: true,
-          ),
-        ],
-      ),
+  group('approval', () {
+    const command = 'python3 -m pip install -q pandas matplotlib';
+    ToolUIPart pendingShell([String id = 'pending-1', String text = command]) =>
+        ToolUIPart(
+          id: id,
+          toolName: 'shell',
+          arguments: {'description': 'Install pandas', 'command': text},
+          loading: true,
+        );
+    Future<ToolApprovalResult> request(
+      ToolApprovalService approval, [
+      String id = 'pending-1',
+    ]) => approval.requestApproval(
+      toolCallId: id,
+      toolName: 'shell',
+      arguments: const {'command': command},
+      conversationId: 'c1',
+      workspaceId: 'ws1',
     );
-    await tester.pump();
-    expect(_timelineIconColumn, findsOneWidget);
-    expect(find.text('Tool Call: shell'), findsNothing);
-    expect(find.text('ls -la'), findsWidgets);
 
-    await tester.pumpWidget(
-      _harness(
-        toolParts: [
-          _uiPart(
-            tool: 'shell',
-            arguments: const {'command': 'uname'},
-            content: 'Darwin',
-            meta: const WorkspaceToolMetadata(
-              tool: 'shell',
-              status: 'ok',
-              command: 'uname',
-              exitCode: 0,
+    testWidgets('shows the description, the whole command and two answers', (
+      tester,
+    ) async {
+      final approval = ToolApprovalService();
+      final pending = request(approval);
+      await tester.pumpWidget(
+        _harness(approval: approval, toolParts: [pendingShell()]),
+      );
+      await tester.pump();
+
+      expect(find.byKey(WorkspaceStatusBadge.approvalKey), findsOneWidget);
+      expect(find.text('Install pandas'), findsOneWidget);
+      expect(find.text('Awaiting approval'), findsOneWidget);
+      expect(find.text('\$ $command', findRichText: true), findsOneWidget);
+      // The step is not running yet and has nothing more to open.
+      expect(find.byKey(WorkspaceStatusBadge.runningKey), findsNothing);
+      expect(find.byIcon(Lucide.ChevronRight), findsNothing);
+      // Only Allow is filled; Deny is a quiet translucent layer.
+      Color fill(Key key) =>
+          tester.widget<IosCardPress>(find.byKey(key)).baseColor!;
+      expect(fill(ToolApprovalActions.allowKey).a, 1);
+      expect(fill(ToolApprovalActions.denyKey).a, lessThan(0.2));
+      expect(
+        tester.getSize(find.byKey(ToolApprovalActions.allowKey)).height,
+        greaterThanOrEqualTo(34),
+      );
+
+      await tester.tap(find.byKey(ToolApprovalActions.allowKey));
+      expect((await pending).approved, isTrue);
+    });
+
+    testWidgets('a search shows the directory it asks to read', (tester) async {
+      // The same absolute path requested and resolved: nothing else on the
+      // card would say where the search runs.
+      const arguments = {'pattern': 'password', 'path': '/Users/me/Documents'};
+      final approval = ToolApprovalService();
+      final pending = approval.requestApproval(
+        toolCallId: 'pending-grep',
+        toolName: 'grep',
+        arguments: arguments,
+        conversationId: 'c1',
+        requestedPath: '/Users/me/Documents',
+        realTarget: '/Users/me/Documents',
+      );
+      await tester.pumpWidget(
+        _harness(
+          approval: approval,
+          toolParts: [
+            const ToolUIPart(
+              id: 'pending-grep',
+              toolName: 'grep',
+              arguments: arguments,
+              loading: true,
             ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Search “password”'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(WorkspaceCommandBox),
+          matching: find.text('/Users/me/Documents', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Applies to this call only'), findsOneWidget);
+      approval.deny('pending-grep', conversationId: 'c1');
+      await pending;
+    });
+
+    testWidgets('Deny answers at once', (tester) async {
+      final approval = ToolApprovalService();
+      final pending = request(approval);
+      await tester.pumpWidget(
+        _harness(approval: approval, toolParts: [pendingShell()]),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(ToolApprovalActions.denyKey));
+      final result = await pending;
+      expect(result.approved, isFalse);
+      expect(result.denyReason, isNull);
+    });
+
+    testWidgets('a long command folds only its middle', (tester) async {
+      final lines = [
+        "cat > analyze.py <<'PY'",
+        for (var i = 1; i <= 10; i++) 'line $i',
+        'PY',
+        'mkdir -p out && python3 analyze.py',
+        'rm -rf out/tmp',
+      ];
+      final approval = ToolApprovalService();
+      final pending = request(approval);
+      await tester.pumpWidget(
+        _harness(
+          approval: approval,
+          toolParts: [pendingShell('pending-1', lines.join('\n'))],
+        ),
+      );
+      await tester.pump();
+
+      final shown = find.descendant(
+        of: find.byType(WorkspaceCommandBox),
+        matching: find.byType(RichText),
+      );
+      String visible() => tester
+          .widgetList<RichText>(shown)
+          .map((text) => text.text.toPlainText())
+          .join('\n');
+      expect(visible(), contains('line 4'));
+      expect(visible(), isNot(contains('line 5')));
+      // What runs last stays in view without unfolding anything.
+      expect(visible(), contains('rm -rf out/tmp'));
+      expect(find.text('Show 7 hidden lines'), findsOneWidget);
+
+      await tester.tap(find.byKey(WorkspaceCommandBox.foldKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(WorkspaceCommandBox.foldKey), findsNothing);
+      expect(visible(), contains(lines.join('\n')));
+      approval.deny('pending-1', conversationId: 'c1');
+      await pending;
+    });
+
+    testWidgets('More offers a denial with a reason', (tester) async {
+      final approval = ToolApprovalService();
+      final pending = request(approval);
+      await tester.pumpWidget(
+        _harness(approval: approval, toolParts: [pendingShell()]),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(ToolApprovalActions.moreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deny with reason…'));
+      await tester.pumpAndSettle();
+      expect(find.byType(IosFormTextField), findsOneWidget);
+      expect(approval.isPending('pending-1', conversationId: 'c1'), isTrue);
+      await tester.enterText(
+        find.byType(EditableText),
+        'Use the project directory',
+      );
+      await tester.tap(find.text('Deny').last);
+      await tester.pumpAndSettle();
+      final result = await pending;
+      expect(result.approved, isFalse);
+      expect(result.denyReason, 'Use the project directory');
+    });
+
+    testWidgets('More switches to full access and releases every request', (
+      tester,
+    ) async {
+      final chat = _FakeChatService();
+      addTearDown(chat.dispose);
+      final approval = ToolApprovalService();
+      final pending = [request(approval), request(approval, 'pending-2')];
+      await tester.pumpWidget(
+        _harness(chat: chat, approval: approval, toolParts: [pendingShell()]),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(ToolApprovalActions.moreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Switch to full access'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        ToolPermissionMode.fromExtras(chat.conversation.extras) ==
+            ToolPermissionMode.fullAccess,
+        isTrue,
+      );
+      expect(approval.hasPending, isFalse);
+      for (final result in pending) {
+        expect((await result).approved, isTrue);
+      }
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('other tools get the same answers and keep their detail view', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1000, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final arguments = <String, dynamic>{
+        'first': 'a' * 60,
+        'second': 'b' * 60,
+        'third': 'review-the-hidden-parameter',
+      };
+      final approval = ToolApprovalService();
+      final pending = approval.requestApproval(
+        toolCallId: 'pending-detail',
+        toolName: 'lookup',
+        arguments: arguments,
+        conversationId: 'c1',
+      );
+      await tester.pumpWidget(
+        _harness(
+          approval: approval,
+          toolParts: [
+            _uiPart(
+              id: 'pending-detail',
+              tool: 'lookup',
+              arguments: arguments,
+              loading: true,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Waiting for approval'), findsOneWidget);
+      expect(find.byKey(ToolApprovalActions.allowKey), findsOneWidget);
+      await tester.tap(find.byIcon(Lucide.ChevronRight).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final detail = find.byKey(const ValueKey('tool_detail_desktop_dialog'));
+      expect(
+        find.descendant(
+          of: detail,
+          matching: find.text(
+            const JsonEncoder.withIndent('  ').convert(arguments),
           ),
-        ],
-      ),
-    );
-    await tester.pump();
-    expect(_timelineIconColumn, findsOneWidget);
-    expect(find.text('Tool Call: shell'), findsNothing);
-    expect(find.text('uname'), findsWidgets);
+        ),
+        findsOneWidget,
+      );
+      expect(
+        approval.isPending('pending-detail', conversationId: 'c1'),
+        isTrue,
+      );
+      approval.deny('pending-detail', conversationId: 'c1');
+      expect((await pending).approved, isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });
 
-  testWidgets('tapping a timeline shell step opens tool detail', (
+  testWidgets('a shell step sits in the timeline card and opens its detail', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 800);
@@ -871,22 +1208,47 @@ void main() {
         toolParts: [
           _uiPart(
             tool: 'shell',
-            arguments: const {'command': 'uname'},
+            arguments: const {
+              'description': 'Check the system',
+              'command': 'uname',
+            },
+            content: 'Darwin',
             meta: const WorkspaceToolMetadata(
               tool: 'shell',
               status: 'ok',
               command: 'uname',
               exitCode: 0,
+              durationMs: 2100,
             ),
           ),
         ],
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('Run command'));
+    expect(_timelineIconColumn, findsOneWidget);
+    expect(find.text('Tool Call: shell'), findsNothing);
+
+    await tester.tap(find.text('Check the system'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(CustomBottomSheet.panelKey), findsOneWidget);
+    final sheet = find.byKey(CustomBottomSheet.panelKey);
+    expect(sheet, findsOneWidget);
+    // The sheet is titled with the description and leads with the outcome.
+    expect(
+      find.descendant(of: sheet, matching: find.text('Check the system')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.text('Done · 2.1 s', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('uname')),
+      findsOneWidget,
+    );
   });
 
   for (final role in ['assistant', 'tool']) {
@@ -1114,7 +1476,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       for (final (tool, title) in const [
-        ('list_dir', 'List directory'),
+        ('list_dir', 'List /project'),
         ('shell', 'Run command'),
       ]) {
         await tester.pumpWidget(

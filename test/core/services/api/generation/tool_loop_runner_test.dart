@@ -3,10 +3,26 @@ import 'dart:async';
 import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
+import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_handler.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_ids.dart';
 import 'package:Kelivo/utils/mcp_structured_image.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// One round of client tools with nothing after it.
+Stream<StreamChunk> executeClientTools({
+  required List<EmitToolCall> calls,
+  required ToolCallHandler onToolCall,
+  bool emitCalls = false,
+}) => runClientToolFollowUps(
+  initialCalls: calls,
+  onToolCall: onToolCall,
+  emitCalls: emitCalls,
+  append: (_) {},
+  sendFollowUp: () => const Stream<StreamChunk>.empty(),
+  takeCallsAfterRound: () => const [],
+  finish: () => const Stream<StreamChunk>.empty(),
+);
 
 void main() {
   test(
@@ -38,6 +54,7 @@ void main() {
           });
       try {
         await secondStarted.future;
+        await pumpEventQueue();
         expect(first.isCompleted, isTrue);
         expect(await first.future, 'image ready');
       } finally {
@@ -46,6 +63,309 @@ void main() {
       }
     },
   );
+
+  group('look-only tools of one round', () {
+    EmitToolCall call(String id, String name) =>
+        emitToolCall(id: id, name: name, arguments: const {});
+
+    test('run together and report in the order they were asked for', () async {
+      final started = <String>[];
+      final finish = {
+        for (final id in ['a', 'b', 'c']) id: Completer<String>(),
+      };
+      final results = <String>[];
+      final done =
+          executeClientTools(
+            calls: [
+              call('a', 'read_file'),
+              call('b', 'search_web'),
+              call('c', 'grep'),
+            ],
+            onToolCall: (_, _, {toolCallId}) {
+              started.add(toolCallId!);
+              return finish[toolCallId]!.future;
+            },
+          ).forEach((chunk) {
+            if (chunk case ToolCallResult(:final id)) results.add(id);
+          });
+      await pumpEventQueue();
+      expect(started, ['a', 'b', 'c']);
+
+      // The last call finishes first; its result waits for the earlier ones.
+      finish['c']!.complete('c');
+      await pumpEventQueue();
+      expect(results, isEmpty);
+      finish['a']!.complete('a');
+      await pumpEventQueue();
+      expect(results, ['a']);
+      finish['b']!.complete('b');
+      await done;
+      expect(results, ['a', 'b', 'c']);
+    });
+
+    test('wait at a tool that changes something', () async {
+      final started = <String>[];
+      final finish = <String, Completer<String>>{};
+      final transcript = <String>[];
+      final done = runClientToolFollowUps(
+        initialCalls: [
+          call('read-a', 'read_file'),
+          call('read-b', 'list_dir'),
+          call('write', 'write_file'),
+          call('read-c', 'read_file'),
+          call('shell-1', 'shell'),
+          call('shell-2', 'shell'),
+        ],
+        onToolCall: (_, _, {toolCallId}) {
+          started.add(toolCallId!);
+          return (finish[toolCallId] = Completer<String>()).future;
+        },
+        append: (executed) =>
+            transcript.addAll(executed.map((item) => item.call.id)),
+        sendFollowUp: () => const Stream<StreamChunk>.empty(),
+        takeCallsAfterRound: () => const [],
+        finish: () => const Stream<StreamChunk>.empty(),
+      ).drain<void>();
+
+      Future<void> expectRunning(List<String> ids) async {
+        await pumpEventQueue();
+        expect(started, ids);
+      }
+
+      await expectRunning(['read-a', 'read-b']);
+      finish['read-b']!.complete('');
+      await expectRunning(['read-a', 'read-b']);
+      finish['read-a']!.complete('');
+      await expectRunning(['read-a', 'read-b', 'write']);
+      finish['write']!.complete('');
+      await expectRunning(['read-a', 'read-b', 'write', 'read-c']);
+      finish['read-c']!.complete('');
+      // Commands never share a turn, not even with each other.
+      await expectRunning(['read-a', 'read-b', 'write', 'read-c', 'shell-1']);
+      finish['shell-1']!.complete('');
+      await expectRunning([
+        'read-a',
+        'read-b',
+        'write',
+        'read-c',
+        'shell-1',
+        'shell-2',
+      ]);
+      finish['shell-2']!.complete('');
+      await done;
+      expect(transcript, started);
+    });
+
+    test('run at most eight at a time', () async {
+      var running = 0;
+      var peak = 0;
+      final chunks = await executeClientTools(
+        calls: [for (var i = 0; i < 20; i++) call('r$i', 'fetch_url')],
+        onToolCall: (_, _, {toolCallId}) async {
+          peak = peak < ++running ? running : peak;
+          await Future<void>.delayed(Duration.zero);
+          running--;
+          return toolCallId;
+        },
+      ).toList();
+      expect(peak, maxParallelToolCalls);
+      expect(chunks.whereType<ToolCallResult>().map((result) => result.id), [
+        for (var i = 0; i < 20; i++) 'r$i',
+      ]);
+    });
+
+    test('start as their calls arrive and report between events', () async {
+      final started = <String>[];
+      final finish = <String, Completer<String>>{};
+      final round = ClientToolRound((_, _, {toolCallId}) {
+        started.add(toolCallId!);
+        return (finish[toolCallId] = Completer<String>()).future;
+      });
+      List<String> finished() =>
+          round.takeFinished().map((item) => item.call.id).toList();
+
+      round.add(call('read-a', 'read_file'));
+      expect(started, ['read-a']);
+      round.add(call('read-b', 'grep'));
+      expect(started, ['read-a', 'read-b']);
+      // A command asked for while reads are running waits for them, and
+      // holds back what comes after it.
+      round.add(call('shell', 'shell'));
+      round.add(call('read-c', 'read_file'));
+      expect(started, ['read-a', 'read-b']);
+
+      finish['read-b']!.complete('b');
+      await pumpEventQueue();
+      expect(finished(), isEmpty);
+      finish['read-a']!.complete('a');
+      await pumpEventQueue();
+      expect(finished(), ['read-a', 'read-b']);
+      expect(started, ['read-a', 'read-b', 'shell']);
+      expect(finished(), isEmpty);
+
+      final rest = round.finish().map((item) => item.call.id).toList();
+      finish['shell']!.complete('');
+      await pumpEventQueue();
+      expect(started.last, 'read-c');
+      finish['read-c']!.complete('c');
+      expect(await rest, ['shell', 'read-c']);
+    });
+
+    test('a freed slot is taken at once', () async {
+      final finish = <String, Completer<String>>{};
+      final round = ClientToolRound(
+        (_, _, {toolCallId}) =>
+            (finish[toolCallId!] = Completer<String>()).future,
+      );
+      for (var i = 0; i < maxParallelToolCalls + 1; i++) {
+        round.add(call('r$i', 'read_file'));
+      }
+      expect(finish, hasLength(maxParallelToolCalls));
+      finish['r3']!.complete('');
+      await pumpEventQueue();
+      expect(finish.keys.last, 'r$maxParallelToolCalls');
+      for (final completer in finish.values) {
+        if (!completer.isCompleted) completer.complete('');
+      }
+      expect(await round.finish().length, maxParallelToolCalls + 1);
+    });
+
+    test('a closed round starts nothing that was waiting', () async {
+      final started = <String>[];
+      final finishShell = Completer<String>();
+      final round = ClientToolRound((_, _, {toolCallId}) {
+        started.add(toolCallId!);
+        return finishShell.future;
+      });
+      round.add(call('shell-1', 'shell'));
+      round.add(call('write', 'write_file'));
+      round.close();
+      finishShell.complete('');
+      await pumpEventQueue();
+      expect(started, ['shell-1']);
+      // What had started is still reported.
+      expect(round.takeFinished().single.call.id, 'shell-1');
+    });
+
+    test('a cancelled generation starts nothing that was waiting', () async {
+      final started = <String>[];
+      final finishShell = Completer<String>();
+      final cancelled = Completer<void>();
+      final cancellation = ToolCallCancellation(
+        isCancelled: () => cancelled.isCompleted,
+        cancelled: cancelled.future,
+      );
+      await cancellation.run(() async {
+        final round = ClientToolRound((_, _, {toolCallId}) {
+          started.add(toolCallId!);
+          return finishShell.future;
+        });
+        round.add(call('shell-1', 'shell'));
+        round.add(call('shell-2', 'shell'));
+        cancelled.complete();
+        finishShell.complete('');
+        await pumpEventQueue();
+      });
+      expect(started, ['shell-1']);
+    });
+
+    test('a result wakes a host whose server has gone quiet', () async {
+      final finishRead = Completer<String>();
+      final round = ClientToolRound((_, _, {toolCallId}) => finishRead.future);
+      final server = StreamController<String>();
+      final seen = <String?>[];
+      final reported = <String>[];
+      final done = round.alongside(server.stream).forEach((event) {
+        seen.add(event);
+        if (event == 'call') round.add(call('read', 'read_file'));
+        // A host reports what is in at every turn of its loop.
+        reported.addAll(round.takeFinished().map((item) => item.content));
+      });
+
+      server.add('call');
+      await pumpEventQueue();
+      expect(seen, ['call']);
+      finishRead.complete('contents');
+      await pumpEventQueue();
+      // Nothing came from the server; the host is told all the same, once.
+      expect(seen, ['call', null]);
+      expect(reported, ['contents']);
+
+      server
+        ..add('text')
+        ..addError(StateError('boom'));
+      await expectLater(done, throwsStateError);
+      expect(seen, ['call', null, 'text']);
+      await server.close();
+    });
+
+    test('leaving at an end marker does not wait for the server', () async {
+      final round = ClientToolRound((_, _, {toolCallId}) async => '');
+      // A server that holds the connection open after its last event.
+      final server = StreamController<String>();
+      Stream<String> events() async* {
+        await for (final event in server.stream) {
+          yield event;
+        }
+      }
+
+      final seen = <String?>[];
+      final done = () async {
+        await for (final event in round.alongside(events())) {
+          seen.add(event);
+          if (event == 'stop') break;
+        }
+      }();
+      server
+        ..add('text')
+        ..add('stop');
+      await done.timeout(const Duration(seconds: 3));
+      expect(seen, ['text', 'stop']);
+      await server.close();
+    });
+
+    test('nothing starts after a failure', () async {
+      final started = <String>[];
+      final round = ClientToolRound((_, _, {toolCallId}) async {
+        started.add(toolCallId!);
+        if (toolCallId == 'bad') throw StateError('bad failed');
+        return '';
+      });
+      round.add(call('bad', 'read_file'));
+      await pumpEventQueue();
+      round.add(call('shell', 'shell'));
+      await pumpEventQueue();
+      expect(started, ['bad']);
+      await expectLater(round.finish().drain<void>(), throwsStateError);
+    });
+
+    test('a failure ends the round after the results before it', () async {
+      final results = <String>[];
+      Object? error;
+      await runZonedGuarded(() async {
+        try {
+          await executeClientTools(
+            calls: [
+              call('ok', 'read_file'),
+              call('bad', 'read_file'),
+              call('also-bad', 'read_file'),
+            ],
+            onToolCall: (_, _, {toolCallId}) async {
+              if (toolCallId == 'ok') return 'fine';
+              throw StateError('$toolCallId failed');
+            },
+          ).forEach((chunk) {
+            if (chunk case ToolCallResult(:final id)) results.add(id);
+          });
+        } on StateError catch (e) {
+          error = e;
+        }
+        await pumpEventQueue();
+      }, (unhandled, _) => fail('unhandled: $unhandled'));
+      expect(results, ['ok']);
+      expect(error.toString(), contains('bad failed'));
+    });
+  });
 
   test('executeClientTools emits ToolCall* then ToolCallResult', () async {
     final chunks = await executeClientTools(

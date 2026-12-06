@@ -118,6 +118,10 @@ class StreamChunkHandler {
     return jsonDecode(part.payloadJson) as Map<String, dynamic>;
   }
 
+  /// The opening of a call's streamed arguments, enough to read its leading
+  /// members before the call has ended. Empty once the call has a result.
+  String toolInputHead(String id) => _tools[id]?.inputHead ?? '';
+
   void _flushTools() {
     for (final id in _dirtyTools.toList(growable: false)) {
       _flushTool(id);
@@ -482,6 +486,12 @@ class StreamChunkHandler {
     if (inputDelta.isNotEmpty) {
       buffer.input.add(inputDelta);
       buffer.inputDirty = true;
+      final room = _ToolBuffer.inputHeadLimit - buffer.inputHead.length;
+      if (room > 0) {
+        buffer.inputHead += inputDelta.length <= room
+            ? inputDelta
+            : inputDelta.substring(0, room);
+      }
     }
     // A decoder that never saw the call reports no arguments; empty ones are
     // no news either, and would erase the input already streamed for it.
@@ -653,7 +663,9 @@ class StreamChunkHandler {
 
 class _ToolBuffer {
   String name = '';
+  static const inputHeadLimit = 4096;
   final StreamTextBuffer input = StreamTextBuffer();
+  String inputHead = '';
   bool inputDirty = false;
   Object decodedInput = const <String, dynamic>{};
   Object? arguments;
@@ -665,6 +677,7 @@ class _ToolBuffer {
 
   void release() {
     input.value = '';
+    inputHead = '';
     inputDirty = false;
     decodedInput = const <String, dynamic>{};
     arguments = null;

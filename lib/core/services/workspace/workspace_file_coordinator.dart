@@ -6,9 +6,11 @@ import 'package:path/path.dart' as p;
 import '../api/tool_call_cancellation.dart';
 import 'workspace_paths.dart';
 
-/// In-process exclusion shared by file tools, web app storage and shells.
-/// Directory scopes exclude operations on their descendants as well. External
-/// editors and processes started outside these tools do not share this lock.
+/// In-process exclusion shared by file tools, the file browser, web app
+/// storage and maintenance. Directory scopes exclude operations on their
+/// descendants as well. Shell commands, external editors and other processes
+/// do not take part: nothing waits for a command, and a command waits for
+/// nothing.
 class WorkspaceFileCoordinator {
   static final _pending = <_FileOperation>[];
 
@@ -24,8 +26,7 @@ class WorkspaceFileCoordinator {
     Duration? waitTimeout,
   }) => runAll([path], operation, waitTimeout: waitTimeout);
 
-  /// Acquires all scopes together so overlapping workspace/session roots cannot
-  /// deadlock. Queued operations participate too, preserving their ordering.
+  /// Acquires all scopes together so overlapping scopes cannot deadlock. Queued operations participate too, preserving their ordering.
   /// Shared scopes only conflict with overlapping exclusive scopes.
   static Future<T> runAll<T>(
     Iterable<String> exclusivePaths,
@@ -64,7 +65,7 @@ class WorkspaceFileCoordinator {
     } finally {
       unregisterCancellation?.call();
       // Cancellation/timeouts must not let a later overlapping operation
-      // overtake a holder that is still running (including its after-snapshot).
+      // overtake a holder that is still running.
       unawaited(
         previous.then((_) {
           _pending.remove(current);

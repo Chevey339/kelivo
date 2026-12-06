@@ -962,6 +962,7 @@ class _MessageListViewState extends State<MessageListView> {
           content: toolParts[i].content,
           metadata: toolParts[i].metadata,
           loading: toolParts[i].loading,
+          inputStreaming: toolParts[i].inputStreaming,
           memoToken: identityHashCode(toolParts[i]),
         ),
     ];
@@ -1077,10 +1078,7 @@ class _MessageListViewState extends State<MessageListView> {
       }
       if (!block.isThinking) continue;
       final collapsed = collapseTimelineSteps(
-        groupBrowserTimelineSteps(
-          block.thinkingSteps,
-          isPendingApproval: isPending,
-        ),
+        groupTimelineSteps(block.thinkingSteps, isPendingApproval: isPending),
         collapseThinkingSteps: settings.collapseThinkingSteps,
       );
       addVisible(
@@ -1129,6 +1127,8 @@ class _MessageListViewState extends State<MessageListView> {
             (settings.showBrowserPageCards
                 ? estimateBrowserGroupBodyHeight(lite: step.browserLite)
                 : 0);
+      } else if (step.workspaceTools != null) {
+        extent += _estimateCollapsedCard;
       } else {
         final tool = step.tool!;
         extent += _estimateCollapsedCard;
@@ -1137,6 +1137,8 @@ class _MessageListViewState extends State<MessageListView> {
           arguments: tool.arguments,
           content: tool.content,
           metadata: tool.metadata,
+          loading: tool.loading,
+          inputStreaming: tool.inputStreaming,
           showToolResultSummary: settings.showToolResultSummary,
           hideToolResultImages: settings.hideToolResultImages,
           pendingApproval: _isPendingApproval(

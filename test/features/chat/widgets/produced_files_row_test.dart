@@ -49,8 +49,8 @@ void main() {
         second,
         _write(links: ['kelivo://workspace/a.txt']),
       ]);
-      expect(updated.entries.map((entry) => entry.label), ['a.txt', 'b.txt']);
-      expect(cache.update([second]).entries.single.label, 'b.txt');
+      expect(updated.map((entry) => entry.label), ['a.txt', 'b.txt']);
+      expect(cache.update([second]).single.label, 'b.txt');
     },
   );
   test('dedupes produced files by first appearance', () {

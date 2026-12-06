@@ -861,6 +861,85 @@ void main() {
     smoothController.dispose();
   });
 
+  test('a shell step shows its description and command as they stream', () {
+    final settings = SettingsProvider(createBusinessTestPreferences());
+    final controller = buildController(
+      settings: settings,
+      currentConversationId: 'conversation-1',
+    );
+    final state = buildStreamingState(settings);
+    ToolUIPart part() => controller.toolParts[state.messageId]!.single;
+    void feed(StreamChunk chunk) {
+      state.partsHandler.handle(chunk);
+      switch (chunk) {
+        case ToolCallDelta(:final id):
+          controller.handleToolCallDelta(id, state);
+        default:
+          controller.handleToolCallsChunk(chunk, state, recordCall: (_) {});
+      }
+    }
+
+    feed(const ToolCallStart(id: 'sh_1', toolName: 'shell'));
+    expect(part().arguments, isEmpty);
+    expect(part().inputStreaming, isTrue);
+    feed(const ToolCallDelta(id: 'sh_1', inputDelta: '{"description":"安装'));
+    expect(part().arguments, {'description': '安装'});
+    feed(const ToolCallDelta(id: 'sh_1', inputDelta: ' pandas","comm'));
+    expect(part().arguments, {'description': '安装 pandas'});
+    // Nothing new to show: the tool list is not republished.
+    final settled = controller.toolParts[state.messageId];
+    feed(const ToolCallDelta(id: 'sh_1', inputDelta: 'and":'));
+    expect(controller.toolParts[state.messageId], same(settled));
+    feed(const ToolCallDelta(id: 'sh_1', inputDelta: '"pip install'));
+    expect(part().arguments, {
+      'description': '安装 pandas',
+      'command': 'pip install',
+    });
+    expect(part().inputStreaming, isTrue);
+    expect(part().loading, isTrue);
+
+    feed(const ToolCallDelta(id: 'sh_1', inputDelta: ' -q pandas"}'));
+    feed(const ToolCallEnd('sh_1'));
+    expect(part().arguments, {
+      'description': '安装 pandas',
+      'command': 'pip install -q pandas',
+    });
+    expect(part().inputStreaming, isFalse);
+    expect(part().loading, isTrue);
+  });
+
+  test('a tool name that arrives after the call id still gets a title', () {
+    final settings = SettingsProvider(createBusinessTestPreferences());
+    final controller = buildController(
+      settings: settings,
+      currentConversationId: 'conversation-1',
+    );
+    final state = buildStreamingState(settings);
+    ToolUIPart part() => controller.toolParts[state.messageId]!.single;
+    // What ChatActions does for each chunk.
+    void feed(StreamChunk chunk) {
+      state.partsHandler.handle(chunk);
+      switch (chunk) {
+        case ToolCallDelta(:final id, :final toolNameDelta):
+          if (toolNameDelta.isNotEmpty) {
+            state.pendingToolNames[id] =
+                '${state.pendingToolNames[id] ?? ''}$toolNameDelta';
+          }
+          controller.handleToolCallDelta(id, state);
+        default:
+          controller.handleToolCallsChunk(chunk, state, recordCall: (_) {});
+      }
+    }
+
+    feed(const ToolCallStart(id: 'sh_1'));
+    expect(part().toolName, isEmpty);
+    feed(const ToolCallDelta(id: 'sh_1', toolNameDelta: 'shell'));
+    expect(part().toolName, 'shell');
+    expect(part().inputStreaming, isTrue);
+    feed(const ToolCallDelta(id: 'sh_1', inputDelta: '{"description":"列出'));
+    expect(part().arguments, {'description': '列出'});
+  });
+
   test('handleToolCallsChunk keeps OpenAI server-tool action input', () async {
     final settings = SettingsProvider(createBusinessTestPreferences());
     final controller = buildController(

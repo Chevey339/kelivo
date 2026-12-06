@@ -10298,7 +10298,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get workspaceToolTimeout => '시간 초과';
 
   @override
-  String get workspaceToolCancelled => '취소됨';
+  String get workspaceToolCancelled => '중지됨';
 
   @override
   String get workspaceToolInterrupted => '중단됨';
@@ -10385,10 +10385,77 @@ class AppLocalizationsKo extends AppLocalizations {
   String get workspaceToolTitleListDir => '디렉터리 목록';
 
   @override
-  String get workspaceToolTitleGlob => 'Glob';
+  String get workspaceToolTitleGlob => '파일 찾기';
 
   @override
-  String get workspaceToolTitleGrep => 'Grep';
+  String get workspaceToolTitleGrep => '파일 내 검색';
+
+  @override
+  String workspaceToolStepRead(String name) {
+    return '$name 읽기';
+  }
+
+  @override
+  String workspaceToolStepView(String name) {
+    return '$name 보기';
+  }
+
+  @override
+  String workspaceToolStepWrite(String name) {
+    return '$name 쓰기';
+  }
+
+  @override
+  String workspaceToolStepEdit(String name) {
+    return '$name 편집';
+  }
+
+  @override
+  String workspaceToolStepList(String path) {
+    return '$path 목록';
+  }
+
+  @override
+  String workspaceToolStepGlob(String pattern) {
+    return '$pattern 찾기';
+  }
+
+  @override
+  String workspaceToolStepGrep(String pattern) {
+    return '“$pattern” 검색';
+  }
+
+  @override
+  String get workspaceToolGroupTitle => '파일 보기';
+
+  @override
+  String workspaceToolGroupSteps(int count) {
+    return '$count단계';
+  }
+
+  @override
+  String get workspaceToolStop => '이 명령 중지';
+
+  @override
+  String get workspaceToolWaitingOutput => '출력 대기 중…';
+
+  @override
+  String workspaceToolShowHiddenLines(int count) {
+    return '숨겨진 $count줄 표시';
+  }
+
+  @override
+  String get workspaceToolApprovalMore => '추가 옵션';
+
+  @override
+  String workspaceToolDurationMin(int minutes) {
+    return '$minutes분';
+  }
+
+  @override
+  String workspaceToolDurationMinSec(int minutes, int seconds) {
+    return '$minutes분 $seconds초';
+  }
 
   @override
   String workspaceToolCount(int count) {
@@ -10402,7 +10469,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String workspaceToolDurationMs(int ms) {
-    return '${ms}ms';
+    return '$ms밀리초';
   }
 
   @override
@@ -11208,7 +11275,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String workspaceToolExitCode(int code) {
-    return 'exit $code';
+    return '종료 코드 $code';
   }
 
   @override

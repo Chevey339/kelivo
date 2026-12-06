@@ -429,49 +429,83 @@ Stream<StreamChunk> sendGoogleVertexClaudeStream({
         sourceId: 'round-${streamRound++}',
       );
       final executedToolIds = <String>{};
-
-      await for (final event in parseSseEventStrings(sse)) {
-        // Anthropic-on-Vertex reports failures in-band as `event: error` with
-        // {type:"error", error:{type,message}}; raise before the
-        // malformed-chunk guard below can swallow it.
-        throwIfInBandStreamError(event.data);
-        final decoded = decoder.accept(event);
-        for (final chunk in decoded.chunks) {
-          yield chunk;
-          if (chunk is ToolCallEnd &&
-              decoder.isClientTool(chunk.id) &&
-              onToolCall != null &&
-              executedToolIds.add(chunk.id)) {
-            final tool = decoder.clientTools[chunk.id]!;
-            final args = tool.decodedArguments;
-            final call = emitToolCall(
-              id: tool.id,
-              name: tool.name,
-              arguments: args,
-            );
-            await for (final resultChunk in executeClientTools(
-              calls: [call],
-              onToolCall: onToolCall,
-              usage: decoder.usage,
-              totalTokens: decoder.usage?.totalTokens ?? 0,
-            )) {
-              if (resultChunk is ToolCallResult) {
-                decoder.recordToolResult(
-                  tool.id,
-                  ClientToolResult(
-                    (resultChunk.output ?? '').toString(),
-                    metadata: resultChunk.metadata,
-                  ),
-                );
-              }
-              yield resultChunk;
+      // Tools run alongside the stream, look-only ones together.
+      final toolRound = onToolCall == null ? null : ClientToolRound(onToolCall);
+      Stream<StreamChunk> reportToolResults(
+        Iterable<ExecutedClientTool> executed,
+      ) async* {
+        for (final item in executed) {
+          await for (final resultChunk in emitExecutedClientTool(
+            item,
+            usage: decoder.usage,
+            totalTokens: decoder.usage?.totalTokens ?? 0,
+          )) {
+            if (resultChunk is ToolCallResult) {
+              decoder.recordToolResult(
+                item.call.id,
+                ClientToolResult(
+                  (resultChunk.output ?? '').toString(),
+                  metadata: resultChunk.metadata,
+                ),
+              );
             }
+            yield resultChunk;
           }
         }
-        if (decoded.completed) break;
       }
-      for (final chunk in decoder.onClosed()) {
-        yield chunk;
+
+      void startClientTool(StreamChunk chunk) {
+        if (chunk is ToolCallEnd &&
+            decoder.isClientTool(chunk.id) &&
+            toolRound != null &&
+            executedToolIds.add(chunk.id)) {
+          final tool = decoder.clientTools[chunk.id]!;
+          toolRound.add(
+            emitToolCall(
+              id: tool.id,
+              name: tool.name,
+              arguments: tool.decodedArguments,
+            ),
+          );
+        }
+      }
+
+      try {
+        final events = parseSseEventStrings(sse);
+        await for (final event in toolRound?.alongside(events) ?? events) {
+          if (event == null) {
+            // A tool finished while the server had nothing to say.
+            yield* reportToolResults(toolRound!.takeFinished());
+            continue;
+          }
+          // Anthropic-on-Vertex reports failures in-band as `event: error`
+          // with {type:"error", error:{type,message}}; raise before the
+          // malformed-chunk guard below can swallow it.
+          throwIfInBandStreamError(event.data);
+          final decoded = decoder.accept(event);
+          for (final chunk in decoded.chunks) {
+            yield chunk;
+            startClientTool(chunk);
+          }
+          if (toolRound != null) {
+            yield* reportToolResults(toolRound.takeFinished());
+          }
+          if (decoded.completed) break;
+        }
+        // Some relays never close a tool block; the decoder ends those calls
+        // here, and they run like any other.
+        for (final chunk in decoder.onClosed()) {
+          yield chunk;
+          startClientTool(chunk);
+        }
+        if (toolRound != null) {
+          await for (final item in toolRound.finish()) {
+            yield* reportToolResults([item]);
+          }
+        }
+      } finally {
+        // A reply that failed or was cancelled starts no tool still waiting.
+        toolRound?.close();
       }
 
       final usage = decoder.usage;
@@ -497,16 +531,7 @@ Stream<StreamChunk> sendGoogleVertexClaudeStream({
           ),
       ];
       for (final tool in decoder.clientTools.values) {
-        var res = toolResultsContent[tool.id];
-        if (res == null && onToolCall != null) {
-          res = ClientToolResult.fromHandler(
-            await onToolCall(
-              tool.name,
-              tool.decodedArguments,
-              toolCallId: tool.id,
-            ),
-          );
-        }
+        final res = toolResultsContent[tool.id];
         lastStreamResults.add({
           'type': 'tool_result',
           'tool_use_id': tool.id,

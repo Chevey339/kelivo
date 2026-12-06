@@ -23,6 +23,7 @@ class TimelineToolRef {
     this.content,
     this.metadata,
     this.loading = false,
+    this.inputStreaming = false,
     this.memoToken,
   });
 
@@ -37,6 +38,9 @@ class TimelineToolRef {
   final String? content;
   final Map<String, dynamic>? metadata;
   final bool loading;
+
+  /// The call's arguments are still being written by the model.
+  final bool inputStreaming;
 
   /// Identity of the original [ToolUIPart] (or a stable field hash).
   ///
@@ -64,6 +68,7 @@ class TimelineToolRef {
       content: content ?? this.content,
       metadata: metadata ?? this.metadata,
       loading: loading ?? this.loading,
+      inputStreaming: inputStreaming,
       memoToken: memoToken ?? this.memoToken,
     );
   }
@@ -97,6 +102,7 @@ class TimelineProjectedStep {
     this.reasoningOverlayIndex,
   }) : tool = null,
        browserTools = null,
+       workspaceTools = null,
        browserLite = false;
 
   const TimelineProjectedStep.tool({
@@ -106,6 +112,7 @@ class TimelineProjectedStep {
     required this.toolCountAfter,
   }) : reasoning = null,
        browserTools = null,
+       workspaceTools = null,
        browserLite = false,
        reasoningOverlayIndex = null;
 
@@ -117,11 +124,26 @@ class TimelineProjectedStep {
        reasoningOverlayIndex = null,
        tool = steps.last.tool,
        browserTools = List.unmodifiable(steps.map((step) => step.tool!)),
+       workspaceTools = null,
        browserLite = lite,
        reasoningCountAfter = steps.last.reasoningCountAfter,
        toolCountAfter = steps.last.toolCountAfter;
 
+  TimelineProjectedStep.workspaceGroup(List<TimelineProjectedStep> steps)
+    : sourceOrdinal = steps.first.sourceOrdinal,
+      reasoning = null,
+      reasoningOverlayIndex = null,
+      tool = steps.last.tool,
+      browserTools = null,
+      workspaceTools = List.unmodifiable(steps.map((step) => step.tool!)),
+      browserLite = false,
+      reasoningCountAfter = steps.last.reasoningCountAfter,
+      toolCountAfter = steps.last.toolCountAfter;
+
   final List<TimelineToolRef>? browserTools;
+
+  /// Look-only workspace steps folded into one "View files" row.
+  final List<TimelineToolRef>? workspaceTools;
   final bool browserLite;
   final int sourceOrdinal;
   final TimelineReasoningRef? reasoning;
@@ -172,6 +194,57 @@ List<TimelineProjectedStep> groupBrowserTimelineSteps(
       step.tool?.toolName == LocalToolNames.browser &&
       !isPendingApproval(step.tool!),
   group: (steps, lite) => TimelineProjectedStep.browserGroup(steps, lite: lite),
+);
+
+/// Folds every run of two or more adjacent look-only workspace steps into one
+/// row. Shared by the renderer and the height estimator, like the browser
+/// grouping above.
+List<T> groupAdjacentLookSteps<T>(
+  List<T> steps, {
+  required bool Function(T step) eligible,
+  required T Function(List<T> steps) group,
+}) {
+  final grouped = <T>[];
+  var run = <T>[];
+  void flush() {
+    if (run.length > 1) {
+      grouped.add(group(List.unmodifiable(run)));
+    } else {
+      grouped.addAll(run);
+    }
+    run = <T>[];
+  }
+
+  for (final step in steps) {
+    if (eligible(step)) {
+      run.add(step);
+    } else {
+      flush();
+      grouped.add(step);
+    }
+  }
+  flush();
+  return grouped;
+}
+
+/// Every grouping the timeline applies after visibility filtering and before
+/// collapse: adjacent browser steps, then adjacent look-only workspace steps.
+List<TimelineProjectedStep> groupTimelineSteps(
+  List<TimelineProjectedStep> steps, {
+  required bool Function(TimelineToolRef tool) isPendingApproval,
+}) => groupAdjacentLookSteps(
+  groupBrowserTimelineSteps(steps, isPendingApproval: isPendingApproval),
+  eligible: (step) {
+    final tool = step.tool;
+    return tool != null &&
+        step.browserTools == null &&
+        isWorkspaceLookStep(
+          toolName: tool.toolName,
+          metadata: tool.metadata,
+          pendingApproval: isPendingApproval(tool),
+        );
+  },
+  group: TimelineProjectedStep.workspaceGroup,
 );
 
 class TimelineProjectedBlock {
@@ -1249,7 +1322,7 @@ VisibleTimelineBlock? _visibleThinkingFromProjected(
   );
   if (filtered.isEmpty) return null;
   final collapsed = collapseTimelineSteps(
-    groupBrowserTimelineSteps(filtered, isPendingApproval: isPendingApproval),
+    groupTimelineSteps(filtered, isPendingApproval: isPendingApproval),
     collapseThinkingSteps: collapseThinkingSteps,
   );
   return VisibleTimelineBlock(

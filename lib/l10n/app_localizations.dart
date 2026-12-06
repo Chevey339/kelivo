@@ -18901,10 +18901,10 @@ abstract class AppLocalizations {
   /// **'timeout'**
   String get workspaceToolTimeout;
 
-  /// Status badge label shown on a workspace tool card when the tool call was cancelled.
+  /// Status text beside a workspace tool step in the chat timeline when the command was stopped before it finished, by the user's stop button or because the reply was cancelled.
   ///
   /// In en, this message translates to:
-  /// **'cancelled'**
+  /// **'stopped'**
   String get workspaceToolCancelled;
 
   /// Status badge label shown on a workspace tool card when the tool call was interrupted.
@@ -19075,17 +19075,107 @@ abstract class AppLocalizations {
   /// **'List directory'**
   String get workspaceToolTitleListDir;
 
-  /// Title for the glob tool card; kept as the technical term 'Glob'.
+  /// Name of the workspace tool that finds files by a name or path pattern (glob). Label of the tool in workspace tool settings, and the chat timeline step title when the pattern is not known.
   ///
   /// In en, this message translates to:
-  /// **'Glob'**
+  /// **'Find files'**
   String get workspaceToolTitleGlob;
 
-  /// Title for the grep tool card; kept as the technical term 'Grep'.
+  /// Name of the workspace tool that searches text inside files (grep). Label of the tool in workspace tool settings, and the chat timeline step title when the pattern is not known.
   ///
   /// In en, this message translates to:
-  /// **'Grep'**
+  /// **'Search in files'**
   String get workspaceToolTitleGrep;
+
+  /// Title of a chat timeline step where the AI reads a file with the read_file tool; {name} is the file name, e.g. 'Read sales.csv'.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {name}'**
+  String workspaceToolStepRead(String name);
+
+  /// Title of a chat timeline step where the AI looks at an image with the view_image tool; {name} is the image file name or host.
+  ///
+  /// In en, this message translates to:
+  /// **'View {name}'**
+  String workspaceToolStepView(String name);
+
+  /// Title of a chat timeline step where the AI creates or overwrites a file with the write_file tool; {name} is the file name.
+  ///
+  /// In en, this message translates to:
+  /// **'Write {name}'**
+  String workspaceToolStepWrite(String name);
+
+  /// Title of a chat timeline step where the AI edits part of a file with the edit_file tool; {name} is the file name.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {name}'**
+  String workspaceToolStepEdit(String name);
+
+  /// Title of a chat timeline step where the AI lists a directory with the list_dir tool; {path} is the directory path.
+  ///
+  /// In en, this message translates to:
+  /// **'List {path}'**
+  String workspaceToolStepList(String path);
+
+  /// Title of a chat timeline step where the AI finds files by a glob pattern; {pattern} is the pattern, e.g. '**/*.csv'.
+  ///
+  /// In en, this message translates to:
+  /// **'Find {pattern}'**
+  String workspaceToolStepGlob(String pattern);
+
+  /// Title of a chat timeline step where the AI searches file contents; {pattern} is the text or regular expression searched for, shown in quotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Search “{pattern}”'**
+  String workspaceToolStepGrep(String pattern);
+
+  /// Title of a collapsed chat timeline row that folds several consecutive look-only workspace steps (read file, list directory, find files, search contents) into one.
+  ///
+  /// In en, this message translates to:
+  /// **'View files'**
+  String get workspaceToolGroupTitle;
+
+  /// Shown after the 'View files' group title in the chat timeline; {count} is how many workspace steps the row folds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} steps'**
+  String workspaceToolGroupSteps(int count);
+
+  /// Accessibility label and tooltip of the round stop button on a running shell command step in the chat timeline. Ends that one command; the AI keeps going with the output so far.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop this command'**
+  String get workspaceToolStop;
+
+  /// Placeholder in the output area of a running shell command step before the command has printed anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for output…'**
+  String get workspaceToolWaitingOutput;
+
+  /// Button inside a long shell command awaiting approval. The middle of the command is folded; tapping reveals the {count} hidden lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} hidden lines'**
+  String workspaceToolShowHiddenLines(int count);
+
+  /// Accessibility label and tooltip of the '…' button beside Deny and Allow on a tool approval card. Opens a menu with 'Deny with reason' and 'Switch to full access'.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get workspaceToolApprovalMore;
+
+  /// Formats a tool duration of whole minutes, e.g. '15 min'. Shown beside a workspace step in the chat timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String workspaceToolDurationMin(int minutes);
+
+  /// Formats a tool duration of a minute or more with leftover seconds, e.g. '1 min 12 s'. Shown beside a workspace step in the chat timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min {seconds} s'**
+  String workspaceToolDurationMinSec(int minutes, int seconds);
 
   /// Placeholder-only string rendering a count, likely a badge or summary number for workspace tool items.
   ///
@@ -19099,16 +19189,16 @@ abstract class AppLocalizations {
   /// **'+{count}'**
   String workspaceToolMoreFiles(int count);
 
-  /// Formats a tool duration under one second as milliseconds, e.g. '450ms'.
+  /// Formats a tool duration under one second as milliseconds, e.g. '450 ms'.
   ///
   /// In en, this message translates to:
-  /// **'{ms}ms'**
+  /// **'{ms} ms'**
   String workspaceToolDurationMs(int ms);
 
-  /// Formats a tool duration of one second or more as seconds, e.g. '1.5s'.
+  /// Formats a tool duration between one second and one minute as seconds, e.g. '1.5 s'; {sec} is the already formatted number.
   ///
   /// In en, this message translates to:
-  /// **'{sec}s'**
+  /// **'{sec} s'**
   String workspaceToolDurationSec(String sec);
 
   /// Title for the sandbox environment section/page and the storage category action label.
@@ -20555,10 +20645,10 @@ abstract class AppLocalizations {
   /// **'Running'**
   String get workspaceToolRunning;
 
-  /// Status badge label for a shell tool result showing its exit code; {code} is the integer exit code.
+  /// Status text beside a failed shell step in the chat timeline showing its exit code; {code} is the integer exit code.
   ///
   /// In en, this message translates to:
-  /// **'exit {code}'**
+  /// **'exit code {code}'**
   String workspaceToolExitCode(int code);
 
   /// Status label indicating a workspace tool call is waiting for user approval before running.

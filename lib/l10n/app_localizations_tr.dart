@@ -10692,7 +10692,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get workspaceToolTimeout => 'zaman aşımı';
 
   @override
-  String get workspaceToolCancelled => 'iptal edildi';
+  String get workspaceToolCancelled => 'durduruldu';
 
   @override
   String get workspaceToolInterrupted => 'kesildi';
@@ -10779,10 +10779,77 @@ class AppLocalizationsTr extends AppLocalizations {
   String get workspaceToolTitleListDir => 'Dizini listele';
 
   @override
-  String get workspaceToolTitleGlob => 'Glob';
+  String get workspaceToolTitleGlob => 'Dosya bul';
 
   @override
-  String get workspaceToolTitleGrep => 'Grep';
+  String get workspaceToolTitleGrep => 'Dosyalarda ara';
+
+  @override
+  String workspaceToolStepRead(String name) {
+    return '$name dosyasını oku';
+  }
+
+  @override
+  String workspaceToolStepView(String name) {
+    return '$name görüntüle';
+  }
+
+  @override
+  String workspaceToolStepWrite(String name) {
+    return '$name dosyasına yaz';
+  }
+
+  @override
+  String workspaceToolStepEdit(String name) {
+    return '$name dosyasını düzenle';
+  }
+
+  @override
+  String workspaceToolStepList(String path) {
+    return '$path listele';
+  }
+
+  @override
+  String workspaceToolStepGlob(String pattern) {
+    return '$pattern bul';
+  }
+
+  @override
+  String workspaceToolStepGrep(String pattern) {
+    return '“$pattern” ara';
+  }
+
+  @override
+  String get workspaceToolGroupTitle => 'Dosyaları görüntüle';
+
+  @override
+  String workspaceToolGroupSteps(int count) {
+    return '$count adım';
+  }
+
+  @override
+  String get workspaceToolStop => 'Bu komutu durdur';
+
+  @override
+  String get workspaceToolWaitingOutput => 'Çıktı bekleniyor…';
+
+  @override
+  String workspaceToolShowHiddenLines(int count) {
+    return '$count gizli satırı göster';
+  }
+
+  @override
+  String get workspaceToolApprovalMore => 'Daha fazla seçenek';
+
+  @override
+  String workspaceToolDurationMin(int minutes) {
+    return '$minutes dk';
+  }
+
+  @override
+  String workspaceToolDurationMinSec(int minutes, int seconds) {
+    return '$minutes dk $seconds sn';
+  }
 
   @override
   String workspaceToolCount(int count) {
@@ -10796,12 +10863,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String workspaceToolDurationMs(int ms) {
-    return '${ms}ms';
+    return '$ms ms';
   }
 
   @override
   String workspaceToolDurationSec(String sec) {
-    return '${sec}sn';
+    return '$sec sn';
   }
 
   @override
@@ -11629,7 +11696,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String workspaceToolExitCode(int code) {
-    return 'exit $code';
+    return 'çıkış kodu $code';
   }
 
   @override

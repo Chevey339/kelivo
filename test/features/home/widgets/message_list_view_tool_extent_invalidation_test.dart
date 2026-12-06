@@ -7,7 +7,6 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/tts_provider.dart';
 import 'package:Kelivo/core/providers/user_provider.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
-import 'package:Kelivo/features/chat/widgets/timeline_visibility.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart'
     as stream_ctrl;
 import 'package:Kelivo/features/home/controllers/streaming_content_notifier.dart';
@@ -21,9 +20,9 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
-/// Timeline shell + inline body for a `read_file` with a path: 44px + summary + chip.
-const double _workspaceReadFileCard =
-    44.0 + kEstimateWorkspaceSummaryLine + kEstimateWorkspaceChipRow;
+/// A finished workspace step is one line: the 44px timeline shell. `write_file`
+/// is used because adjacent look-only steps would fold into a single row.
+const double _workspaceStepCard = 44.0;
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -79,7 +78,7 @@ void main() {
       for (var i = 0; i < 8; i++)
         ToolUIPart(
           id: 't$i',
-          toolName: 'read_file',
+          toolName: 'write_file',
           arguments: {'path': '$i.dart'},
           content: 'ok',
         ),
@@ -88,7 +87,7 @@ void main() {
     await tester.pump();
 
     final after = list.extentEstimation!(0, 400);
-    expect(after, closeTo(96 + 8 * _workspaceReadFileCard, 0.1));
+    expect(after, closeTo(96 + 8 * _workspaceStepCard, 0.1));
     expect(after, isNot(empty));
   });
 
@@ -130,7 +129,7 @@ void main() {
       for (var i = 0; i < 8; i++)
         ToolUIPart(
           id: 't$i',
-          toolName: 'read_file',
+          toolName: 'write_file',
           arguments: {'path': '$i.dart'},
           content: 'ok',
         ),
@@ -143,7 +142,7 @@ void main() {
     final after = tester
         .widget<SuperListView>(find.byType(SuperListView))
         .extentEstimation!(0, 400);
-    expect(after, closeTo(96 + 8 * _workspaceReadFileCard, 0.1));
+    expect(after, closeTo(96 + 8 * _workspaceStepCard, 0.1));
   });
 
   testWidgets('recovered tool signature change invalidates without oldWidget', (

@@ -3952,7 +3952,7 @@
   "workspacesItemMore": "工作区操作",
   "workspaceToolDenied": "已拒绝",
   "workspaceToolTimeout": "超时",
-  "workspaceToolCancelled": "已取消",
+  "workspaceToolCancelled": "已停止",
   "workspaceToolInterrupted": "已中断",
   "workspaceToolEnvironmentNotReady": "沙箱环境未安装",
   "workspaceToolInstall": "安装",
@@ -3981,12 +3981,107 @@
   "workspaceToolTitleWriteFile": "写入文件",
   "workspaceToolTitleEditFile": "编辑文件",
   "workspaceToolTitleListDir": "列出目录",
-  "workspaceToolTitleGlob": "Glob",
-  "workspaceToolTitleGrep": "Grep",
+  "workspaceToolTitleGlob": "查找文件",
+  "workspaceToolTitleGrep": "搜索内容",
+  "workspaceToolStepRead": "读取 {name}",
+  "@workspaceToolStepRead": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepView": "查看 {name}",
+  "@workspaceToolStepView": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepWrite": "写入 {name}",
+  "@workspaceToolStepWrite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepEdit": "编辑 {name}",
+  "@workspaceToolStepEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepList": "列出 {path}",
+  "@workspaceToolStepList": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepGlob": "查找 {pattern}",
+  "@workspaceToolStepGlob": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepGrep": "搜索「{pattern}」",
+  "@workspaceToolStepGrep": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolGroupTitle": "查看文件",
+  "workspaceToolGroupSteps": "{count} 步",
+  "@workspaceToolGroupSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolStop": "停止这条命令",
+  "workspaceToolWaitingOutput": "等待输出…",
+  "workspaceToolShowHiddenLines": "展开中间 {count} 行",
+  "@workspaceToolShowHiddenLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolApprovalMore": "更多",
+  "workspaceToolDurationMin": "{minutes} 分钟",
+  "@workspaceToolDurationMin": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolDurationMinSec": "{minutes} 分 {seconds} 秒",
+  "@workspaceToolDurationMinSec": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "workspaceToolCount": "{count}",
   "workspaceToolMoreFiles": "+{count}",
-  "workspaceToolDurationMs": "{ms}ms",
-  "workspaceToolDurationSec": "{sec}s",
+  "workspaceToolDurationMs": "{ms} 毫秒",
+  "workspaceToolDurationSec": "{sec} 秒",
   "workspaceEnvTitle": "环境",
   "workspaceEnvEngineUbuntu": "Ubuntu {version} (PRoot)",
   "workspaceEnvEngineAlpine": "Alpine {version} (iSH)",
@@ -4293,7 +4388,7 @@
   "skillsSearchClear": "清除",
   "skillsSessionEmpty": "还没有已启用的技能，请先在技能库中启用",
   "workspaceToolRunning": "运行中",
-  "workspaceToolExitCode": "exit {code}",
+  "workspaceToolExitCode": "退出码 {code}",
   "@workspaceToolExitCode": {
     "placeholders": {
       "code": {

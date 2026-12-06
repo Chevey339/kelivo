@@ -7,9 +7,11 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
+import 'package:Kelivo/core/models/tool_permission_mode.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/workspace/shell_output_buffer.dart';
 import 'package:Kelivo/core/services/workspace/tool_run_registry.dart';
+import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Kelivo/core/services/workspace/workspace_tools_service.dart';
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/features/settings/widgets/custom_theme_widgets.dart';
@@ -18,6 +20,7 @@ import 'package:Kelivo/features/workspace/workspace_layout.dart';
 import 'package:Kelivo/features/workspace/workspace_navigation.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/widgets/action_sheet.dart';
 import 'package:Kelivo/shared/widgets/ios_form_text_field.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/ios_tile_button.dart';
@@ -38,6 +41,7 @@ class WorkspaceToolPart {
     this.content,
     this.metadata,
     this.loading = false,
+    this.inputStreaming = false,
   });
 
   final String id;
@@ -46,6 +50,9 @@ class WorkspaceToolPart {
   final String? content;
   final Map<String, dynamic>? metadata;
   final bool loading;
+
+  /// The model is still writing this call's arguments.
+  final bool inputStreaming;
 }
 
 bool isWorkspaceToolName(String name) =>
@@ -145,6 +152,7 @@ bool workspaceReadWasImage({
   return isWorkspaceImagePath(path);
 }
 
+/// The tool's own name, for settings and for steps whose target is unknown.
 String workspaceToolTitle(AppLocalizations l10n, String toolName) {
   return switch (toolName) {
     'shell' => l10n.workspaceToolTitleShell,
@@ -157,6 +165,64 @@ String workspaceToolTitle(AppLocalizations l10n, String toolName) {
     'grep' => l10n.workspaceToolTitleGrep,
     _ => toolName,
   };
+}
+
+final _whitespaceRun = RegExp(r'\s+');
+
+String _singleLine(String text) => text.trim().replaceAll(_whitespaceRun, ' ');
+
+/// The last segment of a file path or image URL.
+String _targetName(String target) {
+  final trimmed = target.trim();
+  if (trimmed.isEmpty) return '';
+  final uri = Uri.tryParse(trimmed);
+  if (uri != null &&
+      uri.hasAuthority &&
+      (uri.isScheme('http') || uri.isScheme('https'))) {
+    return uri.pathSegments.where((part) => part.isNotEmpty).lastOrNull ??
+        uri.host;
+  }
+  // Stored tool paths may come from a different operating system.
+  final style =
+      p.windows.isAbsolute(trimmed) && !p.windows.isRootRelative(trimmed)
+      ? p.windows
+      : p.posix;
+  final name = style.basename(trimmed);
+  return name.isEmpty ? trimmed : name;
+}
+
+/// What a step is doing, in plain words. A shell step uses the sentence the
+/// model wrote for it; the other tools are described from their arguments.
+/// Falls back to the tool's name while the arguments are unknown.
+String workspaceStepTitle(
+  AppLocalizations l10n,
+  String toolName,
+  Map<String, dynamic> arguments,
+) {
+  String argument(String key) => (arguments[key] ?? '').toString();
+  final name = _targetName(argument('path'));
+  final pattern = _singleLine(argument('pattern'));
+  switch (toolName) {
+    case 'shell':
+      final description = _singleLine(argument('description'));
+      if (description.isNotEmpty) return description;
+    case 'read_file':
+      if (name.isNotEmpty) return l10n.workspaceToolStepRead(name);
+    case 'view_image':
+      if (name.isNotEmpty) return l10n.workspaceToolStepView(name);
+    case 'write_file':
+      if (name.isNotEmpty) return l10n.workspaceToolStepWrite(name);
+    case 'edit_file':
+      if (name.isNotEmpty) return l10n.workspaceToolStepEdit(name);
+    case 'list_dir':
+      final path = _singleLine(argument('path'));
+      if (path.isNotEmpty) return l10n.workspaceToolStepList(path);
+    case 'glob':
+      if (pattern.isNotEmpty) return l10n.workspaceToolStepGlob(pattern);
+    case 'grep':
+      if (pattern.isNotEmpty) return l10n.workspaceToolStepGrep(pattern);
+  }
+  return workspaceToolTitle(l10n, toolName);
 }
 
 IconData workspaceToolIcon(String toolName) {
@@ -210,11 +276,26 @@ String formatWorkspaceDuration(AppLocalizations l10n, int? durationMs) {
   if (durationMs < 1000) {
     return l10n.workspaceToolDurationMs(durationMs);
   }
-  final sec = durationMs / 1000;
-  final label = sec == sec.roundToDouble()
-      ? sec.toStringAsFixed(0)
-      : sec.toStringAsFixed(1);
-  return l10n.workspaceToolDurationSec(label);
+  if (durationMs < 60000) {
+    final sec = durationMs / 1000;
+    return l10n.workspaceToolDurationSec(
+      sec >= 10 || sec == sec.roundToDouble()
+          ? sec.round().toString()
+          : sec.toStringAsFixed(1),
+    );
+  }
+  final total = (durationMs / 1000).round();
+  final minutes = total ~/ 60;
+  final seconds = total % 60;
+  return seconds == 0
+      ? l10n.workspaceToolDurationMin(minutes)
+      : l10n.workspaceToolDurationMinSec(minutes, seconds);
+}
+
+/// Elapsed time of a step that is still running, as `m:ss`.
+String formatWorkspaceElapsed(Duration elapsed) {
+  final seconds = elapsed.inSeconds;
+  return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }
 
 int? workspaceDurationMs(WorkspaceToolMetadata? meta, ToolRun? run) {
@@ -541,9 +622,6 @@ class WorkspaceFileChip extends StatelessWidget {
 
 /// Keys for workspace tool status text. The former capsule widget was removed.
 abstract final class WorkspaceStatusBadge {
-  static const ValueKey<String> exitZeroKey = ValueKey<String>(
-    'workspace-tool-badge-exit-zero',
-  );
   static const ValueKey<String> exitErrorKey = ValueKey<String>(
     'workspace-tool-badge-exit-error',
   );
@@ -567,6 +645,12 @@ abstract final class WorkspaceStatusBadge {
   );
   static const ValueKey<String> completedKey = ValueKey<String>(
     'workspace-tool-badge-completed',
+  );
+  static const ValueKey<String> elapsedKey = ValueKey<String>(
+    'workspace-tool-elapsed',
+  );
+  static const ValueKey<String> stopKey = ValueKey<String>(
+    'workspace-tool-stop',
   );
 }
 
@@ -611,285 +695,154 @@ class WorkspaceAddedRemovedCounts extends StatelessWidget {
   }
 }
 
-class _WorkspaceToolSummary extends StatelessWidget {
-  const _WorkspaceToolSummary({
-    required this.part,
-    required this.meta,
-    required this.run,
-  });
-
-  final WorkspaceToolPart part;
-  final WorkspaceToolMetadata? meta;
-  final ToolRun? run;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final fg = chatSurfaceForegroundPalette(context);
-    final fontFamily = workspaceCodeFontFamily(context);
-    final base = TextStyle(
-      fontSize: 12,
-      fontWeight: AppFontWeights.regular,
-      fontFamily: fontFamily,
-      color: fg.body,
-    );
-    final path = workspacePathOf(part, meta: meta);
-    final pattern = workspacePatternOf(part);
-
-    final Widget child;
-    switch (part.toolName) {
-      case 'shell':
-        final command = workspaceCommandOf(part, meta: meta, run: run);
-        if (command.isEmpty) return const SizedBox.shrink();
-        child = Text(
-          command,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: base,
-        );
-        break;
-      case 'write_file':
-        final lines = workspaceWriteLineCount(part);
-        final text = lines == null
-            ? path
-            : '$path · ${l10n.workspaceToolLines(lines)}';
-        if (text.isEmpty) return const SizedBox.shrink();
-        child = Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: base,
-        );
-        break;
-      case 'edit_file':
-        final added = meta?.added;
-        final removed = meta?.removed;
-        if (path.isEmpty && added == null && removed == null) {
-          return const SizedBox.shrink();
-        }
-        child = Text.rich(
-          TextSpan(
-            style: base,
-            children: [
-              if (path.isNotEmpty) TextSpan(text: path),
-              if (path.isNotEmpty && (added != null || removed != null))
-                const TextSpan(text: ' · '),
-              if (added != null) TextSpan(text: '+$added'),
-              if (added != null && removed != null) const TextSpan(text: ' '),
-              if (removed != null) TextSpan(text: '−$removed'),
-            ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        );
-        break;
-      case 'list_dir':
-        final count = meta?.count;
-        final text = count == null
-            ? path
-            : '$path · ${l10n.workspaceToolItems(count)}';
-        if (text.isEmpty) return const SizedBox.shrink();
-        child = Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: base,
-        );
-        break;
-      case 'glob':
-        final count = meta?.count;
-        final text = count == null
-            ? pattern
-            : '$pattern · ${l10n.workspaceToolFileMatches(count)}';
-        if (text.isEmpty) return const SizedBox.shrink();
-        child = Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: base,
-        );
-        break;
-      case 'grep':
-        final count = meta?.count;
-        final text = count == null
-            ? pattern
-            : '$pattern · ${l10n.workspaceToolContentMatches(count)}';
-        if (text.isEmpty) return const SizedBox.shrink();
-        child = Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: base,
-        );
-        break;
-      default:
-        if (path.isEmpty) return const SizedBox.shrink();
-        child = Text(
-          path,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: base,
-        );
-        break;
-    }
-    return child;
-  }
+/// Where a workspace step is in its life. Decides its icon, colour, the text
+/// on its right and whether anything is shown under its title.
+enum WorkspaceStepPhase {
+  /// The model is still writing the call's arguments.
+  preparing,
+  awaitingApproval,
+  running,
+  done,
+  failed,
+  timedOut,
+  stopped,
+  interrupted,
+  denied,
 }
 
-/// Header extra: exit / denied / timeout plus duration, joined with ` · `.
-class WorkspaceToolStatusText extends StatelessWidget {
-  const WorkspaceToolStatusText({
-    super.key,
-    required this.part,
-    this.conversationId,
-    this.run,
-  });
+final _stepMetadata = Expando<(WorkspaceToolMetadata?,)>('workspace step meta');
 
-  final WorkspaceToolPart part;
-  final String? conversationId;
-  final ToolRun? run;
+/// A tool's own result, which it always wraps under `workspace`. Metadata a
+/// provider attaches to a call that has not run yet is not a result.
+WorkspaceToolMetadata? _resultMetadata(Map<String, dynamic>? metadata) =>
+    metadata?['workspace'] is Map ? workspaceMetadataFrom(metadata) : null;
 
-  @override
-  Widget build(BuildContext context) {
-    ToolRun? liveRun = run;
-    if (liveRun == null) {
-      try {
-        liveRun = context.watch<ToolRunRegistry>().of(
-          part.id,
-          conversationId: conversationId,
-        );
-      } on ProviderNotFoundException {
-        liveRun = null;
-      }
-    }
-    final resolved = liveRun;
-    if (resolved != null && run == null) {
-      return ListenableBuilder(
-        listenable: resolved,
-        builder: (context, _) => _buildStatus(context, resolved),
-      );
-    }
-    return _buildStatus(context, resolved);
-  }
-
-  Widget _buildStatus(BuildContext context, ToolRun? liveRun) {
-    final approval = maybeRead<ToolApprovalService>(context);
-    ToolApprovalRequest? pending;
-    if (approval != null) {
-      try {
-        pending = context.select<ToolApprovalService, ToolApprovalRequest?>(
-          (service) => service.pendingFor(
-            toolCallId: part.id,
-            conversationId: conversationId,
-          ),
-        );
-      } on ProviderNotFoundException {
-        pending = approval.pendingFor(
-          toolCallId: part.id,
-          conversationId: conversationId,
-        );
-      }
-    }
-    final meta = workspaceMetadataFrom(part.metadata);
-    final liveRunning =
-        liveRun != null && liveRun.status == ToolRunStatus.running;
-    final finishedStatus = meta?.status;
-    final isRunning =
-        liveRunning ||
-        (part.loading &&
-            pending == null &&
-            (finishedStatus == null || finishedStatus.isEmpty));
-    if (pending != null || isRunning) return const SizedBox.shrink();
-
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final colors = context.appColors;
-    final fg = chatSurfaceForegroundPalette(context);
-
-    final denied = meta?.status == 'denied';
-    final timedOut =
-        meta?.timedOut == true ||
-        meta?.status == 'timeout' ||
-        liveRun?.status == ToolRunStatus.timedOut;
-    final cancelled =
-        meta?.cancelled == true ||
-        meta?.status == 'cancelled' ||
-        liveRun?.status == ToolRunStatus.cancelled;
-    final interrupted =
-        meta?.interrupted == true || meta?.status == 'interrupted';
-    final exitCode = meta?.exitCode ?? liveRun?.exitCode;
-
-    String? label;
-    Color color = fg.muted;
-    Key? key;
-    if (denied) {
-      label = l10n.workspaceToolDenied;
-      color = cs.error;
-      key = WorkspaceStatusBadge.deniedKey;
-    } else if (timedOut) {
-      label = l10n.workspaceToolTimeout;
-      color = colors.warning;
-      key = WorkspaceStatusBadge.timeoutKey;
-    } else if (cancelled) {
-      label = l10n.workspaceToolCancelled;
-      color = cs.error;
-      key = WorkspaceStatusBadge.cancelledKey;
-    } else if (interrupted) {
-      label = l10n.workspaceToolInterrupted;
-      color = colors.warning;
-      key = WorkspaceStatusBadge.interruptedKey;
-    } else if (part.toolName == 'shell' && exitCode != null) {
-      label = l10n.workspaceToolExitCode(exitCode);
-      final ok = exitCode == 0;
-      color = ok ? fg.muted : cs.error;
-      key = ok
-          ? WorkspaceStatusBadge.exitZeroKey
-          : WorkspaceStatusBadge.exitErrorKey;
-    } else if (meta?.status == 'error') {
-      label = l10n.workspaceToolSectionError;
-      color = cs.error;
-    }
-
-    final duration = formatWorkspaceDuration(
-      l10n,
-      workspaceDurationMs(meta, liveRun),
-    );
-    if ((label == null || (part.toolName == 'shell' && exitCode == 0)) &&
-        part.metadata?['toolPermission'] == 'fullAccess') {
-      label = l10n.toolApprovalByFullAccess;
-    }
-    final pieces = <String>[
-      if (label != null) label,
-      if (duration.isNotEmpty) duration,
-    ];
-    if (pieces.isEmpty) return const SizedBox.shrink();
-    return Text(
-      key: key,
-      pieces.join(' · '),
-      style: TextStyle(fontSize: 12, color: color),
-    );
-  }
-}
-
-/// Inline workspace tool body under the timeline (or flat-card) title.
-class WorkspaceToolCardBody extends StatelessWidget {
-  const WorkspaceToolCardBody({
-    super.key,
+/// One workspace tool call as the timeline sees it right now: the persisted
+/// result, the live process (if any) and a pending approval (if any).
+class WorkspaceStepView {
+  WorkspaceStepView({
     required this.part,
     required this.conversationId,
     this.run,
-  });
+    this.pending,
+  }) : meta = (_stepMetadata[part] ??= (_resultMetadata(part.metadata),)).$1 {
+    phase = _resolvePhase();
+  }
 
-  static const ValueKey<String> installButtonKey = ValueKey<String>(
-    'workspace-tool-install',
-  );
-  static const ValueKey<String> fullAccessKey = ValueKey<String>(
-    'workspace-tool-full-access',
-  );
+  final WorkspaceToolPart part;
+  final String conversationId;
+  final WorkspaceToolMetadata? meta;
+  final ToolRun? run;
+  final ToolApprovalRequest? pending;
+  late final WorkspaceStepPhase phase;
+
+  bool get isShell => part.toolName == 'shell';
+
+  /// A command the model gave no description for (older messages, or a model
+  /// that skipped it). Its title is only "Run command", so the command itself
+  /// stays in view under it in every state.
+  bool get undescribedCommand =>
+      isShell &&
+      (part.arguments['description'] ?? '').toString().trim().isEmpty &&
+      command.trim().isNotEmpty;
+  String get command => workspaceCommandOf(part, meta: meta, run: run);
+  int? get exitCode => meta?.exitCode ?? run?.exitCode;
+  bool get byFullAccess => part.metadata?['toolPermission'] == 'fullAccess';
+
+  /// Arguments are being written or the tool is at work.
+  bool get busy =>
+      phase == WorkspaceStepPhase.preparing ||
+      phase == WorkspaceStepPhase.running;
+
+  WorkspaceStepPhase _resolvePhase() {
+    if (pending != null) return WorkspaceStepPhase.awaitingApproval;
+    final status = meta?.status ?? '';
+    if (status == 'denied') return WorkspaceStepPhase.denied;
+    if (meta?.timedOut == true ||
+        status == 'timeout' ||
+        run?.status == ToolRunStatus.timedOut) {
+      return WorkspaceStepPhase.timedOut;
+    }
+    if (meta?.cancelled == true ||
+        status == 'cancelled' ||
+        run?.status == ToolRunStatus.cancelled) {
+      return WorkspaceStepPhase.stopped;
+    }
+    if (meta?.interrupted == true || status == 'interrupted') {
+      return WorkspaceStepPhase.interrupted;
+    }
+    final code = exitCode;
+    if (status == 'error' ||
+        run?.status == ToolRunStatus.failed ||
+        (isShell && code != null && code != 0)) {
+      return WorkspaceStepPhase.failed;
+    }
+    if (run?.status == ToolRunStatus.running) return WorkspaceStepPhase.running;
+    if (part.loading && status.isEmpty && run == null) {
+      return part.inputStreaming
+          ? WorkspaceStepPhase.preparing
+          : WorkspaceStepPhase.running;
+    }
+    return WorkspaceStepPhase.done;
+  }
+
+  /// Error and warning steps colour their icon and title; others return null.
+  Color? toneColor(BuildContext context) => switch (phase) {
+    WorkspaceStepPhase.failed ||
+    WorkspaceStepPhase.denied => Theme.of(context).colorScheme.error,
+    WorkspaceStepPhase.timedOut ||
+    WorkspaceStepPhase.interrupted => context.appColors.warning,
+    _ => null,
+  };
+
+  IconData get icon => switch (phase) {
+    WorkspaceStepPhase.failed => Lucide.CircleAlert,
+    WorkspaceStepPhase.timedOut => Lucide.Timer,
+    WorkspaceStepPhase.denied => Lucide.Ban,
+    _ => workspaceToolIcon(part.toolName),
+  };
+
+  /// "48 lines", "12 items", "3 matches": what a finished file step found or
+  /// wrote. Null for shell, edits (shown as +N −N) and unknown counts.
+  String? countLabel(AppLocalizations l10n) {
+    final count = meta?.count;
+    return switch (part.toolName) {
+      'write_file' => switch (workspaceWriteLineCount(part)) {
+        final lines? => l10n.workspaceToolLines(lines),
+        null => null,
+      },
+      'list_dir' when count != null => l10n.workspaceToolItems(count),
+      'glob' when count != null => l10n.workspaceToolFileMatches(count),
+      'grep' when count != null => l10n.workspaceToolContentMatches(count),
+      _ => null,
+    };
+  }
+
+  /// Trailing output lines kept under a failed or timed-out command.
+  List<String> outputTail(int lines) {
+    final all = workspaceOutputTailLines(part: part, meta: meta, run: run);
+    var end = all.length;
+    while (end > 0 && all[end - 1].trim().isEmpty) {
+      end--;
+    }
+    return all.sublist(end > lines ? end - lines : 0, end);
+  }
+}
+
+/// Resolves a workspace tool call's live state and rebuilds as it changes.
+class WorkspaceStepBuilder extends StatelessWidget {
+  const WorkspaceStepBuilder({
+    super.key,
+    required this.part,
+    required this.conversationId,
+    required this.builder,
+    this.run,
+  });
 
   final WorkspaceToolPart part;
   final String conversationId;
   final ToolRun? run;
+  final Widget Function(BuildContext context, WorkspaceStepView view) builder;
 
   @override
   Widget build(BuildContext context) {
@@ -904,106 +857,478 @@ class WorkspaceToolCardBody extends StatelessWidget {
         liveRun = null;
       }
     }
-    final resolvedRun = liveRun;
-    if (resolvedRun != null) {
-      return ListenableBuilder(
-        listenable: resolvedRun,
-        builder: (context, _) => _buildBody(context, resolvedRun),
-      );
-    }
-    return _buildBody(context, resolvedRun);
-  }
-
-  Widget _buildBody(BuildContext context, ToolRun? liveRun) {
-    final meta = workspaceMetadataFrom(part.metadata);
-    final approval = maybeRead<ToolApprovalService>(context);
     ToolApprovalRequest? pending;
-    if (approval != null) {
-      try {
-        pending = context.select<ToolApprovalService, ToolApprovalRequest?>(
-          (service) => service.pendingFor(
-            toolCallId: part.id,
-            conversationId: conversationId,
-          ),
-        );
-      } on ProviderNotFoundException {
-        pending = approval.pendingFor(
+    try {
+      pending = context.select<ToolApprovalService, ToolApprovalRequest?>(
+        (service) => service.pendingFor(
           toolCallId: part.id,
           conversationId: conversationId,
-        );
-      }
+        ),
+      );
+    } on ProviderNotFoundException {
+      pending = null;
     }
-    final error = (meta?.status == 'denied' || meta?.status == 'error')
-        ? workspaceErrorMessage(part, meta, l10n: AppLocalizations.of(context))
-        : null;
-    final extra = pending == null ? _extra(context, liveRun, meta) : null;
-    final showEnv =
-        meta?.status == 'error' && meta?.code == 'environment_not_ready';
-    final summary = pending == null && part.toolName != 'view_image'
-        ? _WorkspaceToolSummary(part: part, meta: meta, run: liveRun)
-        : null;
-    final pendingBlock = pending == null
-        ? null
-        : _WorkspacePendingBody(
-            part: part,
-            meta: meta,
-            run: liveRun,
-            request: pending,
-            conversationId: conversationId,
-          );
-    if (summary == null &&
-        pendingBlock == null &&
-        extra == null &&
-        !showEnv &&
-        error == null) {
-      return const SizedBox.shrink();
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (pendingBlock != null) pendingBlock,
-        if (error != null)
-          Text(
-            error,
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(context).colorScheme.error,
-            ),
-          ),
-        if (summary != null) summary,
-        if (extra != null) ...[const SizedBox(height: 6), extra],
-        if (showEnv) ...[
-          const SizedBox(height: 6),
-          _EnvironmentNotice(
-            onInstall: () => WorkspaceNavigation.openEnvironmentPage(context),
-          ).animate().fadeIn(duration: 200.ms),
-        ],
-      ],
+    WorkspaceStepView view() => WorkspaceStepView(
+      part: part,
+      conversationId: conversationId,
+      run: liveRun,
+      pending: pending,
+    );
+    if (liveRun == null) return builder(context, view());
+    return ListenableBuilder(
+      listenable: liveRun,
+      builder: (context, _) => builder(context, view()),
     );
   }
+}
 
-  Widget? _extra(
-    BuildContext context,
-    ToolRun? liveRun,
-    WorkspaceToolMetadata? meta,
-  ) {
-    switch (part.toolName) {
-      case 'shell':
-        return _ShellTail(part: part, meta: meta, run: liveRun);
-      case 'write_file':
-      case 'edit_file':
-      case 'read_file':
-      case 'list_dir':
-      case 'glob':
-      case 'grep':
-        return _TouchedPathChips(
-          part: part,
-          meta: meta,
-          conversationId: conversationId,
-        );
-      default:
-        return null;
+TextStyle _statusStyle(Color color, {FontWeight? weight}) => TextStyle(
+  fontSize: 12,
+  color: color,
+  fontWeight: weight,
+  fontFeatures: const [FontFeature.tabularFigures()],
+);
+
+/// The right side of a step header: how it ended and how long it took, or
+/// the timer and stop button of a command that is still running.
+class WorkspaceStepTrailing extends StatelessWidget {
+  const WorkspaceStepTrailing({super.key, required this.view});
+
+  final WorkspaceStepView view;
+
+  /// A finished command shorter than this shows no duration.
+  static const int quietDurationMs = 2000;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final fg = chatSurfaceForegroundPalette(context);
+    final duration = formatWorkspaceDuration(
+      l10n,
+      workspaceDurationMs(view.meta, view.run),
+    );
+
+    Widget text(
+      List<String> pieces,
+      Color color, {
+      Key? key,
+      FontWeight? weight,
+    }) {
+      final label = pieces.where((piece) => piece.isNotEmpty).join(' · ');
+      if (label.isEmpty) return const SizedBox.shrink();
+      return Text(
+        key: key,
+        label,
+        style: _statusStyle(color, weight: weight),
+      );
     }
+
+    switch (view.phase) {
+      case WorkspaceStepPhase.preparing:
+        return const SizedBox.shrink();
+      case WorkspaceStepPhase.awaitingApproval:
+        return text(
+          [l10n.workspaceToolAwaitingApproval],
+          fg.accent,
+          weight: AppFontWeights.semibold,
+        );
+      case WorkspaceStepPhase.running:
+        final run = view.run;
+        if (run == null) return const SizedBox.shrink();
+        return _RunningControls(run: run);
+      case WorkspaceStepPhase.done:
+        final added = view.meta?.added;
+        final removed = view.meta?.removed;
+        final autoRun = view.byFullAccess ? l10n.toolApprovalByFullAccess : '';
+        if (view.part.toolName == 'edit_file' &&
+            added != null &&
+            removed != null) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (autoRun.isNotEmpty) ...[
+                text([autoRun], fg.muted),
+                const SizedBox(width: 6),
+              ],
+              WorkspaceAddedRemovedCounts(added: added, removed: removed),
+            ],
+          );
+        }
+        final elapsed = view.meta?.durationMs ?? 0;
+        return text(
+          [
+            autoRun,
+            if (view.isShell)
+              elapsed >= quietDurationMs ? duration : ''
+            else
+              view.countLabel(l10n) ?? '',
+          ],
+          fg.body,
+          key: WorkspaceStatusBadge.completedKey,
+        );
+      case WorkspaceStepPhase.failed:
+        final code = view.exitCode;
+        return text(
+          view.isShell && code != null
+              ? [l10n.workspaceToolExitCode(code), duration]
+              : [l10n.workspaceToolSectionError],
+          cs.error,
+          key: WorkspaceStatusBadge.exitErrorKey,
+        );
+      case WorkspaceStepPhase.timedOut:
+        return text(
+          [l10n.workspaceToolTimeout, duration],
+          context.appColors.warning,
+          key: WorkspaceStatusBadge.timeoutKey,
+        );
+      case WorkspaceStepPhase.stopped:
+        return text(
+          [l10n.workspaceToolCancelled, duration],
+          fg.body,
+          key: WorkspaceStatusBadge.cancelledKey,
+        );
+      case WorkspaceStepPhase.interrupted:
+        return text(
+          [l10n.workspaceToolInterrupted, duration],
+          context.appColors.warning,
+          key: WorkspaceStatusBadge.interruptedKey,
+        );
+      case WorkspaceStepPhase.denied:
+        return text(
+          [l10n.workspaceToolDenied],
+          cs.error,
+          key: WorkspaceStatusBadge.deniedKey,
+        );
+    }
+  }
+}
+
+/// Timer and stop button of a running command. Both stay hidden for the first
+/// two seconds so a quick command does not flash them, and their width is
+/// reserved from the start so the title never rewraps when they appear.
+class _RunningControls extends StatefulWidget {
+  const _RunningControls({required this.run});
+
+  final ToolRun run;
+
+  @override
+  State<_RunningControls> createState() => _RunningControlsState();
+}
+
+class _RunningControlsState extends State<_RunningControls> {
+  Timer? _ticker;
+
+  Duration get _elapsed => DateTime.now().difference(widget.run.startedAt);
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final fg = chatSurfaceForegroundPalette(context);
+    final elapsed = _elapsed;
+    final shown =
+        elapsed.inMilliseconds >= WorkspaceStepTrailing.quietDurationMs;
+    return Visibility(
+      visible: shown,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 34),
+            child: Text(
+              key: WorkspaceStatusBadge.elapsedKey,
+              formatWorkspaceElapsed(elapsed),
+              textAlign: TextAlign.end,
+              style: _statusStyle(fg.body),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: l10n.workspaceToolStop,
+            child: Semantics(
+              button: true,
+              label: l10n.workspaceToolStop,
+              child: IosCardPress(
+                key: WorkspaceStatusBadge.stopKey,
+                onTap: () {
+                  final runtime = maybeRead<WorkspaceRuntimeProvider>(
+                    context,
+                  )?.runtime;
+                  unawaited(runtime?.cancel(widget.run.runtimeRunId));
+                },
+                baseColor: _workspaceTonalFill(context),
+                borderRadius: BorderRadius.circular(14),
+                padding: EdgeInsets.zero,
+                child: SizedBox.square(
+                  dimension: 28,
+                  child: Icon(Lucide.Square, size: 12, color: fg.strong),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What a step shows under its title. Successful steps show nothing: the
+/// title says what was done, and the detail sheet has the rest.
+class WorkspaceStepBody extends StatelessWidget {
+  const WorkspaceStepBody({super.key, required this.view});
+
+  static const ValueKey<String> installButtonKey = ValueKey<String>(
+    'workspace-tool-install',
+  );
+  static const ValueKey<String> typingKey = ValueKey<String>(
+    'workspace-tool-typing',
+  );
+  static const ValueKey<String> outputKey = ValueKey<String>(
+    'workspace-tool-output',
+  );
+
+  final WorkspaceStepView view;
+
+  /// Whether [view] has anything to show under the title.
+  static bool shows(WorkspaceStepView view, AppLocalizations l10n) {
+    switch (view.phase) {
+      case WorkspaceStepPhase.preparing:
+        return view.isShell;
+      case WorkspaceStepPhase.awaitingApproval:
+        return true;
+      case WorkspaceStepPhase.running:
+        return view.isShell;
+      case WorkspaceStepPhase.done:
+      case WorkspaceStepPhase.stopped:
+        return view.undescribedCommand;
+      case WorkspaceStepPhase.timedOut:
+      case WorkspaceStepPhase.interrupted:
+        return view.isShell && view.command.trim().isNotEmpty;
+      case WorkspaceStepPhase.failed:
+        return (view.isShell && view.command.trim().isNotEmpty) ||
+            workspaceErrorMessage(view.part, view.meta, l10n: l10n) != null;
+      case WorkspaceStepPhase.denied:
+        return view.undescribedCommand ||
+            workspaceErrorMessage(view.part, view.meta, l10n: l10n) != null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final fg = chatSurfaceForegroundPalette(context);
+    final command = view.command.trim();
+    final commandLine = !view.isShell || command.isEmpty
+        ? null
+        : Text(
+            command.split('\n').first,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              height: 17 / 12,
+              fontFamily: workspaceCodeFontFamily(context),
+              color: fg.body,
+            ),
+          );
+    Widget column(List<Widget?> children) {
+      final shown = children.nonNulls.toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (index, child) in shown.indexed) ...[
+            if (index > 0) const SizedBox(height: 6),
+            child,
+          ],
+        ],
+      );
+    }
+
+    switch (view.phase) {
+      case WorkspaceStepPhase.preparing:
+        return _CommandTyping(key: typingKey, text: view.command);
+      case WorkspaceStepPhase.awaitingApproval:
+        return _ApprovalBody(view: view);
+      case WorkspaceStepPhase.running:
+        final tail = view.run == null ? const <String>[] : view.outputTail(2);
+        return column([
+          commandLine,
+          if (view.run != null)
+            _OutputBox(
+              key: outputKey,
+              lines: tail,
+              rows: 2,
+              placeholder: l10n.workspaceToolWaitingOutput,
+            ),
+        ]);
+      case WorkspaceStepPhase.done:
+      case WorkspaceStepPhase.stopped:
+        return column([if (view.undescribedCommand) commandLine]);
+      case WorkspaceStepPhase.timedOut:
+      case WorkspaceStepPhase.interrupted:
+        final tail = view.outputTail(2);
+        return column([
+          commandLine,
+          if (tail.isNotEmpty) _OutputBox(key: outputKey, lines: tail),
+        ]);
+      case WorkspaceStepPhase.failed:
+      case WorkspaceStepPhase.denied:
+        final failed = view.phase == WorkspaceStepPhase.failed;
+        final tail = failed && view.isShell
+            ? view.outputTail(3)
+            : const <String>[];
+        final environmentMissing = view.meta?.code == 'environment_not_ready';
+        final error = tail.isEmpty && !environmentMissing
+            ? workspaceErrorMessage(view.part, view.meta, l10n: l10n)
+            : null;
+        return column([
+          if (failed || view.undescribedCommand) commandLine,
+          if (tail.isNotEmpty)
+            _OutputBox(key: outputKey, lines: tail, error: true),
+          if (error != null)
+            Text(
+              error,
+              style: TextStyle(fontSize: 12, height: 1.4, color: fg.body),
+            ),
+          if (environmentMissing)
+            _EnvironmentNotice(
+              onInstall: () => WorkspaceNavigation.openEnvironmentPage(context),
+            ).animate().fadeIn(duration: 200.ms),
+        ]);
+    }
+  }
+}
+
+Color _workspaceTonalFill(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.colorScheme.onSurface.withValues(
+    alpha: theme.brightness == Brightness.dark ? 0.12 : 0.08,
+  );
+}
+
+/// The command as the model types it: its first line so far and a caret.
+///
+/// It sits exactly where the finished command will, in the same type and at
+/// the same height, so nothing is swapped or moved when the command is done.
+class _CommandTyping extends StatelessWidget {
+  const _CommandTyping({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = chatSurfaceForegroundPalette(context);
+    final caret = Container(
+      width: 6,
+      height: 12,
+      decoration: BoxDecoration(
+        color: fg.muted,
+        borderRadius: BorderRadius.circular(1.5),
+      ),
+    );
+    final line = text.trimLeft().split('\n').first;
+    return SizedBox(
+      height: 17,
+      child: Row(
+        children: [
+          if (line.isNotEmpty) ...[
+            Flexible(
+              child: Text(
+                line,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 17 / 12,
+                  fontFamily: workspaceCodeFontFamily(context),
+                  color: fg.body,
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+          ],
+          MediaQuery.disableAnimationsOf(context)
+              ? caret
+              : caret
+                    .animate(
+                      onPlay: (controller) => controller.repeat(reverse: true),
+                    )
+                    .fade(begin: 1, end: 0.15, duration: 520.ms),
+        ],
+      ),
+    );
+  }
+}
+
+/// The last lines a command printed. With [rows] the box keeps that many
+/// lines of height whatever it holds, so live output does not resize the step.
+class _OutputBox extends StatelessWidget {
+  const _OutputBox({
+    super.key,
+    required this.lines,
+    this.rows,
+    this.placeholder,
+    this.error = false,
+  });
+
+  final List<String> lines;
+  final int? rows;
+  final String? placeholder;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = chatSurfaceForegroundPalette(context);
+    final cs = Theme.of(context).colorScheme;
+    final rowCount = rows ?? lines.length;
+    final waiting = lines.isEmpty && placeholder != null;
+    final shown = waiting ? [placeholder!] : lines;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: error
+            ? cs.error.withValues(alpha: 0.08)
+            : _workspaceQuietFill(context),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      // One Text per line: an over-long line is cut with an ellipsis instead
+      // of wrapping and pushing the lines after it out of the box.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < rowCount; i++)
+            Text(
+              i < shown.length ? shown[i] : '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 17 / 12,
+                fontFamily: waiting ? null : workspaceCodeFontFamily(context),
+                color: fg.body,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -1026,7 +1351,7 @@ class _EnvironmentNotice extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         IosTileButton(
-          key: WorkspaceToolCardBody.installButtonKey,
+          key: WorkspaceStepBody.installButtonKey,
           icon: Lucide.Download,
           label: l10n.workspaceToolInstall,
           backgroundColor: fg.accent,
@@ -1037,18 +1362,230 @@ class _EnvironmentNotice extends StatelessWidget {
   }
 }
 
-class _WorkspacePendingBody extends StatelessWidget {
-  const _WorkspacePendingBody({
-    required this.part,
-    required this.meta,
-    required this.run,
+/// A step waiting for the user: the whole command, then Deny and Allow.
+///
+/// The step title is the model's own description and may not match what the
+/// command does, so the command is never cut short here.
+class _ApprovalBody extends StatelessWidget {
+  const _ApprovalBody({required this.view});
+
+  final WorkspaceStepView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final fg = chatSurfaceForegroundPalette(context);
+    final request = view.pending!;
+    final part = view.part;
+    // What is being authorized: the command, or the path a file tool wants
+    // to reach. A search's pattern is already in the step title.
+    final target = view.isShell
+        ? view.command
+        : switch (request.requestedPath?.trim() ?? '') {
+            final path when path.isNotEmpty => path,
+            _ => workspacePathOf(part, meta: view.meta),
+          };
+    final note = TextStyle(fontSize: 12, height: 1.4, color: fg.body);
+    return Column(
+      key: WorkspaceStatusBadge.approvalKey,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (target.trim().isNotEmpty)
+          WorkspaceCommandBox(text: target.trim(), shell: view.isShell),
+        if (request.realTarget != null &&
+            request.realTarget != request.requestedPath) ...[
+          const SizedBox(height: 6),
+          Text(
+            '${l10n.toolApprovalRequestedPath}: ${request.requestedPath}',
+            style: note,
+          ),
+          Text(
+            '${l10n.toolApprovalRealTarget}: ${request.realTarget}',
+            style: note,
+          ),
+        ],
+        if (const {'list_dir', 'glob', 'grep'}.contains(part.toolName)) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.toolApprovalScopeOnce,
+            style: note.copyWith(color: fg.muted),
+          ),
+        ],
+        const SizedBox(height: 8),
+        ToolApprovalActions(
+          request: request,
+          conversationId: view.conversationId,
+        ),
+      ],
+    );
+  }
+}
+
+/// The command (or path) a tool wants approved, on a quiet translucent block.
+///
+/// A long command keeps its first five and last two lines in view and folds
+/// only the middle: what is risky tends to sit at the end of a long script.
+class WorkspaceCommandBox extends StatefulWidget {
+  const WorkspaceCommandBox({super.key, required this.text, this.shell = true});
+
+  static const ValueKey<String> foldKey = ValueKey<String>(
+    'workspace-tool-command-fold',
+  );
+  static const int foldAbove = 8;
+  static const int headLines = 5;
+  static const int tailLines = 2;
+
+  final String text;
+
+  /// Shell commands get a prompt mark and a heavier program name.
+  final bool shell;
+
+  @override
+  State<WorkspaceCommandBox> createState() => _WorkspaceCommandBoxState();
+}
+
+class _WorkspaceCommandBoxState extends State<WorkspaceCommandBox> {
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(WorkspaceCommandBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) _expanded = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final fg = chatSurfaceForegroundPalette(context);
+    final style = TextStyle(
+      fontSize: 12,
+      height: 1.5,
+      fontFamily: workspaceCodeFontFamily(context),
+      color: fg.body.withValues(alpha: 1),
+    );
+    final lines = const LineSplitter().convert(widget.text);
+    final folded = !_expanded && lines.length > WorkspaceCommandBox.foldAbove;
+    final head = folded
+        ? lines.sublist(0, WorkspaceCommandBox.headLines).join('\n')
+        : widget.text;
+
+    final split = widget.shell ? _programPattern.firstMatch(head) : null;
+    Widget block(InlineSpan span) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      child: Text.rich(span, style: style),
+    );
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: _workspaceQuietFill(context),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          block(
+            TextSpan(
+              children: [
+                if (widget.shell)
+                  TextSpan(
+                    text: r'$ ',
+                    style: TextStyle(color: fg.muted),
+                  ),
+                if (split == null)
+                  TextSpan(text: head)
+                else ...[
+                  TextSpan(
+                    text: split[1],
+                    style: TextStyle(fontWeight: AppFontWeights.semibold),
+                  ),
+                  TextSpan(text: split[2]),
+                ],
+              ],
+            ),
+          ),
+          if (folded) ...[
+            IosCardPress(
+              key: WorkspaceCommandBox.foldKey,
+              onTap: () => setState(() => _expanded = true),
+              baseColor: Colors.transparent,
+              borderRadius: BorderRadius.zero,
+              pressedScale: 1,
+              padding: EdgeInsets.zero,
+              child: Container(
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  border: Border.symmetric(
+                    horizontal: BorderSide(color: fg.divider),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Lucide.UnfoldVertical, size: 14, color: fg.accent),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        l10n.workspaceToolShowHiddenLines(
+                          lines.length -
+                              WorkspaceCommandBox.headLines -
+                              WorkspaceCommandBox.tailLines,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: AppFontWeights.semibold,
+                          color: fg.accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            block(
+              TextSpan(
+                text: lines
+                    .sublist(lines.length - WorkspaceCommandBox.tailLines)
+                    .join('\n'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+final _programPattern = RegExp(r'^(\S+)([\s\S]*)$');
+
+/// Deny and Allow for a pending tool call, with the rarer answers under "…".
+/// Only Allow is filled; every layer is a translucent overlay so the row sits
+/// on any bubble style or chat wallpaper.
+class ToolApprovalActions extends StatelessWidget {
+  const ToolApprovalActions({
+    super.key,
     required this.request,
     required this.conversationId,
   });
 
-  final WorkspaceToolPart part;
-  final WorkspaceToolMetadata? meta;
-  final ToolRun? run;
+  static const ValueKey<String> moreKey = ValueKey<String>(
+    'tool-approval-more',
+  );
+  static const ValueKey<String> denyKey = ValueKey<String>(
+    'tool-approval-deny',
+  );
+  static const ValueKey<String> allowKey = ValueKey<String>(
+    'tool-approval-allow',
+  );
+  static const ValueKey<String> denyWithReasonKey = ValueKey<String>(
+    'tool-approval-deny-with-reason',
+  );
+  static const ValueKey<String> fullAccessKey = ValueKey<String>(
+    'tool-approval-full-access',
+  );
+
   final ToolApprovalRequest request;
   final String conversationId;
 
@@ -1056,144 +1593,124 @@ class _WorkspacePendingBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final fg = chatSurfaceForegroundPalette(context);
-    final preview = part.toolName == 'shell'
-        ? workspaceCommandOf(part, meta: meta, run: run)
-        : workspacePathOf(part, meta: meta);
-    return Column(
-      key: WorkspaceStatusBadge.approvalKey,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (preview.isNotEmpty)
-          Text(
-            preview,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontFamily: workspaceCodeFontFamily(context),
-              color: fg.body,
-            ),
+    final approvals = context.read<ToolApprovalService>();
+    final onAccent = fg.accent.withValues(alpha: 1).computeLuminance() > 0.5
+        ? Colors.black.withValues(alpha: 0.87)
+        : Colors.white;
+
+    Widget button({
+      required Key key,
+      required String label,
+      required Color background,
+      required Color foreground,
+      required VoidCallback onTap,
+      IconData? icon,
+    }) => Semantics(
+      button: true,
+      child: IosCardPress(
+        key: key,
+        onTap: onTap,
+        baseColor: background,
+        borderRadius: BorderRadius.circular(10),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 34),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, color: foreground),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: AppFontWeights.semibold,
+                  color: foreground,
+                ),
+              ),
+            ],
           ),
-        if (request.realTarget != null &&
-            request.realTarget != request.requestedPath) ...[
-          Text(
-            '${l10n.toolApprovalRequestedPath}: ${request.requestedPath}',
-            style: TextStyle(fontSize: 12, color: fg.body),
-          ),
-          Text(
-            '${l10n.toolApprovalRealTarget}: ${request.realTarget}',
-            style: TextStyle(fontSize: 12, color: fg.body),
-          ),
-        ],
-        if (['list_dir', 'glob', 'grep'].contains(part.toolName))
-          Text(
-            l10n.toolApprovalScopeOnce,
-            style: TextStyle(fontSize: 12, color: fg.muted),
-          ),
-        SwitchToFullAccess(
-          key: WorkspaceToolCardBody.fullAccessKey,
-          conversationId: conversationId,
         ),
-      ],
-    );
-  }
-}
-
-class _ShellTail extends StatelessWidget {
-  const _ShellTail({required this.part, required this.meta, required this.run});
-
-  final WorkspaceToolPart part;
-  final WorkspaceToolMetadata? meta;
-  final ToolRun? run;
-
-  @override
-  Widget build(BuildContext context) {
-    final lines = workspaceOutputTailLines(part: part, meta: meta, run: run);
-    if (lines.isEmpty) return const SizedBox.shrink();
-    final last = lines.length <= 4 ? lines : lines.sublist(lines.length - 4);
-    final fg = chatSurfaceForegroundPalette(context);
-    return Text(
-      last.join('\n'),
-      maxLines: 4,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 12,
-        height: 1.4,
-        fontFamily: workspaceCodeFontFamily(context),
-        color: fg.body,
       ),
     );
-  }
-}
 
-class _TouchedPathChips extends StatelessWidget {
-  const _TouchedPathChips({
-    required this.part,
-    required this.meta,
-    required this.conversationId,
-  });
-
-  final WorkspaceToolPart part;
-  final WorkspaceToolMetadata? meta;
-  final String conversationId;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final files = meta?.files ?? const <WorkspaceToolFile>[];
-    if (files.isEmpty) {
-      final path = workspacePathOf(part, meta: meta);
-      if (path.isEmpty ||
-          !{'read_file', 'write_file', 'edit_file'}.contains(part.toolName)) {
-        return const SizedBox.shrink();
-      }
-      return WorkspaceFileChip(path: path, loading: part.loading);
-    }
-    const limit = 3;
-    final visible = files.take(limit).toList();
-    final overflow = files.length - visible.length;
-
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    return Row(
       children: [
-        for (final file in visible)
-          WorkspaceFileChip(
-            path: file.path,
-            link: file.link,
-            isDirectory: file.isDirectory,
-            conversationId: conversationId,
-          ),
-        if (overflow > 0)
-          IosCardPress(
-            borderRadius: BorderRadius.circular(8),
-            baseColor: Colors.transparent,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            onTap: () => unawaited(
-              showWorkspaceFileList(
-                context,
-                files: files,
-                conversationId: conversationId,
-                title: l10n.workspaceToolRelatedFiles,
-              ),
+        Builder(
+          builder: (anchorContext) => Tooltip(
+            message: l10n.workspaceToolApprovalMore,
+            child: IosIconButton(
+              key: moreKey,
+              icon: Lucide.Ellipsis,
+              size: 16,
+              minSize: 34,
+              padding: const EdgeInsets.all(9),
+              color: fg.body,
+              semanticLabel: l10n.workspaceToolApprovalMore,
+              onTap: () {
+                final box = anchorContext.findRenderObject() as RenderBox?;
+                unawaited(
+                  showAdaptiveActionMenu(
+                    context,
+                    anchor: box == null
+                        ? Offset.zero
+                        : box.localToGlobal(Offset(0, box.size.height)),
+                    items: [
+                      ActionSheetItem(
+                        key: denyWithReasonKey,
+                        icon: Lucide.MessageSquare,
+                        label: l10n.toolApprovalDenyWithReason,
+                        onTap: () => showToolApprovalDenyDialog(
+                          context,
+                          approvals,
+                          request.toolCallId,
+                          conversationId: request.conversationId,
+                        ),
+                      ),
+                      ActionSheetItem(
+                        key: fullAccessKey,
+                        icon: Lucide.ShieldAlert,
+                        label: l10n.toolApprovalSwitchToFullAccess,
+                        onTap: () => unawaited(
+                          setToolPermissionFromUi(
+                            context,
+                            conversationId,
+                            ToolPermissionMode.fullAccess,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
-            child: Text(
-              l10n.workspaceToolMoreFiles(overflow),
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
           ),
-        if (meta?.filesTruncated == true)
-          Text(
-            l10n.workspaceToolFilesTruncated,
-            style: TextStyle(
-              fontSize: 12,
-              color: chatSurfaceForegroundPalette(context).muted,
-            ),
+        ),
+        const Spacer(),
+        button(
+          key: denyKey,
+          label: l10n.workspaceToolDeny,
+          background: _workspaceTonalFill(context),
+          foreground: fg.strong,
+          onTap: () => approvals.deny(
+            request.toolCallId,
+            conversationId: request.conversationId,
           ),
+        ),
+        const SizedBox(width: 8),
+        button(
+          key: allowKey,
+          label: l10n.workspaceToolApprove,
+          icon: Lucide.Check,
+          background: fg.accent,
+          foreground: onAccent,
+          onTap: () => approvals.approve(
+            request.toolCallId,
+            conversationId: request.conversationId,
+          ),
+        ),
       ],
     );
   }

@@ -2206,15 +2206,15 @@ class ChatActions {
     return operation;
   }
 
-  Future<void> _cancelStreamingByIdOnce(
-    String cid, {
-    required bool userRequested,
-  }) async {
-    // Cancel pending tool approval requests for this conversation to prevent
-    // deadlock. Scoped by conversation id: the static deletion entry points
-    // (cancelActiveGenerationFor / cancelActiveGenerationsForAssistant) may
-    // cancel a background conversation while another one is streaming, and a
-    // global cancelAll would deny that other conversation's pending approvals.
+  /// Withdraws what a reply that has ended early was still asking the user:
+  /// tool approvals and questions. Nothing would carry the tool's result
+  /// back, so an approval granted afterwards must not let it run.
+  ///
+  /// Scoped by conversation id: the static deletion entry points
+  /// (cancelActiveGenerationFor / cancelActiveGenerationsForAssistant) may
+  /// cancel a background conversation while another one is streaming, and a
+  /// global cancelAll would deny that other conversation's pending approvals.
+  void _withdrawPendingInteractions(String cid) {
     try {
       contextProvider.read<ToolApprovalService>().cancelForConversation(cid);
     } catch (_) {
@@ -2227,6 +2227,15 @@ class ChatActions {
     } catch (_) {
       // AskUserInteractionService may not be registered yet
     }
+  }
+
+  Future<void> _cancelStreamingByIdOnce(
+    String cid, {
+    required bool userRequested,
+  }) async {
+    // Also prevents a deadlock: a tool handler blocked on an approval would
+    // never return.
+    _withdrawPendingInteractions(cid);
 
     // Reset file processing state on cancel, for this conversation's message
     // only: a global reset would hide a bar another conversation still owns.
@@ -3101,6 +3110,7 @@ class ChatActions {
           state.pendingToolNames[id] =
               '${state.pendingToolNames[id] ?? ''}$toolNameDelta';
         }
+        streamController.handleToolCallDelta(id, state);
       case ToolCallEnd():
         _handleToolCallsChunk(chunk, state);
         _scheduleStreamingCheckpoint(state);
@@ -3512,6 +3522,7 @@ class ChatActions {
     final subscription = _conversationStreams[conversationId];
     state.finishRequestTiming();
     state.finishHandled = true;
+    _withdrawPendingInteractions(conversationId);
     final oauthFailure =
         e is ProviderOAuthException &&
         e.kind == ProviderOAuthFailure.loginRequired;

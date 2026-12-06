@@ -113,25 +113,13 @@ void main() {
   }
 
   testWidgets(
-    'search file chips open the file preview',
+    'file chips open the file preview',
     (tester) async {
       await tester.pumpWidget(
         harness(
-          WorkspaceToolCardBody(
-            part: WorkspaceToolPart(
-              id: 'grep',
-              toolName: 'grep',
-              metadata: const WorkspaceToolMetadata(
-                tool: 'grep',
-                status: 'ok',
-                files: [
-                  WorkspaceToolFile(
-                    path: '/workspace/note.txt',
-                    link: 'kelivo://workspace/note.txt',
-                  ),
-                ],
-              ).toJson(),
-            ),
+          const WorkspaceFileChip(
+            path: '/workspace/note.txt',
+            link: 'kelivo://workspace/note.txt',
             conversationId: 'c1',
           ),
         ),
@@ -204,30 +192,28 @@ void main() {
       const folderPath = '/workspace/folder';
       await tester.pumpWidget(
         harness(
-          WorkspaceToolCardBody(
-            part: WorkspaceToolPart(
-              id: 'list-dir',
-              toolName: 'list_dir',
-              metadata: WorkspaceToolMetadata(
-                tool: 'list_dir',
-                status: 'ok',
-                files: [
-                  for (var i = 0; i < 3; i++)
-                    WorkspaceToolFile(path: '/workspace/item_$i.txt'),
-                  const WorkspaceToolFile(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showWorkspaceFileList(
+                context,
+                title: 'Related files',
+                conversationId: 'c1',
+                files: const [
+                  WorkspaceToolFile(path: '/workspace/item.txt'),
+                  WorkspaceToolFile(
                     path: folderPath,
                     link: 'kelivo://workspace/folder',
                     isDirectory: true,
                   ),
                 ],
-              ).toJson(),
+              ),
+              child: const Text('open-list'),
             ),
-            conversationId: 'c1',
           ),
         ),
       );
 
-      await tester.tap(find.text('+1'));
+      await tester.tap(find.text('open-list'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('folder'));
       await settle(tester);

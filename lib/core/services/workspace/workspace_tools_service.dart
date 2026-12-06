@@ -18,12 +18,10 @@ import '../../models/environment_variable.dart';
 import '../../providers/external_mounts_provider.dart';
 import '../../providers/workspace_provider.dart';
 import '../chat/chat_service.dart';
-import 'conversation_files.dart';
 import 'environment_output_redactor.dart';
 import 'file_link_resolver.dart';
 import 'host_file_tools.dart';
 import 'workspace_file_access.dart';
-import 'workspace_file_coordinator.dart';
 import 'workspace_image_download.dart';
 import '../conversation_tool_permissions.dart';
 import '../../models/tool_permission_mode.dart';
@@ -74,7 +72,6 @@ class WorkspaceToolsService {
   };
 
   static const int _previewLimit = WorkspaceToolMetadata.previewMaxChars;
-  static const int _changedFilesCap = 50;
   static const String _androidShellHint =
       'Uses the Shell path configured in Environment > PRoot settings; '
       'when unset, prefers /bin/bash if available, otherwise /bin/sh. '
@@ -236,8 +233,16 @@ class WorkspaceToolsService {
             _androidShellHint,
           'Use non-interactive flags (e.g. -y). Output is capped; long output is saved',
           'to $outputHint. Network is available on mobile sandboxes.',
+          'Write description before command: the user sees it as the title of this step.',
         ],
         {
+          'description': {
+            'type': 'string',
+            'description':
+                'One short sentence in the user\'s language saying what this '
+                'command does, in the active voice (e.g. "Install project '
+                'dependencies"). No trailing period, no command text.',
+          },
           'command': {
             'type': 'string',
             'description':
@@ -259,7 +264,7 @@ class WorkspaceToolsService {
             'maximum': 3600,
           },
         },
-        ['command'],
+        ['description', 'command'],
       ),
       _fn(
         'read_file',
@@ -457,7 +462,9 @@ class WorkspaceToolsService {
       ..writeln(
         'Cite files as [name](kelivo://workspace/rel/path), outputs as '
         'kelivo://chat/outputs/x.txt, images as ![alt](kelivo://workspace/plot.png). '
-        'Percent-encode each path segment (spaces, non-ASCII); raw UTF-8 is also accepted.',
+        'Percent-encode each path segment (spaces, non-ASCII); raw UTF-8 is also accepted. '
+        'Shell results do not list written files: link or embed any file a '
+        'command produced for the user.',
       )
       ..writeln()
       ..writeln(_engineLine(ctx));
@@ -746,6 +753,9 @@ class WorkspaceToolsService {
 
     final sandboxed = status.sandboxed;
     final needsApproval = ctx.workspace.shellNeedsApproval || !sandboxed;
+    await Directory(ctx.paths.tmpHostRoot).create(recursive: true);
+    // Nothing asynchronous may come between this and the dispatch below: a
+    // grant revoked in such a gap would still start the command.
     await access.permission.authorize(needed: needsApproval, arguments: args);
 
     final timeoutSeconds = (_intArg(args, 'timeout_seconds') ?? 900).clamp(
@@ -768,212 +778,146 @@ class WorkspaceToolsService {
       ...environment,
     };
 
-    await Directory(ctx.paths.tmpHostRoot).create(recursive: true);
     final runtimeRunId = const Uuid().v4();
-    return WorkspaceFileCoordinator.runAll(
-      [
-        ctx.paths.workspaceHostRoot,
-        ctx.sessionDir.path,
-        ctx.paths.resolve(cwd, cwd: cwd).hostPath,
-        for (final mount in ctx.paths.externalMounts)
-          if (!mount.readOnly) mount.host,
-      ],
-      () async {
-        final before = await FileSnapshot.snapshot([
-          Directory(ctx.paths.workspaceHostRoot),
-          ctx.sessionDir,
-        ], checkCancelled: cancellation?.throwIfCancelled);
-        final run = registry.start(
-          toolCallId,
-          tool,
-          command: command,
-          conversationId: conversationId ?? ctx.conversationId,
-          runtimeRunId: runtimeRunId,
-        );
-
-        CommandExited? exited;
-        Object? executionError;
-        void Function()? unregisterCancellation;
-        try {
-          cancellation?.throwIfCancelled();
-          await access.permission.authorize(
-            needed: needsApproval,
-            arguments: args,
-          );
-          cancellation?.throwIfCancelled();
-          unregisterCancellation = cancellation?.onCancel(() {
-            unawaited(runtime.cancel(runtimeRunId));
-          });
-          await for (final event in runtime.run(
-            CommandRequest(
-              runId: runtimeRunId,
-              isCancelled: cancellation?.isCancelled,
-              command: command,
-              shell: ctx.runtimeStatus?.shell,
-              cwd: cwd,
-              timeout: Duration(seconds: timeoutSeconds),
-              env: env,
-              mounts: ctx.paths.mounts,
-            ),
-          )) {
-            switch (event) {
-              case CommandStarted():
-                break;
-              case CommandOutput(:final kind, :final bytes):
-                if (kind == OutputStreamKind.stdout) {
-                  run.appendStdout(bytes);
-                } else {
-                  run.appendStderr(bytes);
-                }
-              case CommandExited():
-                exited = event;
-            }
-          }
-        } catch (e) {
-          executionError = e;
-        } finally {
-          unregisterCancellation?.call();
-          // A failed or cancelled command may still have changed skills.
-          await _refreshSkills();
-        }
-
-        final runStatus = executionError != null || exited == null
-            ? ToolRunStatus.failed
-            : exited.cancelled
-            ? ToolRunStatus.cancelled
-            : exited.timedOut
-            ? ToolRunStatus.timedOut
-            : exited.exitCode == 0
-            ? ToolRunStatus.succeeded
-            : ToolRunStatus.failed;
-        run.complete(
-          status: runStatus,
-          exitCode: exited?.exitCode,
-          retainUntilHandoff: true,
-        );
-        try {
-          final stdout = run.stdoutSoFar;
-          final stderr = run.stderrSoFar;
-
-          final after = await FileSnapshot.snapshot([
-            Directory(ctx.paths.workspaceHostRoot),
-            ctx.sessionDir,
-          ]);
-          final changedHost = FileSnapshot.changedSince(before, after);
-          final files = <WorkspaceToolFile>[];
-          for (final hostPath in changedHost.take(_changedFilesCap)) {
-            final modelPath = ctx.paths.toModelPath(hostPath);
-            try {
-              final resolved = await ctx.paths.resolveReal(modelPath, cwd: cwd);
-              if (!await FileSystemEntity.isFile(resolved.hostPath)) continue;
-              files.add(
-                _fileFor(
-                  ctx,
-                  resolved,
-                  role: before.containsKey(hostPath)
-                      ? WorkspaceFileRole.modified
-                      : WorkspaceFileRole.created,
-                ),
-              );
-            } on PathResolutionException {
-              files.add(
-                WorkspaceToolFile(
-                  path: modelPath,
-                  role: WorkspaceFileRole.modified,
-                ),
-              );
-            } on FileSystemException {
-              // A file removed again before collection is not a remaining output.
-            }
-          }
-          final filesTruncated =
-              changedHost.length > _changedFilesCap ||
-              before.length >= FileSnapshot.defaultMaxEntries ||
-              after.length >= FileSnapshot.defaultMaxEntries;
-
-          if (executionError != null || exited == null) {
-            return _errorResult(
-              tool: tool,
-              error: 'shell_failed',
-              message:
-                  executionError?.toString() ??
-                  'Command ended without an exit event',
-              meta: WorkspaceToolMetadata(
-                tool: tool,
-                status: 'error',
-                code: 'shell_failed',
-                command: command,
-                stdoutPreview: stdout,
-                stderrPreview: stderr,
-                files: files,
-                filesTruncated: filesTruncated,
-              ),
-            );
-          }
-
-          final offload = await ToolOutputOffloader.maybeOffload(
-            toolCallId: toolCallId,
-            stdout: stdout,
-            stderr: stderr,
-            outputsDir: ctx.outputsDir,
-          );
-          final payload = _shellPayload(offload.modelText);
-          payload['exit_code'] = exited.exitCode;
-          payload['duration_ms'] = exited.duration.inMilliseconds;
-          payload['timed_out'] = exited.timedOut;
-          payload['cancelled'] = exited.cancelled;
-          payload['interrupted'] = exited.interrupted;
-          if (run.stdoutTruncated || run.stderrTruncated) {
-            payload['truncated'] = true;
-          }
-          if (files.isNotEmpty) {
-            payload['changed_files'] = [for (final file in files) file.path];
-          }
-          if (filesTruncated) payload['changed_files_truncated'] = true;
-          if (offload.offloadHostPath != null) {
-            final outputFile = ctx.paths.toModelPath(offload.offloadHostPath!);
-            payload['output_file'] = outputFile;
-            payload['truncated'] = true;
-            final resolved = await ctx.paths.resolveReal(outputFile, cwd: cwd);
-            files.add(_fileFor(ctx, resolved, role: WorkspaceFileRole.log));
-          }
-
-          final metaStatus = exited.timedOut
-              ? 'timeout'
-              : exited.cancelled
-              ? 'cancelled'
-              : 'ok';
-          final meta = WorkspaceToolMetadata(
-            tool: tool,
-            status: metaStatus,
-            command: command,
-            exitCode: exited.exitCode,
-            durationMs: exited.duration.inMilliseconds,
-            timedOut: exited.timedOut,
-            cancelled: exited.cancelled,
-            interrupted: exited.interrupted,
-            stdoutPreview: utf16SafeCut(stdout, _previewLimit, keepTail: true),
-            stderrPreview: utf16SafeCut(stderr, _previewLimit, keepTail: true),
-            files: files,
-            filesTruncated: filesTruncated,
-            truncated: payload['truncated'] == true,
-          );
-          await _markToolsUsed(
-            ctx,
-            conversationId: conversationId,
-            status: metaStatus,
-          );
-          return ClientToolResult(jsonEncode(payload), metadata: meta.toJson());
-        } finally {
-          // Model output and metadata now own immutable strings (or the offloaded
-          // file). Only now may the registry evict this completed execution.
-          run.finishHandoff();
-        }
-      },
-      // Shell runs share the installed library across workspaces. Direct file
-      // mutations wait for those runs while independent shells can still overlap.
-      sharedPaths: [ctx.paths.skillsHostDir],
+    final run = registry.start(
+      toolCallId,
+      tool,
+      command: command,
+      conversationId: conversationId ?? ctx.conversationId,
+      runtimeRunId: runtimeRunId,
     );
+
+    CommandExited? exited;
+    Object? executionError;
+    void Function()? unregisterCancellation;
+    try {
+      cancellation?.throwIfCancelled();
+      unregisterCancellation = cancellation?.onCancel(() {
+        unawaited(runtime.cancel(runtimeRunId));
+      });
+      await for (final event in runtime.run(
+        CommandRequest(
+          runId: runtimeRunId,
+          isCancelled: cancellation?.isCancelled,
+          command: command,
+          shell: ctx.runtimeStatus?.shell,
+          cwd: cwd,
+          timeout: Duration(seconds: timeoutSeconds),
+          env: env,
+          mounts: ctx.paths.mounts,
+        ),
+      )) {
+        switch (event) {
+          case CommandStarted():
+            break;
+          case CommandOutput(:final kind, :final bytes):
+            if (kind == OutputStreamKind.stdout) {
+              run.appendStdout(bytes);
+            } else {
+              run.appendStderr(bytes);
+            }
+          case CommandExited():
+            exited = event;
+        }
+      }
+    } catch (e) {
+      executionError = e;
+    } finally {
+      unregisterCancellation?.call();
+      // A failed or cancelled command may still have changed skills.
+      await _refreshSkills();
+    }
+
+    final runStatus = executionError != null || exited == null
+        ? ToolRunStatus.failed
+        : exited.cancelled
+        ? ToolRunStatus.cancelled
+        : exited.timedOut
+        ? ToolRunStatus.timedOut
+        : exited.exitCode == 0
+        ? ToolRunStatus.succeeded
+        : ToolRunStatus.failed;
+    run.complete(
+      status: runStatus,
+      exitCode: exited?.exitCode,
+      retainUntilHandoff: true,
+    );
+    try {
+      final stdout = run.stdoutSoFar;
+      final stderr = run.stderrSoFar;
+
+      if (executionError != null || exited == null) {
+        return _errorResult(
+          tool: tool,
+          error: 'shell_failed',
+          message:
+              executionError?.toString() ??
+              'Command ended without an exit event',
+          meta: WorkspaceToolMetadata(
+            tool: tool,
+            status: 'error',
+            code: 'shell_failed',
+            command: command,
+            stdoutPreview: stdout,
+            stderrPreview: stderr,
+          ),
+        );
+      }
+
+      final offload = await ToolOutputOffloader.maybeOffload(
+        toolCallId: toolCallId,
+        stdout: stdout,
+        stderr: stderr,
+        outputsDir: ctx.outputsDir,
+      );
+      final payload = _shellPayload(offload.modelText);
+      payload['exit_code'] = exited.exitCode;
+      payload['duration_ms'] = exited.duration.inMilliseconds;
+      payload['timed_out'] = exited.timedOut;
+      payload['cancelled'] = exited.cancelled;
+      payload['interrupted'] = exited.interrupted;
+      if (run.stdoutTruncated || run.stderrTruncated) {
+        payload['truncated'] = true;
+      }
+      final files = <WorkspaceToolFile>[];
+      if (offload.offloadHostPath != null) {
+        final outputFile = ctx.paths.toModelPath(offload.offloadHostPath!);
+        payload['output_file'] = outputFile;
+        payload['truncated'] = true;
+        final resolved = await ctx.paths.resolveReal(outputFile, cwd: cwd);
+        files.add(_fileFor(ctx, resolved, role: WorkspaceFileRole.log));
+      }
+
+      final metaStatus = exited.timedOut
+          ? 'timeout'
+          : exited.cancelled
+          ? 'cancelled'
+          : 'ok';
+      final meta = WorkspaceToolMetadata(
+        tool: tool,
+        status: metaStatus,
+        command: command,
+        exitCode: exited.exitCode,
+        durationMs: exited.duration.inMilliseconds,
+        timedOut: exited.timedOut,
+        cancelled: exited.cancelled,
+        interrupted: exited.interrupted,
+        stdoutPreview: utf16SafeCut(stdout, _previewLimit, keepTail: true),
+        stderrPreview: utf16SafeCut(stderr, _previewLimit, keepTail: true),
+        files: files,
+        truncated: payload['truncated'] == true,
+      );
+      await _markToolsUsed(
+        ctx,
+        conversationId: conversationId,
+        status: metaStatus,
+      );
+      return ClientToolResult(jsonEncode(payload), metadata: meta.toJson());
+    } finally {
+      // Model output and metadata now own immutable strings (or the offloaded
+      // file). Only now may the registry evict this completed execution.
+      run.finishHandoff();
+    }
   }
 
   Future<String> _snapshotImage(ToolImage image) async {

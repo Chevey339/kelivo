@@ -28,12 +28,6 @@ class ProducedFileEntry {
 
 const int kProducedFilesLimit = 12;
 
-class ProducedFilesSummary {
-  const ProducedFilesSummary(this.entries, {required this.truncated});
-  final List<ProducedFileEntry> entries;
-  final bool truncated;
-}
-
 final _metadataCache = Expando<(WorkspaceToolMetadata?,)>('produced metadata');
 
 WorkspaceToolMetadata? _metadataFor(WorkspaceToolPart part) =>
@@ -43,19 +37,12 @@ WorkspaceToolMetadata? _metadataFor(WorkspaceToolPart part) =>
 /// Weak per-call entries disappear along with an evicted message snapshot.
 class ProducedFilesSummaryCache {
   List<WorkspaceToolPart>? _parts;
-  ProducedFilesSummary? _summary;
+  List<ProducedFileEntry>? _entries;
 
-  ProducedFilesSummary update(List<WorkspaceToolPart> parts) {
-    if (identical(parts, _parts)) return _summary!;
+  List<ProducedFileEntry> update(List<WorkspaceToolPart> parts) {
+    if (identical(parts, _parts)) return _entries!;
     _parts = parts;
-    return _summary = ProducedFilesSummary(
-      List.unmodifiable(collectProducedFileEntries(parts)),
-      truncated: parts.any(
-        (part) =>
-            part.toolName == 'shell' &&
-            _metadataFor(part)?.filesTruncated == true,
-      ),
-    );
+    return _entries = List.unmodifiable(collectProducedFileEntries(parts));
   }
 }
 
@@ -99,11 +86,9 @@ class _ProducedFilesRowState extends State<ProducedFilesRow> {
 
   @override
   Widget build(BuildContext context) {
-    final summary = _cache.update(widget.parts);
-    final entries = summary.entries;
-    final truncated = summary.truncated;
+    final entries = _cache.update(widget.parts);
     final conversationId = widget.conversationId;
-    if (entries.isEmpty && !truncated) return const SizedBox.shrink();
+    if (entries.isEmpty) return const SizedBox.shrink();
     final visible = entries.length <= kProducedFilesLimit
         ? entries
         : entries.sublist(0, kProducedFilesLimit);
@@ -147,16 +132,6 @@ class _ProducedFilesRowState extends State<ProducedFilesRow> {
                 fontWeight: AppFontWeights.medium,
                 color: Theme.of(context).colorScheme.primary,
               ),
-            ),
-          ),
-        if (truncated)
-          Text(
-            l10n.workspaceToolFilesTruncated,
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.55),
             ),
           ),
       ],

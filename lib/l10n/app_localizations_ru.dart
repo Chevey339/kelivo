@@ -10785,7 +10785,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get workspaceToolTimeout => 'тайм-аут';
 
   @override
-  String get workspaceToolCancelled => 'отменено';
+  String get workspaceToolCancelled => 'остановлено';
 
   @override
   String get workspaceToolInterrupted => 'прервано';
@@ -10872,10 +10872,77 @@ class AppLocalizationsRu extends AppLocalizations {
   String get workspaceToolTitleListDir => 'Список каталога';
 
   @override
-  String get workspaceToolTitleGlob => 'Glob';
+  String get workspaceToolTitleGlob => 'Найти файлы';
 
   @override
-  String get workspaceToolTitleGrep => 'Grep';
+  String get workspaceToolTitleGrep => 'Поиск в файлах';
+
+  @override
+  String workspaceToolStepRead(String name) {
+    return 'Чтение $name';
+  }
+
+  @override
+  String workspaceToolStepView(String name) {
+    return 'Просмотр $name';
+  }
+
+  @override
+  String workspaceToolStepWrite(String name) {
+    return 'Запись $name';
+  }
+
+  @override
+  String workspaceToolStepEdit(String name) {
+    return 'Редактирование $name';
+  }
+
+  @override
+  String workspaceToolStepList(String path) {
+    return 'Список $path';
+  }
+
+  @override
+  String workspaceToolStepGlob(String pattern) {
+    return 'Найти $pattern';
+  }
+
+  @override
+  String workspaceToolStepGrep(String pattern) {
+    return 'Поиск «$pattern»';
+  }
+
+  @override
+  String get workspaceToolGroupTitle => 'Просмотр файлов';
+
+  @override
+  String workspaceToolGroupSteps(int count) {
+    return '$count шаг(ов)';
+  }
+
+  @override
+  String get workspaceToolStop => 'Остановить эту команду';
+
+  @override
+  String get workspaceToolWaitingOutput => 'Ожидание вывода…';
+
+  @override
+  String workspaceToolShowHiddenLines(int count) {
+    return 'Показать скрытые строки: $count';
+  }
+
+  @override
+  String get workspaceToolApprovalMore => 'Ещё';
+
+  @override
+  String workspaceToolDurationMin(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String workspaceToolDurationMinSec(int minutes, int seconds) {
+    return '$minutes мин $seconds с';
+  }
 
   @override
   String workspaceToolCount(int count) {
@@ -11726,7 +11793,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String workspaceToolExitCode(int code) {
-    return 'exit $code';
+    return 'код выхода $code';
   }
 
   @override
