@@ -50,6 +50,10 @@ import 'package:Kelivo/core/providers/user_provider.dart';
 import 'package:Kelivo/core/providers/world_book_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
+import 'package:Kelivo/core/services/api/chat_api_service.dart';
+import 'package:Kelivo/core/services/tools/generate_image_tool.dart';
+import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
+import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/features/home/services/message_builder_service.dart';
 import 'package:Kelivo/features/home/services/ocr_service.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -133,6 +137,16 @@ class _Stream extends Fake implements stream_ctrl.StreamController {}
 class _Generation extends Fake implements GenerationController {
   _Generation([this.tools = const []]);
   final List<Map<String, dynamic>> tools;
+  @override
+  ToolCallHandler? buildToolCallHandler(
+    SettingsProvider settings,
+    Assistant? assistant, {
+    ToolApprovalService? approvalService,
+    AskUserInteractionService? askUserService,
+    String? conversationId,
+    McpToolRouteSnapshot? mcpRouteSnapshot,
+    WorkspaceToolContext? workspaceContext,
+  }) => null;
   @override
   Map<String, String>? buildCustomHeaders(Assistant? assistant) => null;
   @override
@@ -1273,6 +1287,124 @@ void main() {
   Future<void> append(ChatMessage message) async {
     await repository.putMessage(message);
     chat.storedMessages.add(message);
+  }
+
+  for (final ocr in [false, true]) {
+    testWidgets(
+      'new image references extend user messages without changing tool definitions: OCR=$ocr',
+      (tester) async {
+        await mount(tester);
+        await tester.runAsync(() async {
+          if (ocr) {
+            await settings.setOcrModel('Test', 'opaque');
+            await settings.setOcrEnabled(true);
+            builder = MessageBuilderService(
+              chatService: chat,
+              contextProvider: context,
+              ocrHandler: (paths, {revisionId, session, requestId}) async =>
+                  'OCR text',
+            );
+          }
+          final schema = GenerateImageTool.definition(allowReferences: true);
+          final service = generation([schema]);
+          ChatMessage upload(String owner, MessagePart image) => ChatMessage(
+            id: owner,
+            conversationId: 'one',
+            role: 'user',
+            parts: [const TextPart('edit this'), image],
+          );
+          final a = upload(
+            'u1',
+            const FilePart(
+              uri: 'data:image/png;base64,AQID',
+              name: 'drawing.png',
+              mime: 'application/octet-stream',
+            ),
+          );
+          final b = upload(
+            'u2',
+            const ImagePart(
+              uri: 'data:image/png;base64,BAUG',
+              mime: 'image/png',
+            ),
+          );
+          final idA = RequestImageContext.collect([a]).single.handle;
+          final idB = RequestImageContext.collect([b]).single.handle;
+          await append(a);
+          final first = await prepare(service);
+          String content(PreparedGeneration request, String owner) =>
+              request.apiMessages.singleWhere(
+                    (m) => m[imageContextOwnerKey] == owner,
+                  )['content']
+                  as String;
+          expect(first.toolDefs, [schema]);
+          expect(content(first, 'u1'), contains(idA));
+          expect((await preview(service)).historyText, contains(idA));
+          final original = content(first, 'u1');
+          await first.imageContext!.prepareMessages(
+            first.apiMessages,
+            first.lastUserImagePaths,
+            parseMarkdownImages: false,
+            allowRemoteImages: true,
+            includeGeneratedReferences: true,
+          );
+          expect(content(first, 'u1'), original);
+          expect(first.imageContext!.activeHandles, {idA});
+          await append(
+            ChatMessage(
+              id: 'a1',
+              conversationId: 'one',
+              role: 'assistant',
+              content: 'done',
+            ),
+          );
+          await append(b);
+          final second = await prepare(service);
+          expect(second.toolDefs, first.toolDefs);
+          expect(content(second, 'u1'), content(first, 'u1'));
+          expect(content(second, 'u2'), contains(idB));
+          expect(content(second, 'u2'), isNot(contains(idA)));
+          final previewed = await preview(service);
+          expect(previewed.tools, second.toolDefs);
+          expect(previewed.historyText, contains(idA));
+          expect(previewed.historyText, contains(idB));
+          final compaction = await ChatApiService.prepareNativeCompactionBody(
+            config: settings.getProviderConfig('Test'),
+            modelId: 'opaque',
+            messages: previewed.apiMessages,
+            imageContext: previewed.imageContext,
+            tools: previewed.tools,
+          );
+          expect(
+            jsonEncode(compaction['input']),
+            isNot(contains('Attached image IDs')),
+          );
+          expect(jsonEncode(compaction['input']), contains('edit this'));
+          expect(
+            previewed.apiMessages.singleWhere(
+              (m) => m[imageContextOwnerKey] == 'u1',
+            )['content'],
+            content(second, 'u1'),
+          );
+          expect(
+            second.imageContext!.generationReference(
+              idA,
+              allowedMessages: {'u1', 'u2'},
+              currentSettings: const ImageContextSettings(),
+            ),
+            isNull,
+          );
+          expect(
+            second.imageContext!.generationReference(
+              idB,
+              allowedMessages: {'u1', 'u2'},
+              currentSettings: const ImageContextSettings(),
+            ),
+            isNotNull,
+          );
+        });
+      },
+    );
   }
 
   Future<void> recordInput(

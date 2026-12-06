@@ -70,7 +70,11 @@ class ChatApiService {
       final body = await buildOpenAIResponsesBody(
         nativeResponsesConfig(config),
         modelId,
-        RequestHistoryContext.identify(messages),
+        RequestHistoryContext.identify(
+          imageContext == null
+              ? messages
+              : messages.map(imageContext.nativeCompactionMessage).toList(),
+        ),
         tools: tools,
         stream: stream,
       );

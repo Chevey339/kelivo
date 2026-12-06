@@ -18,23 +18,6 @@ abstract final class GenerateImageTool {
         _ => false,
       };
 
-  static Map<String, dynamic> withCurrentAttachments(
-    Map<String, dynamic> tool,
-    List<String> imageIds,
-  ) {
-    if (imageIds.isEmpty || !acceptsReferences(tool)) return tool;
-    final function = tool['function'] as Map<String, dynamic>;
-    return {
-      ...tool,
-      'function': {
-        ...function,
-        'description':
-            '${function['description']}\n\n'
-            'Latest user message image IDs, in attachment order: ${imageIds.join(', ')}.',
-      },
-    };
-  }
-
   static List<ImagePart> attachments(Map<String, dynamic>? metadata) {
     final raw = metadata?[attachmentKey];
     final batch = metadata?[batchKey];
@@ -105,7 +88,7 @@ The image is saved in Creation and appears in the conversation automatically. Do
                 if (minReferences > 0) 'minItems': minReferences,
                 if (maxReferences != null) 'maxItems': maxReferences,
                 'description':
-                    'Use the exact img_ identifiers of conversation images from the messages or a view_image listing.'
+                    'Use exact img_ identifiers from the messages or a view_image listing. With history recall off, use attachments from the current user message or generated images still in context.'
                     '${minReferences > 0 ? ' A reference image is required.' : ' Omit to create a new image.'}',
               },
           },

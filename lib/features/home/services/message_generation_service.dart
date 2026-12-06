@@ -961,15 +961,9 @@ class MessageGenerationService {
           )
         : null;
 
-    final currentImageIds = imageContext?.currentGenerationReferenceIds;
     return PreparedGeneration(
       apiMessages: apiMessages,
-      toolDefs: currentImageIds == null || currentImageIds.isEmpty
-          ? toolDefs
-          : [
-              for (final tool in toolDefs)
-                GenerateImageTool.withCurrentAttachments(tool, currentImageIds),
-            ],
+      toolDefs: toolDefs,
       onToolCall: onToolCall,
       hasBuiltInSearch: hasBuiltInSearch,
       lastUserImagePaths: lastUserImagePaths,

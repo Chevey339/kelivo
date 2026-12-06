@@ -332,6 +332,81 @@ void main() {
     },
   );
   test(
+    'carried upload exposes only the selected edit ID including frozen Responses input',
+    () async {
+      final uploads = RequestImageContext.collect([
+        ChatMessage(
+          id: 'old',
+          role: 'user',
+          conversationId: 'chat',
+          parts: const [
+            ImagePart(uri: pixels),
+            ImagePart(uri: 'data:image/png;base64,ZA=='),
+          ],
+        ),
+      ]);
+      final selected = uploads.first;
+      final context = RequestImageContext(
+        settings: const ImageContextSettings(),
+        images: uploads,
+        latestUserId: 'old',
+      );
+      final wire = textWire('user', 'edited', images: [selected.reference]);
+      final carried = <String, dynamic>{
+        'role': 'user',
+        'content': 'edited',
+        imageContextOwnerKey: '${carriedPrefix}op:old',
+        carriedImageHandlesKey: [selected.handle],
+        carriedWireKey: wire,
+      };
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await context.prepareMessages(
+          [carried],
+          [],
+          parseMarkdownImages: false,
+          allowRemoteImages: true,
+          includeGeneratedReferences: true,
+        );
+        final hint = '[Attached image IDs: ${selected.handle}]';
+        expect(carried['content'], 'edited\n\n$hint');
+        expect(
+          carried[carriedWireKey],
+          textWire('user', 'edited\n\n$hint', images: [selected.reference]),
+        );
+        expect(context.activeHandles, {selected.handle});
+      }
+      final original = context.nativeCompactionMessage(carried);
+      expect(original['content'], 'edited');
+      expect(original[carriedWireKey], wire);
+      for (final excludeAll in [false, true]) {
+        final replay = {...original};
+        final filtered = RequestImageContext(
+          settings: ImageContextSettings(
+            excluded: {
+              uploads.last.exclusionKey,
+              if (excludeAll) selected.exclusionKey,
+            },
+          ),
+          images: uploads,
+          latestUserId: 'old',
+        );
+        await filtered.prepareMessages(
+          [replay],
+          [],
+          parseMarkdownImages: false,
+          allowRemoteImages: true,
+          includeGeneratedReferences: true,
+        );
+        final text = excludeAll
+            ? 'edited'
+            : 'edited\n\n[Attached image IDs: ${selected.handle}]';
+        expect(replay['content'], text);
+        expect(carriedWireText(replay[carriedWireKey]), text);
+      }
+    },
+  );
+
+  test(
     'automatic carry retains the chosen user image through both projections',
     () async {
       final original = image(1, source: ContextImageSource.user);
