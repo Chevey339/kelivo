@@ -1,5 +1,7 @@
 import '../../model/widgets/model_select_sheet.dart';
-import '../../../shared/widgets/ios_settings_rows.dart';
+import '../../../desktop/widgets/desktop_select_dropdown.dart';
+import '../../../shared/widgets/action_sheet.dart';
+import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../utils/utf16_safe_cut.dart';
 import 'package:flutter/material.dart';
@@ -17,41 +19,161 @@ import 'context_dialog.dart';
 import '../../../shared/responsive/screen_type_helper.dart';
 import '../../../utils/platform_utils.dart';
 
-/// The chat model, a specific summary model, or the server's Responses compactor.
-Future<({bool native, String? provider, String? model})?> pickCompressionModel(
+Future<ModelSelection?> pickCompressionModel(
   BuildContext context, {
   required String? provider,
   required String? model,
-  required bool native,
-}) async {
-  final l = AppLocalizations.of(context)!;
-  var server = false;
-  final selected = await showModelSelector(
-    context,
-    initialProviderKey: provider,
-    initialModelId: model,
-    allowInherit: true,
-    inheritLabel: l.compressionChatModel,
-    extraAction: (picker) => IosNavRow(
-      label: l.compressionNativeTitle,
-      icon: LucideIcons.server,
-      labelMaxLines: 2,
-      trailing: native
-          ? const Icon(LucideIcons.check, size: 16)
-          : const SizedBox.shrink(),
-      onTap: () {
-        server = true;
-        Navigator.of(picker).pop();
-      },
-    ),
-  );
-  if (server) return (native: true, provider: null, model: null);
-  if (selected == null) return null;
-  return (
-    native: false,
-    provider: selected.isInherit ? null : selected.providerKey,
-    model: selected.isInherit ? null : selected.modelId,
-  );
+}) => showModelSelector(
+  context,
+  initialProviderKey: provider,
+  initialModelId: model,
+  allowInherit: true,
+  pinInheritAction: true,
+  inheritLabel: AppLocalizations.of(context)!.compressionChatModel,
+);
+
+/// A short list of choices. The desktop menu anchors to the value on the right.
+class CompressionSelectRow<T> extends StatelessWidget {
+  const CompressionSelectRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onSelected,
+  });
+  final String label;
+  final T value;
+  final List<DesktopSelectOption<T>> options;
+  final ValueChanged<T>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    if (PlatformUtils.isDesktopTarget || ResponsiveHelper.isDesktop(context)) {
+      return CompressionSettingRow(
+        label: label,
+        trailing: Flexible(
+          child: DesktopSelectDropdown<T>(
+            semanticLabel: label,
+            value: value,
+            options: options,
+            compact: true,
+            minHeight: 32,
+            minWidth: 90,
+            enabled: onSelected != null,
+            onSelected: (value) => onSelected?.call(value),
+          ),
+        ),
+      );
+    }
+    return CompressionSettingRow(
+      label: label,
+      value: options.firstWhere((option) => option.value == value).label,
+      onTap: onSelected == null
+          ? null
+          : () => showMobileActionSheet(
+              context,
+              title: label,
+              items: [
+                for (final option in options)
+                  ActionSheetItem(
+                    label: option.label,
+                    checked: option.value == value,
+                    onTap: () => onSelected!(option.value),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+class CompressionMethodRow extends StatelessWidget {
+  const CompressionMethodRow({
+    super.key,
+    required this.native,
+    required this.onChanged,
+  });
+  final bool native;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return CompressionSelectRow<bool>(
+      label: l.compressionMethod,
+      value: native,
+      options: [
+        DesktopSelectOption(value: false, label: l.compressionTextSummary),
+        DesktopSelectOption(value: true, label: l.compressionViaServer),
+      ],
+      onSelected: onChanged,
+    );
+  }
+}
+
+/// The same optional context settings can be saved globally or for one chat.
+class CompressionReferenceSettings extends StatelessWidget {
+  const CompressionReferenceSettings({
+    super.key,
+    required this.config,
+    required this.native,
+    required this.onChanged,
+  });
+  final CompressionConfig config;
+  final bool native;
+  final ValueChanged<Map<String, dynamic>>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    Widget toggle(String label, String key, bool value, {bool enabled = true}) {
+      final editable = enabled && onChanged != null;
+      void change(bool next) => onChanged?.call({key: next});
+      return CompressionSettingRow(
+        label: label,
+        onTap: editable ? () => change(!value) : null,
+        trailing: IosSwitch(
+          semanticLabel: label,
+          value: value,
+          onChanged: editable ? change : null,
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!native) ...[
+          toggle(
+            l.compressionReference,
+            'includeReference',
+            config.includeReference,
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14),
+            child: Opacity(
+              opacity: config.includeReference ? 1 : .55,
+              child: toggle(
+                l.compressionInstructionInjections,
+                'includeInstructionInjections',
+                config.includeReference && config.includeInstructionInjections,
+                enabled: config.includeReference,
+              ),
+            ),
+          ),
+        ],
+        toggle(
+          l.compressionToolReferences,
+          'replaceConsumedTools',
+          config.replaceConsumedTools,
+        ),
+        toggle(
+          l.compressionSummaryScan,
+          'summaryInWorldBookScan',
+          config.summaryInWorldBookScan,
+        ),
+      ],
+    );
+  }
 }
 
 Future<T?> showCompressionSheetOrDialog<T>(
@@ -404,6 +526,9 @@ class _CompressionNumberRowState extends State<CompressionNumberRow> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final desktop =
+        PlatformUtils.isDesktopTarget || ResponsiveHelper.isDesktop(context);
+    final fieldHeight = desktop ? 32.0 : 36.0;
     final unitWidth = widget.unit == null
         ? 32.0
         : (widget.unit!.characters.length * 7.0 + 8).clamp(32.0, 88.0);
@@ -423,11 +548,15 @@ class _CompressionNumberRowState extends State<CompressionNumberRow> {
         keyboardType: TextInputType.numberWithOptions(
           decimal: widget.allowDecimal,
         ),
-        fieldWidth: 120 + unitWidth - 32,
+        fieldWidth: (desktop ? 92 : 104) + unitWidth - 32,
+        compactInlineHeight: fieldHeight,
         textAlign: TextAlign.end,
         compact: true,
         selectAllOnFocus: true,
-        outerPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        outerPadding: EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: (44 - fieldHeight) / 2,
+        ),
         suffix: widget.unit == null
             ? null
             : SizedBox(
@@ -443,7 +572,7 @@ class _CompressionNumberRowState extends State<CompressionNumberRow> {
               ),
         suffixIconConstraints: BoxConstraints.tightFor(
           width: unitWidth,
-          height: 44,
+          height: fieldHeight,
         ),
         onChanged: widget.onChanged,
       ),

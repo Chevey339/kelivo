@@ -298,7 +298,7 @@ enum CompressionRecoveryTarget {
     model => l10n.compressContextModelLabel,
     template => l10n.compressionTemplate,
     range => l10n.compressionManualRange,
-    nativeMode => l10n.compressionNativeTitle,
+    nativeMode => l10n.compressionMethod,
   };
 }
 

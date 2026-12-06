@@ -15,6 +15,8 @@ import 'package:Kelivo/core/models/native_compaction.dart';
 import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/models/instruction_injection.dart';
 import 'package:Kelivo/core/models/world_book.dart';
+import 'package:Kelivo/core/models/scheduled_task.dart';
+import 'package:Kelivo/core/services/scheduled_task_text_executor.dart';
 import 'package:Kelivo/core/services/memory/memory_prompts.dart';
 import 'package:Kelivo/core/models/memory_entry.dart';
 import 'package:Kelivo/core/models/message_part.dart';
@@ -694,6 +696,90 @@ void main() {
     },
   );
 
+  testWidgets(
+    'scheduled context respects changes to summary World Book matching',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        await seedUser('Original message');
+        await repository.appendContextOperation(
+          'one',
+          ContextOperation(
+            id: 'prior',
+            kind: ContextOperationKind.compress,
+            sourceGroups: const ['user'],
+            anchorGroupId: 'user',
+            appliedAfterGroupId: 'user',
+            dependencies: const [],
+            createdAt: DateTime(2026),
+            summary: 'SUMMARY_ONLY',
+          ),
+          expectedFingerprint: ContextHistory.fingerprint(
+            chat.storedMessages,
+            const [],
+          ),
+        );
+        await books.addBook(
+          const WorldBook(
+            id: 'book',
+            entries: [
+              WorldBookEntry(
+                id: 'match',
+                keywords: ['SUMMARY_ONLY'],
+                content: 'BOOK_MATCH',
+              ),
+            ],
+          ),
+        );
+        await books.setActiveBookIds(['book'], assistantId: 'assistant');
+        final executor = ScheduledTaskTextExecutor(
+          chat: chat,
+          settings: settings,
+          assistants: assistants,
+          promptConfiguration: (_) => null,
+          busy: (_) => false,
+          buildContext: (_, assistant, conversation, model) =>
+              builder.buildDetachedTextContext(
+                assistant: assistant,
+                conversation: conversation,
+                modelId: model,
+                settings: settings,
+              ),
+        );
+        const task = ScheduledTask(
+          id: 'scheduled',
+          name: 'Follow-up',
+          prompt: 'Continue',
+          assistantId: 'assistant',
+          mode: ScheduledTaskMode.followUp,
+          conversationId: 'one',
+          hour: 12,
+          minute: 0,
+        );
+        final initial = await executor.revision(task);
+        for (final scan in [true, false]) {
+          await chat.setCompressionOverrides('one', {
+            'summaryInWorldBookScan': scan,
+          });
+          final messages = await executor.buildContext(
+            task,
+            assistants.getById('assistant')!,
+            chat.getConversation('one'),
+            'opaque',
+          );
+          final text = jsonEncode(messages);
+          expect(text, contains('SUMMARY_ONLY'));
+          expect(text.contains('BOOK_MATCH'), scan);
+          expect(text, isNot(contains('_contextSummary')));
+          expect(
+            executor.sameConfiguration(initial, await executor.revision(task)),
+            !scan,
+          );
+        }
+      });
+    },
+  );
+
   testWidgets('compression respects history and reference settings', (
     tester,
   ) async {
@@ -784,6 +870,12 @@ void main() {
                 sticky: 5,
               ),
               WorldBookEntry(
+                id: 'summary-reference',
+                keywords: ['PAST_SUMMARY'],
+                content: 'MATCHED_FROM_SUMMARY',
+                scanDepth: 100,
+              ),
+              WorldBookEntry(
                 id: 'future',
                 keywords: ['FUTURE_TRIGGER'],
                 content: 'FUTURE_REFERENCE',
@@ -855,6 +947,34 @@ void main() {
           expect(reference, isNot(contains('SUPERSEDED_MEMORY')));
           expect(reference, isNot(contains('FUTURE_')));
         }
+        // Preview and trial generation use this form's unsaved choices.
+        for (final scan in [true, false]) {
+          final defaults = CompressionConfig(
+            includeReference: true,
+            summaryInWorldBookScan: !scan,
+          );
+          await settings.setCompressionDefaults(defaults);
+          final overrides = {'summaryInWorldBookScan': scan};
+          final draft = CompressContextOptions.fromJson({
+            ...options.toJson(),
+            'settingsOverrides': overrides,
+          });
+          final preview = await vm.previewCompressionRequest(
+            'one',
+            draft,
+            defaults.forConversation(overrides),
+            history: Future.value(history),
+          );
+          final trial = await vm.buildCompressionRequest('one', options: draft);
+          expect(preview.prompt.contains('MATCHED_FROM_SUMMARY'), scan);
+          expect(
+            (await trial.loadReference!(
+              selection,
+            )).contains('MATCHED_FROM_SUMMARY'),
+            scan,
+          );
+          expect(settings.compressionDefaults.summaryInWorldBookScan, !scan);
+        }
         expect((await preview(g)).injectionsText, contains(card.prompt));
         await assistants.updateAssistant(
           assistants.getById('assistant')!.copyWith(useUserProfile: false),
@@ -866,6 +986,7 @@ void main() {
           messages: selection.input,
           promptTime: DateTime(2026),
           includeInstructionInjections: false,
+          summaryInWorldBookScan: false,
         );
         expect(optedOut, contains('Ordinary reference memory'));
         expect(optedOut, isNot(contains('<user_profile')));
@@ -878,7 +999,10 @@ void main() {
         final orphanPreview = await vm.previewCompressionRequest(
           'one',
           options,
-          const CompressionConfig(),
+          const CompressionConfig(
+            includeReference: true,
+            includeInstructionInjections: true,
+          ),
           history: Future.value(history),
         );
         expect(orphanPreview.prompt, contains(card.prompt));
@@ -893,6 +1017,7 @@ void main() {
           messages: summaries,
           promptTime: DateTime(2026),
           includeInstructionInjections: false,
+          summaryInWorldBookScan: false,
         );
         expect(summaryReference, isNot(contains('FUTURE_')));
       } finally {
@@ -940,7 +1065,7 @@ void main() {
           final request = await vm.buildCompressionRequest(
             'one',
             options: options,
-            configOverride: const CompressionConfig(),
+            configOverride: const CompressionConfig(includeReference: true),
           );
           final selection = selectCompressionHistory(
             chat.storedMessages,

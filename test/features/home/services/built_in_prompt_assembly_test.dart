@@ -417,6 +417,7 @@ void main() {
           ],
           promptTime: DateTime.utc(2026),
           includeInstructionInjections: true,
+          summaryInWorldBookScan: false,
         );
         final texts = ['BEFORE', persona, 'Use short paragraphs.', 'AFTER'];
         var lastIndex = -1;

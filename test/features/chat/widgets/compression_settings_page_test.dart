@@ -7,6 +7,7 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/features/chat/widgets/compression_settings_page.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import '../../../support/business_test_harness.dart';
+import '../../../support/compression_options_pump.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -69,6 +70,23 @@ void main() {
         expect(find.text(l.compressionManageTemplates), findsOneWidget);
         expect(find.text(l.compressionTrigger), findsNothing);
         expect(find.text(l.compressionAutoNotify), findsNothing);
+        await openCompressionChoice<bool>(tester, l.compressionMethod);
+        await tester.tap(find.text(l.compressionViaServer));
+        await tester.pumpAndSettle();
+        expect(settings.compressionDefaults.nativeEnabled, isTrue);
+        expect(find.text(l.compressContextModelLabel), findsNothing);
+        await tester.tap(find.text(l.compressionSummaryContent));
+        await tester.pumpAndSettle();
+        expect(find.text(l.compressionReference), findsNothing);
+        expect(find.text(l.compressionSummaryScan), findsOneWidget);
+        await openCompressionChoice<bool>(tester, l.compressionMethod);
+        await tester.tap(find.text(l.compressionTextSummary));
+        await tester.pumpAndSettle();
+        expect(settings.compressionDefaults.nativeEnabled, isFalse);
+        expect(find.text(l.compressContextModelLabel), findsOneWidget);
+        expect(find.text(l.compressionReference), findsOneWidget);
+        await tester.tap(find.text(l.compressionSummaryContent));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(l.compressionAutoTitle));
         await tester.pumpAndSettle();
         expect(settings.compressionDefaults.mode, AutoCompressionMode.auto);

@@ -29382,10 +29382,10 @@ abstract class AppLocalizations {
   /// **'Auto compression planning window'**
   String get compressionWindow;
 
-  /// Main switch in the text compression details for including background information in the summary request. It also controls the availability of the instruction injection option. No placeholders.
+  /// Switch in the manual and global compression settings. Opts in to referencing the system prompt, matching world book entries and saved memory for the summarized history.
   ///
   /// In en, this message translates to:
-  /// **'Use background references'**
+  /// **'Use system prompt, world book and memory'**
   String get compressionReference;
 
   /// Help below the background references switch in text compression settings. The assistant’s system prompt, world book entries matched to the selected history, and memory snapshots saved in that range help explain context. The chat history establishes events and character knowledge. No placeholders.
@@ -29394,10 +29394,10 @@ abstract class AppLocalizations {
   /// **'The summary can draw on the assistant’s system prompt, world book entries matched to this part of the chat, and memories saved at the time. The chat history establishes what happened and what each character knows.'**
   String get compressionReferenceHint;
 
-  /// Switch under background references in text compression settings. Enables sending the instruction cards selected for the chat as reference material to the model generating a summary. No placeholders.
+  /// Nested switch that adds this chat’s enabled instruction cards to a text summary when background references are enabled. Off by default.
   ///
   /// In en, this message translates to:
-  /// **'Use instruction injections as references'**
+  /// **'Include instruction injections'**
   String get compressionInstructionInjections;
 
   /// Help below the instruction injection switch in text compression settings. Describes the selected chat instruction cards being sent as background material for the summary. No placeholders.
@@ -29406,10 +29406,10 @@ abstract class AppLocalizations {
   /// **'Send the instruction cards enabled for this chat to the summary model as background references.'**
   String get compressionInstructionInjectionsHint;
 
-  /// Switch label for replacing already-consumed tool results with references.
+  /// Optional compression setting that replaces already-read tool results with references when tools are available.
   ///
   /// In en, this message translates to:
-  /// **'Keep only references to tool results already read'**
+  /// **'Use references for read tool results'**
   String get compressionToolReferences;
 
   /// Hint noting this only applies with tool access, keeps latest unread results, and allows read-only recall.
@@ -29418,10 +29418,10 @@ abstract class AppLocalizations {
   /// **'Only applies when tools are available. The latest unread results are kept in full. Results already read are kept as references — you can look them up, but not edit them.'**
   String get compressionToolReferencesHint;
 
-  /// Switch label for including summaries in world book keyword matching.
+  /// Optional compression setting that includes summary text when matching world book keywords in this conversation.
   ///
   /// In en, this message translates to:
-  /// **'Also match world-book keywords against the summary'**
+  /// **'Match world book keywords in summaries'**
   String get compressionSummaryScan;
 
   /// Label/button meaning the compression model follows the current chat model; also shown as a subtitle.
@@ -35339,10 +35339,10 @@ abstract class AppLocalizations {
   /// **'Continue in a new chat'**
   String get compressionContinueInNewChat;
 
-  /// Current compression method shown in place of a summary model when the server processes the chat.
+  /// Compression method that asks the current chat provider to compact context using its OpenAI Responses endpoint.
   ///
   /// In en, this message translates to:
-  /// **'Server compaction'**
+  /// **'OpenAI server compaction'**
   String get compressionViaServer;
 
   /// Short value for a compression model that follows the active chat model.
@@ -35416,6 +35416,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{1 part complete} other{{count} parts complete}}'**
   String compressionPartsDone(int count);
+
+  /// Short selector in manual compression and global compression settings for text summaries or OpenAI server compaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression method'**
+  String get compressionMethod;
+
+  /// Compression method that asks the selected summary model to generate a text summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Text summary'**
+  String get compressionTextSummary;
+
+  /// Expandable section in manual compression for optional reference sources, tool references and world book matching in this conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Background and tools'**
+  String get compressionBackgroundAndTools;
 }
 
 class _AppLocalizationsDelegate

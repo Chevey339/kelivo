@@ -2773,6 +2773,7 @@ class ChatActions {
                     'includeReference': current.includeReference,
                     'includeInstructionInjections':
                         current.includeInstructionInjections,
+                    'summaryInWorldBookScan': current.summaryInWorldBookScan,
                   }),
             carryBudgetTokens: carryBudgetTokens,
             summaryTokenBudget: summaryTokens,

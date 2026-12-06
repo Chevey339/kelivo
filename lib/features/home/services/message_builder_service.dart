@@ -269,7 +269,7 @@ class MessageBuilderService {
     }
     messages.insertAll(0, [
       for (final summary in summaries)
-        {'role': 'user', 'content': summary.content},
+        {'role': 'user', 'content': summary.content, '_contextSummary': true},
     ]);
     if (conversation == null) {
       for (final message in assistant.presetMessages) {
@@ -2370,6 +2370,7 @@ class MessageBuilderService {
     // Historical summaries evaluate only their supplied range, without live
     // activation timers or an expansion back into the current conversation.
     bool restrictToSourceMessages = false,
+    bool? scanSummaries,
     bool persistActivation = true,
     void Function(String content)? deferAfterSystemPrompt,
     void Function(int before, int after)? onActivationPersisted,
@@ -2398,6 +2399,8 @@ class MessageBuilderService {
       final previous = !restrictToSourceMessages && rawState is Map
           ? Map<String, dynamic>.from(rawState)
           : <String, dynamic>{};
+      // With no active books there is only work if prior activation needs clearing.
+      if (books.isEmpty && (!persistActivation || previous.isEmpty)) return;
       bool isChatMessage(ChatMessage message) =>
           (message.role == 'user' || message.role == 'assistant') &&
           (!message.isStreaming ||
@@ -2452,25 +2455,33 @@ class MessageBuilderService {
           ...requestHistory.skip(lastRecorded + 1),
         ];
       }
-      final scanSummary = conversation == null
-          ? true
-          : (await chatService.compressionConfig(
-              conversation.id,
-              compressionDefaults,
-            )).summaryInWorldBookScan;
+      bool isSummary(Map<String, dynamic> message) {
+        final owner = message[imageContextOwnerKey];
+        // Carried originals have their own owner and remain eligible to match.
+        return owner is String
+            ? owner.startsWith(ContextOperation.summaryPrefix)
+            : message['_contextSummary'] == true;
+      }
+
+      var scanMessages = apiMessages;
+      if (apiMessages.any(isSummary)) {
+        final include =
+            scanSummaries ??
+            (conversation == null
+                ? compressionDefaults.summaryInWorldBookScan
+                : (await chatService.compressionConfig(
+                    conversation.id,
+                    compressionDefaults,
+                  )).summaryInWorldBookScan);
+        if (!include) {
+          scanMessages = apiMessages
+              .where((message) => !isSummary(message))
+              .toList();
+        }
+      }
       final result = WorldBookActivation.evaluate(
         books: books,
-        scanMessages: scanSummary
-            ? apiMessages
-            : apiMessages
-                  .where(
-                    (message) =>
-                        !(message[imageContextOwnerKey]?.toString().startsWith(
-                              ContextOperation.summaryPrefix,
-                            ) ??
-                            false),
-                  )
-                  .toList(),
+        scanMessages: scanMessages,
         history: historyMessages == null
             ? [
                 for (final message in apiMessages)

@@ -20,10 +20,10 @@ class CompressionConfig {
     this.triggerInputRatio = .8,
     this.confirmMultipleRequests = false,
     this.requestTimeoutMinutes,
-    this.includeReference = true,
-    this.includeInstructionInjections = true,
+    this.includeReference = false,
+    this.includeInstructionInjections = false,
     this.replaceConsumedTools = false,
-    this.summaryInWorldBookScan = true,
+    this.summaryInWorldBookScan = false,
     this.providerId,
     this.modelId,
   });
@@ -40,6 +40,10 @@ class CompressionConfig {
     'nativeEnabled',
     'carryOriginals',
     'nativeCarryOriginals',
+    'includeReference',
+    'includeInstructionInjections',
+    'replaceConsumedTools',
+    'summaryInWorldBookScan',
   };
 
   static Map<String, dynamic> conversationValues(Map<String, dynamic> values) =>
@@ -112,11 +116,11 @@ class CompressionConfig {
       keepRecentUserTurns: json['keepRecentUserTurns'] as int? ?? 6,
       triggerInputRatio: (json['triggerInputRatio'] as num? ?? .8).toDouble(),
       requestTimeoutMinutes: json['requestTimeoutMinutes'] as num?,
-      includeReference: json['includeReference'] as bool? ?? true,
+      includeReference: json['includeReference'] as bool? ?? false,
       includeInstructionInjections:
-          json['includeInstructionInjections'] as bool? ?? true,
+          json['includeInstructionInjections'] as bool? ?? false,
       replaceConsumedTools: json['replaceConsumedTools'] as bool? ?? false,
-      summaryInWorldBookScan: json['summaryInWorldBookScan'] as bool? ?? true,
+      summaryInWorldBookScan: json['summaryInWorldBookScan'] as bool? ?? false,
       providerId: json['providerId'] as String?,
       modelId: json['modelId'] as String?,
     );

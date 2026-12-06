@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:Kelivo/desktop/widgets/desktop_select_dropdown.dart';
 import 'package:Kelivo/features/chat/widgets/compress_context_options_dialog.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 
@@ -33,5 +34,17 @@ Future<void> toggleCompressionSources(WidgetTester tester) async {
   );
   await tester.ensureVisible(details);
   await tester.tap(details);
+  await settleCompressionOptions(tester);
+}
+
+/// Opens the actual desktop dropdown or the corresponding mobile setting row.
+Future<void> openCompressionChoice<T>(WidgetTester tester, String label) async {
+  final desktop = find.byWidgetPredicate(
+    (w) => w is DesktopSelectDropdown<T> && w.semanticLabel == label,
+  );
+  final trigger = desktop.evaluate().isEmpty ? find.text(label) : desktop;
+  await tester.ensureVisible(trigger);
+  await settleCompressionOptions(tester);
+  await tester.tap(trigger);
   await settleCompressionOptions(tester);
 }

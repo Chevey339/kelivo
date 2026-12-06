@@ -8649,13 +8649,13 @@
   "compressionTrigger": "Start at",
   "compressionTarget": "Aim for",
   "compressionWindow": "Auto compression planning window",
-  "compressionReference": "Use background references",
+  "compressionReference": "Use system prompt, world book and memory",
   "compressionReferenceHint": "The summary can draw on the assistant’s system prompt, world book entries matched to this part of the chat, and memories saved at the time. The chat history establishes what happened and what each character knows.",
-  "compressionInstructionInjections": "Use instruction injections as references",
+  "compressionInstructionInjections": "Include instruction injections",
   "compressionInstructionInjectionsHint": "Send the instruction cards enabled for this chat to the summary model as background references.",
-  "compressionToolReferences": "Keep only references to tool results already read",
+  "compressionToolReferences": "Use references for read tool results",
   "compressionToolReferencesHint": "Only applies when tools are available. The latest unread results are kept in full. Results already read are kept as references — you can look them up, but not edit them.",
-  "compressionSummaryScan": "Also match world-book keywords against the summary",
+  "compressionSummaryScan": "Match world book keywords in summaries",
   "compressionChatModel": "Follow the current chat model",
   "compressionManageTemplates": "Manage templates",
   "compressionLocalPreview": "Preview request · no model call",
@@ -22677,25 +22677,25 @@
     "description": "Optional window override in compression details for estimating the current chat model's input capacity when planning automatic compression, measured in tokens. The summary model has its own window."
   },
   "@compressionReference": {
-    "description": "Main switch in the text compression details for including background information in the summary request. It also controls the availability of the instruction injection option. No placeholders."
+    "description": "Switch in the manual and global compression settings. Opts in to referencing the system prompt, matching world book entries and saved memory for the summarized history."
   },
   "@compressionReferenceHint": {
     "description": "Help below the background references switch in text compression settings. The assistant’s system prompt, world book entries matched to the selected history, and memory snapshots saved in that range help explain context. The chat history establishes events and character knowledge. No placeholders."
   },
   "@compressionInstructionInjections": {
-    "description": "Switch under background references in text compression settings. Enables sending the instruction cards selected for the chat as reference material to the model generating a summary. No placeholders."
+    "description": "Nested switch that adds this chat’s enabled instruction cards to a text summary when background references are enabled. Off by default."
   },
   "@compressionInstructionInjectionsHint": {
     "description": "Help below the instruction injection switch in text compression settings. Describes the selected chat instruction cards being sent as background material for the summary. No placeholders."
   },
   "@compressionToolReferences": {
-    "description": "Switch label for replacing already-consumed tool results with references."
+    "description": "Optional compression setting that replaces already-read tool results with references when tools are available."
   },
   "@compressionToolReferencesHint": {
     "description": "Hint noting this only applies with tool access, keeps latest unread results, and allows read-only recall."
   },
   "@compressionSummaryScan": {
-    "description": "Switch label for including summaries in world book keyword matching."
+    "description": "Optional compression setting that includes summary text when matching world book keywords in this conversation."
   },
   "@compressionChatModel": {
     "description": "Label/button meaning the compression model follows the current chat model; also shown as a subtitle."
@@ -26475,9 +26475,9 @@
   "@compressionContinueInNewChat": {
     "description": "Switch on the manual compression form selecting a new conversation as the destination for the summary."
   },
-  "compressionViaServer": "Server compaction",
+  "compressionViaServer": "OpenAI server compaction",
   "@compressionViaServer": {
-    "description": "Current compression method shown in place of a summary model when the server processes the chat."
+    "description": "Compression method that asks the current chat provider to compact context using its OpenAI Responses endpoint."
   },
   "compressionFollowChat": "Use chat model",
   "@compressionFollowChat": {
@@ -26536,5 +26536,17 @@
         "type": "int"
       }
     }
+  },
+  "compressionMethod": "Compression method",
+  "@compressionMethod": {
+    "description": "Short selector in manual compression and global compression settings for text summaries or OpenAI server compaction."
+  },
+  "compressionTextSummary": "Text summary",
+  "@compressionTextSummary": {
+    "description": "Compression method that asks the selected summary model to generate a text summary."
+  },
+  "compressionBackgroundAndTools": "Background and tools",
+  "@compressionBackgroundAndTools": {
+    "description": "Expandable section in manual compression for optional reference sources, tool references and world book matching in this conversation."
   }
 }

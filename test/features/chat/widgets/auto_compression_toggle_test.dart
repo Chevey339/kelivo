@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:Kelivo/core/models/compression_config.dart';
 import 'package:Kelivo/core/models/conversation.dart';
+import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
@@ -36,6 +37,7 @@ void main() {
     required bool desktop,
     bool inheritedAuto = false,
     VoidCallback? onCompress,
+    ValueChanged<CompressContextOptions>? onOptions,
     bool narrow = false,
   }) async {
     const haptics = MethodChannel('haptic_feedback');
@@ -93,15 +95,26 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) {
-                void options() => showCompressContextOptions(
-                  context: context,
-                  builder: (sheet) => CompressContextOptionsDialog(
-                    sheet: sheet,
-                    conversationId: 'chat',
-                    loadHistory: () async =>
-                        CompressionHistory.fromMessages([], []),
-                  ),
-                );
+                Future<void> options() async {
+                  final result = await showCompressContextOptions(
+                    context: context,
+                    builder: (sheet) => CompressContextOptionsDialog(
+                      sheet: sheet,
+                      conversationId: 'chat',
+                      loadHistory: () async => CompressionHistory.fromMessages([
+                        for (var i = 0; i < 8; i++)
+                          ChatMessage(
+                            id: 'user-$i',
+                            role: 'user',
+                            content: 'Turn $i',
+                            conversationId: 'chat',
+                          ),
+                      ], const []),
+                    ),
+                  );
+                  if (result != null) onOptions?.call(result);
+                }
+
                 return Align(
                   alignment: Alignment.bottomCenter,
                   child: desktop
@@ -138,6 +151,86 @@ void main() {
     await tester.pumpAndSettle();
     return (settings: settings, chat: chat);
   }
+
+  testWidgets(
+    'optional context settings are visible, off by default and saved for this chat',
+    (tester) async {
+      CompressContextOptions? submitted;
+      final fixture = await pumpControls(
+        tester,
+        desktop: false,
+        onOptions: (options) => submitted = options,
+      );
+      final l = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
+      Future<void> tap(Finder control) async {
+        await tester.ensureVisible(control);
+        await settleCompressionOptions(tester);
+        await tester.tap(control);
+        await settleCompressionOptions(tester);
+      }
+
+      Future<void> open() async {
+        await tap(find.byTooltip(l.compressionCustomAction));
+        await tap(find.text(l.compressionBackgroundAndTools));
+      }
+
+      Finder control(String label) => find.byWidgetPredicate(
+        (w) => w is IosSwitch && w.semanticLabel == label,
+      );
+      final labels = [
+        l.compressionReference,
+        l.compressionInstructionInjections,
+        l.compressionToolReferences,
+        l.compressionSummaryScan,
+      ];
+      await open();
+      for (final label in labels) {
+        expect(tester.widget<IosSwitch>(control(label)).value, isFalse);
+      }
+      expect(
+        tester
+            .widget<IosSwitch>(control(l.compressionInstructionInjections))
+            .onChanged,
+        isNull,
+      );
+      for (final label in labels) {
+        await tap(control(label));
+        expect(tester.widget<IosSwitch>(control(label)).value, isTrue);
+      }
+      await tap(find.byKey(const ValueKey('compression-submit')));
+      for (var i = 0; submitted == null && i < 100; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+      }
+      final changes = {
+        'includeReference': true,
+        'includeInstructionInjections': true,
+        'replaceConsumedTools': true,
+        'summaryInWorldBookScan': true,
+      };
+      expect(submitted, isNotNull);
+      final saved = await fixture.chat.compressionOverrides('chat');
+      for (final entry in changes.entries) {
+        expect(submitted!.settingsOverrides[entry.key], entry.value);
+        expect(saved[entry.key], entry.value);
+        expect(fixture.settings.compressionDefaults.toJson()[entry.key], false);
+      }
+      expect(await fixture.chat.compressionOverrides('other'), isEmpty);
+      await open();
+      for (final label in labels) {
+        expect(tester.widget<IosSwitch>(control(label)).value, isTrue);
+      }
+      await tap(control(l.compressionReference));
+      await tap(find.byTooltip(l.statsPageClose));
+      expect(
+        (await fixture.chat.compressionOverrides('chat'))['includeReference'],
+        isTrue,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('global automation choice never submits an unfinished draft', (
     tester,

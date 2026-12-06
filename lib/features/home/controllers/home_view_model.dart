@@ -1609,6 +1609,7 @@ class HomeViewModel extends ChangeNotifier {
                   messages: selection.input,
                   includeInstructionInjections:
                       preferences.includeInstructionInjections,
+                  summaryInWorldBookScan: preferences.summaryInWorldBookScan,
                 ),
       generate: generate(reasoning),
       generateWithoutThinking:

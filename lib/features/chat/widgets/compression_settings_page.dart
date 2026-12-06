@@ -185,27 +185,31 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
                     : AutoCompressionMode.notify.name,
               }),
             ),
-            CompressionSettingRow(
-              label: l.compressContextModelLabel,
-              value: config.nativeEnabled
-                  ? l.compressionViaServer
-                  : config.modelId ?? l.compressionFollowChat,
-              onTap: () async {
-                final choice = await pickCompressionModel(
-                  context,
-                  provider: config.providerId ?? settings.currentModelProvider,
-                  model: config.modelId ?? settings.currentModelId,
-                  native: config.nativeEnabled,
-                );
-                if (choice != null) {
-                  await save({
-                    'nativeEnabled': choice.native,
-                    if (!choice.native) 'providerId': choice.provider,
-                    if (!choice.native) 'modelId': choice.model,
-                  });
-                }
-              },
+            CompressionMethodRow(
+              native: config.nativeEnabled,
+              onChanged: (native) => save({'nativeEnabled': native}),
             ),
+            if (!config.nativeEnabled)
+              CompressionSettingRow(
+                label: l.compressContextModelLabel,
+                value: config.modelId ?? l.compressionFollowChat,
+                onTap: () async {
+                  final choice = await pickCompressionModel(
+                    context,
+                    provider:
+                        config.providerId ?? settings.currentModelProvider,
+                    model: config.modelId ?? settings.currentModelId,
+                  );
+                  if (choice != null) {
+                    await save({
+                      'providerId': choice.isInherit
+                          ? null
+                          : choice.providerKey,
+                      'modelId': choice.isInherit ? null : choice.modelId,
+                    });
+                  }
+                },
+              ),
             IosNavRow(
               label: l.compressionManageTemplates,
               onTap: () => showCompressionTemplateLibrary(context),
@@ -262,26 +266,10 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
             onToggle: () => setState(() => _contentOpen = !_contentOpen),
             child: Column(
               children: [
-                toggle(
-                  l.compressionReference,
-                  'includeReference',
-                  config.includeReference,
-                ),
-                if (config.includeReference)
-                  toggle(
-                    l.compressionInstructionInjections,
-                    'includeInstructionInjections',
-                    config.includeInstructionInjections,
-                  ),
-                toggle(
-                  l.compressionToolReferences,
-                  'replaceConsumedTools',
-                  config.replaceConsumedTools,
-                ),
-                toggle(
-                  l.compressionSummaryScan,
-                  'summaryInWorldBookScan',
-                  config.summaryInWorldBookScan,
+                CompressionReferenceSettings(
+                  config: config,
+                  native: config.nativeEnabled,
+                  onChanged: save,
                 ),
                 IosSwitchRow(
                   label: l.compressionCarryTitle,

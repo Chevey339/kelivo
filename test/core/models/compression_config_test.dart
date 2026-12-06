@@ -31,16 +31,31 @@ void main() {
     },
   );
   test(
-    'instruction references default on and inherit conversation overrides',
+    'optional context sources default off and retain explicit saved choices',
     () {
-      final defaults = CompressionConfig.fromJson({});
-      expect(defaults.includeInstructionInjections, isTrue);
-      final disabled = defaults.withOverrides({
-        'includeInstructionInjections': false,
+      final empty = CompressionConfig.fromJson({});
+      const keys = [
+        'includeReference',
+        'includeInstructionInjections',
+        'replaceConsumedTools',
+        'summaryInWorldBookScan',
+      ];
+      final saved = {for (final key in keys) key: true};
+      expect(CompressionConfig.conversationValues(saved), saved);
+      final enabled = CompressionConfig.fromJson(saved);
+      final disabled = enabled.forConversation({
+        for (final key in keys) key: false,
       });
-      final restored = CompressionConfig.fromJson(disabled.toJson());
-      expect(restored.includeReference, isTrue);
-      expect(restored.withOverrides({}).includeInstructionInjections, isFalse);
+      for (final key in keys) {
+        expect(const CompressionConfig().toJson()[key], false);
+        expect(empty.toJson()[key], false);
+        expect(enabled.forConversation({}).toJson()[key], true);
+        expect(
+          CompressionConfig.fromJson(enabled.toJson()).toJson()[key],
+          true,
+        );
+        expect(disabled.toJson()[key], false);
+      }
     },
   );
 

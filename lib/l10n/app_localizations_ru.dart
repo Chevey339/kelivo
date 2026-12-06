@@ -17056,7 +17056,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionWindow => 'Окно планирования автосжатия';
 
   @override
-  String get compressionReference => 'Использовать справочные материалы';
+  String get compressionReference =>
+      'Использовать системный промпт, книгу мира и память';
 
   @override
   String get compressionReferenceHint =>
@@ -17064,7 +17065,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressionInstructionInjections =>
-      'Учитывать внедрённые инструкции при сжатии';
+      'Включать внедрения инструкций';
 
   @override
   String get compressionInstructionInjectionsHint =>
@@ -17072,7 +17073,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressionToolReferences =>
-      'Оставлять только ссылки на уже прочитанные результаты инструментов';
+      'Использовать ссылки для результатов инструмента чтения';
 
   @override
   String get compressionToolReferencesHint =>
@@ -17080,7 +17081,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressionSummaryScan =>
-      'Также сопоставлять ключевые слова мировых книг со сводкой';
+      'Сопоставлять ключевые слова книги мира в сводках';
 
   @override
   String get compressionChatModel => 'Следовать текущей модели чата';
@@ -20800,7 +20801,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionContinueInNewChat => 'Продолжить в новом чате';
 
   @override
-  String get compressionViaServer => 'Сжатие на сервере';
+  String get compressionViaServer => 'Серверное сжатие OpenAI';
 
   @override
   String get compressionFollowChat => 'Как в чате';
@@ -20850,4 +20851,13 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get compressionMethod => 'Способ сжатия';
+
+  @override
+  String get compressionTextSummary => 'Текстовая сводка';
+
+  @override
+  String get compressionBackgroundAndTools => 'Фон и инструменты';
 }

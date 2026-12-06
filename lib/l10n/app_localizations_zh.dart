@@ -15865,27 +15865,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get compressionWindow => '自动压缩估算窗口';
 
   @override
-  String get compressionReference => '使用背景参考资料';
+  String get compressionReference => '参考系统提示、世界书与记忆';
 
   @override
   String get compressionReferenceHint =>
       '摘要可参考助手的系统提示词、与这段历史匹配的世界书和当时保存的记忆。发生过的事和角色知道的事以聊天记录为准。';
 
   @override
-  String get compressionInstructionInjections => '压缩时参考指令注入';
+  String get compressionInstructionInjections => '包含指令注入';
 
   @override
   String get compressionInstructionInjectionsHint => '将当前对话启用的指令卡作为参考资料发给摘要模型。';
 
   @override
-  String get compressionToolReferences => '已读过的工具结果只保留引用';
+  String get compressionToolReferences => '已读工具结果转为引用';
 
   @override
   String get compressionToolReferencesHint =>
       '只在可以使用工具时生效。最新还没读过的结果会完整保留；已经读过的只留下引用，需要时可以再查看原记录，但不能改。';
 
   @override
-  String get compressionSummaryScan => '压缩后的摘要也用来匹配世界书关键词';
+  String get compressionSummaryScan => '用摘要匹配世界书关键词';
 
   @override
   String get compressionChatModel => '跟随当前对话模型';
@@ -19182,7 +19182,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get compressionContinueInNewChat => '在新对话中继续';
 
   @override
-  String get compressionViaServer => '服务端压缩';
+  String get compressionViaServer => 'OpenAI 原生压缩';
 
   @override
   String get compressionFollowChat => '跟随对话';
@@ -19223,6 +19223,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String compressionPartsDone(int count) {
     return '已完成 $count 段';
   }
+
+  @override
+  String get compressionMethod => '压缩方式';
+
+  @override
+  String get compressionTextSummary => '文本摘要';
+
+  @override
+  String get compressionBackgroundAndTools => '背景与工具';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -35086,27 +35095,27 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get compressionWindow => '自动压缩估算窗口';
 
   @override
-  String get compressionReference => '使用背景参考资料';
+  String get compressionReference => '参考系统提示、世界书与记忆';
 
   @override
   String get compressionReferenceHint =>
       '摘要可参考助手的系统提示词、与这段历史匹配的世界书和当时保存的记忆。发生过的事和角色知道的事以聊天记录为准。';
 
   @override
-  String get compressionInstructionInjections => '压缩时参考指令注入';
+  String get compressionInstructionInjections => '包含指令注入';
 
   @override
   String get compressionInstructionInjectionsHint => '将当前对话启用的指令卡作为参考资料发给摘要模型。';
 
   @override
-  String get compressionToolReferences => '已读过的工具结果只保留引用';
+  String get compressionToolReferences => '已读工具结果转为引用';
 
   @override
   String get compressionToolReferencesHint =>
       '只在可以使用工具时生效。最新还没读过的结果会完整保留；已经读过的只留下引用，需要时可以再查看原记录，但不能改。';
 
   @override
-  String get compressionSummaryScan => '压缩后的摘要也用来匹配世界书关键词';
+  String get compressionSummaryScan => '用摘要匹配世界书关键词';
 
   @override
   String get compressionChatModel => '跟随当前对话模型';
@@ -38403,7 +38412,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get compressionContinueInNewChat => '在新对话中继续';
 
   @override
-  String get compressionViaServer => '服务端压缩';
+  String get compressionViaServer => 'OpenAI 原生压缩';
 
   @override
   String get compressionFollowChat => '跟随对话';
@@ -38444,6 +38453,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String compressionPartsDone(int count) {
     return '已完成 $count 段';
   }
+
+  @override
+  String get compressionMethod => '压缩方式';
+
+  @override
+  String get compressionTextSummary => '文本摘要';
+
+  @override
+  String get compressionBackgroundAndTools => '背景与工具';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -54338,28 +54356,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get compressionWindow => '自動壓縮估算視窗';
 
   @override
-  String get compressionReference => '使用背景參考資料';
+  String get compressionReference => '參考系統提示、世界書與記憶';
 
   @override
   String get compressionReferenceHint =>
       '摘要可參考助手的系統提示詞、與這段歷史相符的世界書條目，以及當時儲存的記憶。發生過的事和角色知道的事以聊天記錄為準。';
 
   @override
-  String get compressionInstructionInjections => '使用指令注入作為參考';
+  String get compressionInstructionInjections => '包含指令注入';
 
   @override
   String get compressionInstructionInjectionsHint =>
       '將目前對話啟用的指令卡作為參考資料傳送給摘要模型。';
 
   @override
-  String get compressionToolReferences => '已讀過的工具結果只保留引用';
+  String get compressionToolReferences => '已讀工具結果轉為引用';
 
   @override
   String get compressionToolReferencesHint =>
       '只在可以使用工具時生效。最新還沒讀過的結果會完整保留；已經讀過的只留下引用，需要時可以再查看原記錄，但不能改。';
 
   @override
-  String get compressionSummaryScan => '壓縮後的摘要也用來匹配世界書關鍵詞';
+  String get compressionSummaryScan => '用摘要匹配世界書關鍵詞';
 
   @override
   String get compressionChatModel => '跟隨目前對話模型';
@@ -57729,7 +57747,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get compressionContinueInNewChat => '在新對話中繼續';
 
   @override
-  String get compressionViaServer => '伺服器端壓縮';
+  String get compressionViaServer => 'OpenAI 原生壓縮';
 
   @override
   String get compressionFollowChat => '跟隨對話';
@@ -57775,4 +57793,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
     );
     return '$_temp0';
   }
+
+  @override
+  String get compressionMethod => '壓縮方式';
+
+  @override
+  String get compressionTextSummary => '文字摘要';
+
+  @override
+  String get compressionBackgroundAndTools => '背景與工具';
 }

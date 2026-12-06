@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:Kelivo/desktop/widgets/desktop_select_dropdown.dart';
 import '../../../support/compression_options_pump.dart';
 import 'package:Kelivo/features/chat/widgets/compression_controls.dart';
 import 'package:Kelivo/shared/widgets/ios_form_text_field.dart';
@@ -193,6 +194,14 @@ void main() {
     final button = find.text(AppLocalizationsEn().compressionPreviewAction);
     await tester.tap(button);
     await tester.pump();
+    expect(
+      tester
+          .widget<DesktopSelectDropdown<CompressContextLimitMode>>(
+            find.byType(DesktopSelectDropdown<CompressContextLimitMode>),
+          )
+          .enabled,
+      isFalse,
+    );
     await tester.tap(button);
     expect(requests, hasLength(1));
     final field = find.descendant(
@@ -216,11 +225,13 @@ void main() {
     final l = AppLocalizationsEn();
     await tester.tap(find.text(l.compressContextModelLabel));
     await tester.pumpAndSettle();
-    expect(find.text(l.compressionNativeTitle), findsOneWidget);
+    expect(find.text(l.compressionChatModel), findsOneWidget);
+    expect(find.text(l.compressionNativeTitle), findsNothing);
     pending.last.complete((prompt: 'stale picker', estimatedRequests: 1));
     await tester.pumpAndSettle();
     expect(find.text('stale picker'), findsNothing);
-    expect(find.text(l.compressionNativeTitle), findsOneWidget);
+    expect(find.text(l.compressionChatModel), findsOneWidget);
+    expect(find.text(l.compressionNativeTitle), findsNothing);
     await tester.tap(find.text(l.compressionChatModel));
     await tester.pumpAndSettle();
 
@@ -925,10 +936,10 @@ void main() {
       final maxChars = field(l10n.compressContextMaxCharsLabel);
       final scope = find.byKey(const ValueKey('compression-range'));
       Future<void> choose(String label) async {
-        await tester.ensureVisible(scope);
-        await settleCompressionOptions(tester);
-        await tester.tap(scope);
-        await settleCompressionOptions(tester);
+        await openCompressionChoice<CompressContextLimitMode>(
+          tester,
+          l10n.compressionManualRange,
+        );
         await tester.ensureVisible(find.text(label).last);
         await settleCompressionOptions(tester);
         await tester.tap(find.text(label).last);
@@ -944,8 +955,10 @@ void main() {
       expect(keep, findsNothing);
       expect(maxChars, findsNothing);
       expect(
-        tester.widget<CompressionSettingRow>(scope).value,
-        l10n.compressContextUnlimited,
+        tester
+            .widget<CompressionSelectRow<CompressContextLimitMode>>(scope)
+            .value,
+        CompressContextLimitMode.unlimited,
       );
       expect(find.text(l10n.compressionRange(12, 0)), findsOneWidget);
       await choose(l10n.compressContextKeepStart);
@@ -964,8 +977,10 @@ void main() {
       expect(keep, findsNothing);
       await toggleCompressionSources(tester);
       expect(
-        tester.widget<CompressionSettingRow>(scope).value,
-        l10n.compressContextUnlimited,
+        tester
+            .widget<CompressionSelectRow<CompressContextLimitMode>>(scope)
+            .value,
+        CompressContextLimitMode.unlimited,
       );
       expect(keep, findsNothing);
       await tester.tap(
@@ -989,8 +1004,10 @@ void main() {
       await tester.tap(find.text('open range options'));
       await settleCompressionOptions(tester);
       expect(
-        tester.widget<CompressionSettingRow>(scope).value,
-        l10n.compressContextUnlimited,
+        tester
+            .widget<CompressionSelectRow<CompressContextLimitMode>>(scope)
+            .value,
+        CompressContextLimitMode.unlimited,
       );
       expect(keep, findsNothing);
 

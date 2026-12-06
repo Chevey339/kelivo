@@ -73,10 +73,14 @@ class IosFormTextField extends StatelessWidget {
     this.suffixIconConstraints,
     this.inputFormatters,
     this.compact = false,
+    this.compactInlineHeight,
   });
 
   /// Compact painted field with an unchanged 44 dp interaction area.
   final bool compact;
+
+  /// Minimum height for a compact inline field with a separately tappable row.
+  final double? compactInlineHeight;
   final String label;
   final TextEditingController controller;
   final String? hintText;
@@ -148,6 +152,9 @@ class IosFormTextField extends StatelessWidget {
       controller.selection = TextSelection.collapsed(offset: len);
     }
 
+    final compactHeight = _useInlineLabel && compact && maxLines == 1
+        ? compactInlineHeight ?? 44.0
+        : 44.0;
     Widget field = TextField(
       controller: controller,
       focusNode: focusNode,
@@ -201,7 +208,7 @@ class IosFormTextField extends StatelessWidget {
       decoration: InputDecoration(
         isDense: true,
         constraints: compact && maxLines == 1
-            ? const BoxConstraints(minHeight: 44)
+            ? BoxConstraints(minHeight: compactHeight)
             : null,
         isCollapsed: maxLines != 1,
         hintText: hintText,
@@ -215,7 +222,7 @@ class IosFormTextField extends StatelessWidget {
             ? null
             : BoxConstraints(
                 minWidth: prefix == null ? 0 : 28,
-                minHeight: compact ? 44 : 36,
+                minHeight: compact ? compactHeight : 36,
               ),
         suffixIcon: suffix,
         suffixIconConstraints: suffix == null
@@ -267,7 +274,9 @@ class IosFormTextField extends StatelessWidget {
         overflow: fitInlineField ? TextOverflow.clip : TextOverflow.ellipsis,
       );
       final fieldWidget = Container(
-        constraints: const BoxConstraints(minHeight: 40),
+        constraints: BoxConstraints(
+          minHeight: compact && maxLines == 1 ? compactHeight : 40,
+        ),
         alignment: Alignment.center,
         decoration:
             fieldDecoration ??

@@ -16240,28 +16240,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionWindow => '자동 압축 추정 윈도우';
 
   @override
-  String get compressionReference => '배경 참조 사용';
+  String get compressionReference => '시스템 프롬프트, 월드 북 및 메모리 사용';
 
   @override
   String get compressionReferenceHint =>
       '요약은 어시스턴트의 시스템 프롬프트, 이 대화 구간과 일치하는 세계관 항목, 당시 저장된 메모리를 참고할 수 있습니다. 무슨 일이 있었고 각 캐릭터가 무엇을 아는지는 대화 기록을 기준으로 합니다.';
 
   @override
-  String get compressionInstructionInjections => '지시 주입을 참고 자료로 사용';
+  String get compressionInstructionInjections => '지시 주입 포함';
 
   @override
   String get compressionInstructionInjectionsHint =>
       '이 대화에서 활성화된 지시 카드를 배경 참조 자료로 요약 모델에 전송합니다.';
 
   @override
-  String get compressionToolReferences => '이미 읽은 도구 결과는 참조만 유지';
+  String get compressionToolReferences => '읽기 도구 결과에 참조 사용';
 
   @override
   String get compressionToolReferencesHint =>
       '도구를 사용할 수 있을 때만 적용됩니다. 최신 미확인 결과는 전체 유지되고, 이미 읽은 결과는 참조로만 남아 필요할 때 원본 기록을 다시 볼 수 있지만 수정할 수는 없습니다.';
 
   @override
-  String get compressionSummaryScan => '압축된 요약도 세계관 키워드 매칭에 사용';
+  String get compressionSummaryScan => '요약에서 월드 북 키워드 일치';
 
   @override
   String get compressionChatModel => '현재 대화 모델 따르기';
@@ -19774,7 +19774,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compressionContinueInNewChat => '새 대화에서 계속';
 
   @override
-  String get compressionViaServer => '서버 압축';
+  String get compressionViaServer => 'OpenAI 서버 압축';
 
   @override
   String get compressionFollowChat => '대화 모델 사용';
@@ -19820,4 +19820,13 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get compressionMethod => '압축 방식';
+
+  @override
+  String get compressionTextSummary => '텍스트 요약';
+
+  @override
+  String get compressionBackgroundAndTools => '배경 및 도구';
 }

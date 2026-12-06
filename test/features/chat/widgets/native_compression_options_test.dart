@@ -153,7 +153,6 @@ void main() {
       await settleCompressionOptions(tester);
       final context = tester.element(find.byType(CompressContextOptionsDialog));
       final l = AppLocalizations.of(context)!;
-      final model = find.text(l.compressContextModelLabel);
       final selectReplies = find.text(l.compressionCarrySelectAllReplies);
       Future<void> tap(Finder finder) async {
         await tester.ensureVisible(finder);
@@ -175,10 +174,10 @@ void main() {
       await tap(selectReplies);
       expect(lastPreview.carry?.mode, CarryMode.all);
       expect(lastPreview.carryReplies, [candidate.sourceMessageId]);
-      await tap(model);
-      await tap(find.text(l.compressionChatModel));
-      await tap(model);
-      await tap(find.text(l.compressionNativeTitle));
+      await openCompressionChoice<bool>(tester, l.compressionMethod);
+      await tap(find.text(l.compressionTextSummary).last);
+      await openCompressionChoice<bool>(tester, l.compressionMethod);
+      await tap(find.text(l.compressionViaServer).last);
       expect(lastPreview.native, isTrue);
       expect(lastPreview.carryReplies, [candidate.sourceMessageId]);
       await tap(find.text(l.compressionCarryDeselectAllReplies));
@@ -337,7 +336,6 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CompressContextOptionsDialog)),
       )!;
-      final modelRow = find.text(l10n.compressContextModelLabel);
       bool isNative() =>
           find.text(l10n.compressionViaServer).evaluate().isNotEmpty;
       Finder keep() => find.descendant(
@@ -346,15 +344,11 @@ void main() {
       );
       Future<void> flip() async {
         final choice = isNative()
-            ? 'summary-model'
-            : l10n.compressionNativeTitle;
+            ? l10n.compressionTextSummary
+            : l10n.compressionViaServer;
         FocusManager.instance.primaryFocus?.unfocus();
         await settleCompressionOptions(tester);
-        await tester.ensureVisible(modelRow);
-        await settleCompressionOptions(tester);
-        await tester.tap(modelRow);
-        await settleCompressionOptions(tester);
-        expect(find.text(choice), findsWidgets);
+        await openCompressionChoice<bool>(tester, l10n.compressionMethod);
         await tester.ensureVisible(find.text(choice).last);
         await tester.tap(find.text(choice).last);
         await settleCompressionOptions(tester);
@@ -471,11 +465,10 @@ void main() {
       await tester.enterText(keep(), '3');
       expect(find.text(l10n.compressionTrigger), findsNothing);
       expect(find.text(l10n.compressionRequestTimeout), findsNothing);
-      final scope = find.byKey(const ValueKey('compression-range'));
-      await tester.ensureVisible(scope);
-      await settleCompressionOptions(tester);
-      await tester.tap(scope);
-      await settleCompressionOptions(tester);
+      await openCompressionChoice<CompressContextLimitMode>(
+        tester,
+        l10n.compressionManualRange,
+      );
       expect(find.text(l10n.compressionScopeKeepHint), findsNothing);
       expect(find.text(l10n.compressionNativeScopeHint), findsNothing);
       expect(

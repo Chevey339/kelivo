@@ -6881,7 +6881,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
               conversation.id,
             )!;
             expect(recovered.effectiveMessageIds, isNotNull);
-            expect(recovered.phase, CompressionPhase.interrupted);
+            expect(recovered.phase, CompressionPhase.failed);
             failSummary = false;
             expect(
               await controller.compressContext(
@@ -7015,6 +7015,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
                   ? AutoCompressionMode.auto
                   : AutoCompressionMode.off,
               keepRecentUserTurns: 1,
+              includeReference: true,
               includeInstructionInjections: enabled
                   ? !includeCards
                   : includeCards,

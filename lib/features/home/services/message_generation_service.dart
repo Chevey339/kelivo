@@ -430,6 +430,7 @@ class MessageGenerationService {
     required List<ChatMessage> messages,
     required DateTime promptTime,
     required bool includeInstructionInjections,
+    required bool summaryInWorldBookScan,
   }) async {
     final assistant = assistantId == null
         ? null
@@ -469,6 +470,7 @@ class MessageGenerationService {
       conversationScoped: assistant?.allowConversationPromptInjection ?? false,
       sourceMessages: messages,
       restrictToSourceMessages: true,
+      scanSummaries: summaryInWorldBookScan,
       persistActivation: false,
     );
     // Use the last frozen snapshot in this range, without refreshing it from

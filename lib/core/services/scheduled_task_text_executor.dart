@@ -116,7 +116,12 @@ class ScheduledTaskTextExecutor implements ScheduledTaskPreparation {
               if (conversation == null)
                 'newConversationExtras': chat.newConversationExtras?.call(
                   assistant.id,
-                ),
+                )
+              else
+                'scanSummaries': (await chat.compressionConfig(
+                  conversation.id,
+                  settings.compressionDefaults,
+                )).summaryInWorldBookScan,
               'prompts': await promptConfiguration(assistant.id),
             }),
           ),

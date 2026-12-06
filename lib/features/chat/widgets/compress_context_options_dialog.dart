@@ -1,4 +1,4 @@
-import '../../../shared/widgets/action_sheet.dart';
+import '../../../desktop/widgets/desktop_select_dropdown.dart';
 import '../../../core/services/api/native_compaction_context.dart';
 import '../../../core/models/carried_original.dart';
 import '../../../core/models/provider_oauth.dart';
@@ -102,6 +102,7 @@ class _CompressContextOptionsDialogState
   late ContextHistorySource _source;
   late bool _newConversation;
   bool _sourcesOpen = false;
+  bool _referencesOpen = false;
   bool _previewing = false;
   bool _native = false;
   late NativeCompressionPreferences _nativePreferences;
@@ -262,8 +263,12 @@ class _CompressContextOptionsDialogState
   }
 
   void _setNative(bool value, {bool userChoice = true}) => setState(() {
-    if (userChoice) _changedOverrides['nativeEnabled'] = value;
     if (value == _native) return;
+    if (userChoice) {
+      _overrides['nativeEnabled'] = value;
+      _changedOverrides['nativeEnabled'] = value;
+      _config = _config.withOverrides({'nativeEnabled': value});
+    }
     _carryCountValid = true;
     _carryPreview = null;
     _carryKey = null;
@@ -807,49 +812,38 @@ class _CompressContextOptionsDialogState
         CompressContextLimitMode.recent => l10n.compressContextKeepRecent,
       };
 
-  Widget _rangeRow(AppLocalizations l) => Builder(
-    builder: (anchor) => CompressionSettingRow(
-      key: const ValueKey('compression-range'),
-      label: l.compressionManualRange,
-      value: _rangeLabel(l, _mode),
-      onTap: () {
-        final box = anchor.findRenderObject() as RenderBox;
-        showAdaptiveActionMenu(
-          context,
-          anchor: box.localToGlobal(Offset(0, box.size.height)),
-          title: l.compressionManualRange,
-          items: [
-            for (final mode in [
-              CompressContextLimitMode.keepRecent,
-              CompressContextLimitMode.unlimited,
-              if (!_native) CompressContextLimitMode.start,
-              if (!_native) CompressContextLimitMode.recent,
-            ])
-              ActionSheetItem(
-                label: _rangeLabel(l, mode),
-                checked: mode == _mode,
-                onTap: () => _selectRange(mode),
-              ),
-          ],
-        );
-      },
-    ),
-  );
+  Widget _rangeRow(AppLocalizations l) =>
+      CompressionSelectRow<CompressContextLimitMode>(
+        key: const ValueKey('compression-range'),
+        label: l.compressionManualRange,
+        value: _mode,
+        options: [
+          for (final mode in [
+            CompressContextLimitMode.keepRecent,
+            CompressContextLimitMode.unlimited,
+            if (!_native) CompressContextLimitMode.start,
+            if (!_native) CompressContextLimitMode.recent,
+          ])
+            DesktopSelectOption(value: mode, label: _rangeLabel(l, mode)),
+        ],
+        onSelected: _configLoaded && !_previewing && !_saving
+            ? _selectRange
+            : null,
+      );
 
   Future<void> _selectModel(
     ({String? providerKey, String? modelId}) resolved,
   ) async {
     final choice = await pickCompressionModel(
       context,
-      provider: _config.providerId ?? resolved.providerKey,
-      model: _config.modelId ?? resolved.modelId,
-      native: _native,
+      provider: resolved.providerKey,
+      model: resolved.modelId,
     );
     if (choice == null || !mounted) return;
-    if (_native != choice.native) _setNative(choice.native);
-    if (!choice.native) {
-      _change({'providerId': choice.provider, 'modelId': choice.model});
-    }
+    _change({
+      'providerId': choice.isInherit ? null : choice.providerKey,
+      'modelId': choice.isInherit ? null : choice.modelId,
+    });
   }
 
   @override
@@ -958,6 +952,15 @@ class _CompressContextOptionsDialogState
                     if (_mode == CompressContextLimitMode.start ||
                         _mode == CompressContextLimitMode.recent)
                       _number(l10n.compressContextMaxCharsLabel, _maxChars),
+                    _recoverySetting(
+                      CompressionRecoveryTarget.nativeMode,
+                      CompressionMethodRow(
+                        native: _native,
+                        onChanged: _configLoaded && !_previewing && !_saving
+                            ? _setNative
+                            : null,
+                      ),
+                    ),
                     if (!_native)
                       _recoverySetting(
                         CompressionRecoveryTarget.template,
@@ -970,17 +973,15 @@ class _CompressContextOptionsDialogState
                         ),
                       ),
                     _recoverySetting(
-                      _recoveryTarget == CompressionRecoveryTarget.nativeMode
-                          ? CompressionRecoveryTarget.nativeMode
-                          : CompressionRecoveryTarget.model,
+                      CompressionRecoveryTarget.model,
                       CompressionSettingRow(
                         label: l10n.compressContextModelLabel,
-                        value: _native
-                            ? l10n.compressionViaServer
-                            : _config.providerId == null
+                        value: !_native && _config.providerId == null
                             ? l10n.compressionFollowChat
                             : modelLabel,
-                        onTap: () => _selectModel(resolved),
+                        onTap: _native || !_configLoaded
+                            ? null
+                            : () => _selectModel(resolved),
                       ),
                     ),
                     _switch(
@@ -1085,6 +1086,18 @@ class _CompressContextOptionsDialogState
                     _carrySection(codex),
                   ],
                 ],
+                CompressionDisclosure(
+                  title: l10n.compressionBackgroundAndTools,
+                  description: null,
+                  expanded: _referencesOpen,
+                  onToggle: () =>
+                      setState(() => _referencesOpen = !_referencesOpen),
+                  child: CompressionReferenceSettings(
+                    config: _config,
+                    native: _native,
+                    onChanged: _configLoaded ? _change : null,
+                  ),
+                ),
                 if (selection.missingOriginals)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
