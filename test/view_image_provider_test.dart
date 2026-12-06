@@ -388,7 +388,7 @@ void main() {
   for (final api in _Api.values) {
     for (final stream in [false, true]) {
       test(
-        '${api.name} stream=$stream keeps file viewing without redundant recall for visible images',
+        '${api.name} stream=$stream keeps the selected image tools stable across rounds',
         () async {
           final file = File('${imageRoot.path}/images/mcp_img_recall.png');
           await file.writeAsBytes(
@@ -474,13 +474,10 @@ void main() {
             ).toList();
             expect(chunks.isGenerationDone, isTrue);
             expect(requests, hasLength(2));
-            expect(
-              jsonEncode(requests.first['tools']),
-              isNot(contains('image_id')),
-            );
+            expect(requests.last['tools'], requests.first['tools']);
             expect(
               jsonEncode(requests.last['tools']).contains('image_id'),
-              isFalse,
+              allowRecall,
             );
             expect(_imagePayloads(requests.last), isNotEmpty);
             expect(context.images, isNotEmpty);

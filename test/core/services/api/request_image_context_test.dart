@@ -416,7 +416,7 @@ void main() {
     },
   );
   test(
-    'native retained pixels suppress only the matching local image lookup',
+    'native retained pixels preserve recall declarations and image identity',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'native_inline_image_',
@@ -444,7 +444,7 @@ void main() {
         ...bodyFor([local.reference]),
         'tools': tools,
       });
-      expect(first, isNot(contains('tools')));
+      expect(first['tools'], tools);
       final retained = <String, dynamic>{
         ...first,
         'tools': tools,
@@ -455,7 +455,8 @@ void main() {
       final original = jsonEncode(retained);
       final replayContext = context([local]);
       final replay = await replayContext.project(retained);
-      expect(replay, isNot(contains('tools')));
+      expect(replay['tools'], tools);
+      expect(replayContext.lastIncludedImageSources, {local.key});
       expect(replayContext.lastRequestImageCount, 1);
       expect(replay['input'], first['input']);
       expect(jsonEncode(retained), original);
@@ -472,7 +473,9 @@ void main() {
         source: ContextImageSource.user,
         label: 'different content',
       );
-      final missingHistory = await context([other, local]).project(retained);
+      final mixedHistory = context([other, local]);
+      final missingHistory = await mixedHistory.project(retained);
+      expect(mixedHistory.lastIncludedImageSources, isNot(contains(other.key)));
       expect(missingHistory['tools'], tools);
       expect(missingHistory['input'], first['input']);
 
@@ -1276,6 +1279,7 @@ void main() {
     );
     const uri = 'kelivo-file:///generations/batch/art.svg';
     final request = RequestImageContext(
+      canGenerateImages: true,
       settings: const ImageContextSettings(),
       images: [],
       targetMessageId: 'answer',

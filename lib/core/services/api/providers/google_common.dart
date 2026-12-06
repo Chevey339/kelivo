@@ -47,33 +47,22 @@ List<Map<String, dynamic>> _buildGeminiToolsArray({
   List<Map<String, dynamic>>? geminiTools,
 }) {
   final toolsArr = <Map<String, dynamic>>[];
-  if (allowCoexistence) {
-    if (builtIns.contains(BuiltInToolNames.codeExecution)) {
-      toolsArr.add({'codeExecution': {}});
-    }
+  final codeExecution = builtIns.contains(BuiltInToolNames.codeExecution);
+  if (codeExecution) toolsArr.add({'codeExecution': {}});
+  if (allowCoexistence || !codeExecution) {
     if (builtIns.contains(BuiltInToolNames.search)) {
       toolsArr.add({'googleSearch': {}});
     }
     if (builtIns.contains(BuiltInToolNames.urlContext)) {
       toolsArr.add({'urlContext': {}});
     }
-    if (geminiTools != null) {
-      toolsArr.addAll(geminiTools);
-    }
-  } else {
-    if (builtIns.contains(BuiltInToolNames.codeExecution)) {
-      toolsArr.add({'codeExecution': {}});
-    } else if (builtIns.contains(BuiltInToolNames.search) ||
-        builtIns.contains(BuiltInToolNames.urlContext)) {
-      if (builtIns.contains(BuiltInToolNames.search)) {
-        toolsArr.add({'googleSearch': {}});
-      }
-      if (builtIns.contains(BuiltInToolNames.urlContext)) {
-        toolsArr.add({'urlContext': {}});
-      }
-    } else if (geminiTools != null) {
-      toolsArr.addAll(geminiTools);
-    }
+  }
+  if (geminiTools != null &&
+      allowsGeminiFunctionDeclarations(
+        builtIns,
+        allowCoexistence: allowCoexistence,
+      )) {
+    toolsArr.addAll(geminiTools);
   }
   return toolsArr;
 }

@@ -123,11 +123,16 @@ class _CompressionPaths extends PathProviderPlatform {
   Future<String?> getTemporaryPath() async => '$path/tmp';
 }
 
-class _Routes extends Fake implements McpToolRouteSnapshot {}
+class _Routes extends Fake implements McpToolRouteSnapshot {
+  @override
+  bool containsExposedName(String name) => false;
+}
 
 class _Stream extends Fake implements stream_ctrl.StreamController {}
 
 class _Generation extends Fake implements GenerationController {
+  _Generation([this.tools = const []]);
+  final List<Map<String, dynamic>> tools;
   @override
   Map<String, String>? buildCustomHeaders(Assistant? assistant) => null;
   @override
@@ -148,7 +153,7 @@ class _Generation extends Fake implements GenerationController {
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
-  }) => [];
+  }) => tools;
 }
 
 class _ClockGeneration extends MessageGenerationService {
@@ -349,10 +354,12 @@ void main() {
     chat.storedMessages.add(m);
   }
 
-  MessageGenerationService generation() => MessageGenerationService(
+  MessageGenerationService generation([
+    List<Map<String, dynamic>> tools = const [],
+  ]) => MessageGenerationService(
     chatService: chat,
     messageBuilderService: builder,
-    generationController: _Generation(),
+    generationController: _Generation(tools),
     streamController: _Stream(),
     contextProvider: context,
   );
@@ -410,6 +417,59 @@ void main() {
     assemble: g.previewContextAssembly,
     runEstimate: <T>(T Function() computation) async => computation(),
   );
+
+  testWidgets('Gemini preview counts only compatible client declarations', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.runAsync(() async {
+      await seedUser('hello');
+      await chat.setImageContextSettings(
+        'one',
+        const ImageContextSettings(allowRecall: true),
+      );
+      const viewer = {
+        'type': 'function',
+        'function': {
+          'name': 'view_image',
+          'parameters': {
+            'type': 'object',
+            'properties': {
+              'image_id': {'type': 'string'},
+            },
+          },
+        },
+      };
+      final g = generation([viewer]);
+      for (final (model, enabled, expectViewer) in [
+        ('gemini-2.5-flash', ['search'], false),
+        ('gemini-2.5-flash', <String>[], true),
+        ('gemini-3-pro-preview', ['search'], true),
+      ]) {
+        await settings.setProviderConfig(
+          'Test',
+          settings
+              .getProviderConfig('Test')
+              .copyWith(
+                providerType: ProviderKind.google,
+                modelOverrides: {
+                  model: {
+                    'builtInTools': enabled,
+                    'input': ['text', 'image'],
+                  },
+                },
+              ),
+        );
+        final preview = await g.previewContextAssembly(
+          conversationId: 'one',
+          providerKey: 'Test',
+          modelId: model,
+          assistantId: 'assistant',
+        );
+        expect(preview.tools.contains(viewer), expectViewer);
+      }
+    });
+  });
 
   testWidgets(
     'manual and automatic compression share the resolved request timeout',
@@ -1446,6 +1506,10 @@ void main() {
     (tester) async {
       await mount(tester);
       await tester.runAsync(() async {
+        await chat.setImageContextSettings(
+          'one',
+          const ImageContextSettings(automatic: true),
+        );
         await settings.setProviderConfig(
           'Test',
           settings

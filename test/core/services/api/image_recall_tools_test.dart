@@ -30,7 +30,7 @@ final _image = ChatContextImage(
 
 void main() {
   test(
-    'current images need no recall tool; missing history can still be read',
+    'recall keeps the same declaration for visible, omitted and restored images',
     () async {
       final viewer = ViewImageTool.withHistory();
       final context = RequestImageContext(
@@ -54,7 +54,7 @@ void main() {
       };
       for (final url in [_image.reference, _image.uri]) {
         final request = await context.project(body(url));
-        expect(request, isNot(contains('tools')));
+        expect(request['tools'], [viewer]);
         expect(
           request['messages'][0]['content'][0]['image_url']['url'],
           _image.uri,
@@ -86,11 +86,7 @@ void main() {
         'read',
       );
       final restored = await context.project(body(references.single));
-      expect(
-        restored,
-        isNot(contains('tools')),
-        reason: 'a restored observation also supplies the original image',
-      );
+      expect(restored['tools'], [viewer]);
       expect(
         restored['messages'][0]['content'][0]['image_url']['url'],
         _image.uri,
@@ -201,14 +197,15 @@ void main() {
       ),
   ]) {
     test(
-      '$label removes unused tools and restores them after a new image',
+      '$label keeps the enabled viewer stable before and after the first image',
       () async {
         final original = jsonEncode(body);
         final context = RequestImageContext(
           settings: const ImageContextSettings(allowRecall: true),
           images: [],
         );
-        expect(await context.project(body), isEmpty);
+        expect(await context.project(body), body);
+        expect(jsonDecode(context.readImage('').content)['images'], isEmpty);
         context.toolReferences(
           'drawing',
           [_image.uri],
@@ -394,7 +391,10 @@ void main() {
       ]) {
         final preview = ContextAssemblyPreview.fromApiMessages(
           apiMessages: const [],
-          tools: candidates,
+          tools: RequestImageContext.toolsForRequest(
+            candidates,
+            imageContext: context,
+          ),
           mcpToolNames: const {},
           images: const [],
           imageContext: context,

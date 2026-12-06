@@ -151,6 +151,7 @@ class RequestImageContext {
     this.targetMessageId = '',
     this.budget = const RequestBudget(),
     bool canRecall = true,
+    bool canGenerateImages = false,
     this.canImageInput = true,
     this.loader,
     this.ownsCreationImage,
@@ -160,7 +161,8 @@ class RequestImageContext {
     this.omitUserImages = false,
     this.omitImages = false,
     this.viewImageUris = const {},
-  }) : canViewNewOutput = canRecall && canImageInput && !omitImages,
+  }) : canViewNewOutput =
+           canGenerateImages && canRecall && canImageInput && !omitImages,
        canRecall =
            canRecall && canImageInput && settings.allowRecall && !omitImages,
        images = List.of(images),
@@ -920,8 +922,7 @@ class RequestImageContext {
     int offset = 0,
     bool allowHistory = true,
   }) {
-    if (!(canRecall && allowHistory) &&
-        !_newOutputHandles.any((h) => _freshOutput(_byHandle[h]!))) {
+    if (!(canRecall && allowHistory) && !canViewNewOutput) {
       return const ClientToolResult(
         'Image recall is disabled for this request. Ask the user to attach the image again if needed.',
       );
@@ -1117,8 +1118,8 @@ class RequestImageContext {
   }
 
   /// Native compaction can retain encoded pixels without their local reference.
-  /// Only compare local candidates of matching size. If any readable image is
-  /// definitely absent, recall is still needed and no content hashing is needed.
+  /// Only compare local candidates of matching size. Token accounting can
+  /// reuse measured usage when the retained image sources match the preview.
   Future<void> _includeInlineImageSources(
     Set<String> externalUrls,
     Set<String> included,
@@ -1872,11 +1873,7 @@ class RequestImageContext {
       await _includeInlineImageSources(externalUrls, includedImageSources);
     }
     lastIncludedImageSources = includedImageSources;
-    final projectedTools = _projectTools(
-      projected,
-      this,
-      includedImageSources: includedImageSources,
-    );
+    final projectedTools = _projectTools(projected, this);
     return _validateProjectedBody(
       projectedTools,
       preserveSources: preserveSources,
@@ -1946,22 +1943,14 @@ class RequestImageContext {
       })(),
   ];
 
-  /// Keep the candidates intact: a tool can return the first image after the
-  /// initial request. Preview and every HTTP round use this same projection.
+  /// Keep the schema stable across tool rounds. Actual image access is
+  /// checked by readImage, including the scope of newly generated outputs.
   static List<Map<String, dynamic>> toolsForRequest(
     List<Map<String, dynamic>> tools, {
     required RequestImageContext? imageContext,
-    Set<String> includedImageSources = const {},
   }) {
     if (imageContext != null &&
-        imageContext.images.any(
-          (image) =>
-              (imageContext.canRecall || imageContext._freshOutput(image)) &&
-              imageContext._isRecallable(image) &&
-              !includedImageSources.contains(
-                image.materializationKey ?? image.key,
-              ),
-        )) {
+        (imageContext.canRecall || imageContext.canViewNewOutput)) {
       return tools;
     }
     return [
@@ -2011,15 +2000,13 @@ class RequestImageContext {
 
   static Map<String, dynamic> _projectTools(
     Map<String, dynamic> body,
-    RequestImageContext? imageContext, {
-    Set<String> includedImageSources = const {},
-  }) {
+    RequestImageContext? imageContext,
+  ) {
     final candidates = body['tools'];
     if (candidates is! List) return body;
     final tools = toolsForRequest(
       candidates.cast<Map<String, dynamic>>(),
       imageContext: imageContext,
-      includedImageSources: includedImageSources,
     );
     if (tools.length == candidates.length &&
         Iterable<int>.generate(

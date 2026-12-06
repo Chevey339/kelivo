@@ -71,19 +71,14 @@ class ContextAssemblyPreview {
 
   /// Attribute the assembled, trimmed payload by origin, not by message role.
   /// World books can occupy any role; memory snapshots live in user messages.
+  /// [tools] are the declarations selected for this request.
   factory ContextAssemblyPreview.fromApiMessages({
     required List<Map<String, dynamic>> apiMessages,
     required List<Map<String, dynamic>> tools,
     required Set<String> mcpToolNames,
     required List<ContextImageRef> images,
     RequestImageContext? imageContext,
-    Set<String> includedImageSources = const {},
   }) {
-    tools = RequestImageContext.toolsForRequest(
-      tools,
-      imageContext: imageContext,
-      includedImageSources: includedImageSources,
-    );
     final text = <ContextSource, StringBuffer>{};
     final references = <String>{};
     final nativeImages = <ContextImageRef>[];
@@ -207,7 +202,6 @@ class ContextSentInput {
     tools: RequestImageContext.toolsForRequest(
       tools,
       imageContext: imageContext,
-      includedImageSources: imageContext?.lastIncludedImageSources ?? const {},
     ),
     imageCount: imageContext?.lastRequestImageCount,
     includedImageSources: imageContext?.lastIncludedImageSources,

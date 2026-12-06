@@ -77,7 +77,10 @@ void main() {
       };
       const tool = {
         'type': 'function',
-        'function': {'name': 'read'},
+        'function': {
+          'name': 'view_image',
+          'parameters': {'type': 'object'},
+        },
       };
       const firstImage = ContextImageRef(
         ownerId: 'u1',
@@ -115,6 +118,9 @@ void main() {
               ),
       );
       final first = job([user, reply], sentMessages: [user]).measure();
+      final queued = job([user, reply, next], sentMessages: [user]).measure();
+      expect(queued.measuredPrefix!.tools, greaterThan(0));
+      expect(queued.measuredPrefix!.tools, first.measuredPrefix!.tools);
       final boundary = first.boundary!;
       expect(job([user, reply]).measure().boundary, isNull);
       final appended = job(

@@ -28,6 +28,9 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/services/api/builtin_tools.dart';
 import '../../../core/services/api/chat_api_service.dart';
+import '../../../core/services/api/chat_api_helpers.dart'
+    show apiModelId, builtInTools, customBody;
+import '../../../core/services/api/gemini_tool_config.dart';
 import '../../../core/services/api/response_speed.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
 import '../../../core/services/api/reasoning/reasoning_dialects.dart';
@@ -400,16 +403,32 @@ class MessageGenerationService {
           discoverWorkspaceTools &&
           ModelSpecResolver.instance.spec(cfg, modelId).supportsTool,
     );
-    final toolDefs = generationController.buildToolDefinitions(
-      settings,
-      assistant,
-      providerKey,
-      modelId,
-      hasBuiltInSearch,
-      mcpRouteSnapshot: mcpRouteSnapshot,
-      workspaceContext: workspaceContext,
-      conversationId: currentConversation?.id,
-    );
+    final builtInToolsOnly =
+        kind == ProviderKind.google &&
+        !usesClaudeHistory &&
+        !allowsGeminiFunctionDeclarations(
+          builtInTools(cfg, modelId),
+          allowCoexistence: supportsMixedBuiltInAndFunctionTools(
+            apiModelId(cfg, modelId),
+          ),
+        ) &&
+        !customBody(
+          cfg,
+          modelId,
+          assistantBody: generationController.buildCustomBody(assistant),
+        ).containsKey('tools');
+    final toolDefs = builtInToolsOnly
+        ? <Map<String, dynamic>>[]
+        : generationController.buildToolDefinitions(
+            settings,
+            assistant,
+            providerKey,
+            modelId,
+            hasBuiltInSearch,
+            mcpRouteSnapshot: mcpRouteSnapshot,
+            workspaceContext: workspaceContext,
+            conversationId: currentConversation?.id,
+          );
     return UnprocessedRequestContext(
       apiMessages: apiMessages,
       toolDefs: toolDefs,
@@ -642,10 +661,6 @@ class MessageGenerationService {
     final imagePreview = await imageContext?.preview();
     return ContextAssemblyPreview.fromApiMessages(
       imageContext: imageContext,
-      includedImageSources: {
-        for (final item in imagePreview ?? const <ImageContextPreviewItem>[])
-          if (item.included) item.image.materializationKey ?? item.image.key,
-      },
       apiMessages: packed.apiMessages,
       mcpToolNames: {
         for (final tool in packed.toolDefs)
@@ -653,7 +668,10 @@ class MessageGenerationService {
             if (packed.mcpRouteSnapshot?.containsExposedName(name) ?? false)
               name,
       },
-      tools: packed.toolDefs,
+      tools: RequestImageContext.toolsForRequest(
+        packed.toolDefs,
+        imageContext: imageContext,
+      ),
       images: imagePreview == null
           ? imageRefsFromApiMessages(
               packed.apiMessages,
@@ -732,6 +750,9 @@ class MessageGenerationService {
       budget: cfg.requestBudgetForModel(modelId),
       canImageInput: spec.supportsImageInput,
       canRecall: packed.toolDefs.any(ViewImageTool.supportsHistory),
+      canGenerateImages: packed.toolDefs.any(
+        (tool) => (tool['function'] as Map?)?['name'] == GenerateImageTool.name,
+      ),
       viewImageUris: packed.toolDefs.any(ViewImageTool.supportsFiles)
           ? {for (final file in packed.workspaceAttachments) file.sourceUri}
           : {},

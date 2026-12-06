@@ -125,6 +125,7 @@ void main() {
     );
     messageId = message.id;
     context = RequestImageContext(
+      canGenerateImages: true,
       ownsCreationImage: media.ownsImage,
       settings: const ImageContextSettings(),
       images: const [],
@@ -177,15 +178,22 @@ void main() {
       );
       final old = creator.registerGeneratedImage(oldPart);
       final request = RequestImageContext(
+        canGenerateImages: true,
         settings: const ImageContextSettings(),
         images: creator.images,
         targetMessageId: messageId,
       );
       final candidate = ViewImageTool.withHistory();
+      final tools = [
+        candidate,
+        GenerateImageTool.definition(allowReferences: true),
+      ];
       expect(
-        RequestImageContext.toolsForRequest([candidate], imageContext: request),
-        isEmpty,
+        RequestImageContext.toolsForRequest(tools, imageContext: request),
+        tools,
       );
+      expect(request.readImage(old).metadata, isNull);
+      expect(jsonDecode(request.readImage('').content)['images'], isEmpty);
       final id = request.registerGeneratedImage(
         const ImagePart(
           uri: 'kelivo-file:///generations/b/new.png',
@@ -193,8 +201,8 @@ void main() {
         ),
       );
       expect(
-        RequestImageContext.toolsForRequest([candidate], imageContext: request),
-        [candidate],
+        RequestImageContext.toolsForRequest(tools, imageContext: request),
+        tools,
       );
       for (final arg in [
         id,
@@ -228,20 +236,21 @@ void main() {
           images: [],
           targetMessageId: messageId,
           omitImages: true,
+          canGenerateImages: true,
         ),
         RequestImageContext(
           settings: const ImageContextSettings(),
           images: [],
           targetMessageId: messageId,
           canImageInput: false,
+          canGenerateImages: true,
         ),
       ]) {
         final handle = ctx.registerGeneratedImage(oldPart);
         expect(ctx.readImage(handle).metadata, isNull);
-        expect(
-          RequestImageContext.toolsForRequest([candidate], imageContext: ctx),
-          isEmpty,
-        );
+        expect(RequestImageContext.toolsForRequest(tools, imageContext: ctx), [
+          tools.last,
+        ]);
       }
     },
   );
