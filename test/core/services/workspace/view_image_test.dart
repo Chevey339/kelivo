@@ -221,7 +221,11 @@ void main() {
               return;
             case '/streamed-large':
               final chunk = Uint8List(1024 * 1024);
-              for (var i = 0; i < 21; i++) {
+              for (
+                var sent = 0;
+                sent <= ToolImage.maxFileBytes;
+                sent += chunk.length
+              ) {
                 response.add(chunk);
               }
             case '/pending':
@@ -335,8 +339,8 @@ void main() {
       await withFixtureSocket(() async {
         for (final (path, message) in [
           ('/missing', 'HTTP 404'),
-          ('/declared-large', '20 MiB'),
-          ('/streamed-large', '20 MiB'),
+          ('/declared-large', '30 MiB'),
+          ('/streamed-large', '30 MiB'),
           ('/loop', 'redirected too many times'),
         ]) {
           final result = await view('$origin$path');

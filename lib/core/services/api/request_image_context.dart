@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 
@@ -22,6 +23,7 @@ import '../../../utils/mcp_structured_image.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../utils/svg_image_provider.dart';
 import '../mcp/mcp_image_snapshot.dart';
+import '../tool_image.dart';
 import '../tools/view_image_tool.dart';
 import 'chat_api_helpers.dart';
 
@@ -1201,13 +1203,37 @@ class RequestImageContext {
   Future<int?> estimatedBytes(ChatContextImage image) =>
       _sizes.putIfAbsent(image.key, () => _estimateBytes(image));
 
+  /// Confirm the bytes that a verbatim user attachment can contribute before
+  /// rejecting a request. A cached preview size can outlive a changed file.
+  Future<int> _readableUserImageBytes(ChatContextImage image) async {
+    if (_isUnavailable(image)) return 0;
+    final cached = _loads[image.key];
+    if (cached != null) return wireImageBytes(await cached ?? '');
+    if (image.uri.startsWith('data:')) return wireImageBytes(image.uri);
+    final file = await _localAssetFile(image);
+    if (file == null) return 0;
+    try {
+      final handle = await file.open();
+      try {
+        return ImageContextPlanner.base64Bytes(await handle.length());
+      } finally {
+        await handle.close();
+      }
+    } on FileSystemException {
+      return 0;
+    }
+  }
+
   Future<int?> _estimateBytes(ChatContextImage image) async {
     if (_isUnavailable(image)) return null;
     if (image.uri.startsWith('data:')) return wireImageBytes(image.uri);
     if (isRemoteHttpUrl(image.uri)) {
-      // Reserve a stable upper bound for inline URLs, including cold previews.
+      // Remote snapshots are resized before inlining. Cold previews need no fetch.
       return image.source == ContextImageSource.tool || inlineRemoteUsers
-          ? budget.singleImageBytes
+          ? math.min(
+              budget.singleImageBytes,
+              ImageContextPlanner.base64Bytes(ToolImage.maxEncodedBytes),
+            )
           : 0;
     }
     final file = await _localAssetFile(image);
@@ -1715,7 +1741,7 @@ class RequestImageContext {
         handles.add(handle);
         wireKeys.add(_byHandle[handle]!.key);
         occurrences.update(handle, (n) => n + 1, ifAbsent: () => 1);
-      } else {
+      } else if (handle == null) {
         addExternal(url);
       }
       return part;
@@ -1758,35 +1784,48 @@ class RequestImageContext {
       );
     }
 
-    final neededKeys = {
-      for (final image in images)
+    final neededImages = [
+      for (final image in _byHandle.values)
         if (handles.contains(image.handle) &&
             !omittedByCount.contains(image.key))
-          image.key,
-    };
+          image,
+    ];
+    final neededKeys = {for (final image in neededImages) image.key};
     _loads.removeWhere((key, _) => !neededKeys.contains(key));
     // Reject impossible pinned/current selections using file sizes before
     // allocating their Base64 strings. Remote pixels are checked after fetch.
     final estimates = <ImageContextCandidate>[];
-    for (final entry in images) {
-      if (!neededKeys.contains(entry.key)) continue;
-      final size = isRemoteHttpUrl(entry.uri)
-          ? 0
-          : await estimatedBytes(entry) ?? 0;
+    final originalUserImages = <ChatContextImage>[];
+    var estimatedUserBytes = 0;
+    for (final entry in neededImages) {
+      final remote = isRemoteHttpUrl(entry.uri);
+      final size = remote ? 0 : await estimatedBytes(entry) ?? 0;
       checkSingle(size, entry.key);
+      final bytes = size * occurrences[entry.handle]!;
+      // Ordinary local user attachments are inlined verbatim. Remote and
+      // converted images only count toward the body once their bytes are known.
+      if (!remote &&
+          loader == null &&
+          entry.source == ContextImageSource.user &&
+          entry.creationItemId == null) {
+        originalUserImages.add(entry);
+        estimatedUserBytes += bytes;
+      }
       estimates.add(
         ImageContextCandidate(
           key: entry.key,
           source: entry.source,
-          encodedBytes: size * (occurrences[entry.handle] ?? 1),
+          encodedBytes: bytes,
           // References may be unreadable. Count only resolved pixels below.
           count: 0,
         ),
       );
     }
+    var externalBytes = 0;
     for (final entry in external.entries) {
       final size = wireImageBytes(entry.value);
       checkSingle(size, entry.key);
+      externalBytes += size;
       estimates.add(
         ImageContextCandidate(
           key: entry.key,
@@ -1795,12 +1834,22 @@ class RequestImageContext {
         ),
       );
     }
+    final totalImageLimit = budget.totalImageBytes;
     ImageContextPlanner.validateBudget(
       estimates,
-      maxBytes: budget.totalImageBytes,
+      maxBytes: totalImageLimit,
       maxImages: budget.imageCount,
       minimum: true,
     );
+    validateBodyBytes(externalBytes, minimum: true);
+    if (estimatedUserBytes + externalBytes > budget.bodyBytes) {
+      var confirmedBytes = externalBytes;
+      for (final entry in originalUserImages) {
+        confirmedBytes +=
+            await _readableUserImageBytes(entry) * occurrences[entry.handle]!;
+      }
+      validateBodyBytes(confirmedBytes, minimum: true);
+    }
     final urls = <String, String?>{};
     final candidates = <ImageContextCandidate>[
       for (final item in external.entries)
@@ -1811,17 +1860,10 @@ class RequestImageContext {
           protected: true,
         ),
     ];
-    var resolvedBytes = candidates.fold<int>(
-      0,
-      (sum, image) => sum + image.encodedBytes,
-    );
+    var resolvedBytes = externalBytes;
     var resolvedCount = candidates.length;
     final oversize = <String>{};
-    for (final entry in images) {
-      if (!handles.contains(entry.handle) ||
-          omittedByCount.contains(entry.key)) {
-        continue;
-      }
+    for (final entry in neededImages) {
       final url = urls[entry.handle] = await _load(entry);
       if (url == null) continue;
       final singleBytes = wireImageBytes(url);
@@ -1848,17 +1890,18 @@ class RequestImageContext {
       );
       resolvedBytes += singleBytes * count;
       resolvedCount += count;
-      if (resolvedBytes > budget.totalImageBytes ||
+      if ((totalImageLimit != null && resolvedBytes > totalImageLimit) ||
           resolvedCount > budget.imageCount) {
         // Stop before reading more images. The diagnostic explicitly reports
         // a measured lower bound rather than pretending this is the full size.
         ImageContextPlanner.validateBudget(
           candidates,
-          maxBytes: budget.totalImageBytes,
+          maxBytes: totalImageLimit,
           maxImages: budget.imageCount,
           minimum: true,
         );
       }
+      validateBodyBytes(resolvedBytes, minimum: true);
     }
     final omitted = {...omittedByCount, ...oversize};
     // The deterministic history replay owns eviction. The final wire check is
@@ -2000,12 +2043,13 @@ class RequestImageContext {
   }
 
   /// Also checked after OAuth adapters add their final protocol fields.
-  void validateBodyBytes(int bytes) {
+  void validateBodyBytes(int bytes, {bool minimum = false}) {
     if (bytes <= budget.bodyBytes) return;
     throw ImageContextBudgetException(
       kind: ImageContextBudgetKind.requestBody,
       actual: bytes,
       limit: budget.bodyBytes,
+      minimum: minimum,
     );
   }
 

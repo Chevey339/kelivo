@@ -218,14 +218,13 @@ Future<Uint8List> _download(
         );
       }
 
-      const tooLarge = ToolImageException(
-        'Image exceeds the 20 MiB file limit',
-      );
-      if (response.contentLength > ToolImage.maxFileBytes) throw tooLarge;
+      if (response.contentLength > ToolImage.maxFileBytes) {
+        throw ToolImage.fileTooLarge;
+      }
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in response) {
         if (bytes.length + chunk.length > ToolImage.maxFileBytes) {
-          throw tooLarge;
+          throw ToolImage.fileTooLarge;
         }
         bytes.add(chunk);
       }

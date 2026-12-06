@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/models/media_creation.dart';
 import '../../../core/models/model_spec.dart';
+import '../../../core/models/request_budget.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/media/creation_prompt_enhancer.dart';
@@ -121,7 +122,9 @@ class _CreationComposerState extends State<CreationComposer> {
           type: NotificationType.error,
           message: switch (error) {
             MediaFailure(kind: MediaFailureKind.referenceTooLarge) =>
-              l10n.creationReferenceTooLarge,
+              l10n.creationReferenceTooLarge(
+                RequestBudget.defaultSingleImageBytes ~/ RequestBudget.mib,
+              ),
             _ => l10n.creationActionFailed,
           },
         );
@@ -185,7 +188,9 @@ class _CreationComposerState extends State<CreationComposer> {
         message:
             error is MediaFailure &&
                 error.kind == MediaFailureKind.referenceTooLarge
-            ? l10n.creationReferenceTooLarge
+            ? l10n.creationReferenceTooLarge(
+                RequestBudget.defaultSingleImageBytes ~/ RequestBudget.mib,
+              )
             : l10n.creationActionFailed,
       );
     }

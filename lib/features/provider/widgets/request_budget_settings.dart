@@ -18,7 +18,7 @@ class ProviderRequestBudgetRow extends StatelessWidget {
     final config = settings.getProviderConfig(providerId);
     return RequestBudgetRow(
       value: config.requestBudget,
-      inherited: config.defaultRequestBudget,
+      inherited: const RequestBudget(),
       onChanged: (value) => settings.setProviderConfig(
         providerId,
         settings.getProviderConfig(providerId).copyWith(requestBudget: value),
@@ -151,7 +151,9 @@ class _RequestBudgetEditorState extends State<RequestBudgetEditor> {
     ];
     final hints = [
       _mib(widget.inherited.singleImageBytes),
-      _mib(widget.inherited.totalImageBytes),
+      widget.inherited.totalImageBytes == null
+          ? l.requestBudgetUnlimited
+          : _mib(widget.inherited.totalImageBytes),
       '${widget.inherited.imageCount}',
       _mib(widget.inherited.bodyBytes),
     ];

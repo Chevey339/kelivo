@@ -13,6 +13,7 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../../core/models/media_creation.dart';
+import '../../../core/models/request_budget.dart';
 import '../../../core/services/media/media_request.dart';
 import '../../../core/services/tool_image.dart';
 import '../../../core/services/workspace/workspace_image_download.dart';
@@ -165,7 +166,7 @@ Future<({List<String> paths, String? text})> readCreationClipboard() async {
   final data = await ComposerClipboard.read();
   final bytes = data.bytes;
   if (bytes == null) return (paths: data.paths, text: data.text);
-  if (bytes.length > 20 * 1024 * 1024) {
+  if (bytes.length > RequestBudget.defaultSingleImageBytes) {
     throw const MediaFailure(
       MediaFailureKind.referenceTooLarge,
       'Reference image too large',

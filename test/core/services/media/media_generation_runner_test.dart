@@ -1142,21 +1142,25 @@ void main() {
     );
   });
 
-  test('oversized combined references are rejected before copying', () async {
-    final sources = <MediaReference>[];
-    for (var index = 0; index < 2; index++) {
-      final file = File(p.join(root.path, 'reference-$index.png'));
+  test('reference size limits apply per file before copying', () async {
+    Future<MediaReference> reference(String name, int size) async {
+      final file = File(p.join(root.path, name));
       final handle = await file.open(mode: FileMode.write);
-      await handle.truncate(11 * 1024 * 1024);
+      await handle.truncate(size);
       await handle.close();
-      sources.add(MediaReference(file.path));
+      return MediaReference(file.path);
     }
+
+    const limit = 30 * 1024 * 1024;
+    final first = await reference('first.png', limit);
+    final second = await reference('second.png', limit);
+    await files.validateReferences([first, second]);
+    final oversized = await reference('oversized.png', limit + 1);
     await expectLater(
-      files.snapshotReferences(
-        'too-large',
-        sources,
-        ownsImage: (_) async => false,
-      ),
+      files.snapshotReferences('too-large', [
+        first,
+        oversized,
+      ], ownsImage: (_) async => false),
       throwsA(
         isA<MediaFailure>().having(
           (failure) => failure.kind,

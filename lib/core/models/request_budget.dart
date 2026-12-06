@@ -2,29 +2,29 @@
 /// These are client resource budgets, not advertised provider capabilities.
 class RequestBudget {
   const RequestBudget({
-    this.singleImageBytes = 5 * mib,
-    this.totalImageBytes = 20 * mib,
-    this.imageCount = 24,
-    this.bodyBytes = 28 * mib,
+    this.singleImageBytes = defaultSingleImageBytes,
+    this.totalImageBytes,
+    this.imageCount = defaultImageCount,
+    this.bodyBytes = 256 * mib,
   }) : assert(singleImageBytes > 0),
-       assert(totalImageBytes > 0),
+       assert(totalImageBytes == null || totalImageBytes > 0),
        assert(imageCount > 0),
        assert(bodyBytes > 0);
 
   static const mib = 1024 * 1024;
-  static const google = RequestBudget(
-    totalImageBytes: 14 * mib,
-    bodyBytes: 20000000,
-  );
+  static const defaultSingleImageBytes = 30 * mib;
+  static const defaultImageCount = 128;
 
   final int singleImageBytes;
-  final int totalImageBytes;
+
+  /// Set only when the user chooses a combined limit for a provider or model.
+  final int? totalImageBytes;
   final int imageCount;
   final int bodyBytes;
 
   Map<String, int> toJson() => {
     'singleImageBytes': singleImageBytes,
-    'totalImageBytes': totalImageBytes,
+    if (totalImageBytes case final bytes?) 'totalImageBytes': bytes,
     'imageCount': imageCount,
     'bodyBytes': bodyBytes,
   };

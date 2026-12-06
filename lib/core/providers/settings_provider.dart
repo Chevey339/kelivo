@@ -7744,17 +7744,14 @@ class ProviderConfig {
 
   final RequestBudgetOverrides requestBudget;
 
-  RequestBudget get defaultRequestBudget =>
-      classify(id, explicitType: providerType) == ProviderKind.google
-      ? RequestBudget.google
-      : const RequestBudget();
+  RequestBudget get effectiveRequestBudget =>
+      requestBudget.applyTo(const RequestBudget());
 
   RequestBudget requestBudgetForModel(String modelId) {
-    final config = forModelProtocol(modelId);
     final override = modelOverrides[modelId];
     return RequestBudgetOverrides.fromJson(
       override is Map ? override['requestBudget'] : null,
-    ).applyTo(requestBudget.applyTo(config.defaultRequestBudget));
+    ).applyTo(effectiveRequestBudget);
   }
 
   // Per-provider custom request overrides.

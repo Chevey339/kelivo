@@ -8859,6 +8859,10 @@
   "requestBudgetReset": "Reset",
   "requestBudgetSingleImage": "Single image (MiB)",
   "requestBudgetTotalImages": "All images (MiB)",
+  "requestBudgetUnlimited": "No limit",
+  "@requestBudgetUnlimited": {
+    "description": "Placeholder in the provider or model request budget editor when the inherited combined image size has no local limit. Entering a positive size sets a custom limit."
+  },
   "requestBudgetImageCount": "Image count",
   "requestBudgetBody": "Request body (MiB)",
   "requestBudgetProviderHelp": "Local checks before sending, not provider limits. Leave a field empty to use the default shown. Image sizes include Base64 encoding; request size includes the complete JSON body.",
@@ -24172,9 +24176,14 @@
     "description": "Empty creation workbench text explaining that the first prompt starts a topic and later edits are grouped there."
   },
   "creationAddReference": "Add reference image",
-  "creationReferenceTooLarge": "Reference images must total 20 MB or less.",
+  "creationReferenceTooLarge": "Each reference image must be {limit} MiB or smaller.",
   "@creationReferenceTooLarge": {
-    "description": "Message displayed by the creation composer if the selected reference images exceed the combined request budget of 20 MiB."
+    "description": "Message shown in the creation composer when a reference image file is too large. {limit} is the maximum size of one file in MiB.",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
   },
   "@creationAddReference": {
     "description": "Accessible label for the creation composer action that selects an image file as a reference."

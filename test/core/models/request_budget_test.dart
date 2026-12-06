@@ -43,9 +43,9 @@ void main() {
       final budget = restored.requestBudgetForModel('vision');
       expect(budget.totalImageBytes, 64 * RequestBudget.mib);
       expect(budget.imageCount, 100);
-      expect(budget.singleImageBytes, 5 * RequestBudget.mib);
-      expect(budget.bodyBytes, 28 * RequestBudget.mib);
-      expect(restored.requestBudgetForModel('other').imageCount, 24);
+      expect(budget.singleImageBytes, 30 * RequestBudget.mib);
+      expect(budget.bodyBytes, 256 * RequestBudget.mib);
+      expect(restored.requestBudgetForModel('other').imageCount, 128);
       await settings.setProviderConfig(
         cfg.id,
         restored.copyWith(
@@ -58,33 +58,18 @@ void main() {
       final reloaded = SettingsProvider(harness.preferences);
       await reloaded.loaded;
       addTearDown(reloaded.dispose);
-      expect(
-        reloaded
-            .getProviderConfig(cfg.id)
-            .requestBudgetForModel('vision')
-            .bodyBytes,
-        72 * RequestBudget.mib,
-      );
-      expect(
-        reloaded
-            .getProviderConfig(cfg.id)
-            .requestBudgetForModel('vision')
-            .imageCount,
-        100,
-      );
+      final updated = reloaded
+          .getProviderConfig(cfg.id)
+          .requestBudgetForModel('vision');
+      expect(updated.bodyBytes, 72 * RequestBudget.mib);
+      expect(updated.imageCount, 100);
+      expect(updated.totalImageBytes, isNull);
     },
   );
 
   test(
-    'Google retains its own defaults; invalid stored limits do not disable checks',
+    'all providers inherit the same defaults and ignore invalid stored limits',
     () {
-      final cfg = config().copyWith(
-        providerType: ProviderKind.google,
-        requestBudget: const RequestBudgetOverrides(),
-      );
-      final budget = cfg.requestBudgetForModel('other');
-      expect(budget.totalImageBytes, 14 * RequestBudget.mib);
-      expect(budget.bodyBytes, 20000000);
       final invalid = RequestBudgetOverrides.fromJson({
         'singleImageBytes': -1,
         'imageCount': 0,
@@ -92,6 +77,17 @@ void main() {
         'totalImageBytes': 1.5,
       });
       expect(invalid.isEmpty, isTrue);
+      for (final kind in ProviderKind.values) {
+        final cfg = config().copyWith(
+          providerType: kind,
+          requestBudget: invalid,
+        );
+        final budget = cfg.requestBudgetForModel('other');
+        expect(budget.totalImageBytes, isNull);
+        expect(budget.singleImageBytes, 30 * RequestBudget.mib);
+        expect(budget.imageCount, 128);
+        expect(budget.bodyBytes, 256 * RequestBudget.mib);
+      }
     },
   );
 

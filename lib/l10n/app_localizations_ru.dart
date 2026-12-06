@@ -17451,6 +17451,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get requestBudgetTotalImages => 'Все изображения (МиБ)';
 
   @override
+  String get requestBudgetUnlimited => 'Без ограничений';
+
+  @override
   String get requestBudgetImageCount => 'Количество изображений';
 
   @override
@@ -18986,8 +18989,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationAddReference => 'Добавить референсное изображение';
 
   @override
-  String get creationReferenceTooLarge =>
-      'Общий размер референсных изображений не должен превышать 20 МБ.';
+  String creationReferenceTooLarge(int limit) {
+    return 'Каждое референсное изображение должно быть не больше $limit МиБ.';
+  }
 
   @override
   String get creationImageUse => 'Использование изображений';

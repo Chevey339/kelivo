@@ -25,9 +25,10 @@ const pixels = 'data:image/png;base64,YWJj';
 ChatContextImage image(
   int i, {
   ContextImageSource source = ContextImageSource.tool,
+  String uri = pixels,
 }) => ChatContextImage(
   identity: ContextImageIdentity('m$i', 'tool:call$i'),
-  uri: pixels,
+  uri: uri,
   source: source,
   label: 'image $i',
   toolCallId: source == ContextImageSource.tool ? 'call$i' : null,
@@ -740,6 +741,103 @@ void main() {
   );
 
   test(
+    'default budgets send 32 MiB of images and retain them in history',
+    () async {
+      final uri = 'data:image/png;base64,${'A' * RequestBudget.mib}';
+      final images = [
+        for (var i = 0; i < 32; i++)
+          image(i, source: ContextImageSource.user, uri: uri),
+      ];
+      final request = RequestImageContext(
+        settings: const ImageContextSettings(),
+        images: images,
+      );
+      await request.project(
+        bodyFor(images.map((item) => item.reference).toList()),
+      );
+      expect(request.lastRequestImageCount, images.length);
+
+      final managed = RequestImageContext(
+        settings: const ImageContextSettings(
+          automatic: true,
+          historyImageLimit: 0,
+        ),
+        images: images,
+      );
+      expect(await managed.historyOmissions(), isEmpty);
+    },
+  );
+
+  test('local image sizes can rule out the request before encoding', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'kelivo-image-budget-',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final file = await File.fromUri(
+      directory.uri.resolve('image.png'),
+    ).writeAsBytes(List.filled(300, 0));
+    final images = [
+      for (var i = 0; i < 4; i++)
+        image(i, source: ContextImageSource.user, uri: file.path),
+    ];
+    final request = RequestImageContext(
+      settings: const ImageContextSettings(),
+      images: images,
+      budget: const RequestBudget(bodyBytes: 650),
+    );
+    final body = bodyFor(images.map((item) => item.reference).toList());
+    await expectLater(
+      request.project(body),
+      throwsA(
+        isA<ImageContextBudgetException>()
+            .having((e) => e.kind, 'kind', ImageContextBudgetKind.requestBody)
+            .having((e) => e.actual, 'known encoded bytes', 1600)
+            .having((e) => e.minimum, 'lower bound', isTrue),
+      ),
+    );
+    await file.writeAsBytes([0, 1, 2]);
+    await request.project(body);
+    expect(request.lastRequestImageCount, 4);
+  });
+
+  test(
+    'body limit stops loading remote images at the measured lower bound',
+    () async {
+      final images = [
+        for (var i = 0; i < 4; i++)
+          image(
+            i,
+            source: ContextImageSource.user,
+            uri: 'https://example.test/$i.png',
+          ),
+      ];
+      var loads = 0;
+      final request = RequestImageContext(
+        settings: const ImageContextSettings(),
+        images: images,
+        inlineRemoteUsers: true,
+        budget: const RequestBudget(bodyBytes: 500),
+        loader: (_) async {
+          loads++;
+          return 'data:image/png;base64,${'A' * 256}';
+        },
+      );
+      await expectLater(
+        request.project(
+          bodyFor([pixels, ...images.map((item) => item.reference)]),
+        ),
+        throwsA(
+          isA<ImageContextBudgetException>()
+              .having((e) => e.kind, 'kind', ImageContextBudgetKind.requestBody)
+              .having((e) => e.actual, 'measured encoded bytes', 516)
+              .having((e) => e.minimum, 'lower bound', isTrue),
+        ),
+      );
+      expect(loads, 2);
+    },
+  );
+
+  test(
     'all image limits report measured values and allow the exact boundary',
     () async {
       for (final (budget, urls, kind, actual, limit) in [
@@ -1004,8 +1102,10 @@ void main() {
       label: 'remote',
     );
     final request = RequestImageContext(
-      settings: const ImageContextSettings(),
+      settings: const ImageContextSettings(automatic: true),
       images: [remote],
+      latestUserId: 'next-turn',
+      budget: const RequestBudget(totalImageBytes: 20 * RequestBudget.mib),
       loader: (_) async {
         loads++;
         return pixels;
@@ -1013,6 +1113,8 @@ void main() {
     );
     final preview = await request.preview();
     expect(preview.single.sizeIsEstimate, isTrue);
+    expect(preview.single.bytes, 4 * RequestBudget.mib);
+    expect(await request.historyOmissions(), isEmpty);
     expect(loads, 0);
   });
 

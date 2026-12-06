@@ -17242,6 +17242,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get requestBudgetTotalImages => 'Tüm görseller (MiB)';
 
   @override
+  String get requestBudgetUnlimited => 'Sınır yok';
+
+  @override
   String get requestBudgetImageCount => 'Görsel sayısı';
 
   @override
@@ -18746,8 +18749,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creationAddReference => 'Referans görsel ekle';
 
   @override
-  String get creationReferenceTooLarge =>
-      'Referans görsellerin toplam boyutu 20 MB veya daha az olmalıdır.';
+  String creationReferenceTooLarge(int limit) {
+    return 'Her referans görseli en fazla $limit MiB olmalıdır.';
+  }
 
   @override
   String get creationImageUse => 'Görsel kullanımı';

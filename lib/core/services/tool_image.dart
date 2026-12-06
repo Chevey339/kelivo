@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:image/image.dart' as img;
 
+import '../models/request_budget.dart';
 import 'api/tool_call_cancellation.dart';
 
 /// A static, bounded image snapshot for tool results and later history replay.
@@ -17,7 +18,10 @@ class ToolImage {
   final int width;
   final int height;
 
-  static const maxFileBytes = 20 * 1024 * 1024;
+  static const maxFileBytes = RequestBudget.defaultSingleImageBytes;
+  static const fileTooLarge = ToolImageException(
+    'Image exceeds the ${maxFileBytes ~/ RequestBudget.mib} MiB file limit',
+  );
   static const maxPixels = 40 * 1000 * 1000;
   // Also fits Claude's stricter limit when history contains many images.
   static const maxLongEdge = 2000;
@@ -37,11 +41,11 @@ class ToolImage {
     late Uint8List bytes;
     try {
       if (await handle.length() > maxFileBytes) {
-        throw const ToolImageException('Image exceeds the 20 MiB file limit');
+        throw fileTooLarge;
       }
       bytes = await handle.read(maxFileBytes + 1);
       if (bytes.length > maxFileBytes) {
-        throw const ToolImageException('Image exceeds the 20 MiB file limit');
+        throw fileTooLarge;
       }
     } finally {
       await handle.close();
@@ -198,7 +202,7 @@ class ToolImage {
 
   static void _checkByteLength(Uint8List bytes) {
     if (bytes.length > maxFileBytes) {
-      throw const ToolImageException('Image exceeds the 20 MiB file limit');
+      throw fileTooLarge;
     }
   }
 

@@ -30000,6 +30000,12 @@ abstract class AppLocalizations {
   /// **'All images (MiB)'**
   String get requestBudgetTotalImages;
 
+  /// Placeholder in the provider or model request budget editor when the inherited combined image size has no local limit. Entering a positive size sets a custom limit.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get requestBudgetUnlimited;
+
   /// Field label for the maximum number of images allowed per request.
   ///
   /// In en, this message translates to:
@@ -32495,11 +32501,11 @@ abstract class AppLocalizations {
   /// **'Add reference image'**
   String get creationAddReference;
 
-  /// Message displayed by the creation composer if the selected reference images exceed the combined request budget of 20 MiB.
+  /// Message shown in the creation composer when a reference image file is too large. {limit} is the maximum size of one file in MiB.
   ///
   /// In en, this message translates to:
-  /// **'Reference images must total 20 MB or less.'**
-  String get creationReferenceTooLarge;
+  /// **'Each reference image must be {limit} MiB or smaller.'**
+  String creationReferenceTooLarge(int limit);
 
   /// Label above the reference images and video frames selector in the Create video composer.
   ///

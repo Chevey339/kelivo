@@ -27,11 +27,7 @@ class AdvancedSection extends StatelessWidget {
           children: [
             RequestBudgetRow(
               value: controller.requestBudget,
-              inherited: controller.config.requestBudget.applyTo(
-                controller.config
-                    .forModelProtocol(controller.modelKey)
-                    .defaultRequestBudget,
-              ),
+              inherited: controller.config.effectiveRequestBudget,
               modelOverride: true,
               onChanged: (value) async => controller.setRequestBudget(value),
             ),

@@ -34,7 +34,6 @@ class MediaFileStore {
   final Future<Directory> Function() directory;
 
   static const _maxFileBytes = 128 * 1024 * 1024;
-  static const _referenceBudget = RequestBudget();
 
   Future<Directory> _batchDirectory(String id) async {
     if (!KelivoFileUri.isGenerationId(id)) {
@@ -126,7 +125,6 @@ class MediaFileStore {
   }
 
   Future<List<File>> _referenceFiles(List<MediaReference> references) async {
-    var bytes = 0;
     final originals = <File>[];
     for (final ref in references) {
       final source = SandboxPathResolver.resolveForIo(ref.path);
@@ -144,11 +142,10 @@ class MediaFileStore {
           'Reference file unavailable',
         );
       }
-      bytes += await file.length();
-      if (bytes > _referenceBudget.totalImageBytes) {
+      if (await file.length() > RequestBudget.defaultSingleImageBytes) {
         throw const MediaFailure(
           MediaFailureKind.referenceTooLarge,
-          'Reference images exceed the shared request budget',
+          'Reference image exceeds the per-file size limit',
         );
       }
       originals.add(file);

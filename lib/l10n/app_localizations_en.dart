@@ -17134,6 +17134,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get requestBudgetTotalImages => 'All images (MiB)';
 
   @override
+  String get requestBudgetUnlimited => 'No limit';
+
+  @override
   String get requestBudgetImageCount => 'Image count';
 
   @override
@@ -18637,8 +18640,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationAddReference => 'Add reference image';
 
   @override
-  String get creationReferenceTooLarge =>
-      'Reference images must total 20 MB or less.';
+  String creationReferenceTooLarge(int limit) {
+    return 'Each reference image must be $limit MiB or smaller.';
+  }
 
   @override
   String get creationImageUse => 'Image use';

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 
+import 'request_budget.dart';
+
 enum ContextImageSource { user, tool, assistant }
 
 /// An occurrence, not a file: the same asset can be attached more than once.
@@ -187,9 +189,9 @@ abstract final class ImageContextPlanner {
   /// Count pruning can free bytes, but cannot bring back a prior byte eviction.
   static Set<String> historyOmissions(
     List<ImageContextCandidate> history, {
-    required int maxBytes,
+    required int? maxBytes,
     required int maxSingleBytes,
-    int maxImages = 24,
+    int maxImages = RequestBudget.defaultImageCount,
     int historyImageLimit = ImageContextSettings.defaultHistoryImageLimit,
     String? latestUserId,
   }) {
@@ -210,6 +212,9 @@ abstract final class ImageContextPlanner {
         }
       }
       var bytes = retained.fold<int>(0, (sum, item) => sum + item.encodedBytes);
+      bool exceeds(int targetCount) =>
+          (maxBytes != null && bytes > maxBytes) ||
+          retained.length > targetCount;
       // Make room for a few future appends on count overflow. Byte pressure
       // alone retires only as many images as needed.
       final batchSize = (countLimit ~/ 4).clamp(1, 5);
@@ -218,7 +223,7 @@ abstract final class ImageContextPlanner {
           : countLimit;
       for (final user in [false, true]) {
         for (final old in List<ImageContextCandidate>.of(retained)) {
-          if (bytes <= maxBytes && retained.length <= targetCount) break;
+          if (!exceeds(targetCount)) break;
           if (protected(old) ||
               identical(old, newest) ||
               (old.source == ContextImageSource.user) != user) {
@@ -230,7 +235,7 @@ abstract final class ImageContextPlanner {
         }
       }
       if (newest != null &&
-          (bytes > maxBytes || retained.length > countLimit) &&
+          exceeds(countLimit) &&
           !protected(newest) &&
           newest.source == ContextImageSource.user) {
         omitted.add(newest.key);
@@ -257,18 +262,23 @@ abstract final class ImageContextPlanner {
 
   static void validateBudget(
     List<ImageContextCandidate> images, {
-    required int maxBytes,
-    int maxImages = 24,
+    required int? maxBytes,
+    int maxImages = RequestBudget.defaultImageCount,
     bool minimum = false,
   }) {
-    final bytes = images.fold<int>(0, (sum, image) => sum + image.encodedBytes);
-    if (bytes > maxBytes) {
-      throw ImageContextBudgetException(
-        kind: ImageContextBudgetKind.totalImages,
-        actual: bytes,
-        limit: maxBytes,
-        minimum: minimum,
+    if (maxBytes != null) {
+      final bytes = images.fold<int>(
+        0,
+        (sum, image) => sum + image.encodedBytes,
       );
+      if (bytes > maxBytes) {
+        throw ImageContextBudgetException(
+          kind: ImageContextBudgetKind.totalImages,
+          actual: bytes,
+          limit: maxBytes,
+          minimum: minimum,
+        );
+      }
     }
     final count = images.fold<int>(0, (sum, image) => sum + image.count);
     if (count > maxImages) {

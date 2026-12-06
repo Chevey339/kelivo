@@ -57,6 +57,7 @@ void main() {
       RequestBudgetOverrides? saved;
       await open(tester, save: (value) => saved = value);
       expect(find.textContaining('留空继承'), findsOneWidget);
+      expect(tester.widget<TextField>(field(1)).decoration!.hintText, '不限制');
       expect(tester.widget<TextField>(field(2)).decoration!.hintText, '60');
       await tester.enterText(field(0), '5.5');
       await tester.enterText(field(2), '-1');
