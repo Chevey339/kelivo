@@ -13,6 +13,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/api/stream/stream_chunk.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/haptics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../desktop/desktop_context_menu.dart';
 import '../../../desktop/desktop_glass_popover.dart';
@@ -268,7 +269,10 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
       final desktop = selectionUsesDesktop;
       final VoidCallback? copy = busy || state.result.isEmpty
           ? null
-          : () => Clipboard.setData(ClipboardData(text: state.result));
+          : () async {
+              await Clipboard.setData(ClipboardData(text: state.result));
+              Haptics.light();
+            };
       final VoidCallback? regenerate = busy
           ? null
           : () => state.translate(_language.displayName);

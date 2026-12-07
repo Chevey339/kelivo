@@ -7,6 +7,7 @@ import 'package:Kelivo/features/chat/controllers/selection_translation_controlle
 import 'package:Kelivo/features/chat/widgets/selection_result_panel.dart';
 import 'package:Kelivo/core/models/translation_language.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,22 +38,28 @@ void main() {
       );
       final runs = <StreamController<String>>[];
       final languages = <String>[];
+      final clipboardWrite = Completer<void>();
+      final haptics = <String>[];
       String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied = (call.arguments as Map)['text'] as String;
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+          await clipboardWrite.future;
+        } else if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add(call.arguments as String);
+        }
+        return null;
+      });
+      const iosHaptics = MethodChannel('haptic_feedback');
+      messenger.setMockMethodCallHandler(iosHaptics, (call) async {
+        haptics.add(call.method);
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+        messenger.setMockMethodCallHandler(iosHaptics, null);
+      });
       final controller = SelectionTranslationController(
         text: 'source',
         cancel: (_) {},
@@ -113,6 +120,14 @@ void main() {
       await tester.tap(button(copyLabel));
       await tester.pump();
       expect(copied, '完整译文');
+      expect(haptics, isEmpty);
+      clipboardWrite.complete();
+      await tester.pump();
+      expect(haptics, switch (defaultTargetPlatform) {
+        TargetPlatform.iOS => ['light'],
+        TargetPlatform.android => ['HapticFeedbackType.lightImpact'],
+        _ => <String>[],
+      });
       await tester.tap(find.text('简体中文'));
       await tester.pumpAndSettle();
       expect(find.text('阿拉伯语'), findsNothing);
