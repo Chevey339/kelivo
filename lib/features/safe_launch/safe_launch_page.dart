@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/database/chat_database_repository.dart';
@@ -331,18 +332,12 @@ class _SafeLaunchPageState extends State<SafeLaunchPage> {
     final assistants = _menu == _Menu.assistants;
     final retry = _retry;
     final showProgress = _busy && ModalRoute.isCurrentOf(context) != false;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop || _busy) return;
-        if (!isRoot) {
-          _back();
-        } else if (Theme.of(context).platform == TargetPlatform.android) {
-          unawaited(SafeLaunchShortcut.backgroundAndroidTask());
-        }
-      },
-      child: Scaffold(
-        body: CreationSurface(
+    final page = Scaffold(
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: CreationSurface(
           child: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -406,6 +401,18 @@ class _SafeLaunchPageState extends State<SafeLaunchPage> {
           ),
         ),
       ),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _busy) return;
+        if (!isRoot) {
+          _back();
+        } else if (Theme.of(context).platform == TargetPlatform.android) {
+          unawaited(SafeLaunchShortcut.backgroundAndroidTask());
+        }
+      },
+      child: page,
     );
   }
 

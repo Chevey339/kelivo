@@ -73,6 +73,36 @@ final _videoProvider = ProviderConfig(
 );
 
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'creation inherits the Android navigation bar in ${brightness.name} mode',
+      (tester) async {
+        tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+        addTearDown(tester.view.resetPadding);
+        final overlay = SystemUiOverlayStyle(
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarContrastEnforced: false,
+          systemNavigationBarIconBrightness: brightness == Brightness.light
+              ? Brightness.dark
+              : Brightness.light,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(brightness: brightness),
+            builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+              value: overlay,
+              child: child!,
+            ),
+            home: const CreationSurface(child: SizedBox.expand()),
+          ),
+        );
+        expect(SystemChrome.latestStyle, overlay);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+  }
+
   testWidgets('GPT Image resolution choices follow the selected aspect ratio', (
     tester,
   ) async {

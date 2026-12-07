@@ -100,6 +100,38 @@ void main() {
   }
 
   testWidgets(
+    'recovery yields the Android navigation bar to the app when the keyboard opens',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              systemNavigationBarColor: Colors.transparent,
+            ),
+            child: child!,
+          ),
+          home: SafeLaunchPage(
+            access: () async => _Data(),
+            onStart: (_) async {},
+          ),
+        ),
+      );
+      expect(SystemChrome.latestStyle?.systemNavigationBarColor, Colors.black);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      expect(
+        SystemChrome.latestStyle?.systemNavigationBarColor,
+        Colors.transparent,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
     'opens with zero data reads and starts only the requested assistant',
     (tester) async {
       await show(tester);
