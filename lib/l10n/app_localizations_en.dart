@@ -3210,6 +3210,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sideDrawerMenuCopy => 'Copy';
 
   @override
+  String get sideDrawerCopySucceeded => 'Conversation copy created';
+
+  @override
+  String get sideDrawerCopyFailed =>
+      'Couldn’t create a copy of this conversation';
+
+  @override
   String get sideDrawerMenuMoveTo => 'Move to';
 
   @override

@@ -3131,6 +3131,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sideDrawerMenuCopy => '복사';
 
   @override
+  String get sideDrawerCopySucceeded => '대화 사본이 생성되었습니다';
+
+  @override
+  String get sideDrawerCopyFailed => '이 대화의 사본을 만들지 못했습니다';
+
+  @override
   String get sideDrawerMenuMoveTo => '이동';
 
   @override

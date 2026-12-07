@@ -5836,6 +5836,18 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get sideDrawerMenuCopy;
 
+  /// Success notification after Copy in the sidebar conversation menu finishes creating a separate conversation with the same messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation copy created'**
+  String get sideDrawerCopySucceeded;
+
+  /// Error notification when Copy in the sidebar conversation menu fails to create a separate conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t create a copy of this conversation'**
+  String get sideDrawerCopyFailed;
+
   /// Context menu item to move a conversation to another assistant/folder.
   ///
   /// In en, this message translates to:

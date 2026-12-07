@@ -3257,6 +3257,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sideDrawerMenuCopy => 'Копировать';
 
   @override
+  String get sideDrawerCopySucceeded => 'Копия чата создана';
+
+  @override
+  String get sideDrawerCopyFailed => 'Не удалось создать копию этого чата';
+
+  @override
   String get sideDrawerMenuMoveTo => 'Переместить в';
 
   @override

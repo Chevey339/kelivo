@@ -1611,6 +1611,14 @@
   "sideDrawerMenuUnpin": "Unpin",
   "sideDrawerMenuRegenerateTitle": "Regenerate Title",
   "sideDrawerMenuCopy": "Copy",
+  "sideDrawerCopySucceeded": "Conversation copy created",
+  "@sideDrawerCopySucceeded": {
+    "description": "Success notification after Copy in the sidebar conversation menu finishes creating a separate conversation with the same messages."
+  },
+  "sideDrawerCopyFailed": "Couldn’t create a copy of this conversation",
+  "@sideDrawerCopyFailed": {
+    "description": "Error notification when Copy in the sidebar conversation menu fails to create a separate conversation."
+  },
   "sideDrawerMenuMoveTo": "Move to",
   "sideDrawerMenuDelete": "Delete",
   "sideDrawerMenuSelect": "Select",

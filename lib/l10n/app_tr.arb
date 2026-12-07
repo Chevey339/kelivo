@@ -953,6 +953,8 @@
   "sideDrawerMenuUnpin": "Sabitlemeyi kaldır",
   "sideDrawerMenuRegenerateTitle": "Başlığı Yeniden Oluştur",
   "sideDrawerMenuCopy": "Kopyala",
+  "sideDrawerCopySucceeded": "Sohbet kopyası oluşturuldu",
+  "sideDrawerCopyFailed": "Bu sohbetin kopyası oluşturulamadı",
   "sideDrawerMenuMoveTo": "Taşı",
   "sideDrawerMenuDelete": "Sil",
   "sideDrawerMenuSelect": "Seç",

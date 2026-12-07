@@ -953,6 +953,8 @@
   "sideDrawerMenuUnpin": "Открепить",
   "sideDrawerMenuRegenerateTitle": "Сгенерировать заголовок заново",
   "sideDrawerMenuCopy": "Копировать",
+  "sideDrawerCopySucceeded": "Копия чата создана",
+  "sideDrawerCopyFailed": "Не удалось создать копию этого чата",
   "sideDrawerMenuMoveTo": "Переместить в",
   "sideDrawerMenuDelete": "Удалить",
   "sideDrawerMenuSelect": "Выбрать",

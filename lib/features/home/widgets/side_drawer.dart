@@ -238,6 +238,28 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     if (_selectionMode) return;
     final l10n = AppLocalizations.of(context)!;
     final chatService = context.read<ChatService>();
+    final feedbackContext = Navigator.of(context, rootNavigator: true).context;
+    Future<void> copyConversation() async {
+      var copied = false;
+      try {
+        copied = await chatService.duplicateConversation(chat.id) != null;
+      } catch (e) {
+        FlutterLogger.log(
+          'Failed to duplicate conversation: $e',
+          tag: 'SideDrawer',
+        );
+      }
+      if (!feedbackContext.mounted) return;
+      final strings = AppLocalizations.of(feedbackContext)!;
+      showAppSnackBar(
+        feedbackContext,
+        message: copied
+            ? strings.sideDrawerCopySucceeded
+            : strings.sideDrawerCopyFailed,
+        type: copied ? NotificationType.success : NotificationType.error,
+      );
+    }
+
     final titleGenerationEnabled = context
         .read<SettingsProvider>()
         .isTitleGenerationEnabled;
@@ -286,9 +308,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           DesktopContextMenuItem(
             icon: Lucide.Copy,
             label: l10n.sideDrawerMenuCopy,
-            onTap: () async {
-              await chatService.duplicateConversation(chat.id);
-            },
+            onTap: copyConversation,
           ),
           DesktopContextMenuItem(
             icon: Lucide.Shuffle,
@@ -490,9 +510,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                     row(
                       icon: Lucide.Copy,
                       label: l10n.sideDrawerMenuCopy,
-                      action: () async {
-                        await chatService.duplicateConversation(chat.id);
-                      },
+                      action: copyConversation,
                     ),
                     row(
                       icon: Lucide.Shuffle,

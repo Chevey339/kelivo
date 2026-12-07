@@ -953,6 +953,8 @@
   "sideDrawerMenuUnpin": "取消置頂",
   "sideDrawerMenuRegenerateTitle": "重新生成標題",
   "sideDrawerMenuCopy": "複製",
+  "sideDrawerCopySucceeded": "已建立對話副本",
+  "sideDrawerCopyFailed": "無法建立此對話的副本",
   "sideDrawerMenuMoveTo": "移動到",
   "sideDrawerMenuDelete": "刪除",
   "sideDrawerMenuSelect": "多選",

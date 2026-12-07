@@ -953,6 +953,8 @@
   "sideDrawerMenuUnpin": "고정 해제",
   "sideDrawerMenuRegenerateTitle": "제목 다시 생성",
   "sideDrawerMenuCopy": "복사",
+  "sideDrawerCopySucceeded": "대화 사본이 생성되었습니다",
+  "sideDrawerCopyFailed": "이 대화의 사본을 만들지 못했습니다",
   "sideDrawerMenuMoveTo": "이동",
   "sideDrawerMenuDelete": "삭제",
   "sideDrawerMenuSelect": "선택",

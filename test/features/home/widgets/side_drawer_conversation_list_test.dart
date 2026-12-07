@@ -26,6 +26,7 @@ import 'package:Kelivo/shared/animations/status_animation.dart';
 import 'package:Kelivo/shared/animations/widgets.dart';
 import 'package:Kelivo/shared/widgets/interactive_drawer.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/shared/widgets/visible_route_theme.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
@@ -130,6 +131,17 @@ class _TestChatService extends ChatService {
   }
 }
 
+class _CopyChatService extends _TestChatService {
+  final requests = <String, Completer<Conversation?>>{};
+
+  @override
+  Future<Conversation?> duplicateConversation(String id) {
+    final request = Completer<Conversation?>();
+    requests[id] = request;
+    return request.future;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -211,6 +223,7 @@ void main() {
     Widget materialFor(Locale currentLocale, Set<String> loadingIds) {
       return MaterialApp(
         locale: currentLocale,
+        builder: (_, child) => AppSnackBarOverlay(child: child!),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: mobileDrawer != null
@@ -323,6 +336,70 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 400));
   }
+
+  testWidgets(
+    'copy menu shows the result when duplication finishes',
+    (tester) async {
+      final service = _CopyChatService();
+      services.add(service);
+      await tester.runAsync(service.init);
+      final source = Conversation(title: 'Original topic');
+      service.seedConversationsForTest([source]);
+      await pumpDrawer(tester, service);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SideDrawer)),
+      )!;
+
+      Future<void> checkCopy(
+        void Function(Completer<Conversation?>) finish,
+        String expected, {
+        bool removeDrawer = false,
+      }) async {
+        final tile = find.text(source.title);
+        if (defaultTargetPlatform == TargetPlatform.macOS) {
+          await tester.tap(tile, buttons: kSecondaryMouseButton);
+        } else {
+          await tester.longPress(tile);
+        }
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.sideDrawerMenuCopy));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.sideDrawerCopySucceeded), findsNothing);
+        expect(find.text(l10n.sideDrawerCopyFailed), findsNothing);
+
+        if (removeDrawer) {
+          Navigator.of(tester.element(tile)).pushReplacement<void, void>(
+            MaterialPageRoute(builder: (_) => const Scaffold()),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(SideDrawer), findsNothing);
+        }
+        finish(service.requests.remove(source.id)!);
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+      }
+
+      await checkCopy(
+        (request) => request.complete(Conversation(title: 'Copied topic')),
+        l10n.sideDrawerCopySucceeded,
+      );
+      await checkCopy(
+        (request) => request.complete(null),
+        l10n.sideDrawerCopyFailed,
+      );
+      await checkCopy(
+        (request) => request.completeError(StateError('copy failed')),
+        l10n.sideDrawerCopyFailed,
+        removeDrawer: true,
+      );
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
 
   Finder assistantLoadingDots(String name) => find.descendant(
     of: find.ancestor(of: find.text(name), matching: find.byType(IosCardPress)),

@@ -1187,6 +1187,8 @@
   "sideDrawerMenuUnpin": "取消置顶",
   "sideDrawerMenuRegenerateTitle": "重新生成标题",
   "sideDrawerMenuCopy": "复制",
+  "sideDrawerCopySucceeded": "已创建会话副本",
+  "sideDrawerCopyFailed": "创建会话副本失败",
   "sideDrawerMenuMoveTo": "移动到",
   "sideDrawerMenuDelete": "删除",
   "sideDrawerMenuSelect": "多选",
