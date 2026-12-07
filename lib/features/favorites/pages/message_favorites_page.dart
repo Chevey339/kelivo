@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import '../widgets/message_favorites_list.dart';
 
 /// The mobile favorites list. Completes with the reply that was chosen.
@@ -12,10 +13,12 @@ class MessageFavoritesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Lucide.ArrowLeft),
+        leading: IosIconButton(
+          icon: Lucide.ArrowLeft,
+          size: 22,
+          color: Theme.of(context).colorScheme.onSurface,
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).maybePop(),
+          onTap: () => Navigator.of(context).maybePop(),
         ),
         title: Text(AppLocalizations.of(context)!.messageFavoritesTitle),
       ),
