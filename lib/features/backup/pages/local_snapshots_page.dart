@@ -67,7 +67,7 @@ class _LocalSnapshotsPageState extends State<LocalSnapshotsPage> {
     return Scaffold(
       appBar: AppBar(
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           size: 22,
           minSize: 44,
           onTap: () => Navigator.of(context).maybePop(),
@@ -742,7 +742,7 @@ class _CopyCard extends StatelessWidget {
                         ),
                       ),
                       Icon(
-                        Lucide.ChevronRight,
+                        Lucide.forwardChevron(context),
                         size: 16,
                         color: cs.onSurfaceVariant,
                       ),
@@ -1036,7 +1036,7 @@ class _NavRow extends StatelessWidget {
                   ),
                 ),
               ),
-            Icon(Lucide.ChevronRight, size: 16, color: color),
+            Icon(Lucide.forwardChevron(context), size: 16, color: color),
           ],
         ),
       ),

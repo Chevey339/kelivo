@@ -418,11 +418,13 @@ class _GroupHeaderRowState extends State<_GroupHeaderRow> {
                 height: 16,
                 child: Center(
                   child: AnimatedRotation(
-                    turns: widget.collapsed ? 0.0 : 0.25, // right -> down
+                    turns:
+                        (widget.collapsed ? 0.0 : 0.25) *
+                        Lucide.expandTurnSign(context), // right -> down
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,
                     child: Icon(
-                      Lucide.ChevronRight,
+                      Lucide.forwardChevron(context),
                       size: 16,
                       color: cs.onSurface.withValues(alpha: 0.7),
                     ),

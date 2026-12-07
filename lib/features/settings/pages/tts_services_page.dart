@@ -33,7 +33,7 @@ class TtsServicesPage extends StatelessWidget {
         leading: Tooltip(
           message: l10n.ttsServicesPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -1048,7 +1048,7 @@ class _NetworkTtsEditorPageState extends State<_NetworkTtsEditorPage> {
         leading: Tooltip(
           message: l10n.ttsServicesPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -2216,7 +2216,7 @@ Widget _sheetSelectRow(
                     ),
                   ),
                 ),
-                Icon(Lucide.ChevronRight, size: 16, color: c),
+                Icon(Lucide.forwardChevron(context), size: 16, color: c),
               ],
             ),
           );

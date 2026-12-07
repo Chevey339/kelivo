@@ -139,7 +139,7 @@ class _ModelSpecEditPageState extends State<ModelSpecEditPage> {
                     child: Row(
                       children: [
                         IosIconButton(
-                          icon: Lucide.ArrowLeft,
+                          icon: Lucide.backArrow(context),
                           size: 22,
                           minSize: 44,
                           semanticLabel: l10n.settingsPageBackButton,

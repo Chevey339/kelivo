@@ -246,7 +246,7 @@ class _AssistantCopyPanelState extends State<_AssistantCopyPanel> {
                       tooltip: MaterialLocalizations.of(
                         context,
                       ).backButtonTooltip,
-                      icon: const Icon(Lucide.ArrowLeft, size: 20),
+                      icon: Icon(Lucide.backArrow(context), size: 20),
                       onPressed: () =>
                           setState(() => _selectingMemories = false),
                     ),
@@ -493,7 +493,7 @@ class _AssistantCopyPanelState extends State<_AssistantCopyPanel> {
             ],
             const SizedBox(width: 3),
             Icon(
-              Lucide.ChevronRight,
+              Lucide.forwardChevron(context),
               size: 14,
               color: cs.onSurfaceVariant.withValues(alpha: _busy ? 0.35 : 0.7),
             ),

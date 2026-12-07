@@ -226,7 +226,7 @@ class _EnvironmentDownloadPageState extends State<EnvironmentDownloadPage> {
       backgroundColor: cs.surface,
       appBar: AppBar(
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           onTap: () => Navigator.of(context).maybePop(),
         ),
         title: Text(l10n.workspaceEnvSystemImage),

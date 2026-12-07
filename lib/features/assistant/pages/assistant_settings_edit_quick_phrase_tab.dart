@@ -397,7 +397,7 @@ class _QuickPhraseTab extends StatelessWidget {
                                       ),
                                     ),
                                     Icon(
-                                      Lucide.ChevronRight,
+                                      Lucide.forwardChevron(context),
                                       size: 18,
                                       color: cs.onSurface.withValues(
                                         alpha: 0.4,

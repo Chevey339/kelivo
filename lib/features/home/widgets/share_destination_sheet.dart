@@ -77,7 +77,11 @@ class _ShareDestinationSheetState extends State<ShareDestinationSheet> {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Lucide.ChevronRight, size: 16, color: cs.onSurfaceVariant),
+              Icon(
+                Lucide.forwardChevron(context),
+                size: 16,
+                color: cs.onSurfaceVariant,
+              ),
             ],
           ),
         );

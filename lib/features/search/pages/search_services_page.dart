@@ -159,7 +159,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
         leading: Tooltip(
           message: l10n.searchServicesPageBackTooltip,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -276,7 +276,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Icon(Lucide.ChevronRight, size: 16, color: c),
+                      Icon(Lucide.forwardChevron(context), size: 16, color: c),
                     ],
                   ),
                 );
@@ -635,7 +635,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
                       ),
                     ],
                     const SizedBox(width: 8),
-                    Icon(Lucide.ChevronRight, size: 16, color: c),
+                    Icon(Lucide.forwardChevron(context), size: 16, color: c),
                   ],
                 ),
               ),
@@ -850,7 +850,11 @@ Widget _sheetOption(
                   child: Center(
                     child:
                         leading ??
-                        Icon(icon ?? Lucide.ChevronRight, size: 20, color: c),
+                        Icon(
+                          icon ?? Lucide.forwardChevron(context),
+                          size: 20,
+                          color: c,
+                        ),
                   ),
                 ),
                 const SizedBox(width: 12),

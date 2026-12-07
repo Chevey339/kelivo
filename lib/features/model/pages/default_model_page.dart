@@ -41,7 +41,7 @@ class DefaultModelPage extends StatelessWidget {
         leading: Tooltip(
           message: l10n.defaultModelPageBackTooltip,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),

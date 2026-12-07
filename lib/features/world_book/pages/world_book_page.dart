@@ -877,7 +877,7 @@ class _IosEntryRow extends StatelessWidget {
             if (trailing != null)
               trailing!
             else if (onTap != null)
-              Icon(Lucide.ChevronRight, size: 16, color: baseColor),
+              Icon(Lucide.forwardChevron(context), size: 16, color: baseColor),
           ],
         ),
       ),
@@ -1097,7 +1097,7 @@ class _WorldBookEntryEditSheetState extends State<_WorldBookEntryEditSheet> {
       detailText: valueText,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       trailing: Icon(
-        Lucide.ChevronRight,
+        Lucide.forwardChevron(context),
         size: 16,
         color: cs.onSurface.withValues(alpha: 0.55),
       ),

@@ -159,7 +159,7 @@ class _DebugPageState extends State<DebugPage> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: l10n.settingsPageBackButton,
-          icon: Icon(Lucide.ArrowLeft, color: cs.onSurface),
+          icon: Icon(Lucide.backArrow(context), color: cs.onSurface),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(l10n.debugPageTitle),

@@ -33,7 +33,7 @@ class SidebarSettingsPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(l10n.sidebarSettingsTitle),
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           size: 22,
           color: cs.onSurface,
           tooltip: l10n.settingsPageBackButton,

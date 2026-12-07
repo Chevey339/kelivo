@@ -731,11 +731,15 @@ class _GroupHeaderState extends State<_GroupHeader> {
                   height: 20,
                   child: Center(
                     child: AnimatedRotation(
-                      turns: widget.collapsed ? 0.0 : 0.25, // right -> down
+                      turns:
+                          (widget.collapsed ? 0.0 : 0.25) *
+                          lucide.Lucide.expandTurnSign(
+                            context,
+                          ), // right -> down
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
                       child: Icon(
-                        lucide.Lucide.ChevronRight,
+                        lucide.Lucide.forwardChevron(context),
                         size: 16,
                         color: cs.onSurface.withValues(alpha: 0.7),
                       ),

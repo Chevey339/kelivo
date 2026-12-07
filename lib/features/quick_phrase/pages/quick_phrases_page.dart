@@ -93,7 +93,7 @@ class _QuickPhrasesPageState extends State<QuickPhrasesPage> {
         leading: Tooltip(
           message: l10n.quickPhraseBackTooltip,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: Theme.of(context).colorScheme.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -293,7 +293,7 @@ class _QuickPhrasesPageState extends State<QuickPhrasesPage> {
                                     ),
                                     const SizedBox(width: 8),
                                     Icon(
-                                      Lucide.ChevronRight,
+                                      Lucide.forwardChevron(context),
                                       size: 16,
                                       color: Theme.of(context)
                                           .colorScheme

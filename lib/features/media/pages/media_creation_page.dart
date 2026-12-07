@@ -92,7 +92,7 @@ class _MediaCreationPageState extends State<MediaCreationPage> {
             CreationMobileBar(
               searching: _searching,
               leading: IosIconButton(
-                icon: _searching ? Lucide.ArrowLeft : null,
+                icon: _searching ? Lucide.backArrow(context) : null,
                 builder: _searching
                     ? null
                     : (color) => SvgPicture.asset(
@@ -309,7 +309,7 @@ class _MobileTopicPage extends StatelessWidget {
             children: [
               CreationMobileBar(
                 leading: IosIconButton(
-                  icon: Lucide.ArrowLeft,
+                  icon: Lucide.backArrow(context),
                   minSize: 44,
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   onTap: () => Navigator.of(context).maybePop(),

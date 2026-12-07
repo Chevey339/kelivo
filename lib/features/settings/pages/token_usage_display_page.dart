@@ -44,7 +44,7 @@ class TokenUsageDisplayPage extends StatelessWidget {
         centerTitle: false,
         titleSpacing: 0,
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           size: 22,
           semanticLabel: l.settingsPageBackButton,
           onTap: () => Navigator.of(context).maybePop(),

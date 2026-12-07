@@ -231,7 +231,7 @@ class _TranslatePageState extends State<TranslatePage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: lucide.Lucide.ArrowLeft,
+            icon: lucide.Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),

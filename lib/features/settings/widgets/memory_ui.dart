@@ -428,7 +428,7 @@ class _MemoryFadingHorizontalScrollState
               end: 2,
               child: IgnorePointer(
                 child: Icon(
-                  Lucide.ChevronRight,
+                  Lucide.forwardChevron(context),
                   size: 16,
                   color: cs.onSurface.withValues(alpha: 0.34),
                 ),
@@ -531,7 +531,7 @@ class MemoryNavRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Icon(
-              Lucide.ChevronRight,
+              Lucide.forwardChevron(context),
               size: 18,
               color: cs.onSurface.withValues(alpha: 0.35),
             ),

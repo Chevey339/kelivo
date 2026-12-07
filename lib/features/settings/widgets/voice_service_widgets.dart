@@ -517,7 +517,11 @@ class VoiceServiceMobileSelectRow<T> extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Icon(Lucide.ChevronRight, size: 16, color: foreground),
+                Icon(
+                  Lucide.forwardChevron(context),
+                  size: 16,
+                  color: foreground,
+                ),
               ],
             ),
           );

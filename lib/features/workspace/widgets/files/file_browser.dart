@@ -1713,7 +1713,7 @@ class _BreadcrumbBarState extends State<_BreadcrumbBar> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Icon(
-                  Lucide.ChevronRight,
+                  Lucide.forwardChevron(context),
                   size: 14,
                   color: cs.onSurface.withValues(alpha: 0.4),
                 ),

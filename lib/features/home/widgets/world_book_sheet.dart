@@ -156,7 +156,7 @@ class _SheetTopBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            _NavIconButton(icon: Lucide.ArrowLeft, onTap: onBack),
+            _NavIconButton(icon: Lucide.backArrow(context), onTap: onBack),
             Expanded(
               child: Center(
                 child: Text(

@@ -175,7 +175,7 @@ class _EnvironmentDependencyPageState extends State<EnvironmentDependencyPage> {
           backgroundColor: cs.surface,
           appBar: AppBar(
             leading: IosIconButton(
-              icon: Lucide.ArrowLeft,
+              icon: Lucide.backArrow(context),
               onTap: () => Navigator.of(context).maybePop(),
             ),
             title: Text(_title(l10n, dependency)),

@@ -167,7 +167,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -1208,11 +1208,12 @@ class _ProviderGroupHeaderRow extends StatelessWidget {
           child: Row(
             children: [
               AnimatedRotation(
-                turns: collapsed ? 0.0 : 0.25,
+                turns:
+                    (collapsed ? 0.0 : 0.25) * Lucide.expandTurnSign(context),
                 duration: const Duration(milliseconds: 260),
                 curve: Curves.easeOutCubic,
                 child: Icon(
-                  Lucide.ChevronRight,
+                  Lucide.forwardChevron(context),
                   size: 16,
                   color: color.withValues(alpha: 0.75),
                 ),
@@ -1393,7 +1394,7 @@ class _ProviderRow extends StatelessWidget {
                       child: selectMode
                           ? const SizedBox.shrink(key: ValueKey('none'))
                           : Icon(
-                              Lucide.ChevronRight,
+                              Lucide.forwardChevron(context),
                               size: 16,
                               color: color,
                               key: const ValueKey('chev'),

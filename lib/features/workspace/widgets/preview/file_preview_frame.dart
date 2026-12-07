@@ -79,7 +79,7 @@ class FilePreviewFrame extends StatelessWidget {
             Tooltip(
               message: l10n.workspacePreviewBack,
               child: IosIconButton(
-                icon: Lucide.ArrowLeft,
+                icon: Lucide.backArrow(context),
                 semanticLabel: l10n.workspacePreviewBack,
                 color: Theme.of(context).colorScheme.onSurface,
                 size: 22,

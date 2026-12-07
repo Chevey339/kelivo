@@ -38,7 +38,7 @@ class WorkspaceFilesDesktopLayout extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           tooltip: l10n.settingsPageBackButton,
           onTap: () => Navigator.of(context).maybePop(),
         ),

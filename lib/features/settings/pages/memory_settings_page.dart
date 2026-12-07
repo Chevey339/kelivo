@@ -37,7 +37,7 @@ class MemorySettingsPage extends StatelessWidget {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: IosIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             minSize: 44,
@@ -807,7 +807,7 @@ class _MemoryPromptEditPageState extends State<_MemoryPromptEditPage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: IosIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             minSize: 44,
@@ -1046,7 +1046,7 @@ class _NavRow extends StatelessWidget {
       ],
       const SizedBox(width: 8),
       Icon(
-        Lucide.ChevronRight,
+        Lucide.forwardChevron(context),
         size: 18,
         color: cs.onSurface.withValues(alpha: 0.35),
       ),

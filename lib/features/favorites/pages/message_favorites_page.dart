@@ -14,7 +14,7 @@ class MessageFavoritesPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           size: 22,
           color: Theme.of(context).colorScheme.onSurface,
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,

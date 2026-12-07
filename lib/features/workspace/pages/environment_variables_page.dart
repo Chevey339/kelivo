@@ -145,7 +145,7 @@ class _EnvironmentVariablesPageState extends State<EnvironmentVariablesPage> {
       appBar: AppBar(
         title: Text(l10n.workspaceEnvVariablesTitle),
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           minSize: 44,
           size: 22,
           tooltip: l10n.settingsPageBackButton,

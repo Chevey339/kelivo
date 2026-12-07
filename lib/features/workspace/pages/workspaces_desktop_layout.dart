@@ -15,7 +15,7 @@ class WorkspacesDesktopLayout extends StatelessWidget {
       backgroundColor: cs.surface,
       appBar: AppBar(
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           color: cs.onSurface,
           size: 22,
           minSize: 44,

@@ -471,7 +471,7 @@ class _DeskNavRowState extends State<_DeskNavRow> {
                 ),
               ),
               Icon(
-                lucide.Lucide.ChevronRight,
+                lucide.Lucide.forwardChevron(context),
                 size: 16,
                 color: cs.onSurface.withValues(alpha: 0.6),
               ),
@@ -544,7 +544,7 @@ class _DeskNavRowSvgState extends State<_DeskNavRowSvg> {
                 ),
               ),
               Icon(
-                lucide.Lucide.ChevronRight,
+                lucide.Lucide.forwardChevron(context),
                 size: 16,
                 color: cs.onSurface.withValues(alpha: 0.6),
               ),

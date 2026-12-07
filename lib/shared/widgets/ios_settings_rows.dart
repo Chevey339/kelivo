@@ -172,7 +172,7 @@ class IosNavRow extends StatelessWidget {
             if (trailing != null)
               trailing!
             else if (onTap != null)
-              Icon(Lucide.ChevronRight, size: 16, color: baseColor),
+              Icon(Lucide.forwardChevron(context), size: 16, color: baseColor),
           ],
         ),
       ),

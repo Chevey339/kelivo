@@ -299,7 +299,7 @@ class _MarkdownPlaygroundPageState extends State<MarkdownPlaygroundPage>
           overflow: TextOverflow.ellipsis,
         ),
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           onTap: () => Navigator.of(context).maybePop(),
           tooltip: l10n.settingsPageBackButton,
         ),

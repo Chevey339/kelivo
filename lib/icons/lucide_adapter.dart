@@ -24,6 +24,21 @@ class Lucide {
   static const IconData ArrowUp = lucide.LucideIcons.arrowUp;
   static const IconData ArrowLeft = lucide.LucideIcons.arrowLeft;
   static const IconData ArrowRight = lucide.LucideIcons.arrowRight;
+
+  /// Back arrow that points toward the reading start (right in RTL UIs).
+  static IconData backArrow(BuildContext context) =>
+      Directionality.of(context) == TextDirection.rtl ? ArrowRight : ArrowLeft;
+
+  /// Navigation chevron that points toward the reading end (left in RTL UIs).
+  static IconData forwardChevron(BuildContext context) =>
+      Directionality.of(context) == TextDirection.rtl
+      ? ChevronLeft
+      : ChevronRight;
+
+  /// Sign for rotating [forwardChevron] down when a section expands:
+  /// clockwise in LTR, counter-clockwise in RTL.
+  static double expandTurnSign(BuildContext context) =>
+      Directionality.of(context) == TextDirection.rtl ? -1 : 1;
   static const IconData Camera = lucide.LucideIcons.camera;
   static const IconData Image = lucide.LucideIcons.image;
   static const IconData ImageDown = lucide.LucideIcons.imageDown;

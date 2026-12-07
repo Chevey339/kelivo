@@ -89,7 +89,7 @@ class _SearchApiKeysPageState extends State<SearchApiKeysPage> {
           leading: Tooltip(
             message: l10n.searchServicesPageBackTooltip,
             child: _PageIconButton(
-              icon: Lucide.ArrowLeft,
+              icon: Lucide.backArrow(context),
               semanticLabel: l10n.searchServicesPageBackTooltip,
               onTap: _popWithPool,
             ),

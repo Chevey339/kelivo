@@ -255,7 +255,7 @@ class _BackupPageState extends State<BackupPage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -1935,7 +1935,8 @@ Widget _iosNavRow(
                       ),
                     ),
                   ),
-                if (interactive) Icon(Lucide.ChevronRight, size: 16, color: c),
+                if (interactive)
+                  Icon(Lucide.forwardChevron(context), size: 16, color: c),
               ],
             ),
           );
@@ -2300,7 +2301,7 @@ class _ActionCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Lucide.ChevronRight, size: 18),
+              Icon(Lucide.forwardChevron(context), size: 18),
             ],
           ),
         );
@@ -2397,7 +2398,7 @@ class _WebDavSettingsPageState extends State<_WebDavSettingsPage>
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -2571,7 +2572,7 @@ class _S3SettingsPageState extends State<_S3SettingsPage>
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),

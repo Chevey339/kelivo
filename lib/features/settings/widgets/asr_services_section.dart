@@ -567,7 +567,7 @@ Future<AsrServiceOptions?> _showAsrEditor(
         backgroundColor: Theme.of(pageContext).colorScheme.surface,
         appBar: AppBar(
           leading: VoiceServicePageIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             tooltip: AppLocalizations.of(pageContext)!.asrServicesCancelAction,
             onTap: () => Navigator.of(pageContext).pop(),
           ),

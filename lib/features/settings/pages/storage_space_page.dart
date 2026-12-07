@@ -699,7 +699,7 @@ class _StorageSpacePageState extends State<StorageSpacePage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -1392,7 +1392,7 @@ class _StorageCategoryPageState extends State<_StorageCategoryPage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: Theme.of(context).colorScheme.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -1897,7 +1897,7 @@ class _CategoryDetail extends StatelessWidget {
       // the screen that lists them can say what every one of them holds.
       actions = IosTileButton(
         label: l10n.localSnapshotManageCopies,
-        icon: Lucide.ChevronRight,
+        icon: Lucide.forwardChevron(context),
         enabled: !clearing,
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute(builder: (_) => const LocalSnapshotsPage()),
@@ -1906,21 +1906,21 @@ class _CategoryDetail extends StatelessWidget {
     } else if (category.key == StorageUsageCategoryKey.workspaceFiles) {
       actions = IosTileButton(
         label: l10n.workspaceEntryManage,
-        icon: Lucide.ChevronRight,
+        icon: Lucide.forwardChevron(context),
         enabled: !clearing,
         onTap: () => openManager(const WorkspacesPage()),
       );
     } else if (category.key == StorageUsageCategoryKey.sandboxEnvironment) {
       actions = IosTileButton(
         label: l10n.workspaceEnvTitle,
-        icon: Lucide.ChevronRight,
+        icon: Lucide.forwardChevron(context),
         enabled: !clearing,
         onTap: () => openManager(const EnvironmentPage()),
       );
     } else if (category.key == StorageUsageCategoryKey.skills) {
       actions = IosTileButton(
         label: l10n.storageSpaceManageSkills,
-        icon: Lucide.ChevronRight,
+        icon: Lucide.forwardChevron(context),
         enabled: !clearing,
         onTap: () => openManager(const SkillsPage()),
       );
@@ -3639,7 +3639,7 @@ Widget _iosNavRow(
           const SizedBox(width: 6),
         ],
         Icon(
-          Lucide.ChevronRight,
+          Lucide.forwardChevron(context),
           size: 16,
           color: cs.onSurface.withValues(alpha: 0.75),
         ),
