@@ -2,6 +2,7 @@ import 'package:Kelivo/core/providers/mcp_provider.dart';
 import 'dart:io';
 import "../../../support/business_test_harness.dart";
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -171,6 +172,42 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('MCP'), findsOneWidget);
+  });
+
+  testWidgets('long assistant tab labels fit and scroll on a narrow phone', (
+    tester,
+  ) async {
+    final bundle = await _createAssistantProvider(tester);
+    await tester.pumpWidget(
+      _buildHarness(
+        assistantProvider: bundle.assistantProvider,
+        chatService: bundle.chatService,
+        memoryV2: bundle.memoryV2,
+        pipeline: bundle.pipeline,
+        child: const AssistantSettingsEditPage(assistantId: _assistantId),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MCP'));
+    await tester.pumpAndSettle();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpAndSettle();
+
+    for (final label in ['Local Tools', 'Quick Phrase', 'Regex Replace']) {
+      final tab = find.text(label);
+      await tester.ensureVisible(tab);
+      expect(
+        tester.renderObject<RenderParagraph>(tab).didExceedMaxLines,
+        isFalse,
+        reason: label,
+      );
+    }
+    await tester.tap(find.text('Regex Replace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Regex Rule'), findsOneWidget);
   });
 
   testWidgets('assistant MCP customization switch defaults off and persists', (

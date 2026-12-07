@@ -936,13 +936,11 @@ class _SegTabBarState extends State<_SegTabBar> {
           builder: (context, constraints) {
             final double availWidth = constraints.maxWidth;
             final double innerAvailWidth = availWidth - innerPadding * 2;
-            final double segWidth = math.max(
+            final double segmentMinWidth = math.max(
               minSegWidth,
               (innerAvailWidth - gap * (widget.tabs.length - 1)) /
                   widget.tabs.length,
             );
-            final double rowWidth =
-                segWidth * widget.tabs.length + gap * (widget.tabs.length - 1);
 
             final Color shellBg = context.appColors.surfaceCard; // 白底胶囊，无边框阴影
 
@@ -950,9 +948,8 @@ class _SegTabBarState extends State<_SegTabBar> {
             for (int index = 0; index < widget.tabs.length; index++) {
               final bool selected = selectedIndex == index;
               children.add(
-                SizedBox(
-                  width: segWidth,
-                  height: double.infinity,
+                ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: segmentMinWidth),
                   child: _TactileRow(
                     onTap: () => widget.controller.animateTo(index),
                     builder: (pressed) {
@@ -996,7 +993,6 @@ class _SegTabBarState extends State<_SegTabBar> {
                               return Text(
                                 widget.tabs[index],
                                 maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: color ?? baseTextColor,
                                   fontWeight: AppFontWeights.medium,
@@ -1035,14 +1031,9 @@ class _SegTabBarState extends State<_SegTabBar> {
                         controller: _scroll,
                         scrollDirection: Axis.horizontal,
                         physics: const BouncingScrollPhysics(),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minWidth: innerAvailWidth,
-                          ),
-                          child: SizedBox(
-                            width: rowWidth,
-                            child: Row(children: children),
-                          ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: children,
                         ),
                       ),
                       if (_showStartFade)
