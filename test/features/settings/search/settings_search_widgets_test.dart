@@ -321,6 +321,36 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  for (final desktop in [false, true]) {
+    testWidgets('search opens global compression settings desktop=$desktop', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        desktop
+            ? const Scaffold(body: DesktopSettingsPage())
+            : const SettingsSearchPage(onColorMode: _noop),
+        size: desktop ? const Size(1280, 900) : const Size(390, 844),
+        platform: desktop ? TargetPlatform.macOS : TargetPlatform.iOS,
+      );
+      if (desktop) {
+        await tester.tap(find.byType(SettingsSearchEntry));
+        await tester.pumpAndSettle();
+      }
+      final field = find.descendant(
+        of: find.byType(SettingsSearchView),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field, 'context compression');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('compression')));
+      await tester.pumpAndSettle();
+      expect(find.text('Automatic compression').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
   testWidgets(
     'desktop search jumps down the display pane and works repeatedly',
     (tester) async {

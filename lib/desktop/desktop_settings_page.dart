@@ -140,7 +140,6 @@ enum _SettingsMenuItem {
   assistant,
   providers,
   defaultModel,
-  compression,
   search,
   toolSchemas,
   mcp,
@@ -198,7 +197,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       SettingsSearchDestination.autoRetry => _SettingsMenuItem.display,
       SettingsSearchDestination.assistant => _SettingsMenuItem.assistant,
       SettingsSearchDestination.providers => _SettingsMenuItem.providers,
-      SettingsSearchDestination.defaultModel => _SettingsMenuItem.defaultModel,
+      SettingsSearchDestination.defaultModel ||
+      SettingsSearchDestination.compression => _SettingsMenuItem.defaultModel,
       SettingsSearchDestination.search => _SettingsMenuItem.search,
       SettingsSearchDestination.tts => _SettingsMenuItem.tts,
       SettingsSearchDestination.mcp => _SettingsMenuItem.mcp,
@@ -231,6 +231,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       await showMessageStyleSettingsDialog(context);
     } else if (item.destination == SettingsSearchDestination.autoRetry) {
       await showDesktopAutoRetryDialog(context);
+    } else if (item.destination == SettingsSearchDestination.compression) {
+      await showDesktopCompressionSettings(context);
     }
   }
 
@@ -346,8 +348,6 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                         providerKey: _providerKey,
                         navigationRevision: _providerNavigation,
                       );
-                    case _SettingsMenuItem.compression:
-                      return const CompressionSettingsPage(desktop: true);
                     case _SettingsMenuItem.defaultModel:
                       return const DesktopDefaultModelPane(
                         key: ValueKey('defaultModel'),
@@ -451,11 +451,6 @@ class _SettingsMenu extends StatelessWidget {
         _SettingsMenuItem.defaultModel,
         lucide.Lucide.Heart,
         l10n.settingsPageDefaultModel,
-      ),
-      (
-        _SettingsMenuItem.compression,
-        lucide.Lucide.package2,
-        l10n.compressionSettingsTitle,
       ),
       (_SettingsMenuItem.search, lucide.Lucide.Earth, l10n.settingsPageSearch),
       (_SettingsMenuItem.mcp, lucide.Lucide.Terminal, l10n.settingsPageMcp),

@@ -1,6 +1,6 @@
 import '../../../core/models/media_creation.dart';
 import '../widgets/creation_default_models.dart';
-import '../../chat/widgets/compression_template_library.dart';
+import '../../chat/widgets/compression_settings_page.dart';
 import '../../home/widgets/model_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -192,7 +192,12 @@ class DefaultModelPage extends StatelessWidget {
                 await settings.setCompressModel(sel.providerKey, sel.modelId);
               }
             },
-            configAction: () => _showCompressPromptSheet(context),
+            configTooltip: l10n.compressionSettingsTitle,
+            configAction: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => const CompressionSettingsPage(),
+              ),
+            ),
             footer: const _ThinkingSwitchRow(
               task: _BackgroundModelTask.compress,
             ),
@@ -637,10 +642,6 @@ class DefaultModelPage extends StatelessWidget {
     );
   }
 
-  Future<void> _showCompressPromptSheet(BuildContext context) async {
-    await showCompressionTemplateLibrary(context);
-  }
-
   Future<void> _showSuggestionPromptSheet(BuildContext context) async {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
@@ -772,6 +773,7 @@ class _ModelCard extends StatelessWidget {
     this.resetTooltip,
     this.onDisable,
     this.configAction,
+    this.configTooltip,
     this.footer,
   });
 
@@ -789,6 +791,7 @@ class _ModelCard extends StatelessWidget {
   final VoidCallback? onReset;
   final VoidCallback? onDisable;
   final VoidCallback? configAction;
+  final String? configTooltip;
   final Widget? footer;
 
   @override
@@ -882,11 +885,14 @@ class _ModelCard extends StatelessWidget {
                     ),
                   ),
                 if (configAction != null)
-                  _TactileIconButton(
-                    icon: Lucide.Settings,
-                    color: cs.onSurface,
-                    size: 20,
-                    onTap: configAction!,
+                  Tooltip(
+                    message: configTooltip ?? l10n.settingsPageTitle,
+                    child: _TactileIconButton(
+                      icon: Lucide.Settings,
+                      color: cs.onSurface,
+                      size: 20,
+                      onTap: configAction!,
+                    ),
                   ),
               ],
             ),

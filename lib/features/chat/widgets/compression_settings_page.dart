@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/models/carried_original.dart';
 import '../../../core/models/compression_config.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../desktop/widgets/desktop_form_dialog.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/section_card.dart';
@@ -33,6 +34,12 @@ class ProviderCompressionWindowRow extends StatelessWidget {
     );
   }
 }
+
+Future<void> showDesktopCompressionSettings(BuildContext context) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => const CompressionSettingsPage(desktop: true),
+    );
 
 class CompressionSettingsPage extends StatefulWidget {
   const CompressionSettingsPage({super.key, this.desktop = false});
@@ -71,14 +78,6 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
         vertical: 16,
       ),
       children: [
-        if (widget.desktop)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(
-              l.compressionSettingsTitle,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-          ),
         SectionCard(
           children: [
             IosSwitchRow(
@@ -209,11 +208,16 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
       ],
     );
     if (widget.desktop) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 880),
-          child: content,
+      return DesktopFormDialog(
+        child: Column(
+          children: [
+            DesktopFormDialogHeader(
+              title: l.compressionSettingsTitle,
+              closeTooltip: l.commonClose,
+              onClose: () => Navigator.of(context).pop(),
+            ),
+            Expanded(child: content),
+          ],
         ),
       );
     }

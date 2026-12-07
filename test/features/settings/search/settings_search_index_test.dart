@@ -33,6 +33,10 @@ void main() {
     );
     for (final candidate in [index, chinese, traditional]) {
       expect(
+        candidate.search('上下文压缩').first.destination,
+        SettingsSearchDestination.compression,
+      );
+      expect(
         candidate.search('language').map((e) => e.id),
         contains('displaySettingsPageLanguageTitle'),
       );

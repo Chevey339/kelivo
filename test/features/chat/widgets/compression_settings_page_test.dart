@@ -2,9 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/models/compression_config.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Kelivo/desktop/desktop_settings_page.dart';
+import 'package:Kelivo/desktop/setting/default_model_pane.dart';
 import 'package:Kelivo/features/chat/widgets/compression_settings_page.dart';
+import 'package:Kelivo/features/chat/widgets/compression_template_library.dart';
+import 'package:Kelivo/features/model/pages/default_model_page.dart';
+import 'package:Kelivo/features/settings/pages/settings_page.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import '../../../support/business_test_harness.dart';
 import '../../../support/compression_options_pump.dart';
@@ -51,27 +58,78 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         late SettingsProvider settings;
+        late ChatService chat;
         await tester.runAsync(() async {
+          final harness = await createBusinessTestHarness();
           settings = SettingsProvider(createBusinessTestPreferences());
+          chat = ChatService(
+            existingRepository: ChatDatabaseRepository(harness.database),
+          );
           await settings.loaded;
         });
         addTearDown(settings.dispose);
+        addTearDown(chat.dispose);
         await tester.pumpWidget(
-          ChangeNotifierProvider.value(
-            value: settings,
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: settings),
+              ChangeNotifierProvider.value(value: chat),
+            ],
             child: MaterialApp(
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(body: CompressionSettingsPage(desktop: desktop)),
+              home: desktop
+                  ? const Scaffold(body: DesktopSettingsPage())
+                  : const SettingsPage(),
             ),
           ),
         );
+        await tester.pumpAndSettle();
         final l = AppLocalizations.of(
-          tester.element(find.byType(CompressionSettingsPage)),
+          tester.element(find.byType(Scaffold).first),
         )!;
+        expect(find.text(l.compressionSettingsTitle), findsNothing);
+        await tester.tap(find.text(l.settingsPageDefaultModel));
+        await tester.pumpAndSettle();
+        final models = find.byType(
+          desktop ? DesktopDefaultModelPane : DefaultModelPage,
+        );
+        final gear = find.byTooltip(l.compressionSettingsTitle);
+        await tester.scrollUntilVisible(
+          gear,
+          220,
+          scrollable: find
+              .descendant(of: models, matching: find.byType(Scrollable))
+              .first,
+        );
+        await tester.tap(gear);
+        await tester.pumpAndSettle();
+        expect(find.byType(CompressionSettingsPage), findsOneWidget);
         expect(settings.compressionDefaults.mode, AutoCompressionMode.notify);
         expect(find.text(l.compressContextModelLabel), findsOneWidget);
-        expect(find.text(l.compressionManageTemplates), findsOneWidget);
+        await tester.tap(find.text(l.compressionManageTemplates));
+        await tester.pumpAndSettle();
+        final library = find.byType(CompressionTemplateLibrary);
+        expect(library, findsOneWidget);
+        final template = find.descendant(
+          of: library,
+          matching: find.text(l.compressionGeneral),
+        );
+        for (var i = 0; i < 100 && template.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(template, findsOneWidget);
+        await tester.tap(
+          find.descendant(
+            of: library,
+            matching: find.byTooltip(l.statsPageClose),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(library, findsNothing);
         expect(find.text(l.compressionTrigger), findsNothing);
         expect(find.text(l.compressionAutoNotify), findsNothing);
         await openCompressionChoice<bool>(tester, l.compressionMethod);
@@ -119,6 +177,13 @@ void main() {
         expect(settings.compressionDefaults.triggerInputRatio, .75);
         expect(settings.compressionDefaults.confirmMultipleRequests, isTrue);
         expect(settings.compressionDefaults.mode, AutoCompressionMode.auto);
+        if (desktop) {
+          await tester.tap(find.byTooltip(l.commonClose));
+        } else {
+          await tester.pageBack();
+        }
+        await tester.pumpAndSettle();
+        expect(gear.hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(platform),
