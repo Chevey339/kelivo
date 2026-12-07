@@ -131,6 +131,7 @@ class SettingsProvider extends ChangeNotifier {
     'DeepSeek',
     'SiliconFlow',
     'AIhubmix',
+    'x6.ai',
     '随想AI中转站',
     'Mumu API',
     '芯云',
@@ -2958,6 +2959,7 @@ class SettingsProvider extends ChangeNotifier {
       if (knownKeys.contains(k) && seen.add(k)) {
         final previous = switch (k) {
           'Sean AI' => nextOrder.indexOf('10dian-API'),
+          'x6.ai' => nextOrder.indexOf('AIhubmix'),
           'Mumu API' => nextOrder.indexOf('随想AI中转站'),
           '芯云' => nextOrder.indexOf('Mumu API'),
           _ => -1,
@@ -8255,6 +8257,7 @@ class ProviderConfig {
     if (k.contains('sta1n')) return 'https://sta1n.ai/v1';
     if (k.contains('10dian')) return 'https://api.10dianai.com/v1';
     if (k == 'sean ai') return 'https://speed.toter.me/v1';
+    if (k == 'x6.ai') return 'https://api.x6.ai/v1';
     if (k == 'mumu api') return 'https://api.mutoken.top/v1';
     if (k == '芯云') return 'https://xinyuntoken.com/v1';
     if (k.contains('随想')) return 'https://sui-xiang.com/v1';

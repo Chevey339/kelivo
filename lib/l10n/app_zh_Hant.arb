@@ -1365,6 +1365,7 @@
   "providerDetailPageNameLabel": "名稱",
   "providerDetailPageApiKeyHint": "留空則使用上層預設",
   "providerSponsorSeanAiDescription": "免註冊、免填金鑰，開啟即可直接試聊 20 次！官網包月不限次數暢聊，無需計算額度；註冊、每日簽到還送大量免費額度。提供入夢、DeepSeek、Gemini、Claude 等熱門模型，陪伴創作、日常暢聊都拿手。",
+  "providerSponsorX6AiDescription": "一組 API Key 即可暢用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全相容 OpenAI 介面。訂閱方案超划算，低至每月 5 美元，折合人民幣每天 1 塊錢。提供 Windows、Mac、Android、iPhone、鴻蒙全平台用戶端，免設定、開箱即用，新手也能輕鬆上手。點擊註冊，首次儲值立減 20%。",
   "providerSponsorMumuApiDescription": "Mumu API ——穩定直連、不摻水、不存對話的 1:1 透明匯率中轉站，覆蓋 GPT、Claude、Gemini 等主流模型。\n輸入 kelivo 即可領取專屬限時額度！",
   "providerSponsorXinyunDescription": "機房自部署模型，致力 AI 情感陪伴，最強共情能力的模型 deepseek v3.2-wj 超越 gemini",
   "providerDetailPageHideTooltip": "隱藏",

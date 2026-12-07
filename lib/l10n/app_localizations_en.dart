@@ -4575,6 +4575,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Start chatting right away with 20 free trials, no signup or API key required. Monthly plans on the official website offer unlimited chats without tracking credits. Sign up and check in daily to earn free credits. Popular models including Rumeng (入梦), DeepSeek, Gemini, and Claude are available for companionship, creative writing, and everyday chat.';
 
   @override
+  String get providerSponsorX6AiDescription =>
+      'One API key for Claude, GPT, Gemini, DeepSeek, Grok and more, fully OpenAI-compatible. Plans start at just \$5 a month, about 1 RMB a day. Clients for Windows, Mac, Android, iPhone, and HarmonyOS — zero setup, works out of the box, beginner-friendly. Sign up and get 20% off your first top-up.';
+
+  @override
   String get providerSponsorMumuApiDescription =>
       'Mumu API offers direct, stable access to genuine GPT, Claude, Gemini, and other leading models, with transparent 1:1 credit conversion and no conversation storage.\nEnter kelivo to claim exclusive limited-time credits!';
 

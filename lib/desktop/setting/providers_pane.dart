@@ -375,6 +375,7 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
       (name: 'DeepSeek', key: 'DeepSeek'),
       (name: l10n.providersPageSiliconFlowName, key: 'SiliconFlow'),
       (name: 'AIhubmix', key: 'AIhubmix'),
+      (name: 'x6.ai', key: 'x6.ai'),
       (name: '随想AI中转站', key: '随想AI中转站'),
       (name: 'Mumu API', key: 'Mumu API'),
       (name: '芯云', key: '芯云'),

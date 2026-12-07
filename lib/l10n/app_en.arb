@@ -2277,6 +2277,7 @@
   "providerDetailPageNameLabel": "Name",
   "providerDetailPageApiKeyHint": "Leave empty to use default",
   "providerSponsorSeanAiDescription": "Start chatting right away with 20 free trials, no signup or API key required. Monthly plans on the official website offer unlimited chats without tracking credits. Sign up and check in daily to earn free credits. Popular models including Rumeng (入梦), DeepSeek, Gemini, and Claude are available for companionship, creative writing, and everyday chat.",
+  "providerSponsorX6AiDescription": "One API key for Claude, GPT, Gemini, DeepSeek, Grok and more, fully OpenAI-compatible. Plans start at just $5 a month, about 1 RMB a day. Clients for Windows, Mac, Android, iPhone, and HarmonyOS — zero setup, works out of the box, beginner-friendly. Sign up and get 20% off your first top-up.",
   "providerSponsorMumuApiDescription": "Mumu API offers direct, stable access to genuine GPT, Claude, Gemini, and other leading models, with transparent 1:1 credit conversion and no conversation storage.\nEnter kelivo to claim exclusive limited-time credits!",
   "providerSponsorXinyunDescription": "芯云 self-hosts models for AI emotional companionship. Its most empathetic model, deepseek v3.2-wj, outperforms Gemini at emotional companionship.",
   "providerDetailPageHideTooltip": "Hide",
@@ -13274,6 +13275,9 @@
   },
   "@providerSponsorSeanAiDescription": {
     "description": "Sean AI's sponsor description at the top of its provider details in Kelivo. The 20 free trials are chat requests. Keep the model brand 入梦 recognizable."
+  },
+  "@providerSponsorX6AiDescription": {
+    "description": "Sponsor copy on the x6.ai provider detail card. Describes its OpenAI-compatible API, supported clients, monthly price in US dollars, approximate daily cost in Chinese yuan, and 20% discount on the first top-up after registration."
   },
   "@providerSponsorMumuApiDescription": {
     "description": "Mumu API's sponsor description at the top of its provider details in Kelivo. Keep the promo code kelivo lowercase and preserve the line break."

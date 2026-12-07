@@ -4466,6 +4466,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '가입이나 API 키 없이 20회 무료 체험으로 바로 채팅을 시작하세요. 공식 웹사이트의 월간 요금제는 크레딧을 따지지 않고 무제한 채팅을 제공합니다. 가입하고 매일 출석하면 무료 크레딧을 받을 수 있습니다. 입몽(入梦), DeepSeek, Gemini, Claude 등 인기 모델을 통해 대화 동반, 창작 글쓰기, 일상 채팅을 즐길 수 있습니다.';
 
   @override
+  String get providerSponsorX6AiDescription =>
+      'Claude, GPT, Gemini, DeepSeek, Grok 등 주요 모델을 하나의 API 키로 사용할 수 있으며 OpenAI 인터페이스와 완전히 호환됩니다. 구독 요금제는 매우 경제적이어서 월 5달러부터 시작하며, 인민폐로 환산하면 하루 약 1위안입니다. Windows, Mac, Android, iPhone, HarmonyOS 전 플랫폼 클라이언트를 제공하며, 별도 설정 없이 바로 사용할 수 있어 초보자도 쉽게 시작할 수 있습니다. 지금 가입하면 첫 충전 시 20% 할인됩니다.';
+
+  @override
   String get providerSponsorMumuApiDescription =>
       'Mumu API는 정품 GPT, Claude, Gemini 등 주요 모델에 안정적으로 직접 연결되며, 1:1 투명 크레딧 환율과 대화 미저장 정책을 제공합니다.\nkelivo를 입력하고 독점 한정 크레딧을 받으세요!';
 

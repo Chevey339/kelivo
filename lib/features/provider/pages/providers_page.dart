@@ -511,6 +511,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
       models: 0,
     ),
     _p('AIhubmix', 'AIhubmix', enabled: false, models: 0),
+    _p('x6.ai', 'x6.ai', enabled: false, models: 0),
     _p('随想AI中转站', '随想AI中转站', enabled: false, models: 0),
     _p('Mumu API', 'Mumu API', enabled: false, models: 0),
     _p('芯云', '芯云', enabled: false, models: 0),

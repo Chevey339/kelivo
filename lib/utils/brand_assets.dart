@@ -133,6 +133,7 @@ class BrandAssets {
         MapEntry(RegExp(r'sta1n'), 'sta1n.png'),
         MapEntry(RegExp(r'10dian'), '10dian.png'),
         MapEntry(RegExp(r'^sean ai$'), 'sean-ai.png'),
+        MapEntry(RegExp(r'^x6\.ai$'), 'x6-ai.png'),
         MapEntry(RegExp(r'^mumu api$'), 'mumu-api.png'),
         MapEntry(RegExp(r'^芯云$'), 'xinyun.png'),
         MapEntry(RegExp(r'iflow|心流'), 'iflow-color.svg'),
@@ -368,6 +369,11 @@ class BrandAssets {
       id: 'sean-ai',
       label: 'Sean AI',
       asset: 'assets/icons/sean-ai.png',
+    ),
+    BrandIconOption(
+      id: 'x6-ai',
+      label: 'x6.ai',
+      asset: 'assets/icons/x6-ai.png',
     ),
     BrandIconOption(
       id: 'mumu-api',

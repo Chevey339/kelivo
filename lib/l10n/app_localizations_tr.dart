@@ -4609,6 +4609,10 @@ class AppLocalizationsTr extends AppLocalizations {
       '20 ücretsiz denemeyle hemen sohbet etmeye başlayın; kayıt veya API anahtarı gerekmez. Resmi web sitesindeki aylık planlar, kredi takibi olmadan sınırsız sohbet sunar. Kaydolun ve her gün giriş yaparak ücretsiz kredi kazanın. Rumeng (入梦), DeepSeek, Gemini ve Claude dahil popüler modeller; arkadaşlık, yaratıcı yazarlık ve günlük sohbet için kullanılabilir.';
 
   @override
+  String get providerSponsorX6AiDescription =>
+      'Claude, GPT, Gemini, DeepSeek, Grok ve daha fazlası için tek API anahtarı, tamamen OpenAI uyumlu. Planlar ayda sadece \$5\'ten başlıyor, günde yaklaşık 1 yuan. Windows, Mac, Android, iPhone ve HarmonyOS istemcileri — sıfır kurulum, kutudan çıktığı gibi çalışır, yeni başlayanlar için kolay. Kaydolun ve ilk bakiye yüklemenizde %20 indirim kazanın.';
+
+  @override
   String get providerSponsorMumuApiDescription =>
       'Mumu API, orijinal GPT, Claude, Gemini ve diğer önde gelen modellere doğrudan ve istikrarlı erişim sunar; şeffaf 1:1 kredi dönüşümü vardır ve sohbetler saklanmaz.\nÖzel süreli kredileri almak için kelivo yazın!';
 

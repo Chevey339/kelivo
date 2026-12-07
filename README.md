@@ -63,6 +63,13 @@ Conversations, settings and files are stored locally. Kelivo has no account syst
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">
+  <a href="https://console.x6.ai/register?code=gEu7fmAi"><img src="docs/sponsors/x6-ai.png" alt="x6.ai" width="150"></a><br />
+  <b><a href="https://console.x6.ai/register?code=gEu7fmAi">x6.ai</a></b>
+</td>
+<td valign="middle">Thanks to <a href="https://console.x6.ai/register?code=gEu7fmAi">x6.ai</a> for sponsoring Kelivo! One API key for Claude, GPT, Gemini, DeepSeek, Grok and more, fully OpenAI-compatible. Plans start at just $5 a month, about 1 RMB a day. Clients for Windows, Mac, Android, iPhone, and HarmonyOS — zero setup, works out of the box, beginner-friendly. <a href="https://console.x6.ai/register?code=gEu7fmAi">Sign up</a> and get 20% off your first top-up.</td>
+</tr>
+<tr>
+<td width="180" align="center" valign="middle">
   <a href="https://sui-xiang.com"><img src="docs/sponsors/suixiang.jpg" alt="随想AI中转" width="150"></a><br />
   <b><a href="https://sui-xiang.com">随想AI中转</a></b>
 </td>

@@ -63,6 +63,13 @@ Kelivo 不只是聊天。模型可以联网搜索、调用 MCP 服务器、按�
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">
+  <a href="https://console.x6.ai/register?code=gEu7fmAi"><img src="docs/sponsors/x6-ai.png" alt="x6.ai" width="150"></a><br />
+  <b><a href="https://console.x6.ai/register?code=gEu7fmAi">x6.ai</a></b>
+</td>
+<td valign="middle">感谢 <a href="https://console.x6.ai/register?code=gEu7fmAi">x6.ai</a> 对 Kelivo 的赞助！一个 Key 畅用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全兼容 OpenAI 接口。订阅套餐超划算，低至每月 5 美元，折合人民币每天 1 块钱。提供 Windows、Mac、安卓、iPhone、鸿蒙全平台客户端，免配置、开箱即用，新手也能轻松上手。<a href="https://console.x6.ai/register?code=gEu7fmAi">点击注册</a>，首充立减 20%。</td>
+</tr>
+<tr>
+<td width="180" align="center" valign="middle">
   <a href="https://sui-xiang.com"><img src="docs/sponsors/suixiang.jpg" alt="随想AI中转" width="150"></a><br />
   <b><a href="https://sui-xiang.com">随想AI中转</a></b>
 </td>

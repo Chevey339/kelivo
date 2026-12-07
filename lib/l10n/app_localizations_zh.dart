@@ -4391,6 +4391,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '免注册、免填密钥，打开就能直接试聊 20 次！官网包月不限次数畅聊，不用算额度；注册、每日签到还送大量免费额度。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。';
 
   @override
+  String get providerSponsorX6AiDescription =>
+      '一个 Key 畅用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全兼容 OpenAI 接口。订阅套餐超划算，低至每月 5 美元，折合人民币每天 1 块钱。提供 Windows、Mac、安卓、iPhone、鸿蒙全平台客户端，免配置、开箱即用，新手也能轻松上手。点击注册，首充立减 20%。';
+
+  @override
   String get providerSponsorMumuApiDescription =>
       'Mumu API ——稳定直连、不掺水、不存对话的 1:1 透明汇率中转站，覆盖 GPT、Claude、Gemini 等主流模型。\n输入 kelivo 即可领取专属限时额度！';
 
@@ -23633,6 +23637,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get providerSponsorSeanAiDescription =>
       '免注册、免填密钥，打开就能直接试聊 20 次！官网包月不限次数畅聊，不用算额度；注册、每日签到还送大量免费额度。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。';
+
+  @override
+  String get providerSponsorX6AiDescription =>
+      '一个 Key 畅用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全兼容 OpenAI 接口。订阅套餐超划算，低至每月 5 美元，折合人民币每天 1 块钱。提供 Windows、Mac、安卓、iPhone、鸿蒙全平台客户端，免配置、开箱即用，新手也能轻松上手。点击注册，首充立减 20%。';
 
   @override
   String get providerSponsorMumuApiDescription =>
@@ -42887,6 +42895,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get providerSponsorSeanAiDescription =>
       '免註冊、免填金鑰，開啟即可直接試聊 20 次！官網包月不限次數暢聊，無需計算額度；註冊、每日簽到還送大量免費額度。提供入夢、DeepSeek、Gemini、Claude 等熱門模型，陪伴創作、日常暢聊都拿手。';
+
+  @override
+  String get providerSponsorX6AiDescription =>
+      '一組 API Key 即可暢用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全相容 OpenAI 介面。訂閱方案超划算，低至每月 5 美元，折合人民幣每天 1 塊錢。提供 Windows、Mac、Android、iPhone、鴻蒙全平台用戶端，免設定、開箱即用，新手也能輕鬆上手。點擊註冊，首次儲值立減 20%。';
 
   @override
   String get providerSponsorMumuApiDescription =>

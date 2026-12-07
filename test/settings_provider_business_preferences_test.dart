@@ -171,6 +171,10 @@ void main() {
     expect(settings.currentModelKey, isNull);
     expect(settings.providerConfigs['Sean AI']?.enabled, isTrue);
     expect(settings.providerConfigs['Sean AI']?.enabledModels, hasLength(4));
+    expect(
+      settings.providersOrder.skipWhile((key) => key != 'AIhubmix').take(3),
+      ['AIhubmix', 'x6.ai', '随想AI中转站'],
+    );
 
     final reloaded = SettingsProvider(BusinessPreferences(repository));
     addTearDown(reloaded.dispose);
@@ -188,7 +192,13 @@ void main() {
       await repository.replaceSnapshot(
         BusinessSettingsRouter.normalizeAndRoute({
           'provider_configs_v1': jsonEncode({'OpenAI': openai.toJson()}),
-          'providers_order_v1': ['随想AI中转站', 'OpenAI', '10dian-API', 'Gemini'],
+          'providers_order_v1': [
+            'AIhubmix',
+            '随想AI中转站',
+            'OpenAI',
+            '10dian-API',
+            'Gemini',
+          ],
           'selected_model_v1': 'OpenAI::gpt-4o',
         }),
       );
@@ -197,6 +207,8 @@ void main() {
       await settings.loaded;
 
       const sponsorOrder = [
+        'AIhubmix',
+        'x6.ai',
         '随想AI中转站',
         'Mumu API',
         '芯云',
@@ -366,7 +378,7 @@ void main() {
         'Grok',
         'ByteDance',
       ];
-      const migratedOrder = <String>[
+      final migratedOrder = <String>[
         ...legacyOrder,
         'STA1N API',
         '10dian-API',
@@ -378,7 +390,7 @@ void main() {
         '砂糖酒馆',
         'Vercel',
         'fal',
-      ];
+      ]..insert(legacyOrder.indexOf('AIhubmix') + 1, 'x6.ai');
       await repository.replaceSnapshot(
         BusinessSettingsRouter.normalizeAndRoute({
           'providers_order_v1': legacyOrder,
@@ -397,6 +409,12 @@ void main() {
       expect(vercel.balanceEnabled, isFalse);
       expect(vercel.balanceApiPath, '/credits');
       expect(vercel.balanceResultPath, 'balance');
+
+      final x6 = settings.getProviderConfig('x6.ai');
+      expect(x6.enabled, isFalse);
+      expect(x6.apiKey, isEmpty);
+      expect(x6.providerType, ProviderKind.openai);
+      expect(x6.baseUrl, 'https://api.x6.ai/v1');
 
       final suixiang = settings.getProviderConfig('随想AI中转站');
       expect(suixiang.enabled, isFalse);

@@ -29,6 +29,11 @@ class ProviderSponsorCard extends StatelessWidget {
         website: 'https://go.toter.me/?from=kelivo',
         purchaseUrl: 'https://go.toter.me/buy?from=kelivo',
       ),
+      'x6.ai' => (
+        description: l10n.providerSponsorX6AiDescription,
+        website: 'https://console.x6.ai/register?code=gEu7fmAi',
+        purchaseUrl: null,
+      ),
       'mumu api' => (
         description: l10n.providerSponsorMumuApiDescription,
         website: 'https://api.mutoken.top',
