@@ -7285,5 +7285,15 @@
   "compressionPartsDone": "已完成 {count} 段",
   "compressionMethod": "压缩方式",
   "compressionTextSummary": "文本摘要",
-  "compressionBackgroundAndTools": "背景与工具"
+  "compressionBackgroundAndTools": "背景与工具",
+  "displaySettingsPageModelSelectorTitle": "模型选择器",
+  "displaySettingsPageModelSelectorTwoLineTitle": "舒展双行显示",
+  "displaySettingsPageModelSelectorTwoLineSubtitle": "模型名独占上方、能力胶囊排在下方，适合中转长模型名与多模态模型。",
+  "displaySettingsPageModelSelectorRightRailTitle": "右侧供应商滑动索引",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "将底部供应商栏移至右侧轻轨，按住上下拖滑即可预览并快速定位。",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "定位时自动展开分组",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "从右侧索引跳转到已折叠分组时，展开该组的模型列表。",
+  "modelSelectSheetRailModelCount": "{count} 个模型",
+  "modelSelectSheetRailExpandedBadge": "已展开",
+  "modelSelectSheetRailSemanticsLabel": "供应商快捷索引"
 }

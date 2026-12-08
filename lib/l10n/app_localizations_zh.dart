@@ -19256,6 +19256,41 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get compressionBackgroundAndTools => '背景与工具';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => '模型选择器';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle => '舒展双行显示';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      '模型名独占上方、能力胶囊排在下方，适合中转长模型名与多模态模型。';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle => '右侧供应商滑动索引';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      '将底部供应商栏移至右侧轻轨，按住上下拖滑即可预览并快速定位。';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle => '定位时自动展开分组';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      '从右侧索引跳转到已折叠分组时，展开该组的模型列表。';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    return '$count 个模型';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => '已展开';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel => '供应商快捷索引';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -38510,6 +38545,41 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get compressionBackgroundAndTools => '背景与工具';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => '模型选择器';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle => '舒展双行显示';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      '模型名独占上方、能力胶囊排在下方，适合中转长模型名与多模态模型。';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle => '右侧供应商滑动索引';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      '将底部供应商栏移至右侧轻轨，按住上下拖滑即可预览并快速定位。';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle => '定位时自动展开分组';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      '从右侧索引跳转到已折叠分组时，展开该组的模型列表。';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    return '$count 个模型';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => '已展开';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel => '供应商快捷索引';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -57874,4 +57944,39 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get compressionBackgroundAndTools => '背景與工具';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => '模型選擇器';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle => '雙行模型列';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      '模型名稱顯示在上方，能力標籤顯示在下方。適合中轉長模型 ID 與多模態模型。';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle => '右側供應商索引';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      '將底部供應商列移至右側索引列。按住並上下滑動即可預覽並跳至供應商。';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle => '跳轉時展開分組';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      '從右側索引跳轉至已摺疊的分組時，顯示該組的模型。';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    return '$count 個模型';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => '已展開';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel => '供應商快速索引';
 }

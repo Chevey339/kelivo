@@ -50,6 +50,8 @@ Future<void> openMobileSettingsSearchResult(
     SettingsSearchDestination.behavior => const BehaviorStartupSettingsPage(),
     SettingsSearchDestination.image => const ImageSettingsPage(),
     SettingsSearchDestination.messageStyle => const MessageStyleSettingsPage(),
+    SettingsSearchDestination.modelSelector =>
+      const ModelSelectorSettingsPage(),
     SettingsSearchDestination.autoRetry => const AutoRetryPage(),
     SettingsSearchDestination.haptics => const HapticsSettingsPage(),
     SettingsSearchDestination.background =>

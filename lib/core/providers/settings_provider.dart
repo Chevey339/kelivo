@@ -273,6 +273,12 @@ class SettingsProvider extends ChangeNotifier {
       'display_show_produced_files_v1';
   static const String _displayShowReasoningLevelBadgeKey =
       'display_show_reasoning_level_badge_v1';
+  static const String _mobileModelSelectorTwoLineKey =
+      'mobile_model_selector_two_line_v1';
+  static const String _mobileModelSelectorRightRailKey =
+      'mobile_model_selector_right_rail_v1';
+  static const String _mobileModelSelectorAutoExpandKey =
+      'display_mobile_model_selector_auto_expand_v1';
   static const String _iosNativeSelectionMenuEnabledKey =
       'ios_native_selection_menu_enabled_v1';
   static const String _displayAutoCollapseThinkingKey =
@@ -1238,6 +1244,12 @@ class SettingsProvider extends ChangeNotifier {
     _showProducedFiles = prefs.getBool(_displayShowProducedFilesKey) ?? true;
     _showReasoningLevelBadge =
         prefs.getBool(_displayShowReasoningLevelBadgeKey) ?? false;
+    _mobileModelSelectorTwoLine =
+        prefs.getBool(_mobileModelSelectorTwoLineKey) ?? false;
+    _mobileModelSelectorRightRail =
+        prefs.getBool(_mobileModelSelectorRightRailKey) ?? false;
+    _mobileModelSelectorAutoExpand =
+        prefs.getBool(_mobileModelSelectorAutoExpandKey) ?? true;
     _iosNativeSelectionMenuEnabled =
         localPreferences.getBool(_iosNativeSelectionMenuEnabledKey) ?? true;
     _autoCollapseThinking =
@@ -5930,6 +5942,33 @@ Requirements:
     await prefs.setBool(_displayShowReasoningLevelBadgeKey, v);
   }
 
+  bool _mobileModelSelectorTwoLine = false;
+  bool get mobileModelSelectorTwoLine => _mobileModelSelectorTwoLine;
+  Future<void> setMobileModelSelectorTwoLine(bool v) async {
+    if (_mobileModelSelectorTwoLine == v) return;
+    _mobileModelSelectorTwoLine = v;
+    notifyListeners();
+    await _preferences.setBool(_mobileModelSelectorTwoLineKey, v);
+  }
+
+  bool _mobileModelSelectorRightRail = false;
+  bool get mobileModelSelectorRightRail => _mobileModelSelectorRightRail;
+  Future<void> setMobileModelSelectorRightRail(bool v) async {
+    if (_mobileModelSelectorRightRail == v) return;
+    _mobileModelSelectorRightRail = v;
+    notifyListeners();
+    await _preferences.setBool(_mobileModelSelectorRightRailKey, v);
+  }
+
+  bool _mobileModelSelectorAutoExpand = true;
+  bool get mobileModelSelectorAutoExpand => _mobileModelSelectorAutoExpand;
+  Future<void> setMobileModelSelectorAutoExpand(bool v) async {
+    if (_mobileModelSelectorAutoExpand == v) return;
+    _mobileModelSelectorAutoExpand = v;
+    notifyListeners();
+    await _preferences.setBool(_mobileModelSelectorAutoExpandKey, v);
+  }
+
   // Keep this performance preference local to each device.
   bool _iosNativeSelectionMenuEnabled = true;
   bool get iosNativeSelectionMenuEnabled => _iosNativeSelectionMenuEnabled;
@@ -7350,6 +7389,9 @@ Requirements:
     copy._showChatImageLink = _showChatImageLink;
     copy._showProducedFiles = _showProducedFiles;
     copy._showReasoningLevelBadge = _showReasoningLevelBadge;
+    copy._mobileModelSelectorTwoLine = _mobileModelSelectorTwoLine;
+    copy._mobileModelSelectorRightRail = _mobileModelSelectorRightRail;
+    copy._mobileModelSelectorAutoExpand = _mobileModelSelectorAutoExpand;
     copy._iosNativeSelectionMenuEnabled = _iosNativeSelectionMenuEnabled;
     copy._autoCollapseThinking = _autoCollapseThinking;
     copy._collapseThinkingSteps = _collapseThinkingSteps;

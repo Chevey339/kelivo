@@ -35476,6 +35476,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Background and tools'**
   String get compressionBackgroundAndTools;
+
+  /// Row in mobile Display Settings and page title for configuring the mobile chat model selector layout and provider index.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Selector'**
+  String get displaySettingsPageModelSelectorTitle;
+
+  /// Switch label in mobile Model Selector settings that puts the model name on the first line and capability badges on the second line.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-Line Model Rows'**
+  String get displaySettingsPageModelSelectorTwoLineTitle;
+
+  /// Explanation under the Two-Line Model Rows switch in mobile Model Selector settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the model name on top and capability badges below. Helpful for long relay model IDs and multimodal models.'**
+  String get displaySettingsPageModelSelectorTwoLineSubtitle;
+
+  /// Switch label in mobile Model Selector settings that replaces the bottom provider dock with a scrubbable right-edge index rail.
+  ///
+  /// In en, this message translates to:
+  /// **'Right-Side Provider Index'**
+  String get displaySettingsPageModelSelectorRightRailTitle;
+
+  /// Explanation under the Right-Side Provider Index switch in mobile Model Selector settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the bottom provider bar to a right-edge rail. Hold and slide vertically to preview and jump to providers.'**
+  String get displaySettingsPageModelSelectorRightRailSubtitle;
+
+  /// Switch in mobile Model Selector settings for temporarily expanding a collapsed group when the user taps or slides to it in the right-side provider index.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand Groups on Jump'**
+  String get displaySettingsPageModelSelectorAutoExpandTitle;
+
+  /// Explanation beneath Expand Groups on Jump in mobile Model Selector settings. When off, jumping to a folded group using the right-side index shows its header and leaves the models hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a collapsed group\'s models when you jump to it from the right-side index.'**
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle;
+
+  /// Model count shown inside the floating preview bubble while scrubbing the right-side provider index rail in the mobile model selector. {count} is the number of models in that group.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 model} other{{count} models}}'**
+  String modelSelectSheetRailModelCount(int count);
+
+  /// Short status pill shown inside the floating preview bubble when jumping to a previously collapsed provider auto-expands it.
+  ///
+  /// In en, this message translates to:
+  /// **'Expanded'**
+  String get modelSelectSheetRailExpandedBadge;
+
+  /// Accessibility label for the vertical right-side provider quick-jump rail in the mobile model selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider quick index'**
+  String get modelSelectSheetRailSemanticsLabel;
 }
 
 class _AppLocalizationsDelegate

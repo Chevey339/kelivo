@@ -6,6 +6,7 @@ class _PickerList extends StatefulWidget {
   const _PickerList({
     super.key,
     required this.desktop,
+    required this.twoLine,
     required this.grouped,
     required this.sections,
     required this.folded,
@@ -19,8 +20,10 @@ class _PickerList extends StatefulWidget {
     required this.onProviderSettings,
     required this.onVisibleGroup,
     required this.onReset,
+    required this.rightRail,
   });
-  final bool desktop, grouped, sorting;
+  final bool desktop, twoLine, grouped, sorting, rightRail;
+  double get rightInset => rightRail ? 2 : _PickerListState._listSideInset;
   final List<_PickerSection> sections;
   final Set<String?> folded;
   final _PickerSelection? selected;
@@ -81,7 +84,7 @@ class _PickerListState extends State<_PickerList>
     duration: const Duration(milliseconds: _foldMilliseconds),
   )..addStatusListener(_foldStatus);
   Map<String?, double> _foldStarts = {};
-  String? _pendingDockJump;
+  ({String? key, bool animate})? _pendingJump;
   final _scroll = ScrollController();
   final _highlight = ValueNotifier<int?>(null);
   final _edges = ValueNotifier((top: false, bottom: false));
@@ -93,7 +96,13 @@ class _PickerListState extends State<_PickerList>
   List<_PickerSection>? _measuredSections;
   final _extents =
       <
-        ({String name, String? provider, double width, bool selected}),
+        ({
+          String name,
+          String? provider,
+          double width,
+          bool selected,
+          double subHeight,
+        }),
         double
       >{};
   final _sectionRows = <_PickerSection, List<({double top, double extent})>>{};
@@ -102,8 +111,27 @@ class _PickerListState extends State<_PickerList>
   bool _opened = false;
   bool _useOpeningSelection = true;
   int? _selectedRow;
-  String? _jumpingTo;
+  Object? _activeJump;
   bool navigating = false;
+
+  static int _wrapLineCount(
+    List<double> widths,
+    double maxWidth,
+    double spacing,
+  ) {
+    if (widths.isEmpty) return 0;
+    var lines = 1;
+    var x = 0.0;
+    for (final w in widths) {
+      if (x > 0 && x + spacing + w - maxWidth > precisionErrorTolerance) {
+        lines++;
+        x = w;
+      } else {
+        x = x == 0 ? w : x + spacing + w;
+      }
+    }
+    return lines;
+  }
 
   // Scroll navigation, folding, and reordering all use these same row sizes.
   // Measuring labels needs no model widgets, including for offscreen groups.
@@ -119,8 +147,14 @@ class _PickerListState extends State<_PickerList>
     final layout = widget.desktop
         ? _PickerRowLayout.desktop
         : _PickerRowLayout.mobile;
+    final twoLine = !widget.desktop && widget.twoLine;
     final scaler = MediaQuery.textScalerOf(context);
-    final minimum = math.max(layout.minHeight, scaler.scale(16) * 1.35 + 8);
+    final minimum = twoLine
+        ? math.max(
+            _PickerRowLayout.twoLineMinHeight,
+            scaler.scale(16) * 1.35 + 16,
+          )
+        : math.max(layout.minHeight, scaler.scale(16) * 1.35 + 8);
     _minimumExtent = minimum + _rowGap;
     _searchPattern = widget.query.isEmpty
         ? null
@@ -133,6 +167,7 @@ class _PickerListState extends State<_PickerList>
     final painter = TextPainter(
       textDirection: Directionality.of(context),
       textScaler: scaler,
+      maxLines: twoLine ? 2 : null,
       locale: Localizations.maybeLocaleOf(context),
       textHeightBehavior:
           defaults.textHeightBehavior ??
@@ -142,12 +177,25 @@ class _PickerListState extends State<_PickerList>
       context,
       ModelCapsulesRow.pickerCountStyle,
     );
+    final favProviderStyle = _pickerTextStyle(
+      context,
+      TextStyle(fontSize: 11, height: 1.25, fontWeight: AppFontWeights.medium),
+    );
     final counts = <String, double>{};
     double countWidth(String count) => counts.putIfAbsent(count, () {
+      painter.maxLines = 1;
       painter.text = TextSpan(text: count, style: countStyle);
       painter.layout();
       return painter.width;
     });
+    final provWidths = <String, double>{};
+    double providerWidth(String label) => provWidths.putIfAbsent(label, () {
+      painter.maxLines = 1;
+      painter.text = TextSpan(text: label, style: favProviderStyle);
+      painter.layout();
+      return painter.width;
+    });
+    final badgeLineHeight = math.max(19.0, scaler.scale(11) * 1.25);
     try {
       for (final section in widget.sections) {
         final favorite = section.providerKey == null;
@@ -158,18 +206,34 @@ class _PickerListState extends State<_PickerList>
             model: model.spec,
             mobile: !widget.desktop,
           );
-          final textWidth = layout.nameWidth(
-            width,
-            caps.pickerWidth(countWidth),
-          );
+          final double textWidth;
+          final double subHeight;
+          if (twoLine) {
+            textWidth = layout.middleWidth(width);
+            final itemWidths = caps.pickerItemWidths(countWidth);
+            if (favorite) {
+              final label = caps.hasPickerBadges
+                  ? '· ${model.providerName}'
+                  : model.providerName;
+              itemWidths.add(math.min(textWidth, providerWidth(label)));
+            }
+            final lines = _wrapLineCount(itemWidths, textWidth, 3.0);
+            subHeight = lines == 0
+                ? 0.0
+                : lines * badgeLineHeight + (lines - 1) * 3.0;
+          } else {
+            textWidth = layout.nameWidth(width, caps.pickerWidth(countWidth));
+            subHeight = 0.0;
+          }
           final selected = model.isSelected(widget.selected);
           // The search highlight only changes paint. These are the inputs that
           // can change wrapping within one width, locale and font configuration.
           final key = (
             name: model.spec.displayName,
-            provider: favorite ? model.providerName : null,
+            provider: favorite && !twoLine ? model.providerName : null,
             width: textWidth,
             selected: selected,
+            subHeight: subHeight,
           );
           final extent = _extents.putIfAbsent(key, () {
             final name = layout.nameSpan(
@@ -177,15 +241,20 @@ class _PickerListState extends State<_PickerList>
               model,
               selected: selected,
               favorite: favorite,
+              twoLine: twoLine,
             );
+            painter.maxLines = twoLine ? 2 : null;
             painter.text = TextSpan(style: defaults.style, children: [name]);
             painter.layout(maxWidth: textWidth);
-            return math.max(
-                  minimum,
-                  painter.height.ceilToDouble() +
-                      2 * _PickerRowLayout.verticalPadding,
-                ) +
-                _rowGap;
+            final contentHeight = twoLine
+                ? painter.height.ceilToDouble() +
+                      (subHeight > 0
+                          ? _PickerRowLayout.twoLineSubGap + subHeight
+                          : 0.0) +
+                      2 * _PickerRowLayout.twoLineVerticalPadding
+                : painter.height.ceilToDouble() +
+                      2 * _PickerRowLayout.verticalPadding;
+            return math.max(minimum, contentHeight) + _rowGap;
           });
           rows.add((top: top, extent: extent));
           top += extent;
@@ -261,7 +330,11 @@ class _PickerListState extends State<_PickerList>
   @override
   void didUpdateWidget(_PickerList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.desktop != oldWidget.desktop) _measuredWidth = null;
+    if (widget.desktop != oldWidget.desktop ||
+        widget.twoLine != oldWidget.twoLine ||
+        widget.rightInset != oldWidget.rightInset) {
+      _measuredWidth = null;
+    }
     if (widget.selected != oldWidget.selected) _measuredSections = null;
     if (!identical(widget.sections, oldWidget.sections)) {
       _highlight.value = null;
@@ -309,10 +382,10 @@ class _PickerListState extends State<_PickerList>
     if (status != AnimationStatus.completed) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _foldMotion.isAnimating) return;
-      final jump = _pendingDockJump;
-      _pendingDockJump = null;
-      if (jump != null && !widget.folded.contains(jump)) {
-        jumpToGroup(jump);
+      final jump = _pendingJump;
+      _pendingJump = null;
+      if (jump != null) {
+        jumpToGroup(jump.key, animate: jump.animate);
       } else if (navigating && _target != null) {
         _reveal(_target!);
       }
@@ -335,7 +408,7 @@ class _PickerListState extends State<_PickerList>
     if (widget.desktop ||
         !widget.grouped ||
         _rows.isEmpty ||
-        _jumpingTo != null) {
+        _activeJump != null) {
       return;
     }
     // Resolve the first visible provider without visiting its model rows.
@@ -357,8 +430,8 @@ class _PickerListState extends State<_PickerList>
   }
 
   void resetPosition() {
-    _pendingDockJump = null;
-    _jumpingTo = null;
+    _pendingJump = null;
+    _activeJump = null;
     _opened = true;
     _useOpeningSelection = false;
     navigating = false;
@@ -366,24 +439,29 @@ class _PickerListState extends State<_PickerList>
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  Future<void> jumpToGroup(String key) async {
-    if (_foldMotion.isAnimating) {
-      _pendingDockJump = key;
+  Future<void> jumpToGroup(String? key, {bool animate = true}) async {
+    if (_foldMotion.isAnimating || _pendingJump != null) {
+      _pendingJump = (key: key, animate: animate);
+      // Scrubbing needs the final row extents on the next layout, even if
+      // the pointer keeps crossing collapsed groups faster than they animate.
+      if (!animate && _foldMotion.isAnimating) _foldMotion.value = 1;
       return;
     }
     final index = _headers[key];
     if (index == null || !_scroll.hasClients) return;
-    // Keep the tapped dock button active even when a short final section
+    // Keep the tapped dock/rail button active even when a short final section
     // cannot reach the top of the viewport.
-    _jumpingTo = key;
+    final jump = _activeJump = Object();
     final pos = _scroll.position;
     final target = (_rows[index].top - 28).clamp(
       pos.minScrollExtent,
       pos.maxScrollExtent,
     );
-    await _moveTo(target);
-    if (!mounted || !_scroll.hasClients || _jumpingTo != key) return;
-    _jumpingTo = null;
+    await _moveTo(target, animate: animate);
+    if (!mounted || !_scroll.hasClients || _activeJump != jump) {
+      return;
+    }
+    _activeJump = null;
     if ((_scroll.offset - target).abs() < 1) {
       widget.onVisibleGroup(key);
     } else {
@@ -445,7 +523,12 @@ class _PickerListState extends State<_PickerList>
     final index = _selectedRow ?? _headers[selection.providerKey];
     if (index == null) return;
     _reveal(index, opening: true);
-    widget.onVisibleGroup(selection.providerKey);
+    // The rail can select Favorites. The bottom dock only has provider tabs.
+    widget.onVisibleGroup(
+      widget.rightRail
+          ? _rows[index].section?.providerKey
+          : selection.providerKey,
+    );
   }
 
   bool _sortingFavorites(_PickerSection section) =>
@@ -575,11 +658,13 @@ class _PickerListState extends State<_PickerList>
         if (model != null) {
           return _PickerModelTile(
             desktop: widget.desktop,
+            twoLine: widget.twoLine,
             model: model,
             name: name!,
             selected: model.isSelected(widget.selected),
             highlighted: highlighted,
             favoriteIndex: favoriteIndex,
+            favoriteProviderName: pk == null ? model.providerName : null,
             sorting: _sortingFavorites(section),
             onEdit: () => widget.onEdit(model),
           );
@@ -594,6 +679,12 @@ class _PickerListState extends State<_PickerList>
             _highlight.value = null;
             widget.onToggle(pk);
           },
+          onLongPress: !widget.desktop && pk != null
+              ? () {
+                  Haptics.medium();
+                  widget.onProviderSettings(pk);
+                }
+              : null,
           onSort:
               pk == null &&
                   !widget.folded.contains(pk) &&
@@ -651,6 +742,7 @@ class _PickerListState extends State<_PickerList>
                 models[i],
                 selected: models[i].isSelected(widget.selected),
                 favorite: key == null,
+                twoLine: !widget.desktop && widget.twoLine,
                 pattern: _searchPattern,
               ),
     );
@@ -745,7 +837,9 @@ class _PickerListState extends State<_PickerList>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
-      _measureModelRows(math.max(0, bounds.maxWidth - 2 * _listSideInset));
+      _measureModelRows(
+        math.max(0, bounds.maxWidth - _listSideInset - widget.rightInset),
+      );
       return _buildList(context);
     },
   );
@@ -769,10 +863,10 @@ class _PickerListState extends State<_PickerList>
         controller: _scroll,
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsetsDirectional.fromSTEB(
               _listSideInset,
               4,
-              _listSideInset,
+              widget.rightInset,
               widget.sections.isEmpty
                   ? 0
                   : widget.desktop

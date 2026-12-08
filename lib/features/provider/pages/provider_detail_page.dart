@@ -56,17 +56,19 @@ class ProviderDetailPage extends StatefulWidget {
     super.key,
     required this.keyName,
     required this.displayName,
+    this.initialTabIndex = 0,
   });
   final String keyName;
   final String displayName;
+  final int initialTabIndex;
 
   @override
   State<ProviderDetailPage> createState() => _ProviderDetailPageState();
 }
 
 class _ProviderDetailPageState extends State<ProviderDetailPage> {
-  final PageController _pc = PageController();
-  int _index = 0;
+  late final PageController _pc;
+  late int _index;
   late ProviderConfig _cfg;
   late ProviderKind _kind;
   final _nameCtrl = TextEditingController();
@@ -102,6 +104,8 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   @override
   void initState() {
     super.initState();
+    _index = widget.initialTabIndex.clamp(0, 1);
+    _pc = PageController(initialPage: _index);
     final settings = context.read<SettingsProvider>();
     _cfg = settings.getProviderConfig(
       widget.keyName,

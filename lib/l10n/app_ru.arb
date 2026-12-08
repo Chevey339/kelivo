@@ -5889,5 +5889,15 @@
   "compressionPartsDone": "{count, plural, one{{count} часть завершена} few{{count} части завершены} many{{count} частей завершено} other{{count} части завершены}}",
   "compressionMethod": "Способ сжатия",
   "compressionTextSummary": "Текстовая сводка",
-  "compressionBackgroundAndTools": "Фон и инструменты"
+  "compressionBackgroundAndTools": "Фон и инструменты",
+  "displaySettingsPageModelSelectorTitle": "Выбор модели",
+  "displaySettingsPageModelSelectorTwoLineTitle": "Двухстрочные строки моделей",
+  "displaySettingsPageModelSelectorTwoLineSubtitle": "Название модели сверху, значки возможностей снизу. Удобно для длинных ID моделей через ретрансляторы и мультимодальных моделей.",
+  "displaySettingsPageModelSelectorRightRailTitle": "Указатель провайдеров справа",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "Перенесите нижнюю панель провайдеров на правый край. Удерживайте и проведите вертикально, чтобы просмотреть и перейти к провайдерам.",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "Разворачивать группы при переходе",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Показывать модели свёрнутой группы при переходе к ней из индекса справа.",
+  "modelSelectSheetRailModelCount": "{count, plural, one{{count} модель} few{{count} модели} many{{count} моделей} other{{count} модели}}",
+  "modelSelectSheetRailExpandedBadge": "Развёрнуто",
+  "modelSelectSheetRailSemanticsLabel": "Быстрый указатель провайдеров"
 }

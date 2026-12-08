@@ -19853,4 +19853,44 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get compressionBackgroundAndTools => '배경 및 도구';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => '모델 선택기';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle => '두 줄 모델 행';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      '모델 이름을 위에, 기능 배지를 아래에 표시합니다. 긴 릴레이 모델 ID와 멀티모달 모델에 유용합니다.';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle => '오른쪽 공급자 인덱스';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      '하단 공급자 바를 오른쪽 가장자리 레일로 이동합니다. 길게 누르고 세로로 밀어 공급자를 미리 보고 빠르게 이동하세요.';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle => '이동 시 그룹 펼치기';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      '오른쪽 인덱스에서 접힌 그룹으로 이동하면 해당 그룹의 모델 목록을 펼쳐서 표시합니다.';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 모델',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => '펼쳐짐';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel => '공급자 빠른 인덱스';
 }

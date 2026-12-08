@@ -20883,4 +20883,51 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressionBackgroundAndTools => 'Фон и инструменты';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => 'Выбор модели';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle =>
+      'Двухстрочные строки моделей';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      'Название модели сверху, значки возможностей снизу. Удобно для длинных ID моделей через ретрансляторы и мультимодальных моделей.';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle =>
+      'Указатель провайдеров справа';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      'Перенесите нижнюю панель провайдеров на правый край. Удерживайте и проведите вертикально, чтобы просмотреть и перейти к провайдерам.';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle =>
+      'Разворачивать группы при переходе';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      'Показывать модели свёрнутой группы при переходе к ней из индекса справа.';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count модели',
+      many: '$count моделей',
+      few: '$count модели',
+      one: '$count модель',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => 'Развёрнуто';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel =>
+      'Быстрый указатель провайдеров';
 }

@@ -44,13 +44,14 @@ class _SectionHeader extends StatelessWidget {
     required this.highlighted,
     required this.sorting,
     required this.onTap,
+    this.onLongPress,
     this.onSort,
     this.onSettings,
   });
   final bool desktop, folded, highlighted, sorting;
   final _PickerSection section;
   final VoidCallback onTap;
-  final VoidCallback? onSort, onSettings;
+  final VoidCallback? onLongPress, onSort, onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +74,7 @@ class _SectionHeader extends StatelessWidget {
       child: IosCardPress(
         key: ValueKey('model-section-${pk ?? 'favorites'}'),
         onTap: onTap,
+        onLongPress: onLongPress,
         baseColor: highlighted ? context._fill : Colors.transparent,
         pressedBlendStrength: desktop ? 0 : null,
         haptics: false,
@@ -231,13 +233,18 @@ enum _PickerRowLayout {
   final double start, end, gap, actionGap, actionSize, minHeight, fontSize;
   static const iconSize = 22.0;
   static const verticalPadding = 4.0;
+  static const twoLineVerticalPadding = 7.0;
+  static const twoLineSubGap = 5.0;
+  static const twoLineMinHeight = 56.0;
   double maxBadgeWidth(double middle) => middle * .58;
 
+  double middleWidth(double width) => math.max(
+    0.0,
+    width - start - end - iconSize - gap - actionGap - actionSize,
+  );
+
   double nameWidth(double width, double badges) {
-    final middle = math.max(
-      0.0,
-      width - start - end - iconSize - gap - actionGap - actionSize,
-    );
+    final middle = middleWidth(width);
     return math.max(
       0.0,
       middle - gap - math.min(maxBadgeWidth(middle), badges),
@@ -249,6 +256,7 @@ enum _PickerRowLayout {
     _PickerModel model, {
     required bool selected,
     required bool favorite,
+    bool twoLine = false,
     RegExp? pattern,
   }) {
     final cs = Theme.of(context).colorScheme;
@@ -276,7 +284,7 @@ enum _PickerRowLayout {
           ),
           TextSpan(text: name.substring(match.end)),
         ],
-        if (favorite)
+        if (favorite && !twoLine)
           TextSpan(
             text: ' | ${model.providerName}',
             style: TextStyle(
@@ -305,18 +313,21 @@ TextStyle _pickerTextStyle(BuildContext context, TextStyle style) =>
 class _PickerModelTile extends StatefulWidget {
   const _PickerModelTile({
     required this.desktop,
+    required this.twoLine,
     required this.model,
     required this.selected,
     required this.highlighted,
     required this.favoriteIndex,
+    required this.favoriteProviderName,
     required this.name,
     required this.sorting,
     required this.onEdit,
   });
-  final bool desktop, selected, highlighted, sorting;
+  final bool desktop, twoLine, selected, highlighted, sorting;
   final TextSpan name;
   final _PickerModel model;
   final int? favoriteIndex;
+  final String? favoriteProviderName;
   final VoidCallback onEdit;
 
   @override
@@ -357,33 +368,85 @@ class _PickerModelTileState extends State<_PickerModelTile> {
     final desktop = widget.desktop;
     final l10n = AppLocalizations.of(context)!;
     final layout = desktop ? _PickerRowLayout.desktop : _PickerRowLayout.mobile;
-    final text = Text.rich(
-      widget.name,
-      softWrap: true,
-      overflow: TextOverflow.clip,
-    );
+    final twoLine = !desktop && widget.twoLine;
     final selectedFill = cs.primary.withValues(
       alpha: context._dark ? .16 : .11,
     );
     final canPick = !widget.sorting;
-    final nameAndCaps = LayoutBuilder(
-      builder: (context, bounds) => Row(
+    final Widget nameAndCaps;
+    if (twoLine) {
+      final caps = ModelCapsulesRow.picker(
+        model: m.spec,
+        mobile: true,
+        wrap: true,
+        trailing: widget.favoriteProviderName == null
+            ? null
+            : Text(
+                ModelCapsulesRow.picker(
+                      model: m.spec,
+                      mobile: true,
+                    ).hasPickerBadges
+                    ? '· ${widget.favoriteProviderName!}'
+                    : widget.favoriteProviderName!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _pickerTextStyle(
+                  context,
+                  TextStyle(
+                    fontSize: 11,
+                    height: 1.25,
+                    color: context._faint,
+                    fontWeight: AppFontWeights.medium,
+                  ),
+                ),
+              ),
+      );
+      final showSubRow =
+          caps.hasPickerBadges || widget.favoriteProviderName != null;
+      nameAndCaps = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: text),
-          SizedBox(width: layout.gap),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: layout.maxBadgeWidth(bounds.maxWidth),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
-              child: ModelCapsulesRow.picker(model: m.spec, mobile: !desktop),
-            ),
+          Text.rich(
+            widget.name,
+            softWrap: true,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
+          if (showSubRow) ...[
+            const SizedBox(height: _PickerRowLayout.twoLineSubGap),
+            caps,
+          ],
         ],
-      ),
-    );
+      );
+    } else {
+      final text = Text.rich(
+        widget.name,
+        softWrap: true,
+        overflow: TextOverflow.clip,
+      );
+      nameAndCaps = LayoutBuilder(
+        builder: (context, bounds) => Row(
+          children: [
+            Expanded(child: text),
+            SizedBox(width: layout.gap),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: layout.maxBadgeWidth(bounds.maxWidth),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: ModelCapsulesRow.picker(model: m.spec, mobile: !desktop),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final verticalPad = twoLine
+        ? _PickerRowLayout.twoLineVerticalPadding
+        : _PickerRowLayout.verticalPadding;
     final modelIcon = CurrentModelIcon(
       providerKey: m.providerKey,
       modelId: m.id,
@@ -405,11 +468,12 @@ class _PickerModelTileState extends State<_PickerModelTile> {
       borderRadius: BorderRadius.circular(desktop ? 10 : 12),
       padding: EdgeInsetsDirectional.fromSTEB(
         layout.start,
-        _PickerRowLayout.verticalPadding,
+        verticalPad,
         layout.end,
-        _PickerRowLayout.verticalPadding,
+        verticalPad,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (widget.favoriteIndex case final int index when desktop)
             IndexedStack(

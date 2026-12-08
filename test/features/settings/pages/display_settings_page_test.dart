@@ -302,4 +302,52 @@ void main() {
       expect(settings.longPasteAsFileThreshold, 1200);
     },
   );
+
+  testWidgets('model selector settings page toggles two-line and right rail', (
+    tester,
+  ) async {
+    final settings = SettingsProvider(createBusinessTestPreferences());
+    addTearDown(settings.dispose);
+    await settings.loaded;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<SettingsProvider>.value(
+        value: settings,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DisplaySettingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final modelSelectorRow = find.text('Model Selector');
+    await tester.scrollUntilVisible(
+      modelSelectorRow,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(modelSelectorRow);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Two-Line Model Rows'), findsOneWidget);
+    expect(find.text('Right-Side Provider Index'), findsOneWidget);
+    expect(settings.mobileModelSelectorTwoLine, isFalse);
+    expect(settings.mobileModelSelectorRightRail, isFalse);
+
+    await tester.tap(find.text('Two-Line Model Rows'));
+    await tester.pumpAndSettle();
+    expect(settings.mobileModelSelectorTwoLine, isTrue);
+
+    await tester.tap(find.text('Right-Side Provider Index'));
+    await tester.pumpAndSettle();
+    expect(settings.mobileModelSelectorRightRail, isTrue);
+    expect(settings.mobileModelSelectorAutoExpand, isTrue);
+    await tester.tap(find.text('Expand Groups on Jump'));
+    await tester.pumpAndSettle();
+    expect(settings.mobileModelSelectorAutoExpand, isFalse);
+  });
 }

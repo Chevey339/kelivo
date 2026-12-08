@@ -5889,5 +5889,15 @@
   "compressionPartsDone": "{count, plural, other{{count}개 부분 완료}}",
   "compressionMethod": "압축 방식",
   "compressionTextSummary": "텍스트 요약",
-  "compressionBackgroundAndTools": "배경 및 도구"
+  "compressionBackgroundAndTools": "배경 및 도구",
+  "displaySettingsPageModelSelectorTitle": "모델 선택기",
+  "displaySettingsPageModelSelectorTwoLineTitle": "두 줄 모델 행",
+  "displaySettingsPageModelSelectorTwoLineSubtitle": "모델 이름을 위에, 기능 배지를 아래에 표시합니다. 긴 릴레이 모델 ID와 멀티모달 모델에 유용합니다.",
+  "displaySettingsPageModelSelectorRightRailTitle": "오른쪽 공급자 인덱스",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "하단 공급자 바를 오른쪽 가장자리 레일로 이동합니다. 길게 누르고 세로로 밀어 공급자를 미리 보고 빠르게 이동하세요.",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "이동 시 그룹 펼치기",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "오른쪽 인덱스에서 접힌 그룹으로 이동하면 해당 그룹의 모델 목록을 펼쳐서 표시합니다.",
+  "modelSelectSheetRailModelCount": "{count, plural, other{{count}개 모델}}",
+  "modelSelectSheetRailExpandedBadge": "펼쳐짐",
+  "modelSelectSheetRailSemanticsLabel": "공급자 빠른 인덱스"
 }

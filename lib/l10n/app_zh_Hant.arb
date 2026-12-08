@@ -5889,5 +5889,15 @@
   "compressionPartsDone": "{count, plural, other{已完成 {count} 段}}",
   "compressionMethod": "壓縮方式",
   "compressionTextSummary": "文字摘要",
-  "compressionBackgroundAndTools": "背景與工具"
+  "compressionBackgroundAndTools": "背景與工具",
+  "displaySettingsPageModelSelectorTitle": "模型選擇器",
+  "displaySettingsPageModelSelectorTwoLineTitle": "雙行模型列",
+  "displaySettingsPageModelSelectorTwoLineSubtitle": "模型名稱顯示在上方，能力標籤顯示在下方。適合中轉長模型 ID 與多模態模型。",
+  "displaySettingsPageModelSelectorRightRailTitle": "右側供應商索引",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "將底部供應商列移至右側索引列。按住並上下滑動即可預覽並跳至供應商。",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "跳轉時展開分組",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "從右側索引跳轉至已摺疊的分組時，顯示該組的模型。",
+  "modelSelectSheetRailModelCount": "{count} 個模型",
+  "modelSelectSheetRailExpandedBadge": "已展開",
+  "modelSelectSheetRailSemanticsLabel": "供應商快速索引"
 }

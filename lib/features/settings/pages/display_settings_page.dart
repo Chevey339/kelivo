@@ -5,6 +5,7 @@ import 'mobile_background_settings_page.dart';
 import 'sidebar_settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../../../icons/lucide_adapter.dart';
 import 'package:syncfusion_flutter_sliders/sliders.dart';
@@ -199,6 +200,17 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                 ),
                 _iosDivider(context),
               ],
+              _iosNavRow(
+                context,
+                icon: Lucide.SlidersHorizontal,
+                label: l10n.displaySettingsPageModelSelectorTitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ModelSelectorSettingsPage(),
+                  ),
+                ),
+              ),
+              _iosDivider(context),
               _iosNavRow(
                 context,
                 icon: Lucide.Type,
@@ -1301,6 +1313,72 @@ Future<void> _showMobileMessageNavModeSheet(BuildContext context) async {
 }
 
 // --- Subpages ---
+
+class ModelSelectorSettingsPage extends StatelessWidget {
+  const ModelSelectorSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final sp = context.watch<SettingsProvider>();
+    return Scaffold(
+      appBar: AppBar(
+        leading: Tooltip(
+          message: l10n.settingsPageBackButton,
+          child: _TactileIconButton(
+            icon: Lucide.ArrowLeft,
+            color: cs.onSurface,
+            size: 22,
+            onTap: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+        title: Text(l10n.displaySettingsPageModelSelectorTitle),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        children: [
+          SectionCard(
+            children: [
+              _iosSwitchRow(
+                context,
+                icon: LucideIcons.rows2,
+                label: l10n.displaySettingsPageModelSelectorTwoLineTitle,
+                subtitle: l10n.displaySettingsPageModelSelectorTwoLineSubtitle,
+                value: sp.mobileModelSelectorTwoLine,
+                onChanged: (v) => context
+                    .read<SettingsProvider>()
+                    .setMobileModelSelectorTwoLine(v),
+              ),
+              _iosDivider(context),
+              _iosSwitchRow(
+                context,
+                icon: LucideIcons.panelRight,
+                label: l10n.displaySettingsPageModelSelectorRightRailTitle,
+                subtitle:
+                    l10n.displaySettingsPageModelSelectorRightRailSubtitle,
+                value: sp.mobileModelSelectorRightRail,
+                onChanged: (v) => context
+                    .read<SettingsProvider>()
+                    .setMobileModelSelectorRightRail(v),
+              ),
+              _iosDivider(context),
+              _iosSwitchRow(
+                context,
+                icon: LucideIcons.chevronsUpDown,
+                label: l10n.displaySettingsPageModelSelectorAutoExpandTitle,
+                subtitle:
+                    l10n.displaySettingsPageModelSelectorAutoExpandSubtitle,
+                value: sp.mobileModelSelectorAutoExpand,
+                onChanged: sp.setMobileModelSelectorAutoExpand,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class ChatItemDisplaySettingsPage extends StatelessWidget {
   const ChatItemDisplaySettingsPage({super.key});

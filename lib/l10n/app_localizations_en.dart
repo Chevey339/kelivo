@@ -20482,4 +20482,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compressionBackgroundAndTools => 'Background and tools';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => 'Model Selector';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle =>
+      'Two-Line Model Rows';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      'Show the model name on top and capability badges below. Helpful for long relay model IDs and multimodal models.';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle =>
+      'Right-Side Provider Index';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      'Move the bottom provider bar to a right-edge rail. Hold and slide vertically to preview and jump to providers.';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle =>
+      'Expand Groups on Jump';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      'Show a collapsed group\'s models when you jump to it from the right-side index.';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models',
+      one: '1 model',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => 'Expanded';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel => 'Provider quick index';
 }

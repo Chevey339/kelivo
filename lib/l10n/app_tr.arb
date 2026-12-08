@@ -5889,5 +5889,15 @@
   "compressionPartsDone": "{count, plural, one{{count} bölüm tamamlandı} other{{count} bölüm tamamlandı}}",
   "compressionMethod": "Sıkıştırma yöntemi",
   "compressionTextSummary": "Metin özeti",
-  "compressionBackgroundAndTools": "Arka plan ve araçlar"
+  "compressionBackgroundAndTools": "Arka plan ve araçlar",
+  "displaySettingsPageModelSelectorTitle": "Model Seçici",
+  "displaySettingsPageModelSelectorTwoLineTitle": "İki Satırlı Model Satırları",
+  "displaySettingsPageModelSelectorTwoLineSubtitle": "Model adını üstte, yetenek rozetlerini altta gösterin. Uzun aktarım model kimlikleri ve çok modlu modeller için kullanışlıdır.",
+  "displaySettingsPageModelSelectorRightRailTitle": "Sağ Tarafta Sağlayıcı Dizini",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "Alt sağlayıcı çubuğunu sağ kenar rayına taşıyın. Sağlayıcıları önizlemek ve hızlıca atlamak için basılı tutup dikey olarak kaydırın.",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "Atlamada Grupları Genişlet",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Sağdaki dizinden bir gruba atladığınızda daraltılmış grubun modellerini göster.",
+  "modelSelectSheetRailModelCount": "{count, plural, one{{count} model} other{{count} model}}",
+  "modelSelectSheetRailExpandedBadge": "Genişletildi",
+  "modelSelectSheetRailSemanticsLabel": "Sağlayıcı hızlı dizini"
 }

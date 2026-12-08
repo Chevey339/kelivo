@@ -26581,5 +26581,50 @@
   "compressionBackgroundAndTools": "Background and tools",
   "@compressionBackgroundAndTools": {
     "description": "Expandable section in manual compression for optional reference sources, tool references and world book matching in this conversation."
+  },
+  "displaySettingsPageModelSelectorTitle": "Model Selector",
+  "@displaySettingsPageModelSelectorTitle": {
+    "description": "Row in mobile Display Settings and page title for configuring the mobile chat model selector layout and provider index."
+  },
+  "displaySettingsPageModelSelectorTwoLineTitle": "Two-Line Model Rows",
+  "@displaySettingsPageModelSelectorTwoLineTitle": {
+    "description": "Switch label in mobile Model Selector settings that puts the model name on the first line and capability badges on the second line."
+  },
+  "displaySettingsPageModelSelectorTwoLineSubtitle": "Show the model name on top and capability badges below. Helpful for long relay model IDs and multimodal models.",
+  "@displaySettingsPageModelSelectorTwoLineSubtitle": {
+    "description": "Explanation under the Two-Line Model Rows switch in mobile Model Selector settings."
+  },
+  "displaySettingsPageModelSelectorRightRailTitle": "Right-Side Provider Index",
+  "@displaySettingsPageModelSelectorRightRailTitle": {
+    "description": "Switch label in mobile Model Selector settings that replaces the bottom provider dock with a scrubbable right-edge index rail."
+  },
+  "displaySettingsPageModelSelectorRightRailSubtitle": "Move the bottom provider bar to a right-edge rail. Hold and slide vertically to preview and jump to providers.",
+  "@displaySettingsPageModelSelectorRightRailSubtitle": {
+    "description": "Explanation under the Right-Side Provider Index switch in mobile Model Selector settings."
+  },
+  "displaySettingsPageModelSelectorAutoExpandTitle": "Expand Groups on Jump",
+  "@displaySettingsPageModelSelectorAutoExpandTitle": {
+    "description": "Switch in mobile Model Selector settings for temporarily expanding a collapsed group when the user taps or slides to it in the right-side provider index."
+  },
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Show a collapsed group's models when you jump to it from the right-side index.",
+  "@displaySettingsPageModelSelectorAutoExpandSubtitle": {
+    "description": "Explanation beneath Expand Groups on Jump in mobile Model Selector settings. When off, jumping to a folded group using the right-side index shows its header and leaves the models hidden."
+  },
+  "modelSelectSheetRailModelCount": "{count, plural, one{1 model} other{{count} models}}",
+  "@modelSelectSheetRailModelCount": {
+    "description": "Model count shown inside the floating preview bubble while scrubbing the right-side provider index rail in the mobile model selector. {count} is the number of models in that group.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelSelectSheetRailExpandedBadge": "Expanded",
+  "@modelSelectSheetRailExpandedBadge": {
+    "description": "Short status pill shown inside the floating preview bubble when jumping to a previously collapsed provider auto-expands it."
+  },
+  "modelSelectSheetRailSemanticsLabel": "Provider quick index",
+  "@modelSelectSheetRailSemanticsLabel": {
+    "description": "Accessibility label for the vertical right-side provider quick-jump rail in the mobile model selector."
   }
 }

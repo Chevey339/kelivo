@@ -20594,4 +20594,48 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get compressionBackgroundAndTools => 'Arka plan ve araçlar';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => 'Model Seçici';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle =>
+      'İki Satırlı Model Satırları';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      'Model adını üstte, yetenek rozetlerini altta gösterin. Uzun aktarım model kimlikleri ve çok modlu modeller için kullanışlıdır.';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle =>
+      'Sağ Tarafta Sağlayıcı Dizini';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      'Alt sağlayıcı çubuğunu sağ kenar rayına taşıyın. Sağlayıcıları önizlemek ve hızlıca atlamak için basılı tutup dikey olarak kaydırın.';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle =>
+      'Atlamada Grupları Genişlet';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      'Sağdaki dizinden bir gruba atladığınızda daraltılmış grubun modellerini göster.';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count model',
+      one: '$count model',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => 'Genişletildi';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel => 'Sağlayıcı hızlı dizini';
 }
