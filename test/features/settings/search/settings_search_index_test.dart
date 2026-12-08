@@ -10,7 +10,7 @@ void main() {
 
   test('model selector settings are searchable on mobile', () {
     final desktop = SettingsSearchIndex(en, platform: TargetPlatform.macOS);
-    for (final query in ['模型选择器', '舒展双行', '右侧供应商滑动索引', '定位时自动展开']) {
+    for (final query in ['模型选择器', '舒展双行', '右侧供应商滑动索引', '点按索引时展开']) {
       expect(
         index.search(query).first.destination,
         SettingsSearchDestination.modelSelector,

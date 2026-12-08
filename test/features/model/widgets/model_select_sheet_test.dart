@@ -1924,7 +1924,7 @@ void main() {
   );
 
   testWidgets(
-    'mobile right-side provider rail replaces bottom dock, auto-expands on tap, and scrubs across 22 providers',
+    'scrubbing preserves collapsed groups even when tapping the rail can expand them',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1932,6 +1932,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       final settings = await _settingsForRail(22);
+      await settings.setMobileModelSelectorAutoExpand(true);
       await settings.setModelSelectorGroupsCollapsed(
         settings.providersOrder,
         collapsed: true,
@@ -1953,13 +1954,17 @@ void main() {
         Offset(railRect.center.dx, railRect.top + 24),
       );
       await tester.pump(const Duration(milliseconds: 650));
+      await tester.pumpAndSettle();
       expect(find.byType(ProviderDetailPage), findsNothing);
+      expect(find.text('p-0-m0'), findsNothing);
       await gesture.moveTo(Offset(railRect.center.dx, railRect.center.dy));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
       final scroll = tester.widget<CustomScrollView>(_modelList).controller!;
       final middleOffset = scroll.offset;
       expect(middleOffset, greaterThan(0));
+      final modelNames = find.textContaining(RegExp(r'^p-\d+-m\d+$'));
+      expect(modelNames, findsNothing);
       await gesture.moveTo(Offset(railRect.center.dx, railRect.bottom - 20));
       await tester.pump();
 
@@ -1974,7 +1979,7 @@ void main() {
           .toList();
       expect(calloutTexts, contains('Provider 21'), reason: '$calloutTexts');
       expect(calloutTexts, contains('22/22'), reason: '$calloutTexts');
-      expect(calloutTexts, contains('Expanded'), reason: '$calloutTexts');
+      expect(calloutTexts, isNot(contains('Expanded')));
 
       await tester.pump(const Duration(milliseconds: 16));
       expect(scroll.offset, greaterThan(middleOffset));
@@ -1991,8 +1996,25 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Collapsed final provider auto-expanded and scrolled into view.
-      expect(find.text('p-21-m0'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('model-section-p-21')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(modelNames, findsNothing);
+
+      // With tap-to-expand enabled only the confirmed tap reveals the last group.
+      final tap = await tester.startGesture(
+        tester.getCenter(
+          find.byKey(const ValueKey('model-selector-rail-stop-p-21')),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pumpAndSettle();
+      expect(modelNames, findsNothing);
+      await tap.up();
+      await tester.pumpAndSettle();
+      expect(find.text('p-21-m0').hitTestable(), findsOneWidget);
+      expect(settings.collapsedModelSelectorGroups, contains('p-21'));
 
       await _dismissModelSelector(tester);
     },
@@ -2007,7 +2029,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       final settings = await _settingsForRail(3);
       await settings.setModelSelectorGroupsCollapsed(['p-2'], collapsed: true);
-      await settings.setMobileModelSelectorAutoExpand(false);
+      expect(settings.mobileModelSelectorAutoExpand, isFalse);
       await _pumpModelSelector(tester, settings: settings);
       await tester.pumpAndSettle();
 

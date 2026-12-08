@@ -19872,11 +19872,11 @@ class AppLocalizationsKo extends AppLocalizations {
       '하단 공급자 바를 오른쪽 가장자리 레일로 이동합니다. 길게 누르고 세로로 밀어 공급자를 미리 보고 빠르게 이동하세요.';
 
   @override
-  String get displaySettingsPageModelSelectorAutoExpandTitle => '이동 시 그룹 펼치기';
+  String get displaySettingsPageModelSelectorAutoExpandTitle => '탭하여 그룹 펼치기';
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
-      '오른쪽 인덱스에서 접힌 그룹으로 이동하면 해당 그룹의 모델 목록을 펼쳐서 표시합니다.';
+      '오른쪽 색인을 탭하면 해당 그룹이 펼쳐집니다. 슬라이드할 때는 그룹이 접힌 상태로 유지됩니다.';
 
   @override
   String modelSelectSheetRailModelCount(int count) {

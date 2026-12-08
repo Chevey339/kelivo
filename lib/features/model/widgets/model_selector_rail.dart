@@ -25,7 +25,7 @@ class _MobileProviderRailBody extends StatefulWidget {
 
   final List<_RailStop> stops;
   final Widget list;
-  final bool Function(String? key, {required bool animate}) onJump;
+  final bool Function(String? key, {required bool isTap}) onJump;
 
   @override
   State<_MobileProviderRailBody> createState() =>
@@ -165,18 +165,32 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
     );
   }
 
-  void _activate(int i, double y, {required bool animate}) {
-    _hideTimer?.cancel();
+  void _activate(int i, double y, {required bool isTap}) {
     final stop = widget.stops[i];
-    var expanded = _preview.value?.expanded ?? false;
-    if (!_pressed || _active.value != stop.providerKey) {
+    var expanded = false;
+    if (isTap || !_pressed || _active.value != stop.providerKey) {
       Haptics.soft();
-      expanded = widget.onJump(stop.providerKey, animate: animate);
+      expanded = widget.onJump(stop.providerKey, isTap: isTap);
     }
     _pressed = true;
     _active.value = stop.providerKey;
+    _showPreview(i, y, expanded: expanded);
+  }
+
+  void _showPreview(int i, double y, {bool expanded = false}) {
+    _hideTimer?.cancel();
     _pointerY.value = y;
-    _preview.value = (stop: stop, index: i, expanded: expanded, visible: true);
+    _preview.value = (
+      stop: widget.stops[i],
+      index: i,
+      expanded: expanded,
+      visible: true,
+    );
+  }
+
+  void _tap(int i, double y) {
+    _activate(i, y, isTap: true);
+    _release(420);
   }
 
   void _release(int delay) {
@@ -221,10 +235,7 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
           selected: selected,
           label: stop.name,
           excludeSemantics: true,
-          onTap: () {
-            _activate(index, _itemCenter(index), animate: true);
-            _release(420);
-          },
+          onTap: () => _tap(index, _itemCenter(index)),
           child: AnimatedContainer(
             width: _itemSize,
             height: _itemSize,
@@ -238,7 +249,7 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
               alignment: Alignment.center,
               children: [
                 Opacity(opacity: selected ? 1 : .78, child: icon),
-                if (stop.folded && !selected)
+                if (stop.folded)
                   PositionedDirectional(
                     end: 2,
                     bottom: 2,
@@ -347,7 +358,7 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
           ),
         );
         void scrub(double y) =>
-            _activate(_hitIndex(y, height, scrub: true), y, animate: false);
+            _activate(_hitIndex(y, height, scrub: true), y, isTap: false);
         final rail = Semantics(
           key: const ValueKey('model-selector-rail'),
           container: true,
@@ -358,13 +369,14 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
             excludeFromSemantics: true,
             onTapDown: (d) {
               _animateWaveTo(.45, 120);
-              _activate(
-                _hitIndex(d.localPosition.dy, height, scrub: false),
-                d.localPosition.dy,
-                animate: true,
-              );
+              // The finger can still start dragging after a long hold.
+              final y = d.localPosition.dy;
+              _showPreview(_hitIndex(y, height, scrub: false), y);
             },
-            onTapUp: (_) => _release(420),
+            onTapUp: (d) {
+              final y = d.localPosition.dy;
+              _tap(_hitIndex(y, height, scrub: false), y);
+            },
             onTapCancel: () => _release(220),
             onVerticalDragStart: (d) {
               _animateWaveTo(1, 150);

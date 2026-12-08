@@ -26602,13 +26602,13 @@
   "@displaySettingsPageModelSelectorRightRailSubtitle": {
     "description": "Explanation under the Right-Side Provider Index switch in mobile Model Selector settings."
   },
-  "displaySettingsPageModelSelectorAutoExpandTitle": "Expand Groups on Jump",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "Expand Groups on Tap",
   "@displaySettingsPageModelSelectorAutoExpandTitle": {
-    "description": "Switch in mobile Model Selector settings for temporarily expanding a collapsed group when the user taps or slides to it in the right-side provider index."
+    "description": "Opt-in switch in mobile Model Selector settings. Only a confirmed tap on a right-side provider index entry temporarily expands that group. Dragging the index preserves folded groups."
   },
-  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Show a collapsed group's models when you jump to it from the right-side index.",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Tap the right-side index to expand a group. Sliding keeps groups folded.",
   "@displaySettingsPageModelSelectorAutoExpandSubtitle": {
-    "description": "Explanation beneath Expand Groups on Jump in mobile Model Selector settings. When off, jumping to a folded group using the right-side index shows its header and leaves the models hidden."
+    "description": "Explanation beneath Expand Groups on Tap in mobile Model Selector settings. Distinguishes tapping a provider index entry from sliding across entries."
   },
   "modelSelectSheetRailModelCount": "{count, plural, one{1 model} other{{count} models}}",
   "@modelSelectSheetRailModelCount": {

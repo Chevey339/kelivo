@@ -345,9 +345,9 @@ void main() {
     await tester.tap(find.text('Right-Side Provider Index'));
     await tester.pumpAndSettle();
     expect(settings.mobileModelSelectorRightRail, isTrue);
-    expect(settings.mobileModelSelectorAutoExpand, isTrue);
-    await tester.tap(find.text('Expand Groups on Jump'));
-    await tester.pumpAndSettle();
     expect(settings.mobileModelSelectorAutoExpand, isFalse);
+    await tester.tap(find.text('Expand Groups on Tap'));
+    await tester.pumpAndSettle();
+    expect(settings.mobileModelSelectorAutoExpand, isTrue);
   });
 }

@@ -35507,16 +35507,16 @@ abstract class AppLocalizations {
   /// **'Move the bottom provider bar to a right-edge rail. Hold and slide vertically to preview and jump to providers.'**
   String get displaySettingsPageModelSelectorRightRailSubtitle;
 
-  /// Switch in mobile Model Selector settings for temporarily expanding a collapsed group when the user taps or slides to it in the right-side provider index.
+  /// Opt-in switch in mobile Model Selector settings. Only a confirmed tap on a right-side provider index entry temporarily expands that group. Dragging the index preserves folded groups.
   ///
   /// In en, this message translates to:
-  /// **'Expand Groups on Jump'**
+  /// **'Expand Groups on Tap'**
   String get displaySettingsPageModelSelectorAutoExpandTitle;
 
-  /// Explanation beneath Expand Groups on Jump in mobile Model Selector settings. When off, jumping to a folded group using the right-side index shows its header and leaves the models hidden.
+  /// Explanation beneath Expand Groups on Tap in mobile Model Selector settings. Distinguishes tapping a provider index entry from sliding across entries.
   ///
   /// In en, this message translates to:
-  /// **'Show a collapsed group\'s models when you jump to it from the right-side index.'**
+  /// **'Tap the right-side index to expand a group. Sliding keeps groups folded.'**
   String get displaySettingsPageModelSelectorAutoExpandSubtitle;
 
   /// Model count shown inside the floating preview bubble while scrubbing the right-side provider index rail in the mobile model selector. {count} is the number of models in that group.

@@ -637,10 +637,10 @@ class _ModelPickerState extends State<_ModelPicker> {
         key: _rail,
         stops: stops,
         list: list,
-        onJump: (key, {required animate}) => _jumpTo(
+        onJump: (key, {required isTap}) => _jumpTo(
           key,
-          animate: animate,
-          autoExpand: settings.mobileModelSelectorAutoExpand,
+          animate: isTap,
+          autoExpand: isTap && settings.mobileModelSelectorAutoExpand,
         ),
       );
     } else {

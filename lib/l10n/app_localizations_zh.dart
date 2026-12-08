@@ -19275,11 +19275,11 @@ class AppLocalizationsZh extends AppLocalizations {
       '将底部供应商栏移至右侧轻轨，按住上下拖滑即可预览并快速定位。';
 
   @override
-  String get displaySettingsPageModelSelectorAutoExpandTitle => '定位时自动展开分组';
+  String get displaySettingsPageModelSelectorAutoExpandTitle => '点按索引时展开分组';
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
-      '从右侧索引跳转到已折叠分组时，展开该组的模型列表。';
+      '点按右侧索引可展开对应分组，滑动时保留原来的折叠状态。';
 
   @override
   String modelSelectSheetRailModelCount(int count) {
@@ -38564,11 +38564,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       '将底部供应商栏移至右侧轻轨，按住上下拖滑即可预览并快速定位。';
 
   @override
-  String get displaySettingsPageModelSelectorAutoExpandTitle => '定位时自动展开分组';
+  String get displaySettingsPageModelSelectorAutoExpandTitle => '点按索引时展开分组';
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
-      '从右侧索引跳转到已折叠分组时，展开该组的模型列表。';
+      '点按右侧索引可展开对应分组，滑动时保留原来的折叠状态。';
 
   @override
   String modelSelectSheetRailModelCount(int count) {
@@ -57963,11 +57963,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '將底部供應商列移至右側索引列。按住並上下滑動即可預覽並跳至供應商。';
 
   @override
-  String get displaySettingsPageModelSelectorAutoExpandTitle => '跳轉時展開分組';
+  String get displaySettingsPageModelSelectorAutoExpandTitle => '點按索引時展開分組';
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
-      '從右側索引跳轉至已摺疊的分組時，顯示該組的模型。';
+      '點按右側索引可展開對應分組，滑動時保留原來的摺疊狀態。';
 
   @override
   String modelSelectSheetRailModelCount(int count) {

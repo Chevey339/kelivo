@@ -5895,8 +5895,8 @@
   "displaySettingsPageModelSelectorTwoLineSubtitle": "Model adını üstte, yetenek rozetlerini altta gösterin. Uzun aktarım model kimlikleri ve çok modlu modeller için kullanışlıdır.",
   "displaySettingsPageModelSelectorRightRailTitle": "Sağ Tarafta Sağlayıcı Dizini",
   "displaySettingsPageModelSelectorRightRailSubtitle": "Alt sağlayıcı çubuğunu sağ kenar rayına taşıyın. Sağlayıcıları önizlemek ve hızlıca atlamak için basılı tutup dikey olarak kaydırın.",
-  "displaySettingsPageModelSelectorAutoExpandTitle": "Atlamada Grupları Genişlet",
-  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Sağdaki dizinden bir gruba atladığınızda daraltılmış grubun modellerini göster.",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "Grupları Dokunarak Genişlet",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Bir grubu genişletmek için sağdaki dizine dokunun. Kaydırma grupları katlanmış halde tutar.",
   "modelSelectSheetRailModelCount": "{count, plural, one{{count} model} other{{count} model}}",
   "modelSelectSheetRailExpandedBadge": "Genişletildi",
   "modelSelectSheetRailSemanticsLabel": "Sağlayıcı hızlı dizini"

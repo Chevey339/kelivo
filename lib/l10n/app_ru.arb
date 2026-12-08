@@ -5895,8 +5895,8 @@
   "displaySettingsPageModelSelectorTwoLineSubtitle": "Название модели сверху, значки возможностей снизу. Удобно для длинных ID моделей через ретрансляторы и мультимодальных моделей.",
   "displaySettingsPageModelSelectorRightRailTitle": "Указатель провайдеров справа",
   "displaySettingsPageModelSelectorRightRailSubtitle": "Перенесите нижнюю панель провайдеров на правый край. Удерживайте и проведите вертикально, чтобы просмотреть и перейти к провайдерам.",
-  "displaySettingsPageModelSelectorAutoExpandTitle": "Разворачивать группы при переходе",
-  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Показывать модели свёрнутой группы при переходе к ней из индекса справа.",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "Разворачивать группы при нажатии",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "Нажмите на индекс справа, чтобы развернуть группу. При скольжении группы остаются свёрнутыми.",
   "modelSelectSheetRailModelCount": "{count, plural, one{{count} модель} few{{count} модели} many{{count} моделей} other{{count} модели}}",
   "modelSelectSheetRailExpandedBadge": "Развёрнуто",
   "modelSelectSheetRailSemanticsLabel": "Быстрый указатель провайдеров"

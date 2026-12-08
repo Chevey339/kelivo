@@ -20616,11 +20616,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandTitle =>
-      'Atlamada Grupları Genişlet';
+      'Grupları Dokunarak Genişlet';
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
-      'Sağdaki dizinden bir gruba atladığınızda daraltılmış grubun modellerini göster.';
+      'Bir grubu genişletmek için sağdaki dizine dokunun. Kaydırma grupları katlanmış halde tutar.';
 
   @override
   String modelSelectSheetRailModelCount(int count) {
