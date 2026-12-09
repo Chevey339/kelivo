@@ -83,6 +83,7 @@ Future<void> showWorkspaceToolDetail(
   return showCustomBottomSheet<void>(
     context: context,
     title: title,
+    headerPadding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
     closeSemanticLabel: l10n.workspaceToolClose,
     builder: (_, scrollController) => body(scrollController),
   );
@@ -479,9 +480,7 @@ class _UnifiedDetailState extends State<_UnifiedDetail> {
     final outputDisplay = output.isEmpty ? l10n.workspaceToolNoOutput : output;
 
     final slivers = <Widget>[];
-    var hasSection = false;
     if (isShell) {
-      hasSection = true;
       slivers.add(
         SliverToBoxAdapter(
           child: _OutcomeLine(
@@ -495,11 +494,12 @@ class _UnifiedDetailState extends State<_UnifiedDetail> {
       );
     }
 
+    var sectionGap = 8.0;
     void addGap() {
-      if (hasSection) {
-        slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 12)));
+      if (slivers.isNotEmpty) {
+        slivers.add(SliverToBoxAdapter(child: SizedBox(height: sectionGap)));
       }
-      hasSection = true;
+      sectionGap = 12;
     }
 
     if (command.isNotEmpty) {

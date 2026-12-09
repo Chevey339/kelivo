@@ -12,10 +12,13 @@ import 'ios_tactile.dart';
 typedef CustomBottomSheetBuilder =
     Widget Function(BuildContext context, ScrollController scrollController);
 
+const _defaultHeaderPadding = EdgeInsets.fromLTRB(20, 8, 16, 0);
+
 Future<T?> showCustomBottomSheet<T>({
   required BuildContext context,
   required String title,
   required CustomBottomSheetBuilder builder,
+  EdgeInsets headerPadding = _defaultHeaderPadding,
   int? count,
   String? closeSemanticLabel,
   double partialHeightFactor = 0.60,
@@ -30,6 +33,7 @@ Future<T?> showCustomBottomSheet<T>({
     pageBuilder: (dialogContext, _, __) {
       return CustomBottomSheet(
         title: title,
+        headerPadding: headerPadding,
         count: count,
         closeSemanticLabel: closeSemanticLabel,
         partialHeightFactor: partialHeightFactor,
@@ -57,6 +61,7 @@ class CustomBottomSheet extends StatefulWidget {
     super.key,
     required this.title,
     required this.onDismiss,
+    this.headerPadding = _defaultHeaderPadding,
     this.count,
     this.closeSemanticLabel,
     this.child,
@@ -73,6 +78,7 @@ class CustomBottomSheet extends StatefulWidget {
   static const closeButtonKey = ValueKey('custom_bottom_sheet_close_button');
 
   final String title;
+  final EdgeInsets headerPadding;
   final int? count;
   final String? closeSemanticLabel;
   final VoidCallback onDismiss;
@@ -269,6 +275,7 @@ class _CustomBottomSheetState extends State<CustomBottomSheet>
               ),
               _SheetHeader(
                 title: widget.title,
+                padding: widget.headerPadding,
                 count: widget.count,
                 closeSemanticLabel: widget.closeSemanticLabel,
                 onClose: _dismiss,
@@ -590,12 +597,14 @@ class _DragHandle extends StatelessWidget {
 class _SheetHeader extends StatelessWidget {
   const _SheetHeader({
     required this.title,
+    required this.padding,
     required this.onClose,
     this.count,
     this.closeSemanticLabel,
   });
 
   final String title;
+  final EdgeInsets padding;
   final int? count;
   final String? closeSemanticLabel;
   final VoidCallback onClose;
@@ -611,7 +620,7 @@ class _SheetHeader extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
+      padding: padding,
       child: Row(
         children: [
           Expanded(

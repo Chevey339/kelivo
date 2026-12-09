@@ -1096,6 +1096,7 @@ void _showToolDetail(BuildContext context, ToolUIPart part, {Widget? header}) {
     showCustomBottomSheet<void>(
       context: context,
       title: title,
+      headerPadding: const EdgeInsets.symmetric(horizontal: 16),
       closeSemanticLabel: closeSemanticLabel,
       builder: (sheetContext, scrollController) {
         if (useScreenTimeDetail) {
