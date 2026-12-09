@@ -126,6 +126,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(settings.tokenFooterPlacement, TokenFooterPlacement.below);
         expect(settings.showTotalTokens, isTrue);
+        final conversationCost = find.byWidgetPredicate(
+          (w) =>
+              w is IosSwitch &&
+              w.semanticLabel == 'Show conversation cost in usage details',
+        );
+        await tester.ensureVisible(conversationCost);
+        expect(settings.showConversationCost, isFalse);
+        await tester.tap(conversationCost);
+        await tester.pumpAndSettle();
+        expect(settings.showConversationCost, isTrue);
         final loaded = SettingsProvider(prefs);
         await loaded.loaded;
         addTearDown(loaded.dispose);
@@ -135,6 +145,7 @@ void main() {
         });
         expect(loaded.tokenFooterPlacement, TokenFooterPlacement.below);
         expect(loaded.showTotalTokens, isTrue);
+        expect(loaded.showConversationCost, isTrue);
         expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(

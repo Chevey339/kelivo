@@ -20299,6 +20299,17 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationCost => 'Sohbet toplamı';
+
+  @override
+  String get tokenUsagePricedConversationCost =>
+      'Sohbet toplamı (yalnızca fiyatlandırılmış)';
+
+  @override
+  String get tokenUsageShowConversationCost =>
+      'Kullanım ayrıntılarında sohbet maliyetini göster';
+
+  @override
   String tokenUsageCacheSavings(String amount) {
     return 'Önbellek tasarrufu $amount';
   }

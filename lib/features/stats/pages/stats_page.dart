@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/database/usage_ledger_repository.dart';
 import '../../../core/models/usage_event.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
@@ -82,20 +81,6 @@ class _StatsPageState extends State<StatsPage> {
     super.dispose();
   }
 
-  UsagePriceLookup _priceLookup(SettingsProvider settings) =>
-      (providerId, modelId) {
-        final config = settings.providerConfigs[providerId];
-        if (config == null || modelId.isEmpty) return null;
-        return resolveUsagePrice(
-          ModelSpecResolver.instance.spec(config, modelId).pricing,
-          claude: config.kind == ProviderKind.claude,
-          priceRate: config.priceRate,
-          topUpRate: config.topUpRate,
-          topUpCurrency: config.topUpCurrency,
-          currency: settings.usageCurrency,
-        );
-      };
-
   Future<void> _reload() async {
     if (!mounted) return;
     final loadId = ++_loadId;
@@ -107,7 +92,7 @@ class _StatsPageState extends State<StatsPage> {
     setState(() => _loading = true);
     try {
       final ledger = await chat.usageLedger();
-      await ledger.priceBackfillOnce(_priceLookup(settings));
+      await ledger.priceBackfillOnce(settings.usagePriceFor);
       final previous = range.previous;
       final stats = await ledger.queryStats(
         dayStart: range.start == null ? null : usageLocalDay(range.start!),
@@ -177,7 +162,7 @@ class _StatsPageState extends State<StatsPage> {
           ? null
           : usageLocalDay(_range.start!),
       dayEnd: all || _range.end == null ? null : usageLocalDay(_range.end!),
-      priceOf: _priceLookup(settings),
+      priceOf: settings.usagePriceFor,
       mediaCostOf: (provider, model, usage) {
         final config = settings.providerConfigs[provider];
         return config == null

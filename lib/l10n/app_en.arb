@@ -26212,6 +26212,18 @@
       }
     }
   },
+  "tokenUsageConversationCost": "Conversation total",
+  "@tokenUsageConversationCost": {
+    "description": "Row in the token usage details popup for a chat reply. Shows the cumulative estimated cost of all recorded requests for this conversation, including requests after this reply."
+  },
+  "tokenUsagePricedConversationCost": "Conversation total (priced only)",
+  "@tokenUsagePricedConversationCost": {
+    "description": "Alternative row label in token usage details when the conversation cost is a subtotal. Some requests have no price or cannot be converted to the selected display currency."
+  },
+  "tokenUsageShowConversationCost": "Show conversation cost in usage details",
+  "@tokenUsageShowConversationCost": {
+    "description": "Opt-in switch on the Token usage display settings page on mobile and desktop. Shows the conversation cost when opening the token details popup for a reply."
+  },
   "tokenUsageCacheSavings": "Cache savings {amount}",
   "@tokenUsageCacheSavings": {
     "description": "Note below the reply cost. The amount is the formatted net saving compared to uncached input at the same price.",

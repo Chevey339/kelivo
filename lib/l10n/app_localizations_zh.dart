@@ -19006,6 +19006,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationCost => '当前话题累计费用';
+
+  @override
+  String get tokenUsagePricedConversationCost => '话题累计费用（仅已计价）';
+
+  @override
+  String get tokenUsageShowConversationCost => '在用量详情中显示话题累计费用';
+
+  @override
   String tokenUsageCacheSavings(String amount) {
     return '缓存节省 $amount';
   }
@@ -38302,6 +38311,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String tokenUsageContext(String percent, String window) {
     return '占上下文窗口 $percent · $window';
   }
+
+  @override
+  String get tokenUsageConversationCost => '当前话题累计费用';
+
+  @override
+  String get tokenUsagePricedConversationCost => '话题累计费用（仅已计价）';
+
+  @override
+  String get tokenUsageShowConversationCost => '在用量详情中显示话题累计费用';
 
   @override
   String tokenUsageCacheSavings(String amount) {
@@ -57695,6 +57713,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String tokenUsageContext(String percent, String window) {
     return '佔上下文視窗 $percent · $window';
   }
+
+  @override
+  String get tokenUsageConversationCost => '對話累計費用';
+
+  @override
+  String get tokenUsagePricedConversationCost => '對話累計費用（僅已計價）';
+
+  @override
+  String get tokenUsageShowConversationCost => '在使用量詳情中顯示對話累計費用';
 
   @override
   String tokenUsageCacheSavings(String amount) {

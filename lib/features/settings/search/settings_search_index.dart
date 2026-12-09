@@ -690,6 +690,12 @@ class SettingsSearchIndex {
           'token usage footer position cache speed cost requests 页脚 位置 缓存 速度 费用 请求次数',
     );
     add(
+      'tokenUsageShowConversationCost',
+      SettingsSearchDestination.tokenUsage,
+      (l) => l.tokenUsageShowConversationCost,
+      keywords: 'topic conversation total cost 话题 累计 费用',
+    );
+    add(
       'displaySettingsPageShowTotalTokensTitle',
       SettingsSearchDestination.tokenUsage,
       (l) => l.displaySettingsPageShowTotalTokensTitle,

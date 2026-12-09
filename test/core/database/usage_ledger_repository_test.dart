@@ -160,6 +160,41 @@ void main() {
     expect(usd.previousCostMicros, 0);
   });
 
+  test(
+    'conversation cost uses all dates and purposes and distinguishes missing prices',
+    () async {
+      await ledger.insertAll([
+        event(at: day.subtract(const Duration(days: 365))),
+        event(purpose: UsagePurpose.toolRound, cost: 200),
+        event(conversationId: 'other', cost: 300),
+        event(conversationId: null, cost: 400),
+        event(conversationId: 'free', cost: 0),
+      ]);
+      const usd = UsageCurrency();
+      expect(await ledger.conversationCost('c1', usd), (
+        micros: 700,
+        partial: false,
+      ));
+      expect(await ledger.conversationCost('free', usd), (
+        micros: 0,
+        partial: false,
+      ));
+      expect((await ledger.conversationCost('empty', usd)).micros, isNull);
+      await ledger.insertAll([event(cost: null)]);
+      expect(await ledger.conversationCost('c1', usd), (
+        micros: 700,
+        partial: true,
+      ));
+      expect(
+        (await ledger.conversationCost(
+          'c1',
+          const UsageCurrency(display: 'CNY'),
+        )).micros,
+        isNull,
+      );
+    },
+  );
+
   test('stored costs follow the display currency once a rate is set', () async {
     await ledger.insertAll([
       event(),
@@ -177,6 +212,10 @@ void main() {
 
     final unconverted = await stats();
     expect(unconverted.conversations.single.costMicros, 500);
+    expect(await ledger.conversationCost('c1', const UsageCurrency()), (
+      micros: 500,
+      partial: true,
+    ));
 
     final usd = await stats(
       start: 20260713,
@@ -190,6 +229,13 @@ void main() {
       currency: const UsageCurrency(display: 'CNY', cnyPerUsd: 7),
     );
     expect(cny.conversations.single.costMicros, 4200);
+    expect(
+      await ledger.conversationCost(
+        'c1',
+        const UsageCurrency(display: 'CNY', cnyPerUsd: 7),
+      ),
+      (micros: 4200, partial: false),
+    );
     // Day rows stay as charged; the page converts them.
     expect(
       cny.days.map((row) => row.currency),

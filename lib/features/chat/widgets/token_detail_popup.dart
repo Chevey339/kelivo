@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/database/usage_ledger_repository.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/usage/usage_recorder.dart';
+import '../../../core/utils/model_cost.dart';
 import '../../../core/utils/token_format.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/sliding_segmented_tabs.dart';
@@ -32,6 +36,10 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
     );
     final defaultScope = context.select<SettingsProvider, bool>(
       (s) => s.showTotalTokens,
+    );
+    final conversationId = data.conversationId;
+    final currency = context.select<SettingsProvider, UsageCurrency?>(
+      (s) => s.showConversationCost ? s.usageCurrency : null,
     );
     final wholeTurn = _selectedScope ?? defaultScope;
     final u = data.forScope(wholeTurn);
@@ -258,11 +266,79 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
                       style: small,
                     ),
                 ],
+                if (conversationId != null &&
+                    currency != null &&
+                    !context.read<ChatService>().isTemporaryConversation(
+                      conversationId,
+                    )) ...[
+                  if (cost == null) divider,
+                  _ConversationCostRow(
+                    key: ValueKey((conversationId, currency)),
+                    conversationId: conversationId,
+                    currency: currency,
+                  ),
+                ],
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ConversationCostRow extends StatefulWidget {
+  const _ConversationCostRow({
+    required super.key,
+    required this.conversationId,
+    required this.currency,
+  });
+
+  final String conversationId;
+  final UsageCurrency currency;
+
+  @override
+  State<_ConversationCostRow> createState() => _ConversationCostRowState();
+}
+
+class _ConversationCostRowState extends State<_ConversationCostRow> {
+  late final _cost = _loadCost();
+
+  Future<ConversationUsageCost> _loadCost() async {
+    final chat = context.read<ChatService>();
+    final settings = context.read<SettingsProvider>();
+    final id = widget.conversationId;
+    final currency = widget.currency;
+    // A reply can finish just before its batch is written to the ledger.
+    final recorder = UsageRecorder.instance;
+    if (recorder.isAttached) await recorder.flush();
+    final ledger = await chat.usageLedger();
+    await ledger.priceBackfillOnce(settings.usagePriceFor);
+    return ledger.conversationCost(id, currency);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return FutureBuilder<ConversationUsageCost>(
+      future: _cost,
+      builder: (context, snapshot) {
+        final result = snapshot.data;
+        final micros = result?.micros;
+        return _UsageRow(
+          label: micros != null && result!.partial
+              ? l.tokenUsagePricedConversationCost
+              : l.tokenUsageConversationCost,
+          value: micros == null
+              ? '—'
+              : formatModelCost(
+                  ModelCost(
+                    amount: micros / 1000000,
+                    currency: widget.currency.display,
+                  ),
+                ),
+        );
+      },
     );
   }
 }

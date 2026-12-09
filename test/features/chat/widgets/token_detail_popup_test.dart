@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:Kelivo/core/database/usage_ledger_repository.dart';
+import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/models/model_spec.dart';
 import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/utils/model_cost.dart';
@@ -34,6 +36,29 @@ class _PricedSettings extends SettingsProvider {
       },
     );
   }
+}
+
+class _CostLedger extends Fake implements UsageLedgerRepository {
+  final reads = <String>[];
+
+  @override
+  Future<void> priceBackfillOnce(UsagePriceLookup priceOf) async {}
+
+  @override
+  Future<ConversationUsageCost> conversationCost(
+    String id,
+    UsageCurrency currency,
+  ) async {
+    reads.add(id);
+    return (micros: reads.length * 250000, partial: false);
+  }
+}
+
+class _ChatWithCostLedger extends ChatService {
+  final ledger = _CostLedger();
+
+  @override
+  Future<UsageLedgerRepository> usageLedger() async => ledger;
 }
 
 Widget _harness({
@@ -102,6 +127,80 @@ Future<void> _pumpChatTab(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'conversation cost is fetched only on opt-in and once per opening',
+    (tester) async {
+      final settings = _PricedSettings();
+      await settings.loaded;
+      final chat = _ChatWithCostLedger();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ChatService>.value(
+          value: chat,
+          child: _harness(
+            settings: settings,
+            child: const Center(
+              child: TokenDisplayWidget(
+                data: MessageTokenUsage(
+                  conversationId: 'displayed-topic',
+                  turn: TokenUsage(promptTokens: 12, totalTokens: 12),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final trigger = find.byType(TokenDisplayWidget);
+      final desktop = defaultTargetPlatform == TargetPlatform.macOS;
+      final mouse = desktop
+          ? await tester.createGesture(kind: PointerDeviceKind.mouse)
+          : null;
+      await mouse?.addPointer(location: Offset.zero);
+      Future<void> open() async {
+        if (mouse == null) {
+          await tester.tap(trigger);
+        } else {
+          await mouse.moveTo(tester.getCenter(trigger));
+          await tester.pump(const Duration(milliseconds: 220));
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(TokenDetailPopup), findsOneWidget);
+      }
+
+      Future<void> close() async {
+        if (mouse == null) {
+          await tester.tapAt(const Offset(5, 5));
+        } else {
+          await mouse.moveTo(Offset.zero);
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(TokenDetailPopup), findsNothing);
+      }
+
+      await open();
+      expect(chat.ledger.reads, isEmpty);
+      await close();
+      await settings.setShowConversationCost(true);
+      await tester.pumpAndSettle();
+      expect(chat.ledger.reads, isEmpty);
+      await open();
+      expect(settings.showConversationCost, isTrue);
+      expect(find.text('Conversation total'), findsOneWidget);
+      expect(chat.ledger.reads, ['displayed-topic']);
+      expect(find.text(r'$0.25'), findsOneWidget);
+      await close();
+      await open();
+      expect(find.text(r'$0.5'), findsOneWidget);
+      expect(chat.ledger.reads, ['displayed-topic', 'displayed-topic']);
+      await mouse?.removePointer();
+      await tester.pumpWidget(const SizedBox());
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    }),
+  );
 
   for (final top in [32.0, 830.0]) {
     testWidgets(

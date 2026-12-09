@@ -35021,6 +35021,24 @@ abstract class AppLocalizations {
   /// **'{percent} of context window · {window}'**
   String tokenUsageContext(String percent, String window);
 
+  /// Row in the token usage details popup for a chat reply. Shows the cumulative estimated cost of all recorded requests for this conversation, including requests after this reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation total'**
+  String get tokenUsageConversationCost;
+
+  /// Alternative row label in token usage details when the conversation cost is a subtotal. Some requests have no price or cannot be converted to the selected display currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation total (priced only)'**
+  String get tokenUsagePricedConversationCost;
+
+  /// Opt-in switch on the Token usage display settings page on mobile and desktop. Shows the conversation cost when opening the token details popup for a reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Show conversation cost in usage details'**
+  String get tokenUsageShowConversationCost;
+
   /// Note below the reply cost. The amount is the formatted net saving compared to uncached input at the same price.
   ///
   /// In en, this message translates to:

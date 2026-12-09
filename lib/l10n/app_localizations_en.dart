@@ -20187,6 +20187,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationCost => 'Conversation total';
+
+  @override
+  String get tokenUsagePricedConversationCost =>
+      'Conversation total (priced only)';
+
+  @override
+  String get tokenUsageShowConversationCost =>
+      'Show conversation cost in usage details';
+
+  @override
   String tokenUsageCacheSavings(String amount) {
     return 'Cache savings $amount';
   }

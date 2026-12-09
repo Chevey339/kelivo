@@ -211,6 +211,8 @@ final class UsageStats {
 typedef UsagePriceLookup =
     UsagePrice? Function(String providerId, String modelId);
 
+typedef ConversationUsageCost = ({int? micros, bool partial});
+
 /// Reads and writes the usage ledger.
 ///
 /// Requests are append-only. Every write keeps [UsageDayRows] equal to the
@@ -388,7 +390,7 @@ class UsageLedgerRepository {
   }
 
   /// SQL for a row's cost in the display currency. A cost charged in a
-  /// currency with no known rate counts as nothing.
+  /// currency with no known rate is omitted from sums.
   static String _displayCost(UsageCurrency currency, [String table = '']) {
     final cases = [
       for (final code in UsageCurrency.supported)
@@ -396,8 +398,33 @@ class UsageLedgerRepository {
           "WHEN '$code' THEN ${table}cost_micros * $rate",
     ];
     return cases.isEmpty
-        ? '0'
-        : 'CASE ${table}currency ${cases.join(' ')} ELSE 0 END';
+        ? 'NULL'
+        : 'CASE ${table}currency ${cases.join(' ')} END';
+  }
+
+  /// All recorded requests for this conversation, with the same rounding per
+  /// purpose as the conversation ranking. A missing price is distinct from zero.
+  Future<ConversationUsageCost> conversationCost(
+    String conversationId,
+    UsageCurrency currency,
+  ) async {
+    final cost = _displayCost(currency);
+    final row = await _db
+        .customSelect(
+          '''
+      SELECT SUM(subtotal) AS total, SUM(missing) AS missing FROM (
+        SELECT CAST(ROUND(SUM($cost)) AS INTEGER) AS subtotal,
+          COUNT(*) - COUNT($cost) AS missing
+        FROM usage_event_rows WHERE conversation_id = ? GROUP BY purpose
+      )
+      ''',
+          variables: [Variable<String>(conversationId)],
+        )
+        .getSingle();
+    return (
+      micros: row.readNullable<int>('total'),
+      partial: (row.readNullable<int>('missing') ?? 0) > 0,
+    );
   }
 
   /// Loads what the statistics page shows for the days [dayStart]..[dayEnd]
