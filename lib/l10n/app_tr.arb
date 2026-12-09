@@ -4231,6 +4231,7 @@
   "browserAgentDescription": "AI'ın tarayıcıyı kullanabilmesi için sohbette bir görev gönderin. Devam etmesine izin vermek yalnızca duraklatmayı kaldırır; mesaj göndermez veya görev başlatmaz.",
   "browserOpenExternal": "Varsayılan tarayıcıda aç",
   "browserCopyLink": "Bağlantıyı kopyala",
+  "browserCopyImageAddress": "Resim adresini kopyala",
   "browserLinkCopied": "Bağlantı kopyalandı",
   "browserUnsupported": "Gömülü tarayıcı bu platformda kullanılamıyor.",
   "browserStorageUnsupported": "Bu çalışma alanı uygulaması Android System WebView veya Microsoft Edge WebView2 Runtime 152 ya da daha yeni bir sürüm gerektirir. Tarayıcı motorunu güncelleyip tekrar deneyin.",

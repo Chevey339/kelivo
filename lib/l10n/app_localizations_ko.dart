@@ -13971,6 +13971,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get browserCopyLink => '링크 복사';
 
   @override
+  String get browserCopyImageAddress => '이미지 주소 복사';
+
+  @override
   String get browserLinkCopied => '링크를 복사했습니다';
 
   @override

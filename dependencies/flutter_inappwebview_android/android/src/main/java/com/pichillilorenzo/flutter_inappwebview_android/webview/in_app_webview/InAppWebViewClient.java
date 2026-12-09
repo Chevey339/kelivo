@@ -631,6 +631,8 @@ public class InAppWebViewClient extends WebViewClient {
   public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequestExt request) {
     final InAppWebView webView = (InAppWebView) view;
 
+    webView.recordImageReferer(request);
+
     if (webView.webViewAssetLoaderExt != null && webView.webViewAssetLoaderExt.loader != null) {
       try {
         final Uri uri = Uri.parse(request.getUrl());

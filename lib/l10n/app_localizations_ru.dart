@@ -14618,6 +14618,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get browserCopyLink => 'Копировать ссылку';
 
   @override
+  String get browserCopyImageAddress => 'Копировать адрес изображения';
+
+  @override
   String get browserLinkCopied => 'Ссылка скопирована';
 
   @override

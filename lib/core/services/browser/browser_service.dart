@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../features/browser/models/browser_models.dart';
 import '../../../features/browser/models/browser_agent_activity.dart';
 import '../api/tool_call_cancellation.dart';
+import 'browser_download.dart';
 import 'browser_engine.dart';
 import 'browser_failure.dart';
 import 'browser_workspace_resources.dart';
@@ -1958,56 +1959,28 @@ class BrowserService extends ChangeNotifier with WidgetsBindingObserver {
     _downloadTokens[id] = token;
     _downloads.insert(0, BrowserDownload(id: id, url: url, fileName: name));
     _notify();
-    final client = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(minutes: 2),
-      ),
-    );
     try {
       final engine = _engines[tabId ?? _activeTabId];
       var lastUpdate = DateTime.fromMillisecondsSinceEpoch(0);
-      var current = Uri.parse(url);
-      for (var redirects = 0; ; redirects++) {
-        final headers =
-            await engine?.downloadHeaders(current.toString()) ??
-            <String, String>{};
-        final response = await client.download(
-          current.toString(),
-          path,
-          cancelToken: token,
-          options: Options(
-            headers: headers,
-            followRedirects: false,
-            validateStatus: (status) =>
-                status != null && status >= 200 && status < 400,
-          ),
-          onReceiveProgress: (received, total) {
-            final now = DateTime.now();
-            if (now.difference(lastUpdate).inMilliseconds < 100 &&
-                received != total) {
-              return;
-            }
-            lastUpdate = now;
-            _updateDownload(
-              id,
-              (entry) =>
-                  entry.copyWith(receivedBytes: received, totalBytes: total),
-            );
-          },
-        );
-        if ((response.statusCode ?? 0) < 300) break;
-        final location = response.headers.value('location');
-        if (location == null || redirects >= 5) {
-          throw const HttpException('Invalid download redirect');
-        }
-        final next = current.resolve(location);
-        if (!_isPageUrl(next.toString()) ||
-            (current.scheme == 'https' && next.scheme != 'https')) {
-          throw const HttpException('Unsafe download redirect');
-        }
-        current = next;
-      }
+      await downloadBrowserFile(
+        Uri.parse(url),
+        path,
+        headersForUrl: engine?.downloadHeaders,
+        cancelToken: token,
+        onProgress: (received, total) {
+          final now = DateTime.now();
+          if (now.difference(lastUpdate).inMilliseconds < 100 &&
+              received != total) {
+            return;
+          }
+          lastUpdate = now;
+          _updateDownload(
+            id,
+            (entry) =>
+                entry.copyWith(receivedBytes: received, totalBytes: total),
+          );
+        },
+      );
       _updateDownload(
         id,
         (entry) =>
@@ -2026,7 +1999,6 @@ class BrowserService extends ChangeNotifier with WidgetsBindingObserver {
       final file = File(path);
       if (await file.exists()) await file.delete();
     } finally {
-      client.close();
       _downloadTokens.remove(id);
       await flush();
     }

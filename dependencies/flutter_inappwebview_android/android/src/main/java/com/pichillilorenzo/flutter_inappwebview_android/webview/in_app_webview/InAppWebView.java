@@ -38,6 +38,7 @@ import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
+import android.util.LruCache;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.URLUtil;
@@ -88,6 +89,7 @@ import com.pichillilorenzo.flutter_inappwebview_android.types.PreferredContentMo
 import com.pichillilorenzo.flutter_inappwebview_android.types.URLRequest;
 import com.pichillilorenzo.flutter_inappwebview_android.types.UserContentController;
 import com.pichillilorenzo.flutter_inappwebview_android.types.UserScript;
+import com.pichillilorenzo.flutter_inappwebview_android.types.WebResourceRequestExt;
 import com.pichillilorenzo.flutter_inappwebview_android.types.WebViewAssetLoaderExt;
 import com.pichillilorenzo.flutter_inappwebview_android.webview.ContextMenuSettings;
 import com.pichillilorenzo.flutter_inappwebview_android.webview.InAppWebViewInterface;
@@ -132,6 +134,42 @@ final public class InAppWebView extends InputAwareWebView implements InAppWebVie
   public WebViewChannelDelegate channelDelegate;
   @Nullable
   public JavaScriptBridgeInterface javaScriptBridgeInterface;
+  // Only download-enabled WebViews need these. Keep subresource requests on
+  // the native thread and retain only the Referer Chromium actually sent.
+  private final LruCache<String, String> imageReferers = new LruCache<>(128);
+
+  private static String imageRequestKey(String url) {
+    int fragment = url.indexOf('#');
+    return fragment < 0 ? url : url.substring(0, fragment);
+  }
+
+  void recordImageReferer(WebResourceRequestExt request) {
+    if (!customSettings.useOnDownloadStart) return;
+    synchronized (imageReferers) {
+      if (request.isForMainFrame()) {
+        imageReferers.evictAll();
+        // Direct image navigation reuses the main response for the displayed <img>.
+      }
+      Map<String, String> headers = request.getHeaders();
+      String url = request.getUrl();
+      if (headers == null || url.length() > 8192 ||
+              !(url.startsWith("https://") || url.startsWith("http://"))) return;
+      String accept = "";
+      String referer = "";
+      for (Map.Entry<String, String> header : headers.entrySet()) {
+        if ("Accept".equalsIgnoreCase(header.getKey())) accept = header.getValue();
+        if ("Referer".equalsIgnoreCase(header.getKey())) referer = header.getValue();
+      }
+      if (!request.isForMainFrame() && !accept.contains("image/")) return;
+      String key = imageRequestKey(url);
+      String previous = imageReferers.get(key);
+      // Multiple frames may load this URL with different referrer policies.
+      // An ambiguous or absent Referer must stay absent.
+      imageReferers.put(key, referer.length() <= 8192 &&
+              (previous == null || previous.equals(referer)) ? referer : "");
+    }
+  }
+
   public InAppWebViewSettings customSettings = new InAppWebViewSettings();
   public boolean isLoading = false;
   private boolean inFullscreen = false;
@@ -552,7 +590,16 @@ final public class InAppWebView extends InputAwareWebView implements InAppWebVie
       public boolean onLongClick(View v) {
         com.pichillilorenzo.flutter_inappwebview_android.types.HitTestResult hitTestResult =
                 com.pichillilorenzo.flutter_inappwebview_android.types.HitTestResult.fromWebViewHitTestResult(getHitTestResult());
-        if (channelDelegate != null) channelDelegate.onLongPressHitTestResult(hitTestResult);
+        if (channelDelegate != null && hitTestResult != null) {
+          String referer = null;
+          int type = hitTestResult.getType();
+          String source = hitTestResult.getExtra();
+          if ((type == WebView.HitTestResult.IMAGE_TYPE || type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) &&
+                  source != null && source.length() <= 8192) {
+            referer = imageReferers.get(imageRequestKey(source));
+          }
+          channelDelegate.onLongPressHitTestResult(hitTestResult, referer);
+        }
         return false;
       }
     });

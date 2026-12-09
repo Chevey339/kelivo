@@ -133,6 +133,12 @@
         <service
             android:name=".OAuthBrowserService"
             android:exported="true" />
+        <!-- Android grants the paste target read access to the selected clipboard URI. -->
+        <provider
+            android:name="com.superlist.super_native_extensions.DataProvider"
+            android:authorities="${applicationId}.SuperClipboardDataProvider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <!-- A separate process keeps Android SQLite handles separate from Drift's
              native SQLite connection and works without starting a Flutter engine. -->
         <provider

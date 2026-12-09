@@ -4231,6 +4231,7 @@
   "browserAgentDescription": "在聊天中傳送任務後，AI 才會操作瀏覽器。允許繼續只解除暫停，不會自動傳送訊息或啟動任務。",
   "browserOpenExternal": "在預設瀏覽器開啟",
   "browserCopyLink": "複製連結",
+  "browserCopyImageAddress": "複製圖片網址",
   "browserLinkCopied": "已複製連結",
   "browserUnsupported": "此平台暫不支援內建瀏覽器。",
   "browserStorageUnsupported": "此工作區應用程式需要 Android System WebView 或 Microsoft Edge WebView2 Runtime 152 及以上版本，請更新瀏覽器核心後再試。",

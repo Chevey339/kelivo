@@ -694,10 +694,12 @@ public class WebViewChannelDelegate extends ChannelDelegateImpl {
     channel.invokeMethod("onFindResultReceived", obj);
   }
 
-  public void onLongPressHitTestResult(HitTestResult hitTestResult) {
+  public void onLongPressHitTestResult(HitTestResult hitTestResult, @Nullable String imageReferer) {
     MethodChannel channel = getChannel();
     if (channel == null) return;
-    channel.invokeMethod("onLongPressHitTestResult", hitTestResult.toMap());
+    Map<String, Object> args = hitTestResult.toMap();
+    if (imageReferer != null && !imageReferer.isEmpty()) args.put("imageReferer", imageReferer);
+    channel.invokeMethod("onLongPressHitTestResult", args);
   }
 
   public void onScrollChanged(int x, int y) {

@@ -20,6 +20,13 @@ import '_static_channel.dart';
 
 import '../print_job/main.dart';
 
+/// The native image request's Referer after WebView applied its referrer policy.
+class AndroidImageHitTestResult extends InAppWebViewHitTestResult {
+  AndroidImageHitTestResult({super.extra, super.type, required this.referer});
+
+  final String referer;
+}
+
 ///List of forbidden names for JavaScript handlers.
 // ignore: non_constant_identifier_names
 final _JAVASCRIPT_HANDLER_FORBIDDEN_NAMES = UnmodifiableListView<String>([
@@ -1187,6 +1194,14 @@ class AndroidInAppWebViewController extends PlatformInAppWebViewController
               call.arguments.cast<String, dynamic>();
           InAppWebViewHitTestResult hitTestResult =
               InAppWebViewHitTestResult.fromMap(arguments)!;
+
+          if (arguments['imageReferer'] case final String referer) {
+            hitTestResult = AndroidImageHitTestResult(
+              type: hitTestResult.type,
+              extra: hitTestResult.extra,
+              referer: referer,
+            );
+          }
 
           if (webviewParams != null &&
               webviewParams!.onLongPressHitTestResult != null)

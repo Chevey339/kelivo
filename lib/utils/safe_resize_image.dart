@@ -5,6 +5,23 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+const int kMaxViewerDecodeEdge = 4096;
+const int kMaxViewerDecodePixels = 12 * 1024 * 1024;
+
+({int width, int height}) computeViewerDecodePixels({
+  required double logicalWidth,
+  required double logicalHeight,
+  required double devicePixelRatio,
+}) {
+  final dpr = devicePixelRatio <= 0 ? 1.0 : devicePixelRatio;
+  return clampDecodedPixelSize(
+    width: math.max(1.0, logicalWidth * dpr),
+    height: math.max(1.0, logicalHeight * dpr),
+    maxEdge: kMaxViewerDecodeEdge,
+    maxPixels: kMaxViewerDecodePixels,
+  );
+}
+
 /// How [SafeResizeImage] maps a source onto the decode box.
 ///
 /// [contain] keeps the full image inside the box (tool / viewer).

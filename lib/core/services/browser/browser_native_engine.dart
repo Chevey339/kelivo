@@ -10,9 +10,11 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 // The wrapper does not expose path-handler disposal; own its Android channel.
 // ignore: depend_on_referenced_packages
 import 'package:flutter_inappwebview_android/flutter_inappwebview_android.dart'
-    show AndroidPathHandler;
+    show AndroidImageHitTestResult, AndroidPathHandler;
 import '../../../features/browser/models/browser_models.dart';
+import '../../../features/browser/widgets/browser_image_menu.dart';
 import 'browser_engine.dart';
+import 'browser_image.dart';
 import 'browser_failure.dart';
 import 'browser_download_cookies.dart';
 import 'browser_favicon_loader.dart';
@@ -1418,20 +1420,24 @@ class NativeBrowserEngine implements BrowserEngine {
     bool? hostComposition;
     return ValueListenableBuilder<bool>(
       valueListenable: _composition,
-      builder: (_, hybrid, _) {
+      builder: (context, hybrid, _) {
         if (host == null || hostComposition != hybrid) {
           final ready = host == null
               ? initialReady
               : (_viewReady = Completer<void>());
           hostComposition = hybrid;
-          host = _buildNativeView(hybrid, ready);
+          host = _buildNativeView(context, hybrid, ready);
         }
         return host!;
       },
     );
   }
 
-  Widget _buildNativeView(bool hybrid, Completer<void> ready) {
+  Widget _buildNativeView(
+    BuildContext context,
+    bool hybrid,
+    Completer<void> ready,
+  ) {
     return InAppWebView(
       key: ValueKey(hybrid),
       webViewEnvironment: _environment,
@@ -1459,6 +1465,36 @@ class NativeBrowserEngine implements BrowserEngine {
       onCreateWindow: _onCreateWindow,
       onCloseWindow: (_) => _emit(const BrowserPageState(closeRequested: true)),
       onDownloadStartRequest: _onDownload,
+      onLongPressHitTestResult: defaultTargetPlatform != TargetPlatform.android
+          ? null
+          : (_, hit) {
+              final generation = _navigationGeneration;
+              bool isCurrent() =>
+                  _visible &&
+                  !_disposed &&
+                  _workspace?.app == null &&
+                  !BrowserWorkspaceResources.isLocalUrl(_navigationUrl ?? '') &&
+                  generation == _navigationGeneration &&
+                  identical(ready, _viewReady);
+              if (!context.mounted ||
+                  !isCurrent() ||
+                  ModalRoute.of(context)?.isCurrent == false) {
+                return;
+              }
+              final source = browserImageSource(hit);
+              if (source == null) return;
+              unawaited(
+                showBrowserImageMenu(
+                  context,
+                  source,
+                  headersForUrl: downloadHeaders,
+                  referer: hit is AndroidImageHitTestResult
+                      ? hit.referer
+                      : null,
+                  isCurrentDocument: isCurrent,
+                ),
+              );
+            },
       onLoadResourceWithCustomScheme: _onWorkspaceResource,
       shouldInterceptRequest: _onWorkspaceRequest,
       onPermissionRequest: _onPermission,

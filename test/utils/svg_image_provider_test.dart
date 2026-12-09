@@ -182,6 +182,16 @@ void main() {
     },
   );
 
+  test('strict SVG export accepts metadata and preserves the painted shapes', () {
+    final safe = sanitizeSvgImage(
+      '<svg version="1.1" role="img" aria-label="Square"><metadata>credit</metadata>'
+      '<rect width="12" height="12" fill="red"/></svg>',
+      requireSupportedContent: true,
+    );
+    expect(safe, contains('<rect width="12" height="12" fill="red"'));
+    expect(safe, isNot(contains('metadata')));
+  });
+
   test(
     'SVG limits reject malformed, deep, oversized and entity-bearing documents',
     () {

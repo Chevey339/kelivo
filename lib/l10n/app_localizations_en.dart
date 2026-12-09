@@ -14408,6 +14408,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browserCopyLink => 'Copy link';
 
   @override
+  String get browserCopyImageAddress => 'Copy image address';
+
+  @override
   String get browserLinkCopied => 'Link copied';
 
   @override

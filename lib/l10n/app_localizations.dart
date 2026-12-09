@@ -25518,6 +25518,12 @@ abstract class AppLocalizations {
   /// **'Copy link'**
   String get browserCopyLink;
 
+  /// Android browser image long-press menu action that copies the image source URL to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy image address'**
+  String get browserCopyImageAddress;
+
   /// Toast status confirming the page link was copied to the clipboard.
   ///
   /// In en, this message translates to:

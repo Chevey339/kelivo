@@ -4231,6 +4231,7 @@
   "browserAgentDescription": "채팅에서 작업을 보내면 AI가 브라우저를 사용할 수 있습니다. 계속 허용은 일시 중지만 해제하며, 메시지를 보내거나 작업을 시작하지 않습니다.",
   "browserOpenExternal": "기본 브라우저에서 열기",
   "browserCopyLink": "링크 복사",
+  "browserCopyImageAddress": "이미지 주소 복사",
   "browserLinkCopied": "링크를 복사했습니다",
   "browserUnsupported": "이 플랫폼에서는 내장 브라우저를 사용할 수 없습니다.",
   "browserStorageUnsupported": "이 작업 공간 앱은 Android System WebView 또는 Microsoft Edge WebView2 Runtime 버전 152 이상이 필요합니다. 브라우저 엔진을 업데이트한 후 다시 시도하세요.",

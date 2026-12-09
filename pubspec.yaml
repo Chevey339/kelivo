@@ -131,6 +131,7 @@ dependencies:
   haptic_feedback: ^0.6.4+3
   system_fonts: ^1.0.1
   super_clipboard: ^0.9.1
+  device_info_plus: ^11.5.0
   permission_handler: ^12.0.3
   flutter_tts:
     path: ./dependencies/flutter_tts

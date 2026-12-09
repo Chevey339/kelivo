@@ -4231,6 +4231,7 @@
   "browserAgentDescription": "Отправьте задачу в чате, чтобы ИИ мог использовать браузер. Разрешение продолжить лишь снимает паузу; оно не отправляет сообщение и не запускает задачу.",
   "browserOpenExternal": "Открыть в браузере по умолчанию",
   "browserCopyLink": "Копировать ссылку",
+  "browserCopyImageAddress": "Копировать адрес изображения",
   "browserLinkCopied": "Ссылка скопирована",
   "browserUnsupported": "Встроенный браузер недоступен на этой платформе.",
   "browserStorageUnsupported": "Для этого приложения рабочей области требуется Android System WebView или Microsoft Edge WebView2 Runtime версии 152 или новее. Обновите браузерный движок и повторите попытку.",

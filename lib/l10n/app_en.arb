@@ -7205,6 +7205,10 @@
   "browserAgentDescription": "Send a task in chat to let AI use the browser. Allowing it to continue only removes the pause; it does not send a message or start a task.",
   "browserOpenExternal": "Open in default browser",
   "browserCopyLink": "Copy link",
+  "browserCopyImageAddress": "Copy image address",
+  "@browserCopyImageAddress": {
+    "description": "Android browser image long-press menu action that copies the image source URL to the clipboard."
+  },
   "browserLinkCopied": "Link copied",
   "browserUnsupported": "The embedded browser is not available on this platform.",
   "browserStorageUnsupported": "This workspace app requires Android System WebView or Microsoft Edge WebView2 Runtime version 152 or later. Update the browser engine and try again.",
