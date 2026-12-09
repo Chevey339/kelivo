@@ -3799,6 +3799,15 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sohbet başlıklarını varsayılan olarak geçerli sohbet modeliyle veya seçilen bir modelle özetler. Oluşturma, konuları otomatik adlandırmak için de bunu kullanır.';
 
   @override
+  String get titleModelAutoTiming => 'Başlıkların ne zaman oluşturulacağı';
+
+  @override
+  String get titleModelAfterFirstMessage => 'İlk mesajdan sonra';
+
+  @override
+  String get titleModelAfterFirstReply => 'İlk yanıttan sonra';
+
+  @override
   String get titleModelThinkingTitle => 'Akıl Yürütmeyi Etkinleştir';
 
   @override

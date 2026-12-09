@@ -161,6 +161,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _promptEnhancePromptKey = 'prompt_enhance_prompt_v1';
   static const String _titleGenerationEnabledKey =
       'title_generation_enabled_v1';
+  static const String _titleOnFirstMessageKey = 'title_on_first_message_v1';
   static const String _titlePromptKey = 'title_prompt_v1';
   static const String _ocrModelKey = 'ocr_model_v1';
   static const String _ocrPromptKey = 'ocr_prompt_v1';
@@ -946,6 +947,7 @@ class SettingsProvider extends ChangeNotifier {
         prefs.getString(_promptEnhancePromptKey) ?? defaultPromptEnhancePrompt;
     _perChatModelEnabled = prefs.getBool(_perChatModelEnabledKey) ?? false;
     _titleGenerationEnabled = prefs.getBool(_titleGenerationEnabledKey) ?? true;
+    _titleOnFirstMessage = prefs.getBool(_titleOnFirstMessageKey) ?? true;
     // load title prompt
     final tp = prefs.getString(_titlePromptKey);
     _titlePrompt = (tp == null || tp.trim().isEmpty) ? defaultTitlePrompt : tp;
@@ -4531,6 +4533,16 @@ class SettingsProvider extends ChangeNotifier {
 
   bool get isTitleGenerationEnabled => _titleGenerationEnabled;
 
+  bool _titleOnFirstMessage = true;
+  bool get titleOnFirstMessage => _titleOnFirstMessage;
+
+  Future<void> setTitleOnFirstMessage(bool value) async {
+    if (_titleOnFirstMessage == value) return;
+    _titleOnFirstMessage = value;
+    notifyListeners();
+    await _preferences.setBool(_titleOnFirstMessageKey, value);
+  }
+
   static const String defaultTitlePrompt =
       '''I will give you some dialogue content in the `<content>` block.
 You need to summarize the conversation between user and assistant into a short title.
@@ -7303,6 +7315,7 @@ Requirements:
     copy._titleModelProvider = _titleModelProvider;
     copy._titleModelId = _titleModelId;
     copy._titleGenerationEnabled = _titleGenerationEnabled;
+    copy._titleOnFirstMessage = _titleOnFirstMessage;
     copy._titlePrompt = _titlePrompt;
     copy._summaryModelProvider = _summaryModelProvider;
     copy._summaryModelId = _summaryModelId;

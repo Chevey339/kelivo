@@ -1,5 +1,6 @@
 import '../../core/models/media_creation.dart';
 import '../../features/model/widgets/creation_default_models.dart';
+import '../../features/model/widgets/title_generation_timing.dart';
 import '../../features/chat/widgets/compression_settings_page.dart';
 import '../../features/home/widgets/model_icon.dart';
 import 'package:flutter/material.dart';
@@ -377,7 +378,7 @@ class DesktopDefaultModelPane extends StatelessWidget {
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -390,6 +391,8 @@ class DesktopDefaultModelPane extends StatelessWidget {
                           onTap: () => Navigator.of(ctx).maybePop(),
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      const TitleGenerationTiming(),
                       const SizedBox(height: 16),
                       Text(
                         l10n.defaultModelPagePromptLabel,
@@ -422,6 +425,7 @@ class DesktopDefaultModelPane extends StatelessWidget {
                             onTap: () async {
                               await sp.resetTitlePrompt();
                               await sp.resetTitleGenerationThinkingEnabled();
+                              await sp.setTitleOnFirstMessage(true);
                               ctrl.text = sp.titlePrompt;
                             },
                           ),

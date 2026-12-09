@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -51,6 +52,8 @@ void main() {
   late AssistantProvider assistantProvider;
   var generateTextRequestCount = 0;
   String? generateTextModel;
+  Completer<void>? titleRequested;
+  Completer<void>? titleResponse;
   final titleErrors = <Object>[];
 
   Future<void> handleApiRequest(HttpRequest request) async {
@@ -59,6 +62,8 @@ void main() {
             as Map<String, dynamic>;
     if (body['stream'] != true) {
       generateTextRequestCount++;
+      titleRequested?.complete();
+      await titleResponse?.future;
       generateTextModel = body['model'] as String?;
     }
     request.response.statusCode = HttpStatus.ok;
@@ -87,6 +92,8 @@ void main() {
     chatService = ChatService(existingRepository: repository);
     await chatService.init();
     generateTextRequestCount = 0;
+    titleRequested = null;
+    titleResponse = null;
     generateTextModel = null;
     titleErrors.clear();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -221,6 +228,30 @@ void main() {
       expect(generateTextModel, 'test-model');
       expect(titleErrors, isEmpty);
       expect(chatService.getConversation(convo.id)!.title, 'Dark mode chat');
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('late automatic title preserves a manual rename', (tester) async {
+    final controller = await pumpHarness(tester);
+    await tester.runAsync(() async {
+      final convo = await chatService.createConversation(title: 'New Chat');
+      await seedTwoTurnConversation(convo.id);
+      titleRequested = Completer<void>();
+      titleResponse = Completer<void>();
+      final generation = controller.debugViewModel.debugMaybeGenerateTitleFor(
+        convo.id,
+      );
+      try {
+        await titleRequested!.future.timeout(const Duration(seconds: 5));
+        await chatService.renameConversation(convo.id, 'My title');
+      } finally {
+        titleResponse!.complete();
+      }
+      await generation;
+      expect(chatService.getConversation(convo.id)!.title, 'My title');
+      expect((await repository.getConversation(convo.id))!.title, 'My title');
+      expect(titleErrors, isEmpty);
     });
     expect(tester.takeException(), isNull);
   });

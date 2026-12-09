@@ -3770,6 +3770,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Summarizes conversation titles using the current chat model by default, or a selected model. Creation also uses it to name topics automatically.';
 
   @override
+  String get titleModelAutoTiming => 'When to generate titles';
+
+  @override
+  String get titleModelAfterFirstMessage => 'After first message';
+
+  @override
+  String get titleModelAfterFirstReply => 'After first reply';
+
+  @override
   String get titleModelThinkingTitle => 'Enable Thinking';
 
   @override

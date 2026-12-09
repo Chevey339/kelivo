@@ -3821,6 +3821,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'По умолчанию суммирует названия чатов с помощью текущей модели чата или выбранной модели. Также используется для автоматического названия тем при создании.';
 
   @override
+  String get titleModelAutoTiming => 'Когда создавать заголовки';
+
+  @override
+  String get titleModelAfterFirstMessage => 'После первого сообщения';
+
+  @override
+  String get titleModelAfterFirstReply => 'После первого ответа';
+
+  @override
   String get titleModelThinkingTitle => 'Включить рассуждение';
 
   @override

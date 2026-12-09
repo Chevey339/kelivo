@@ -1891,6 +1891,9 @@
   "defaultModelPageChatModelSubtitle": "Global default chat model",
   "defaultModelPageTitleModelTitle": "Title Summary Model",
   "defaultModelPageTitleModelSubtitle": "Summarizes conversation titles using the current chat model by default, or a selected model. Creation also uses it to name topics automatically.",
+  "titleModelAutoTiming": "When to generate titles",
+  "titleModelAfterFirstMessage": "After first message",
+  "titleModelAfterFirstReply": "After first reply",
   "titleModelThinkingTitle": "Enable Thinking",
   "defaultModelPageSummaryModelTitle": "Summary Model",
   "defaultModelPageSummaryModelSubtitle": "Used for generating conversation summaries; prefer fast and cheap models",
@@ -12627,6 +12630,15 @@
   },
   "@defaultModelPageTitleModelSubtitle": {
     "description": "Subtitle of the title-summary model card explaining the current chat model fallback and its use when automatically naming creation topics."
+  },
+  "@titleModelAutoTiming": {
+    "description": "Label for the timing selector in the title model settings dialog. It controls when chat titles are generated automatically."
+  },
+  "@titleModelAfterFirstMessage": {
+    "description": "Timing option in the title model settings. Start naming the chat as soon as the first user message with text is sent."
+  },
+  "@titleModelAfterFirstReply": {
+    "description": "Timing option in the title model settings. Wait until the assistant finishes the first reply before naming the chat."
   },
   "@titleModelThinkingTitle": {
     "description": "Label for a toggle controlling whether thinking/reasoning is enabled for the title-summary model."

@@ -18,6 +18,22 @@ void main() {
       expect(settings.isTitleGenerationEnabled, isTrue);
     });
 
+    test(
+      'first message timing is the default and the alternative persists',
+      () async {
+        final harness = await createBusinessTestHarness(initial: {});
+        final settings = SettingsProvider(harness.preferences);
+        await settings.loaded;
+        expect(settings.titleOnFirstMessage, isTrue);
+
+        await settings.setTitleOnFirstMessage(false);
+        final restored = SettingsProvider(harness.preferences);
+        await restored.loaded;
+        expect(restored.titleOnFirstMessage, isFalse);
+        expect(restored.copyWith().titleOnFirstMessage, isFalse);
+      },
+    );
+
     test('enables title generation after a model is selected', () async {
       final harness = await createBusinessTestHarness(initial: {});
       final settings = SettingsProvider(harness.preferences);

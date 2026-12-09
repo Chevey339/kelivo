@@ -5130,6 +5130,26 @@ ORDER BY message_order
     });
   }
 
+  Future<bool> updateConversationTitle(
+    String id,
+    String title,
+    DateTime updatedAt, {
+    String? expectedTitle,
+  }) async {
+    final query = _db.update(_db.conversationRows)
+      ..where((r) => r.id.equals(id));
+    if (expectedTitle != null) {
+      query.where((r) => r.title.equals(expectedTitle));
+    }
+    final changed = await query.write(
+      ConversationRowsCompanion(
+        title: Value(title),
+        updatedAt: Value(updatedAt),
+      ),
+    );
+    return changed != 0;
+  }
+
   /// Reads [conversationId]'s extras, applies [update], and writes the result
   /// in one transaction. [updatedAt] is bumped only when the map changes.
   Future<void> updateConversationExtras(

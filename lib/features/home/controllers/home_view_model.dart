@@ -487,10 +487,16 @@ class HomeViewModel extends ChangeNotifier {
     onError?.call(error);
   }
 
-  void _onMaybeGenerateTitle(String conversationId) {
+  final _pendingAutoTitles = <String>{};
+
+  void _onMaybeGenerateTitle(String conversationId, {String? firstUserText}) {
+    if (!_pendingAutoTitles.add(conversationId)) return;
     _runBackgroundTask(
       BackgroundTaskKind.title,
-      _maybeGenerateTitleFor(conversationId),
+      _maybeGenerateTitleFor(
+        conversationId,
+        firstUserText: firstUserText,
+      ).whenComplete(() => _pendingAutoTitles.remove(conversationId)),
     );
   }
 
@@ -1859,12 +1865,14 @@ class HomeViewModel extends ChangeNotifier {
   Future<void> _maybeGenerateTitleFor(
     String conversationId, {
     bool force = false,
+    String? firstUserText,
   }) async {
     final convo = _chatService.getConversation(conversationId);
     if (convo == null) return;
+    final originalTitle = convo.title;
     if (!force &&
-        convo.title.isNotEmpty &&
-        convo.title != getTitleForLocale(_contextProvider)) {
+        originalTitle.isNotEmpty &&
+        originalTitle != getTitleForLocale(_contextProvider)) {
       return;
     }
 
@@ -1889,9 +1897,10 @@ class HomeViewModel extends ChangeNotifier {
     final reasoning = settings.titleGenerationReasoningFor(assistant);
     final locale = Localizations.localeOf(_contextProvider).toLanguageTag();
 
-    // Build content from messages (shared with the side drawer title path;
-    // both cache and paging paths collect the same ~3000-char tail window)
-    final content = await _chatService.generateTitleSource(convo.id);
+    final content = await _chatService.generateTitleSource(
+      convo.id,
+      firstUserText: firstUserText,
+    );
 
     String prompt = settings.titlePrompt
         .replaceAll('{locale}', locale)
@@ -1912,8 +1921,12 @@ class HomeViewModel extends ChangeNotifier {
         skipImageParsing: true,
       )).trim();
       if (title.isNotEmpty) {
-        await _chatService.renameConversation(convo.id, title);
-        if (currentConversation?.id == convo.id) {
+        await _chatService.renameConversation(
+          convo.id,
+          title,
+          expectedTitle: force ? null : originalTitle,
+        );
+        if (!_disposed && currentConversation?.id == convo.id) {
           _chatController.updateCurrentConversation(
             _chatService.getConversation(convo.id),
           );

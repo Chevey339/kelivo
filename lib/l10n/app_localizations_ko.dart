@@ -3683,6 +3683,15 @@ class AppLocalizationsKo extends AppLocalizations {
       '기본적으로 현재 채팅 모델을 사용하거나 선택한 모델로 대화 제목을 요약합니다. 창작 주제 자동 이름 지정에도 사용됩니다.';
 
   @override
+  String get titleModelAutoTiming => '제목 생성 시점';
+
+  @override
+  String get titleModelAfterFirstMessage => '첫 메시지 전송 후';
+
+  @override
+  String get titleModelAfterFirstReply => '첫 답변 완료 후';
+
+  @override
   String get titleModelThinkingTitle => '사고 활성화';
 
   @override

@@ -165,6 +165,7 @@ final class BusinessKeyRegistry {
     'prompt_enhance_model_v1',
     'prompt_enhance_prompt_v1',
     'title_generation_enabled_v1',
+    'title_on_first_message_v1',
     'title_prompt_v1',
     'title_generation_thinking_enabled_v1',
     'summary_generation_thinking_enabled_v1',

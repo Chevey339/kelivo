@@ -6892,6 +6892,24 @@ abstract class AppLocalizations {
   /// **'Summarizes conversation titles using the current chat model by default, or a selected model. Creation also uses it to name topics automatically.'**
   String get defaultModelPageTitleModelSubtitle;
 
+  /// Label for the timing selector in the title model settings dialog. It controls when chat titles are generated automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'When to generate titles'**
+  String get titleModelAutoTiming;
+
+  /// Timing option in the title model settings. Start naming the chat as soon as the first user message with text is sent.
+  ///
+  /// In en, this message translates to:
+  /// **'After first message'**
+  String get titleModelAfterFirstMessage;
+
+  /// Timing option in the title model settings. Wait until the assistant finishes the first reply before naming the chat.
+  ///
+  /// In en, this message translates to:
+  /// **'After first reply'**
+  String get titleModelAfterFirstReply;
+
   /// Label for a toggle controlling whether thinking/reasoning is enabled for the title-summary model.
   ///
   /// In en, this message translates to:

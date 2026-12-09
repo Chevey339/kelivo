@@ -103,6 +103,27 @@ class _GatedChatRepository extends ChatDatabaseRepository {
     return super.hasDueAssetGc();
   }
 
+  String? holdConversationReadFor;
+  final conversationRead = Completer<void>();
+  final releaseConversationRead = Completer<void>();
+
+  @override
+  Future<Conversation?> getConversation(
+    String id, {
+    bool includeMessageIds = true,
+  }) async {
+    final snapshot = await super.getConversation(
+      id,
+      includeMessageIds: includeMessageIds,
+    );
+    if (id == holdConversationReadFor) {
+      holdConversationReadFor = null;
+      conversationRead.complete();
+      await releaseConversationRead.future;
+    }
+    return snapshot;
+  }
+
   String? holdMessageReadFor;
   final messageRead = Completer<ChatMessage>();
   final releaseMessageRead = Completer<void>();
@@ -497,6 +518,7 @@ void main() {
   final streamRequests = <Map<String, dynamic>>[];
   Completer<void>? streamHold;
   Completer<void>? suggestionHold;
+  final titlePrompts = <String>[];
   final suggestionRequests = <Map<String, dynamic>>[];
   var suggestionResponse =
       '{"suggestions":["suggestion one","suggestion two"]}';
@@ -578,6 +600,10 @@ void main() {
           m['role'] == 'system' &&
           (m['content'] as String).contains('candidate next messages'),
     );
+    if (body['model'] == 'title-model') {
+      final message = (body['messages'] as List).last;
+      titlePrompts.add(message['content'] as String);
+    }
     final response = suggestionResponse;
     if (isSuggestion) {
       suggestionRequests.add(body);
@@ -614,6 +640,7 @@ void main() {
     streamRequestCount = 0;
     apiOverride = null;
     streamRequests.clear();
+    titlePrompts.clear();
     streamHold = null;
     suggestionHold = null;
     suggestionRequests.clear();
@@ -967,6 +994,96 @@ void main() {
       expect(service.debugTimelineFastPathHitCount, cacheHits + 1);
     },
   );
+
+  test(
+    'refreshing chat settings while an automatic title arrives preserves both',
+    () async {
+      final convo = await service.createConversation(title: 'New Chat');
+      repository.holdConversationReadFor = convo.id;
+      final refresh = service.updateConversationExtras(
+        convo.id,
+        (extras) => {...extras, 'note': 'kept'},
+      );
+      await repository.conversationRead.future;
+      final rename = service.renameConversation(
+        convo.id,
+        'First topic',
+        expectedTitle: 'New Chat',
+      );
+      // Drain already dispatched writes while the old snapshot is held.
+      await Future<void>.delayed(Duration.zero);
+      await repository.database.transaction(() async {});
+      repository.releaseConversationRead.complete();
+      await Future.wait([refresh, rename]);
+      for (final chat in [
+        service.getConversation(convo.id),
+        await repository.getConversation(convo.id),
+      ]) {
+        expect(chat!.title, 'First topic');
+        expect(chat.extras['note'], 'kept');
+      }
+    },
+  );
+
+  for (final mode in ['first message', 'first reply', 'file only']) {
+    testWidgets('automatic chat title timing: $mode', (tester) async {
+      final controller = await pumpHarness(tester);
+      await tester.runAsync(() async {
+        await settings.setTitleModel('SiliconFlow', 'title-model');
+        await settings.setTitlePrompt('{content}');
+        if (mode == 'first reply') await settings.setTitleOnFirstMessage(false);
+        await settings.disableSuggestionGeneration();
+        final convo = await service.createConversation(title: 'New Chat');
+        await controller.chatController.setCurrentConversationAndLoad(convo);
+        final file = File('${directory.path}/notes.txt');
+        await file.writeAsString('Private attachment contents');
+        final input = ChatInputData(
+          text: mode == 'file only' ? '' : 'Discuss the itinerary',
+          documents: [
+            DocumentAttachment(
+              path: file.path,
+              fileName: 'notes.txt',
+              mime: 'text/plain',
+            ),
+          ],
+        );
+        final finishReply = streamHold = Completer<void>();
+        try {
+          expect(
+            await controller.sendMessage(input),
+            ChatInputSubmissionResult.sent,
+          );
+          await waitFor(() => streamRequestCount == 1, 'chat request');
+          if (mode == 'first message') {
+            await waitFor(
+              () => service.getConversation(convo.id)?.title == 'Test title',
+              'early title',
+            );
+            expect(titlePrompts, ['User: Discuss the itinerary']);
+          } else {
+            expect(titlePrompts, isEmpty);
+            expect(service.getConversation(convo.id)?.title, 'New Chat');
+          }
+        } finally {
+          finishReply.complete();
+        }
+        await waitFor(
+          () =>
+              !controller.chatController.isConversationLoading(convo.id) &&
+              service.getConversation(convo.id)?.title == 'Test title',
+          'reply and title',
+        );
+        expect(titlePrompts, [
+          switch (mode) {
+            'first message' => 'User: Discuss the itinerary',
+            'first reply' => 'User: Discuss the itinerary\n\nAssistant: ok',
+            _ => 'Assistant: ok',
+          },
+        ]);
+      });
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'conversation switch uses a reply that finished after the window read',

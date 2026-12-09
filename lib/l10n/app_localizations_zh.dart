@@ -3617,6 +3617,15 @@ class AppLocalizationsZh extends AppLocalizations {
       '用于总结对话标题，默认跟随当前对话模型，也可指定其他模型。创作话题的自动命名也用它。';
 
   @override
+  String get titleModelAutoTiming => '自动生成时机';
+
+  @override
+  String get titleModelAfterFirstMessage => '首条消息发出后';
+
+  @override
+  String get titleModelAfterFirstReply => '首轮回复完成后';
+
+  @override
   String get titleModelThinkingTitle => '是否开启思考';
 
   @override
@@ -22904,6 +22913,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get defaultModelPageTitleModelSubtitle =>
       '用于总结对话标题，默认跟随当前对话模型，也可指定其他模型。创作话题的自动命名也用它。';
+
+  @override
+  String get titleModelAutoTiming => '自动生成时机';
+
+  @override
+  String get titleModelAfterFirstMessage => '首条消息发出后';
+
+  @override
+  String get titleModelAfterFirstReply => '首轮回复完成后';
 
   @override
   String get titleModelThinkingTitle => '是否开启思考';
@@ -42203,6 +42221,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get defaultModelPageTitleModelSubtitle =>
       '用於總結對話標題，預設跟隨目前對話模型，也可指定其他模型。創作話題的自動命名也用它。';
+
+  @override
+  String get titleModelAutoTiming => '自動產生時機';
+
+  @override
+  String get titleModelAfterFirstMessage => '首則訊息送出後';
+
+  @override
+  String get titleModelAfterFirstReply => '首輪回覆完成後';
 
   @override
   String get titleModelThinkingTitle => '是否開啟思考';
