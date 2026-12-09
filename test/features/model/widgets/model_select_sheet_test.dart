@@ -1953,13 +1953,13 @@ void main() {
       final gesture = await tester.startGesture(
         Offset(railRect.center.dx, railRect.top + 24),
       );
-      await tester.pump(const Duration(milliseconds: 650));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProviderDetailPage), findsNothing);
+      await tester.pump(const Duration(milliseconds: 120));
       expect(find.text('p-0-m0'), findsNothing);
       await gesture.moveTo(Offset(railRect.center.dx, railRect.center.dy));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 16));
+      // Pausing mid-drag must not convert the gesture into a long press.
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+      expect(find.byType(ProviderDetailPage), findsNothing);
       final scroll = tester.widget<CustomScrollView>(_modelList).controller!;
       final middleOffset = scroll.offset;
       expect(middleOffset, greaterThan(0));
@@ -2008,14 +2008,67 @@ void main() {
           find.byKey(const ValueKey('model-selector-rail-stop-p-21')),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 650));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 120));
       expect(modelNames, findsNothing);
       await tap.up();
       await tester.pumpAndSettle();
       expect(find.text('p-21-m0').hitTestable(), findsOneWidget);
       expect(settings.collapsedModelSelectorGroups, contains('p-21'));
 
+      await _dismissModelSelector(tester);
+    },
+  );
+
+  testWidgets(
+    'holding a stationary rail icon opens that provider before release',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final settings = await _settingsForRail(3);
+      await settings.togglePinModel('p-0', 'p-0-m0');
+      await settings.setModelSelectorGroupsCollapsed(['p-2'], collapsed: true);
+      await settings.setMobileModelSelectorAutoExpand(true);
+      await _pumpModelSelector(tester, settings: settings);
+      await tester.pumpAndSettle();
+
+      final favorites = find.byKey(
+        const ValueKey('model-selector-rail-stop-favorites'),
+      );
+      await tester.longPress(favorites);
+      await tester.pumpAndSettle();
+      final details = find.byType(ProviderDetailPage);
+      expect(details, findsNothing);
+      expect(
+        tester
+            .getSemantics(favorites)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.longPress),
+        isFalse,
+      );
+
+      final stop = find.byKey(const ValueKey('model-selector-rail-stop-p-2'));
+      final hold = await tester.startGesture(tester.getCenter(stop));
+      await tester.pump(kLongPressTimeout - const Duration(milliseconds: 50));
+      expect(details, findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(details, findsOneWidget);
+      final page = tester.widget<ProviderDetailPage>(details);
+      expect(page.keyName, 'p-2');
+      expect(page.initialTabIndex, 1);
+      await hold.up();
+      Navigator.of(tester.element(details)).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('p-2-m0'), findsNothing);
+      expect(
+        tester
+            .getSemantics(stop)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.longPress),
+        isTrue,
+      );
       await _dismissModelSelector(tester);
     },
   );

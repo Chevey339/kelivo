@@ -7293,7 +7293,7 @@
   "displaySettingsPageModelSelectorTwoLineTitle": "舒展双行显示",
   "displaySettingsPageModelSelectorTwoLineSubtitle": "模型名独占上方、能力胶囊排在下方，适合中转长模型名与多模态模型。",
   "displaySettingsPageModelSelectorRightRailTitle": "右侧供应商滑动索引",
-  "displaySettingsPageModelSelectorRightRailSubtitle": "将底部供应商栏移至右侧轻轨，按住上下拖滑即可预览并快速定位。",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "上下滑动可定位分组，按住供应商图标不动可打开该供应商的模型列表。",
   "displaySettingsPageModelSelectorAutoExpandTitle": "点按索引时展开分组",
   "displaySettingsPageModelSelectorAutoExpandSubtitle": "点按右侧索引可展开对应分组，滑动时保留原来的折叠状态。",
   "modelSelectSheetRailModelCount": "{count} 个模型",

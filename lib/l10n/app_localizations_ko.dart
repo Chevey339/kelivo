@@ -19878,7 +19878,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get displaySettingsPageModelSelectorRightRailSubtitle =>
-      '하단 공급자 바를 오른쪽 가장자리 레일로 이동합니다. 길게 누르고 세로로 밀어 공급자를 미리 보고 빠르게 이동하세요.';
+      '위아래로 밀어 그룹으로 이동합니다. 공급자 아이콘을 길게 누르고 있으면 해당 공급자의 모델 목록이 열립니다.';
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandTitle => '탭하여 그룹 펼치기';

@@ -35519,10 +35519,10 @@ abstract class AppLocalizations {
   /// **'Right-Side Provider Index'**
   String get displaySettingsPageModelSelectorRightRailTitle;
 
-  /// Explanation under the Right-Side Provider Index switch in mobile Model Selector settings.
+  /// Gesture instructions below the Right-Side Provider Index switch in mobile Model Selector settings. Sliding navigates between groups; a stationary long press on a provider opens the Models tab of its details page.
   ///
   /// In en, this message translates to:
-  /// **'Move the bottom provider bar to a right-edge rail. Hold and slide vertically to preview and jump to providers.'**
+  /// **'Slide up or down to jump to a group. Hold a provider icon still to open its model list.'**
   String get displaySettingsPageModelSelectorRightRailSubtitle;
 
   /// Opt-in switch in mobile Model Selector settings. Only a confirmed tap on a right-side provider index entry temporarily expands that group. Dragging the index preserves folded groups.

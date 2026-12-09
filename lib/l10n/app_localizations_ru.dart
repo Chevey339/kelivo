@@ -20910,7 +20910,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get displaySettingsPageModelSelectorRightRailSubtitle =>
-      'Перенесите нижнюю панель провайдеров на правый край. Удерживайте и проведите вертикально, чтобы просмотреть и перейти к провайдерам.';
+      'Смахивайте вверх или вниз, чтобы перейти к группе. Удерживайте значок провайдера, чтобы открыть список его моделей.';
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandTitle =>

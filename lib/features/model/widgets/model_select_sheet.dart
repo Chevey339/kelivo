@@ -637,6 +637,7 @@ class _ModelPickerState extends State<_ModelPicker> {
         key: _rail,
         stops: stops,
         list: list,
+        onOpenProvider: _providerSettings,
         onJump: (key, {required isTap}) => _jumpTo(
           key,
           animate: isTap,

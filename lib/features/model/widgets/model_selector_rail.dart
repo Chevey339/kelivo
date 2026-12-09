@@ -21,11 +21,13 @@ class _MobileProviderRailBody extends StatefulWidget {
     required this.stops,
     required this.list,
     required this.onJump,
+    required this.onOpenProvider,
   });
 
   final List<_RailStop> stops;
   final Widget list;
   final bool Function(String? key, {required bool isTap}) onJump;
+  final ValueChanged<String> onOpenProvider;
 
   @override
   State<_MobileProviderRailBody> createState() =>
@@ -212,6 +214,13 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
 
   Widget _stop(BuildContext context, int index) {
     final stop = widget.stops[index];
+    final providerKey = stop.providerKey;
+    final VoidCallback? openDetails = providerKey == null
+        ? null
+        : () {
+            Haptics.medium();
+            widget.onOpenProvider(providerKey);
+          };
     final cs = Theme.of(context).colorScheme;
     final icon = stop.providerKey == null
         ? _heart(true, 15, cs.primary)
@@ -236,6 +245,7 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
           label: stop.name,
           excludeSemantics: true,
           onTap: () => _tap(index, _itemCenter(index)),
+          onLongPress: openDetails,
           child: AnimatedContainer(
             width: _itemSize,
             height: _itemSize,
@@ -268,7 +278,7 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
         );
       },
     );
-    return Align(
+    final item = Align(
       alignment: Alignment.topCenter,
       child: AnimatedBuilder(
         animation: _wave,
@@ -287,6 +297,14 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
           );
         },
       ),
+    );
+    if (openDetails == null) return item;
+    return GestureDetector(
+      key: ValueKey(providerKey),
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onLongPress: openDetails,
+      child: item,
     );
   }
 
@@ -369,7 +387,7 @@ class _MobileProviderRailBodyState extends State<_MobileProviderRailBody>
             excludeFromSemantics: true,
             onTapDown: (d) {
               _animateWaveTo(.45, 120);
-              // The finger can still start dragging after a long hold.
+              // Preview until the gesture resolves to a tap, drag or long press.
               final y = d.localPosition.dy;
               _showPreview(_hitIndex(y, height, scrub: false), y);
             },

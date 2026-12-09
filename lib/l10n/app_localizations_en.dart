@@ -20509,7 +20509,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get displaySettingsPageModelSelectorRightRailSubtitle =>
-      'Move the bottom provider bar to a right-edge rail. Hold and slide vertically to preview and jump to providers.';
+      'Slide up or down to jump to a group. Hold a provider icon still to open its model list.';
 
   @override
   String get displaySettingsPageModelSelectorAutoExpandTitle =>

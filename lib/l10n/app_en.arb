@@ -26610,9 +26610,9 @@
   "@displaySettingsPageModelSelectorRightRailTitle": {
     "description": "Switch label in mobile Model Selector settings that replaces the bottom provider dock with a scrubbable right-edge index rail."
   },
-  "displaySettingsPageModelSelectorRightRailSubtitle": "Move the bottom provider bar to a right-edge rail. Hold and slide vertically to preview and jump to providers.",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "Slide up or down to jump to a group. Hold a provider icon still to open its model list.",
   "@displaySettingsPageModelSelectorRightRailSubtitle": {
-    "description": "Explanation under the Right-Side Provider Index switch in mobile Model Selector settings."
+    "description": "Gesture instructions below the Right-Side Provider Index switch in mobile Model Selector settings. Sliding navigates between groups; a stationary long press on a provider opens the Models tab of its details page."
   },
   "displaySettingsPageModelSelectorAutoExpandTitle": "Expand Groups on Tap",
   "@displaySettingsPageModelSelectorAutoExpandTitle": {

@@ -5897,7 +5897,7 @@
   "displaySettingsPageModelSelectorTwoLineTitle": "雙行模型列",
   "displaySettingsPageModelSelectorTwoLineSubtitle": "模型名稱顯示在上方，能力標籤顯示在下方。適合中轉長模型 ID 與多模態模型。",
   "displaySettingsPageModelSelectorRightRailTitle": "右側供應商索引",
-  "displaySettingsPageModelSelectorRightRailSubtitle": "將底部供應商列移至右側索引列。按住並上下滑動即可預覽並跳至供應商。",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "上下滑動可跳至分組，按住供應商圖示不放可開啟該供應商的模型清單。",
   "displaySettingsPageModelSelectorAutoExpandTitle": "點按索引時展開分組",
   "displaySettingsPageModelSelectorAutoExpandSubtitle": "點按右側索引可展開對應分組，滑動時保留原來的摺疊狀態。",
   "modelSelectSheetRailModelCount": "{count} 個模型",
