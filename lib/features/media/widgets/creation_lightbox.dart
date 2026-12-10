@@ -1812,7 +1812,10 @@ class CreationFileImage extends StatelessWidget {
           key: ValueKey(('creation-raster', file)),
           gaplessPlayback: true,
           image: isSvgImageSource(file)
-              ? SvgImageProvider(file)
+              ? SvgImageProvider(
+                  file,
+                  resolveLocalPath: SandboxPathResolver.resolveForIo,
+                )
               : SafeResizeImage.wrap(
                   FileImage(File(file)),
                   width: width,

@@ -164,6 +164,7 @@ class ImageViewerPage extends StatefulWidget {
     this.heroTags,
     this.initialPreview,
     this.dismissOnTap = false,
+    this.resolveLocalPath = SandboxPathResolver.fix,
   }) : assert(heroTags == null || heroTags.length == images.length);
 
   final List<String> images; // local paths, http urls, or data urls
@@ -172,6 +173,7 @@ class ImageViewerPage extends StatefulWidget {
   final Map<String, ImageProvider> imageProviders;
   final List<Object>? heroTags;
   final bool dismissOnTap;
+  final String? Function(String) resolveLocalPath;
 
   /// The already visible thumbnail supplies both the first frame and its aspect ratio.
   final ({ImageProvider provider, Size size})? initialPreview;
@@ -341,6 +343,7 @@ class _ImageViewerPageState extends State<ImageViewerPage>
       _baseProviderCache[source] = SvgImageProvider(
         provider.source,
         currentColor: color,
+        resolveLocalPath: provider.resolveLocalPath,
       );
       _displayProviderCache.remove(source);
       final listener = _imageSizeListeners.remove(source);
@@ -800,6 +803,7 @@ class _ImageViewerPageState extends State<ImageViewerPage>
       return SvgImageProvider(
         src,
         currentColor: Theme.of(context).colorScheme.onSurface,
+        resolveLocalPath: widget.resolveLocalPath,
       );
     }
     if (src.startsWith('http://') || src.startsWith('https://')) {
@@ -819,15 +823,18 @@ class _ImageViewerPageState extends State<ImageViewerPage>
         }
       } catch (_) {}
     }
-    final fixed = SandboxPathResolver.fix(src);
-    // Use a FileImage with a unique key per path so Hero tags remain stable
-    return FileImage(File(fixed));
+    return FileImage(_localImageFile(src));
   }
+
+  // A non-local file URI follows the same error path as a missing image.
+  File _localImageFile(String src) => File(widget.resolveLocalPath(src) ?? '');
 
   Future<Uint8List> _svgPngBytes(String src) {
     final provider = _baseProviderFor(src);
-    return (provider is SvgImageProvider ? provider : SvgImageProvider(src))
-        .pngBytes();
+    final svg = provider is SvgImageProvider
+        ? provider
+        : SvgImageProvider(src, resolveLocalPath: widget.resolveLocalPath);
+    return svg.pngBytes();
   }
 
   bool _canDragDismiss() {
@@ -939,8 +946,7 @@ class _ImageViewerPageState extends State<ImageViewerPage>
           return;
         }
       } else {
-        final local = SandboxPathResolver.fix(src);
-        final file = File(local);
+        final file = _localImageFile(src);
         if (await file.exists()) {
           bytes = await file.readAsBytes();
         } else {
@@ -1111,8 +1117,7 @@ class _ImageViewerPageState extends State<ImageViewerPage>
           return;
         }
       } else {
-        final local = SandboxPathResolver.fix(src);
-        final f = File(local);
+        final f = _localImageFile(src);
         if (await f.exists()) {
           pathToSave = f.path;
         }
@@ -1212,8 +1217,7 @@ class _ImageViewerPageState extends State<ImageViewerPage>
           return null;
         }
       } else {
-        final local = SandboxPathResolver.fix(src);
-        final file = File(local);
+        final file = _localImageFile(src);
         if (await file.exists()) {
           sourcePath = file.path;
           bytes = await file.readAsBytes();
@@ -2191,11 +2195,10 @@ class _ImageViewerPageState extends State<ImageViewerPage>
           return;
         }
       } else {
-        final local = SandboxPathResolver.fix(src);
-        final file = File(local);
+        final file = _localImageFile(src);
         if (await file.exists()) {
           bytes = await file.readAsBytes();
-          final pathExt = p.extension(local);
+          final pathExt = p.extension(file.path);
           if (pathExt.isNotEmpty) ext = pathExt;
         } else {
           if (!mounted) return;

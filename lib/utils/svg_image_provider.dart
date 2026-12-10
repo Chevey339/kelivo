@@ -243,9 +243,11 @@ class SvgImageProvider extends ImageProvider<SvgImageProvider> {
   const SvgImageProvider(
     this.source, {
     this.currentColor = const Color(0xff000000),
+    this.resolveLocalPath = SandboxPathResolver.fix,
   });
   final String source;
   final Color currentColor;
+  final String? Function(String) resolveLocalPath;
 
   @override
   Future<SvgImageProvider> obtainKey(ImageConfiguration configuration) =>
@@ -301,7 +303,9 @@ class SvgImageProvider extends ImageProvider<SvgImageProvider> {
         }
         stream = response;
       } else {
-        stream = File(SandboxPathResolver.fix(source)).openRead();
+        final path = resolveLocalPath(source);
+        if (path == null) throw const FormatException('Expected a local SVG');
+        stream = File(path).openRead();
       }
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in stream.timeout(const Duration(seconds: 15))) {
@@ -387,7 +391,8 @@ class SvgImageProvider extends ImageProvider<SvgImageProvider> {
   bool operator ==(Object other) =>
       other is SvgImageProvider &&
       source == other.source &&
-      currentColor == other.currentColor;
+      currentColor == other.currentColor &&
+      resolveLocalPath == other.resolveLocalPath;
   @override
-  int get hashCode => Object.hash(source, currentColor);
+  int get hashCode => Object.hash(source, currentColor, resolveLocalPath);
 }

@@ -6,6 +6,7 @@ import 'package:Kelivo/core/database/business_settings_router.dart';
 import 'package:Kelivo/core/database/media_repository.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/utils/safe_resize_image.dart';
 import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/media/media_file_store.dart';
@@ -512,6 +513,52 @@ void main() {
         AppSnackBarManager().dismissAll();
         await tester.pumpAndSettle();
         await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'tapping a draft reference opens the viewer at that image (desktop=$desktop)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1120, 760)
+            : const Size(390, 844);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final media = await _pumpCreationGallery(
+          tester,
+          desktop: desktop,
+          withReferences: true,
+        );
+        const first = 'kelivo-file:///generations/batch/refs/0.png';
+        final root = Directory.systemTemp.createTempSync('creation-reference-');
+        addTearDown(() => root.deleteSync(recursive: true));
+        final selected = File('${root.path}/images/logo.png');
+        final managed = File('${SandboxPathResolver.docsDir!}/images/logo.png');
+        for (final file in [selected, managed]) {
+          file.parent.createSync(recursive: true);
+          File(SandboxPathResolver.resolveForIo(first)!).copySync(file.path);
+        }
+        final paths = [first, selected.path];
+        media.setReferences(null, [
+          for (final path in paths) MediaReference(path),
+        ]);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(paths.last)));
+        await tester.pumpAndSettle();
+        final viewer = tester.widget<ImageViewerPage>(
+          find.byType(ImageViewerPage),
+        );
+        expect(viewer.images, paths);
+        expect(viewer.initialIndex, 1);
+        final fullImage = tester.widget<Image>(
+          find.descendant(
+            of: find.byKey(const ValueKey('image-viewer-page-view')),
+            matching: find.byKey(ValueKey((selected.path, 0))),
+          ),
+        );
+        final provider = fullImage.image as SafeResizeImage;
+        expect((provider.imageProvider as FileImage).file.path, selected.path);
       },
     );
 

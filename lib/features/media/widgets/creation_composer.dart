@@ -30,6 +30,8 @@ import '../../../shared/widgets/sliding_segmented_tabs.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
+import '../../../utils/sandbox_path_resolver.dart';
+import '../../chat/pages/image_viewer_page.dart';
 import '../../home/widgets/model_icon.dart';
 import '../../model/pages/default_model_page.dart';
 import '../../model/pages/model_spec_edit_page.dart';
@@ -1663,7 +1665,8 @@ class _ReferenceStripState extends State<_ReferenceStrip> {
       padding: const EdgeInsetsDirectional.only(end: 6),
       child: _ReferenceTile(
         key: ValueKey(references[i].path),
-        ref: references[i],
+        references: references,
+        index: i,
         desktop: desktop,
         unavailable: unavailable || widget.video && i >= limit,
         onRemove: () => widget.onRemove(references[i]),
@@ -1787,12 +1790,14 @@ class _ReferenceStripState extends State<_ReferenceStrip> {
 class _ReferenceTile extends StatefulWidget {
   const _ReferenceTile({
     super.key,
-    required this.ref,
+    required this.references,
+    required this.index,
     required this.desktop,
     required this.unavailable,
     required this.onRemove,
   });
-  final MediaReference ref;
+  final List<MediaReference> references;
+  final int index;
   final bool desktop, unavailable;
   final VoidCallback onRemove;
   @override
@@ -1816,9 +1821,29 @@ class _ReferenceTileState extends State<_ReferenceTile> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                CreationFileImage(widget.ref.path, cacheWidth: 140),
+                Semantics(
+                  button: true,
+                  label:
+                      '${AppLocalizations.of(context)!.creationReferenceImagesLabel} ${widget.index + 1}',
+                  child: IosCardPress(
+                    focusable: true,
+                    baseColor: Colors.transparent,
+                    onTap: () => ImageViewerPage(
+                      images: [for (final ref in widget.references) ref.path],
+                      initialIndex: widget.index,
+                      dismissOnTap: true,
+                      resolveLocalPath: SandboxPathResolver.resolveForIo,
+                    ).open(context),
+                    child: CreationFileImage(
+                      widget.references[widget.index].path,
+                      cacheWidth: 140,
+                    ),
+                  ),
+                ),
                 if (widget.unavailable)
-                  ColoredBox(color: cs.surface.withValues(alpha: .55)),
+                  IgnorePointer(
+                    child: ColoredBox(color: cs.surface.withValues(alpha: .55)),
+                  ),
                 PositionedDirectional(
                   top: 3,
                   end: 3,
