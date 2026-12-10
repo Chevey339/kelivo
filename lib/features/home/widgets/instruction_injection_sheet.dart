@@ -236,7 +236,7 @@ class _SheetTopBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            _NavIconButton(icon: Lucide.ArrowLeft, onTap: onBack),
+            _NavIconButton(icon: Lucide.backArrow(context), onTap: onBack),
             Expanded(
               child: Center(
                 child: Text(
@@ -313,11 +313,13 @@ class _GroupHeader extends StatelessWidget {
               height: 20,
               child: Center(
                 child: AnimatedRotation(
-                  turns: collapsed ? 0.0 : 0.25, // right -> down
+                  turns:
+                      (collapsed ? 0.0 : 0.25) *
+                      Lucide.expandTurnSign(context), // right -> down
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
                   child: Icon(
-                    Lucide.ChevronRight,
+                    Lucide.forwardChevron(context),
                     size: 16,
                     color: textBase.withValues(alpha: 0.7),
                   ),

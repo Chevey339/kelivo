@@ -14,6 +14,7 @@ import '../../core/providers/instruction_injection_provider.dart';
 import '../../shared/widgets/snackbar.dart';
 import '../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../shared/markdown/chat_prose_direction.dart';
 
 class DesktopInstructionInjectionPane extends StatefulWidget {
   const DesktopInstructionInjectionPane({super.key});
@@ -385,6 +386,7 @@ class _InstructionInjectionCardState extends State<_InstructionInjectionCard> {
                     ),
                     const SizedBox(height: 6),
                     Text(
+                      textDirection: chatProseDirection.forText(widget.prompt),
                       widget.prompt,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -729,11 +731,15 @@ class _GroupHeaderState extends State<_GroupHeader> {
                   height: 20,
                   child: Center(
                     child: AnimatedRotation(
-                      turns: widget.collapsed ? 0.0 : 0.25, // right -> down
+                      turns:
+                          (widget.collapsed ? 0.0 : 0.25) *
+                          lucide.Lucide.expandTurnSign(
+                            context,
+                          ), // right -> down
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
                       child: Icon(
-                        lucide.Lucide.ChevronRight,
+                        lucide.Lucide.forwardChevron(context),
                         size: 16,
                         color: cs.onSurface.withValues(alpha: 0.7),
                       ),

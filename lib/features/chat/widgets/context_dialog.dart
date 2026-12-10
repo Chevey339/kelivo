@@ -128,7 +128,7 @@ class ContextActionRow extends StatelessWidget {
             if (showChevron) ...[
               const SizedBox(width: 10),
               Icon(
-                Lucide.ChevronRight,
+                Lucide.forwardChevron(context),
                 size: 17,
                 color: cs.onSurface.withValues(alpha: .35),
               ),

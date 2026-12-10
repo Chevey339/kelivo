@@ -995,11 +995,13 @@ class _DesktopProviderGroupHeaderRowState
           child: Row(
             children: [
               AnimatedRotation(
-                turns: widget.collapsed ? 0.0 : 0.25, // right -> down
+                turns:
+                    (widget.collapsed ? 0.0 : 0.25) *
+                    lucide.Lucide.expandTurnSign(context), // right -> down
                 duration: const Duration(milliseconds: 260),
                 curve: Curves.easeOutCubic,
                 child: Icon(
-                  lucide.Lucide.ChevronRight,
+                  lucide.Lucide.forwardChevron(context),
                   size: 16,
                   color: cs.onSurface.withValues(alpha: 0.7),
                 ),
@@ -7074,11 +7076,15 @@ class _ModelGroupAccordionState extends State<_ModelGroupAccordion> {
                   child: Row(
                     children: [
                       AnimatedRotation(
-                        turns: _open ? 0.25 : 0.0, // right (0) -> down (0.25)
+                        turns:
+                            (_open ? 0.25 : 0.0) *
+                            lucide.Lucide.expandTurnSign(
+                              context,
+                            ), // right (0) -> down (0.25)
                         duration: const Duration(milliseconds: 180),
                         curve: Curves.easeOutCubic,
                         child: Icon(
-                          lucide.Lucide.ChevronRight,
+                          lucide.Lucide.forwardChevron(context),
                           size: 16,
                           color: cs.onSurface.withValues(alpha: 0.9),
                         ),

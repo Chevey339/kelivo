@@ -42,7 +42,7 @@ class ToolsSheetRow extends StatelessWidget {
 
   static Widget chevron(BuildContext context) {
     return Icon(
-      Lucide.ChevronRight,
+      Lucide.forwardChevron(context),
       size: 18,
       color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55),
     );

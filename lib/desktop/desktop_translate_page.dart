@@ -22,6 +22,7 @@ import '../shared/widgets/ios_text_button.dart';
 import '../features/settings/widgets/custom_theme_widgets.dart';
 import '../features/translate/widgets/translation_languages_editor.dart';
 import '../features/translate/widgets/translation_output.dart';
+import '../shared/markdown/chat_prose_direction.dart';
 import '../features/model/widgets/model_select_sheet.dart'
     show showModelSelector;
 import '../features/settings/widgets/language_select_sheet.dart'
@@ -369,22 +370,28 @@ class _DesktopTranslatePageState extends State<DesktopTranslatePage> {
                                     _output.value = '';
                                   },
                                 ),
-                                child: TextField(
-                                  controller: _source,
-                                  keyboardType: TextInputType.multiline,
-                                  maxLines: null,
-                                  expands: true,
-                                  decoration: InputDecoration(
-                                    hintText: l10n.translatePageInputHint,
-                                    hintStyle: paneTextStyle.copyWith(
-                                      color: Theme.of(context).hintColor,
+                                child: ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: _source,
+                                  builder: (context, value, _) => TextField(
+                                    controller: _source,
+                                    textDirection: chatProseDirection.forText(
+                                      value.text,
                                     ),
-                                    border: InputBorder.none,
-                                    isCollapsed: true,
-                                    visualDensity: VisualDensity.standard,
-                                    contentPadding: paneTextPadding,
+                                    keyboardType: TextInputType.multiline,
+                                    maxLines: null,
+                                    expands: true,
+                                    decoration: InputDecoration(
+                                      hintText: l10n.translatePageInputHint,
+                                      hintStyle: paneTextStyle.copyWith(
+                                        color: Theme.of(context).hintColor,
+                                      ),
+                                      border: InputBorder.none,
+                                      isCollapsed: true,
+                                      visualDensity: VisualDensity.standard,
+                                      contentPadding: paneTextPadding,
+                                    ),
+                                    style: paneTextStyle,
                                   ),
-                                  style: paneTextStyle,
                                 ),
                               ),
                             ),

@@ -85,7 +85,11 @@ class BackupScopeTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            Icon(Lucide.ChevronRight, size: 16, color: cs.onSurfaceVariant),
+            Icon(
+              Lucide.forwardChevron(context),
+              size: 16,
+              color: cs.onSurfaceVariant,
+            ),
           ],
         ),
       ),

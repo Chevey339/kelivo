@@ -191,7 +191,9 @@ class _ToolSchemaEditorFormState extends State<ToolSchemaEditorForm> {
                       ),
                     ),
                   Icon(
-                    _paramsExpanded ? Lucide.ChevronDown : Lucide.ChevronRight,
+                    _paramsExpanded
+                        ? Lucide.ChevronDown
+                        : Lucide.forwardChevron(context),
                     size: 16,
                     color: cs.onSurface.withValues(alpha: 0.35),
                   ),

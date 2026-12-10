@@ -588,7 +588,7 @@ class _WorldBookLibraryState extends State<WorldBookLibrary> {
         appBar: AppBar(
           leading: IosIconButton(
             tooltip: l10n.settingsPageBackButton,
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             minSize: 44,
             onTap: () {
               if (selected != null || arranging) {

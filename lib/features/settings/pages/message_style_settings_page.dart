@@ -36,7 +36,7 @@ class MessageStyleSettingsPage extends StatelessWidget {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: IosIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             minSize: 44,
@@ -1249,7 +1249,11 @@ class _PreviewScene extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Icon(Lucide.ChevronRight, size: 16, color: cardStrong),
+                        Icon(
+                          Lucide.forwardChevron(context),
+                          size: 16,
+                          color: cardStrong,
+                        ),
                       ],
                     ),
                   ),

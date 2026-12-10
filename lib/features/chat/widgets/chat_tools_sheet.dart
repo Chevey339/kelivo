@@ -276,11 +276,13 @@ class _ToolsGroup extends StatelessWidget {
                       width: _iconColumn,
                       child: Center(
                         child: AnimatedRotation(
-                          turns: expanded ? 0.25 : 0,
+                          turns:
+                              (expanded ? 0.25 : 0) *
+                              Lucide.expandTurnSign(context),
                           duration: const Duration(milliseconds: 200),
                           curve: Curves.easeOutCubic,
                           child: Icon(
-                            Lucide.ChevronRight,
+                            Lucide.forwardChevron(context),
                             size: 14,
                             color: cs.onSurface.withValues(alpha: 0.4),
                           ),

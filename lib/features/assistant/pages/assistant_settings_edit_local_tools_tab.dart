@@ -477,7 +477,7 @@ class _HealthToolRow extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Icon(
-                          Lucide.ChevronRight,
+                          Lucide.forwardChevron(context),
                           size: 16,
                           color: cs.onSurface.withValues(alpha: 0.35),
                         ),

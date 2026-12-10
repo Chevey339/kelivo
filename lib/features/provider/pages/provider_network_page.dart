@@ -60,7 +60,7 @@ class _ProviderNetworkPageState extends State<ProviderNetworkPage> {
     return Scaffold(
       appBar: AppBar(
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           size: 22,
           minSize: 44,
           semanticLabel: l10n.settingsPageBackButton,

@@ -334,7 +334,7 @@ class _AssistantSettingsEditPageState extends State<AssistantSettingsEditPage>
           leading: Tooltip(
             message: l10n.settingsPageBackButton,
             child: _TactileIconButton(
-              icon: Lucide.ArrowLeft,
+              icon: Lucide.backArrow(context),
               color: cs.onSurface,
               size: 22,
               onTap: () => Navigator.of(context).maybePop(),
@@ -359,7 +359,7 @@ class _AssistantSettingsEditPageState extends State<AssistantSettingsEditPage>
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -566,7 +566,7 @@ class _AssistantDetailSectionPage extends StatelessWidget {
           leading: Tooltip(
             message: l10n.settingsPageBackButton,
             child: IosIconButton(
-              icon: Lucide.ArrowLeft,
+              icon: Lucide.backArrow(context),
               color: cs.onSurface,
               size: 22,
               minSize: 44,
@@ -592,7 +592,7 @@ class _AssistantDetailSectionPage extends StatelessWidget {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: IosIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             minSize: 44,
@@ -632,7 +632,7 @@ class _AssistantTabLayoutPage extends StatelessWidget {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: IosIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             size: 22,
             minSize: 44,
@@ -1378,7 +1378,11 @@ Widget _iosNavRow(
                 ),
               if (accessory != null) accessory,
               if (interactive)
-                Icon(Lucide.ChevronRight, size: 16, color: cs.onSurface),
+                Icon(
+                  Lucide.forwardChevron(context),
+                  size: 16,
+                  color: cs.onSurface,
+                ),
             ],
           ),
         ),

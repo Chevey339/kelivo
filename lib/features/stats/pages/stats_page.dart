@@ -393,7 +393,7 @@ class _StatsPageState extends State<StatsPage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: IosIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             minSize: 44,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),

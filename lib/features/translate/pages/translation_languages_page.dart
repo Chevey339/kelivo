@@ -30,7 +30,7 @@ class TranslationLanguagesPage extends StatelessWidget {
             child: NavigationToolbar(
               middleSpacing: 8,
               leading: IosIconButton(
-                icon: Lucide.ArrowLeft,
+                icon: Lucide.backArrow(context),
                 semanticLabel: l10n.settingsPageBackButton,
                 size: 22,
                 minSize: 44,

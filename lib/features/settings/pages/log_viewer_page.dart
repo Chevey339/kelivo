@@ -178,7 +178,7 @@ class _LogViewerPageState extends State<LogViewerPage>
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Lucide.ArrowLeft, color: cs.onSurface, size: 22),
+          icon: Icon(Lucide.backArrow(context), color: cs.onSurface, size: 22),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(l10n.storageSpaceCategoryLogs),
@@ -391,7 +391,7 @@ class _LogFilesList extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Icon(
-                    Lucide.ChevronRight,
+                    Lucide.forwardChevron(context),
                     color: cs.onSurface.withValues(alpha: 0.30),
                     size: 18,
                   ),
@@ -498,7 +498,7 @@ class _PlainLogContentPageState extends State<_PlainLogContentPage> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Lucide.ArrowLeft, color: cs.onSurface, size: 22),
+          icon: Icon(Lucide.backArrow(context), color: cs.onSurface, size: 22),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(widget.title),
@@ -684,7 +684,7 @@ class _RequestLogFilePageState extends State<_RequestLogFilePage> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Lucide.ArrowLeft, color: cs.onSurface, size: 22),
+          icon: Icon(Lucide.backArrow(context), color: cs.onSurface, size: 22),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(widget.title),
@@ -812,7 +812,7 @@ class _RequestLogDetailLoaderState extends State<_RequestLogDetailLoader> {
       return Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Lucide.ArrowLeft, size: 22),
+            icon: Icon(Lucide.backArrow(context), size: 22),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
         ),
@@ -928,7 +928,7 @@ class _ContextLogFilePageState extends State<_ContextLogFilePage> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Lucide.ArrowLeft, color: cs.onSurface, size: 22),
+          icon: Icon(Lucide.backArrow(context), color: cs.onSurface, size: 22),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(widget.title),
@@ -1413,7 +1413,7 @@ class _ContextSnapshotDetailPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Lucide.ArrowLeft, color: cs.onSurface, size: 22),
+          icon: Icon(Lucide.backArrow(context), color: cs.onSurface, size: 22),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(title),
@@ -2323,7 +2323,7 @@ class _RequestLogDetailPageState extends State<_RequestLogDetailPage> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Lucide.ArrowLeft, color: cs.onSurface, size: 22),
+          icon: Icon(Lucide.backArrow(context), color: cs.onSurface, size: 22),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(

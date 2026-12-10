@@ -73,7 +73,7 @@ class TokenUsagePreview extends StatelessWidget {
                 ),
               ),
             ),
-            icon(Lucide.ChevronRight),
+            icon(Lucide.forwardChevron(context)),
           ],
         ),
       ],

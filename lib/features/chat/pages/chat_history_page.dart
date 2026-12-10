@@ -70,7 +70,7 @@ class _ChatHistoryPageState extends State<ChatHistoryPage>
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Lucide.ArrowLeft),
+          icon: Icon(Lucide.backArrow(context)),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(l10n.chatHistoryPageTitle),

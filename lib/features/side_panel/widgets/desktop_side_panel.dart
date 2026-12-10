@@ -617,11 +617,12 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Positioned(
+            // Mirrored in right-to-left layouts.
+            PositionedDirectional(
               top: 0,
               bottom: 0,
-              left: 0,
-              right: docked ? width : 0,
+              start: 0,
+              end: docked ? width : 0,
               child: Visibility(
                 visible: !expanded,
                 maintainState: true,
@@ -640,10 +641,10 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
                   semanticsLabel: l.sidePanelToggle,
                 ),
               ),
-            Positioned(
+            PositionedDirectional(
               top: 0,
               bottom: 0,
-              right: 0,
+              end: 0,
               width: math.min(_available, width),
               child: Visibility(
                 visible: open,
@@ -772,10 +773,10 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
               ),
             ),
             if (docked)
-              Positioned(
+              PositionedDirectional(
                 top: 0,
                 bottom: 0,
-                right: width - 4.5,
+                end: width - 4.5,
                 width: 9,
                 child: Semantics(
                   slider: true,
@@ -801,8 +802,11 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
                           }.contains(event.logicalKey)) {
                         return KeyEventResult.ignored;
                       }
+                      final growLeft =
+                          Directionality.of(context) == TextDirection.ltr;
                       changeWidth(
-                        event.logicalKey == LogicalKeyboardKey.arrowLeft
+                        (event.logicalKey == LogicalKeyboardKey.arrowLeft) ==
+                                growLeft
                             ? -16
                             : 16,
                       );
@@ -823,9 +827,9 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
                 ),
               ),
             if (_dragWidth != null && docked)
-              Positioned(
+              PositionedDirectional(
                 top: 12,
-                right: width + 16,
+                end: width + 16,
                 child: IgnorePointer(
                   child: Material(
                     color: Color.alphaBlend(

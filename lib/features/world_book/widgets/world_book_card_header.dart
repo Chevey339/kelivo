@@ -54,10 +54,10 @@ class WorldBookCardHeader extends StatelessWidget {
         children: [
           if (selected == null)
             AnimatedRotation(
-              turns: collapsed ? 0 : .25,
+              turns: (collapsed ? 0 : .25) * Lucide.expandTurnSign(context),
               duration: const Duration(milliseconds: 200),
               child: Icon(
-                Lucide.ChevronRight,
+                Lucide.forwardChevron(context),
                 size: 16,
                 color: colors.onSurfaceVariant,
               ),

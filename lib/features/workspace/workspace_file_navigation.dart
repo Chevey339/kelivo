@@ -214,7 +214,7 @@ Future<void> _showDirectory(
         appBar: AppBar(
           title: Text(name),
           leading: IosIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             semanticLabel: AppLocalizations.of(context)!.workspacePreviewBack,
             onTap: () => Navigator.of(context).pop(),
           ),

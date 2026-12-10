@@ -154,7 +154,7 @@ class _SearchServiceEditorPageState extends State<SearchServiceEditorPage> {
           leading: Tooltip(
             message: l10n.searchServicesPageBackTooltip,
             child: _EditorIconButton(
-              icon: Lucide.ArrowLeft,
+              icon: Lucide.backArrow(context),
               semanticLabel: l10n.searchServicesPageBackTooltip,
               onTap: _requestClose,
             ),
@@ -858,7 +858,7 @@ class _SearchServiceEditorPageState extends State<SearchServiceEditorPage> {
                   ),
                 ),
                 Icon(
-                  Lucide.ChevronRight,
+                  Lucide.forwardChevron(context),
                   size: 18,
                   color: cs.onSurface.withValues(alpha: 0.5),
                 ),

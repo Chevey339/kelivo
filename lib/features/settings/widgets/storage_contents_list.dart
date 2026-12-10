@@ -193,7 +193,7 @@ class StorageContentsList extends StatelessWidget {
             appBar: AppBar(
               title: Text(title),
               leading: IosIconButton(
-                icon: Lucide.ArrowLeft,
+                icon: Lucide.backArrow(context),
                 onTap: () => Navigator.of(context).pop(),
               ),
             ),

@@ -82,7 +82,7 @@ class StatsRankCard extends StatelessWidget {
         builder: (context) => Scaffold(
           appBar: AppBar(
             leading: IosIconButton(
-              icon: Lucide.ArrowLeft,
+              icon: Lucide.backArrow(context),
               minSize: 44,
               size: 22,
               tooltip: AppLocalizations.of(context)!.settingsPageBackButton,

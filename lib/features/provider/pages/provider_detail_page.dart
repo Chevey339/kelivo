@@ -163,7 +163,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             semanticLabel: l10n.settingsPageBackButton,
             size: 22,
@@ -814,7 +814,11 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                                 style: TextStyle(fontSize: 15, color: c),
                               ),
                             ),
-                            Icon(Lucide.ChevronRight, size: 16, color: c),
+                            Icon(
+                              Lucide.forwardChevron(context),
+                              size: 16,
+                              color: c,
+                            ),
                           ],
                         ),
                       );
@@ -1484,7 +1488,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                     ),
                     const SizedBox(width: 8),
                   ],
-                  Icon(Lucide.ChevronRight, size: 16, color: c),
+                  Icon(Lucide.forwardChevron(context), size: 16, color: c),
                 ],
               ),
             );
@@ -1653,7 +1657,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                     style: TextStyle(fontSize: 15, color: c),
                   ),
                   const SizedBox(width: 6),
-                  Icon(Lucide.ChevronRight, size: 16, color: c),
+                  Icon(Lucide.forwardChevron(context), size: 16, color: c),
                 ],
               ),
             );
@@ -1710,7 +1714,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Icon(Lucide.ChevronRight, size: 16, color: c),
+                      Icon(Lucide.forwardChevron(context), size: 16, color: c),
                     ],
                   );
                 },

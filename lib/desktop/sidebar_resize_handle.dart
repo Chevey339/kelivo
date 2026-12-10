@@ -83,8 +83,11 @@ class _SidebarResizeHandleState extends State<SidebarResizeHandle>
 
   void _move(double x) {
     if (_pointer == null) return;
-    final delta = x - _lastX;
+    var delta = x - _lastX;
     _lastX = x;
+    // Panels are mirrored in right-to-left layouts, so a drag toward the
+    // start edge means the same as a drag to the left in LTR.
+    if (Directionality.maybeOf(context) == TextDirection.rtl) delta = -delta;
     if (delta != 0) widget.onDrag(delta);
   }
 

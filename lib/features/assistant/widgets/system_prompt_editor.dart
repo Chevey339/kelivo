@@ -501,7 +501,7 @@ class _SystemPromptEditorState extends State<SystemPromptEditor> {
                     ),
                     Text(pageLabel(draft._page)),
                     IosIconButton(
-                      icon: Lucide.ChevronRight,
+                      icon: Lucide.forwardChevron(context),
                       tooltip: material.nextPageTooltip,
                       enabled: draft._page + 1 < draft.pageCount,
                       onTap: () => draft._goTo(draft._page + 1),

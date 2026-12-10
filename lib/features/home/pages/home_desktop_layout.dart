@@ -180,13 +180,14 @@ class HomeDesktopScaffold extends StatelessWidget {
                     onDismiss: onToggleSidebar,
                   ),
                 ),
-              AnimatedPositioned(
+              // Mirrored in right-to-left layouts.
+              AnimatedPositionedDirectional(
                 key: const ValueKey('desktop-chat-sidebar'),
                 duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
                     : _sidebarAnimDuration,
                 curve: _sidebarAnimCurve,
-                left: tabletSidebarOpen ? 0 : -sidebarWidth,
+                start: tabletSidebarOpen ? 0 : -sidebarWidth,
                 top: 0,
                 bottom: 0,
                 width: sidebarWidth,
@@ -206,12 +207,12 @@ class HomeDesktopScaffold extends StatelessWidget {
                 ),
               ),
               if (_isDesktop && !compact)
-                AnimatedPositioned(
+                AnimatedPositionedDirectional(
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : _sidebarAnimDuration,
                   curve: _sidebarAnimCurve,
-                  left: (tabletSidebarOpen ? embeddedSidebarWidth : 0) - 4.5,
+                  start: (tabletSidebarOpen ? embeddedSidebarWidth : 0) - 4.5,
                   top: 0,
                   bottom: 0,
                   width: 9,

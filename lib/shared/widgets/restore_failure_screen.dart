@@ -501,7 +501,7 @@ class _RestoreFailureScreenState extends State<RestoreFailureScreen> {
                     _verifiedCopies[copy.id]!.messageCount,
                   ),
                 ),
-                trailing: const Icon(Lucide.ChevronRight, size: 18),
+                trailing: Icon(Lucide.forwardChevron(context), size: 18),
                 onTap: () => Navigator.of(context).pop(copy),
               );
             },
@@ -1036,7 +1036,7 @@ class _DiagnosticsCard extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
           onPressed: onToggleExpanded,
-          icon: const Icon(Lucide.ChevronRight, size: 16),
+          icon: Icon(Lucide.forwardChevron(context), size: 16),
           label: Text(l10n.startupRecoveryShowDetails),
         ),
       );
@@ -1123,7 +1123,9 @@ class _DiagnosticsCard extends StatelessWidget {
               TextButton.icon(
                 onPressed: onToggleExpanded,
                 icon: Icon(
-                  expanded ? Lucide.ChevronDown : Lucide.ChevronRight,
+                  expanded
+                      ? Lucide.ChevronDown
+                      : Lucide.forwardChevron(context),
                   size: 16,
                 ),
                 label: Text(
@@ -1415,7 +1417,7 @@ class _DangerZone extends StatelessWidget {
               foregroundColor: colors.onSurfaceVariant,
             ),
             icon: Icon(
-              expanded ? Lucide.ChevronDown : Lucide.ChevronRight,
+              expanded ? Lucide.ChevronDown : Lucide.forwardChevron(context),
               size: 16,
             ),
             label: Text(l10n.startupRecoveryDangerZone),

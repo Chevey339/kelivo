@@ -54,7 +54,7 @@ class _MultiKeyManagerPageState extends State<MultiKeyManagerPage> {
         leading: Tooltip(
           message: l10n.settingsPageBackButton,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: cs.onSurface,
             semanticLabel: l10n.settingsPageBackButton,
             onTap: () => Navigator.of(context).maybePop(),
@@ -213,7 +213,7 @@ class _MultiKeyManagerPageState extends State<MultiKeyManagerPage> {
                         style: TextStyle(fontSize: 15, color: c),
                       ),
                       const SizedBox(width: 6),
-                      Icon(Lucide.ChevronRight, size: 16, color: c),
+                      Icon(Lucide.forwardChevron(context), size: 16, color: c),
                     ],
                   ),
                 ],

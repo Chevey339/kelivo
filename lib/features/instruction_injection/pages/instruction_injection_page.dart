@@ -16,6 +16,7 @@ import '../../../core/services/haptics.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../../shared/markdown/chat_prose_direction.dart';
 
 class InstructionInjectionPage extends StatefulWidget {
   const InstructionInjectionPage({super.key});
@@ -195,7 +196,7 @@ class _InstructionInjectionPageState extends State<InstructionInjectionPage> {
         leading: Tooltip(
           message: l10n.instructionInjectionBackTooltip,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: Theme.of(context).colorScheme.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -438,6 +439,11 @@ class _InstructionInjectionPageState extends State<InstructionInjectionPage> {
                                                           height: 8,
                                                         ),
                                                         Text(
+                                                          textDirection:
+                                                              chatProseDirection
+                                                                  .forText(
+                                                                    item.prompt,
+                                                                  ),
                                                           item.prompt,
                                                           maxLines: 2,
                                                           overflow: TextOverflow
@@ -461,7 +467,9 @@ class _InstructionInjectionPageState extends State<InstructionInjectionPage> {
                                                   ),
                                                   const SizedBox(width: 8),
                                                   Icon(
-                                                    Lucide.ChevronRight,
+                                                    Lucide.forwardChevron(
+                                                      context,
+                                                    ),
                                                     size: 16,
                                                     color: Theme.of(context)
                                                         .colorScheme
@@ -515,11 +523,12 @@ class _GroupHeader extends StatelessWidget {
               height: 18,
               child: Center(
                 child: AnimatedRotation(
-                  turns: collapsed ? 0.0 : 0.25,
+                  turns:
+                      (collapsed ? 0.0 : 0.25) * Lucide.expandTurnSign(context),
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
                   child: Icon(
-                    Lucide.ChevronRight,
+                    Lucide.forwardChevron(context),
                     size: 16,
                     color: textBase.withValues(alpha: 0.7),
                   ),

@@ -78,7 +78,7 @@ class _ProviderBalancePageState extends State<ProviderBalancePage> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: Icon(Lucide.ArrowLeft, size: 22),
+          icon: Icon(Lucide.backArrow(context), size: 22),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(l10n.providerDetailPageBalanceTitle),

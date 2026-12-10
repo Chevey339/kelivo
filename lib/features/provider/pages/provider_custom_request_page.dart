@@ -33,7 +33,7 @@ class ProviderCustomRequestPage extends StatelessWidget {
         leading: Padding(
           padding: const EdgeInsets.only(left: 8),
           child: IosIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             size: 22,
             semanticLabel: l10n.settingsPageBackButton,
             minSize: 44,

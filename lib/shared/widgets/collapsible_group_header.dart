@@ -47,11 +47,13 @@ class CollapsibleGroupHeader extends StatelessWidget {
                         const SizedBox(width: 14)
                       else
                         AnimatedRotation(
-                          turns: collapsed ? 0 : .25,
+                          turns:
+                              (collapsed ? 0 : .25) *
+                              Lucide.expandTurnSign(context),
                           duration: const Duration(milliseconds: 200),
                           curve: Curves.easeOutCubic,
                           child: Icon(
-                            Lucide.ChevronRight,
+                            Lucide.forwardChevron(context),
                             size: 14,
                             color: color.withValues(alpha: .45),
                           ),

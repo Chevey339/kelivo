@@ -3416,11 +3416,13 @@ class _GroupHeader extends StatelessWidget {
         child: Row(
           children: [
             AnimatedRotation(
-              turns: collapsed ? 0.0 : 0.25, // right -> down
+              turns:
+                  (collapsed ? 0.0 : 0.25) *
+                  Lucide.expandTurnSign(context), // right -> down
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
               child: Icon(
-                Lucide.ChevronRight,
+                Lucide.forwardChevron(context),
                 size: 16,
                 color: textBase.withValues(alpha: 0.7),
               ),

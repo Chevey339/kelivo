@@ -262,7 +262,7 @@ class _WorkspaceTextPreviewState extends State<WorkspaceTextPreview> {
         if (!page)
           toolbarIcon(
             widget.surface == WorkspacePreviewSurface.dialog
-                ? Lucide.ArrowLeft
+                ? Lucide.backArrow(context)
                 : Lucide.X,
             l.workspaceFilesCancel,
             session.busy ? null : () => session.leave(context),

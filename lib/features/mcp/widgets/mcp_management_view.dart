@@ -949,7 +949,7 @@ class _McpManagementViewState extends State<McpManagementView> {
               tooltip: l10n.mcpPageBackTooltip,
               semanticLabel: l10n.mcpPageBackTooltip,
               onTap: () => Navigator.of(context).maybePop(),
-              icon: Lucide.ArrowLeft,
+              icon: Lucide.backArrow(context),
               minSize: 44,
             ),
         title: title,

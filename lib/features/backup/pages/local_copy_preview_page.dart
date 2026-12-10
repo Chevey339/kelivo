@@ -194,7 +194,7 @@ class _LocalCopyPreviewPageState extends State<LocalCopyPreviewPage> {
 AppBar _previewBar(BuildContext context, String title, String subtitle) =>
     AppBar(
       leading: IosIconButton(
-        icon: Lucide.ArrowLeft,
+        icon: Lucide.backArrow(context),
         minSize: 44,
         size: 22,
         tooltip: AppLocalizations.of(context)!.settingsPageBackButton,
@@ -280,7 +280,11 @@ class _ChatRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(Lucide.ChevronRight, size: 16, color: cs.onSurfaceVariant),
+            Icon(
+              Lucide.forwardChevron(context),
+              size: 16,
+              color: cs.onSurfaceVariant,
+            ),
           ],
         ),
       ),

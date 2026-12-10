@@ -148,7 +148,7 @@ class _QQGroupRow extends StatelessWidget {
             ),
           ),
           Icon(
-            Lucide.ChevronRight,
+            Lucide.forwardChevron(context),
             size: 16,
             color: cs.onSurface.withValues(alpha: 0.6),
           ),

@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/services/haptics.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../../shared/markdown/chat_prose_direction.dart';
 
 class QuickPhrasesPage extends StatefulWidget {
   const QuickPhrasesPage({super.key, this.assistantId});
@@ -92,7 +93,7 @@ class _QuickPhrasesPageState extends State<QuickPhrasesPage> {
         leading: Tooltip(
           message: l10n.quickPhraseBackTooltip,
           child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
+            icon: Lucide.backArrow(context),
             color: Theme.of(context).colorScheme.onSurface,
             size: 22,
             onTap: () => Navigator.of(context).maybePop(),
@@ -274,6 +275,8 @@ class _QuickPhrasesPageState extends State<QuickPhrasesPage> {
                                           ),
                                           const SizedBox(height: 8),
                                           Text(
+                                            textDirection: chatProseDirection
+                                                .forText(phrase.content),
                                             phrase.content,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
@@ -290,7 +293,7 @@ class _QuickPhrasesPageState extends State<QuickPhrasesPage> {
                                     ),
                                     const SizedBox(width: 8),
                                     Icon(
-                                      Lucide.ChevronRight,
+                                      Lucide.forwardChevron(context),
                                       size: 16,
                                       color: Theme.of(context)
                                           .colorScheme

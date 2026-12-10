@@ -338,9 +338,10 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
                             setState(() => _navigationOpen = false),
                       ),
                     ),
-                  Positioned(
+                  // Mirrored in right-to-left layouts.
+                  PositionedDirectional(
                     key: const ValueKey('desktop-navigation'),
-                    left: 0,
+                    start: 0,
                     top: 0,
                     bottom: 0,
                     width: DesktopNavRail.width,

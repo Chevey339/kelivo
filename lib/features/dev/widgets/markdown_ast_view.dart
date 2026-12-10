@@ -66,7 +66,9 @@ class _MarkdownAstViewState extends State<MarkdownAstView> {
                 dense: true,
                 leading: expandable
                     ? Icon(
-                        open ? Lucide.ChevronDown : Lucide.ChevronRight,
+                        open
+                            ? Lucide.ChevronDown
+                            : Lucide.forwardChevron(context),
                         size: 16,
                       )
                     : const SizedBox(width: 16),

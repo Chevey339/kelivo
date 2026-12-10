@@ -94,7 +94,7 @@ class _StatsConversationCardState extends State<StatsConversationCard> {
           child: Row(
             children: [
               Icon(
-                open ? Lucide.ChevronDown : Lucide.ChevronRight,
+                open ? Lucide.ChevronDown : Lucide.forwardChevron(context),
                 size: 16,
                 color: cs.onSurface.withValues(alpha: 0.62),
               ),

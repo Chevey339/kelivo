@@ -4001,7 +4001,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                               Icon(
                                 widget.translationExpanded
                                     ? Lucide.ChevronDown
-                                    : Lucide.ChevronRight,
+                                    : Lucide.forwardChevron(context),
                                 size: 18,
                                 color: fg.strong,
                               ),
@@ -4729,7 +4729,7 @@ class _BranchSelector extends StatelessWidget {
               size: 16,
               enabled: canNext,
               color: cs.onSurface,
-              icon: Lucide.ChevronRight,
+              icon: Lucide.forwardChevron(context),
               onTap: canNext ? onNext : null,
             ),
           ),
@@ -5741,7 +5741,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
     );
 
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       widthFactor: fillWidth ? null : 1,
       child: ChatSurfaceTheme(palette: fg, child: card),
     );
@@ -5803,8 +5803,9 @@ class _TimelineStepShell extends StatelessWidget {
     final header = Stack(
       children: [
         headerContent,
-        Positioned(
-          left: 0,
+        // The icon column follows the reading direction.
+        PositionedDirectional(
+          start: 0,
           top: 0,
           bottom: 0,
           width: _timelineIconColumnWidth,
@@ -5874,8 +5875,8 @@ class _TimelineStepBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = visible
         ? Padding(
-            padding: EdgeInsets.only(
-              left: timelineStepContentInset,
+            padding: EdgeInsetsDirectional.only(
+              start: timelineStepContentInset,
               top: 4,
               bottom: bottomPadding,
             ),
@@ -5886,8 +5887,8 @@ class _TimelineStepBody extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         if (!isLast)
-          Positioned(
-            left: _timelineLineX,
+          PositionedDirectional(
+            start: _timelineLineX,
             top: 0,
             bottom: 0,
             child: SizedBox(
@@ -5963,7 +5964,7 @@ class _TimelineAnimatedSizeState extends State<_TimelineAnimatedSize> {
     return AnimatedSize(
       duration: const Duration(milliseconds: 300),
       curve: widget.curve,
-      alignment: Alignment.topLeft,
+      alignment: AlignmentDirectional.topStart,
       child: body,
     );
   }
@@ -7047,7 +7048,11 @@ class _ChainOfThoughtBrowserGroupState
             action.hasPage && action.url.isNotEmpty && action.url != previousUrl
             ? BrowserFavicon(url: action.url, size: 14)
             : null,
-        indicator: Icon(Lucide.ChevronRight, size: 16, color: fg.muted),
+        indicator: Icon(
+          Lucide.forwardChevron(context),
+          size: 16,
+          color: fg.muted,
+        ),
         content: content.isEmpty
             ? null
             : Column(
@@ -7528,7 +7533,7 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
             )
           : awaitingWorkspaceApproval
           ? null
-          : Icon(Lucide.ChevronRight, size: 16, color: fg.muted),
+          : Icon(Lucide.forwardChevron(context), size: 16, color: fg.muted),
       content: content,
       contentVisible: content != null && (!_isAskUser || askUserExpanded),
       expectContent:
@@ -7724,8 +7729,11 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                   size: 14,
                   padding: const EdgeInsets.all(7),
                   semanticLabel: l10n.mcpPageDetails,
-                  builder: (color) =>
-                      Icon(Lucide.ChevronRight, size: 14, color: color),
+                  builder: (color) => Icon(
+                    Lucide.forwardChevron(context),
+                    size: 14,
+                    color: color,
+                  ),
                   onTap: () => _showToolDetail(context, widget.part),
                 ),
               ],
@@ -8956,10 +8964,16 @@ class _ReasoningSectionState extends State<_ReasoningSection> {
             // No header marquee; content area handles scrolling when loading
             const Spacer(),
             AnimatedRotation(
-              turns: widget.expanded ? 0.25 : 0.0, // right -> down
+              turns:
+                  (widget.expanded ? 0.25 : 0.0) *
+                  Lucide.expandTurnSign(context), // right -> down
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeInOutCubic,
-              child: Icon(Lucide.ChevronRight, size: 18, color: fg.strong),
+              child: Icon(
+                Lucide.forwardChevron(context),
+                size: 18,
+                color: fg.strong,
+              ),
             ),
           ],
         ),

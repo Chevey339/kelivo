@@ -263,7 +263,7 @@ class McpServerCard extends StatelessWidget {
                       else if (onMore == null)
                         ExcludeSemantics(
                           child: Icon(
-                            Lucide.ChevronRight,
+                            Lucide.forwardChevron(context),
                             size: 16,
                             color: cs.onSurface.withValues(
                               alpha: server.enabled ? .4 : .22,

@@ -2249,7 +2249,7 @@ class _EditServiceDialogState extends State<_EditServiceDialog> {
               ),
               const SizedBox(width: 4),
               Icon(
-                lucide.Lucide.ChevronRight,
+                lucide.Lucide.forwardChevron(context),
                 size: 16,
                 color: cs.onSurface.withValues(alpha: 0.5),
               ),

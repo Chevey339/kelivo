@@ -62,7 +62,7 @@ class _ProotOptionsPageState extends State<ProotOptionsPage> {
       appBar: AppBar(
         title: Text(l10n.workspaceEnvProotOptions),
         leading: IosIconButton(
-          icon: Lucide.ArrowLeft,
+          icon: Lucide.backArrow(context),
           onTap: () => Navigator.of(context).maybePop(),
         ),
       ),

@@ -83,7 +83,7 @@ class _ModelAvatarFieldState extends State<ModelAvatarField> {
               const SizedBox(width: 12),
               Expanded(child: Text(l10n.modelAvatarTitle)),
               Icon(
-                Lucide.ChevronRight,
+                Lucide.forwardChevron(context),
                 size: 16,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
