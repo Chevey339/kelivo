@@ -143,6 +143,34 @@ void main() {
     addTearDown(mcp.dispose);
   });
 
+  test(
+    'local process approval lists ordinary arguments and masks credentials',
+    () async {
+      final operation = run(
+        'mcp add --name Local --transport stdio --command node --enabled false '
+        '--arg server.js --arg --token --arg example-private-value --arg --password=example-inline-value',
+      );
+      await pumpEventQueue(times: 100);
+      final pending = approvals.pendingRequests.single;
+      expect(pending.arguments['arguments'], [
+        'server.js',
+        '--token',
+        '[redacted]',
+        '--password=[redacted]',
+      ]);
+      expect(
+        jsonEncode(pending.arguments),
+        isNot(contains('example-private-value')),
+      );
+      expect(
+        jsonEncode(pending.arguments),
+        isNot(contains('example-inline-value')),
+      );
+      approvals.deny(pending.toolCallId, conversationId: 'chat');
+      expect(data(await operation)['status'], 'denied');
+    },
+  );
+
   test('opt-in schema, hierarchical help, strict parsing and ranges', () async {
     expect(
       assistants.getById(aid)!.localToolIds,

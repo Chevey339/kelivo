@@ -270,6 +270,8 @@ class CreationAction extends StatelessWidget {
     this.foreground,
     this.fill,
     this.minHeight,
+    this.borderRadius,
+    this.horizontalPadding,
   });
   final VoidCallback? onPressed;
   final Widget child;
@@ -277,7 +279,7 @@ class CreationAction extends StatelessWidget {
   final CreationActionTone tone;
   final bool small, pill;
   final Color? foreground, fill;
-  final double? minHeight;
+  final double? minHeight, borderRadius, horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -312,14 +314,15 @@ class CreationAction extends StatelessWidget {
           pressedScale: .98,
           duration: handoffDuration(context, 140),
           borderRadius: BorderRadius.circular(
-            pill
-                ? 99
-                : small
-                ? 9
-                : 11,
+            borderRadius ??
+                (pill
+                    ? 99
+                    : small
+                    ? 9
+                    : 11),
           ),
           padding: EdgeInsets.symmetric(
-            horizontal: small ? 10 : 12,
+            horizontal: horizontalPadding ?? (small ? 10 : 12),
             vertical: pill
                 ? 8
                 : small

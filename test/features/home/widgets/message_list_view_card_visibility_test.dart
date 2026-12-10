@@ -1088,6 +1088,58 @@ void main() {
   );
 
   testWidgets(
+    'app control history reserves space only for a visible facts preview',
+    (tester) async {
+      Future<double> estimate(
+        String output, {
+        bool summary = false,
+        bool read = false,
+      }) {
+        final message = ChatMessage(
+          id: 'operation',
+          role: 'assistant',
+          content: '',
+          conversationId: 'c1',
+        );
+        return _estimateExtent(
+          tester,
+          message: message,
+          showToolResultSummary: summary,
+          toolParts: {
+            message.id: [
+              ToolUIPart(
+                id: 'call',
+                toolName: 'kelivo',
+                arguments: const {},
+                content: output,
+                metadata: {
+                  'appControl': {
+                    'read': read,
+                    'facts': [read ? '0' : 'Changed'],
+                  },
+                },
+              ),
+            ],
+          },
+        );
+      }
+
+      final output = List.filled(
+        180,
+        'Long output\n![](example.png)',
+      ).join('\n');
+      final header = await estimate('ok');
+      expect(await estimate(output), header);
+      expect(await estimate(output, summary: true, read: true), header);
+      expect(
+        await estimate(output, summary: true),
+        await estimate('ok', summary: true),
+      );
+      expect(await estimate('ok', summary: true), greaterThan(header));
+    },
+  );
+
+  testWidgets(
     'pending approval is conversation-scoped and reserves the approval card',
     (tester) async {
       final approval = ToolApprovalService();

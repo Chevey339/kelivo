@@ -114,22 +114,241 @@ String _controlFact(AppLocalizations l, String text) {
   return '$label  $value';
 }
 
+List<String> _controlApprovalLines(
+  AppLocalizations l,
+  Map data, {
+  required bool compact,
+}) {
+  final effects = (data['effects'] as List? ?? const []).whereType<String>();
+  final assistants = effects.where((effect) => effect.startsWith('assistant '));
+  return [
+    for (final effect in effects)
+      if (!effect.startsWith('assistant ')) _controlEffect(l, effect),
+    if (data['executable'] != null)
+      [data['executable'], ...?data['arguments'] as List?].join(' '),
+    for (final key in ['detail', 'destination', 'schedule'])
+      if (data[key] != null) data[key].toString(),
+    if (assistants.isNotEmpty) assistants.join(compact ? ' · ' : '\n'),
+  ];
+}
+
+int? _controlReadCount(Map? data) => switch (data) {
+  {'read': true, 'facts': [final String count]} => int.tryParse(count),
+  _ => null,
+};
+
+bool _hasControlPreview(Map? data) {
+  final facts = data?['facts'];
+  return facts is List &&
+      _controlReadCount(data) == null &&
+      facts.whereType<String>().take(3).any((s) => s.isNotEmpty);
+}
+
+/// Used by the history list and by virtualized steps inside a long reply.
+double estimateAppControlStepExtent(
+  BuildContext context, {
+  required Map? data,
+  required ToolApprovalRequest? approval,
+  required bool showSummary,
+  required double bodyWidth,
+  required double fontScale,
+}) {
+  final header = 16.0 + math.max(18.0, 19.0 * fontScale);
+  if (approval == null) {
+    return header +
+        (showSummary && _hasControlPreview(data) ? 12 + 17 * fontScale : 0);
+  }
+  final l = AppLocalizations.of(context)!;
+  final style = Theme.of(context).textTheme.bodySmall;
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: TextScaler.linear(fontScale),
+    maxLines: 2,
+    ellipsis: '…',
+  );
+  try {
+    // Body insets, the gap before the actions, and the approval button row.
+    var height = header + 12 + 8 + math.max(34.0, 19 * fontScale);
+    for (final text in [
+      l.appControlImpact,
+      ..._controlApprovalLines(l, approval.arguments, compact: true),
+    ]) {
+      painter.text = TextSpan(text: text, style: style);
+      painter.layout(maxWidth: math.max(1.0, bodyWidth));
+      height += painter.height;
+    }
+    return height;
+  } finally {
+    painter.dispose();
+  }
+}
+
+Widget _controlApprovalFacts(
+  BuildContext context,
+  Map data, {
+  required bool compact,
+}) {
+  final l = AppLocalizations.of(context)!;
+  final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+    color: compact ? chatSurfaceForegroundPalette(context).body : null,
+  );
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (!compact)
+        Text(
+          _controlTitle(l, const {}, data, approval: true),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      Text(
+        l.appControlImpact,
+        style: style?.copyWith(fontWeight: AppFontWeights.semibold),
+      ),
+      for (final text in _controlApprovalLines(l, data, compact: compact))
+        Text(
+          text,
+          style: style,
+          maxLines: compact ? 2 : null,
+          overflow: compact ? TextOverflow.ellipsis : null,
+        ),
+    ],
+  );
+}
+
+Widget? _controlDetailHeader(
+  BuildContext context,
+  ToolUIPart part,
+  ToolApprovalRequest? approval,
+) {
+  if (approval != null) {
+    final approvals = context.read<ToolApprovalService>();
+    return ListenableBuilder(
+      listenable: approvals,
+      child: _controlApprovalFacts(context, approval.arguments, compact: false),
+      builder: (detailContext, facts) {
+        final active = approvals.pendingFor(
+          toolCallId: approval.toolCallId,
+          conversationId: approval.conversationId,
+        );
+        if (identical(active, approval)) return facts!;
+        final route = ModalRoute.of(detailContext);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (route != null && route.isActive) {
+            route.navigator?.removeRoute(route);
+          }
+        });
+        return const SizedBox.shrink();
+      },
+    );
+  }
+  final data = part.metadata?['appControl'];
+  if (data is! Map || data['read'] == true) return null;
+  final l = AppLocalizations.of(context)!;
+  final facts = (data['facts'] as List? ?? const [])
+      .whereType<String>()
+      .map((s) => _controlFact(l, s))
+      .toList();
+  final undone = data['status'] == 'undone';
+  final fillKey = undone ? null : data['fillKey'];
+  if (facts.isEmpty && fillKey is! String) return null;
+  final navigator = Navigator.of(context, rootNavigator: true);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (facts.isNotEmpty)
+        Text(
+          facts.join('\n'),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            decoration: undone ? TextDecoration.lineThrough : null,
+          ),
+        ),
+      if (fillKey is String)
+        CreationAction(
+          small: true,
+          icon: const Icon(LucideIcons.keyRound),
+          onPressed: () {
+            if (!navigator.mounted) return;
+            navigator.pop();
+            openAppControlPage(
+              navigator.context,
+              'providers',
+              providerId: fillKey,
+              providerName: data['target'] as String?,
+            );
+          },
+          child: Text(l.appControlFillKey),
+        ),
+    ],
+  );
+}
+
 class _AppControlStep extends StatefulWidget {
   const _AppControlStep({
     required this.part,
     required this.conversationId,
+    required this.messageStreaming,
     this.first = true,
     this.last = true,
   });
   final ToolUIPart part;
   final String conversationId;
-  final bool first, last;
+  final bool first, last, messageStreaming;
   @override
   State<_AppControlStep> createState() => _AppControlStepState();
 }
 
 class _AppControlStepState extends State<_AppControlStep> {
-  bool expanded = false, busy = false;
+  bool busy = false;
+  ToolApprovalService? _approvals;
+  ToolApprovalRequest? _pending;
+
+  void _watchApproval() {
+    final next = widget.messageStreaming && widget.part.loading
+        ? context.read<ToolApprovalService>()
+        : null;
+    if (!identical(_approvals, next)) {
+      _approvals?.removeListener(_approvalChanged);
+      _approvals = next;
+      next?.addListener(_approvalChanged);
+    }
+    _pending = _activeRequest();
+  }
+
+  ToolApprovalRequest? _activeRequest() => _approvals?.pendingForRunningCall(
+    conversationId: widget.conversationId,
+    toolCallId: widget.part.id,
+    toolName: widget.part.toolName,
+    loading: widget.part.loading,
+  );
+
+  void _approvalChanged() {
+    final pending = _activeRequest();
+    if (identical(_pending, pending)) return;
+    final frames = ViewportBlockList.layoutFramesForChildResize(context);
+    preserveScrollLayoutAnchor(context, layoutFrames: frames);
+    _TimelineAnimatedSize.snapAncestors(context, frames);
+    setState(() => _pending = pending);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _watchApproval();
+  }
+
+  @override
+  void didUpdateWidget(_AppControlStep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _watchApproval();
+  }
+
+  @override
+  void dispose() {
+    _approvals?.removeListener(_approvalChanged);
+    super.dispose();
+  }
+
   Future<void> undo(Map receipt) async {
     if (busy) return;
     final message = _ToolMessageScope.maybeOf(context)?.message;
@@ -179,10 +398,7 @@ class _AppControlStepState extends State<_AppControlStep> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!, p = widget.part;
-    final pending = context.select<ToolApprovalService, ToolApprovalRequest?>(
-      (a) =>
-          a.pendingFor(toolCallId: p.id, conversationId: widget.conversationId),
-    );
+    final pending = _pending;
     final data =
         pending?.arguments ?? (p.metadata?['appControl'] as Map?) ?? const {};
     final status = data['status'];
@@ -190,44 +406,71 @@ class _AppControlStepState extends State<_AppControlStep> {
         cs = Theme.of(context).colorScheme;
     final gone = status == 'undone',
         failed = status == 'error' || status == 'denied';
-    final running = p.loading && pending == null;
+    final running = widget.messageStreaming && p.loading && pending == null;
     final color = failed
         ? cs.error
         : gone
         ? fg.muted
         : fg.strong;
-    final facts = (data['facts'] as List? ?? [])
-        .whereType<String>()
-        .map((s) => _controlFact(l, s))
-        .toList();
     final command =
         (pending?.arguments['command'] ?? p.arguments['command'] ?? '')
             .toString();
-    final small = TextStyle(fontSize: 12, color: fg.body, height: 1.4);
+    final small = TextStyle(fontSize: 12, color: fg.medium);
     final object =
-        data['object'] as String? ?? (command.split(' ').elementAtOrNull(1));
-    final extra = pending != null
-        ? Text(l.toolApprovalPending, style: small.copyWith(color: fg.accent))
-        : data['undo'] is Map
-        ? TextButton.icon(
-            onPressed: busy ? null : () => undo(data['undo']),
-            icon: const Icon(LucideIcons.undo2, size: 13),
-            label: Text(l.toolPermissionUndo),
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-            ),
-          )
-        : gone || failed
-        ? Text(
-            gone
-                ? l.contextOperationUndone
-                : status == 'denied'
-                ? l.workspaceToolDenied
-                : l.appControlFailed,
-            style: small.copyWith(color: color),
-          )
-        : null;
+        data['object'] as String? ?? command.split(' ').elementAtOrNull(1);
+    final receipt = data['undo'];
+    final fillKey = gone ? null : data['fillKey'];
+    final facts = data['facts'];
+    final count = _controlReadCount(data);
+    final statusLabel = pending != null
+        ? l.toolApprovalPending
+        : gone
+        ? l.contextOperationUndone
+        : failed
+        ? (status == 'denied' ? l.workspaceToolDenied : l.appControlFailed)
+        : count?.toString();
+    final hasAction = receipt is Map || fillKey is String;
+    final summaries = context.select<SettingsProvider, bool>(
+      (s) => s.showToolResultSummary,
+    );
+    final preview =
+        summaries && pending == null && count == null && facts is List
+        ? facts
+              .whereType<String>()
+              .take(3)
+              .map((fact) => _controlFact(l, fact))
+              .join(' · ')
+        : '';
+    final Widget? body;
+    if (pending != null) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _controlApprovalFacts(context, pending.arguments, compact: true),
+          const SizedBox(height: 8),
+          ToolApprovalActions(
+            request: pending,
+            conversationId: widget.conversationId,
+          ),
+        ],
+      );
+    } else if (preview.isNotEmpty) {
+      body = Text(
+        preview,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: small.copyWith(
+          color: fg.body,
+          decoration: gone ? TextDecoration.lineThrough : null,
+        ),
+      );
+    } else {
+      body = null;
+    }
+    final canInspect =
+        !widget.messageStreaming ||
+        pending != null ||
+        (!p.loading && !p.inputStreaming);
     return _TimelineStepShell(
       icon: Icon(
         failed ? LucideIcons.circleAlert : _controlIcon(object),
@@ -238,7 +481,7 @@ class _AppControlStepState extends State<_AppControlStep> {
         enabled: running,
         child: Text(
           _controlTitle(l, p.arguments, data, approval: pending != null),
-          maxLines: 2,
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 13,
@@ -249,106 +492,61 @@ class _AppControlStepState extends State<_AppControlStep> {
       ),
       isFirst: widget.first,
       isLast: widget.last,
-      extra: extra,
-      onTap: pending != null
+      extra: statusLabel == null
           ? null
-          : () => setState(() => expanded = !expanded),
-      indicator: pending != null
-          ? null
-          : Icon(
-              expanded ? Lucide.ChevronUp : Lucide.ChevronRight,
-              size: 15,
-              color: fg.muted,
-            ),
-      contentVisible: true,
-      expectContent: true,
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (pending != null) ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: fg.muted.withValues(alpha: .08),
-                borderRadius: BorderRadius.circular(9),
+          : Text(
+              statusLabel,
+              style: small.copyWith(
+                color: pending != null
+                    ? fg.accent
+                    : failed
+                    ? cs.error
+                    : fg.medium,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _controlTitle(l, {}, data, approval: true),
-                    style: small.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    l.appControlImpact,
-                    style: small.copyWith(color: fg.muted),
-                  ),
-                  for (final e
-                      in (data['effects'] as List? ?? []).whereType<String>())
-                    Text(_controlEffect(l, e), style: small),
-                  if (data['executable'] != null)
-                    SelectableText(
-                      [
-                        data['executable'],
-                        ...?data['arguments'] as List?,
-                      ].join(' '),
-                      style: small.copyWith(fontFamily: 'monospace'),
+            ),
+      trailingAction: !hasAction
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (fillKey is String)
+                  IosIconButton(
+                    icon: LucideIcons.keyRound,
+                    size: 15,
+                    minSize: 26,
+                    padding: EdgeInsets.zero,
+                    color: fg.strong,
+                    tooltip: l.appControlFillKey,
+                    semanticLabel: l.appControlFillKey,
+                    onTap: () => openAppControlPage(
+                      context,
+                      'providers',
+                      providerId: fillKey,
+                      providerName: data['target'] as String?,
                     ),
-                  for (final k in ['detail', 'destination', 'schedule'])
-                    if (data[k] != null) Text(data[k].toString(), style: small),
-                ],
-              ),
+                  ),
+                if (fillKey is String && receipt is Map)
+                  const SizedBox(width: 4),
+                if (receipt is Map)
+                  CreationAction(
+                    small: true,
+                    minHeight: 26,
+                    horizontalPadding: 8,
+                    foreground: fg.strong,
+                    icon: const Icon(LucideIcons.undo2),
+                    onPressed: busy ? null : () => undo(receipt),
+                    child: Text(l.toolPermissionUndo),
+                  ),
+              ],
             ),
-            SelectableText(
-              command,
-              style: small.copyWith(fontFamily: 'monospace'),
-            ),
-            ToolApprovalActions(
-              request: pending,
-              conversationId: widget.conversationId,
-            ),
-          ] else ...[
-            if (facts.isNotEmpty)
-              Text(
-                (expanded ? facts : facts.take(3)).join('\n'),
-                maxLines: expanded ? null : 3,
-                overflow: expanded
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
-                style: small.copyWith(
-                  decoration: gone ? TextDecoration.lineThrough : null,
-                ),
-              ),
-            if (!expanded && facts.length > 3)
-              Text(
-                l.appControlMoreDetails(facts.length - 3),
-                style: small.copyWith(color: fg.muted),
-              ),
-            if (data['fillKey'] case final String id when !gone)
-              TextButton(
-                onPressed: () => openAppControlPage(
-                  context,
-                  'providers',
-                  providerId: id,
-                  providerName: data['target'],
-                ),
-                child: Text(l.appControlFillKey),
-              ),
-            if (expanded ||
-                failed ||
-                p.inputStreaming && command.isNotEmpty) ...[
-              if (command.isNotEmpty)
-                SelectableText(
-                  command,
-                  style: small.copyWith(fontFamily: 'monospace'),
-                ),
-              if (p.content?.isNotEmpty == true)
-                SelectableText(p.content!, style: small),
-            ],
-          ],
-        ],
-      ),
+      indicator: canInspect
+          ? Icon(Lucide.ChevronRight, size: 16, color: fg.muted)
+          : null,
+      onTap: canInspect
+          ? () => _showToolDetail(context, p, approval: pending)
+          : null,
+      contentVisible: body != null,
+      content: body,
     );
   }
 }

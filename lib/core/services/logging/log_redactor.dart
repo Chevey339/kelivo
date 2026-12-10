@@ -80,6 +80,11 @@ class LogRedactor {
   );
   static final RegExp _camelCaseRe = RegExp(r'(?<=[a-z0-9])(?=[A-Z])');
   static final RegExp _nameSepRe = RegExp(r'[-_.\s]+');
+  static final RegExp _attachedCredentialArgument = RegExp(
+    r'^-(?:[HuU][^:]+:|[be][^=]+=)',
+  );
+  static final RegExp _leadingDashes = RegExp(r'^-+');
+  static final RegExp _nonOptionCharacters = RegExp(r'[:/\s]');
 
   static Map<String, String> redactHeaders(Map<String, String> headers) {
     return headers.map((name, value) {
@@ -117,6 +122,46 @@ class LogRedactor {
 
   static String redactText(String text) {
     return _redactKnownPrefixes(_redactUrlByRegex(_redactUserInfo(text)));
+  }
+
+  /// Keep command options legible in an approval without displaying their credentials.
+  static List<String> redactCommandArguments(Iterable<String> arguments) {
+    final visible = <String>[];
+    var maskNext = false;
+    for (final argument in arguments) {
+      if (maskNext) {
+        visible.add('[redacted]');
+        maskNext = false;
+        continue;
+      }
+      if (_attachedCredentialArgument.hasMatch(argument)) {
+        visible.add('${argument.substring(0, 2)}[redacted]');
+        continue;
+      }
+      final separator = argument.indexOf('=');
+      final name = separator < 0 ? argument : argument.substring(0, separator);
+      final option = name.replaceFirst(_leadingDashes, '').toLowerCase();
+      final sensitive =
+          _isSensitiveName(option) ||
+          const {
+            'header',
+            'headers',
+            'env',
+            'cookies',
+            'user',
+            'proxy-user',
+            'pass',
+            'passwd',
+          }.contains(option) ||
+          const {'-H', '-b', '-u', '-U', '-e'}.contains(name);
+      if (sensitive && separator > 0 && !name.contains(_nonOptionCharacters)) {
+        visible.add('$name=[redacted]');
+      } else {
+        visible.add(redactText(argument));
+        maskNext = sensitive && argument.startsWith('-') && separator < 0;
+      }
+    }
+    return visible;
   }
 
   static String maskSecret(String value) {

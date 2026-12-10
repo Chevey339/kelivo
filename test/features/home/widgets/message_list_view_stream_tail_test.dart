@@ -164,6 +164,116 @@ void main() {
     },
   );
 
+  testWidgets(
+    'app control keeps the reading line stable during approval changes and tool details',
+    (tester) async {
+      tester.view.physicalSize = const Size(440, 450);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey<_ProbeHarnessState>();
+      await tester.pumpWidget(_ProbeHarness(key: key));
+      final state = key.currentState!;
+      final pending = ToolCallPart(
+        jsonEncode({
+          'id': 'approval',
+          'name': 'kelivo',
+          'arguments': {
+            'description': 'Check selected provider',
+            'command': 'kelivo provider remove Relay',
+          },
+        }),
+      );
+      final parts = [
+        pending,
+        for (var i = 0; i < 22; i++)
+          ToolCallPart(
+            jsonEncode({
+              'id': 'edit-$i',
+              'name': 'kelivo',
+              'arguments': {'description': 'Read position $i'},
+              'content': 'Saved change $i',
+              'metadata': {
+                'appControl': {'status': 'done', 'read': false},
+              },
+            }),
+          ),
+      ];
+      state.pushParts(parts);
+      Future<void> frames() async {
+        for (var i = 0; i < 26; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      await frames();
+      final marker = find.text('Read position 10');
+      await Scrollable.ensureVisible(tester.element(marker), alignment: .28);
+      state.scrollCtrl.handleUserScrollIntent();
+      await frames();
+      final approvals = tester.element(marker).read<ToolApprovalService>();
+      final y = tester.getTopLeft(marker).dy;
+      expect(y, inInclusiveRange(0, 449));
+      final decision = approvals.requestApproval(
+        toolName: 'kelivo',
+        toolCallId: 'approval',
+        conversationId: 'conversation-1',
+        arguments: {
+          'object': 'provider',
+          'action': 'remove',
+          'target': 'Relay',
+          'effects': [
+            'default',
+            'translation',
+            'currentConversation',
+            'delete',
+          ],
+        },
+      );
+      const wheelDelta = 24.0;
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(find.byType(MessageListView)),
+          scrollDelta: const Offset(0, wheelDelta),
+        ),
+      );
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(
+          tester.getTopLeft(marker).dy,
+          closeTo(y - wheelDelta, 1),
+          reason: 'approval opened, frame $i',
+        );
+      }
+      await tester.tap(marker);
+      await frames();
+      final detail = find.text('Saved change 10');
+      expect(detail, findsOneWidget);
+      approvals.deny('approval', conversationId: 'conversation-1');
+      expect((await decision).approved, false);
+      parts[0] = ToolCallPart(
+        jsonEncode({
+          'id': 'approval',
+          'name': 'kelivo',
+          'arguments': {'description': 'Check selected provider'},
+          'content': 'Denied',
+          'metadata': {
+            'appControl': {'status': 'denied'},
+          },
+        }),
+      );
+      state.pushParts(parts.toList());
+      await frames();
+      Navigator.of(tester.element(detail)).pop();
+      await frames();
+      expect(
+        tester.getTopLeft(marker).dy,
+        closeTo(y - wheelDelta, 1),
+        reason: 'closing details after a result arrived',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final input in ['touch', 'wheel', 'keyboard']) {
     testWidgets(
       '$input scroll up stays put through idle and more stream output',

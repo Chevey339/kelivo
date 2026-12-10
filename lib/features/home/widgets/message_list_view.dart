@@ -1014,10 +1014,8 @@ class _MessageListViewState extends State<MessageListView> {
       partsArrivalOrdered: message.isStreaming,
       inlineThinkingExpanded: !settings.collapseThinking,
     );
-    bool isPending(TimelineToolRef tool) => _isPendingApproval(
-      conversationId: message.conversationId,
-      toolCallId: tool.providerId,
-    );
+    bool isPending(TimelineToolRef tool) =>
+        _pendingApproval(message, tool) != null;
     var extent = 0.0;
     var visibleBlockCount = 0;
     void addVisible(double height) {
@@ -1079,7 +1077,11 @@ class _MessageListViewState extends State<MessageListView> {
       if (!block.isThinking) continue;
       final collapsed = collapseTimelineSteps(
         groupTimelineSteps(block.thinkingSteps, isPendingApproval: isPending),
-        collapseThinkingSteps: settings.collapseThinkingSteps,
+        collapseThinkingSteps:
+            settings.collapseThinkingSteps &&
+            !block.thinkingSteps.any(
+              (step) => step.tool != null && isPending(step.tool!),
+            ),
       );
       addVisible(
         _estimateVisibleThinkingHeight(
@@ -1087,7 +1089,7 @@ class _MessageListViewState extends State<MessageListView> {
             visibleSteps: collapsed.visibleSteps,
             hiddenCount: collapsed.hiddenCount,
           ),
-          conversationId: message.conversationId,
+          message: message,
           textWidth: textWidth,
           toolImageMaxWidth: toolImageMaxWidth,
           toolImageAspects: toolImageAspects,
@@ -1105,7 +1107,7 @@ class _MessageListViewState extends State<MessageListView> {
 
   double _estimateVisibleThinkingHeight(
     VisibleTimelineBlock visible, {
-    required String conversationId,
+    required ChatMessage message,
     required double textWidth,
     required double toolImageMaxWidth,
     required Map<String, double>? toolImageAspects,
@@ -1131,6 +1133,18 @@ class _MessageListViewState extends State<MessageListView> {
         extent += _estimateCollapsedCard;
       } else {
         final tool = step.tool!;
+        final approval = _pendingApproval(message, tool);
+        if (tool.toolName == LocalToolNames.appControl) {
+          extent += estimateAppControlStepExtent(
+            context,
+            data: tool.metadata?['appControl'] as Map?,
+            approval: approval,
+            showSummary: settings.showToolResultSummary,
+            bodyWidth: toolImageMaxWidth,
+            fontScale: fontScale,
+          );
+          continue;
+        }
         extent += _estimateCollapsedCard;
         extent += estimateToolExtraHeight(
           toolName: tool.toolName,
@@ -1141,10 +1155,7 @@ class _MessageListViewState extends State<MessageListView> {
           inputStreaming: tool.inputStreaming,
           showToolResultSummary: settings.showToolResultSummary,
           hideToolResultImages: settings.hideToolResultImages,
-          pendingApproval: _isPendingApproval(
-            conversationId: conversationId,
-            toolCallId: tool.providerId,
-          ),
+          pendingApproval: approval != null,
           textWidth: textWidth,
           imageMaxWidth: toolImageMaxWidth,
           imageAspects: toolImageAspects,
@@ -1168,16 +1179,17 @@ class _MessageListViewState extends State<MessageListView> {
     );
   }
 
-  bool _isPendingApproval({
-    required String conversationId,
-    required String toolCallId,
-  }) {
-    return _approvalForEstimate?.pendingFor(
-          toolCallId: toolCallId,
-          conversationId: conversationId,
-        ) !=
-        null;
-  }
+  ToolApprovalRequest? _pendingApproval(
+    ChatMessage message,
+    TimelineToolRef tool,
+  ) => _approvalForEstimate?.pendingForRunningCall(
+    toolCallId: tool.providerId,
+    conversationId: message.conversationId,
+    toolName: tool.toolName,
+    loading:
+        tool.loading &&
+        (tool.toolName != LocalToolNames.appControl || message.isStreaming),
+  );
 
   double _estimateReasoningStepHeight(
     TimelineReasoningRef reasoning, {

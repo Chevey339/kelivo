@@ -449,11 +449,10 @@ class AppControlService {
           (changes['command'] ?? old?.fields['command'] ?? '').toString(),
         ),
       if (stdio)
-        'arguments': [
-          for (final arg
-              in (changes['args'] ?? old?.fields['args'] ?? const []) as List)
-            LogRedactor.redactText(arg.toString()),
-        ],
+        'arguments': LogRedactor.redactCommandArguments(
+          ((changes['args'] ?? old?.fields['args'] ?? const []) as List)
+              .cast<String>(),
+        ),
       if (address)
         'destination': _clip(
           LogRedactor.redactUrl(

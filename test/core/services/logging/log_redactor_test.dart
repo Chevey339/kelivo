@@ -2,6 +2,43 @@ import 'package:Kelivo/core/services/logging/log_redactor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'local command approvals hide credential option values and retain the program arguments',
+    () {
+      const headers = '{"Authorization":"Bearer ordinary-private-value"}';
+      expect(
+        LogRedactor.redactCommandArguments([
+          'server.js',
+          '--port',
+          '9000',
+          '--cookie',
+          'sid=ordinary-private-value',
+          '--cookie=sid=ordinary-private-value',
+          '--headers',
+          headers,
+          '--headers=$headers',
+          '-HAuthorization: Bearer ordinary-private-value',
+          'API_KEY=ordinary-private-value',
+          '--verbose',
+        ]),
+        [
+          'server.js',
+          '--port',
+          '9000',
+          '--cookie',
+          '[redacted]',
+          '--cookie=[redacted]',
+          '--headers',
+          '[redacted]',
+          '--headers=[redacted]',
+          '-H[redacted]',
+          'API_KEY=[redacted]',
+          '--verbose',
+        ],
+      );
+    },
+  );
+
   group('maskSecret', () {
     test('keeps first 3 and last 4 with length', () {
       expect(

@@ -83,6 +83,22 @@ class ToolApprovalService extends ChangeNotifier {
         null;
   }
 
+  /// A provider may reuse a fallback ID in a later turn. Only the active
+  /// call with the matching tool name can present that request.
+  ToolApprovalRequest? pendingForRunningCall({
+    required String toolCallId,
+    required String toolName,
+    required String? conversationId,
+    required bool loading,
+  }) {
+    if (!loading) return null;
+    final request = pendingFor(
+      toolCallId: toolCallId,
+      conversationId: conversationId,
+    );
+    return request?.toolName == toolName ? request : null;
+  }
+
   /// Look up a pending request by conversation and tool-call id.
   ///
   /// Prefers an exact `(conversationId, toolCallId)` match. If none exists, an

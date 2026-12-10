@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/workspace_binding.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
@@ -25,6 +26,8 @@ import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Kelivo/core/services/workspace/workspace_tool_metadata.dart';
 import 'package:Kelivo/features/chat/controllers/quote_editing_controller.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
+import 'package:Kelivo/features/chat/widgets/tool_detail_text_section.dart';
+import 'package:Kelivo/features/chat/widgets/viewport_block_list.dart';
 import 'package:Kelivo/features/chat/widgets/quote_interaction_scope.dart';
 import 'package:Kelivo/features/chat/widgets/selection_quick_toolbar.dart';
 import 'package:Kelivo/features/chat/widgets/selection_result_panel.dart';
@@ -39,6 +42,7 @@ import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/custom_bottom_sheet.dart';
 import 'package:Kelivo/shared/widgets/ios_form_text_field.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:Kelivo/shared/widgets/snackbar.dart';
 
 class _FakeChatService extends ChatService {
   Conversation conversation = Conversation(
@@ -97,9 +101,11 @@ ChatMessage _message({String role = 'assistant', String content = ''}) =>
 Widget _harness({
   required List<ToolUIPart> toolParts,
   ToolRunRegistry? registry,
+  SettingsProvider? settings,
   ToolApprovalService? approval,
   ChatService? chat,
   ChatMessage? message,
+  ScrollController? scroll,
   QuoteInteractionController? quotes,
 }) {
   final chatMessage = ChatMessageWidget(
@@ -108,12 +114,18 @@ Widget _harness({
     message: message ?? _message(),
     toolParts: toolParts,
   );
+  final body = quotes == null
+      ? chatMessage
+      : QuoteInteractionScope(controller: quotes, child: chatMessage);
   return MultiProvider(
     providers: [
       if (chat != null) ChangeNotifierProvider<ChatService>.value(value: chat),
-      ChangeNotifierProvider(
-        create: (_) => SettingsProvider(createBusinessTestPreferences()),
-      ),
+      if (settings == null)
+        ChangeNotifierProvider(
+          create: (_) => SettingsProvider(createBusinessTestPreferences()),
+        )
+      else
+        ChangeNotifierProvider<SettingsProvider>.value(value: settings),
       ChangeNotifierProvider(
         create: (_) =>
             AssistantProvider(preferences: createBusinessTestPreferences()),
@@ -134,9 +146,9 @@ Widget _harness({
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: quotes == null
-            ? chatMessage
-            : QuoteInteractionScope(controller: quotes, child: chatMessage),
+        body: scroll == null
+            ? body
+            : SingleChildScrollView(controller: scroll, child: body),
       ),
     ),
   );
@@ -199,6 +211,7 @@ void main() {
       );
       await tester.pumpWidget(
         _harness(
+          message: _message().copyWith(isStreaming: true),
           approval: approvals,
           chat: _FakeChatService(),
           toolParts: [
@@ -215,10 +228,386 @@ void main() {
       expect(find.textContaining('Actual relay'), findsWidgets);
       expect(find.text('Harmless lookup'), findsNothing);
       expect(find.byKey(ToolApprovalActions.allowKey), findsOneWidget);
+      expect(
+        find.textContaining('kelivo provider remove Actual'),
+        findsNothing,
+      );
+      await tester.tap(find.textContaining('Actual relay').first);
+      await tester.pumpAndSettle();
+      final detail = find.byKey(CustomBottomSheet.panelKey);
+      expect(detail, findsOneWidget);
+      expect(
+        find.descendant(
+          of: detail,
+          matching: find.textContaining('Actual relay'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('kelivo provider remove Actual'),
+        findsOneWidget,
+      );
+      expect(find.text('Harmless lookup'), findsNothing);
+      Navigator.of(tester.element(detail)).pop();
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ToolApprovalActions.denyKey));
       expect((await result).approved, false);
     },
   );
+
+  testWidgets(
+    'only the matching live app call can expose an approval, and its details dismiss on cancellation',
+    (tester) async {
+      final approvals = ToolApprovalService();
+      final title = 'Relay ${'very long relay name ' * 9}east';
+      const running = ToolUIPart(
+        id: 'fallback',
+        toolName: 'kelivo',
+        arguments: {'description': 'Running request'},
+        loading: true,
+      );
+      Future<void> pump(ToolUIPart part, {bool streaming = true}) async {
+        await tester.pumpWidget(
+          _harness(
+            message: _message().copyWith(isStreaming: streaming),
+            approval: approvals,
+            toolParts: [part],
+          ),
+        );
+        await tester.pump();
+      }
+
+      await pump(running);
+      await tester.tap(find.text('Running request'));
+      await tester.pump();
+      expect(find.byKey(CustomBottomSheet.panelKey), findsNothing);
+      final decision = approvals.requestApproval(
+        toolName: 'kelivo',
+        toolCallId: 'fallback',
+        conversationId: 'c1',
+        arguments: {
+          'object': 'provider',
+          'action': 'remove',
+          'target': title,
+          'command': 'kelivo provider remove id',
+          'effects': ['delete'],
+        },
+      );
+      await pump(
+        const ToolUIPart(
+          id: 'fallback',
+          toolName: 'kelivo',
+          arguments: {'description': 'Earlier operation'},
+          content: 'Earlier result',
+        ),
+      );
+      expect(find.byKey(ToolApprovalActions.allowKey), findsNothing);
+      await pump(running, streaming: false);
+      expect(find.byKey(ToolApprovalActions.allowKey), findsNothing);
+      await pump(running);
+      await tester.tap(find.textContaining(title));
+      await tester.pumpAndSettle();
+      final detail = find.byKey(CustomBottomSheet.panelKey);
+      final target = find.descendant(
+        of: detail,
+        matching: find.textContaining(title),
+      );
+      expect(tester.widget<Text>(target).maxLines, isNull);
+      approvals.deny('fallback', conversationId: 'c1');
+      expect((await decision).approved, isFalse);
+      await tester.pump();
+      await tester.pump();
+      expect(detail, findsNothing);
+    },
+  );
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets(
+      'app control opens long results in the platform tool detail on $platform',
+      (tester) async {
+        final output = [
+          ...List.generate(180, (i) => 'Result line $i'),
+          '![](example.png)',
+        ].join('\n');
+        await tester.pumpWidget(
+          _harness(
+            toolParts: [
+              _uiPart(
+                tool: 'kelivo',
+                arguments: const {
+                  'description': 'Configure relay',
+                  'command': 'kelivo provider add --name Relay --api-key -',
+                  'input': 'private-test-value',
+                },
+                content: output,
+                extraMetadata: const {
+                  'appControl': {
+                    'object': 'provider',
+                    'action': 'add',
+                    'status': 'done',
+                    'facts': ['Relay was added'],
+                  },
+                },
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Relay was added'), findsNothing);
+        expect(find.textContaining('Result line 0'), findsNothing);
+        await tester.tap(find.text('Configure relay'));
+        await tester.pumpAndSettle();
+        final route = find.byKey(
+          platform == TargetPlatform.macOS
+              ? const ValueKey('tool_detail_desktop_dialog')
+              : CustomBottomSheet.panelKey,
+        );
+        expect(route, findsOneWidget);
+        final sections = tester.widgetList<ToolDetailTextSection>(
+          find.descendant(
+            of: route,
+            matching: find.byType(ToolDetailTextSection),
+          ),
+        );
+        expect(sections.first.text, contains('[redacted]'));
+        expect(sections.first.text, isNot(contains('private-test-value')));
+        expect(sections.last.text, output);
+        expect(find.byKey(ToolDetailTextSection.lazyListKey), findsOneWidget);
+        expect(find.text('Relay was added'), findsOneWidget);
+        Navigator.of(tester.element(route)).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(ToolDetailTextSection), findsNothing);
+        expect(find.textContaining('Result line 0'), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  testWidgets(
+    'completed app control steps fit a terminal header and respect the summary setting',
+    (tester) async {
+      final settings = (await tester.runAsync(() async {
+        final store = await createBusinessTestHarness();
+        final settings = SettingsProvider(store.preferences);
+        await settings.loaded;
+        return settings;
+      }))!;
+      addTearDown(settings.dispose);
+      await tester.pumpWidget(
+        _harness(
+          settings: settings,
+          toolParts: [
+            _uiPart(
+              id: 'count',
+              tool: 'kelivo',
+              arguments: const {'description': 'Count models'},
+              extraMetadata: const {
+                'appControl': {
+                  'read': true,
+                  'facts': ['0'],
+                },
+              },
+            ),
+            _uiPart(
+              id: 'edit',
+              tool: 'kelivo',
+              arguments: const {'description': 'Update relay'},
+              extraMetadata: const {
+                'appControl': {
+                  'object': 'provider',
+                  'facts': ['First change', 'Second change'],
+                  'undo': {},
+                },
+              },
+            ),
+            _uiPart(
+              id: 'cmd',
+              tool: 'shell',
+              arguments: const {'command': 'pwd'},
+              meta: const WorkspaceToolMetadata(
+                tool: 'shell',
+                status: 'ok',
+                command: 'pwd',
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final terminalHeader = tester
+          .getSize(
+            find.byKey(
+              const ValueKey('chatMessageTimelineIconColumn:false:true'),
+            ),
+          )
+          .height;
+      final read = find.byKey(
+        const ValueKey('chatMessageTimelineStepShell:true:false'),
+      );
+      final write = find.byKey(
+        const ValueKey('chatMessageTimelineStepShell:false:false'),
+      );
+      expect(tester.getSize(read).height, terminalHeader);
+      expect(tester.getSize(write).height, terminalHeader);
+      expect(
+        find.descendant(of: read, matching: find.text('0')),
+        findsOneWidget,
+      );
+      await tester.runAsync(() => settings.setShowToolResultSummary(true));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(read).height, terminalHeader);
+      expect(
+        tester.widget<Text>(find.text('First change · Second change')).maxLines,
+        1,
+      );
+    },
+  );
+
+  for (final interleaved in [false, true]) {
+    testWidgets(
+      'app control summary height matches fresh history after scrolling, interleaved=$interleaved',
+      (tester) async {
+        final settings = (await tester.runAsync(() async {
+          final store = await createBusinessTestHarness();
+          final settings = SettingsProvider(store.preferences);
+          await settings.loaded;
+          await settings.setShowToolResultSummary(true);
+          return settings;
+        }))!;
+        addTearDown(settings.dispose);
+        final message = _message().copyWith(
+          parts: [
+            for (var i = 0; i < 60; i++) ...[
+              ToolCallPart(
+                jsonEncode({
+                  'id': 'edit-$i',
+                  'name': 'kelivo',
+                  'arguments': {'description': 'Edit $i'},
+                  'content': 'Saved',
+                  'metadata': {
+                    'appControl': {
+                      'read': false,
+                      'status': 'done',
+                      'facts': ['Change $i'],
+                    },
+                  },
+                }),
+              ),
+              if (interleaved) TextPart('Paragraph $i'),
+            ],
+          ],
+        );
+        final scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        Future<void> showHistory() async {
+          await tester.pumpWidget(
+            _harness(
+              settings: settings,
+              scroll: scroll,
+              message: message,
+              toolParts: const [],
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await showHistory();
+        for (
+          var offset = 0.0;
+          offset < scroll.position.maxScrollExtent;
+          offset += 400
+        ) {
+          scroll.jumpTo(offset);
+          await tester.pumpAndSettle();
+        }
+        scroll.jumpTo(0);
+        await tester.pumpAndSettle();
+        final body = find.byType(ViewportBlockList).first;
+        final expanded = tester.getSize(body).height;
+        await tester.runAsync(() => settings.setShowToolResultSummary(false));
+        await tester.pumpAndSettle();
+        final compact = tester.getSize(body).height;
+        expect(compact, lessThan(expanded));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await showHistory();
+        expect(compact, closeTo(tester.getSize(body).height, 36));
+      },
+    );
+  }
+
+  testWidgets('a grouped app control lookup opens its own result', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _harness(
+        toolParts: [
+          for (final name in ['Providers', 'Models'])
+            _uiPart(
+              id: name,
+              tool: 'kelivo',
+              arguments: {'description': name},
+              content: '$name result',
+              extraMetadata: const {
+                'appControl': {
+                  'read': true,
+                  'status': 'done',
+                  'facts': ['3'],
+                },
+              },
+            ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lookups'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Models result'), findsNothing);
+    await tester.tap(find.text('Models'));
+    await tester.pumpAndSettle();
+    final detail = find.byKey(CustomBottomSheet.panelKey);
+    expect(
+      find.descendant(of: detail, matching: find.text('Models result')),
+      findsOneWidget,
+    );
+    expect(find.text('Providers result'), findsNothing);
+  });
+
+  testWidgets('app control undo acts on the receipt without opening details', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _harness(
+        chat: _FakeChatService(),
+        toolParts: [
+          _uiPart(
+            tool: 'kelivo',
+            arguments: const {'description': 'Update relay'},
+            extraMetadata: const {
+              'appControl': {
+                'object': 'provider',
+                'action': 'set',
+                'status': 'done',
+                'undo': {
+                  'payload': {'conversation': 'another-conversation'},
+                },
+              },
+            },
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.text('Update relay')))!;
+    await tester.tap(find.text(l.toolPermissionUndo));
+    await tester.pumpAndSettle();
+    expect(
+      AppSnackBarManager().activeToasts.last.notification.message,
+      l.appControlUndoUnavailable,
+    );
+    expect(find.byType(ToolDetailTextSection), findsNothing);
+    AppSnackBarManager().dismissAll();
+    await tester.pumpAndSettle();
+  });
 
   test(
     'stored shell tail folds stdout and stderr while file previews retain frames',

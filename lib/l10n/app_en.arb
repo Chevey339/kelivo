@@ -26663,6 +26663,10 @@
   "@appControlSubtitle": {
     "description": "Subtitle of the App control switch in assistant settings."
   },
+  "appControlEnableAction": "Enable",
+  "@appControlEnableAction": {
+    "description": "Primary button in the first-use app control dialog or sheet. Enables app control for this assistant."
+  },
   "appControlEnableTitle": "Enable app control",
   "@appControlEnableTitle": {
     "description": "Title of the one-time explanation before enabling the local tool."
@@ -26736,15 +26740,6 @@
   "appControlConversationReferences": "{count, plural, one {One conversation will switch back to its assistant’s model.} other {{count} conversations will switch back to their assistants’ models.}}",
   "@appControlConversationReferences": {
     "description": "Impact shown on the app control card before removing or disabling a provider or model. count is the number of conversations whose explicit model selection will be cleared.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "appControlMoreDetails": "{count, plural, one {1 more detail} other {{count} more details}}",
-  "@appControlMoreDetails": {
-    "description": "Collapsed app control result card hint. count is the number of additional facts visible when the user expands the step.",
     "placeholders": {
       "count": {
         "type": "int"

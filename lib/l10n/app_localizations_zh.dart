@@ -19320,6 +19320,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appControlSubtitle => '允许助手查看和修改 Kelivo 设置、查阅应用用法。';
 
   @override
+  String get appControlEnableAction => '开启';
+
+  @override
   String get appControlEnableTitle => '开启应用控制';
 
   @override
@@ -19384,11 +19387,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String appControlConversationReferences(int count) {
     return '$count 个对话将恢复使用各自助手的模型。';
-  }
-
-  @override
-  String appControlMoreDetails(int count) {
-    return '另有 $count 项';
   }
 
   @override
@@ -38754,6 +38752,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get appControlSubtitle => '允许助手查看和修改 Kelivo 设置、查阅应用用法。';
 
   @override
+  String get appControlEnableAction => '开启';
+
+  @override
   String get appControlEnableTitle => '开启应用控制';
 
   @override
@@ -38818,11 +38819,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String appControlConversationReferences(int count) {
     return '$count 个对话将恢复使用各自助手的模型。';
-  }
-
-  @override
-  String appControlMoreDetails(int count) {
-    return '另有 $count 项';
   }
 
   @override
@@ -58298,6 +58294,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appControlSubtitle => '允許助手查看和修改 Kelivo 設定、查閱應用程式用法。';
 
   @override
+  String get appControlEnableAction => '啟用';
+
+  @override
   String get appControlEnableTitle => '開啟應用程式控制';
 
   @override
@@ -58365,16 +58364,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       count,
       locale: localeName,
       other: '$count 個對話將切換回其各自助手的模型。',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String appControlMoreDetails(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '另有 $count 項',
     );
     return '$_temp0';
   }

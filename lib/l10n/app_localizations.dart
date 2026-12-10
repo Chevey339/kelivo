@@ -35591,6 +35591,12 @@ abstract class AppLocalizations {
   /// **'Let this assistant manage Kelivo settings and look up app capabilities.'**
   String get appControlSubtitle;
 
+  /// Primary button in the first-use app control dialog or sheet. Enables app control for this assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get appControlEnableAction;
+
   /// Title of the one-time explanation before enabling the local tool.
   ///
   /// In en, this message translates to:
@@ -35686,12 +35692,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one {One conversation will switch back to its assistant’s model.} other {{count} conversations will switch back to their assistants’ models.}}'**
   String appControlConversationReferences(int count);
-
-  /// Collapsed app control result card hint. count is the number of additional facts visible when the user expands the step.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one {1 more detail} other {{count} more details}}'**
-  String appControlMoreDetails(int count);
 
   /// App control approval impact for a model selection. slot is its localized name.
   ///

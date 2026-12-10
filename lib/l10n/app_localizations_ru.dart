@@ -20962,6 +20962,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Разрешить ассистенту просматривать и изменять настройки Kelivo и узнавать о возможностях приложения.';
 
   @override
+  String get appControlEnableAction => 'Включить';
+
+  @override
   String get appControlEnableTitle => 'Включить управление приложением';
 
   @override
@@ -21040,19 +21043,6 @@ class AppLocalizationsRu extends AppLocalizations {
       many: '$count чатов вернутся к моделям своих ассистентов.',
       few: '$count чата вернутся к моделям своих ассистентов.',
       one: 'Один чат вернётся к модели своего ассистента.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String appControlMoreDetails(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Ещё $count подробности',
-      many: 'Ещё $count подробностей',
-      few: 'Ещё $count подробности',
-      one: 'Ещё $count подробность',
     );
     return '$_temp0';
   }

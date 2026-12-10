@@ -27,6 +27,7 @@ import 'package:Kelivo/features/workspace/widgets/workspace_section.dart';
 import 'package:Kelivo/features/workspace/pages/workspace_settings_page.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
+import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -343,6 +344,17 @@ void main() {
 
         await tapControl();
         expect(find.text(l.appControlEnableTitle), findsOneWidget);
+        for (final label in [l.homePageCancel, l.appControlEnableAction]) {
+          final press = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(IosCardPress),
+          );
+          expect(tester.widget<IosCardPress>(press).focusable, isTrue);
+          expect(
+            find.descendant(of: press, matching: find.byType(InkWell)),
+            findsNothing,
+          );
+        }
         await tester.tap(find.text(l.homePageCancel));
         await tester.pumpAndSettle();
         expect(
@@ -350,7 +362,7 @@ void main() {
           isNot(contains('kelivo')),
         );
         await tapControl(reopen: true);
-        await tester.tap(find.text(l.providersPageEnabledStatus));
+        await tester.tap(find.text(l.appControlEnableAction));
         await tester.pumpAndSettle();
         expect(
           assistants.getById(assistantId)!.localToolIds,
