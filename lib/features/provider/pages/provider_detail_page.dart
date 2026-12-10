@@ -70,6 +70,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   late final PageController _pc;
   late int _index;
   late ProviderConfig _cfg;
+  late final SettingsProvider _settings;
   late ProviderKind _kind;
   final _nameCtrl = TextEditingController();
   final _keyCtrl = TextEditingController();
@@ -107,6 +108,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     _index = widget.initialTabIndex.clamp(0, 1);
     _pc = PageController(initialPage: _index);
     final settings = context.read<SettingsProvider>();
+    _settings = settings;
     _cfg = settings.getProviderConfig(
       widget.keyName,
       defaultName: widget.displayName,
@@ -136,10 +138,36 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     _claudePromptCachingTtl = ProviderConfig.resolveClaudePromptCachingTtl(
       _cfg.claudePromptCachingTtl,
     );
+    _settings.addListener(_syncProviderSettings);
+  }
+
+  void _syncProviderSettings() {
+    final next = _settings.providerConfigs[widget.keyName];
+    if (next == null || identical(_cfg, next)) return;
+    final previous = _cfg;
+    _cfg = next;
+    if (previous.name == next.name &&
+        previous.apiKey == next.apiKey &&
+        previous.enabled == next.enabled &&
+        previous.baseUrl == next.baseUrl &&
+        previous.providerType == next.providerType &&
+        previous.multiKeyEnabled == next.multiKeyEnabled) {
+      return;
+    }
+    if (_nameCtrl.text == previous.name) _nameCtrl.text = next.name;
+    if (_keyCtrl.text == previous.apiKey) _keyCtrl.text = next.apiKey;
+    if (_enabled == previous.enabled) _enabled = next.enabled;
+    if (_multiKeyEnabled == (previous.multiKeyEnabled ?? false)) {
+      _multiKeyEnabled = next.multiKeyEnabled ?? false;
+    }
+    if (_kind == previous.kind) _kind = next.kind;
+    _baseEditor.sync(next);
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _settings.removeListener(_syncProviderSettings);
     _pc.dispose();
     _nameCtrl.dispose();
     _keyCtrl.dispose();
@@ -1846,6 +1874,15 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
 
   Future<void> _save() async {
     final settings = context.read<SettingsProvider>();
+    if (!SettingsProvider.isBuiltInProvider(widget.keyName) &&
+        !settings.providerConfigs.containsKey(widget.keyName)) {
+      showAppSnackBar(
+        context,
+        message: AppLocalizations.of(context)!.appControlEditConflict,
+        type: NotificationType.warning,
+      );
+      return;
+    }
     final assistantProvider = context.read<AssistantProvider>();
     final chatService = context.read<ChatService>();
     final old = settings.getProviderConfig(

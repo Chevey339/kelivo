@@ -14767,7 +14767,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      '允许此对话直接访问本机文件、运行命令及使用已启用的联网工具，不再逐次询问。';
+      '允许此对话直接访问本机文件、运行命令、使用已启用的联网工具，并通过已开启的应用控制修改设置。';
 
   @override
   String get compressStaleSnack => '压缩完成前聊天已经改过，这次结果没有采用。需要的话再压一次。';
@@ -14806,7 +14806,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      '允许此对话在沙箱和已授权文件夹内自动执行工具，不再逐次询问。';
+      '允许此对话自动使用沙箱和已授权文件夹内的工具，并通过已开启的应用控制修改设置。';
 
   @override
   String get compressTaskAdjustRetry => '调整选项后重试';
@@ -19312,6 +19312,130 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelSelectSheetRailSemanticsLabel => '供应商快捷索引';
+
+  @override
+  String get appControlTitle => '应用控制';
+
+  @override
+  String get appControlSubtitle => '允许助手查看和修改 Kelivo 设置、查阅应用用法。';
+
+  @override
+  String get appControlEnableTitle => '开启应用控制';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name将可以查看和修改 Kelivo 的设置。';
+  }
+
+  @override
+  String get appControlDirectTitle => '直接执行';
+
+  @override
+  String get appControlDirectBody =>
+      '读取日志和设置，新增供应商，修改提示词或世界书。可撤销的改动会在对话里显示撤销按钮。';
+
+  @override
+  String get appControlAskTitle => '先问你';
+
+  @override
+  String get appControlAskBody => '删除、替换密钥、更换地址、配置本地 MCP 命令、设置定时任务及批量修改会请求批准。';
+
+  @override
+  String get appControlLimitsTitle => '权限范围之外';
+
+  @override
+  String get appControlLimitsBody => '无法读取已保存的密钥、给自己开放工具权限、备份或恢复应用数据。';
+
+  @override
+  String get appControlWebNotice => '这个助手还可以读取网页。网页里的内容可能影响它请求的设置改动。';
+
+  @override
+  String get appControlReadGroup => '查阅';
+
+  @override
+  String get appControlFillKey => '填写密钥';
+
+  @override
+  String get appControlUndoChanged => '这一步之后，对象或它的引用已发生变化。';
+
+  @override
+  String get appControlUndoUnavailable => '这一步当前无法在此处撤销。';
+
+  @override
+  String get appControlImpact => '连带影响';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': '旧密钥不会保留。',
+      'endpoint': '已保存的凭据可能会发往新地址。',
+      'localCommand': '连接时会在本机启动此进程。',
+      'schedule': '任务会在你不在场时运行并消耗模型额度。',
+      'bulk': '将修改多个已有条目。',
+      'delete': '删除后无法撤销。',
+      'overwrite': '现有文件内容将被替换。',
+      'currentConversation': '当前对话正在使用此供应商。',
+      'selected': '当前选择将会变更。',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    return '$count 个对话将恢复使用各自助手的模型。';
+  }
+
+  @override
+  String appControlMoreDetails(int count) {
+    return '另有 $count 项';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return '将清空$slot的模型选择。';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': '列出',
+      'show': '查看',
+      'help': '查阅',
+      'add': '新增',
+      'set': '修改',
+      'remove': '删除',
+      'enable': '启用',
+      'disable': '停用',
+      'fetch': '拉取',
+      'clear': '清空',
+      'open': '打开',
+      'assign': '分配',
+      'choose': '选择',
+      'import': '导入',
+      'export': '导出',
+      'other': '查看',
+    });
+    return '$_temp0$object $target';
+  }
+
+  @override
+  String get appControlFailed => '没有执行';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': '已设置',
+      'other': '未设置',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict => '编辑期间设置已变更，请重新打开查看最新内容。';
+
+  @override
+  String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -34077,7 +34201,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      '允许此对话直接访问本机文件、运行命令及使用已启用的联网工具，不再逐次询问。';
+      '允许此对话直接访问本机文件、运行命令、使用已启用的联网工具，并通过已开启的应用控制修改设置。';
 
   @override
   String get compressStaleSnack => '压缩完成前聊天已经改过，这次结果没有采用。需要的话再压一次。';
@@ -34116,7 +34240,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      '允许此对话在沙箱和已授权文件夹内自动执行工具，不再逐次询问。';
+      '允许此对话自动使用沙箱和已授权文件夹内的工具，并通过已开启的应用控制修改设置。';
 
   @override
   String get compressTaskAdjustRetry => '调整选项后重试';
@@ -38622,6 +38746,130 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get modelSelectSheetRailSemanticsLabel => '供应商快捷索引';
+
+  @override
+  String get appControlTitle => '应用控制';
+
+  @override
+  String get appControlSubtitle => '允许助手查看和修改 Kelivo 设置、查阅应用用法。';
+
+  @override
+  String get appControlEnableTitle => '开启应用控制';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name将可以查看和修改 Kelivo 的设置。';
+  }
+
+  @override
+  String get appControlDirectTitle => '直接执行';
+
+  @override
+  String get appControlDirectBody =>
+      '读取日志和设置，新增供应商，修改提示词或世界书。可撤销的改动会在对话里显示撤销按钮。';
+
+  @override
+  String get appControlAskTitle => '先问你';
+
+  @override
+  String get appControlAskBody => '删除、替换密钥、更换地址、配置本地 MCP 命令、设置定时任务及批量修改会请求批准。';
+
+  @override
+  String get appControlLimitsTitle => '权限范围之外';
+
+  @override
+  String get appControlLimitsBody => '无法读取已保存的密钥、给自己开放工具权限、备份或恢复应用数据。';
+
+  @override
+  String get appControlWebNotice => '这个助手还可以读取网页。网页里的内容可能影响它请求的设置改动。';
+
+  @override
+  String get appControlReadGroup => '查阅';
+
+  @override
+  String get appControlFillKey => '填写密钥';
+
+  @override
+  String get appControlUndoChanged => '这一步之后，对象或它的引用已发生变化。';
+
+  @override
+  String get appControlUndoUnavailable => '这一步当前无法在此处撤销。';
+
+  @override
+  String get appControlImpact => '连带影响';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': '旧密钥不会保留。',
+      'endpoint': '已保存的凭据可能会发往新地址。',
+      'localCommand': '连接时会在本机启动此进程。',
+      'schedule': '任务会在你不在场时运行并消耗模型额度。',
+      'bulk': '将修改多个已有条目。',
+      'delete': '删除后无法撤销。',
+      'overwrite': '现有文件内容将被替换。',
+      'currentConversation': '当前对话正在使用此供应商。',
+      'selected': '当前选择将会变更。',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    return '$count 个对话将恢复使用各自助手的模型。';
+  }
+
+  @override
+  String appControlMoreDetails(int count) {
+    return '另有 $count 项';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return '将清空$slot的模型选择。';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': '列出',
+      'show': '查看',
+      'help': '查阅',
+      'add': '新增',
+      'set': '修改',
+      'remove': '删除',
+      'enable': '启用',
+      'disable': '停用',
+      'fetch': '拉取',
+      'clear': '清空',
+      'open': '打开',
+      'assign': '分配',
+      'choose': '选择',
+      'import': '导入',
+      'export': '导出',
+      'other': '查看',
+    });
+    return '$_temp0$object $target';
+  }
+
+  @override
+  String get appControlFailed => '没有执行';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': '已设置',
+      'other': '未设置',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict => '编辑期间设置已变更，请重新打开查看最新内容。';
+
+  @override
+  String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -53412,7 +53660,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      '允許此對話直接存取本機檔案、執行命令及使用已啟用的聯網工具，不再逐次詢問。';
+      '允許此對話直接存取本機檔案、執行命令、使用已啟用的聯網工具，並透過已開啟的應用程式控制修改設定。';
 
   @override
   String get compressStaleSnack => '壓縮完成前聊天已經改過，這次結果沒有套用。需要的話再壓一次。';
@@ -53451,7 +53699,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      '允許此對話在沙盒和已授權資料夾內自動執行工具，不再逐次詢問。';
+      '允許此對話自動使用沙箱和已授權資料夾內的工​​具，並透過已開啟的應用程式控制修改設定。';
 
   @override
   String get compressTaskAdjustRetry => '調整選項後重試';
@@ -58042,4 +58290,138 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get modelSelectSheetRailSemanticsLabel => '供應商快速索引';
+
+  @override
+  String get appControlTitle => '應用程式控制';
+
+  @override
+  String get appControlSubtitle => '允許助手查看和修改 Kelivo 設定、查閱應用程式用法。';
+
+  @override
+  String get appControlEnableTitle => '開啟應用程式控制';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name將可以查看和修改 Kelivo 的設定。';
+  }
+
+  @override
+  String get appControlDirectTitle => '直接執行';
+
+  @override
+  String get appControlDirectBody =>
+      '讀取日誌和設定，新增供應商，修改提示詞或世界書。可撤銷的改動會在對話裡顯示撤銷按鈕。';
+
+  @override
+  String get appControlAskTitle => '先問你';
+
+  @override
+  String get appControlAskBody => '刪除、替換密鑰、更換位址、設定本機 MCP 命令、設定排程任務及批次修改會請求批准。';
+
+  @override
+  String get appControlLimitsTitle => '權限範圍之外';
+
+  @override
+  String get appControlLimitsBody => '無法讀取已儲存的密鑰、給自己開放工具權限、備份或還原應用程式資料。';
+
+  @override
+  String get appControlWebNotice => '這個助手還可以讀取網頁。網頁裡的內容可能影響它請求的設定改動。';
+
+  @override
+  String get appControlReadGroup => '查閱';
+
+  @override
+  String get appControlFillKey => '填寫密鑰';
+
+  @override
+  String get appControlUndoChanged => '這一步之後，物件或它的參照已發生變化。';
+
+  @override
+  String get appControlUndoUnavailable => '這一步目前無法在此處撤銷。';
+
+  @override
+  String get appControlImpact => '連帶影響';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': '舊密鑰不會保留。',
+      'endpoint': '已儲存的憑證可能會傳送到新位址。',
+      'localCommand': '連線時會在本機啟動此程序。',
+      'schedule': '任務會在你不在場時執行並消耗模型額度。',
+      'bulk': '將修改多個現有項目。',
+      'delete': '刪除後無法復原。',
+      'overwrite': '現有檔案內容將被取代。',
+      'currentConversation': '目前對話正在使用此供應商。',
+      'selected': '目前的選擇將會變更。',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個對話將切換回其各自助手的模型。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlMoreDetails(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '另有 $count 項',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return '將清空$slot的模型選擇。';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': '列出',
+      'show': '查看',
+      'help': '查閱',
+      'add': '新增',
+      'set': '修改',
+      'remove': '刪除',
+      'enable': '啟用',
+      'disable': '停用',
+      'fetch': '拉取',
+      'clear': '清空',
+      'open': '開啟',
+      'assign': '指派',
+      'choose': '選擇',
+      'import': '匯入',
+      'export': '匯出',
+      'other': '查看',
+    });
+    return '$_temp0$object $target';
+  }
+
+  @override
+  String get appControlFailed => '沒有執行';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': '已設定',
+      'other': '未設定',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict => '編輯期間設定已變更，請重新開啟以檢視最新內容。';
+
+  @override
+  String get appControlUndoHistoryFailed => '已復原變更，但聊天無法儲存更新後的步驟。';
 }

@@ -1,3 +1,9 @@
+import '../../../core/services/app_control/command.dart';
+import '../../../core/services/app_control/app_control_service.dart';
+import '../../../core/services/api/stream/stream_chunk.dart'
+    show ToolCallResult;
+import '../../home/controllers/chat_actions.dart';
+import '../../home/services/app_control_ui.dart';
 import '../services/conversation_find_service.dart';
 import 'conversation_find_highlights.dart';
 import 'package:Kelivo/desktop/desktop_overlay_backdrop.dart';
@@ -130,6 +136,8 @@ import 'workspace_tool_detail.dart';
 import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
+
+part 'app_control_step.dart';
 
 @visibleForTesting
 bool shouldInlineImagePart(ImagePart part) =>
@@ -598,6 +606,9 @@ IconData? _localToolIconFor(String name, Map<String, dynamic> args) {
     return Lucide.MessageCircleQuestionMark;
   }
   return switch (name) {
+    LocalToolNames.appControl => _controlIcon(
+      args['command']?.toString().split(' ').elementAtOrNull(1),
+    ),
     LocalToolNames.timeInfo => Lucide.clock,
     LocalToolNames.clipboard => switch ((args['action'] ?? '').toString()) {
       'read' => Lucide.ClipboardCheck,
@@ -630,6 +641,7 @@ String? _localToolTitleFor(
     return _askUserToolTitleFor(l10n, args);
   }
   return switch (name) {
+    LocalToolNames.appControl => _controlTitle(l10n, args, {}),
     LocalToolNames.timeInfo => l10n.assistantEditLocalToolTimeInfoTitle,
     LocalToolNames.clipboard => switch ((args['action'] ?? '').toString()) {
       'read' => l10n.chatMessageWidgetReadClipboard,
@@ -5104,29 +5116,37 @@ List<_TimelineStepData> _groupTimelineSteps(
   List<_TimelineStepData> steps,
   _IdSet pendingApprovalIds,
 ) => groupAdjacentLookSteps(
-  groupAdjacentBrowserSteps(
-    steps,
-    eligible: (step) =>
-        step.tool?.toolName == LocalToolNames.browser &&
-        !pendingApprovalIds.contains(step.tool!.id),
-    group: (steps, lite) => _TimelineStepData.browserGroup(
-      tools: List.unmodifiable(steps.map((step) => step.tool!)),
-      lite: lite,
-      sourceOrdinal: steps.first.sourceOrdinal,
-      reasoningCountAfter: steps.last.reasoningCountAfter,
-      toolCountAfter: steps.last.toolCountAfter,
+  groupAdjacentLookSteps(
+    groupAdjacentBrowserSteps(
+      steps,
+      eligible: (step) =>
+          step.tool?.toolName == LocalToolNames.browser &&
+          !pendingApprovalIds.contains(step.tool!.id),
+      group: (steps, lite) => _TimelineStepData.browserGroup(
+        tools: List.unmodifiable(steps.map((step) => step.tool!)),
+        lite: lite,
+        sourceOrdinal: steps.first.sourceOrdinal,
+        reasoningCountAfter: steps.last.reasoningCountAfter,
+        toolCountAfter: steps.last.toolCountAfter,
+      ),
     ),
+    eligible: (step) {
+      final tool = step.tool;
+      return tool != null &&
+          step.browserTools == null &&
+          isWorkspaceLookStep(
+            toolName: tool.toolName,
+            metadata: tool.metadata,
+            pendingApproval: pendingApprovalIds.contains(tool.id),
+          );
+    },
+    group: _TimelineStepData.workspaceGroup,
   ),
-  eligible: (step) {
-    final tool = step.tool;
-    return tool != null &&
-        step.browserTools == null &&
-        isWorkspaceLookStep(
-          toolName: tool.toolName,
-          metadata: tool.metadata,
-          pendingApproval: pendingApprovalIds.contains(tool.id),
-        );
-  },
+  eligible: (step) =>
+      step.workspaceTools == null &&
+      step.tool?.toolName == LocalToolNames.appControl &&
+      step.tool?.metadata?['appControl']?['read'] == true &&
+      !pendingApprovalIds.contains(step.tool!.id),
   group: _TimelineStepData.workspaceGroup,
 );
 
@@ -5469,7 +5489,10 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
         filteredSteps.isNotEmpty &&
         filteredSteps.every((step) => step.isReasoning) &&
         !filteredSteps.any((step) => step.isReasoning && step.loading);
-    final canCollapse = collapseThinkingSteps && filteredSteps.length > 2;
+    final canCollapse =
+        collapseThinkingSteps &&
+        filteredSteps.length > 2 &&
+        pendingApprovalIds.ids.isEmpty;
     final target = ConversationFindHighlights.of(context)?.current;
     final findStep = target?.part == FindPart.reasoning
         ? filteredSteps.indexWhere(
@@ -6403,7 +6426,13 @@ class _ChainOfThoughtWorkspaceGroupState
               spacing: 2,
               color: fg.strong,
             )
-          : Icon(Lucide.FolderSearch, size: 16, color: fg.strong),
+          : Icon(
+              tools.first.toolName == LocalToolNames.appControl
+                  ? LucideIcons.bookOpenText
+                  : Lucide.FolderSearch,
+              size: 16,
+              color: fg.strong,
+            ),
       label: Semantics(
         button: !widget.expandAllSteps,
         expanded: expanded,
@@ -6414,7 +6443,9 @@ class _ChainOfThoughtWorkspaceGroupState
               child: ThinkingSheen(
                 enabled: running,
                 child: Text(
-                  l10n.workspaceToolGroupTitle,
+                  tools.first.toolName == LocalToolNames.appControl
+                      ? l10n.appControlReadGroup
+                      : l10n.workspaceToolGroupTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -7293,6 +7324,14 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.part.toolName == LocalToolNames.appControl) {
+      return _AppControlStep(
+        part: widget.part,
+        conversationId: widget.conversationId,
+        first: widget.isFirst,
+        last: widget.isLast,
+      );
+    }
     final workspacePart = _workspacePartFromUi(widget.part);
     if (!shouldUseWorkspaceToolUi(workspacePart)) return _buildStep(context);
     return WorkspaceStepBuilder(
@@ -7612,6 +7651,12 @@ class _ToolCallItemState extends State<_ToolCallItem> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.part.toolName == LocalToolNames.appControl) {
+      return _AppControlStep(
+        part: widget.part,
+        conversationId: widget.conversationId,
+      );
+    }
     final workspacePart = _workspacePartFromUi(widget.part);
     if (widget.part.toolName == LocalToolNames.askUser ||
         !shouldUseWorkspaceToolUi(workspacePart)) {

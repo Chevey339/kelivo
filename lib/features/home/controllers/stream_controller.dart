@@ -1,3 +1,4 @@
+import '../../../core/services/api/request_tool_declarations.dart';
 import '../../../core/services/api/request_image_context.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1770,6 +1771,7 @@ class _StreamingToolIndex {
 
 /// State object for streaming message generation.
 class StreamingState {
+  RequestToolDeclarations? appControlDeclarations;
   VoidCallback? stopWatchingProfileAccess;
   StreamingState(this.ctx, {this.responsesTurnPrefix, this.claudeTurnPrefix})
     : totalTokens = ctx.assistantMessage.totalTokens ?? 0,

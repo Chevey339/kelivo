@@ -1327,3 +1327,70 @@ class KeenableOptions extends SearchServiceOptions {
         extraApiKeys: SearchServiceOptions.parseExtraApiKeys(json),
       );
 }
+
+SearchServiceOptions defaultSearchService(String type, String id) {
+  switch (type) {
+    case 'bing_local':
+      return BingLocalOptions(id: id);
+    case 'duckduckgo':
+      return DuckDuckGoOptions(id: id);
+    case 'tavily':
+      return TavilyOptions(id: id, apiKey: '');
+    case 'exa':
+      return ExaOptions(id: id, apiKey: '');
+    case 'exa_mcp':
+      return ExaMcpOptions(id: id);
+    case 'zhipu':
+      return ZhipuOptions(id: id, apiKey: '');
+    case 'searxng':
+      return SearXNGOptions(id: id, url: '');
+    case '4get':
+      return FourGetOptions(id: id, url: '');
+    case 'linkup':
+      return LinkUpOptions(id: id, apiKey: '');
+    case 'brave':
+      return BraveOptions(id: id, apiKey: '');
+    case 'metaso':
+      return MetasoOptions(id: id, apiKey: '');
+    case 'jina':
+      return JinaOptions(id: id, apiKey: '');
+    case 'ollama':
+      return OllamaOptions(id: id, apiKey: '');
+    case 'deepseek':
+      return DeepSeekOptions(id: id, apiKey: '');
+    case 'perplexity':
+      return PerplexityOptions(id: id, apiKey: '');
+    case 'bocha':
+      return BochaOptions(id: id, apiKey: '');
+    case 'doubao':
+      return DoubaoOptions(id: id, apiKey: '');
+    case 'kagi':
+      return KagiOptions(id: id, apiKey: '');
+    case 'serper':
+      return SerperOptions(id: id, apiKey: '');
+    case 'querit':
+      return QueritOptions(id: id, apiKey: '');
+    case 'grok':
+      return GrokOptions(id: id, apiKey: '');
+    case 'stepfun':
+      return StepFunOptions(id: id, apiKey: '');
+    case 'firecrawl':
+      return FirecrawlOptions(id: id, apiKey: '');
+    case 'tinyfish':
+      return TinyFishOptions(id: id, apiKey: '');
+    case 'anysearch':
+      return AnySearchOptions(id: id, apiKey: '');
+    case 'parallel':
+      return ParallelOptions(id: id, apiKey: '');
+    case 'kimi':
+      return KimiOptions(id: id, apiKey: '');
+    case 'you':
+      return YouSearchOptions(id: id, apiKey: '');
+    case 'keenable':
+      return KeenableOptions(id: id, apiKey: '');
+    case 'kelivo':
+      return KelivoOptions(id: id);
+    default:
+      return BingLocalOptions(id: id);
+  }
+}

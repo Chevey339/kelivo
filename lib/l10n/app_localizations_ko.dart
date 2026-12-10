@@ -15100,7 +15100,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      '이 대화가 매번 묻지 않고 이 기기의 파일에 접근하고, 명령을 실행하며, 활성화된 온라인 도구를 사용할 수 있도록 허용합니다.';
+      '이 대화가 매번 묻지 않고 기기 파일에 접근하고, 명령을 실행하고, 활성화된 온라인 도구를 사용하고, 활성화된 앱 제어를 통해 설정을 변경할 수 있도록 허용합니다.';
 
   @override
   String get compressStaleSnack =>
@@ -15141,7 +15141,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      '이 대화가 매번 묻지 않고 샌드박스와 승인된 폴더 내에서 도구를 자동으로 실행할 수 있도록 허용합니다.';
+      '이 대화가 매번 묻지 않고 샌드박스 및 승인된 폴더의 도구를 사용하고, 활성화된 앱 제어를 통해 설정을 변경할 수 있도록 허용합니다.';
 
   @override
   String get compressTaskAdjustRetry => '옵션 조정 후 재시도';
@@ -19914,4 +19914,144 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get modelSelectSheetRailSemanticsLabel => '공급자 빠른 인덱스';
+
+  @override
+  String get appControlTitle => '앱 제어';
+
+  @override
+  String get appControlSubtitle =>
+      '이 어시스턴트가 Kelivo 설정을 관리하고 앱 기능을 조회할 수 있도록 허용합니다.';
+
+  @override
+  String get appControlEnableTitle => '앱 제어 활성화';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name이(가) Kelivo 설정을 보고 변경할 수 있게 됩니다.';
+  }
+
+  @override
+  String get appControlDirectTitle => '직접 실행';
+
+  @override
+  String get appControlDirectBody =>
+      '로그와 설정을 읽고, 공급자를 추가하고, 프롬프트나 월드 북을 편집합니다. 되돌릴 수 있는 변경에는 실행 취소 버튼이 표시됩니다.';
+
+  @override
+  String get appControlAskTitle => '먼저 확인';
+
+  @override
+  String get appControlAskBody =>
+      '삭제, 자격 증명 교체, 엔드포인트 변경, 로컬 MCP 명령, 예약 작업 및 일괄 편집은 승인을 요청합니다.';
+
+  @override
+  String get appControlLimitsTitle => '권한 범위 밖';
+
+  @override
+  String get appControlLimitsBody =>
+      '저장된 자격 증명 읽기, 도구 접근 권한 부여, 앱 백업 또는 복원은 사용할 수 없습니다.';
+
+  @override
+  String get appControlWebNotice =>
+      '이 어시스턴트는 웹 콘텐츠도 읽을 수 있습니다. 웹 페이지가 요청하는 변경에 영향을 줄 수 있습니다.';
+
+  @override
+  String get appControlReadGroup => '조회';
+
+  @override
+  String get appControlFillKey => 'API 키 입력';
+
+  @override
+  String get appControlUndoChanged => '이 단계 이후 객체 또는 해당 참조가 변경되었습니다.';
+
+  @override
+  String get appControlUndoUnavailable => '이 단계는 더 이상 여기에서 실행 취소할 수 없습니다.';
+
+  @override
+  String get appControlImpact => '영향';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': '이전 자격 증명은 유지되지 않습니다.',
+      'endpoint': '저장된 자격 증명이 새 엔드포인트로 전송될 수 있습니다.',
+      'localCommand': '연결하면 기기에서 이 프로세스가 시작됩니다.',
+      'schedule': '이 작업은 자리를 비운 동안 실행되어 모델 크레딧을 사용할 수 있습니다.',
+      'bulk': '여러 기존 항목이 수정됩니다.',
+      'delete': '삭제는 되돌릴 수 없습니다.',
+      'overwrite': '기존 파일 내용이 대체됩니다.',
+      'currentConversation': '이 대화에서 해당 공급자를 사용 중입니다.',
+      'selected': '현재 선택이 변경됩니다.',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개의 대화가 각자의 어시스턴트 모델로 다시 전환됩니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlMoreDetails(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '세부 정보 $count개 더 보기',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return '$slot 모델 선택이 지워집니다.';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': '목록',
+      'show': '보기',
+      'help': '조회',
+      'add': '추가',
+      'set': '수정',
+      'remove': '삭제',
+      'enable': '활성화',
+      'disable': '비활성화',
+      'fetch': '가져오기',
+      'clear': '지우기',
+      'open': '열기',
+      'assign': '할당',
+      'choose': '선택',
+      'import': '가져오기',
+      'export': '내보내기',
+      'other': '보기',
+    });
+    return '$_temp0 $object $target';
+  }
+
+  @override
+  String get appControlFailed => '실행되지 않음';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': '설정됨',
+      'other': '설정 안 됨',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict =>
+      '편집기가 열려 있는 동안 설정이 변경되었습니다. 현재 값을 확인하려면 다시 열어 주세요.';
+
+  @override
+  String get appControlUndoHistoryFailed =>
+      '변경 사항은 실행 취소되었지만, 채팅에서 업데이트된 단계를 저장하지 못했습니다.';
 }

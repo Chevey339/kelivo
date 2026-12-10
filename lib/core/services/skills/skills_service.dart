@@ -490,9 +490,14 @@ class SkillsService extends ChangeNotifier {
     });
   }
 
-  Future<void> setEnabled(String id, bool enabled) async {
+  Future<void> setEnabled(
+    String id,
+    bool enabled, {
+    void Function()? beforeCommit,
+  }) async {
     await loaded;
     await _serializeMutation(() async {
+      beforeCommit?.call();
       final skill = _require(id);
       final next = skill.record.copyWith(
         enabled: enabled,

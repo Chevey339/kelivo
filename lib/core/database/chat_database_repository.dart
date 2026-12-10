@@ -10171,6 +10171,18 @@ WHERE m.role = 'user' AND (
     );
   }
 
+  Future<Set<String>> conversationIdsUsingModel({
+    required String providerKey,
+    String? modelId,
+  }) async {
+    final rows = _db.conversationRows;
+    final query = _db.selectOnly(rows)
+      ..addColumns([rows.id])
+      ..where(rows.chatModelProvider.equals(providerKey));
+    if (modelId != null) query.where(rows.chatModelId.equals(modelId));
+    return (await query.get()).map((row) => row.read(rows.id)!).toSet();
+  }
+
   /// Clears the per-conversation model override on every conversation pointing
   /// at [providerKey] (optionally narrowed to a single [modelId]).
   ///

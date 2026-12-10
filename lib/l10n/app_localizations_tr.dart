@@ -15679,7 +15679,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      'Bu sohbetin her seferinde sormadan bu cihazdaki dosyalara erişmesine, komut çalıştırmasına ve etkin çevrimiçi araçları kullanmasına izin verir.';
+      'Bu sohbetin cihaz dosyalarına erişmesine, komut çalıştırmasına, etkin çevrimiçi araçları kullanmasına ve etkin uygulama kontrolü aracılığıyla her seferinde sormadan ayarları değiştirmesine izin verir.';
 
   @override
   String get compressStaleSnack =>
@@ -15721,7 +15721,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      'Bu sohbetin her seferinde sormadan korumalı alan ve yetkili klasörler içinde araçları otomatik çalıştırmasına izin verir.';
+      'Bu sohbetin sandbox ve yetkili klasör araçlarını kullanmasına ve etkin uygulama kontrolü aracılığıyla her seferinde sormadan ayarları değiştirmesine izin verir.';
 
   @override
   String get compressTaskAdjustRetry => 'Seçenekleri ayarla ve yeniden dene';
@@ -20661,4 +20661,148 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get modelSelectSheetRailSemanticsLabel => 'Sağlayıcı hızlı dizini';
+
+  @override
+  String get appControlTitle => 'Uygulama kontrolü';
+
+  @override
+  String get appControlSubtitle =>
+      'Bu asistanın Kelivo ayarlarını yönetmesine ve uygulama yeteneklerini sorgulamasına izin ver.';
+
+  @override
+  String get appControlEnableTitle => 'Uygulama kontrolünü etkinleştir';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name Kelivo ayarlarını görüntüleyip değiştirebilecek.';
+  }
+
+  @override
+  String get appControlDirectTitle => 'Doğrudan çalışır';
+
+  @override
+  String get appControlDirectBody =>
+      'Günlükleri ve ayarları okur, sağlayıcı ekler, istemleri veya dünya kitaplarını düzenler. Geri alınabilir değişikliklerde bir Geri al düğmesi bulunur.';
+
+  @override
+  String get appControlAskTitle => 'Önce sorar';
+
+  @override
+  String get appControlAskBody =>
+      'Silme, kimlik bilgilerini değiştirme, uç noktaları değiştirme, yerel MCP komutları, zamanlanmış görevler ve toplu düzenlemeler onay ister.';
+
+  @override
+  String get appControlLimitsTitle => 'İzinlerinin dışında';
+
+  @override
+  String get appControlLimitsBody =>
+      'Kayıtlı kimlik bilgilerini okuma, araç erişimi verme ve uygulamayı yedekleme veya geri yükleme kullanılamaz.';
+
+  @override
+  String get appControlWebNotice =>
+      'Bu asistan ayrıca web içeriğini okuyabilir. Bir sayfa, talep ettiği değişiklikleri etkileyebilir.';
+
+  @override
+  String get appControlReadGroup => 'Sorgulamalar';
+
+  @override
+  String get appControlFillKey => 'API anahtarını gir';
+
+  @override
+  String get appControlUndoChanged =>
+      'Bu adımdan sonra nesne veya referansları değişti.';
+
+  @override
+  String get appControlUndoUnavailable => 'Bu adım artık burada geri alınamaz.';
+
+  @override
+  String get appControlImpact => 'Etki';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': 'Önceki kimlik bilgisi kaybolacak.',
+      'endpoint': 'Kayıtlı kimlik bilgileri yeni uç noktaya gönderilebilir.',
+      'localCommand': 'Bağlanmak bu süreci cihazınızda başlatır.',
+      'schedule':
+          'Bu görev siz yokken çalışabilir ve model kredisi kullanabilir.',
+      'bulk': 'Birden fazla mevcut giriş güncellenecek.',
+      'delete': 'Silme geri alınamaz.',
+      'overwrite': 'Mevcut dosya içeriği değiştirilecek.',
+      'currentConversation': 'Bu sohbet sağlayıcıyı kullanıyor.',
+      'selected': 'Mevcut seçim değişecek.',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sohbet, asistanlarının modellerine geri dönecek.',
+      one: 'Bir sohbet, asistanının modeline geri dönecek.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlMoreDetails(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ayrıntı daha',
+      one: '1 ayrıntı daha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return '$slot model seçimi temizlenecek.';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': 'Listele',
+      'show': 'Görüntüle',
+      'help': 'Sorgula',
+      'add': 'Ekle',
+      'set': 'Güncelle',
+      'remove': 'Sil',
+      'enable': 'Etkinleştir',
+      'disable': 'Devre dışı bırak',
+      'fetch': 'Getir',
+      'clear': 'Temizle',
+      'open': 'Aç',
+      'assign': 'Ata',
+      'choose': 'Seç',
+      'import': 'İçe aktar',
+      'export': 'Dışa aktar',
+      'other': 'Görüntüle',
+    });
+    return '$_temp0 $object $target';
+  }
+
+  @override
+  String get appControlFailed => 'Yürütülmedi';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': 'Ayarlı',
+      'other': 'Ayarlı değil',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict =>
+      'Bu ayarlar düzenleyici açıkken değişti. Güncel değerleri gözden geçirmek için yeniden açın.';
+
+  @override
+  String get appControlUndoHistoryFailed =>
+      'Değişiklik geri alındı, ancak sohbet güncellenen adımı kaydedemedi.';
 }

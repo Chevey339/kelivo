@@ -292,7 +292,7 @@ class McpServerConfig {
     ];
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({bool includeRuntime = true}) => {
     'id': id,
     'enabled': enabled,
     'name': name,
@@ -300,7 +300,7 @@ class McpServerConfig {
     if (transport != McpTransportType.stdio &&
         transport != McpTransportType.inmemory)
       'url': url,
-    'tools': tools.map((e) => e.toJson()).toList(),
+    if (includeRuntime) 'tools': tools.map((e) => e.toJson()).toList(),
     if (toolPreferencesOnly && !followConversationWorkspace)
       'toolPreferencesOnly': true,
     if (transport != McpTransportType.stdio &&
@@ -308,6 +308,7 @@ class McpServerConfig {
       'headers': headers,
     if (transport != McpTransportType.stdio &&
         transport != McpTransportType.inmemory &&
+        includeRuntime &&
         oauth != null)
       'oauth': oauth!.toJson(),
     if (transport != McpTransportType.stdio &&
@@ -411,6 +412,10 @@ class McpServerConfig {
         ? canonical == boundServer
         : oauth.resource == uri.toString() || oauth.resource == canonical;
   }
+}
+
+class McpServerEditConflict implements Exception {
+  const McpServerEditConflict();
 }
 
 class McpProvider extends ChangeNotifier {
@@ -1095,7 +1100,20 @@ class McpProvider extends ChangeNotifier {
     return null;
   }
 
+  /// Tool discovery and token refresh may run while an editor is open.
+  void checkEditedServer(McpServerConfig original) {
+    final current = getById(original.id);
+    if (current == null ||
+        !const DeepCollectionEquality().equals(
+          original.toJson(includeRuntime: false),
+          current.toJson(includeRuntime: false),
+        )) {
+      throw const McpServerEditConflict();
+    }
+  }
+
   Future<String> addServer({
+    void Function()? beforeCommit,
     required bool enabled,
     required String name,
     required McpTransportType transport,
@@ -1132,6 +1150,7 @@ class McpProvider extends ChangeNotifier {
       followConversationWorkspace: followConversationWorkspace,
     );
     await _serializeServerMutation(() async {
+      beforeCommit?.call();
       final next = <McpServerConfig>[..._servers, cfg];
       await _persistServers(next);
       _servers = next;
@@ -1150,20 +1169,28 @@ class McpProvider extends ChangeNotifier {
   Future<void> updateServerMetadata(
     McpServerConfig updated, {
     bool replaceOAuthSettings = false,
+    void Function()? beforeCommit,
+    bool waitForDisconnect = true,
   }) => _updateServer(
     updated,
     preserveLatestTools: true,
     replaceOAuthSettings: replaceOAuthSettings,
+    beforeCommit: beforeCommit,
+    waitForDisconnect: waitForDisconnect,
   );
 
   Future<void> _updateServer(
     McpServerConfig updated, {
     required bool preserveLatestTools,
     bool replaceOAuthSettings = false,
+    void Function()? beforeCommit,
+    bool waitForDisconnect = true,
   }) async {
     _DetachedConnection? detached;
     var reconnect = false;
+    int? connectionGeneration;
     await _serializeServerMutation(() async {
+      beforeCommit?.call();
       final idx = _servers.indexWhere((e) => e.id == updated.id);
       if (idx < 0) return;
       final previous = _servers[idx];
@@ -1208,6 +1235,7 @@ class McpProvider extends ChangeNotifier {
       );
       _notify();
       reconnect = effectiveUpdated.enabled;
+      connectionGeneration = _connections[updated.id]?.generation;
     });
     final committedConnection = detached;
     if (committedConnection == null) return;
@@ -1215,17 +1243,29 @@ class McpProvider extends ChangeNotifier {
       committedConnection,
       terminateSession: true,
     );
-    if (reconnect) {
+    Future<void> settle() async {
       await cleanup;
-      unawaited(connect(updated.id));
+      if (reconnect &&
+          _connections[updated.id]?.generation == connectionGeneration) {
+        unawaited(connect(updated.id));
+      }
+    }
+
+    if (reconnect && waitForDisconnect) {
+      await settle();
     } else {
-      unawaited(cleanup.catchError((_) {}));
+      unawaited(settle().catchError((_) {}));
     }
   }
 
-  Future<void> removeServer(String id) async {
+  Future<void> removeServer(
+    String id, {
+    void Function()? beforeCommit,
+    bool waitForDisconnect = true,
+  }) async {
     _DetachedConnection? detached;
     await _serializeServerMutation(() async {
+      beforeCommit?.call();
       final next = _servers.where((e) => e.id != id).toList(growable: false);
       await _persistServers(next);
       detached = _detachConnection(id);
@@ -1236,7 +1276,15 @@ class McpProvider extends ChangeNotifier {
     });
     final committedConnection = detached;
     if (committedConnection != null) {
-      await _finishDisconnect(committedConnection, terminateSession: true);
+      final cleanup = _finishDisconnect(
+        committedConnection,
+        terminateSession: true,
+      );
+      if (waitForDisconnect) {
+        await cleanup;
+      } else {
+        unawaited(cleanup.catchError((_) {}));
+      }
     }
   }
 
@@ -1368,9 +1416,17 @@ class McpProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> removeServers(Set<String> ids) async {
+  Future<void> removeServers(
+    Set<String> ids, {
+    void Function()? beforeCommit,
+    bool waitForDisconnect = true,
+  }) async {
     for (final id in ids) {
-      await removeServer(id);
+      await removeServer(
+        id,
+        beforeCommit: beforeCommit,
+        waitForDisconnect: waitForDisconnect,
+      );
     }
     await _updatePresentation(
       (current) => current.copyWith(

@@ -142,6 +142,9 @@ class GenerationController {
     String? conversationId,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
+    String? requestProvider,
+    String? requestModel,
+    bool unattended = false,
   }) {
     return toolHandlerService.buildToolCallHandler(
       settings,
@@ -151,6 +154,9 @@ class GenerationController {
       conversationId: conversationId,
       mcpRouteSnapshot: mcpRouteSnapshot,
       workspaceContext: workspaceContext,
+      requestProvider: requestProvider,
+      requestModel: requestModel,
+      unattended: unattended,
     );
   }
 

@@ -191,8 +191,10 @@ class ToolCallPermission {
     required Map<String, dynamic> arguments,
     String? requestedPath,
     String? realTarget,
+    void Function()? validateScope,
   }) async {
     var state = check();
+    validateScope?.call();
     if (!needed || _approvedOnce) return;
     if (state.mode == ToolPermissionMode.fullAccess) {
       byFullAccess = true;
@@ -209,8 +211,10 @@ class ToolCallPermission {
         ? '${toolName}_${DateTime.now().microsecondsSinceEpoch}'
         : toolCallId;
     void invalidate() {
+      if (ToolCallCancellation.current?.isCancelled() == true) return;
       try {
         check();
+        validateScope?.call();
       } on ToolPermissionException catch (error) {
         approvals!.deny(
           requestId,
@@ -221,9 +225,10 @@ class ToolCallPermission {
     }
 
     stateChanges?.addListener(invalidate);
+    void Function()? removeCancellation;
     late final ToolApprovalResult result;
     try {
-      result = await approvals!.requestApproval(
+      final pending = approvals!.requestApproval(
         toolCallId: requestId,
         toolName: toolName,
         arguments: arguments,
@@ -233,10 +238,25 @@ class ToolCallPermission {
         requestedPath: requestedPath,
         realTarget: realTarget,
       );
+      void cancel() => approvals!.deny(
+        requestId,
+        conversationId: conversationId,
+        reason: 'cancelled',
+      );
+      removeCancellation = ToolCallCancellation.current?.onCancel(cancel);
+      result =
+          await (ToolApprovalWait.current?.waitForApproval(
+                pending,
+                cancel,
+                (r) => r.approved,
+              ) ??
+              pending);
     } finally {
+      removeCancellation?.call();
       stateChanges?.removeListener(invalidate);
     }
     state = check();
+    validateScope?.call();
     if (!result.approved) {
       throw ToolPermissionException(
         result.denyReason == 'context_changed'
@@ -253,6 +273,7 @@ class ToolCallPermission {
           arguments: arguments,
           requestedPath: requestedPath,
           realTarget: realTarget,
+          validateScope: validateScope,
         );
       }
       byFullAccess = true;

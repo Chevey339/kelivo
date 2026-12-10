@@ -1,4 +1,6 @@
+import '../request_tool_declarations.dart';
 import '../request_history_context.dart';
+import '../../app_control/command.dart';
 import 'dart:async';
 
 import '../../../../utils/mcp_structured_image.dart';
@@ -70,7 +72,8 @@ EmitToolResult _emitExecuted(ExecutedClientTool item) {
 ///
 /// Several of them asked for in a row run at the same time. Every other tool
 /// (commands, writes, edits, MCP tools, questions to the user) runs alone, in
-/// the order the model asked for it.
+/// the order the model asked for it. App control additionally separates
+/// independent resources using the parsed command and its target aliases.
 const Set<String> parallelSafeToolNames = {
   'read_file',
   'list_dir',
@@ -87,9 +90,11 @@ const int maxParallelToolCalls = 8;
 /// The client tools of one model round, run as their calls come in.
 ///
 /// Look-only tools ([parallelSafeToolNames]) run together, up to
-/// [maxParallelToolCalls] at a time. A tool of any other kind waits for every
-/// call before it and holds back every call after it. Results are handed out
-/// in the order the model asked for them, whatever order they finish in.
+/// [maxParallelToolCalls] at a time. App control also runs independent targets
+/// together. Approvals fence the target while freeing their execution slot.
+/// Other mutations wait for every earlier call. In rounds with app control,
+/// each completed card is published immediately, independently of the ordered
+/// transcript that the provider receives.
 ///
 /// A host that executes while the response is still streaming reads its
 /// events through [alongside], [add]s each call as it ends, reports
@@ -97,19 +102,30 @@ const int maxParallelToolCalls = 8;
 /// is over. Reading the stream never waits for a tool, and a result never
 /// waits for the stream. Every host [close]s the round when it leaves it.
 final class ClientToolRound {
-  ClientToolRound(this._onToolCall);
+  ClientToolRound(this._onToolCall) {
+    _removeCancel = ToolCallCancellation.current?.onCancel(_cancel);
+  }
+  void Function()? _removeCancel;
 
   final ToolCallHandler _onToolCall;
   final _calls = <_RoundCall>[];
-  var _nextToStart = 0;
+  final _waiting = <_RoundCall>[];
+  final _active = <_RoundCall>{};
+  final _completed = <_RoundCall>{};
+  var _hasAppControl = false;
   var _nextToReport = 0;
-  var _running = 0;
-  var _exclusiveRunning = false;
+
+  Iterable<ExecutedClientTool> get orderedResults =>
+      _calls.map((entry) => entry.item!);
   var _stopped = false;
   Completer<void>? _resultFinished;
 
   void add(EmitToolCall call) {
-    _calls.add(_RoundCall(call));
+    if (_stopped) return;
+    final entry = _RoundCall(call, Zone.current.bindCallback(_startReady));
+    _hasAppControl |= call.name == 'kelivo';
+    _calls.add(entry);
+    _waiting.add(entry);
     _startReady();
   }
 
@@ -129,6 +145,7 @@ final class ClientToolRound {
           yield null;
           continue;
         }
+        if (_stopped) return;
         final finished = _resultFinished = Completer<void>();
         final hasEvent = await Future.any<bool?>([
           next ??= source.moveNext(),
@@ -145,84 +162,209 @@ final class ClientToolRound {
     }
   }
 
-  bool get _resultWaiting =>
-      _nextToReport < _calls.length && _calls[_nextToReport].item != null;
+  bool get _resultWaiting => _hasAppControl
+      ? _completed.isNotEmpty
+      : _nextToReport < _calls.length && _calls[_nextToReport].item != null;
 
   /// No call that has not started will start. For a host leaving the round,
   /// above all one whose reply failed or was cancelled: nothing would carry
   /// a later tool's result back.
-  void close() => _stopped = true;
-
-  /// Results that are in, in call order, up to the first call still running.
-  List<ExecutedClientTool> takeFinished() {
-    final finished = <ExecutedClientTool>[];
-    while (_nextToReport < _calls.length) {
-      final item = _calls[_nextToReport].item;
-      if (item == null) break;
-      finished.add(item);
-      _nextToReport++;
+  void close() {
+    if (_stopped) return;
+    _removeCancel?.call();
+    _stopped = true;
+    for (final entry in _active) {
+      entry.closeApproval();
     }
-    return finished;
+    for (final entry in _waiting) {
+      entry.done.completeError(StateError('tool_round_closed'));
+    }
+    _waiting.clear();
+    _wake();
   }
 
-  /// Every result not yet handed out, in call order, each as soon as it and
-  /// all before it are in. A handler's failure is rethrown when its turn comes.
+  void _cancel() {
+    close();
+    // Running tools own cancellation of their underlying operations. Keep
+    // their futures attached until cleanup completes (in particular shells).
+  }
+
+  void _wake() {
+    final finished = _resultFinished;
+    _resultFinished = null;
+    finished?.complete();
+  }
+
+  List<ExecutedClientTool> takeFinished() {
+    final results = <ExecutedClientTool>[];
+    if (_hasAppControl) {
+      for (final entry in _completed) {
+        entry.reported = true;
+        results.add(entry.item!);
+      }
+      _completed.clear();
+    }
+    while (_nextToReport < _calls.length) {
+      final entry = _calls[_nextToReport];
+      if (entry.item == null) break;
+      if (!entry.reported) {
+        results.add(entry.item!);
+        _completed.remove(entry);
+      }
+      _nextToReport++;
+    }
+    return results;
+  }
+
   Stream<ExecutedClientTool> finish() async* {
     while (_nextToReport < _calls.length) {
-      yield await _calls[_nextToReport++].done.future;
+      for (final item in takeFinished()) {
+        yield item;
+      }
+      if (_nextToReport == _calls.length) return;
+      final next = _calls[_nextToReport];
+      if (!_hasAppControl || next.done.isCompleted || _stopped) {
+        await next.done.future;
+      } else if (!_resultWaiting) {
+        await (_resultFinished ??= Completer<void>()).future;
+      }
     }
   }
 
   void _startReady() {
-    // After a failure nothing new starts either: the round ends when
-    // [finish] reaches the failed call. A cancelled generation is checked
-    // here because its host only notices at its next event.
-    while (!_stopped && _nextToStart < _calls.length) {
-      if (ToolCallCancellation.current?.isCancelled() ?? false) {
-        _stopped = true;
-        return;
+    if (_stopped) return;
+    if (ToolCallCancellation.current?.isCancelled() ?? false) {
+      _cancel();
+      return;
+    }
+    // A later call may pass a pending approval only when the two cannot
+    // interfere. Older blocked writes still fence subsequent reads of that
+    // resource. Keep protocol results in model order via _calls.
+    var running = _active.where((call) => !call.parked).length;
+    for (final entry in _active) {
+      if (running >= maxParallelToolCalls) return;
+      if (entry.resumeIfApproved()) running++;
+    }
+    final preceding = [..._active];
+    for (final entry in List.of(_waiting)) {
+      if (running >= maxParallelToolCalls) break;
+      final blocked = preceding.any(entry.conflicts);
+      preceding.add(entry);
+      if (blocked) {
+        if (entry.accesses == null) break;
+        continue;
       }
-      final entry = _calls[_nextToStart];
-      final shared = parallelSafeToolNames.contains(entry.call.name);
-      if (_exclusiveRunning ||
-          _running >= (shared ? maxParallelToolCalls : 1)) {
-        return;
-      }
-      _nextToStart++;
-      _running++;
-      _exclusiveRunning = !shared;
-      _executeClientTool(entry.call, _onToolCall).then(
+      _waiting.remove(entry);
+      _active.add(entry);
+      running++;
+      final execution = entry.call.name == 'kelivo'
+          ? runZoned(
+              () => _executeClientTool(entry.call, _onToolCall),
+              zoneValues: {ToolApprovalWait: entry},
+            )
+          : _executeClientTool(entry.call, _onToolCall);
+      execution.then(
         (item) {
-          _running--;
-          _exclusiveRunning = false;
+          _active.remove(entry);
           entry.item = item;
-          entry.done.complete(item);
+          _completed.add(entry);
+          if (!entry.done.isCompleted) entry.done.complete(item);
           _startReady();
-          final finished = _resultFinished;
-          _resultFinished = null;
-          finished?.complete();
+          _wake();
         },
-        onError: (Object error, StackTrace stackTrace) {
-          _running--;
-          _exclusiveRunning = false;
-          _stopped = true;
-          entry.done.completeError(error, stackTrace);
+        onError: (Object error, StackTrace stack) {
+          _active.remove(entry);
+          if (!entry.done.isCompleted) entry.done.completeError(error, stack);
+          close();
+          _wake();
         },
       );
     }
   }
 }
 
-class _RoundCall {
-  _RoundCall(this.call) {
-    // Rethrown by [ClientToolRound.finish] in its turn. A round abandoned
-    // before then (a cancelled stream) must not report it as unhandled.
+class _RoundCall implements ToolApprovalWait {
+  _RoundCall(this.call, this.schedule) {
     done.future.ignore();
+    if (call.name == 'kelivo') {
+      final declarations = RequestToolDeclarations.current;
+      declarations?.recordAppControlId(call.id, call.providerCallId);
+      accesses = AppCommand.access(
+        call.arguments['command'],
+        resolve: declarations?.appControlTargets,
+      );
+    } else {
+      accesses = switch (call.name) {
+        'read_file' ||
+        'view_image' ||
+        'list_dir' ||
+        'glob' ||
+        'grep' => [AppResourceAccess('workspace-files')],
+        'search_web' || 'fetch_url' => [AppResourceAccess('search')],
+        _ => null,
+      };
+    }
+  }
+  final void Function() schedule;
+  void Function()? _cancelApproval;
+  Completer<void>? _resume;
+  bool _closed = false;
+  bool get parked => _cancelApproval != null;
+
+  @override
+  Future<T> waitForApproval<T>(
+    Future<T> decision,
+    void Function() cancel,
+    bool Function(T) approved,
+  ) async {
+    _cancelApproval = cancel;
+    if (_closed) cancel();
+    // A handler can request approval synchronously from inside _startReady.
+    scheduleMicrotask(schedule);
+    try {
+      final value = await decision;
+      if (_closed) throw StateError('tool_round_closed');
+      if (!approved(value)) return value;
+      final resume = _resume = Completer<void>();
+      schedule();
+      await resume.future;
+      if (_closed) throw StateError('tool_round_closed');
+      return value;
+    } finally {
+      _cancelApproval = null;
+      _resume = null;
+    }
+  }
+
+  bool resumeIfApproved() {
+    final resume = _resume;
+    if (resume == null || resume.isCompleted) return false;
+    _cancelApproval = null;
+    resume.complete();
+    return true;
+  }
+
+  void closeApproval() {
+    _closed = true;
+    _cancelApproval?.call();
+    final resume = _resume;
+    if (resume != null && !resume.isCompleted) {
+      resume.completeError(StateError('tool_round_closed'));
+    }
   }
 
   final EmitToolCall call;
+  late final List<AppResourceAccess>? accesses;
+  bool conflicts(_RoundCall other) {
+    final mine = accesses, theirs = other.accesses;
+    return mine == null ||
+        theirs == null ||
+        mine.any((a) => theirs.any(a.conflicts));
+  }
+
   final done = Completer<ExecutedClientTool>();
   ExecutedClientTool? item;
+  bool reported = false;
 }
 
 /// The chunks that report [item]'s result.
@@ -248,7 +390,6 @@ Stream<StreamChunk> _executeWithResults(
     calls.forEach(round.add);
     var first = true;
     await for (final item in round.finish()) {
-      transcript?.add(item);
       yield* emitExecutedClientTool(
         item,
         usage: first ? usage : null,
@@ -256,6 +397,7 @@ Stream<StreamChunk> _executeWithResults(
       );
       first = false;
     }
+    transcript?.addAll(round.orderedResults);
   } finally {
     round.close();
   }

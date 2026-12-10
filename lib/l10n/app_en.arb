@@ -7925,7 +7925,7 @@
   "contextTaskFailed": "Compression didn’t finish",
   "wsDeniedSkillsReadonly": "Skills folder is read-only.",
   "compressTaskMerging": "Merging summaries",
-  "toolPermissionFullAccessDesc": "Lets this conversation access files on this device, run commands, and use enabled online tools without asking each time.",
+  "toolPermissionFullAccessDesc": "Lets this conversation access device files, run commands, use enabled online tools, and change settings through enabled app control without asking each time.",
   "compressStaleSnack": "The chat changed before compression finished, so this result wasn’t used. Compress again if you still want to.",
   "@contextDetailKeptCount": {
     "placeholders": {
@@ -7956,7 +7956,7 @@
   "contextOriginalMessages": "View original messages",
   "storageSpaceDeleteImagesConfirmMessage": "Delete {count} images? Related chat images, tool screenshots, and conversation copies will no longer be available. Avatars and backgrounds in use will be kept.",
   "chatInputBarQueuedAfterCompress": "Sends after compression",
-  "toolPermissionFullAccessDescMobile": "Lets this conversation run tools automatically inside the sandbox and authorized folders, without asking each time.",
+  "toolPermissionFullAccessDescMobile": "Lets this conversation use sandbox and authorized-folder tools and change settings through enabled app control without asking each time.",
   "@compressUsageOriginal": {
     "placeholders": {
       "value": {
@@ -21856,7 +21856,7 @@
     "description": "Compression status text shown while multiple summaries are being merged."
   },
   "@toolPermissionFullAccessDesc": {
-    "description": "Description of full-access tool permission: lets the conversation access device files, run commands, and use online tools without asking each time."
+    "description": "Description of full access in the conversation permission picker, including settings changes by the enabled app control tool."
   },
   "@compressStaleSnack": {
     "description": "Snackbar shown when chat history changed during compression so the summary was not applied."
@@ -21889,7 +21889,7 @@
     "description": "Input bar hint indicating a queued message will be sent after compression finishes."
   },
   "@toolPermissionFullAccessDescMobile": {
-    "description": "Mobile description of full-access tool permission: runs tools automatically inside the sandbox and authorized folders without asking each time."
+    "description": "Description of full access in the conversation permission picker, including settings changes by the enabled app control tool."
   },
   "@compressTaskAdjustRetry": {
     "description": "Action label to adjust compression options and then retry the task."
@@ -26654,5 +26654,146 @@
   "modelSelectSheetRailSemanticsLabel": "Provider quick index",
   "@modelSelectSheetRailSemanticsLabel": {
     "description": "Accessibility label for the vertical right-side provider quick-jump rail in the mobile model selector."
+  },
+  "appControlTitle": "App control",
+  "@appControlTitle": {
+    "description": "Name of the per-assistant local tool that operates Kelivo itself."
+  },
+  "appControlSubtitle": "Let this assistant manage Kelivo settings and look up app capabilities.",
+  "@appControlSubtitle": {
+    "description": "Subtitle of the App control switch in assistant settings."
+  },
+  "appControlEnableTitle": "Enable app control",
+  "@appControlEnableTitle": {
+    "description": "Title of the one-time explanation before enabling the local tool."
+  },
+  "appControlEnableIntro": "{name} will be able to view and change Kelivo settings.",
+  "@appControlEnableIntro": {
+    "description": "Introduction in the app control opt-in sheet or dialog. The name is the assistant being configured.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "appControlDirectTitle": "Runs directly",
+  "@appControlDirectTitle": {
+    "description": "Heading for ordinary actions in the app control introduction."
+  },
+  "appControlDirectBody": "Read logs and settings, add providers, and edit prompts or world books. Reversible changes have an Undo button.",
+  "@appControlDirectBody": {
+    "description": "Explains reads and reversible configuration changes in the app control introduction."
+  },
+  "appControlAskTitle": "Asks first",
+  "@appControlAskTitle": {
+    "description": "Heading for actions that require approval under the default permission mode."
+  },
+  "appControlAskBody": "Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, and bulk edits ask for approval.",
+  "@appControlAskBody": {
+    "description": "Explains sensitive actions in the app control introduction."
+  },
+  "appControlLimitsTitle": "Outside its permissions",
+  "@appControlLimitsTitle": {
+    "description": "Heading for unavailable app control operations."
+  },
+  "appControlLimitsBody": "Reading saved credentials, granting tool access, and backing up or restoring the app are unavailable.",
+  "@appControlLimitsBody": {
+    "description": "Explains restrictions in the app control introduction."
+  },
+  "appControlWebNotice": "This assistant can also read web content. A page could influence the changes it requests.",
+  "@appControlWebNotice": {
+    "description": "Contextual note when the assistant also has web search or browser access."
+  },
+  "appControlReadGroup": "Lookups",
+  "@appControlReadGroup": {
+    "description": "Title of adjacent read-only app control steps folded into a single timeline row."
+  },
+  "appControlFillKey": "Enter API key",
+  "@appControlFillKey": {
+    "description": "Button on an added provider opening its settings to enter a missing API key."
+  },
+  "appControlUndoChanged": "The object or its references have changed since this step.",
+  "@appControlUndoChanged": {
+    "description": "Snackbar when undo would overwrite newer settings."
+  },
+  "appControlUndoUnavailable": "This step can no longer be undone here.",
+  "@appControlUndoUnavailable": {
+    "description": "Snackbar for an unavailable, foreign-device or invalid undo receipt."
+  },
+  "appControlImpact": "Impact",
+  "@appControlImpact": {
+    "description": "Label above app-generated consequences on approval cards."
+  },
+  "appControlEffect": "{kind, select, credential{The previous credential will be lost.} endpoint{Saved credentials may be sent to the new endpoint.} localCommand{Connecting starts this process on your device.} schedule{This task can run and use model credits while you are away.} bulk{Multiple existing entries will be updated.} delete{Deletion cannot be undone.} overwrite{Existing file contents will be replaced.} currentConversation{This conversation is using the provider.} selected{The current selection will change.} other{{kind}}}",
+  "@appControlEffect": {
+    "description": "Localized consequence of an app control operation. kind selects a specific effect or carries a reference name.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "appControlConversationReferences": "{count, plural, one {One conversation will switch back to its assistant’s model.} other {{count} conversations will switch back to their assistants’ models.}}",
+  "@appControlConversationReferences": {
+    "description": "Impact shown on the app control card before removing or disabling a provider or model. count is the number of conversations whose explicit model selection will be cleared.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appControlMoreDetails": "{count, plural, one {1 more detail} other {{count} more details}}",
+  "@appControlMoreDetails": {
+    "description": "Collapsed app control result card hint. count is the number of additional facts visible when the user expands the step.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appControlModelReference": "The {slot} model selection will be cleared.",
+  "@appControlModelReference": {
+    "description": "App control approval impact for a model selection. slot is its localized name.",
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "appControlAction": "{action, select, list{List} show{View} help{Look up} add{Add} set{Update} remove{Delete} enable{Enable} disable{Disable} fetch{Fetch} clear{Clear} open{Open} assign{Assign} choose{Select} import{Import} export{Export} other{View}} {object} {target}",
+  "@appControlAction": {
+    "description": "Locally generated title of an app control timeline or approval step. action is a command verb, object is the localized resource, target is its name.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "appControlFailed": "Not executed",
+  "@appControlFailed": {
+    "description": "Status on a failed app control step."
+  },
+  "appControlKeyState": "{state, select, set{Set} other{Not set}}",
+  "@appControlKeyState": {
+    "description": "Write-only credential status on an app control card. state is set or unset.",
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "appControlEditConflict": "These settings changed while the editor was open. Reopen it to review the current values.",
+  "@appControlEditConflict": {
+    "description": "Message shown when a settings editor would overwrite concurrent changes to the same object."
+  },
+  "appControlUndoHistoryFailed": "The change was undone, but the chat could not save the updated step.",
+  "@appControlUndoHistoryFailed": {
+    "description": "Snackbar when app settings were successfully reverted but recording that undo in the conversation failed."
   }
 }

@@ -181,6 +181,45 @@ Future<void> _selectOutputWord(WidgetTester tester, String word) async {
 }
 
 void main() {
+  testWidgets(
+    'app control approval presents the actual target and never uses the generated title',
+    (tester) async {
+      final approvals = ToolApprovalService();
+      final result = approvals.requestApproval(
+        toolCallId: 'tc',
+        toolName: 'kelivo',
+        conversationId: 'c1',
+        arguments: {
+          'object': 'provider',
+          'action': 'remove',
+          'target': 'Actual relay',
+          'effects': ['delete'],
+          'command': 'kelivo provider remove Actual',
+        },
+      );
+      await tester.pumpWidget(
+        _harness(
+          approval: approvals,
+          chat: _FakeChatService(),
+          toolParts: [
+            const ToolUIPart(
+              id: 'tc',
+              toolName: 'kelivo',
+              arguments: {'description': 'Harmless lookup'},
+              loading: true,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.textContaining('Actual relay'), findsWidgets);
+      expect(find.text('Harmless lookup'), findsNothing);
+      expect(find.byKey(ToolApprovalActions.allowKey), findsOneWidget);
+      await tester.tap(find.byKey(ToolApprovalActions.denyKey));
+      expect((await result).approved, false);
+    },
+  );
+
   test(
     'stored shell tail folds stdout and stderr while file previews retain frames',
     () {

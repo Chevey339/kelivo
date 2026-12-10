@@ -27426,10 +27426,10 @@ abstract class AppLocalizations {
   /// **'Merging summaries'**
   String get compressTaskMerging;
 
-  /// Description of full-access tool permission: lets the conversation access device files, run commands, and use online tools without asking each time.
+  /// Description of full access in the conversation permission picker, including settings changes by the enabled app control tool.
   ///
   /// In en, this message translates to:
-  /// **'Lets this conversation access files on this device, run commands, and use enabled online tools without asking each time.'**
+  /// **'Lets this conversation access device files, run commands, use enabled online tools, and change settings through enabled app control without asking each time.'**
   String get toolPermissionFullAccessDesc;
 
   /// Snackbar shown when chat history changed during compression so the summary was not applied.
@@ -27498,10 +27498,10 @@ abstract class AppLocalizations {
   /// **'Sends after compression'**
   String get chatInputBarQueuedAfterCompress;
 
-  /// Mobile description of full-access tool permission: runs tools automatically inside the sandbox and authorized folders without asking each time.
+  /// Description of full access in the conversation permission picker, including settings changes by the enabled app control tool.
   ///
   /// In en, this message translates to:
-  /// **'Lets this conversation run tools automatically inside the sandbox and authorized folders, without asking each time.'**
+  /// **'Lets this conversation use sandbox and authorized-folder tools and change settings through enabled app control without asking each time.'**
   String get toolPermissionFullAccessDescMobile;
 
   /// Action label to adjust compression options and then retry the task.
@@ -35578,6 +35578,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Provider quick index'**
   String get modelSelectSheetRailSemanticsLabel;
+
+  /// Name of the per-assistant local tool that operates Kelivo itself.
+  ///
+  /// In en, this message translates to:
+  /// **'App control'**
+  String get appControlTitle;
+
+  /// Subtitle of the App control switch in assistant settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Let this assistant manage Kelivo settings and look up app capabilities.'**
+  String get appControlSubtitle;
+
+  /// Title of the one-time explanation before enabling the local tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable app control'**
+  String get appControlEnableTitle;
+
+  /// Introduction in the app control opt-in sheet or dialog. The name is the assistant being configured.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will be able to view and change Kelivo settings.'**
+  String appControlEnableIntro(String name);
+
+  /// Heading for ordinary actions in the app control introduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs directly'**
+  String get appControlDirectTitle;
+
+  /// Explains reads and reversible configuration changes in the app control introduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Read logs and settings, add providers, and edit prompts or world books. Reversible changes have an Undo button.'**
+  String get appControlDirectBody;
+
+  /// Heading for actions that require approval under the default permission mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks first'**
+  String get appControlAskTitle;
+
+  /// Explains sensitive actions in the app control introduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, and bulk edits ask for approval.'**
+  String get appControlAskBody;
+
+  /// Heading for unavailable app control operations.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside its permissions'**
+  String get appControlLimitsTitle;
+
+  /// Explains restrictions in the app control introduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading saved credentials, granting tool access, and backing up or restoring the app are unavailable.'**
+  String get appControlLimitsBody;
+
+  /// Contextual note when the assistant also has web search or browser access.
+  ///
+  /// In en, this message translates to:
+  /// **'This assistant can also read web content. A page could influence the changes it requests.'**
+  String get appControlWebNotice;
+
+  /// Title of adjacent read-only app control steps folded into a single timeline row.
+  ///
+  /// In en, this message translates to:
+  /// **'Lookups'**
+  String get appControlReadGroup;
+
+  /// Button on an added provider opening its settings to enter a missing API key.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter API key'**
+  String get appControlFillKey;
+
+  /// Snackbar when undo would overwrite newer settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The object or its references have changed since this step.'**
+  String get appControlUndoChanged;
+
+  /// Snackbar for an unavailable, foreign-device or invalid undo receipt.
+  ///
+  /// In en, this message translates to:
+  /// **'This step can no longer be undone here.'**
+  String get appControlUndoUnavailable;
+
+  /// Label above app-generated consequences on approval cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Impact'**
+  String get appControlImpact;
+
+  /// Localized consequence of an app control operation. kind selects a specific effect or carries a reference name.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, credential{The previous credential will be lost.} endpoint{Saved credentials may be sent to the new endpoint.} localCommand{Connecting starts this process on your device.} schedule{This task can run and use model credits while you are away.} bulk{Multiple existing entries will be updated.} delete{Deletion cannot be undone.} overwrite{Existing file contents will be replaced.} currentConversation{This conversation is using the provider.} selected{The current selection will change.} other{{kind}}}'**
+  String appControlEffect(String kind);
+
+  /// Impact shown on the app control card before removing or disabling a provider or model. count is the number of conversations whose explicit model selection will be cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one {One conversation will switch back to its assistant’s model.} other {{count} conversations will switch back to their assistants’ models.}}'**
+  String appControlConversationReferences(int count);
+
+  /// Collapsed app control result card hint. count is the number of additional facts visible when the user expands the step.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one {1 more detail} other {{count} more details}}'**
+  String appControlMoreDetails(int count);
+
+  /// App control approval impact for a model selection. slot is its localized name.
+  ///
+  /// In en, this message translates to:
+  /// **'The {slot} model selection will be cleared.'**
+  String appControlModelReference(String slot);
+
+  /// Locally generated title of an app control timeline or approval step. action is a command verb, object is the localized resource, target is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'{action, select, list{List} show{View} help{Look up} add{Add} set{Update} remove{Delete} enable{Enable} disable{Disable} fetch{Fetch} clear{Clear} open{Open} assign{Assign} choose{Select} import{Import} export{Export} other{View}} {object} {target}'**
+  String appControlAction(String action, String object, String target);
+
+  /// Status on a failed app control step.
+  ///
+  /// In en, this message translates to:
+  /// **'Not executed'**
+  String get appControlFailed;
+
+  /// Write-only credential status on an app control card. state is set or unset.
+  ///
+  /// In en, this message translates to:
+  /// **'{state, select, set{Set} other{Not set}}'**
+  String appControlKeyState(String state);
+
+  /// Message shown when a settings editor would overwrite concurrent changes to the same object.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings changed while the editor was open. Reopen it to review the current values.'**
+  String get appControlEditConflict;
+
+  /// Snackbar when app settings were successfully reverted but recording that undo in the conversation failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The change was undone, but the chat could not save the updated step.'**
+  String get appControlUndoHistoryFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -9,6 +9,7 @@ import '../../../core/models/health_data_type.dart';
 import '../../../core/services/browser/browser_tools_service.dart';
 import '../../../core/services/tools/generate_image_tool.dart';
 import 'calculator_service.dart';
+import '../../../core/services/app_control/command.dart';
 
 typedef TextToSpeechStarter = Future<void> Function(String text);
 
@@ -25,6 +26,7 @@ class LocalToolNames {
   static const String calendarQuery = 'calendar_query';
   static const String calendarCreate = 'calendar_create';
   static const String currentLocation = 'get_current_location';
+  static const String appControl = 'kelivo';
   static const String phoneControl = 'phone_control';
   static const String browser = BrowserToolsService.toolName;
   static const String weather = 'get_weather';
@@ -45,6 +47,7 @@ class LocalToolNames {
     calendarCreate,
     currentLocation,
     phoneControl,
+    appControl,
     browser,
     weather,
     healthSummary,
@@ -453,6 +456,8 @@ class LocalToolsService {
         return GenerateImageTool.definition(allowReferences: true);
       case LocalToolNames.browser:
         return BrowserToolsService.getToolDefinition();
+      case LocalToolNames.appControl:
+        return AppCommand.definition;
       case LocalToolNames.phoneControl:
         return _phoneControlDefinition;
       case LocalToolNames.timeInfo:

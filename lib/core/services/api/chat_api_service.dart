@@ -1,3 +1,4 @@
+import 'request_tool_declarations.dart';
 import 'providers/openai/native_compaction.dart';
 import 'providers/openai/responses_request.dart';
 import '../../models/native_compaction.dart';
@@ -387,6 +388,7 @@ class ChatApiService {
     AutoRetryOptions? retryOverride,
     RequestImageContext? imageContext,
     RequestHistoryContext? historyContext,
+    RequestToolDeclarations? toolDeclarations,
     Duration? requestTimeout,
     void Function()? onRequestDispatched,
     // Who the statistics charge this to. Requests are recorded either way.
@@ -406,6 +408,7 @@ class ChatApiService {
     var usageStatus = UsageStatus.cancelled;
     var streamFailed = false;
     final toolCancellation = ToolCallCancellation(
+      declarations: toolDeclarations,
       isCancelled: () => sessionToken.isCancelled,
       cancelled: _whenCancelled(sessionToken),
     );

@@ -317,6 +317,53 @@ void main() {
         );
       },
     );
+    testWidgets(
+      'app control opt-in can be cancelled and is shown once, desktop=$desktop',
+      (tester) async {
+        final l = await pumpSheet(tester, desktop: desktop);
+        if (!desktop) {
+          await tester.tap(find.text(l.assistantEditPageLocalToolsTab));
+        }
+        await tester.pumpAndSettle();
+        final title = find.text(l.appControlTitle);
+        Future<void> tapControl({bool reopen = false}) async {
+          if (desktop && reopen) {
+            await tester.tap(find.text('Open tools'));
+            await tester.pumpAndSettle();
+          }
+          await tester.scrollUntilVisible(
+            title,
+            180,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(title);
+          await tester.pumpAndSettle();
+        }
+
+        await tapControl();
+        expect(find.text(l.appControlEnableTitle), findsOneWidget);
+        await tester.tap(find.text(l.homePageCancel));
+        await tester.pumpAndSettle();
+        expect(
+          assistants.getById(assistantId)!.localToolIds,
+          isNot(contains('kelivo')),
+        );
+        await tapControl(reopen: true);
+        await tester.tap(find.text(l.providersPageEnabledStatus));
+        await tester.pumpAndSettle();
+        expect(
+          assistants.getById(assistantId)!.localToolIds,
+          contains('kelivo'),
+        );
+        await tapControl(reopen: true);
+        await tapControl();
+        expect(find.text(l.appControlEnableTitle), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(
+        desktop ? TargetPlatform.macOS : TargetPlatform.android,
+      ),
+    );
     testWidgets('local tools omit the image recall switch, desktop=$desktop', (
       tester,
     ) async {

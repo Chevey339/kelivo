@@ -1,3 +1,8 @@
+import '../../../core/services/api/request_tool_declarations.dart';
+import '../../../core/services/app_control/app_control_service.dart';
+import '../../../core/services/app_control/command.dart';
+import '../../../utils/mcp_structured_image.dart' show ClientToolResult;
+import 'dart:convert';
 import 'package:flutter/foundation.dart' show listEquals;
 import '../../../core/services/chat/context_compression_service.dart';
 import '../../../core/models/usage_event.dart';
@@ -310,6 +315,165 @@ class ChatActions {
       return;
     }
     await actions.cancelStreamingById(conversationId);
+  }
+
+  /// Publish a user undo through the same checkpoint owner as the tool call.
+  /// Editing only the database while a reply streams would lose the edit at
+  /// the next checkpoint.
+  static Future<void> recordAppControlUndo(
+    ChatService chat,
+    String messageId,
+    ToolCallResult updated,
+  ) async {
+    final actions = _current;
+    final state = actions?._streamingStates[messageId];
+    if (actions != null &&
+        identical(actions.chatService, chat) &&
+        state != null &&
+        !state.stopRequested &&
+        !state.terminalPersisted &&
+        !actions._terminalOperations.containsKey(messageId)) {
+      state.appControlDeclarations?.amendToolResult(
+        updated.id,
+        updated.output.toString(),
+      );
+      await actions._handleStreamChunk(updated, state);
+      return;
+    }
+    if (actions?._terminalOperations[messageId] case final terminal?) {
+      await terminal;
+    }
+    if (actions != null && identical(actions.chatService, chat)) {
+      actions.streamController.clearMessageState(messageId);
+    }
+    final saved = await chat.updateFinishedMessageParts(messageId, (parts) {
+      final next = List<MessagePart>.of(parts);
+      for (var i = 0; i < next.length; i++) {
+        final part = next[i];
+        if (part is! ToolCallPart) continue;
+        final changed = _withAppControlUndo(part, updated);
+        if (!identical(changed, part)) {
+          next[i] = changed;
+          return next;
+        }
+      }
+      throw StateError('undo_step_missing');
+    });
+    if (!saved) throw StateError('undo_history_changed');
+  }
+
+  static ToolCallPart _withAppControlUndo(
+    ToolCallPart part,
+    ToolCallResult updated,
+  ) {
+    if (!part.payloadJson.contains('kelivo')) return part;
+    final value = jsonDecode(part.payloadJson);
+    if (value is! Map ||
+        value['id'] != updated.id ||
+        value['name'] != 'kelivo') {
+      return part;
+    }
+    return ToolCallPart(
+      jsonEncode({
+        ...value,
+        'content': updated.output,
+        'metadata': updated.metadata,
+      }),
+    );
+  }
+
+  /// A mutation can commit while its stream is paused, or after Stop has
+  /// started saving its final snapshot. Keep the receipt with the owning
+  /// message in either case. The tool never waits on its own cancellation.
+  void _retainAppControlWrite(
+    stream_ctrl.StreamingState state,
+    String id,
+    Map<String, dynamic> args,
+    ClientToolResult result,
+  ) {
+    final event = {
+      'id': id,
+      'name': AppControlService.toolName,
+      'arguments': AppCommand.publicArguments(args),
+      'content': result.content,
+      'metadata': result.metadata,
+      'server': false,
+    };
+    final terminal =
+        _cancelStreamingFutures[state.conversationId] ??
+        _terminalOperations[state.messageId];
+    if (identical(_streamingStates[state.messageId], state) &&
+        !state.terminalPersisted) {
+      if (state.appControlDeclarations?.amendedToolResults.containsKey(id) ==
+          true) {
+        return;
+      }
+      state.handleChunk(
+        ToolCallResult(
+          id: id,
+          output: result.content,
+          metadata: result.metadata,
+        ),
+      );
+      _eventsFor(state.messageId).complete(event);
+      if (terminal == null && !state.finishHandled && !state.stopRequested) {
+        return;
+      }
+    }
+    // Snapshot assembly may already have captured the old parts. Apply the
+    // receipt once its writer finishes, independently of every other chat.
+    unawaited(
+      _saveLateAppControlWrite(chatService, state.messageId, event, terminal),
+    );
+  }
+
+  static Future<void> _saveLateAppControlWrite(
+    ChatService chat,
+    String messageId,
+    Map<String, dynamic> event,
+    Future<void>? terminal,
+  ) async {
+    try {
+      await terminal;
+    } catch (_) {
+      /* A previous checkpoint may still exist. */
+    }
+    try {
+      await chat.updateFinishedMessageParts(messageId, (parts) {
+        final next = List<MessagePart>.of(parts);
+        for (var i = 0; i < next.length; i++) {
+          final part = next[i];
+          if (part is! ToolCallPart) continue;
+          final old = jsonDecode(part.payloadJson);
+          if (old is! Map ||
+              old['name'] != AppControlService.toolName ||
+              old['id'] != event['id']) {
+            continue;
+          }
+          if (old['metadata']?['appControl']?['status'] == 'undone' ||
+              old['content'] == event['content'] &&
+                  old['metadata']?['appControl']?['status'] == 'done') {
+            return parts;
+          }
+          next[i] = ToolCallPart(
+            jsonEncode({
+              ...old,
+              ...event,
+              'metadata': {
+                ...?old['metadata'] as Map?,
+                ...?event['metadata'] as Map?,
+              },
+            }),
+          );
+          return next;
+        }
+        return [...parts, ToolCallPart(jsonEncode(event))];
+      });
+    } catch (error) {
+      debugPrint(
+        'Unable to persist a completed app control step: ${error.runtimeType}',
+      );
+    }
   }
 
   /// Stop in-flight generations for every conversation owned by
@@ -1449,6 +1613,7 @@ class ChatActions {
       ];
       final prepared = await messageGenerationService
           .prepareApiMessagesWithInjections(
+            unattended: scheduled,
             messages: apiContextMessages,
             versionSelections: _versionSelections,
             currentConversation: conversation.copyWith(truncateIndex: -1),
@@ -1897,6 +2062,7 @@ class ChatActions {
         // Prepare API messages
         final prepared = await messageGenerationService
             .prepareApiMessagesWithInjections(
+              unattended: scheduled,
               messages: regenerationMessages,
               omitImages: omitImages,
               versionSelections: regenerationVersionSelections,
@@ -2971,6 +3137,16 @@ class ChatActions {
           },
         );
 
+    if (assistant?.localToolIds.contains(AppControlService.toolName) == true) {
+      final control = AppControlService(
+        read: contextProvider.read,
+        assistantId: assistant!.id,
+        conversationId: conversationId,
+      );
+      state.appControlDeclarations = RequestToolDeclarations(
+        appControlTargets: control.schedulingNames,
+      );
+    }
     final toolHandler = ctx.onToolCall;
     final onToolCall = toolHandler == null
         ? null
@@ -2995,7 +3171,15 @@ class ChatActions {
                         args['offset'] is int ? args['offset'] as int : 0,
                       );
               }
-              return await toolHandler(name, args, toolCallId: toolCallId);
+              final raw = await toolHandler(name, args, toolCallId: toolCallId);
+              if (name == AppControlService.toolName &&
+                  toolCallId != null &&
+                  raw is ClientToolResult &&
+                  raw.metadata?['appControl']?['status'] == 'done' &&
+                  raw.metadata?['appControl']?['read'] == false) {
+                _retainAppControlWrite(state, toolCallId, args, raw);
+              }
+              return raw;
             } finally {
               _scheduleBackgroundGenerationUpdate(state);
             }
@@ -3055,6 +3239,7 @@ class ChatActions {
             profileAssistants.removeListener(onAssistantChanged);
       }
       final providerStream = ChatApiService.sendMessageStream(
+        toolDeclarations: state.appControlDeclarations,
         historyContext: historyContext,
         attribution: UsageAttribution(
           ctx.scheduled ? UsagePurpose.scheduled : UsagePurpose.chat,
@@ -3169,6 +3354,14 @@ class ChatActions {
     }
     if (chunk is Usage) {
       _historyContexts[state.messageId]?.recordUsage(chunk.usage);
+    }
+    if (chunk is ToolCallResult &&
+        chunk.metadata?['appControl']?['status'] == 'done' &&
+        state.appControlDeclarations?.amendedToolResults.containsKey(
+              chunk.id,
+            ) ==
+            true) {
+      return;
     }
     if (chunk is! Usage) state.handleChunk(chunk);
     switch (chunk) {

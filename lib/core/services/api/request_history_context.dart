@@ -429,8 +429,9 @@ class RequestHistoryContext {
 
   static Map<String, dynamic> projectToolResults(
     Map<String, dynamic> body,
-    Map<String, String> replacements,
-  ) {
+    Map<String, String> replacements, {
+    bool pruneRecallTool = true,
+  }) {
     var referenced = false;
     dynamic replaceContent(dynamic value, String replacement) => value is List
         ? [
@@ -496,7 +497,7 @@ class RequestHistoryContext {
             raw,
       ];
     }
-    if (!referenced && result['tools'] is List) {
+    if (pruneRecallTool && !referenced && result['tools'] is List) {
       result['tools'] = [
         for (final raw in result['tools'] as List)
           if (raw is Map)

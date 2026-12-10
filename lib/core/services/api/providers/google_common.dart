@@ -1,3 +1,4 @@
+import '../../app_control/transcript.dart';
 import '../../network/provider_http_exception.dart';
 import '../../network/inline_response.dart';
 import '../request_history_context.dart';
@@ -865,9 +866,9 @@ Stream<StreamChunk> sendGoogleStream(
                   arguments:
                       (call['args'] as Map?)?.cast<String, dynamic>() ??
                       const <String, dynamic>{},
-                  metadata: {
-                    'google': {'part': fc.cast<String, dynamic>()},
-                  },
+                  metadata: AppControlTranscript.googleMetadata(
+                    fc.cast<String, dynamic>(),
+                  ),
                 );
               }(),
           ];
@@ -1364,9 +1365,7 @@ Stream<StreamChunk> sendGoogleStream(
                     id: call.id,
                     name: call.name,
                     arguments: call.args,
-                    metadata: {
-                      'google': {'part': call.part},
-                    },
+                    metadata: AppControlTranscript.googleMetadata(call.part),
                   ),
                 );
               }

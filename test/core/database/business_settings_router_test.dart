@@ -68,6 +68,18 @@ void main() {
           BusinessKeyDisposition.localOnly,
         );
         expect(
+          BusinessKeyRegistry.classify(
+            BusinessKeyRegistry.appControlReceiptKey,
+          ),
+          BusinessKeyDisposition.localOnly,
+        );
+        expect(
+          BusinessKeyRegistry.classify(
+            '${BusinessKeyRegistry.appControlExplainedPrefix}assistant-id',
+          ),
+          BusinessKeyDisposition.localOnly,
+        );
+        expect(
           BusinessKeyRegistry.classify('pinned_chat_ids'),
           BusinessKeyDisposition.discarded,
         );

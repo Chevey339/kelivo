@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/providers/settings_provider.dart';
@@ -24,19 +25,7 @@ class SearchServicesPage extends StatefulWidget {
 }
 
 class _SearchServicesPageState extends State<SearchServicesPage> {
-  List<SearchServiceOptions> _services = [];
-  int _selectedIndex = 0;
-  final Map<String, bool> _testing = <String, bool>{}; // serviceId -> testing
-  // Use SettingsProvider for connection results; keep only local testing spinner state
-
-  @override
-  void initState() {
-    super.initState();
-    final settings = context.read<SettingsProvider>();
-    _services = List.from(settings.searchServices);
-    _selectedIndex = settings.searchServiceSelected;
-    // Do not auto test here; rely on app-start tests. Users can test manually.
-  }
+  final Map<String, bool> _testing = <String, bool>{};
 
   Future<void> _addService() async {
     final result = await Navigator.of(context).push<SearchServiceEditorResult>(
@@ -49,12 +38,11 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
     if (!mounted || result == null || result.deleted) return;
     final service = result.service;
     if (service == null) return;
-    setState(() => _services.add(service));
-    _saveChanges();
+    final settings = context.read<SettingsProvider>();
+    await settings.setSearchServices([...settings.searchServices, service]);
   }
 
-  Future<void> _editService(int index) async {
-    final service = _services[index];
+  Future<void> _editService(SearchServiceOptions service) async {
     final settings = context.read<SettingsProvider>();
     final result = await Navigator.of(context).push<SearchServiceEditorResult>(
       MaterialPageRoute(
@@ -62,62 +50,59 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
           initialService: service,
           initialAvatar: settings.searchServiceAvatar(service.id),
           commonOptions: settings.searchCommonOptions,
-          canDelete: _services.length > 1,
+          canDelete: settings.searchServices.length > 1,
         ),
       ),
     );
     if (!mounted || result == null) return;
-    final currentIndex = _services.indexWhere((item) => item.id == service.id);
-    if (currentIndex < 0) return;
     if (result.deleted) {
-      _deleteService(currentIndex);
+      await _deleteService(service);
       return;
     }
     final updated = result.service;
     if (updated == null) return;
-    await settings.updateSearchService(updated, avatar: result.avatar);
-    if (!mounted) return;
-    setState(() {
-      _services = List.of(settings.searchServices);
-      _selectedIndex = settings.searchServiceSelected;
-    });
+    final saved = await settings.updateSearchService(
+      updated,
+      avatar: result.avatar,
+      expected: service,
+    );
+    if (!saved && mounted) _showChanged();
   }
 
-  void _deleteService(int index) {
-    if (_services.length <= 1) {
-      final l10n = AppLocalizations.of(context)!;
+  void _showChanged() => showAppSnackBar(
+    context,
+    message: AppLocalizations.of(context)!.appControlEditConflict,
+    type: NotificationType.warning,
+  );
+
+  Future<void> _deleteService(SearchServiceOptions service) async {
+    final settings = context.read<SettingsProvider>();
+    final services = settings.searchServices;
+    final existing = services.where((s) => s.id == service.id).firstOrNull;
+    if (existing == null ||
+        !const DeepCollectionEquality().equals(
+          existing.toJson(),
+          service.toJson(),
+        )) {
+      _showChanged();
+      return;
+    }
+    if (services.length <= 1) {
       showAppSnackBar(
         context,
-        message: l10n.searchServicesPageAtLeastOneServiceRequired,
+        message: AppLocalizations.of(
+          context,
+        )!.searchServicesPageAtLeastOneServiceRequired,
         type: NotificationType.warning,
       );
       return;
     }
-
-    setState(() {
-      _services.removeAt(index);
-      if (_selectedIndex >= _services.length) {
-        _selectedIndex = _services.length - 1;
-      } else if (_selectedIndex > index) {
-        _selectedIndex--;
-      }
-    });
-    _saveChanges();
-  }
-
-  void _saveChanges() {
-    final settings = context.read<SettingsProvider>();
-    settings.updateSettings(
-      settings.copyWith(
-        searchServices: _services,
-        searchServiceSelected: _selectedIndex,
-      ),
+    await settings.setSearchServices(
+      services.where((s) => s.id != service.id).toList(),
     );
   }
 
-  Future<void> _testConnection(int index) async {
-    if (index < 0 || index >= _services.length) return;
-    final s = _services[index];
+  Future<void> _testConnection(SearchServiceOptions s) async {
     final id = s.id;
     final settings = context.read<SettingsProvider>();
     setState(() {
@@ -149,6 +134,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final services = context.watch<SettingsProvider>().searchServices;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
@@ -189,9 +175,9 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
           ),
           SectionCard(
             children: [
-              for (int i = 0; i < _services.length; i++) ...[
-                _iosProviderRow(context, index: i),
-                if (i != _services.length - 1) _iosDivider(context),
+              for (int i = 0; i < services.length; i++) ...[
+                _iosProviderRow(context, services[i]),
+                if (i != services.length - 1) _iosDivider(context),
               ],
             ],
           ),
@@ -519,8 +505,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
     );
   }
 
-  Widget _iosProviderRow(BuildContext context, {required int index}) {
-    final s = _services[index];
+  Widget _iosProviderRow(BuildContext context, SearchServiceOptions s) {
     final cs = Theme.of(context).colorScheme;
     final name = SearchService.getService(s).name;
     // Connection/testing status for capsule
@@ -552,7 +537,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
       onTap: () {
         // Open the full editor page so in-progress input cannot be dismissed
         // by tapping outside a transient surface.
-        _editService(index);
+        _editService(s);
       },
       pressedScale: 1.00,
       haptics: false,
@@ -564,7 +549,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
           builder: (c) {
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onLongPress: () => _showServiceActions(context, index),
+              onLongPress: () => _showServiceActions(context, s),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -646,7 +631,10 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
     );
   }
 
-  Future<void> _showServiceActions(BuildContext context, int index) async {
+  Future<void> _showServiceActions(
+    BuildContext context,
+    SearchServiceOptions service,
+  ) async {
     final l10n = AppLocalizations.of(context)!;
     await showModalBottomSheet(
       context: context,
@@ -667,7 +655,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
                   label: l10n.searchServicesPageTestConnectionTooltip,
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    _testConnection(index);
+                    _testConnection(service);
                   },
                 ),
                 _sheetDivider(ctx),
@@ -677,7 +665,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
                   label: l10n.providerDetailPageDeleteButton,
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    _deleteService(index);
+                    _deleteService(service);
                   },
                 ),
               ],

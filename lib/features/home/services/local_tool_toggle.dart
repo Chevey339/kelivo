@@ -18,6 +18,7 @@ import '../../model/widgets/creation_default_models.dart';
 import '../../provider/pages/providers_page.dart';
 import 'health_data_selection.dart';
 import 'local_tools_service.dart';
+import 'app_control_ui.dart';
 import '../../settings/pages/phone_control_settings_page.dart';
 
 bool watchHasDefaultImageModel(BuildContext context) =>
@@ -62,6 +63,7 @@ Future<void> setLocalToolEnabled(
   required Assistant assistant,
   required String toolId,
   required bool value,
+  VoidCallback? beforeAppControlIntro,
 }) async {
   Future<void> write(bool enabled) {
     if (!context.mounted) return Future.value();
@@ -81,6 +83,17 @@ Future<void> setLocalToolEnabled(
 
   if (!value) {
     await write(false);
+    return;
+  }
+
+  if (toolId == LocalToolNames.appControl) {
+    if (await explainAppControl(
+      context,
+      assistant,
+      beforeDialog: beforeAppControlIntro,
+    )) {
+      await write(true);
+    }
     return;
   }
 

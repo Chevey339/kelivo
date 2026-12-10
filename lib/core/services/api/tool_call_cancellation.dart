@@ -2,9 +2,25 @@ import 'dart:async';
 
 import 'request_tool_declarations.dart';
 
+/// Lets an approval keep its resource ordering while releasing the round's
+/// execution slot. The host reacquires the slot before the operation resumes.
+abstract interface class ToolApprovalWait {
+  static ToolApprovalWait? get current =>
+      Zone.current[ToolApprovalWait] as ToolApprovalWait?;
+  Future<T> waitForApproval<T>(
+    Future<T> decision,
+    void Function() cancel,
+    bool Function(T) approved,
+  );
+}
+
 /// The generation owning a tool call, including work after the HTTP response.
 class ToolCallCancellation {
-  ToolCallCancellation({required this.isCancelled, required this.cancelled}) {
+  ToolCallCancellation({
+    required this.isCancelled,
+    required this.cancelled,
+    this.declarations,
+  }) {
     // One Future continuation per generation, not one per completed tool.
     cancelled.then((_) {
       _didCancel = true;
@@ -16,6 +32,7 @@ class ToolCallCancellation {
     });
   }
 
+  final RequestToolDeclarations? declarations;
   final bool Function() isCancelled;
   final Future<void> cancelled;
   final Set<void Function()> _listeners = {};
@@ -60,7 +77,7 @@ class ToolCallCancellation {
         },
         zoneValues: {
           _key: this,
-          RequestToolDeclarations: RequestToolDeclarations(),
+          RequestToolDeclarations: declarations ?? RequestToolDeclarations(),
         },
       );
       // A tool often executes after the consumer resumes from its start event.

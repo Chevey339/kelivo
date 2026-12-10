@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import '../models/request_budget.dart';
 import 'package:path/path.dart' as p;
@@ -626,6 +627,10 @@ class SettingsProvider extends ChangeNotifier {
   bool get useLayeredSheetTiles => _useLayeredSheetTiles;
 
   bool _showAssistantBodyBubble = true;
+  bool get configuredAssistantBodyBubble => _showAssistantBodyBubble;
+  bool get configuredAssistantBubbleFitContent => _assistantBubbleFitContent;
+  bool get configuredAssistantBubbleSplitParagraphs =>
+      _assistantBubbleSplitParagraphs;
   bool get assistantBodyBubbleVisible =>
       _chatMessageBackgroundStyle != ChatMessageBackgroundStyle.defaultStyle &&
       _showAssistantBodyBubble;
@@ -6005,6 +6010,39 @@ Requirements:
     await _preferences.setBool(_mobileModelSelectorAutoExpandKey, v);
   }
 
+  // These two values are device-local. Syncing a receipt key would let a
+  // restored chat authorize undo against an unrelated installation.
+  Future<List<int>>? _appControlReceiptKey;
+  Future<List<int>> appControlReceiptKey() => _appControlReceiptKey ??=
+      _loadAppControlReceiptKey().onError<Object>((error, stack) {
+        _appControlReceiptKey = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+  Future<List<int>> _loadAppControlReceiptKey() async {
+    const key = BusinessKeyRegistry.appControlReceiptKey;
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = prefs.getString(key);
+    if (encoded != null) return base64Url.decode(encoded);
+    final random = Random.secure();
+    final bytes = List.generate(32, (_) => random.nextInt(256));
+    if (!await prefs.setString(key, base64Url.encode(bytes))) {
+      throw StateError('Could not save undo key');
+    }
+    return bytes;
+  }
+
+  Future<bool> appControlExplained(String assistantId) async =>
+      (await SharedPreferences.getInstance()).getBool(
+        '${BusinessKeyRegistry.appControlExplainedPrefix}$assistantId',
+      ) ==
+      true;
+  Future<void> markAppControlExplained(String assistantId) async {
+    await (await SharedPreferences.getInstance()).setBool(
+      '${BusinessKeyRegistry.appControlExplainedPrefix}$assistantId',
+      true,
+    );
+  }
+
   // Keep this performance preference local to each device.
   bool _iosNativeSelectionMenuEnabled = true;
   bool get iosNativeSelectionMenuEnabled => _iosNativeSelectionMenuEnabled;
@@ -7186,12 +7224,20 @@ Requirements:
     return true;
   }
 
-  Future<void> updateSearchService(
+  Future<bool> updateSearchService(
     SearchServiceOptions service, {
     required AvatarConfig? avatar,
+    SearchServiceOptions? expected,
   }) async {
     final index = _searchServices.indexWhere((item) => item.id == service.id);
-    if (index < 0) return;
+    if (index < 0 ||
+        expected != null &&
+            !const DeepCollectionEquality().equals(
+              _searchServices[index].toJson(),
+              expected.toJson(),
+            )) {
+      return false;
+    }
     if (avatar == null) {
       _searchServiceAvatars.remove(service.id);
     } else {
@@ -7200,9 +7246,13 @@ Requirements:
     final services = List<SearchServiceOptions>.of(_searchServices);
     services[index] = service;
     await setSearchServices(services);
+    return true;
   }
 
   Future<void> setSearchServices(List<SearchServiceOptions> services) async {
+    final selectedId = _searchServices
+        .elementAtOrNull(_searchServiceSelected)
+        ?.id;
     _searchServices = List.from(services);
     final serviceIds = _searchServices.map((service) => service.id).toSet();
     _searchServiceAvatars.removeWhere((id, _) => !serviceIds.contains(id));
@@ -7212,16 +7262,16 @@ Requirements:
     );
     final resetFetchMode = _webFetchMode != nextFetchMode;
     _webFetchMode = nextFetchMode;
-    if (_searchServiceSelected >= _searchServices.length) {
-      _searchServiceSelected = _searchServices.isNotEmpty
-          ? _searchServices.length - 1
-          : 0;
-    }
+    final nextIndex = _searchServices.indexWhere((s) => s.id == selectedId);
+    _searchServiceSelected = nextIndex >= 0
+        ? nextIndex
+        : _searchServiceSelected.clamp(
+            0,
+            _searchServices.isEmpty ? 0 : _searchServices.length - 1,
+          );
     notifyListeners();
-    final prefs = _preferences;
-    await prefs.setString(
-      _searchServicesKey,
-      jsonEncode([
+    await _preferences.setMany({
+      _searchServicesKey: jsonEncode([
         for (final service in _searchServices)
           {
             ...service.toJson(),
@@ -7229,9 +7279,9 @@ Requirements:
               'avatar': avatar.toJson(),
           },
       ]),
-    );
-    await prefs.setInt(_searchSelectedKey, _searchServiceSelected);
-    if (resetFetchMode) await prefs.setString(_webFetchModeKey, _webFetchMode);
+      _searchSelectedKey: _searchServiceSelected,
+      if (resetFetchMode) _webFetchModeKey: _webFetchMode,
+    });
   }
 
   Future<void> setSearchCommonOptions(SearchCommonOptions options) async {

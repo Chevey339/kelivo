@@ -182,6 +182,17 @@ class _LocalToolsTab extends StatelessWidget {
                     toggleTool(LocalToolNames.currentLocation, value),
               ),
             ],
+            _iosDivider(context),
+            _LocalToolRow(
+              icon: Lucide.Settings2,
+              title: l10n.appControlTitle,
+              subtitle: l10n.appControlSubtitle,
+              enabled: assistant.localToolIds.contains(
+                LocalToolNames.appControl,
+              ),
+              onChanged: (value) =>
+                  toggleTool(LocalToolNames.appControl, value),
+            ),
             if (DeviceLocalTools.phoneControlSupported) ...[
               _iosDivider(context),
               _LocalToolRow(

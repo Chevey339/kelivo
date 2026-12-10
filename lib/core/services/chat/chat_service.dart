@@ -1171,7 +1171,10 @@ class ChatService extends ChangeNotifier {
     Iterable<ChatMessage> messages, {
     bool Function()? beforePublish,
   }) async {
-    final ids = messages.map((message) => message.id).toSet();
+    final previous = {
+      for (final message in messages) message.id: _toolEventsCache[message.id],
+    };
+    final ids = previous.keys;
     if (ids.isEmpty) {
       beforePublish?.call();
       return;
@@ -1191,10 +1194,17 @@ class ChatService extends ChangeNotifier {
     if (beforePublish?.call() == false) return;
 
     for (final id in ids) {
-      _toolEventsCache.remove(id);
+      // An undo or terminal checkpoint can publish while the read is in flight.
+      if (identical(previous[id], _toolEventsCache[id])) {
+        final events = toolEvents[id];
+        if (events == null) {
+          _toolEventsCache.remove(id);
+        } else {
+          _toolEventsCache[id] = events;
+        }
+      }
       _providerArtifactsCache.remove(id);
     }
-    _toolEventsCache.addAll(toolEvents);
     for (var i = 0; i < artifactKinds.length; i++) {
       for (final entry in artifactsByKind[i].entries) {
         _providerArtifactsCache.putIfAbsent(
@@ -4175,15 +4185,32 @@ class ChatService extends ChangeNotifier {
     String messageId,
     List<MessagePart> Function(List<MessagePart>) transform,
   ) async {
-    if (!_initialized || _isTemporaryMessageId(messageId)) return false;
+    if (!_initialized) return false;
+    if (_isTemporaryMessageId(messageId)) {
+      return _withTemporaryAttachmentLock(messageId, () async {
+        final current = _cachedTemporaryMessage(messageId);
+        if (current == null || current.isStreaming) return false;
+        final updated = current.copyWith(parts: transform(current.parts));
+        _replaceCachedMessage(updated);
+        _temporaryToolEvents[messageId] = [
+          for (final part in updated.parts.whereType<ToolCallPart>())
+            ..._decodeMessageToolPart(part),
+        ];
+        _bumpContextRevision(updated.conversationId);
+        notifyListeners();
+        return true;
+      });
+    }
     final message = await _repo.updateFinishedMessageParts(
       messageId,
       transform,
     );
     if (message == null) return false;
-    _toolEventsCache.remove(messageId);
+    _cachePersistedCheckpoint(message, [
+      for (final part in message.parts.whereType<ToolCallPart>())
+        ..._decodeMessageToolPart(part),
+    ]);
     await _synchronizeMessageAssetsBestEffort(message);
-    _replaceCachedMessage(message);
     if (_compressionHistoryCache?.id == message.conversationId) {
       _compressionHistoryCache = null;
     }
@@ -5504,6 +5531,30 @@ class ChatService extends ChangeNotifier {
     _bumpContextRevision(conversationId);
     notifyListeners();
     return conversation;
+  }
+
+  /// Include unopened chats, in-memory drafts and selections pending a SQLite write.
+  Future<Set<String>> conversationIdsUsingModel({
+    required String providerKey,
+    String? modelId,
+  }) async {
+    if (!_initialized) await init();
+    final ids = await _repo.conversationIdsUsingModel(
+      providerKey: providerKey,
+      modelId: modelId,
+    );
+    void include(Conversation conversation) {
+      if (conversation.chatModelProvider == providerKey &&
+          (modelId == null || conversation.chatModelId == modelId)) {
+        ids.add(conversation.id);
+      } else {
+        ids.remove(conversation.id);
+      }
+    }
+
+    _conversationsCache.values.forEach(include);
+    _draftConversations.values.forEach(include);
+    return ids;
   }
 
   /// Clears the model override on every conversation pointing at a provider or

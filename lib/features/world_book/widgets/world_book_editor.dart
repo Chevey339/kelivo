@@ -52,9 +52,13 @@ Future<void> editWorldBook(
       await provider.updateBook(
         book.id,
         (current) => current.copyWith(
-          name: edit.name,
-          description: edit.description,
-          enabled: edit.enabled,
+          name: edit.name == book.name ? current.name : edit.name,
+          description: edit.description == book.description
+              ? current.description
+              : edit.description,
+          enabled: edit.enabled == book.enabled
+              ? current.enabled
+              : edit.enabled,
         ),
         group: edit.groupId == originalGroupId ? null : (groupId: edit.groupId),
       );

@@ -121,7 +121,12 @@ class FakeSkillsService extends ChangeNotifier implements SkillsService {
   }
 
   @override
-  Future<void> setEnabled(String id, bool enabled) async {
+  Future<void> setEnabled(
+    String id,
+    bool enabled, {
+    void Function()? beforeCommit,
+  }) async {
+    beforeCommit?.call();
     enabledCalls.add((id, enabled));
     final index = _skills.indexWhere((skill) => skill.record.id == id);
     if (index < 0) return;

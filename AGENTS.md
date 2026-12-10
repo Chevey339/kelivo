@@ -97,3 +97,10 @@ whose `id` is the message, so nothing cascades. `deleteConversation`,
 that deletes `message_rows` must do the same. `MessageFavoritesProvider` sweeps
 what is left at startup, and the list query joins `message_rows` so an orphan is
 never shown.
+
+## App control
+
+When changing a setting exposed by the `kelivo` tool, update its option,
+validation and help in `lib/core/services/app_control/`. Keep credential
+values write-only. Update the corresponding page in
+`assets/app_control/manual/` and its example tests when rendering changes.

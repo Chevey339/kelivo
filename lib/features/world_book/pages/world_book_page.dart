@@ -321,14 +321,18 @@ class _WorldBookPageState extends State<WorldBookPage> {
               Haptics.light();
               final edited = await _showEntryEditSheet(entry: entry);
               if (edited == null) return;
-              await provider.updateBook(
+              final saved = await provider.saveEditedEntry(
                 book.id,
-                (current) => current.copyWith(
-                  entries: current.entries
-                      .map((e) => e.id == entry.id ? edited : e)
-                      .toList(growable: false),
-                ),
+                entry,
+                edited,
               );
+              if (!saved && context.mounted) {
+                showAppSnackBar(
+                  context,
+                  message: AppLocalizations.of(context)!.appControlEditConflict,
+                  type: NotificationType.warning,
+                );
+              }
             },
             onDeleteEntry: (entry) async {
               Haptics.light();

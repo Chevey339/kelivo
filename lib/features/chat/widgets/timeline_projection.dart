@@ -233,17 +233,25 @@ List<TimelineProjectedStep> groupTimelineSteps(
   List<TimelineProjectedStep> steps, {
   required bool Function(TimelineToolRef tool) isPendingApproval,
 }) => groupAdjacentLookSteps(
-  groupBrowserTimelineSteps(steps, isPendingApproval: isPendingApproval),
-  eligible: (step) {
-    final tool = step.tool;
-    return tool != null &&
-        step.browserTools == null &&
-        isWorkspaceLookStep(
-          toolName: tool.toolName,
-          metadata: tool.metadata,
-          pendingApproval: isPendingApproval(tool),
-        );
-  },
+  groupAdjacentLookSteps(
+    groupBrowserTimelineSteps(steps, isPendingApproval: isPendingApproval),
+    eligible: (step) {
+      final tool = step.tool;
+      return tool != null &&
+          step.browserTools == null &&
+          isWorkspaceLookStep(
+            toolName: tool.toolName,
+            metadata: tool.metadata,
+            pendingApproval: isPendingApproval(tool),
+          );
+    },
+    group: TimelineProjectedStep.workspaceGroup,
+  ),
+  eligible: (step) =>
+      step.workspaceTools == null &&
+      step.tool?.toolName == LocalToolNames.appControl &&
+      step.tool?.metadata?['appControl']?['read'] == true &&
+      !isPendingApproval(step.tool!),
   group: TimelineProjectedStep.workspaceGroup,
 );
 

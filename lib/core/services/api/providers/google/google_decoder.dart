@@ -1,3 +1,4 @@
+import '../../../app_control/transcript.dart';
 import 'dart:convert';
 
 import '../../../../../utils/mcp_structured_image.dart';
@@ -427,9 +428,7 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
       final apiId = fc['id']?.toString();
       final id = _effectiveToolCallId(apiId, 'call', _syntheticPartIndex++);
 
-      final metadata = <String, dynamic>{
-        'google': <String, dynamic>{'part': rawPart},
-      };
+      final metadata = AppControlTranscript.googleMetadata(rawPart);
       functionCalls.add(
         GoogleFunctionCall(
           id: id,

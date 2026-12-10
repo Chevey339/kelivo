@@ -1,3 +1,4 @@
+import '../../../app_control/transcript.dart';
 import '../../request_history_context.dart';
 import '../../request_image_context.dart';
 import 'dart:convert';
@@ -26,7 +27,10 @@ import 'claude_container.dart';
 const String claudeTurnArtifactKind = 'claude_turn';
 
 String encodeClaudeTurn(List<List<Map<String, dynamic>>> responses) =>
-    jsonEncode(responses);
+    jsonEncode([
+      for (final response in responses)
+        response.map(AppControlTranscript.block).toList(),
+    ]);
 
 /// Append this request's cumulative responses to the message's pre-request
 /// snapshot. Repeated artifact writes must not append to the previous upsert.

@@ -264,14 +264,18 @@ class _DesktopWorldBookPaneState extends State<DesktopWorldBookPane> {
           onEditEntry: (entry) async {
             final edited = await _showEntryEditDialog(entry: entry);
             if (!mounted || edited == null) return;
-            await provider.updateBook(
+            final saved = await provider.saveEditedEntry(
               book.id,
-              (current) => current.copyWith(
-                entries: current.entries
-                    .map((e) => e.id == entry.id ? edited : e)
-                    .toList(growable: false),
-              ),
+              entry,
+              edited,
             );
+            if (!saved && context.mounted) {
+              showAppSnackBar(
+                context,
+                message: AppLocalizations.of(context)!.appControlEditConflict,
+                type: NotificationType.warning,
+              );
+            }
           },
           onDeleteEntry: (entry) async {
             await provider.updateBook(

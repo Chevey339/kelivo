@@ -22,8 +22,10 @@ class TagProvider extends ChangeNotifier {
   bool isCollapsed(String tagId) => _collapsed[tagId] ?? false;
 
   TagProvider({required this.preferences}) {
-    _load();
+    loaded = _load();
   }
+
+  late final Future<void> loaded;
 
   Future<void> _load() async {
     await preferences.load();

@@ -15579,7 +15579,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      'Lets this conversation access files on this device, run commands, and use enabled online tools without asking each time.';
+      'Lets this conversation access device files, run commands, use enabled online tools, and change settings through enabled app control without asking each time.';
 
   @override
   String get compressStaleSnack =>
@@ -15620,7 +15620,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      'Lets this conversation run tools automatically inside the sandbox and authorized folders, without asking each time.';
+      'Lets this conversation use sandbox and authorized-folder tools and change settings through enabled app control without asking each time.';
 
   @override
   String get compressTaskAdjustRetry => 'Adjust options and retry';
@@ -20549,4 +20549,149 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelSelectSheetRailSemanticsLabel => 'Provider quick index';
+
+  @override
+  String get appControlTitle => 'App control';
+
+  @override
+  String get appControlSubtitle =>
+      'Let this assistant manage Kelivo settings and look up app capabilities.';
+
+  @override
+  String get appControlEnableTitle => 'Enable app control';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name will be able to view and change Kelivo settings.';
+  }
+
+  @override
+  String get appControlDirectTitle => 'Runs directly';
+
+  @override
+  String get appControlDirectBody =>
+      'Read logs and settings, add providers, and edit prompts or world books. Reversible changes have an Undo button.';
+
+  @override
+  String get appControlAskTitle => 'Asks first';
+
+  @override
+  String get appControlAskBody =>
+      'Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, and bulk edits ask for approval.';
+
+  @override
+  String get appControlLimitsTitle => 'Outside its permissions';
+
+  @override
+  String get appControlLimitsBody =>
+      'Reading saved credentials, granting tool access, and backing up or restoring the app are unavailable.';
+
+  @override
+  String get appControlWebNotice =>
+      'This assistant can also read web content. A page could influence the changes it requests.';
+
+  @override
+  String get appControlReadGroup => 'Lookups';
+
+  @override
+  String get appControlFillKey => 'Enter API key';
+
+  @override
+  String get appControlUndoChanged =>
+      'The object or its references have changed since this step.';
+
+  @override
+  String get appControlUndoUnavailable =>
+      'This step can no longer be undone here.';
+
+  @override
+  String get appControlImpact => 'Impact';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': 'The previous credential will be lost.',
+      'endpoint': 'Saved credentials may be sent to the new endpoint.',
+      'localCommand': 'Connecting starts this process on your device.',
+      'schedule': 'This task can run and use model credits while you are away.',
+      'bulk': 'Multiple existing entries will be updated.',
+      'delete': 'Deletion cannot be undone.',
+      'overwrite': 'Existing file contents will be replaced.',
+      'currentConversation': 'This conversation is using the provider.',
+      'selected': 'The current selection will change.',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count conversations will switch back to their assistants’ models.',
+      one: 'One conversation will switch back to its assistant’s model.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlMoreDetails(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more details',
+      one: '1 more detail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return 'The $slot model selection will be cleared.';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': 'List',
+      'show': 'View',
+      'help': 'Look up',
+      'add': 'Add',
+      'set': 'Update',
+      'remove': 'Delete',
+      'enable': 'Enable',
+      'disable': 'Disable',
+      'fetch': 'Fetch',
+      'clear': 'Clear',
+      'open': 'Open',
+      'assign': 'Assign',
+      'choose': 'Select',
+      'import': 'Import',
+      'export': 'Export',
+      'other': 'View',
+    });
+    return '$_temp0 $object $target';
+  }
+
+  @override
+  String get appControlFailed => 'Not executed';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': 'Set',
+      'other': 'Not set',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict =>
+      'These settings changed while the editor was open. Reopen it to review the current values.';
+
+  @override
+  String get appControlUndoHistoryFailed =>
+      'The change was undone, but the chat could not save the updated step.';
 }

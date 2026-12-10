@@ -19,6 +19,9 @@ class InstructionInjectionProvider with ChangeNotifier {
 
   List<InstructionInjection> get items =>
       List<InstructionInjection>.unmodifiable(_items);
+  Iterable<String> bindingsUsing(String id) => _activeIdsByAssistant.entries
+      .where((e) => e.value.contains(id))
+      .map((e) => e.key);
   List<String> get activeIds => activeIdsFor(null);
 
   List<String> activeIdsFor(String? assistantId) {

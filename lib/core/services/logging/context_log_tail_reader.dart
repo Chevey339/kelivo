@@ -28,6 +28,8 @@ class ContextLogTailReader {
     ContextLogTailCursor cursor = const ContextLogTailCursor(),
     int limit = defaultPageSize,
     int chunkSize = defaultChunkSize,
+    int? maxLineBytes,
+    bool Function(ContextLogSnapshot)? include,
     int maxBytes = 256 * 1024,
   }) async {
     if (limit <= 0) {
@@ -51,16 +53,17 @@ class ContextLogTailReader {
       while (reader.position > 0 &&
           snapshots.length < limit &&
           end - reader.position < maxBytes) {
-        final line = await reader.readLine();
+        final line = await reader.readLine(maxBytes: maxLineBytes);
         if (line == null) break;
         try {
           final decoded = jsonDecode(
             utf8.decode(line.bytes, allowMalformed: true),
           );
           if (decoded is Map) {
-            snapshots.add(
-              ContextLogSnapshot.fromJson(Map<String, dynamic>.from(decoded)),
+            final snapshot = ContextLogSnapshot.fromJson(
+              Map<String, dynamic>.from(decoded),
             );
+            if (include == null || include(snapshot)) snapshots.add(snapshot);
           }
         } catch (_) {
           // A partial trailing write or malformed line does not hide older logs.

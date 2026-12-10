@@ -314,7 +314,10 @@ class _ToolsContent extends StatelessWidget {
               ).overlay!.context;
               if (needsImageModel) onDone();
               await setLocalToolEnabled(
-                needsImageModel ? host : context,
+                needsImageModel || id == LocalToolNames.appControl
+                    ? host
+                    : context,
+                beforeAppControlIntro: onDone,
                 assistant: a,
                 toolId: id,
                 value: !isEnabled,

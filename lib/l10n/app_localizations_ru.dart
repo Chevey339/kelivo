@@ -15842,7 +15842,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      'Позволяет этому чату получать доступ к файлам на этом устройстве, выполнять команды и использовать включённые онлайн-инструменты без запроса каждый раз.';
+      'Позволяет этому чату обращаться к файлам устройства, выполнять команды, использовать включённые онлайн-инструменты и менять настройки через включённое управление приложением без запроса каждый раз.';
 
   @override
   String get compressStaleSnack =>
@@ -15883,7 +15883,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      'Позволяет этому чату автоматически запускать инструменты в песочнице и авторизованных папках без запроса каждый раз.';
+      'Позволяет этому чату использовать инструменты песочницы и авторизованных папок и менять настройки через включённое управление приложением без запроса каждый раз.';
 
   @override
   String get compressTaskAdjustRetry => 'Изменить параметры и повторить';
@@ -20953,4 +20953,155 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get modelSelectSheetRailSemanticsLabel =>
       'Быстрый указатель провайдеров';
+
+  @override
+  String get appControlTitle => 'Управление приложением';
+
+  @override
+  String get appControlSubtitle =>
+      'Разрешить ассистенту просматривать и изменять настройки Kelivo и узнавать о возможностях приложения.';
+
+  @override
+  String get appControlEnableTitle => 'Включить управление приложением';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name сможет просматривать и изменять настройки Kelivo.';
+  }
+
+  @override
+  String get appControlDirectTitle => 'Выполняется сразу';
+
+  @override
+  String get appControlDirectBody =>
+      'Чтение журналов и настроек, добавление провайдеров, изменение промптов или мировых книг. У обратимых изменений в чате есть кнопка отмены.';
+
+  @override
+  String get appControlAskTitle => 'Сначала спросит';
+
+  @override
+  String get appControlAskBody =>
+      'Удаление, замена учётных данных, смена адресов, локальные команды MCP, запланированные задачи и массовые изменения требуют подтверждения.';
+
+  @override
+  String get appControlLimitsTitle => 'Вне его разрешений';
+
+  @override
+  String get appControlLimitsBody =>
+      'Чтение сохранённых учётных данных, выдача себе доступа к инструментам, а также резервное копирование и восстановление приложения недоступны.';
+
+  @override
+  String get appControlWebNotice =>
+      'Этот ассистент также может читать веб-содержимое. Содержимое страницы может повлиять на запрашиваемые им изменения.';
+
+  @override
+  String get appControlReadGroup => 'Просмотры';
+
+  @override
+  String get appControlFillKey => 'Введите API-ключ';
+
+  @override
+  String get appControlUndoChanged =>
+      'Объект или его ссылки изменились после этого шага.';
+
+  @override
+  String get appControlUndoUnavailable =>
+      'Этот шаг больше нельзя отменить здесь.';
+
+  @override
+  String get appControlImpact => 'Последствия';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': 'Прежние учётные данные будут потеряны.',
+      'endpoint':
+          'Сохранённые учётные данные могут быть отправлены на новый адрес.',
+      'localCommand':
+          'При подключении этот процесс запустится на вашем устройстве.',
+      'schedule':
+          'Эта задача может выполняться и расходовать средства модели, пока вас нет.',
+      'bulk': 'Будет изменено несколько существующих записей.',
+      'delete': 'Удаление нельзя отменить.',
+      'overwrite': 'Содержимое существующего файла будет заменено.',
+      'currentConversation': 'Этот чат использует данного провайдера.',
+      'selected': 'Текущий выбор изменится.',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count чата вернутся к моделям своих ассистентов.',
+      many: '$count чатов вернутся к моделям своих ассистентов.',
+      few: '$count чата вернутся к моделям своих ассистентов.',
+      one: 'Один чат вернётся к модели своего ассистента.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlMoreDetails(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ещё $count подробности',
+      many: 'Ещё $count подробностей',
+      few: 'Ещё $count подробности',
+      one: 'Ещё $count подробность',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return 'Выбор модели для «$slot» будет очищен.';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': 'Список',
+      'show': 'Просмотр',
+      'help': 'Просмотр',
+      'add': 'Добавление',
+      'set': 'Изменение',
+      'remove': 'Удаление',
+      'enable': 'Включение',
+      'disable': 'Отключение',
+      'fetch': 'Получение',
+      'clear': 'Очистка',
+      'open': 'Открытие',
+      'assign': 'Назначение',
+      'choose': 'Выбор',
+      'import': 'Импорт',
+      'export': 'Экспорт',
+      'other': 'Просмотр',
+    });
+    return '$_temp0 $object $target';
+  }
+
+  @override
+  String get appControlFailed => 'Не выполнено';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': 'Задан',
+      'other': 'Не задан',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict =>
+      'Эти настройки изменились, пока редактор был открыт. Откройте его снова, чтобы просмотреть текущие значения.';
+
+  @override
+  String get appControlUndoHistoryFailed =>
+      'Изменение отменено, но чат не смог сохранить обновлённое состояние этого шага.';
 }

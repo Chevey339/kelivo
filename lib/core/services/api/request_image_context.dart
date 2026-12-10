@@ -1,3 +1,4 @@
+import '../app_control/transcript.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../models/carried_original.dart';
 import '../../models/native_compaction.dart';
@@ -2200,11 +2201,19 @@ class RequestImageContext {
     final context = current;
     final history = RequestHistoryContext.current;
     final prepared = history == null ? body : await history.prepare(body);
+    final amendments = RequestToolDeclarations.current?.amendedToolResults;
+    final amended = amendments == null || amendments.isEmpty
+        ? prepared
+        : RequestHistoryContext.projectToolResults(
+            prepared,
+            amendments,
+            pruneRecallTool: false,
+          );
     final request = context == null
-        ? RequestHistoryContext.stripSources(_projectTools(prepared, null))
-        : await context.project(prepared);
+        ? RequestHistoryContext.stripSources(_projectTools(amended, null))
+        : await context.project(amended);
     RequestToolDeclarations.current?.record(request, claudeOAuth: claudeOAuth);
-    return jsonEncode(request);
+    return jsonEncode(AppControlTranscript.request(request));
   }
 
   Map<String, dynamic> previewMessage(Map<String, dynamic> message) {

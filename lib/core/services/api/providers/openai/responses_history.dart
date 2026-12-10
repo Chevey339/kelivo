@@ -1,3 +1,4 @@
+import '../../../app_control/transcript.dart';
 import 'dart:convert';
 
 import '../../../../models/model_spec.dart';
@@ -74,7 +75,7 @@ class ResponsesTurnRecorder {
   ) {
     _imageFiles.addAll(output.expand(storedResponsesImageUris));
     _rounds.add({
-      'output': output,
+      'output': output.map(AppControlTranscript.block).toList(),
       'callIds': {
         for (final call in calls) openaiTranscriptCallId(call): call.id,
       },

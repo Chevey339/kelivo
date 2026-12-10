@@ -1,3 +1,5 @@
+import '../app_control/command.dart';
+
 /// The arguments a workspace step needs for its title, read from a tool call
 /// whose JSON arguments are still being streamed.
 ///
@@ -11,6 +13,7 @@ Map<String, dynamic>? workspaceToolPreviewArguments(
   String input,
 ) {
   final keys = switch (toolName) {
+    'kelivo' => const {'description', 'command'},
     'shell' => const {'description', 'command'},
     'read_file' ||
     'view_image' ||
@@ -24,8 +27,11 @@ Map<String, dynamic>? workspaceToolPreviewArguments(
   final fields = _leadingStringFields(
     input,
     keys,
-    allowPartial: toolName == 'shell',
+    allowPartial: toolName == 'shell' || toolName == 'kelivo',
   );
+  if (toolName == 'kelivo' && fields.isNotEmpty) {
+    return AppCommand.publicArguments(fields);
+  }
   return fields.isEmpty ? null : fields;
 }
 

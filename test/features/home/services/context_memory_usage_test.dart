@@ -146,6 +146,9 @@ class _Generation extends Fake implements GenerationController {
     String? conversationId,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
+    String? requestProvider,
+    String? requestModel,
+    bool unattended = false,
   }) => null;
   @override
   Map<String, String>? buildCustomHeaders(Assistant? assistant) => null;

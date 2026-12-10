@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:collection/collection.dart';
 import 'package:uuid/uuid.dart';
 
 import '../database/business_preferences.dart';
@@ -145,6 +146,10 @@ class WorldBookProvider with ChangeNotifier {
     return List<String>.unmodifiable(fallback);
   }
 
+  Iterable<String> bindingsUsingBook(String id) => _activeIdsByAssistant.entries
+      .where((e) => e.value.contains(id))
+      .map((e) => e.key);
+
   bool isBookActive(String id, {String? assistantId}) =>
       activeBookIdsFor(assistantId).contains(id);
 
@@ -210,17 +215,23 @@ class WorldBookProvider with ChangeNotifier {
     }
   }
 
-  Future<void> addBook(WorldBook book, {String? groupId}) =>
-      _serializeBookOperation(() async {
-        await _store.add(book, groupId: groupId);
-        await _loadAll();
-      });
+  Future<void> addBook(
+    WorldBook book, {
+    String? groupId,
+    void Function()? beforeCommit,
+  }) => _serializeBookOperation(() async {
+    beforeCommit?.call();
+    await _store.add(book, groupId: groupId);
+    await _loadAll();
+  });
 
   Future<void> updateBook(
     String id,
     WorldBook Function(WorldBook current) update, {
     ({String? groupId})? group,
+    void Function()? beforeCommit,
   }) => _serializeBookOperation(() async {
+    beforeCommit?.call();
     final current = getById(id);
     if (current == null) return;
     final book = update(current);
@@ -236,10 +247,44 @@ class WorldBookProvider with ChangeNotifier {
     await _loadAll();
   });
 
-  Future<void> deleteBook(String id) => _serializeBookOperation(() async {
-    await _store.delete(id);
+  /// Apply just the fields changed in an open editor. Another entry or an
+  /// unrelated field can change while the user is composing a long passage.
+  Future<bool> saveEditedEntry(
+    String bookId,
+    WorldBookEntry original,
+    WorldBookEntry edited,
+  ) => _serializeBookOperation(() async {
+    final book = getById(bookId);
+    final current = book?.entries.firstWhereOrNull((e) => e.id == original.id);
+    if (book == null || current == null) return false;
+    const equality = DeepCollectionEquality();
+    final previous = original.toJson(), latest = current.toJson();
+    for (final e in edited.toJson().entries) {
+      if (equality.equals(e.value, previous[e.key])) continue;
+      if (!equality.equals(latest[e.key], previous[e.key]) &&
+          !equality.equals(latest[e.key], e.value)) {
+        return false;
+      }
+      latest[e.key] = e.value;
+    }
+    final merged = WorldBookEntry.fromJson(latest);
+    await _store.update(
+      book.copyWith(
+        entries: [
+          for (final e in book.entries) e.id == current.id ? merged : e,
+        ],
+      ),
+    );
     await _loadAll();
+    return true;
   });
+
+  Future<void> deleteBook(String id, {void Function()? beforeCommit}) =>
+      _serializeBookOperation(() async {
+        beforeCommit?.call();
+        await _store.delete(id);
+        await _loadAll();
+      });
 
   Future<void> setEntryEnabled(String bookId, String entryId, bool enabled) =>
       _serializeBookOperation(() async {

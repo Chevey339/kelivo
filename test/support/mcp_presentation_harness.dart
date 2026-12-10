@@ -71,7 +71,10 @@ class PresentationMcpProvider extends McpProvider {
   Future<void> updateServerMetadata(
     McpServerConfig updated, {
     bool replaceOAuthSettings = false,
+    void Function()? beforeCommit,
+    bool waitForDisconnect = true,
   }) async {
+    beforeCommit?.call();
     items = [
       for (final server in items)
         if (server.id == updated.id) updated else server,
@@ -97,7 +100,12 @@ class PresentationMcpProvider extends McpProvider {
   }
 
   @override
-  Future<void> removeServer(String id) async {
+  Future<void> removeServer(
+    String id, {
+    void Function()? beforeCommit,
+    bool waitForDisconnect = true,
+  }) async {
+    beforeCommit?.call();
     if (rejectRemoval) throw StateError('Storage unavailable');
     items = items.where((server) => server.id != id).toList();
     notifyListeners();

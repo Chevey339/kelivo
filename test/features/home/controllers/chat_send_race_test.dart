@@ -1,3 +1,4 @@
+import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/features/safe_launch/safe_launch.dart';
 import 'package:Kelivo/features/home/services/context_usage_service.dart';
 import 'package:Kelivo/core/providers/world_book_provider.dart';
@@ -675,6 +676,7 @@ void main() {
     BusinessPreferences? assistantPreferences,
     bool withInstructionInjections = false,
     bool withContextUsage = false,
+    ToolApprovalService? approvals,
   }) async {
     HomePageController? controller;
     InstructionInjectionProvider? injections;
@@ -748,6 +750,8 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          if (approvals != null)
+            ChangeNotifierProvider<ToolApprovalService>.value(value: approvals),
           ChangeNotifierProvider<AskUserInteractionService>.value(
             value: questions,
           ),
@@ -1408,6 +1412,94 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'cancelling during an independent app write preserves its receipt and withdraws the other approval',
+    (tester) async {
+      final approvals = ToolApprovalService();
+      addTearDown(approvals.dispose);
+      final controller = await pumpHarness(tester, approvals: approvals);
+      await tester.runAsync(() async {
+        await configureNative(claude: false, stream: false);
+        await assistantProvider.updateAssistant(
+          assistantProvider.currentAssistant!.copyWith(
+            localToolIds: ['kelivo'],
+          ),
+        );
+        await settings.setProviderConfig(
+          'obsolete',
+          ProviderConfig(
+            id: 'obsolete',
+            name: 'Obsolete',
+            enabled: true,
+            apiKey: '',
+            baseUrl: 'https://example.test',
+          ),
+        );
+        final chat = await openConversation(controller);
+        final stopped = Completer<void>();
+        var stopping = false;
+        bool saved() =>
+            settings.providerConfigs.values.any((c) => c.name == 'Saved');
+        void stopAtWrite() {
+          if (stopping || !approvals.hasPending || !saved()) return;
+          stopping = true;
+          stopped.complete(controller.cancelStreaming());
+        }
+
+        settings.addListener(stopAtWrite);
+        approvals.addListener(stopAtWrite);
+        apiOverride = (request, body) => _writeResponses(request, body, [
+          for (final (id, command) in [
+            ('waiting', 'kelivo provider remove obsolete'),
+            (
+              'saved',
+              'kelivo provider add --name Saved --base-url https://saved.test',
+            ),
+          ])
+            {
+              'type': 'function_call',
+              'call_id': id,
+              'name': 'kelivo',
+              'arguments': jsonEncode({'command': command}),
+            },
+        ]);
+        final sending = controller.sendMessage(
+          ChatInputData(text: 'Change both providers'),
+        );
+        try {
+          await stopped.future.timeout(const Duration(seconds: 10));
+          await sending.timeout(const Duration(seconds: 10));
+          expect(approvals.hasPending, false);
+          expect(settings.providerConfigs.containsKey('obsolete'), true);
+          final reply = (await service.loadMessages(chat.id)).last;
+          await waitFor(
+            () => service
+                .getToolEvents(reply.id)
+                .any((e) => e['metadata']?['appControl']?['undo'] != null),
+            'persisted independent write',
+          );
+          final persisted = await service.chatRepositoryOrNull!.getMessage(
+            reply.id,
+          );
+          final events = persisted!.parts.whereType<ToolCallPart>().map(
+            (p) => jsonDecode(p.payloadJson),
+          );
+          expect(
+            events
+                .where((e) => e['metadata']?['appControl']?['undo'] != null)
+                .single['content'],
+            contains('Saved'),
+          );
+        } finally {
+          settings.removeListener(stopAtWrite);
+          approvals.removeListener(stopAtWrite);
+          await ChatActions.cancelActiveGenerationFor(chat.id);
+          await sending;
+        }
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final claude in [false, true]) {
     testWidgets(
       'nonstream cancel during checkpoint never starts the pending tool: claude=$claude',

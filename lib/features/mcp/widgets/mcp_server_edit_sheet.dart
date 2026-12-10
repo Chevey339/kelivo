@@ -60,6 +60,7 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
   TabController? _tab;
 
   late final McpOAuthFormController _oauth;
+  McpServerConfig? _original;
   bool _enabled = true;
   McpServerIcon? _icon;
   String? _groupId;
@@ -87,6 +88,7 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
       _tab = TabController(length: 2, vsync: this);
       _tab!.addListener(_onTabChanged);
       final server = context.read<McpProvider>().getById(widget.serverId!)!;
+      _original = server;
       final presentation = context.read<McpProvider>().presentationFor(
         server.id,
       );
@@ -471,12 +473,34 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
   }
 
   Future<void> _onSave() async {
+    try {
+      await _saveCurrent();
+    } on McpServerEditConflict {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          message: AppLocalizations.of(context)!.appControlEditConflict,
+          type: NotificationType.warning,
+        );
+      }
+    }
+  }
+
+  Future<void> _saveCurrent() async {
     var savedId = widget.serverId;
     final mcp = context.read<McpProvider>();
+    void check() {
+      if (_original case final original?) mcp.checkEditedServer(original);
+    }
+
+    check();
     // Built-in: only toggle enabled
     if (isEdit && _transport == McpTransportType.inmemory) {
       final old = mcp.getById(widget.serverId!)!;
-      await mcp.updateServerMetadata(old.copyWith(enabled: _enabled));
+      await mcp.updateServerMetadata(
+        old.copyWith(enabled: _enabled),
+        beforeCommit: check,
+      );
       await _savePresentation(mcp, savedId!);
       if (mounted) Navigator.of(context).pop();
       return;
@@ -536,6 +560,7 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
             clearWorkspace: _workspaceId == null,
             followConversationWorkspace: _followWorkspace,
           ),
+          beforeCommit: check,
         );
       } else {
         savedId = await mcp.addServer(
@@ -597,6 +622,7 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
           clearOAuthRedirectUri: _oauth.redirectUri == null,
           clearWorkspace: true,
         ),
+        beforeCommit: check,
         replaceOAuthSettings: true,
       );
     } else {

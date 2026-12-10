@@ -79,7 +79,9 @@ class ReverseLogReader {
     }
   }
 
-  Future<({Uint8List bytes, int start, int end})?> readLine() async {
+  Future<({Uint8List bytes, int start, int end})?> readLine({
+    int? maxBytes,
+  }) async {
     if (position == 0) return null;
     final end = position;
     final parts = <Uint8List>[];
@@ -97,6 +99,9 @@ class ReverseLogReader {
       while (_index > 0 && _buffer[_index - 1] != 10) {
         _index--;
         position--;
+      }
+      if (maxBytes != null && end - position > maxBytes) {
+        throw const FormatException('Log line exceeds the read limit');
       }
       parts.add(Uint8List.sublistView(_buffer, _index, segmentEnd));
       if (_index > 0) {

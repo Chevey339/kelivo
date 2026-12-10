@@ -31,6 +31,94 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
+    'app control enforces assistant ownership on retries and while waiting for approval',
+    (tester) async {
+      late SettingsProvider settings;
+      late AssistantProvider assistants;
+      late McpProvider mcp;
+      late String id;
+      final mcpTools = McpToolService();
+      final approvals = ToolApprovalService();
+      await tester.runAsync(() async {
+        final h = await createBusinessTestHarness();
+        settings = SettingsProvider(h.preferences);
+        assistants = AssistantProvider(preferences: h.preferences);
+        mcp = McpProvider(preferences: h.preferences);
+        await Future.wait([settings.loaded, assistants.loaded, mcp.loaded]);
+        id = await assistants.addAssistant(name: 'Owner');
+        await assistants.setCurrentAssistant(id);
+        await assistants.updateAssistant(
+          assistants.getById(id)!.copyWith(localToolIds: ['kelivo']),
+        );
+      });
+      final chat = _PermissionChat(Conversation(id: 'test', title: 'Unbound'));
+      addTearDown(chat.dispose);
+      addTearDown(mcp.dispose);
+      addTearDown(mcpTools.dispose);
+      addTearDown(settings.dispose);
+      addTearDown(assistants.dispose);
+      addTearDown(approvals.dispose);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+            ChangeNotifierProvider<ChatService>.value(value: chat),
+            ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
+            ChangeNotifierProvider<McpProvider>.value(value: mcp),
+            ChangeNotifierProvider<McpToolService>.value(value: mcpTools),
+          ],
+          child: const SizedBox.shrink(),
+        ),
+      );
+      final handle =
+          ToolHandlerService(
+            contextProvider: tester.element(find.byType(SizedBox)),
+          ).buildToolCallHandler(
+            settings,
+            assistants.getById(id),
+            conversationId: 'test',
+            approvalService: approvals,
+          )!;
+      await tester.runAsync(() async {
+        const add = {
+          'command':
+              'kelivo provider add --name Alpha --base-url https://example.test',
+        };
+        final first = ClientToolResult.fromHandler(
+          await handle('kelivo', add, toolCallId: 'first'),
+        );
+        expect(first.content, contains('Added'), reason: first.content);
+        expect(
+          ClientToolResult.fromHandler(
+            await handle('kelivo', add, toolCallId: 'first'),
+          ).content,
+          first.content,
+        );
+        final conflict = ClientToolResult.fromHandler(
+          await handle('kelivo', {
+            'command': 'kelivo provider remove Alpha',
+          }, toolCallId: 'first'),
+        );
+        expect(conflict.content, contains('call_id_conflict'));
+        final pending = handle('kelivo', {
+          'command': 'kelivo provider remove Alpha',
+        }, toolCallId: 'remove');
+        await Future<void>.delayed(Duration.zero);
+        expect(approvals.hasPending, true);
+        await assistants.updateAssistant(
+          assistants.getById(id)!.copyWith(localToolIds: []),
+        );
+        final denied = ClientToolResult.fromHandler(await pending);
+        expect(denied.content, contains('tool_disabled'));
+        expect(approvals.hasPending, false);
+        expect(
+          settings.providerConfigs.values.any((v) => v.name == 'Alpha'),
+          true,
+        );
+      });
+    },
+  );
+  testWidgets(
     'image recall checks the current switch during an existing request',
     (tester) async {
       final chat = _RecallChat();

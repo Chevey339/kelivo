@@ -34,6 +34,8 @@ IconData localToolIcon(String id) {
       return Lucide.CalendarPlus;
     case LocalToolNames.currentLocation:
       return Lucide.MapPin;
+    case LocalToolNames.appControl:
+      return Lucide.Settings2;
     case LocalToolNames.phoneControl:
       return Lucide.Smartphone;
     case LocalToolNames.browser:
@@ -75,6 +77,8 @@ String localToolTitle(AppLocalizations l10n, String id) {
       return l10n.assistantEditLocalToolCalendarCreateTitle;
     case LocalToolNames.currentLocation:
       return l10n.assistantEditLocalToolLocationTitle;
+    case LocalToolNames.appControl:
+      return l10n.appControlTitle;
     case LocalToolNames.phoneControl:
       return l10n.phoneControlTitle;
     case LocalToolNames.browser:

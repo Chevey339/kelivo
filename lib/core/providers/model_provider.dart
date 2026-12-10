@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import '../utils/provider_url.dart';
 import '../services/auth/provider_oauth_service.dart';
 import '../services/auth/claude_oauth_request.dart';
@@ -29,7 +30,10 @@ import '../services/model_spec/ollama_model_service.dart';
 import '../services/model_catalog/model_catalog_service.dart';
 
 abstract class BaseProvider {
-  Future<List<ModelSpec>> listModels(ProviderConfig cfg);
+  Future<List<ModelSpec>> listModels(
+    ProviderConfig cfg, {
+    CancelToken? cancelToken,
+  });
 }
 
 class _Http {
@@ -92,11 +96,15 @@ class OpenAIProvider extends BaseProvider {
   final ModelSpecResolver _resolver;
 
   @override
-  Future<List<ModelSpec>> listModels(ProviderConfig cfg) async {
+  Future<List<ModelSpec>> listModels(
+    ProviderConfig cfg, {
+    CancelToken? cancelToken,
+  }) async {
     if (cfg.isFal) {
       final client = providerHttpClient(
         cfg,
         logMode: HttpLogMode.media,
+        cancelToken: cancelToken,
         timeout: const Duration(seconds: 15),
       );
       try {
@@ -114,7 +122,7 @@ class OpenAIProvider extends BaseProvider {
       ];
     }
     final key = ProviderManager._effectiveApiKey(cfg);
-    final client = providerHttpClient(cfg);
+    final client = providerHttpClient(cfg, cancelToken: cancelToken);
     try {
       final uri = Uri.parse(_Http.modelsUrl(cfg));
       final headers = <String, String>{};
@@ -186,11 +194,14 @@ class OpenAIProvider extends BaseProvider {
 class ClaudeProvider extends BaseProvider {
   static const String anthropicVersion = '2023-06-01';
   @override
-  Future<List<ModelSpec>> listModels(ProviderConfig cfg) async {
+  Future<List<ModelSpec>> listModels(
+    ProviderConfig cfg, {
+    CancelToken? cancelToken,
+  }) async {
     final resolver = ModelSpecResolver.instance;
     final replaceMetadata = await resolver.startModelListRefresh(cfg);
     final key = ProviderManager._effectiveApiKey(cfg);
-    final client = providerHttpClient(cfg);
+    final client = providerHttpClient(cfg, cancelToken: cancelToken);
     try {
       final uri = Uri.parse(_Http.modelsUrl(cfg));
       final headers = <String, String>{'anthropic-version': anthropicVersion};
@@ -247,10 +258,13 @@ class GoogleProvider extends BaseProvider {
   }
 
   @override
-  Future<List<ModelSpec>> listModels(ProviderConfig cfg) async {
+  Future<List<ModelSpec>> listModels(
+    ProviderConfig cfg, {
+    CancelToken? cancelToken,
+  }) async {
     final resolver = ModelSpecResolver.instance;
     final replaceMetadata = await resolver.startModelListRefresh(cfg);
-    final client = providerHttpClient(cfg);
+    final client = providerHttpClient(cfg, cancelToken: cancelToken);
     try {
       final url = _buildUrl(cfg);
       final headers = <String, String>{};
@@ -463,9 +477,12 @@ class ProviderManager {
     )?.path;
   }
 
-  static Future<List<ModelSpec>> listModels(ProviderConfig cfg) {
+  static Future<List<ModelSpec>> listModels(
+    ProviderConfig cfg, {
+    CancelToken? cancelToken,
+  }) {
     if (cfg.isOAuth) return ProviderOAuthService.instance.models(cfg);
-    return forConfig(cfg).listModels(cfg);
+    return forConfig(cfg).listModels(cfg, cancelToken: cancelToken);
   }
 
   static String connectionTestUrl(

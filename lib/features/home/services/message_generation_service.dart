@@ -789,6 +789,7 @@ class MessageGenerationService {
     required String providerKey,
     required String modelId,
     bool omitImages = false,
+    bool unattended = false,
     ToolApprovalService? approvalService,
     AskUserInteractionService? askUserService,
     String? processingMessageId,
@@ -970,6 +971,9 @@ class MessageGenerationService {
         ? generationController.buildToolCallHandler(
             settings,
             assistant,
+            requestProvider: providerKey,
+            requestModel: modelId,
+            unattended: unattended,
             approvalService: approvalService,
             askUserService: askUserService,
             conversationId: currentConversation?.id,

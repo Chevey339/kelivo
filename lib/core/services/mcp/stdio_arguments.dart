@@ -1,6 +1,8 @@
 /// Shell-style argument editing without executing expansions or operators.
 /// Quoted empty strings and embedded newlines round-trip unchanged.
 class StdioArguments {
+  static final _whitespace = RegExp(r'\s');
+
   static String format(List<String> arguments) =>
       arguments.map(_quote).join(' ');
 
@@ -48,7 +50,7 @@ class StdioArguments {
       } else if (char == "'" || char == '"') {
         quote = char;
         started = true;
-      } else if (RegExp(r'\s').hasMatch(char)) {
+      } else if (_whitespace.hasMatch(char)) {
         if (started) {
           result.add(token.toString());
           token = StringBuffer();

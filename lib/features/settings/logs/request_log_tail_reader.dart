@@ -121,6 +121,8 @@ class RequestLogTailReader {
     RequestLogTailCursor cursor = const RequestLogTailCursor(),
     int limit = 30,
     bool elide = true,
+    int? maxLineBytes,
+    int? beforeStart,
     int maxBytes = 256 * 1024,
     int chunkSize = 128 * 1024,
   }) async {
@@ -142,7 +144,7 @@ class RequestLogTailReader {
       while (reader.position > 0 &&
           completed < limit &&
           end - reader.position < maxBytes) {
-        final record = await _readRecord(reader);
+        final record = await _readRecord(reader, maxLineBytes: maxLineBytes);
         if (record == null) continue;
         final event = record.event;
         final item = open.putIfAbsent(
@@ -158,7 +160,7 @@ class RequestLogTailReader {
         changed[item.entry.sequence] = item;
         if (event.kind == RequestLogKind.request) {
           open.remove(event.id);
-          completed++;
+          if (beforeStart == null || record.start < beforeStart) completed++;
         }
       }
       return RequestLogTailPage(
@@ -217,12 +219,13 @@ class RequestLogTailReader {
   }
 
   static Future<({RequestLogRecord event, int start, int end})?> _readRecord(
-    ReverseLogReader reader,
-  ) async {
+    ReverseLogReader reader, {
+    int? maxLineBytes,
+  }) async {
     final end = reader.position;
     final continuation = <String>[];
     while (reader.position > 0) {
-      final line = await reader.readLine();
+      final line = await reader.readLine(maxBytes: maxLineBytes);
       if (line == null) break;
       final text = utf8.decode(line.bytes, allowMalformed: true).trimRight();
       final header = RequestLogRecord.startLine(text);
@@ -238,6 +241,9 @@ class RequestLogTailReader {
         return event == null
             ? null
             : (event: event, start: reader.position, end: end);
+      }
+      if (maxLineBytes != null && end - reader.position > maxLineBytes) {
+        throw const FormatException('Log record exceeds the read limit');
       }
       continuation.add(text);
     }
