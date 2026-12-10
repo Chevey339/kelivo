@@ -93,6 +93,92 @@ class TranslationUiState {
   const TranslationUiState({this.expanded = true, this.onToggle});
 }
 
+/// A bookmark for a temporarily unmounted timeline. It holds no list state.
+class MessageListReadingPosition {
+  const MessageListReadingPosition._(this.pixels, [this._slot]);
+
+  final double pixels;
+  final ({
+    String id,
+    double offset,
+    double fraction,
+    double? width,
+    double? fontScale,
+  })?
+  _slot;
+
+  bool get atLatest => _slot == null;
+
+  static MessageListReadingPosition? capture(ScrollController controller) {
+    final position = controller.positions.singleOrNull;
+    if (position == null || !position.hasContentDimensions) return null;
+    final list = position.context.storageContext
+        .findAncestorStateOfType<_MessageListViewState>();
+    if (list == null || !list.widget.listController.isAttached) return null;
+    final pixels = position.pixels.clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (!list.widget.hasMoreAfter && position.extentAfter <= 1) {
+      return MessageListReadingPosition._(pixels);
+    }
+    final index = list.widget.listController.visibleRange?.$1;
+    if (index == null || index >= list._effectiveRenderModels.length) {
+      return null;
+    }
+    final leading = list._paintedLeadingOffset(index);
+    if (leading == null) return null;
+    final height = list.widget.listController.extentForIndex(index).$1;
+    final offset = pixels - leading;
+    return MessageListReadingPosition._(pixels, (
+      id: list._effectiveRenderModels[index].slotId,
+      offset: offset,
+      fraction: height > 0 ? (offset / height).clamp(0.0, 1.0) : 0.0,
+      width: list.context.size?.width,
+      fontScale: list._estimatedFontScale,
+    ));
+  }
+
+  /// The new lazy list may estimate offscreen rows differently. Align the
+  /// reading point to its message if the initial pixel offset no longer fits.
+  bool align(ScrollPosition position) {
+    final slot = _slot;
+    if (slot == null || !position.hasContentDimensions) return true;
+    final list = position.context.storageContext
+        .findAncestorStateOfType<_MessageListViewState>();
+    if (list == null || !list.widget.listController.isAttached) return true;
+    final index = list._slotIndexById[slot.id];
+    if (index == null) return true;
+    final controller = list.widget.listController;
+    final leading = list._paintedLeadingOffset(index);
+    if (leading == null) {
+      // Bring the row into the viewport using the sliver's extent index.
+      // Its measured height and leading offset are available next frame.
+      controller.jumpToItem(
+        index: index,
+        scrollController: list.widget.scrollController,
+        alignment: slot.fraction,
+      );
+      return false;
+    }
+    final height = controller.extentForIndex(index).$1;
+    // Keep the exact offset when text is appended. If the message rewraps
+    // or becomes shorter than that offset, keep its reading point visible.
+    final useFraction =
+        slot.offset > 0 &&
+        (list.context.size?.width != slot.width ||
+            list._estimatedFontScale != slot.fontScale ||
+            slot.offset >= height);
+    final offset = useFraction ? slot.fraction * height : slot.offset;
+    final target = (leading + offset).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if ((target - position.pixels).abs() > 0.5) position.jumpTo(target);
+    return true;
+  }
+}
+
 /// Widget that displays the chat message list.
 ///
 /// Accepts pre-collapsed messages and pre-computed byGroup from the controller
@@ -159,6 +245,7 @@ class MessageListView extends StatefulWidget {
     this.buildPinnedStreamingIndicator,
     this.hasMoreBefore = false,
     this.isLoadingWindow = false,
+    this.canPageOnScroll,
     this.onLoadMoreBefore,
     this.hasMoreAfter = false,
     this.onLoadMoreAfter,
@@ -276,6 +363,7 @@ class MessageListView extends StatefulWidget {
   /// True only while a cold initial window load is in flight; fast-path cache
   /// hits resolve within one frame batch and never surface the skeleton.
   final bool isLoadingWindow;
+  final bool Function()? canPageOnScroll;
   final Future<bool> Function()? onLoadMoreBefore;
   final bool hasMoreAfter;
   final Future<bool> Function()? onLoadMoreAfter;
@@ -2203,14 +2291,15 @@ class _MessageListViewState extends State<MessageListView> {
   }
 
   void _scheduleHistoryLoad({required Future<bool> Function() load}) {
+    if (widget.canPageOnScroll?.call() == false) return;
     _historyLoadScheduled = true;
-    _lastHistoryLoadAt = DateTime.now();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) {
+      if (!mounted || widget.canPageOnScroll?.call() == false) {
         _historyLoadScheduled = false;
         return;
       }
 
+      _lastHistoryLoadAt = DateTime.now();
       final loaded = await load();
       if (!mounted) {
         _historyLoadScheduled = false;

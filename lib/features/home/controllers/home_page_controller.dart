@@ -4071,6 +4071,15 @@ class HomePageController extends ChangeNotifier {
         postSwitchDelay: _postSwitchScrollDelay,
       );
 
+  /// Keep the window stable while a source link or returning bookmark is
+  /// aligning its row, even when that row is right at a pagination boundary.
+  bool canPageOnScroll() {
+    final scroll = _scrollController;
+    return !_messageJumpInProgress &&
+        !(scroll is scroll_ctrl.ChatAutoFollowScrollController &&
+            scroll.isRestoringReadingPosition);
+  }
+
   Future<bool> loadMoreBefore() {
     _warmupSerial++;
     return _viewModel.loadMoreBefore();

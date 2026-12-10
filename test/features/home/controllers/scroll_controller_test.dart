@@ -126,6 +126,78 @@ void main() {
       scrollController.dispose();
     });
 
+    testWidgets(
+      'a generating timeline resumes with its last row on screen in the first frame',
+      (tester) async {
+        final scroll = ChatAutoFollowScrollController();
+        final chat = ChatScrollController(
+          scrollController: scroll,
+          onStateChanged: () {},
+          getAutoScrollEnabled: () => true,
+          isGenerating: () => true,
+        );
+        addTearDown(scroll.dispose);
+        addTearDown(chat.dispose);
+
+        // The previous layout measured taller rows than the remounted list.
+        final resumed = chat.resumeReadingPosition(initialPixels: 14020);
+        await tester.pumpWidget(
+          _SuperScrollHarness(
+            scrollController: scroll,
+            listController: chat.messageListController,
+            itemCount: 40,
+          ),
+        );
+
+        expect(scroll.offset, closeTo(scroll.position.maxScrollExtent, 0.5));
+        expect(chat.messageListController.visibleRange?.$2, 39);
+        await resumed;
+      },
+    );
+
+    testWidgets('a user scroll takes over before a bookmark is measured', (
+      tester,
+    ) async {
+      final scroll = ChatAutoFollowScrollController();
+      final chat = ChatScrollController(
+        scrollController: scroll,
+        onStateChanged: () {},
+        getAutoScrollEnabled: () => false,
+      );
+      addTearDown(scroll.dispose);
+      addTearDown(chat.dispose);
+
+      var alignments = 0;
+      final resumed = chat.resumeReadingPosition(
+        initialPixels: 600,
+        align: (position) {
+          alignments++;
+          if (alignments == 1) return false;
+          position.jumpTo(1200);
+          return true;
+        },
+      );
+      await tester.pumpWidget(
+        _ScrollHarness(scrollController: scroll, itemCount: 40),
+      );
+      expect(alignments, 1);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(ListView)),
+      );
+      await gesture.moveBy(const Offset(0, -50));
+      await gesture.moveBy(const Offset(0, -160));
+      final dragged = scroll.offset;
+      expect(dragged, greaterThan(600));
+      await tester.pump();
+      await resumed;
+      await gesture.moveBy(const Offset(0, -120));
+      expect(scroll.offset, closeTo(dragged + 120, 1));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(alignments, 1);
+      expect(scroll.isRestoringReadingPosition, isFalse);
+    });
+
     testWidgets('short conversation starts with fresh scroll state', (
       tester,
     ) async {

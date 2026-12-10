@@ -191,6 +191,7 @@ class _HomePageState extends State<HomePage>
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   HomeSurface _surface = HomeSurface.chat;
+  MessageListReadingPosition? _creationReadingPosition;
   StreamSubscription<ChatNavigationAction>? _navigationSub;
   OpenCreationArtwork? _artworkRequest;
   int _chatNavigationSerial = 0;
@@ -648,7 +649,11 @@ class _HomePageState extends State<HomePage>
     final nextInset = View.of(context).viewInsets.bottom;
     final keyboardOpening = nextInset > _lastViewInsetBottom + 0.5;
     _lastViewInsetBottom = nextInset;
-    if (!keyboardOpening || !PlatformUtils.isMobileTarget) return;
+    if (!keyboardOpening ||
+        _surface != HomeSurface.chat ||
+        !PlatformUtils.isMobileTarget) {
+      return;
+    }
     _controller.scrollCtrl.pinBottomDuringViewportResizeIfNeeded();
   }
 
@@ -857,6 +862,7 @@ class _HomePageState extends State<HomePage>
       _quoteInteractions.refreshSources();
     }
     if (conversationId != null && conversationId != _scrollConversationId) {
+      _creationReadingPosition = null;
       _scrollConversationId = conversationId;
       final previous = _scrollController;
       final replacement = scroll_ctrl.ChatAutoFollowScrollController();
@@ -1169,19 +1175,31 @@ class _HomePageState extends State<HomePage>
   void _openCreation({bool closeDrawer = true}) {
     if (closeDrawer) unawaited(_drawerController.close());
     if (_surface == HomeSurface.creation) return;
+    _creationReadingPosition = MessageListReadingPosition.capture(
+      _scrollController,
+    );
     FocusManager.instance.primaryFocus?.unfocus();
     _controller.cancelSelection();
     unawaited(context.read<SettingsProvider>().markMediaEntrySeen());
     setState(() => _surface = HomeSurface.creation);
   }
 
-  void _openChatSurface() {
-    if (_surface != HomeSurface.chat) {
-      setState(() {
-        _surface = HomeSurface.chat;
-        _artworkRequest = null;
-      });
+  void _openChatSurface({bool resumeReading = false}) {
+    if (_surface == HomeSurface.chat) return;
+    final bookmark = _creationReadingPosition;
+    _creationReadingPosition = null;
+    if (resumeReading && !_scrollController.hasClients) {
+      unawaited(
+        _controller.scrollCtrl.resumeReadingPosition(
+          initialPixels: bookmark?.pixels,
+          align: bookmark == null || bookmark.atLatest ? null : bookmark.align,
+        ),
+      );
     }
+    setState(() {
+      _surface = HomeSurface.chat;
+      _artworkRequest = null;
+    });
   }
 
   Future<void> _handleChatNavigation(ChatNavigationAction action) async {
@@ -1206,7 +1224,7 @@ class _HomePageState extends State<HomePage>
         ).popUntil((candidate) => identical(candidate, route));
       }
       unawaited(_drawerController.close());
-      _openChatSurface();
+      _openChatSurface(resumeReading: action is PrefillChatImage);
     }
     try {
       await _chatReady;
@@ -1303,7 +1321,7 @@ class _HomePageState extends State<HomePage>
       canPop: !creation,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && creation && _drawerController.isClosed) {
-          _openChatSurface();
+          _openChatSurface(resumeReading: true);
         }
       },
       child: HomeMobileScaffold(
@@ -1321,7 +1339,9 @@ class _HomePageState extends State<HomePage>
         onToggleDrawer: () => _drawerController.toggle(),
         onDismissKeyboard: _controller.dismissKeyboard,
         onSelectConversation: (id) {
-          _openChatSurface();
+          _openChatSurface(
+            resumeReading: id == _controller.currentConversation?.id,
+          );
           _controller.switchConversationAnimated(id);
         },
         onNewConversation: () async {
@@ -1347,7 +1367,10 @@ class _HomePageState extends State<HomePage>
         onSelectModel: () =>
             showModelSelectSheet(context, controller: _controller),
         onOpenSearchResult: (convId, msgId, surfaceKey) async {
-          _openChatSurface();
+          _openChatSurface(
+            resumeReading:
+                msgId.isEmpty && convId == _controller.currentConversation?.id,
+          );
           await _controller.openSearchResult(
             conversationId: convId,
             messageId: msgId,
@@ -1798,6 +1821,7 @@ class _HomePageState extends State<HomePage>
       removingSlotIds: _controller.removingSlotIds,
       hasMoreBefore: _controller.chatController.hasMoreBefore,
       isLoadingWindow: _controller.isLoadingWindow,
+      canPageOnScroll: _controller.canPageOnScroll,
       onLoadMoreBefore: _controller.loadMoreBefore,
       hasMoreAfter: _controller.chatController.hasMoreAfter,
       onLoadMoreAfter: _controller.loadMoreAfter,

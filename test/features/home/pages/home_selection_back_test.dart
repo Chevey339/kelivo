@@ -2,28 +2,11 @@ import 'package:Kelivo/desktop/hotkeys/hotkey_event_bus.dart';
 import 'package:Kelivo/desktop/desktop_settings_page.dart';
 import 'package:Kelivo/desktop/desktop_translate_page.dart';
 import 'package:Kelivo/features/side_panel/widgets/desktop_side_panel.dart';
-import 'dart:io';
-import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
-import 'package:Kelivo/core/database/extension_entity_store.dart';
-import 'package:Kelivo/core/providers/workspace_provider.dart';
 import 'package:Kelivo/desktop/desktop_home_page.dart';
 import 'package:Kelivo/desktop/hotkeys/chat_action_bus.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
-import 'package:Kelivo/core/database/chat_database_repository.dart';
-import 'package:Kelivo/core/providers/asr_provider.dart';
-import 'package:Kelivo/core/providers/assistant_provider.dart';
-import 'package:Kelivo/core/providers/backup_reminder_provider.dart';
-import 'package:Kelivo/core/providers/instruction_injection_provider.dart';
-import 'package:Kelivo/core/providers/mcp_provider.dart';
-import 'package:Kelivo/core/providers/quick_phrase_provider.dart';
-import 'package:Kelivo/core/providers/settings_provider.dart';
-import 'package:Kelivo/core/providers/tag_provider.dart';
-import 'package:Kelivo/core/providers/update_provider.dart';
-import 'package:Kelivo/core/providers/user_provider.dart';
-import 'package:Kelivo/core/providers/world_book_provider.dart';
-import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/features/home/pages/home_desktop_layout.dart';
 import 'package:Kelivo/features/home/pages/home_page.dart';
 import 'package:Kelivo/features/home/widgets/chat_input_bar.dart';
@@ -37,11 +20,9 @@ import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-// ignore: depend_on_referenced_packages
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart';
 
-import '../../../support/business_test_harness.dart';
+import '../../../support/home_page_test_app.dart';
 
 class _CancelSavePicker extends FilePicker {
   final extensions = <String>[];
@@ -59,51 +40,6 @@ class _CancelSavePicker extends FilePicker {
     extensions.add(allowedExtensions!.single);
     return null;
   }
-}
-
-Future<void> _pumpUntil(WidgetTester tester, bool Function() ready) async {
-  for (var i = 0; i < 200 && !ready(); i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-    await tester.pump(const Duration(milliseconds: 20));
-  }
-  expect(ready(), isTrue);
-  await tester.pumpAndSettle();
-}
-
-class _Paths extends PathProviderPlatform {
-  _Paths(this.root);
-  final String root;
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => root;
-  @override
-  Future<String?> getApplicationSupportPath() async => root;
-  @override
-  Future<String?> getApplicationCachePath() async => '$root/cache';
-  @override
-  Future<String?> getTemporaryPath() async => '$root/tmp';
-}
-
-Future<void> _finishIo(WidgetTester tester, Future<void> operation) async {
-  var done = false;
-  Object? error;
-  operation.then<void>(
-    (_) => done = true,
-    onError: (Object value) {
-      error = value;
-      done = true;
-    },
-  );
-  for (var i = 0; i < 500 && !done; i++) {
-    await tester.pump(const Duration(milliseconds: 10));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-  }
-  expect(done, isTrue, reason: 'draft I/O did not finish');
-  if (error != null) throw error!;
 }
 
 void main() {
@@ -148,117 +84,23 @@ void main() {
           );
         });
 
-        late BusinessTestHarness harness;
-        late Directory root;
-        late SettingsProvider settings;
-        late AssistantProvider assistants;
-        late ChatService chat;
-        final oldPaths = PathProviderPlatform.instance;
-        await tester.runAsync(() async {
-          root = await Directory.systemTemp.createTemp('home-selection-back-');
-          PathProviderPlatform.instance = _Paths(root.path);
-          harness = await BusinessTestHarness.create();
-          settings = SettingsProvider(harness.preferences);
-          assistants = AssistantProvider(preferences: harness.preferences);
-          await Future.wait([settings.loaded, assistants.loaded]);
-          await settings.setNewChatOnLaunch(false);
-          chat = ChatService(
-            existingRepository: ChatDatabaseRepository(harness.database),
-          );
-          final conversation = await chat.createConversation(
-            title: 'Selection test',
-            assistantId: assistants.currentAssistantId,
-          );
-          await chat.addMessage(
-            conversationId: conversation.id,
-            role: 'user',
-            content: 'Select this message',
-          );
-        });
-        addTearDown(() async {
-          await tester.pumpWidget(const SizedBox.shrink());
-          // Composer disposal starts work in the fake-clock zone. Advance it
-          // alongside real file/DB I/O until ChatService has flushed the draft.
-          await _finishIo(tester, chat.close());
-          settings.dispose();
-          assistants.dispose();
-          await tester.runAsync(() async {
-            await harness.close();
-            await root.delete(recursive: true);
-          });
-          PathProviderPlatform.instance = oldPaths;
-        });
-
-        await tester.pumpWidget(
-          MultiProvider(
-            providers: [
-              ChangeNotifierProvider.value(value: settings),
-              ChangeNotifierProvider.value(value: assistants),
-              ChangeNotifierProvider.value(value: chat),
-              ChangeNotifierProvider(create: (_) => WorkspaceRuntimeProvider()),
-              ChangeNotifierProvider(
-                create: (_) => WorkspaceProvider(
-                  store: ExtensionEntityStore(harness.database),
-                ),
-              ),
-              ChangeNotifierProvider(create: (_) => AsrProvider()),
-              ChangeNotifierProvider(
-                create: (_) => UserProvider(preferences: harness.preferences),
-              ),
-              ChangeNotifierProvider(
-                create: (_) => BackupReminderProvider(
-                  preferences: harness.preferences,
-                  autoLoad: false,
-                ),
-              ),
-              ChangeNotifierProvider(
-                create: (_) => TagProvider(preferences: harness.preferences),
-              ),
-              ChangeNotifierProvider(create: (_) => UpdateProvider()),
-              ChangeNotifierProvider(
-                create: (_) => McpProvider(preferences: harness.preferences),
-              ),
-              ChangeNotifierProvider(
-                create: (_) => ConversationSearchController(
-                  chatService: chat,
-                  assistantProvider: assistants,
-                  businessPreferences: harness.preferences,
-                ),
-              ),
-              ChangeNotifierProvider(
-                create: (_) =>
-                    QuickPhraseProvider(preferences: harness.preferences),
-              ),
-              ChangeNotifierProvider(
-                create: (_) => InstructionInjectionProvider(
-                  preferences: harness.preferences,
-                ),
-              ),
-              ChangeNotifierProvider(
-                create: (_) =>
-                    WorldBookProvider(preferences: harness.preferences),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: defaultTargetPlatform == TargetPlatform.android
-                  ? const HomePage()
-                  : const DesktopHomePage(),
-            ),
-          ),
+        final settings = await pumpHomePage(
+          tester,
+          home: defaultTargetPlatform == TargetPlatform.android
+              ? const HomePage()
+              : const DesktopHomePage(),
+          seed: (chat, assistantId) async {
+            final conversation = await chat.createConversation(
+              title: 'Selection test',
+              assistantId: assistantId,
+            );
+            await chat.addMessage(
+              conversationId: conversation.id,
+              role: 'user',
+              content: 'Select this message',
+            );
+          },
         );
-        for (var i = 0; i < 50; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump(const Duration(milliseconds: 50));
-          final list = tester.widget<MessageListView>(
-            find.byType(MessageListView),
-          );
-          if (list.messages.isNotEmpty && !list.isLoadingWindow) break;
-        }
-        await tester.pumpAndSettle();
         expect(
           find.byType(DesktopSettingsPage, skipOffstage: false),
           findsNothing,
@@ -287,7 +129,7 @@ void main() {
 
         Future<void> openExport() async {
           await tester.tap(find.text('Share'));
-          await _pumpUntil(
+          await pumpHomeUntil(
             tester,
             () => find.text('Export Format').evaluate().isNotEmpty,
           );
@@ -309,7 +151,10 @@ void main() {
           await openExport();
           final priorSaves = picker.extensions.length;
           await tester.tap(find.text(format));
-          await _pumpUntil(tester, () => picker.extensions.length > priorSaves);
+          await pumpHomeUntil(
+            tester,
+            () => picker.extensions.length > priorSaves,
+          );
           expect(selectedIds(), selected);
           expect(find.byType(ChatSelectionAppBar), findsOneWidget);
         }
