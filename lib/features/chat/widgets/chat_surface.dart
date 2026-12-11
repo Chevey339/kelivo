@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/theme/app_semantic_colors.dart';
 import 'package:Kelivo/theme/chat_bubble_style.dart';
 
+import 'frosted/chat_frosted_backdrop.dart';
 import 'frosted/frosted_surface.dart';
 import 'package:Kelivo/shared/markdown/markdown_surface_scope.dart';
 
@@ -135,6 +137,37 @@ Color chatQuietFill(BuildContext context) {
   final theme = Theme.of(context);
   return theme.colorScheme.onSurface.withValues(
     alpha: theme.brightness == Brightness.dark ? 0.06 : 0.04,
+  );
+}
+
+/// Text and tint for cards drawn over the chat artwork. The opaque foreground
+/// stays readable even when a photo contrasts with the current theme.
+({Color fill, Color foreground, Color accent})? chatWallpaperCardColors(
+  BuildContext context, {
+  bool floating = false,
+}) {
+  if (ChatFrostedBackdropScope.maybeOf(context)?.backgroundActive != true) {
+    return null;
+  }
+  final cs = Theme.of(context).colorScheme;
+  final dark = cs.brightness == Brightness.dark;
+  final double opacity;
+  if (floating) {
+    // Floating controls can cover messages as well as wallpaper.
+    opacity = dark ? .86 : .84;
+  } else if (context
+          .dependOnInheritedWidgetOfExactType<AppSurfaceColorsScope>() !=
+      null) {
+    // The desktop pane already paints a .60 surface tint. Together the two
+    // fills reach the same opacity as an inline card directly on the artwork.
+    opacity = dark ? .35 : .25;
+  } else {
+    opacity = dark ? .74 : .70;
+  }
+  return (
+    fill: cs.surface.withValues(alpha: opacity),
+    foreground: cs.onSurface,
+    accent: Color.lerp(cs.onSurface, cs.primary, .40)!,
   );
 }
 

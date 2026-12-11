@@ -24,9 +24,15 @@ import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/message_part_snapshot.dart';
 import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/desktop/widgets/desktop_pane_surface.dart';
+import 'package:Kelivo/theme/palettes.dart';
 import 'package:Kelivo/core/providers/tts_provider.dart';
 import 'package:Kelivo/features/chat/pages/image_viewer_page.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
+import 'package:Kelivo/features/chat/widgets/frosted/chat_frosted_backdrop.dart';
+import 'package:Kelivo/features/subagent/subagent_composer.dart';
+import 'package:Kelivo/shared/widgets/section_card.dart';
+import '../../../support/markdown_backdrop_host.dart';
 import 'package:Kelivo/features/chat/services/conversation_find_service.dart';
 import 'package:Kelivo/shared/markdown/markdown_with_code_highlight.dart';
 import 'package:Kelivo/shared/widgets/app_selection_area.dart';
@@ -49,6 +55,7 @@ Widget _buildHarness({
   required Widget child,
   Brightness brightness = Brightness.light,
   SettingsProvider? settings,
+  ColorScheme? colorScheme,
   String? fontFamily,
 }) {
   SharedPreferences.setMockInitialValues(const {});
@@ -66,12 +73,43 @@ Widget _buildHarness({
       ChangeNotifierProvider(create: (_) => AskUserInteractionService()),
     ],
     child: MaterialApp(
-      theme: ThemeData(brightness: brightness, fontFamily: fontFamily),
+      theme: ThemeData(
+        brightness: colorScheme?.brightness ?? brightness,
+        colorScheme: colorScheme,
+        fontFamily: fontFamily,
+      ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: child),
     ),
   );
+}
+
+void expectReadableOnWallpaper(
+  WidgetTester tester,
+  String label,
+  Color wallpaper,
+) {
+  final finder = find.text(label);
+  final ink = tester.widget<Text>(finder).style!.color!;
+  final fills = <Color>[];
+  tester.element(finder).visitAncestorElements((element) {
+    if (element.widget case DecoratedBox(
+      decoration: BoxDecoration(color: final fill?),
+    )) {
+      fills.add(fill);
+    }
+    return element.widget is! ChatFrostedBackdropScope;
+  });
+  expect(fills, isNotEmpty);
+  final background = fills.reversed.fold(
+    wallpaper,
+    (base, fill) => Color.alphaBlend(fill, base),
+  );
+  final a = Color.alphaBlend(ink, background).computeLuminance();
+  final b = background.computeLuminance();
+  final ratio = a >= b ? (a + .05) / (b + .05) : (b + .05) / (a + .05);
+  expect(ratio, greaterThanOrEqualTo(4.5), reason: label);
 }
 
 void expectAbove(WidgetTester tester, Object upper, Object lower) {
@@ -442,6 +480,7 @@ void main() {
       await tester.pumpWidget(
         _buildHarness(
           fontFamily: 'Configured app font',
+          colorScheme: ThemePalettes.defaultPalette.light,
           child: MultiProvider(
             providers: [
               ChangeNotifierProvider(
@@ -452,9 +491,13 @@ void main() {
                 create: (_) => _PartialChildHistory(brief: brief),
               ),
             ],
-            child: const SizedBox(
-              width: 340,
-              child: SubagentDetail(childId: 'child', panel: true),
+            child: const MarkdownWallpaperTestHost(
+              child: DesktopPaneSurface(
+                child: SizedBox(
+                  width: 340,
+                  child: SubagentDetail(childId: 'child', panel: true),
+                ),
+              ),
             ),
           ),
         ),
@@ -467,6 +510,7 @@ void main() {
         of: find.byType(SelectionArea),
         matching: find.text(brief),
       );
+      expectReadableOnWallpaper(tester, l.subagentBrief, Colors.black);
       expect(complete, findsNothing);
       await tester.tap(find.text(l.subagentBrief));
       await tester.pumpAndSettle();
@@ -516,16 +560,34 @@ void main() {
           'status': 'failed',
         },
       ]);
+      final backdrop = ChatFrostedBackdropController()
+        ..mode = FrostedRenderMode.cached;
+      final wallpaper = ValueNotifier(false);
+      addTearDown(wallpaper.dispose);
+      addTearDown(backdrop.dispose);
       await tester.pumpWidget(
         _buildHarness(
-          child: ChatMessageWidget(
-            message: ChatMessage(
-              role: 'user',
-              conversationId: 'root',
-              parts: [
-                TextPart(report),
-                const UnknownPart(rawKind: 'subagent_report', payload: 'batch'),
-              ],
+          colorScheme: ThemePalettes.yellow.dark,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: wallpaper,
+            builder: (context, active, child) => ChatFrostedBackdropScope(
+              controller: backdrop,
+              backgroundActive: active,
+              size: MediaQuery.sizeOf(context),
+              child: child!,
+            ),
+            child: ChatMessageWidget(
+              message: ChatMessage(
+                role: 'user',
+                conversationId: 'root',
+                parts: [
+                  TextPart(report),
+                  const UnknownPart(
+                    rawKind: 'subagent_report',
+                    payload: 'batch',
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -539,12 +601,90 @@ void main() {
       expect(find.text('Audit'), findsOneWidget);
       expect(find.text('Recoverable error'), findsOneWidget);
       expect(find.text(l.subagentFailed), findsOneWidget);
+      final editable = find.descendant(
+        of: find.byType(SelectableText),
+        matching: find.byType(EditableText),
+      );
+      await tester.longPress(find.text('Recoverable error'));
+      await tester.pumpAndSettle();
+      final selected = tester
+          .widget<EditableText>(editable)
+          .controller
+          .selection;
+      expect(selected.isCollapsed, isFalse);
+      for (final active in [true, false]) {
+        wallpaper.value = active;
+        await tester.pump();
+        if (active) {
+          expectReadableOnWallpaper(tester, l.subagentFailed, Colors.white);
+        }
+        final field = tester.widget<EditableText>(editable);
+        expect(field.controller.selection, selected);
+        expect(field.focusNode.hasFocus, isTrue);
+        expect(backdrop.acquiredSigmas, isEmpty);
+        expect(
+          find.descendant(
+            of: find.byType(ChatMessageWidget),
+            matching: find.byType(BackdropFilter),
+          ),
+          findsNothing,
+        );
+      }
+      tester.state<EditableTextState>(editable).hideToolbar();
       await tester.tap(find.text(l.subagentReport));
       await tester.pumpAndSettle();
       expect(find.text('Audit'), findsNothing);
     },
   );
 
+  testWidgets(
+    'the mention overlay shares the chat wallpaper without capturing it and remains tappable',
+    (tester) async {
+      String? picked;
+      await tester.pumpWidget(
+        _buildHarness(
+          colorScheme: ThemePalettes.yellow.dark,
+          child: MarkdownWallpaperTestHost(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SubagentMentionPicker(
+                choices: const [
+                  (
+                    key: 'general',
+                    name: 'General',
+                    detail: 'Independent task',
+                    assistant: null,
+                  ),
+                ],
+                selected: 0,
+                onPick: (choice) => picked = choice.key,
+                onHighlight: (_) {},
+                onDismiss: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final entry = find.text('Independent task');
+      expectReadableOnWallpaper(tester, 'Independent task', Colors.white);
+      final card = find.ancestor(of: entry, matching: find.byType(SectionCard));
+      expect(
+        tester.widget<SectionCard>(card).backgroundColor?.a,
+        inExclusiveRange(0, 1),
+      );
+      final scope = ChatFrostedBackdropScope.maybeOfStatic(
+        tester.element(entry),
+      )!;
+      expect(scope.controller.acquiredSigmas, isEmpty);
+      expect(
+        find.descendant(of: card, matching: find.byType(BackdropFilter)),
+        findsNothing,
+      );
+      await tester.tap(entry);
+      expect(picked, 'general');
+    },
+  );
   for (final desktop in [false, true]) {
     testWidgets(
       'subagent reply composer edits multiple lines and only submits a nonempty draft: desktop=$desktop',

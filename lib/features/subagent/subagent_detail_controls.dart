@@ -12,6 +12,8 @@ class _TaskBrief extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final wallpaper = chatWallpaperCardColors(context);
+    final headingColor = wallpaper?.foreground ?? cs.onSurfaceVariant;
     final l = AppLocalizations.of(context)!;
     final style = Theme.of(context).textTheme.bodyMedium!.copyWith(
       color: cs.onSurface,
@@ -23,7 +25,7 @@ class _TaskBrief extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: context.appColors.surfaceFill,
+          color: wallpaper?.fill ?? context.appColors.surfaceFill,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
@@ -51,14 +53,14 @@ class _TaskBrief extends StatelessWidget {
                   Icon(
                     LucideIcons.clipboardList,
                     size: 14,
-                    color: cs.onSurfaceVariant,
+                    color: headingColor,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       l.subagentBrief,
                       style: TextStyle(
-                        color: cs.onSurfaceVariant,
+                        color: headingColor,
                         fontSize: 12,
                         height: 1.4,
                         fontWeight: AppFontWeights.semibold,
@@ -71,7 +73,7 @@ class _TaskBrief extends StatelessWidget {
                           ? LucideIcons.chevronUp
                           : LucideIcons.chevronDown,
                       size: 14,
-                      color: cs.onSurfaceVariant,
+                      color: headingColor,
                     ),
                 ],
               );

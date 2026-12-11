@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/snackbar.dart';
+import 'chat_surface.dart';
 
 class CompressionNoticeBanner extends StatefulWidget {
   const CompressionNoticeBanner({
@@ -66,7 +67,9 @@ class _CompressionNoticeBannerState extends State<CompressionNoticeBanner> {
             ),
           CompressionNoticeKind.overflow => l10n.compressionOverflowNotice,
         };
+        final wallpaper = chatWallpaperCardColors(context, floating: true);
         return SectionCard(
+          backgroundColor: wallpaper?.fill,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Column(
@@ -77,6 +80,7 @@ class _CompressionNoticeBannerState extends State<CompressionNoticeBanner> {
                   spacing: 12,
                   children: [
                     IosTextButton(
+                      color: wallpaper?.accent,
                       label: notice.failedMessage != null
                           ? l10n.compressionOverflowAction
                           : widget.hasDraft && !cost
@@ -87,6 +91,7 @@ class _CompressionNoticeBannerState extends State<CompressionNoticeBanner> {
                           : () => run(() => widget.onCompress(notice)),
                     ),
                     IosTextButton(
+                      color: wallpaper?.accent,
                       label: cost
                           ? l10n.compressionAlwaysAllow
                           : l10n.compressionEnableGlobal,
@@ -120,6 +125,7 @@ class _CompressionNoticeBannerState extends State<CompressionNoticeBanner> {
                     ),
                     if (notice.kind == CompressionNoticeKind.nearLimit)
                       IosTextButton(
+                        color: wallpaper?.accent,
                         label: l10n.compressionDisableChat,
                         onPressed: busy
                             ? null
@@ -132,6 +138,7 @@ class _CompressionNoticeBannerState extends State<CompressionNoticeBanner> {
                               }),
                       ),
                     IosTextButton(
+                      color: wallpaper?.accent,
                       label: l10n.commonClose,
                       onPressed: busy
                           ? null

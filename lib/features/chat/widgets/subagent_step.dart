@@ -596,97 +596,124 @@ class _SubagentReportMessageState extends State<_SubagentReportMessage> {
 
   @override
   Widget build(BuildContext context) {
-    final fg = chatSurfaceForegroundPalette(context);
+    final wallpaper = chatWallpaperCardColors(context);
+    late final plain = chatSurfaceForegroundPalette(context);
     final l = AppLocalizations.of(context)!;
     final items = _open
         ? (_items ??= _readItems())
         : const <Map<String, dynamic>>[];
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: assistantMessageHorizontalPadding,
-        vertical: 6,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            expanded: _open,
-            button: true,
-            child: IosCardPress(
-              baseColor: Colors.transparent,
-              pressedScale: 1,
-              focusable: true,
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => setState(() => _open = !_open),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.listChecks, size: 16, color: fg.accent),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      l.subagentReport,
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          expanded: _open,
+          button: true,
+          child: IosCardPress(
+            baseColor: Colors.transparent,
+            pressedScale: 1,
+            focusable: true,
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() => _open = !_open),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  LucideIcons.listChecks,
+                  size: 16,
+                  color: wallpaper?.accent ?? plain.accent,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l.subagentReport,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: AppFontWeights.semibold,
+                      color: wallpaper?.foreground ?? plain.strong,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: 13,
+                  color: wallpaper?.foreground ?? plain.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 24, bottom: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (items.isEmpty)
+                  SelectableText(
+                    widget.content,
+                    style: wallpaper == null
+                        ? null
+                        : TextStyle(color: wallpaper.foreground),
+                  ),
+                for (final (i, row) in items.indexed) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  if (row['title'] case final String title)
+                    Text(
+                      title,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: AppFontWeights.semibold,
-                        color: fg.strong,
+                        color: wallpaper?.foreground ?? plain.strong,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                    size: 13,
-                    color: fg.muted,
-                  ),
+                  if (SubagentStatus.values.asNameMap()[row['status']]
+                      case final status?
+                      when status != SubagentStatus.completed)
+                    Text(
+                      subagentStatusText(l, status),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: wallpaper?.foreground ?? plain.body,
+                      ),
+                    ),
+                  if (row['conclusion'] case final String text
+                      when text.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: SelectableText(
+                        text,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.5,
+                          color: wallpaper?.foreground ?? plain.strong,
+                        ),
+                      ),
+                    ),
                 ],
-              ),
+              ],
             ),
           ),
-          if (_open)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 24, bottom: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (items.isEmpty) SelectableText(widget.content),
-                  for (final (i, row) in items.indexed) ...[
-                    if (i > 0) const SizedBox(height: 12),
-                    if (row['title'] case final String title)
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: AppFontWeights.semibold,
-                          color: fg.strong,
-                        ),
-                      ),
-                    if (SubagentStatus.values.asNameMap()[row['status']]
-                        case final status?
-                        when status != SubagentStatus.completed)
-                      Text(
-                        subagentStatusText(l, status),
-                        style: TextStyle(fontSize: 12, color: fg.body),
-                      ),
-                    if (row['conclusion'] case final String text
-                        when text.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: SelectableText(
-                          text,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.5,
-                            color: fg.strong,
-                          ),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-        ],
+      ],
+    );
+    // Keep SelectableText and its focus node mounted across wallpaper changes.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      heightFactor: 1,
+      child: Container(
+        margin: const EdgeInsets.symmetric(
+          horizontal: assistantMessageHorizontalPadding,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: wallpaper?.fill,
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+        ),
+        padding: wallpaper == null
+            ? EdgeInsets.zero
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        child: content,
       ),
     );
   }

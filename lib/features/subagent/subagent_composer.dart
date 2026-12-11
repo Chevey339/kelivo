@@ -15,6 +15,7 @@ import '../../core/services/subagent/delegation.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/ios_tactile.dart';
 import '../../shared/widgets/section_card.dart';
+import '../chat/widgets/chat_surface.dart';
 import '../home/controllers/chat_actions.dart';
 import '../home/widgets/assistant_avatar.dart';
 import 'subagent_avatar.dart';
@@ -177,6 +178,8 @@ class _SubagentMentionPickerState extends State<SubagentMentionPicker> {
     final left = Directionality.of(context) == TextDirection.ltr
         ? anchor.left
         : anchor.right - width;
+    final wallpaper = chatWallpaperCardColors(context, floating: true);
+    final secondary = wallpaper?.foreground ?? cs.onSurfaceVariant;
     return Positioned(
       left: left,
       width: width,
@@ -190,6 +193,7 @@ class _SubagentMentionPickerState extends State<SubagentMentionPicker> {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: height),
               child: SectionCard(
+                backgroundColor: wallpaper?.fill,
                 radius: 14,
                 padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
                 child: Column(
@@ -204,7 +208,7 @@ class _SubagentMentionPickerState extends State<SubagentMentionPicker> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: AppFontWeights.medium,
-                            color: cs.onSurfaceVariant,
+                            color: secondary,
                           ),
                         ),
                       ),
@@ -276,7 +280,7 @@ class _SubagentMentionPickerState extends State<SubagentMentionPicker> {
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 height: 1.35,
-                                                color: cs.onSurfaceVariant,
+                                                color: secondary,
                                               ),
                                             ),
                                         ],
@@ -288,7 +292,7 @@ class _SubagentMentionPickerState extends State<SubagentMentionPicker> {
                                       Icon(
                                         LucideIcons.cornerDownLeft,
                                         size: 13,
-                                        color: cs.onSurfaceVariant,
+                                        color: secondary,
                                       ),
                                     ],
                                   ],
@@ -330,9 +334,12 @@ class _SubagentBackgroundBarState extends State<SubagentBackgroundBar> {
         final jobs = runtime.backgroundJobs(widget.parentId).toList();
         if (jobs.isEmpty) return const SizedBox.shrink();
         final cs = Theme.of(context).colorScheme;
+        final wallpaper = chatWallpaperCardColors(context, floating: true);
+        final secondary = wallpaper?.foreground ?? cs.onSurfaceVariant;
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: SectionCard(
+            backgroundColor: wallpaper?.fill,
             radius: 16,
             padding: EdgeInsets.zero,
             children: [
@@ -375,9 +382,7 @@ class _SubagentBackgroundBarState extends State<SubagentBackgroundBar> {
                                       if (!_open && jobs.length == 1)
                                         TextSpan(
                                           text: ' · ${jobs.first.child.title}',
-                                          style: TextStyle(
-                                            color: cs.onSurfaceVariant,
-                                          ),
+                                          style: TextStyle(color: secondary),
                                         ),
                                     ],
                                   ),
@@ -395,7 +400,7 @@ class _SubagentBackgroundBarState extends State<SubagentBackgroundBar> {
                                     ? LucideIcons.chevronUp
                                     : LucideIcons.chevronDown,
                                 size: 14,
-                                color: cs.onSurfaceVariant,
+                                color: secondary,
                               ),
                             ],
                           ),
@@ -415,7 +420,7 @@ class _SubagentBackgroundBarState extends State<SubagentBackgroundBar> {
                       size: 13,
                       minSize: PlatformUtils.isMobileTarget ? 40 : 32,
                       visualSize: 26,
-                      color: cs.onSurfaceVariant,
+                      color: secondary,
                       tooltip: l.subagentStop,
                       onTap: () => runtime.stopParent(
                         widget.parentId,
@@ -471,15 +476,15 @@ class _SubagentBackgroundBarState extends State<SubagentBackgroundBar> {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: job.waitingApprovals > 0
-                                    ? cs.primary
-                                    : cs.onSurfaceVariant,
+                                    ? (wallpaper?.accent ?? cs.primary)
+                                    : secondary,
                               ),
                             ),
                             const SizedBox(width: 5),
                             Icon(
                               LucideIcons.chevronRight,
                               size: 13,
-                              color: cs.onSurfaceVariant,
+                              color: secondary,
                             ),
                           ],
                         ),
