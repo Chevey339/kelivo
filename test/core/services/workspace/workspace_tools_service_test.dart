@@ -749,20 +749,27 @@ void main() {
     );
 
     test(
-      'large output is offloaded',
+      'large outputs have distinct files even when parallel conversations reuse a tool call ID',
       skip: canRunReal ? false : 'needs /bin/sh',
       () async {
         final tools = service(
           runtime: FakeWorkspaceRuntime(useRealProcess: true),
         );
-        final result = await tools.handle(ctx(), 'shell', {
-          'command': 'seq 1 20000',
-        }, toolCallId: 'run-seq');
+        final results = await Future.wait([
+          for (final start in [1, 2])
+            tools.handle(ctx(conversationId: 'child-$start'), 'shell', {
+              'command': 'seq $start 20000',
+            }, toolCallId: 'run-seq'),
+        ]);
+        final result = results.first;
         final payload = jsonOf(result);
         expect(payload['truncated'], isTrue);
         expect(payload['output_file'], isNotNull);
-        final offload = File(p.join(sessionDir.path, 'outputs', 'run-seq.txt'));
-        expect(offload.existsSync(), isTrue);
+        final offload = File(payload['output_file'] as String);
+        final second = File(jsonOf(results.last)['output_file'] as String);
+        expect(offload.path, isNot(second.path));
+        expect(offload.readAsLinesSync()[1], '1');
+        expect(second.readAsLinesSync()[1], '2');
         expect(
           metaOf(result).files
               .where((file) => file.role == WorkspaceFileRole.log)

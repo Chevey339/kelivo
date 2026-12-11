@@ -22,7 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show Random;
+import 'dart:math' show Random, max;
 
 import '../models/request_budget.dart';
 import 'package:path/path.dart' as p;
@@ -7179,6 +7179,21 @@ Requirements:
     notifyListeners();
     final prefs = _preferences;
     await prefs.setBool(_logElideLargePayloadsKey, v);
+  }
+
+  int get subagentConcurrency =>
+      (_preferences.getInt('subagent_concurrency') ?? 3).clamp(1, 8);
+  int get subagentMaxRequests =>
+      max(1, _preferences.getInt('subagent_max_requests') ?? 40);
+
+  Future<void> setSubagentConcurrency(int value) async {
+    await _preferences.setInt('subagent_concurrency', value.clamp(1, 8));
+    notifyListeners();
+  }
+
+  Future<void> setSubagentMaxRequests(int value) async {
+    await _preferences.setInt('subagent_max_requests', max(1, value));
+    notifyListeners();
   }
 
   int _attachmentRetentionDays = AttachmentRetention.defaultDays;

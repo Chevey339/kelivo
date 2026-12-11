@@ -135,7 +135,7 @@ dependencies:
   permission_handler: ^12.0.3
   flutter_tts:
     path: ./dependencies/flutter_tts
-  flutter_local_notifications: ^17.2.3
+  flutter_local_notifications: ^19.5.0
   image: ^4.13.0
   downsize:
     path: ./dependencies/downsize
@@ -183,7 +183,7 @@ dev_dependencies:
 
   path_provider_platform_interface: ^2.1.3
   image_picker_platform_interface: ^2.11.1
-  timezone: ^0.9.4
+  timezone: ^0.10.0
   irondash_message_channel: ^0.7.0
   super_native_extensions: ^0.9.1
   audioplayers_platform_interface: ^7.2.0

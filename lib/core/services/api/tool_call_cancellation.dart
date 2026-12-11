@@ -56,6 +56,17 @@ class ToolCallCancellation {
   static ToolCallCancellation? get current =>
       Zone.current[_key] as ToolCallCancellation?;
 
+  /// A separately owned chat keeps the caller's async environment, but its
+  /// approvals and cancellation must never attach to the delegating tool.
+  static T detached<T>(T Function() action) => runZoned(
+    action,
+    zoneValues: {
+      _key: null,
+      ToolApprovalWait: null,
+      RequestToolDeclarations: null,
+    },
+  );
+
   Future<T> run<T>(Future<T> Function() action) {
     throwIfCancelled();
     return runZoned(action, zoneValues: {_key: this});

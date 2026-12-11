@@ -5,6 +5,7 @@ import 'compression_repository.dart';
 import 'message_favorites_repository.dart';
 import 'message_search_index.dart';
 import 'conversation_session_copy.dart';
+import '../services/workspace/session_file_links.dart' show SessionTextShift;
 import 'extension_entity_store.dart';
 import '../models/compression_config.dart';
 import '../models/image_context.dart';
@@ -38,7 +39,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter/foundation.dart'
-    show compute, debugPrint, visibleForTesting, listEquals;
+    show compute, debugPrint, visibleForTesting, listEquals, mapEquals;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:uuid/uuid.dart';
 
@@ -83,6 +84,26 @@ import '../services/backup/restore_previous_plan.dart';
 part 'chat_context_repository.dart';
 part 'chat_image_context_repository.dart';
 part 'chat_compression_repository.dart';
+
+// Read only the two identities needed for session links. Subtask metadata can
+// also contain large prompts and conclusions that file ownership never needs.
+const sharedFileSessionsSql = r"""
+  SELECT id, json_extract(extras_json,'$.subagent.parent') AS parent
+  FROM conversation_rows WHERE CASE WHEN json_valid(extras_json)
+    THEN json_type(extras_json,'$.subagent.shareParentFiles') = 'true'
+         AND json_type(extras_json,'$.subagent.parent') = 'text' END
+""";
+
+Map<String, String> decodeSharedFileSessions(Iterable<(String, Object?)> rows) {
+  final owners = <String, String>{};
+  for (final (id, parent) in rows) {
+    final owner = Conversation.fileSessionIdFor(id, {
+      'subagent': {'shareParentFiles': true, 'parent': parent},
+    });
+    if (owner != id) owners[id] = owner;
+  }
+  return owners;
+}
 
 /// Attachment inventory queries use alias p. An inline URI cannot name a
 /// managed file. Keep other fields intact, including the malformed-row signal.
@@ -187,6 +208,13 @@ typedef GenerationBeginResult = ({
   ChatMessage assistantMessage,
   GenerationRun run,
 });
+
+const _mergeLinksReceipt = 'backupSessionLinkReceipt';
+
+final class _MergeSessionConflict implements Exception {
+  const _MergeSessionConflict(this.pairs);
+  final Set<(String, String)> pairs;
+}
 
 class BackupMergeReport {
   const BackupMergeReport({
@@ -321,7 +349,7 @@ class ChatDatabaseRepository {
                substr(json_extract(payload, '\$.name'), 1, 160) END AS title,
                NULL AS updated_at FROM assistant_rows ORDER BY sort_order, id'''
         : '''SELECT id, substr(title, 1, 160) AS title, updated_at
-             FROM conversation_rows ORDER BY updated_at DESC, id''';
+             FROM conversation_rows WHERE (CASE WHEN json_valid(extras_json) THEN json_type(extras_json, '\$.subagent') END) IS NULL ORDER BY updated_at DESC, id''';
     final rows = await _db
         .customSelect(
           '$sql LIMIT ? OFFSET ?',
@@ -2516,6 +2544,18 @@ class ChatDatabaseRepository {
     );
   });
 
+  Future<Set<String>> existingConversationIds(List<String> candidates) async {
+    final existing = <String>{};
+    final table = _db.conversationRows;
+    for (final ids in candidates.slices(512)) {
+      final query = _db.selectOnly(table)
+        ..addColumns([table.id])
+        ..where(table.id.isIn(ids));
+      existing.addAll(await query.map((row) => row.read(table.id)!).get());
+    }
+    return existing;
+  }
+
   Future<Conversation?> getConversation(
     String id, {
     bool includeMessageIds = true,
@@ -4241,6 +4281,10 @@ ORDER BY message_order
         scopeSql = 'AND c.id <> ?';
         scopeArgs.add(Variable<String>(excludeConversationId));
       }
+      if (conversationId == null || conversationId.isEmpty) {
+        scopeSql +=
+            " AND (CASE WHEN json_valid(c.extras_json) THEN json_type(c.extras_json, '\$.subagent') END) IS NULL";
+      }
       if (assistantId != null && assistantId.isNotEmpty) {
         scopeSql += ' AND (c.assistant_id = ? OR c.assistant_id IS NULL)';
         scopeArgs.add(Variable<String>(assistantId));
@@ -5104,6 +5148,24 @@ ORDER BY message_order
         );
   }
 
+  Future<void> putSubagentConversations(
+    String parentId,
+    String messageId,
+    List<Conversation> children,
+  ) => _writeTransaction(() async {
+    final owner =
+        await (_db.select(_db.messageRows)..where(
+              (m) => m.id.equals(messageId) & m.conversationId.equals(parentId),
+            ))
+            .getSingleOrNull();
+    if (owner == null || owner.role != 'assistant') {
+      throw StateError('parent_message_removed');
+    }
+    for (final child in children) {
+      await putConversation(child);
+    }
+  });
+
   Future<void> putConversation(Conversation conversation) async {
     await _db.transaction(() async {
       await _invalidateEmptyAcknowledgement();
@@ -5234,11 +5296,7 @@ ORDER BY message_order
   ) async {
     await genUiStates.flush();
     final targetId = const Uuid().v4();
-    final files = await ConversationSessionCopy.locate(
-      _databaseFile,
-      sourceId,
-      targetId,
-    );
+    final files = await _filesForCopy(sourceId, targetId);
     Future<Conversation?> write() => _writeTransaction(() async {
       final copied = await copyRows(targetId);
       if (copied != null) {
@@ -5248,6 +5306,47 @@ ORDER BY message_order
       return copied;
     });
     return files == null ? write() : files.protect(write);
+  }
+
+  Future<ConversationSessionCopy?> _filesForCopy(
+    String sourceId,
+    String targetId, {
+    Map<String, String> transientFileSessions = const {},
+  }) async {
+    if (_databaseFile == null) return null;
+    final rows = await _db.customSelect(sharedFileSessionsSql).get();
+    final fileSessions = decodeSharedFileSessions(
+      rows.map((row) => (row.read<String>('id'), row.data['parent'])),
+    )..addAll(transientFileSessions);
+    return ConversationSessionCopy.locate(
+      _databaseFile,
+      sourceId,
+      targetId,
+      fileSessions: fileSessions,
+    );
+  }
+
+  /// A promoted temporary transcript already has cloned revisions in an
+  /// unpublished persistent chat. Give the retained files their own owner
+  /// before exposing that chat or releasing its source attachments.
+  Future<void> copyPromotedSessionFiles({
+    required String sourceId,
+    required String targetId,
+    required Map<String, String> transientFileSessions,
+  }) async {
+    final files = await _filesForCopy(
+      sourceId,
+      targetId,
+      transientFileSessions: transientFileSessions,
+    );
+    if (files != null) {
+      await files.protect(
+        () => _writeTransaction(() async {
+          await files.copyReferencedFiles(_db);
+          await _sealGenUiSearch(await _messageIds('main', targetId));
+        }),
+      );
+    }
   }
 
   Future<Conversation?> duplicateConversation(String sourceId) {
@@ -5283,7 +5382,8 @@ ORDER BY message_order
       final duplicatedAt = DateTime.now();
       final duplicate = source.copyWith(
         title: await _nextForkTitle(source.title),
-        extras: ToolPermissionMode.withoutGrant(source.extras),
+        extras: ToolPermissionMode.withoutGrant(source.extras)
+          ..remove('subagent'),
         id: targetId,
         createdAt: duplicatedAt,
         updatedAt: duplicatedAt,
@@ -5568,7 +5668,8 @@ ORDER BY message_order
                 messageIds: [
                   for (final message in kept) messageIdMap[message.id]!,
                 ],
-                extras: ToolPermissionMode.withoutGrant(source.extras),
+                extras: ToolPermissionMode.withoutGrant(source.extras)
+                  ..remove('subagent'),
               ),
             ),
           );
@@ -5809,6 +5910,10 @@ ORDER BY message_order
       ChatDatabaseOperation.commandAppendMessage,
       () => _writeTransaction(() async {
         await _assertContextState(conversation.id, expectedContextState);
+        await _deleteSubagents(
+          conversation.id,
+          groupId: assistantMessage.groupId!,
+        );
         var current = conversation;
         if (truncateFuture) {
           current = await _truncateLinearMessageGroupsAfter(
@@ -6532,7 +6637,18 @@ WHERE g.conversation_id=? AND g.anchor_order>?
         snapshotFile.absolute.path,
       ]);
       attached = true;
-      return await _writeTransaction(() async {
+      // An otherwise identical local topic may point at a different copy of
+      // an owner sorted later in the snapshot. Retry the transaction only when
+      // the complete ID map proves a candidate would bind the wrong file.
+      final rejected = <(String, String)>{};
+      final sourceFingerprints = <String, String>{};
+      final receiptStore = ExtensionEntityStore(_db);
+      Set<String>? linkCandidates;
+      Future<String> sourceFingerprint(String id) async =>
+          sourceFingerprints[id] ??=
+              await _conversationFingerprint('merge_source', id) ??
+              (throw StateError('merge_source_conversation'));
+      Future<BackupMergeReport> merge() => _writeTransaction(() async {
         // These rows own the workspace references carried by imported chats.
         // Device-local external folder grants are deliberately excluded.
         await _db.customStatement(
@@ -6542,16 +6658,19 @@ WHERE g.conversation_id=? AND g.anchor_order>?
           "FROM merge_source.extension_entity_rows WHERE kind IN ('workspace', 'skill', 'composerPublishedFile');",
         );
         final compressionTemplateIds = await _importCompressionLibrary();
-        final sourceRows = await _db
-            .customSelect(
-              'SELECT id FROM merge_source.conversation_rows ORDER BY id;',
-            )
-            .get();
+        final sourceRows = await _db.customSelect(
+          r"""SELECT id,CASE WHEN json_valid(extras_json) THEN json_extract(extras_json,'$.subagent.parent') END AS parent,
+                      CASE WHEN json_valid(extras_json) THEN json_extract(extras_json,'$.subagent.message') END AS origin
+                      FROM merge_source.conversation_rows ORDER BY parent IS NOT NULL,id""",
+        ).get();
         var imported = 0;
         var deduplicated = 0;
         var skipped = 0;
         final remapped = <String, String>{};
         final importedIds = <String>[];
+        final inserted = <String, String>{};
+        final matched =
+            <String, ({String target, Map<String, String> owners})>{};
         final skippedIds = <String>{};
         final creationRows = await _db
             .customSelect(
@@ -6581,6 +6700,31 @@ WHERE g.conversation_id=? AND g.anchor_order>?
 
         for (final sourceRow in sourceRows) {
           final sourceId = sourceRow.read<String>('id');
+          final sourceParent = sourceRow.readNullable<String>('parent');
+          final sourceOrigin = sourceRow.readNullable<String>('origin');
+          final parent = remapped[sourceParent] ?? sourceParent;
+          final origin = mappedIds[sourceOrigin] ?? sourceOrigin;
+          if (sourceParent != null &&
+              (origin == null ||
+                  skippedIds.contains(sourceParent) ||
+                  await getMessageConversationId(origin) != parent)) {
+            skipped++;
+            skippedIds.add(sourceId);
+            continue;
+          }
+          Future<bool> sameOwner(String candidate) async {
+            if (sourceParent == null) return true;
+            final owner = await _db
+                .customSelect(
+                  r"""SELECT json_extract(extras_json,'$.subagent.parent') AS parent,
+                json_extract(extras_json,'$.subagent.message') AS origin FROM conversation_rows WHERE id=?""",
+                  variables: [Variable<String>(candidate)],
+                )
+                .getSingleOrNull();
+            return owner?.data['parent'] == parent &&
+                owner?.data['origin'] == origin;
+          }
+
           final sourceMessageIds = await _orderedMergeSourceIds(sourceId);
           if (sourceMessageIds == null) {
             skipped++;
@@ -6590,15 +6734,34 @@ WHERE g.conversation_id=? AND g.anchor_order>?
           var targetId = sourceId;
           final remapWholeConversation = await _hasMergeIdConflict(sourceId);
           if (remapWholeConversation) {
-            final sourceFingerprint = await _conversationFingerprint(
-              'merge_source',
-              sourceId,
-            );
-            if (sourceFingerprint == null) {
-              throw StateError('merge_source_conversation');
+            final fingerprint = await sourceFingerprint(sourceId);
+            Future<bool> matches(String id, String? current) async {
+              if (current == null ||
+                  rejected.contains((sourceId, id)) ||
+                  !await sameOwner(id)) {
+                return false;
+              }
+              Map<String, String> owners = const {};
+              final receipt = (await receiptStore.get(
+                _mergeLinksReceipt,
+                id,
+              ))?.payload;
+              if (receipt?['source'] == sourceId &&
+                  receipt?['before'] == fingerprint &&
+                  receipt?['after'] == current &&
+                  receipt?['owners'] is Map) {
+                owners = Map<String, String>.from(receipt!['owners'] as Map);
+              } else if (current != fingerprint) {
+                return false;
+              }
+              matched[sourceId] = (target: id, owners: owners);
+              return true;
             }
-            if (await _conversationFingerprint('main', sourceId) ==
-                sourceFingerprint) {
+
+            if (await matches(
+              sourceId,
+              await _conversationFingerprint('main', sourceId),
+            )) {
               await mapExistingMessages(sourceMessageIds, sourceId);
               deduplicated += 1;
               continue;
@@ -6606,7 +6769,7 @@ WHERE g.conversation_id=? AND g.anchor_order>?
             targetId = _deterministicMergeId(
               'conversation',
               sourceId,
-              sourceFingerprint,
+              fingerprint,
             );
             var suffix = 0;
             while (true) {
@@ -6615,7 +6778,7 @@ WHERE g.conversation_id=? AND g.anchor_order>?
                 targetId,
               );
               if (candidateFingerprint == null) break;
-              if (candidateFingerprint == sourceFingerprint) {
+              if (await matches(targetId, candidateFingerprint)) {
                 await mapExistingMessages(sourceMessageIds, targetId);
                 deduplicated += 1;
                 remapped[sourceId] = targetId;
@@ -6624,7 +6787,7 @@ WHERE g.conversation_id=? AND g.anchor_order>?
               }
               suffix += 1;
               targetId =
-                  '${_deterministicMergeId('conversation', sourceId, sourceFingerprint)}-$suffix';
+                  '${_deterministicMergeId('conversation', sourceId, fingerprint)}-$suffix';
             }
             if (targetId.isEmpty) continue;
             remapped[sourceId] = targetId;
@@ -6644,13 +6807,41 @@ WHERE g.conversation_id=? AND g.anchor_order>?
             importedQuoteIds: importedQuoteIds,
             compressionTemplateIds: compressionTemplateIds,
           );
+          if (parent != null && origin != null) {
+            // A snapshot can collide with both parent and child IDs. Bind the
+            // imported transcript to the selected copy, even on a later merge.
+            await _db.customStatement(
+              r"""
+              UPDATE conversation_rows SET extras_json=json_set(extras_json,
+                '$.subagent.parent',?, '$.subagent.message',?,
+                '$.subagent.group',(SELECT COALESCE(group_id,id) FROM message_rows WHERE id=?))
+              WHERE id=?""",
+              [parent, origin, origin, targetId],
+            );
+            if (remapWholeConversation) {
+              final row = await _db
+                  .customSelect(
+                    r"SELECT json_extract(extras_json,'$.subagent.lastMessage') AS id FROM conversation_rows WHERE id=?",
+                    variables: [Variable<String>(targetId)],
+                  )
+                  .getSingle();
+              if (messageIdMap[row.data['id']] case final String last) {
+                await _db.customStatement(
+                  r"UPDATE conversation_rows SET extras_json=json_set(extras_json,'$.subagent.lastMessage',?) WHERE id=?",
+                  [last, targetId],
+                );
+              }
+            }
+          }
           imported += 1;
           importedIds.add(targetId);
+          inserted[sourceId] = targetId;
         }
 
         // A quote can refer to a different conversation, including one sorted
         // later or deduplicated against an earlier import. Resolve only after
         // every source revision has its final destination, in this transaction.
+        final quotedSources = <String>{};
         for (final ids in importedQuoteIds.slices(16)) {
           final rows =
               await (_db.selectOnly(_db.messageRows)
@@ -6662,6 +6853,14 @@ WHERE g.conversation_id=? AND g.anchor_order>?
                   .get();
           for (final row in rows) {
             final raw = row.read(_db.messageRows.extrasJson)!;
+            if (remapped.isNotEmpty) {
+              final extras = _decodeExtrasJson(raw);
+              quotedSources.addAll(
+                QuoteRef.decodeList(extras['quotes'])
+                    .where((quote) => quote.hasSourceRange)
+                    .map((quote) => quote.messageId),
+              );
+            }
             final extras = _remapQuoteExtras(raw, mappedIds);
             if (extras != raw) {
               await _db.customStatement(
@@ -6669,6 +6868,99 @@ WHERE g.conversation_id=? AND g.anchor_order>?
                 [extras, row.read(_db.messageRows.id)!],
               );
             }
+          }
+        }
+
+        if (remapped.isNotEmpty ||
+            matched.values.any((match) => match.owners.isNotEmpty)) {
+          linkCandidates ??= await ConversationSessionCopy.mergeLinkCandidates(
+            _db,
+          );
+        }
+        final candidates = linkCandidates ?? const <String>{};
+        final wrongTargets = <(String, String)>{};
+        for (final entry in matched.entries) {
+          if (!candidates.contains(entry.key)) continue;
+          final old = entry.value.owners;
+          if (!mapEquals(old, remapped) &&
+              (await ConversationSessionCopy.relinkMergedRows(
+                _db,
+                entry.key,
+                remapped,
+                inspectSource: true,
+                previousDestinations: old,
+              )).isNotEmpty) {
+            wrongTargets.add((entry.key, entry.value.target));
+          }
+        }
+        if (wrongTargets.isNotEmpty) throw _MergeSessionConflict(wrongTargets);
+
+        if (remapped.isNotEmpty) {
+          final shifts = <String, List<SessionTextShift>>{};
+          final uses = <String, Set<String>>{};
+          for (final entry in inserted.entries) {
+            if (!candidates.contains(entry.key)) continue;
+            final target = entry.value;
+            final used = await ConversationSessionCopy.relinkMergedRows(
+              _db,
+              target,
+              remapped,
+              textShifts: shifts,
+            );
+            if (used.isEmpty) continue;
+            await _genUiSearch.sealImportedConversation(target);
+            uses[entry.key] = used;
+          }
+          // A newly restored selection can refer to a body restored earlier.
+          // Reconstruct its UTF-16 edits from the source only when needed.
+          final reusedQuoteOwners = <String>{};
+          for (final ids in quotedSources.toList().slices(128)) {
+            final rows = await _db
+                .customSelect(
+                  'SELECT DISTINCT conversation_id FROM merge_source.message_rows '
+                  'WHERE id IN (${List.filled(ids.length, '?').join(',')})',
+                  variables: ids.map(Variable.withString).toList(),
+                )
+                .get();
+            reusedQuoteOwners.addAll(
+              rows.map((row) => row.read<String>('conversation_id')),
+            );
+          }
+          for (final source in reusedQuoteOwners) {
+            if (!candidates.contains(source) || !matched.containsKey(source)) {
+              continue;
+            }
+            final original = <String, List<SessionTextShift>>{};
+            await ConversationSessionCopy.relinkMergedRows(
+              _db,
+              source,
+              remapped,
+              inspectSource: true,
+              textShifts: original,
+            );
+            for (final entry in original.entries) {
+              shifts[mappedIds[entry.key] ?? entry.key] = entry.value;
+            }
+          }
+          for (final entry in inserted.entries) {
+            final target = entry.value;
+            final shifted =
+                shifts.isNotEmpty &&
+                await ConversationSessionCopy.moveTextRanges(
+                  _db,
+                  target,
+                  shifts,
+                );
+            final used = uses[entry.key] ?? const <String>{};
+            if (!shifted && used.isEmpty) continue;
+            // ID-rewriting changes actual message bytes. Keep both fingerprints
+            // so a repeat import can reuse this copy only while it is unedited.
+            await receiptStore.upsert(_mergeLinksReceipt, target, {
+              'source': entry.key,
+              'before': await sourceFingerprint(entry.key),
+              'after': await _conversationFingerprint('main', target),
+              'owners': {for (final id in used) id: remapped[id]},
+            }, ownerId: target);
           }
         }
 
@@ -6720,6 +7012,13 @@ WHERE g.conversation_id=? AND g.anchor_order>?
           importedConversationIds: List.unmodifiable(importedIds),
         );
       });
+      while (true) {
+        try {
+          return await merge();
+        } on _MergeSessionConflict catch (conflict) {
+          rejected.addAll(conflict.pairs);
+        }
+      }
     } finally {
       if (attached) {
         await _db.customStatement('DETACH DATABASE merge_source;');
@@ -8014,46 +8313,74 @@ WHERE g.conversation_id=? AND g.anchor_order>?
   /// replacing the whole local state is not a cross-device deletion intent.
   /// Draft conversations never reach this method (they are not persisted), so
   /// no tombstone is written for them.
-  Future<void> deleteConversation(String id) async {
-    await composerDrafts.delete(
-      id,
-      deleteConversation: () async {
-        genUiStates.invalidateAfterCommit(conversations: {id});
-        final deleted = await (_db.delete(
-          _db.conversationRows,
-        )..where((t) => t.id.equals(id))).go();
-        if (deleted == 0) return;
-        await (_db.delete(_db.extensionEntityRows)..where(
-              (row) =>
-                  row.kind.isIn([
-                    ContextOperation.entityKind,
-                    'contextCompressionTask',
-                    CompressionConfig.conversationKind,
-                    ImageContextSettings.entityKind,
-                    MessageFavoritesRepository.kind,
-                  ]) &
-                  row.ownerId.equals(id),
-            ))
-            .go();
-        final now = DateTime.now().toUtc();
-        await _db
-            .into(_db.tombstoneRows)
-            .insertOnConflictUpdate(
-              TombstoneRowsCompanion.insert(
-                scope: tombstoneScopeConversation,
-                entityId: id,
-                deletedAt: now,
-              ),
-            );
-        await (_db.delete(_db.tombstoneRows)..where(
-              (t) => t.deletedAt.isSmallerThanValue(
-                now.subtract(tombstoneRetention).microsecondsSinceEpoch,
-              ),
-            ))
-            .go();
-        await _acknowledgeIntentionalEmptyState();
-      },
-    );
+  Future<void> deleteConversation(String id) => composerDrafts.delete(
+    id,
+    deleteConversation: () async {
+      if (!await _deleteConversationRows(id)) return;
+      await _deleteSubagents(id);
+      await _acknowledgeIntentionalEmptyState();
+    },
+  );
+
+  Future<void> _deleteSubagents(
+    String parentId, {
+    Iterable<String>? messageIds,
+    String? groupId,
+  }) async {
+    final children = await _db
+        .customSelect(
+          "SELECT id FROM conversation_rows WHERE (CASE WHEN json_valid(extras_json) THEN json_extract(extras_json, '\$.subagent.parent') END) = ?"
+          "${messageIds == null ? '' : " AND json_extract(extras_json, '\$.subagent.message') IN (SELECT value FROM json_each(?))"}"
+          "${groupId == null ? '' : " AND json_extract(extras_json, '\$.subagent.group') = ?"}",
+          variables: [
+            Variable<String>(parentId),
+            if (messageIds != null)
+              Variable<String>(jsonEncode(messageIds.toList())),
+            if (groupId != null) Variable<String>(groupId),
+          ],
+        )
+        .get();
+    for (final row in children) {
+      await _deleteConversationRows(row.read<String>('id'));
+    }
+  }
+
+  Future<bool> _deleteConversationRows(String id) async {
+    genUiStates.invalidateAfterCommit(conversations: {id});
+    final deleted = await (_db.delete(
+      _db.conversationRows,
+    )..where((t) => t.id.equals(id))).go();
+    if (deleted == 0) return false;
+    await (_db.delete(_db.extensionEntityRows)..where(
+          (row) =>
+              row.kind.isIn([
+                ContextOperation.entityKind,
+                'contextCompressionTask',
+                CompressionConfig.conversationKind,
+                ImageContextSettings.entityKind,
+                MessageFavoritesRepository.kind,
+                _mergeLinksReceipt,
+              ]) &
+              row.ownerId.equals(id),
+        ))
+        .go();
+    final now = DateTime.now().toUtc();
+    await _db
+        .into(_db.tombstoneRows)
+        .insertOnConflictUpdate(
+          TombstoneRowsCompanion.insert(
+            scope: tombstoneScopeConversation,
+            entityId: id,
+            deletedAt: now,
+          ),
+        );
+    await (_db.delete(_db.tombstoneRows)..where(
+          (t) => t.deletedAt.isSmallerThanValue(
+            now.subtract(tombstoneRetention).microsecondsSinceEpoch,
+          ),
+        ))
+        .go();
+    return true;
   }
 
   /// Reads deletion tombstones, newest first, optionally filtered by [scope].
@@ -8212,6 +8539,7 @@ WHERE kept.conversation_id=?1 AND kept.revision_id=?2
         throw StateError('delete_messages_not_found');
       }
 
+      await _deleteSubagents(conversationId, messageIds: messageIds);
       final currentConversation = await _conversationFromRow(
         conversationRow,
         includeMessageIds: false,
@@ -8369,7 +8697,7 @@ FROM json_each(?2) s WHERE NOT EXISTS (
   Future<void> _clearChatRows() async {
     genUiStates.invalidateAfterCommit(all: true);
     await _db.customUpdate(
-      "DELETE FROM extension_entity_rows WHERE kind IN ('composerDraft','composerNewEntry','composerPrivateFile','composerPublishedFile','conversationContext','contextCompressionTask','conversationImageContext','conversationCompression','messageFavorite')",
+      "DELETE FROM extension_entity_rows WHERE kind IN ('$_mergeLinksReceipt','composerDraft','composerNewEntry','composerPrivateFile','composerPublishedFile','conversationContext','contextCompressionTask','conversationImageContext','conversationCompression','messageFavorite')",
       updates: {_db.extensionEntityRows},
       updateKind: UpdateKind.delete,
     );

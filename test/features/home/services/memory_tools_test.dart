@@ -8,6 +8,7 @@ import 'package:Kelivo/core/database/business_preferences.dart';
 import 'package:Kelivo/core/database/business_repository.dart';
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/models/assistant.dart';
+import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/memory_entry.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/mcp_provider.dart';
@@ -1031,6 +1032,59 @@ void main() {
   });
 
   group('chat_search', () {
+    test(
+      'a delegated search excludes its parent, including searches naming that chat',
+      () async {
+        final chat = ChatService(existingRepository: chatRepository);
+        addTearDown(chat.close);
+        await chat.init();
+        final a = assistant(allowPastConversationRecall: true);
+        final other = await chat.createConversation(
+          title: 'Other',
+          assistantId: a.id,
+        );
+        await chat.addMessage(
+          conversationId: other.id,
+          role: 'user',
+          content: 'migration elsewhere',
+        );
+        final root = await chat.createConversation(
+          title: 'Parent',
+          assistantId: a.id,
+        );
+        final origin = await chat.addMessage(
+          conversationId: root.id,
+          role: 'assistant',
+          content: 'migration private',
+        );
+        final child = Conversation(
+          title: 'child',
+          assistantId: a.id,
+          extras: {
+            'subagent': {'parent': root.id, 'message': origin.id},
+          },
+        );
+        await chat.createSubtasks(root.id, origin.id, [child]);
+        Future<List<dynamic>> search([String? scope]) async =>
+            decode(
+                  (await call(
+                    MemoryTools.chatSearch,
+                    {
+                      'query': 'migration',
+                      if (scope != null) 'conversation_id': scope,
+                    },
+                    a: a,
+                    chatService: chat,
+                    conversationId: child.id,
+                  ))!,
+                )['results']
+                as List;
+        expect((await search()).toString(), contains(other.id));
+        expect((await search()).toString(), isNot(contains(root.id)));
+        expect(await search(root.id), isEmpty);
+        expect(await search(other.id), isNotEmpty);
+      },
+    );
     test(
       'happy path searches past conversations and excludes current',
       () async {

@@ -1,3 +1,4 @@
+import '../../subagent/subagent_composer.dart';
 import '../../../core/models/compression_config.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../chat/widgets/compression_notice_banner.dart';
@@ -738,6 +739,7 @@ class ChatInputBar extends StatefulWidget {
     this.controller,
     this.mediaController,
     this.asrProvider,
+    this.onConfigureVoice,
     this.loading = false,
     this.hasQueuedInput = false,
     this.queuedPreviewText,
@@ -778,6 +780,8 @@ class ChatInputBar extends StatefulWidget {
     this.ocrActive = false,
     this.onToggleOcr,
     this.conversationId,
+    this.subagentReply = false,
+    this.hintText,
     this.sendButtonTooltip,
     this.backgroundImageActive = false,
     this.inputBackgroundOpacityLight =
@@ -809,6 +813,7 @@ class ChatInputBar extends StatefulWidget {
   final TextEditingController? controller;
   final ChatInputBarController? mediaController;
   final AsrProvider? asrProvider;
+  final VoidCallback? onConfigureVoice;
   final bool loading;
   final bool hasQueuedInput;
   final String? queuedPreviewText;
@@ -853,6 +858,11 @@ class ChatInputBar extends StatefulWidget {
   final bool ocrActive;
   final VoidCallback? onToggleOcr;
   final String? conversationId;
+
+  /// Subtasks use the same editor, microphone and submit path as the main chat.
+  /// Their model, tools and conversation controls belong to the parent.
+  final bool subagentReply;
+  final String? hintText;
 
   /// The model this conversation sends with, already resolved through
   /// conversation override -> assistant -> global default.
@@ -1065,7 +1075,36 @@ class _ChatInputBarState extends State<ChatInputBar>
   }
 
   // Instance method for onChanged to avoid recreating the callback on every build
-  void _onTextChanged(String _) => setState(() {});
+  int _mentionIndex = 0;
+  TextEditingValue? _dismissedMention;
+
+  List<SubagentMention> _mentions() {
+    if (!widget.showToolsButton || _dismissedMention == _controller.value) {
+      return const [];
+    }
+    final query = subagentMentionQuery(_controller.value);
+    return query == null
+        ? const []
+        : subagentMentions(context, widget.conversationId, query.query);
+  }
+
+  void _pickMention(SubagentMention choice) {
+    final value = _controller.value;
+    final query = subagentMentionQuery(value);
+    if (query == null) return;
+    final insertion = '@${choice.key} ';
+    _controller.value = TextEditingValue(
+      text: value.text.replaceRange(query.start, query.end, insertion),
+      selection: TextSelection.collapsed(
+        offset: query.start + insertion.length,
+      ),
+    );
+    setState(() => _mentionIndex = 0);
+  }
+
+  void _onTextChanged(String _) => setState(() {
+    _mentionIndex = 0;
+  });
 
   AppLocalizations? _usageLocalizations;
   String? _usageDraftConversationId;
@@ -1084,7 +1123,7 @@ class _ChatInputBarState extends State<ChatInputBar>
     final l10n = _usageLocalizations;
     // A pending draft can restore from _bind during initState, before the
     // inherited locale is available. didChangeDependencies publishes it next.
-    if (!mounted || l10n == null) return;
+    if (!mounted || l10n == null || widget.subagentReply) return;
     final id = widget.conversationId;
     if (id == null || id.isEmpty) return;
     final text = _controller is QuoteEditingController
@@ -1712,7 +1751,7 @@ class _ChatInputBarState extends State<ChatInputBar>
 
   String _hint(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return l10n.chatInputBarHint;
+    return widget.hintText ?? l10n.chatInputBarHint;
   }
 
   // ---------------------------------------------------------------------------
@@ -2753,6 +2792,35 @@ class _ChatInputBarState extends State<ChatInputBar>
     final imeComposing =
         _controller.value.composing.isValid &&
         !_controller.value.composing.isCollapsed;
+    final keyboard = HardwareKeyboard.instance;
+    if (!imeComposing &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isAltPressed &&
+        (isEnter ||
+            key == LogicalKeyboardKey.arrowDown ||
+            key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.escape)) {
+      final choices = _mentions();
+      if (choices.isNotEmpty) {
+        if (isDown) {
+          if (isEnter) {
+            _pickMention(choices[_mentionIndex.clamp(0, choices.length - 1)]);
+          } else if (key == LogicalKeyboardKey.escape) {
+            setState(() => _dismissedMention = _controller.value);
+          } else {
+            setState(
+              () => _mentionIndex =
+                  (_mentionIndex +
+                      (key == LogicalKeyboardKey.arrowDown ? 1 : -1)) %
+                  choices.length,
+            );
+          }
+        }
+        return KeyEventResult.handled;
+      }
+    }
     if (key == LogicalKeyboardKey.escape && _isExpanded && !imeComposing) {
       if (isDown) _setExpanded(false);
       return KeyEventResult.handled;
@@ -4595,13 +4663,174 @@ class _ChatInputBarState extends State<ChatInputBar>
         MediaQuery.sizeOf(context).width < AppBreakpoints.tablet;
     final isDesktop = PlatformUtils.isDesktopTarget;
     final showContextUsage =
+        !widget.subagentReply &&
         (isDesktop || !isMobileLayout) &&
         (widget.conversationId?.isNotEmpty ?? false);
     final editorFontSize = isDesktop ? 14 * settings.chatFontScale : 15.0;
     final expandedLayout = _expandedLayout;
-    if (!expandedLayout) _scheduleExpandCheck();
+    if (!widget.subagentReply && !expandedLayout) _scheduleExpandCheck();
     _hostDrawer = InteractiveDrawer.maybeControllerOf(context);
 
+    final inputRadius = BorderRadius.circular(widget.subagentReply ? 24 : 20);
+    final editor = Stack(
+      key: _textAreaKey,
+      fit: expandedLayout ? StackFit.expand : StackFit.loose,
+      children: [
+        _buildPaddedEditor(
+          padding: widget.subagentReply
+              ? const EdgeInsetsDirectional.fromSTEB(11, 0, 6, 0)
+              : EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.md,
+                  isDesktop ? AppSpacing.xs : AppSpacing.xxs,
+                  expandedLayout || _canExpand
+                      ? _expandButtonExtent + AppSpacing.xs
+                      : AppSpacing.md,
+                  isDesktop ? AppSpacing.sm : AppSpacing.xs,
+                ),
+          child: Focus(
+            onKeyEvent: _handleKeyEvent,
+            child: Builder(
+              builder: (ctx) {
+                final enterToSend = context
+                    .watch<SettingsProvider>()
+                    .enterToSendOnMobile;
+                return GestureDetector(
+                  behavior: HitTestBehavior.deferToChild,
+                  child: LongMessageEditor(
+                    key: _longEditorKey,
+                    controller: _controller,
+                    focusNode: widget.focusNode,
+                    onChanged: _onTextChanged,
+                    contentInsertionConfiguration:
+                        ContentInsertionConfiguration(
+                          onContentInserted: _handleInsertedContent,
+                          allowedMimeTypes: const [
+                            'image/png',
+                            'image/jpeg',
+                            'image/jpg',
+                            'image/gif',
+                            'image/webp',
+                          ],
+                        ),
+                    readOnly: _composerLocked || _ownsVoiceSession,
+                    minLines: expandedLayout ? null : 1,
+                    maxLines: expandedLayout ? null : _collapsedMaxLines,
+                    expands: expandedLayout,
+                    // On mobile, optionally show "Send" on the return key and submit on tap.
+                    // Still keep multiline so pasted text preserves line breaks.
+                    textInputAction: enterToSend
+                        ? TextInputAction.send
+                        : TextInputAction.newline,
+                    onSubmitted: enterToSend
+                        ? (_) => unawaited(_handleSend())
+                        : null,
+                    // Custom context menu: use instance method to avoid flickering
+                    // caused by recreating the callback on every build.
+                    // See: https://github.com/flutter/flutter/issues/150551
+                    contextMenuBuilder: _buildMessageContextMenu,
+                    onKeyEvent: _handleKeyEvent,
+                    autofocus: false,
+                    decoration: InputDecoration(
+                      isDense: widget.subagentReply ? true : null,
+                      hintText: _hint(context),
+                      hintFadeDuration: Duration.zero,
+                      hintStyle: TextStyle(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.45,
+                        ),
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 2),
+                    ),
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurface,
+                      fontSize: editorFontSize,
+                    ),
+                    cursorColor: theme.colorScheme.primary,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        if (!widget.subagentReply && (expandedLayout || _canExpand))
+          PositionedDirectional(
+            top: 2,
+            end: 6,
+            // Inside both editors' tap regions, so
+            // a non-touch pointer (mouse,
+            // trackpad, stylus) or any desktop
+            // click here is not a "tap outside"
+            // that drops focus and bounces the
+            // keyboard.
+            child: CodeEditorTapRegion(
+              child: TextFieldTapRegion(
+                child: IosIconButton(
+                  icon: _isExpanded ? Lucide.Minimize2 : Lucide.Maximize2,
+                  size: 16,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                  tooltip: _isExpanded
+                      ? AppLocalizations.of(context)!.chatInputBarCollapse
+                      : AppLocalizations.of(context)!.chatInputBarExpand,
+                  onTap: () => _setExpanded(!_isExpanded),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    final sendActions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!widget.subagentReply && widget.showMoreButton) ...[
+          _CompactIconButton(
+            tooltip: AppLocalizations.of(context)!.chatInputBarMoreTooltip,
+            icon: Lucide.Plus,
+            active: widget.moreOpen,
+            onTap: _composerLocked ? null : widget.onMore,
+            childBuilder: (c) => AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              transitionBuilder: (child, anim) => RotationTransition(
+                turns: Tween<double>(begin: 0.85, end: 1).animate(anim),
+                child: FadeTransition(opacity: anim, child: child),
+              ),
+              child: Icon(
+                widget.moreOpen ? Lucide.X : Lucide.Plus,
+                key: ValueKey(widget.moreOpen ? 'close' : 'add'),
+                size: 20,
+                color: c,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        if (showContextUsage)
+          _ContextUsageInputControl(onTap: widget.onOpenContextUsage),
+        if (showVoiceInput || widget.onConfigureVoice != null) ...[
+          _CompactIconButton(
+            tooltip: showVoiceInput
+                ? AppLocalizations.of(context)!.chatInputBarVoiceInputTooltip
+                : AppLocalizations.of(context)!.asrServicesSectionTitle,
+            icon: Lucide.Mic,
+            onTap: _composerLocked || widget.loading || (asr?.isActive ?? false)
+                ? null
+                : showVoiceInput
+                ? () => unawaited(_startVoiceInput())
+                : widget.onConfigureVoice,
+          ),
+          SizedBox(width: widget.subagentReply ? 4 : 8),
+        ],
+        _CompactSendButton(
+          enabled: hasInput && !_composerLocked && !_hasUnreadyAttachments,
+          loading: widget.loading && (!hasInput || _composerLocked),
+          onSend: _handleSend,
+          onStop: widget.loading ? widget.onStop : null,
+          color: theme.colorScheme.primary,
+          icon: Lucide.ArrowUp,
+          tooltip: widget.sendButtonTooltip,
+        ),
+      ],
+    );
     return PopScope(
       canPop: !_isExpanded,
       onPopInvokedWithResult: _handleExpandedPop,
@@ -4620,6 +4849,21 @@ class _ChatInputBarState extends State<ChatInputBar>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.conversationId case final id?
+                  when !widget.subagentReply)
+                SubagentBackgroundBar(
+                  key: ValueKey(('subagents', id)),
+                  parentId: id,
+                ),
+              if (_mentions() case final choices when choices.isNotEmpty)
+                SubagentMentionPicker(
+                  choices: choices,
+                  selected: _mentionIndex.clamp(0, choices.length - 1),
+                  onPick: _pickMention,
+                  onHighlight: (i) => setState(() => _mentionIndex = i),
+                  onDismiss: () =>
+                      setState(() => _dismissedMention = _controller.value),
+                ),
               if (widget.conversationId != null &&
                   widget.onQuickCompression != null)
                 CompressionNoticeBanner(
@@ -4724,14 +4968,17 @@ class _ChatInputBarState extends State<ChatInputBar>
                       expandedLayout,
                       ClipRRect(
                         key: _composerKey,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: inputRadius,
                         child: BackdropFilter(
+                          enabled:
+                              !widget.subagentReply ||
+                              widget.backgroundImageActive,
                           filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                           child: Container(
                             decoration: BoxDecoration(
                               // Translucent background over blurred content
                               color: inputFillColor,
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: inputRadius,
                               // Use previous gray border for better contrast on white
                               border: Border.all(
                                 color: isDark
@@ -4870,367 +5117,90 @@ class _ChatInputBarState extends State<ChatInputBar>
                                     context,
                                     isDark,
                                   ),
-                                // Input field with expand/collapse button. The
-                                // collapsed field may shrink when the host is short;
-                                // the expanded one takes every spare pixel.
-                                Flexible(
-                                  fit: expandedLayout
-                                      ? FlexFit.tight
-                                      : FlexFit.loose,
-                                  child: Stack(
-                                    key: _textAreaKey,
-                                    fit: expandedLayout
-                                        ? StackFit.expand
-                                        : StackFit.loose,
-                                    children: [
-                                      _buildPaddedEditor(
-                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                          AppSpacing.md,
-                                          isDesktop
-                                              ? AppSpacing.xs
-                                              : AppSpacing.xxs,
-                                          expandedLayout || _canExpand
-                                              ? _expandButtonExtent +
-                                                    AppSpacing.xs
-                                              : AppSpacing.md,
-                                          isDesktop
-                                              ? AppSpacing.sm
-                                              : AppSpacing.xs,
-                                        ),
-                                        child: Focus(
-                                          onKeyEvent: _handleKeyEvent,
-                                          child: Builder(
-                                            builder: (ctx) {
-                                              // Desktop: show a right-click context menu with paste/cut/copy/select all
-                                              // Future<void> _showDesktopContextMenu(Offset globalPos) async {
-                                              //   bool isDesktop = false;
-                                              //   try { isDesktop = Platform.isMacOS || Platform.isWindows || Platform.isLinux; } catch (_) {}
-                                              //   if (!isDesktop) return;
-                                              //   // Ensure input has focus so operations apply correctly
-                                              //   try { widget.focusNode?.requestFocus(); } catch (_) {}
-                                              //
-                                              //   final sel = _controller.selection;
-                                              //   final hasSelection = sel.isValid && !sel.isCollapsed;
-                                              //   final hasText = _controller.text.isNotEmpty;
-                                              //
-                                              //   final l10n = MaterialLocalizations.of(ctx);
-                                              //   await showDesktopContextMenuAt(
-                                              //     ctx,
-                                              //     globalPosition: globalPos,
-                                              //     items: [
-                                              //       DesktopContextMenuItem(
-                                              //         icon: Lucide.Clipboard,
-                                              //         label: l10n.pasteButtonLabel,
-                                              //         onTap: () async {
-                                              //           await _handlePasteFromClipboard();
-                                              //         },
-                                              //       ),
-                                              //       DesktopContextMenuItem(
-                                              //         icon: Lucide.Cut,
-                                              //         label: l10n.cutButtonLabel,
-                                              //         onTap: () async {
-                                              //           final s = _controller.selection;
-                                              //           if (s.isValid && !s.isCollapsed) {
-                                              //             final text = _controller.text.substring(s.start, s.end);
-                                              //             try { await Clipboard.setData(ClipboardData(text: text)); } catch (_) {}
-                                              //             final newText = _controller.text.replaceRange(s.start, s.end, '');
-                                              //             _controller.value = TextEditingValue(
-                                              //               text: newText,
-                                              //               selection: TextSelection.collapsed(offset: s.start),
-                                              //             );
-                                              //             setState(() {});
-                                              //           }
-                                              //         },
-                                              //       ),
-                                              //       DesktopContextMenuItem(
-                                              //         icon: Lucide.Copy,
-                                              //         label: l10n.copyButtonLabel,
-                                              //         onTap: () async {
-                                              //           final s2 = _controller.selection;
-                                              //           if (s2.isValid && !s2.isCollapsed) {
-                                              //             final text = _controller.text.substring(s2.start, s2.end);
-                                              //             try { await Clipboard.setData(ClipboardData(text: text)); } catch (_) {}
-                                              //           }
-                                              //         },
-                                              //       ),
-                                              //       // DesktopContextMenuItem(
-                                              //       //   // icon: Lucide.TextSelect,
-                                              //       //   label: l10n.selectAllButtonLabel,
-                                              //       //   onTap: () {
-                                              //       //     if (hasText) {
-                                              //       //       _controller.selection = TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
-                                              //       //       setState(() {});
-                                              //       //     }
-                                              //       //   },
-                                              //       // ),
-                                              //     ],
-                                              //   );
-                                              // }
-
-                                              final enterToSend = context
-                                                  .watch<SettingsProvider>()
-                                                  .enterToSendOnMobile;
-                                              return GestureDetector(
-                                                behavior: HitTestBehavior
-                                                    .deferToChild,
-                                                // onSecondaryTapDown: (details) {
-                                                //   // _showDesktopContextMenu(details.globalPosition);
-                                                // },
-                                                child: LongMessageEditor(
-                                                  key: _longEditorKey,
-                                                  controller: _controller,
-                                                  focusNode: widget.focusNode,
-                                                  onChanged: _onTextChanged,
-                                                  contentInsertionConfiguration:
-                                                      ContentInsertionConfiguration(
-                                                        onContentInserted:
-                                                            _handleInsertedContent,
-                                                        allowedMimeTypes:
-                                                            const [
-                                                              'image/png',
-                                                              'image/jpeg',
-                                                              'image/jpg',
-                                                              'image/gif',
-                                                              'image/webp',
-                                                            ],
-                                                      ),
-                                                  readOnly:
-                                                      _composerLocked ||
-                                                      _ownsVoiceSession,
-                                                  minLines: expandedLayout
-                                                      ? null
-                                                      : 1,
-                                                  maxLines: expandedLayout
-                                                      ? null
-                                                      : _collapsedMaxLines,
-                                                  expands: expandedLayout,
-                                                  // On mobile, optionally show "Send" on the return key and submit on tap.
-                                                  // Still keep multiline so pasted text preserves line breaks.
-                                                  textInputAction: enterToSend
-                                                      ? TextInputAction.send
-                                                      : TextInputAction.newline,
-                                                  onSubmitted: enterToSend
-                                                      ? (_) => unawaited(
-                                                          _handleSend(),
-                                                        )
-                                                      : null,
-                                                  // Custom context menu: use instance method to avoid flickering
-                                                  // caused by recreating the callback on every build.
-                                                  // See: https://github.com/flutter/flutter/issues/150551
-                                                  contextMenuBuilder:
-                                                      _buildMessageContextMenu,
-                                                  onKeyEvent: _handleKeyEvent,
-                                                  autofocus: false,
-                                                  decoration: InputDecoration(
-                                                    hintText: _hint(context),
-                                                    hintFadeDuration:
-                                                        Duration.zero,
-                                                    hintStyle: TextStyle(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .onSurface
-                                                          .withValues(
-                                                            alpha: 0.45,
-                                                          ),
-                                                    ),
-                                                    border: InputBorder.none,
-                                                    contentPadding:
-                                                        const EdgeInsets.symmetric(
-                                                          vertical: 2,
-                                                        ),
-                                                  ),
-                                                  style: TextStyle(
-                                                    color: theme
-                                                        .colorScheme
-                                                        .onSurface,
-                                                    fontSize: editorFontSize,
-                                                  ),
-                                                  cursorColor:
-                                                      theme.colorScheme.primary,
-                                                ),
-                                              );
-                                            },
+                                if (widget.subagentReply)
+                                  Flexible(
+                                    child: Padding(
+                                      padding:
+                                          const EdgeInsetsDirectional.fromSTEB(
+                                            4,
+                                            5,
+                                            6,
+                                            5,
                                           ),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minHeight: 32,
                                         ),
-                                      ),
-                                      if (expandedLayout || _canExpand)
-                                        PositionedDirectional(
-                                          top: 2,
-                                          end: 6,
-                                          // Inside both editors' tap regions, so
-                                          // a non-touch pointer (mouse,
-                                          // trackpad, stylus) or any desktop
-                                          // click here is not a "tap outside"
-                                          // that drops focus and bounces the
-                                          // keyboard.
-                                          child: CodeEditorTapRegion(
-                                            child: TextFieldTapRegion(
-                                              child: IosIconButton(
-                                                icon: _isExpanded
-                                                    ? Lucide.Minimize2
-                                                    : Lucide.Maximize2,
-                                                size: 16,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurface
-                                                    .withValues(alpha: 0.45),
-                                                tooltip: _isExpanded
-                                                    ? AppLocalizations.of(
-                                                        context,
-                                                      )!.chatInputBarCollapse
-                                                    : AppLocalizations.of(
-                                                        context,
-                                                      )!.chatInputBarExpand,
-                                                onTap: () =>
-                                                    _setExpanded(!_isExpanded),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                // Bottom buttons row (no divider)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    AppSpacing.xs,
-                                    0,
-                                    AppSpacing.xs,
-                                    AppSpacing.xs,
-                                  ),
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 260),
-                                    switchInCurve: Curves.easeOutCubic,
-                                    switchOutCurve: Curves.easeInCubic,
-                                    transitionBuilder: (child, anim) =>
-                                        FadeTransition(
-                                          opacity: anim,
-                                          child: SlideTransition(
-                                            position: Tween<Offset>(
-                                              begin: const Offset(0, 0.35),
-                                              end: Offset.zero,
-                                            ).animate(anim),
-                                            child: child,
-                                          ),
-                                        ),
-                                    child: _ownsVoiceSession
-                                        ? _buildVoiceRecordingRow(
-                                            context,
-                                            theme,
-                                          )
-                                        : Row(
-                                            key: const ValueKey('actions'),
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              // Responsive left action bar that overflows into a + menu on desktop
-                                              Expanded(
-                                                child:
-                                                    _buildResponsiveLeftActions(
-                                                      context,
-                                                    ),
-                                              ),
-                                              Row(
+                                        child: _ownsVoiceSession
+                                            ? _buildVoiceRecordingRow(
+                                                context,
+                                                theme,
+                                              )
+                                            : Row(
                                                 children: [
-                                                  if (widget
-                                                      .showMoreButton) ...[
-                                                    _CompactIconButton(
-                                                      tooltip: AppLocalizations.of(
-                                                        context,
-                                                      )!.chatInputBarMoreTooltip,
-                                                      icon: Lucide.Plus,
-                                                      active: widget.moreOpen,
-                                                      onTap: _composerLocked
-                                                          ? null
-                                                          : widget.onMore,
-                                                      childBuilder: (c) => AnimatedSwitcher(
-                                                        duration:
-                                                            const Duration(
-                                                              milliseconds: 200,
-                                                            ),
-                                                        transitionBuilder:
-                                                            (
-                                                              child,
-                                                              anim,
-                                                            ) => RotationTransition(
-                                                              turns:
-                                                                  Tween<double>(
-                                                                    begin: 0.85,
-                                                                    end: 1,
-                                                                  ).animate(
-                                                                    anim,
-                                                                  ),
-                                                              child:
-                                                                  FadeTransition(
-                                                                    opacity:
-                                                                        anim,
-                                                                    child:
-                                                                        child,
-                                                                  ),
-                                                            ),
-                                                        child: Icon(
-                                                          widget.moreOpen
-                                                              ? Lucide.X
-                                                              : Lucide.Plus,
-                                                          key: ValueKey(
-                                                            widget.moreOpen
-                                                                ? 'close'
-                                                                : 'add',
-                                                          ),
-                                                          size: 20,
-                                                          color: c,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                  ],
-                                                  if (showContextUsage)
-                                                    _ContextUsageInputControl(
-                                                      onTap: widget
-                                                          .onOpenContextUsage,
-                                                    ),
-                                                  if (showVoiceInput) ...[
-                                                    _CompactIconButton(
-                                                      tooltip: AppLocalizations.of(
-                                                        context,
-                                                      )!.chatInputBarVoiceInputTooltip,
-                                                      icon: Lucide.Mic,
-                                                      onTap:
-                                                          _composerLocked ||
-                                                              widget.loading
-                                                          ? null
-                                                          : () => unawaited(
-                                                              _startVoiceInput(),
-                                                            ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                  ],
-                                                  _CompactSendButton(
-                                                    enabled:
-                                                        hasInput &&
-                                                        !_composerLocked &&
-                                                        !_hasUnreadyAttachments,
-                                                    loading:
-                                                        widget.loading &&
-                                                        (!hasInput ||
-                                                            _composerLocked),
-                                                    onSend: _handleSend,
-                                                    onStop: widget.loading
-                                                        ? widget.onStop
-                                                        : null,
-                                                    color: theme
-                                                        .colorScheme
-                                                        .primary,
-                                                    icon: Lucide.ArrowUp,
-                                                    tooltip: widget
-                                                        .sendButtonTooltip,
-                                                  ),
+                                                  Expanded(child: editor),
+                                                  sendActions,
                                                 ],
                                               ),
-                                            ],
-                                          ),
+                                      ),
+                                    ),
+                                  )
+                                else ...[
+                                  Flexible(
+                                    fit: expandedLayout
+                                        ? FlexFit.tight
+                                        : FlexFit.loose,
+                                    child: editor,
                                   ),
-                                ),
+                                  // Bottom buttons row (no divider)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      AppSpacing.xs,
+                                      0,
+                                      AppSpacing.xs,
+                                      AppSpacing.xs,
+                                    ),
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 260,
+                                      ),
+                                      switchInCurve: Curves.easeOutCubic,
+                                      switchOutCurve: Curves.easeInCubic,
+                                      transitionBuilder: (child, anim) =>
+                                          FadeTransition(
+                                            opacity: anim,
+                                            child: SlideTransition(
+                                              position: Tween<Offset>(
+                                                begin: const Offset(0, 0.35),
+                                                end: Offset.zero,
+                                              ).animate(anim),
+                                              child: child,
+                                            ),
+                                          ),
+                                      child: _ownsVoiceSession
+                                          ? _buildVoiceRecordingRow(
+                                              context,
+                                              theme,
+                                            )
+                                          : Row(
+                                              key: const ValueKey('actions'),
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                // Responsive left action bar that overflows into a + menu on desktop
+                                                Expanded(
+                                                  child:
+                                                      _buildResponsiveLeftActions(
+                                                        context,
+                                                      ),
+                                                ),
+                                                sendActions,
+                                              ],
+                                            ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -5603,6 +5573,7 @@ class _CompactSendButton extends StatelessWidget {
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
+        splashFactory: NoSplash.splashFactory,
         onTap: loading ? onStop : (enabled ? onSend : null),
         child: Padding(
           padding: const EdgeInsets.all(7),

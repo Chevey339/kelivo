@@ -1,3 +1,4 @@
+import '../../../core/services/subagent/delegation.dart';
 import '../../../core/models/usage_event.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../../core/services/api/request_image_context.dart';
@@ -318,6 +319,13 @@ class ToolHandlerService {
     }
   }
 
+  static bool _restrictedInSubtask(String name) =>
+      name == Delegation.name ||
+      name == LocalToolNames.askUser ||
+      name == LocalToolNames.textToSpeech ||
+      MemoryTools.writeToolNames.contains(name) ||
+      MemoryTools.legacyToolNames.contains(name);
+
   List<Map<String, dynamic>> buildToolDefinitions(
     SettingsProvider settings,
     Assistant? assistant,
@@ -429,6 +437,23 @@ class ToolHandlerService {
       } else {
         toolDefs[index] = ViewImageTool.withHistory(toolDefs[index]);
       }
+    }
+
+    final owner = conversationId == null
+        ? null
+        : contextProvider.read<ChatService?>()?.getConversation(conversationId);
+    if (owner?.subagent != null) {
+      toolDefs.removeWhere(
+        (t) => _restrictedInSubtask(t['function']['name'] as String),
+      );
+    } else if (supportsTools &&
+        assistant?.delegationEnabled == true &&
+        owner != null) {
+      final roster = Delegation.roster(
+        assistant!,
+        contextProvider.read<AssistantProvider>().assistants,
+      );
+      toolDefs.add(Delegation.definition(roster.keys));
     }
 
     final overrides = settings.toolSchemaOverrides;
@@ -654,6 +679,15 @@ class ToolHandlerService {
         assistant?.localToolIds.contains(LocalToolNames.askUser) ?? false;
 
     return (name, args, {toolCallId}) async {
+      if (conversationId != null &&
+          permissionChat?.getConversation(conversationId)?.subagent != null &&
+          _restrictedInSubtask(name)) {
+        return _toolError(
+          error: 'tool_disabled',
+          message: 'This tool is unavailable in a subtask.',
+          tool: name,
+        );
+      }
       final permission = permissionFor(name, toolCallId);
       Future<Object?> execute() async {
         try {

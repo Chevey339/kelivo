@@ -256,6 +256,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
           DesktopSettingsPane.mcp => _SettingsMenuItem.mcp,
           DesktopSettingsPane.providers => _SettingsMenuItem.providers,
           DesktopSettingsPane.defaultModel => _SettingsMenuItem.defaultModel,
+          DesktopSettingsPane.voice => _SettingsMenuItem.tts,
         };
         _selectMenuItem(menu, providerKey: providerKey);
         if (menu == _SettingsMenuItem.providers) _providerNavigation++;

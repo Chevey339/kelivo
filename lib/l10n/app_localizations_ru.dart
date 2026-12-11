@@ -21094,4 +21094,184 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       'Изменение отменено, но чат не смог сохранить обновлённое состояние этого шага.';
+
+  @override
+  String get subagentDelegation => 'Делегирование';
+
+  @override
+  String get subagentEnable => 'Делегировать подзадачи';
+
+  @override
+  String get subagentEnableHelp =>
+      'Передавайте независимые задачи субагентам и получайте их выводы.';
+
+  @override
+  String get subagentEligible => 'Доступен как субагент';
+
+  @override
+  String get subagentRole => 'Как субагент';
+
+  @override
+  String get subagentEligibleHelp =>
+      'Разрешить другим ассистентам поручать ему задачи или упоминать его через @.';
+
+  @override
+  String get subagentDescriptionHelp =>
+      'Помогает другим ассистентам решить, когда делегировать задачу.';
+
+  @override
+  String get subagentRoster => 'Доступные субагенты';
+
+  @override
+  String get subagentGeneral => 'Универсальный субагент';
+
+  @override
+  String get subagentGeneralHelp => 'Использует текущую модель и инструменты';
+
+  @override
+  String get subagentDescription => 'Описание';
+
+  @override
+  String get subagentDescriptionHint =>
+      'Для каких задач подходит этот ассистент?';
+
+  @override
+  String get subagentRunSettings => 'Настройки запуска для всех ассистентов';
+
+  @override
+  String subagentGroupWorking(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count подзадачи',
+      many: '$count подзадач',
+      few: '$count подзадачи',
+      one: '$count подзадача',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentGenerate => 'Создать по инструкциям';
+
+  @override
+  String get subagentConcurrency => 'Одновременные подзадачи';
+
+  @override
+  String get subagentRounds => 'Запросов к модели на подзадачу';
+
+  @override
+  String get subagentPlanning => 'Разделение задачи';
+
+  @override
+  String subagentGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Делегировано $count подзадачи',
+      many: 'Делегировано $count подзадач',
+      few: 'Делегировано $count подзадачи',
+      one: 'Делегирована $count подзадача',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentQueued => 'В очереди';
+
+  @override
+  String get subagentRunning => 'В работе';
+
+  @override
+  String get subagentApproval => 'Ожидает одобрения';
+
+  @override
+  String get subagentCompleted => 'Завершено';
+
+  @override
+  String get subagentFailed => 'Ошибка';
+
+  @override
+  String subagentFailedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count с ошибкой',
+      many: '$count с ошибкой',
+      few: '$count с ошибкой',
+      one: '$count с ошибкой',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentStopped => 'Остановлено';
+
+  @override
+  String get subagentInterrupted => 'Прервано';
+
+  @override
+  String get subagentLimit => 'Достигнут лимит запросов';
+
+  @override
+  String get subagentStop => 'Остановить подзадачу';
+
+  @override
+  String get subagentContinue => 'Продолжить подзадачу';
+
+  @override
+  String get subagentFollowUp => 'Задать уточняющий вопрос';
+
+  @override
+  String get subagentSteer => 'Добавить указания';
+
+  @override
+  String get subagentPromote => 'Сохранить как отдельный чат';
+
+  @override
+  String subagentBackground(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count фоновой подзадачи',
+      many: '$count фоновых подзадач',
+      few: '$count фоновые подзадачи',
+      one: '$count фоновая подзадача',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentReport => 'Отчёт субагента';
+
+  @override
+  String get subagentReportReady => 'Результаты вашего субагента готовы.';
+
+  @override
+  String get subagentNotificationHelp =>
+      'Уведомлять о завершении фоновых подзадач, пока вы находитесь вне их чата.';
+
+  @override
+  String get subagentBrief => 'Описание задачи';
+
+  @override
+  String get subagentMention => 'Делегировать';
+
+  @override
+  String get subagentGone => 'Эта подзадача больше недоступна.';
+
+  @override
+  String get subagentContinuePrompt =>
+      'Продолжи поставленную задачу с учётом уже проделанной работы и верни свой вывод.';
+
+  @override
+  String get subagentUsagePurpose => 'Подзадача';
+
+  @override
+  String subagentQueueAhead(int count) {
+    return 'В очереди · впереди $count';
+  }
+
+  @override
+  String get subagentSend => 'Отправить инструкции';
 }

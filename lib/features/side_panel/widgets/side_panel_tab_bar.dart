@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
 
+import '../../../core/services/chat/chat_service.dart';
+import '../../subagent/subagent_avatar.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../desktop/widgets/desktop_pointer_surface.dart';
 import '../../../shared/widgets/ios_tactile.dart';
@@ -18,6 +21,7 @@ String sidePanelTabTitle(SidePanelTab tab, AppLocalizations l) => switch (tab) {
   PinnedTab(kind: SidePanelTabKind.topics) => l.sidePanelTopics,
   PinnedTab() => l.sidePanelFiles,
   PreviewTab() => p.basename(tab.path),
+  SubagentTab() => tab.title,
   WebTab() =>
     tab.page?.title.isNotEmpty == true
         ? tab.page!.title
@@ -32,6 +36,14 @@ class SidePanelTabIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = tab;
+    if (value is SubagentTab) {
+      final child = context.read<ChatService?>()?.getConversation(
+        value.childId,
+      );
+      return child == null
+          ? const GeneralSubagentAvatar(size: 17)
+          : subagentAvatar(context, child, 17);
+    }
     if (value is WebTab) {
       return SizedBox.square(
         dimension: 16,

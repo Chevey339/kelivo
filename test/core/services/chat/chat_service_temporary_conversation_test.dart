@@ -96,6 +96,39 @@ void main() {
     return service;
   }
 
+  test(
+    'deleting a temporary parent assistant also discards its delegated conversations',
+    () async {
+      final chat = createService();
+      await chat.init();
+      final parent = await chat.createDraftConversation(
+        assistantId: 'owner',
+        temporary: true,
+      );
+      final message = await chat.addMessage(
+        conversationId: parent.id,
+        role: 'assistant',
+        content: 'delegating',
+      );
+      final child = Conversation(
+        title: 'other assistant',
+        assistantId: 'other',
+        extras: {
+          'subagent': {'parent': parent.id, 'message': message.id},
+        },
+      );
+      await chat.createSubtasks(parent.id, message.id, [child]);
+      final stopping = <String?>[];
+      chat.beforeRemovingSubtask = (id, {messages, group}) async =>
+          stopping.add(id);
+      await chat.deleteConversationsForAssistant('owner');
+      expect(stopping, containsAll([parent.id, child.id]));
+      expect(chat.getConversation(child.id), isNull);
+      expect(chat.getConversation(parent.id), isNull);
+      expect(chat.subtasksFor(parent.id), isEmpty);
+    },
+  );
+
   for (final temporary in [false, true]) {
     test('image recall scope and pins: temporary=$temporary', () async {
       final chat = createService();
@@ -1816,13 +1849,23 @@ void main() {
           isStreaming: true,
         );
 
-        await service.replaceAllDataFromBackup(
+        final draining = Completer<void>(), stopped = Completer<void>();
+        service.beforeRemovingSubtask = (id, {messages, group}) {
+          expect(id, isNull);
+          draining.complete();
+          return stopped.future;
+        };
+        final restore = service.replaceAllDataFromBackup(
           conversations: const [],
           messages: const [],
           toolEventsByMessageId: const {},
           geminiSignaturesByMessageId: const {},
         );
 
+        await draining.future;
+        expect(service.getConversation(temporary.id), isNotNull);
+        stopped.complete();
+        await restore;
         expect(service.isTemporaryConversation(temporary.id), isTrue);
         await service.setGeminiThoughtSignature(
           assistantMessage.id,

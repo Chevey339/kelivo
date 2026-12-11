@@ -1,12 +1,29 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:Kelivo/core/services/browser/browser_service.dart';
+import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/features/side_panel/desktop_side_panel_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../core/services/browser/browser_service_test.dart'
     show FakeBrowserEngine;
 import '../../support/business_test_harness.dart';
 import 'side_panel_test_support.dart';
+
+class _PanelChats extends ChatService {
+  final children = <String, Conversation>{};
+  @override
+  bool get initialized => true;
+  @override
+  int subtaskRevision = 0;
+  @override
+  Conversation? getConversation(String id) => children[id];
+  void removeChildren() {
+    children.clear();
+    subtaskRevision++;
+    notifyListeners();
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -104,6 +121,82 @@ void main() {
       expect(service.tabs, hasLength(1));
       panel.dispose();
       service.dispose();
+    },
+  );
+
+  test(
+    'subagent tabs coexist, stay scoped to their parent, and restore without private task titles',
+    () async {
+      final harness = await createBusinessTestHarness();
+      final service = BrowserService(
+        store: SidePanelMemoryStore(),
+        supported: false,
+      );
+      final panel = DesktopSidePanelController(browser: service)
+        ..bindPreferences(harness.preferences);
+      panel.setContext(conversationId: 'parent', topicsOnRight: false);
+      panel.openSubagent('one', 'First');
+      panel.openSubagent('two', 'Second');
+      panel.openSubagent('one', 'First');
+      expect(panel.activeTab.id, 'subagent:one');
+      expect(panel.tabs.whereType<SubagentTab>(), hasLength(2));
+      panel.setContext(conversationId: 'private', topicsOnRight: false);
+      panel.openSubagent('private-child', 'Private title', temporary: true);
+      await panel.flush();
+      final saved = harness.preferences.getString(
+        'desktop_side_panel_tabs_v1',
+      )!;
+      expect(saved, isNot(contains('Private title')));
+      expect(saved, isNot(contains('private-child')));
+      final restored = DesktopSidePanelController(browser: service)
+        ..bindPreferences(harness.preferences);
+      restored.setContext(conversationId: 'parent', topicsOnRight: false);
+      expect(restored.tabs.whereType<SubagentTab>().map((t) => t.title), [
+        'First',
+        'Second',
+      ]);
+      expect(restored.activeTab.id, 'subagent:one');
+      panel.dispose();
+      restored.dispose();
+      service.dispose();
+    },
+  );
+
+  test(
+    'removed subagents disappear from open tabs, closed history and saved preferences',
+    () async {
+      final harness = await createBusinessTestHarness();
+      final chats = _PanelChats();
+      final browser = BrowserService(
+        store: SidePanelMemoryStore(),
+        supported: false,
+      );
+      final panel = DesktopSidePanelController(browser: browser)
+        ..bindPreferences(harness.preferences)
+        ..bindChat(chats);
+      panel.setContext(conversationId: 'parent', topicsOnRight: false);
+      for (final id in ['old-a', 'old-b']) {
+        chats.children[id] = Conversation(
+          id: id,
+          title: id,
+          extras: {
+            'subagent': {'parent': 'parent'},
+          },
+        );
+        panel.openSubagent(id, id);
+      }
+      expect(panel.closeTab('subagent:old-a'), isTrue);
+      chats.removeChildren();
+      expect(panel.activeTab.id, 'files');
+      await panel.reopenClosedTab();
+      expect(panel.tabs.whereType<SubagentTab>(), isEmpty);
+      await panel.flush();
+      expect(
+        harness.preferences.getString('desktop_side_panel_tabs_v1'),
+        isNot(contains('old-')),
+      );
+      panel.dispose();
+      browser.dispose();
     },
   );
 

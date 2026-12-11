@@ -20797,4 +20797,176 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       'Değişiklik geri alındı, ancak sohbet güncellenen adımı kaydedemedi.';
+
+  @override
+  String get subagentDelegation => 'Yetkilendirme';
+
+  @override
+  String get subagentEnable => 'Alt görevleri yetkilendir';
+
+  @override
+  String get subagentEnableHelp =>
+      'Bağımsız görevleri alt asistanlara gönderin ve sonuçlarını toplayın.';
+
+  @override
+  String get subagentEligible => 'Alt asistan olarak kullanılabilir';
+
+  @override
+  String get subagentRole => 'Alt asistan olarak';
+
+  @override
+  String get subagentEligibleHelp =>
+      'Diğer asistanların ona görev vermesine izin verin veya @ ile ondan bahsedin.';
+
+  @override
+  String get subagentDescriptionHelp =>
+      'Diğer asistanların ne zaman devredeceğine karar vermesine yardımcı olur.';
+
+  @override
+  String get subagentRoster => 'Kullanılabilir alt asistanlar';
+
+  @override
+  String get subagentGeneral => 'Genel alt asistan';
+
+  @override
+  String get subagentGeneralHelp => 'Mevcut modeli ve araçları kullanır';
+
+  @override
+  String get subagentDescription => 'Açıklama';
+
+  @override
+  String get subagentDescriptionHint =>
+      'Bu asistan hangi görevler için uygundur?';
+
+  @override
+  String get subagentRunSettings => 'Tüm asistanlar için çalıştırma ayarları';
+
+  @override
+  String subagentGroupWorking(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count alt görev',
+      one: '1 alt görev',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentGenerate => 'Talimatlardan oluştur';
+
+  @override
+  String get subagentConcurrency => 'Eşzamanlı alt görevler';
+
+  @override
+  String get subagentRounds => 'Alt görev başına model isteği';
+
+  @override
+  String get subagentPlanning => 'Görev bölünüyor';
+
+  @override
+  String subagentGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count alt görev yetkilendirildi',
+      one: '1 alt görev yetkilendirildi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentQueued => 'Sırada';
+
+  @override
+  String get subagentRunning => 'Çalışıyor';
+
+  @override
+  String get subagentApproval => 'Onay bekleniyor';
+
+  @override
+  String get subagentCompleted => 'Tamamlandı';
+
+  @override
+  String get subagentFailed => 'Başarısız';
+
+  @override
+  String subagentFailedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count başarısız',
+      one: '1 başarısız',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentStopped => 'Durduruldu';
+
+  @override
+  String get subagentInterrupted => 'Kesildi';
+
+  @override
+  String get subagentLimit => 'İstek sınırına ulaşıldı';
+
+  @override
+  String get subagentStop => 'Alt görevi durdur';
+
+  @override
+  String get subagentContinue => 'Alt göreve devam et';
+
+  @override
+  String get subagentFollowUp => 'Takip sorusu sor';
+
+  @override
+  String get subagentSteer => 'Talimat ekle';
+
+  @override
+  String get subagentPromote => 'Ayrı sohbet olarak sakla';
+
+  @override
+  String subagentBackground(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arka plan alt görevi',
+      one: '1 arka plan alt görevi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentReport => 'Alt asistan raporu';
+
+  @override
+  String get subagentReportReady => 'Alt asistan sonuçlarınız hazır.';
+
+  @override
+  String get subagentNotificationHelp =>
+      'Sohbetlerinden uzaktayken arka plan alt görevleri tamamlandığında bildirim gönder.';
+
+  @override
+  String get subagentBrief => 'Görev özeti';
+
+  @override
+  String get subagentMention => 'Şuna yetkilendir';
+
+  @override
+  String get subagentGone => 'Bu alt görev artık kullanılamıyor.';
+
+  @override
+  String get subagentContinuePrompt =>
+      'Atanan görevi mevcut çalışmadan devam ettir ve sonucunu bildir.';
+
+  @override
+  String get subagentUsagePurpose => 'Alt görev';
+
+  @override
+  String subagentQueueAhead(int count) {
+    return 'Sırada · önünde $count görev var';
+  }
+
+  @override
+  String get subagentSend => 'Talimat gönder';
 }

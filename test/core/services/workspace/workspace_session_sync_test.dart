@@ -1,14 +1,54 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/workspace.dart';
 import 'package:Kelivo/core/models/workspace_binding.dart';
 import 'package:Kelivo/core/services/workspace/workspace_paths.dart';
+import 'package:Kelivo/core/services/workspace/workspace_file_coordinator.dart';
 import 'package:Kelivo/core/services/workspace/workspace_session_sync.dart';
 import 'package:Kelivo/core/services/workspace/workspace_tool_context.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'a text-only subtask can start while a shared attachment is being copied',
+    () async {
+      final root = await Directory.systemTemp.createTemp('share_text_only_');
+      addTearDown(() => root.delete(recursive: true));
+      final ctx = _context(root);
+      final acquired = Completer<void>();
+      final release = Completer<void>();
+      final copying = WorkspaceFileCoordinator.run(
+        ctx.sessionDir.path,
+        () async {
+          acquired.complete();
+          await release.future;
+        },
+      );
+      await acquired.future;
+      try {
+        final messages = [
+          ChatMessage(
+            role: 'user',
+            conversationId: 'child',
+            content: 'Review the report',
+          ),
+        ];
+        expect(
+          await syncAttachments(
+            ctx,
+            messages,
+          ).timeout(const Duration(seconds: 2)),
+          isEmpty,
+        );
+      } finally {
+        release.complete();
+        await copying;
+      }
+    },
+  );
+
   test(
     'same-name same-size files stay distinct and retry keeps their paths',
     () async {

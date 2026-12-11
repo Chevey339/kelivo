@@ -400,6 +400,10 @@ class AssistantProvider extends ChangeNotifier {
               ? List<String>.of(source.mcpServerIds)
               : const [],
           allowConversationMcp: options.mcp && source.allowConversationMcp,
+          delegationEnabled: options.tools && source.delegationEnabled,
+          delegateAssistantIds: options.tools
+              ? List.of(source.delegateAssistantIds)
+              : const [],
           localToolIds: options.tools
               ? List<String>.of(source.localToolIds)
               : const [],

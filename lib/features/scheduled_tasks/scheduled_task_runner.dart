@@ -1,3 +1,4 @@
+import '../../core/services/subagent/delegation.dart';
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -181,7 +182,13 @@ Future<Map<String, Object?>> runScheduledTask(
     }
     // Preserve tool approval rules. Unattended runs cannot answer for the user.
     if (approvals.pendingRequests.any(
-          (r) => r.conversationId == conversation.id,
+          (r) =>
+              r.conversationId == conversation.id ||
+              (r.conversationId != null &&
+                  chat
+                          .getConversation(r.conversationId!)
+                          ?.subagent?['parent'] ==
+                      conversation.id),
         ) ||
         questions.pendingRequests.values.any(
           (r) => r.conversationId == conversation.id,

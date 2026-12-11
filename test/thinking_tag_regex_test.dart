@@ -2,6 +2,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:Kelivo/features/chat/utils/thinking_tag_parser.dart';
 
 void main() {
+  test(
+    'streamed visible text matches the complete reply with markers split at any character',
+    () {
+      const input =
+          'Start <THINK>private</think><thinking>hidden</THINKING> / < 4. '
+          '<|channel>thoughtinternal<channel|>Done.<thought>unfinished';
+      final expected = ThinkingTagParser.parseWithRanges(input).visibleContent;
+      for (var width = 1; width <= 19; width++) {
+        final filter = StreamingThinkingTagFilter();
+        final output = StringBuffer();
+        for (var start = 0; start < input.length; start += width) {
+          final end = (start + width).clamp(start, input.length);
+          output.write(filter.add(input.substring(start, end)));
+        }
+        expect(output.toString(), expected, reason: 'chunk width $width');
+        expect(filter.thinking, isTrue);
+      }
+    },
+  );
+
   group('ThinkingTagParser', () {
     test('extracts closed think block', () {
       const input = '<think>reasoning here</think>answer';

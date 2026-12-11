@@ -4,6 +4,9 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:window_manager/window_manager.dart';
+
+import '../../utils/platform_utils.dart';
 
 typedef ChatCompletionNotificationSender =
     Future<void> Function({
@@ -66,7 +69,6 @@ class NotificationService {
   }
 
   static Future<void> ensureInitialized() async {
-    if (!Platform.isAndroid && !Platform.isIOS) return;
     if (_inited) return;
     final existing = _initialization;
     if (existing != null) {
@@ -74,7 +76,7 @@ class NotificationService {
       return;
     }
 
-    final initialization = _initializeAndroid();
+    final initialization = _initialize();
     _initialization = initialization;
     try {
       await initialization;
@@ -85,22 +87,32 @@ class NotificationService {
     }
   }
 
-  static Future<void> _initializeAndroid() async {
-    // Android initialization
-    const AndroidInitializationSettings androidInit =
-        AndroidInitializationSettings('@drawable/ic_background_generation');
-    const InitializationSettings init = InitializationSettings(
-      android: androidInit,
-      iOS: DarwinInitializationSettings(
-        requestAlertPermission: false,
-        requestBadgePermission: false,
-        requestSoundPermission: false,
+  static Future<void> _initialize() async {
+    const darwin = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+    const init = InitializationSettings(
+      android: AndroidInitializationSettings(
+        '@drawable/ic_background_generation',
+      ),
+      iOS: darwin,
+      macOS: darwin,
+      linux: LinuxInitializationSettings(defaultActionName: 'Kelivo'),
+      windows: WindowsInitializationSettings(
+        appName: 'Kelivo',
+        appUserModelId: 'com.psyche.kelivo',
+        guid: '12bca841-3421-4e09-8e47-1ed7f2c23911',
       ),
     );
-    await _plugin.initialize(
+    final initialized = await _plugin.initialize(
       init,
       onDidReceiveNotificationResponse: _handleNotificationResponse,
     );
+    if (initialized == false) {
+      throw StateError('Notification initialization failed');
+    }
 
     // Create channel
     final android = _plugin
@@ -122,6 +134,20 @@ class NotificationService {
         if (response != null) _handleNotificationResponse(response);
       }
     } catch (_) {}
+  }
+
+  static Future<bool> requestDesktopCompletionPermission() async {
+    try {
+      await ensureInitialized();
+      if (!Platform.isMacOS) return true;
+      final mac = _plugin
+          .resolvePlatformSpecificImplementation<
+            MacOSFlutterLocalNotificationsPlugin
+          >();
+      return await mac?.requestPermissions(alert: true, sound: true) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Ensure Android 13+ notifications permission is granted (no-op on lower versions/other platforms).
@@ -150,7 +176,6 @@ class NotificationService {
     String? title,
     String? body,
   }) async {
-    if (!Platform.isAndroid && !Platform.isIOS) return;
     if (conversationId.trim().isEmpty) return;
     await ensureInitialized();
     await _plugin.show(
@@ -178,6 +203,11 @@ class NotificationService {
           presentSound: true,
           threadIdentifier: 'kelivo.chat-completion',
         ),
+        macOS: const DarwinNotificationDetails(
+          threadIdentifier: 'kelivo.chat-completion',
+        ),
+        linux: const LinuxNotificationDetails(),
+        windows: const WindowsNotificationDetails(),
       ),
       payload: '$_chatCompletionPayloadPrefix$conversationId',
     );
@@ -196,6 +226,15 @@ class NotificationService {
     final conversationId = conversationIdFromPayload(response.payload);
     if (conversationId == null) return;
     openConversation(conversationId);
+    if (PlatformUtils.isDesktop) unawaited(_revealDesktopWindow());
+  }
+
+  static Future<void> _revealDesktopWindow() async {
+    try {
+      if (await windowManager.isMinimized()) await windowManager.restore();
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (_) {}
   }
 
   /// Also receives taps from the native ongoing notification, overlay and

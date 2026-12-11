@@ -1,3 +1,10 @@
+import '../../subagent/subagent_detail.dart';
+import '../../subagent/subagent_avatar.dart';
+import '../../side_panel/desktop_side_panel_controller.dart';
+import '../../../core/utils/token_format.dart';
+import '../../../core/services/subagent/delegation.dart';
+import '../../../core/services/subagent/subagent_runtime.dart';
+import '../../../core/models/conversation.dart';
 import '../../../core/services/app_control/command.dart';
 import '../../../core/services/app_control/app_control_service.dart';
 import '../../../core/services/api/stream/stream_chunk.dart'
@@ -20,6 +27,7 @@ import 'tool_permission_widgets.dart';
 import '../../provider/widgets/oauth_message_recovery.dart';
 import 'response_truncation_notice.dart';
 import 'dart:async';
+import '../../../core/models/chat_input_data.dart';
 import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -138,6 +146,7 @@ import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
 
+part 'subagent_step.dart';
 part 'app_control_step.dart';
 
 @visibleForTesting
@@ -1405,6 +1414,10 @@ class ChatMessageWidget extends StatefulWidget {
   final String? assistantAvatar; // path/url/emoji; null => use initial
   final bool showUserAvatar;
   final bool showTokenStats;
+
+  /// A child transcript supplies the identity, outer gutter and task controls.
+  /// Message content, tool interactions and copying use the normal renderer.
+  final bool embeddedTranscript;
   final VoidCallback? onRegenerate;
   final VoidCallback? onRetryWithoutImages;
   final VoidCallback? onResend;
@@ -1480,6 +1493,7 @@ class ChatMessageWidget extends StatefulWidget {
     this.assistantAvatar,
     this.showUserAvatar = true,
     this.showTokenStats = true,
+    this.embeddedTranscript = false,
     this.onRegenerate,
     this.onRetryWithoutImages,
     this.onResend,
@@ -2215,7 +2229,32 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     );
   }
 
+  Widget _messageUsageFooter() {
+    final message = widget.message;
+    if (widget.toolParts?.any((p) => p.toolName == Delegation.name) != true) {
+      return TokenDisplayWidget(data: MessageTokenUsage.fromMessage(message));
+    }
+    return Selector<ChatService, int>(
+      selector: (_, s) => s
+          .subtasksFor(message.conversationId, messageId: message.id)
+          .fold<int>(
+            0,
+            (total, c) => total + (c.subagent?['tokens'] as int? ?? 0),
+          ),
+      builder: (_, tokens, _) => TokenDisplayWidget(
+        data: MessageTokenUsage.fromMessage(message, subtaskTokens: tokens),
+      ),
+    );
+  }
+
   Widget _buildUserMessage() {
+    if (widget.message.subagentReportBatch != null) {
+      return _SubagentReportMessage(
+        key: ValueKey(widget.message.id),
+        content: widget.message.content,
+      );
+    }
+
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final userName = context.select<UserProvider, String>((u) => u.name);
@@ -2264,7 +2303,8 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
       target: AssistantRegexTransformTarget.visual,
     );
     final visualText = mappedUser.text;
-    final showUserActions = userMessageSettings.showActions;
+    final showUserActions =
+        !widget.embeddedTranscript && userMessageSettings.showActions;
     final showVersionSwitcher = (widget.versionCount ?? 1) > 1;
     final mediaPreview = _buildAttachmentPreview(
       context,
@@ -2294,50 +2334,54 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
         : null;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.embeddedTranscript ? 0 : 16,
+        vertical: widget.embeddedTranscript ? 6 : 12,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // Header: User info and avatar
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (userMessageSettings.showName ||
-                  userMessageSettings.showTimestamp)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (userMessageSettings.showName)
-                      Text(
-                        userName,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: AppFontWeights.medium,
-                          color: cs.onSurface.withValues(alpha: 0.7),
+          if (!widget.embeddedTranscript) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (userMessageSettings.showName ||
+                    userMessageSettings.showTimestamp)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (userMessageSettings.showName)
+                        Text(
+                          userName,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: AppFontWeights.medium,
+                            color: cs.onSurface.withValues(alpha: 0.7),
+                          ),
                         ),
-                      ),
-                    if (userMessageSettings.showName &&
-                        userMessageSettings.showTimestamp)
-                      const SizedBox(height: 2),
-                    if (userMessageSettings.showTimestamp)
-                      Text(
-                        _dateFormat.format(widget.message.timestamp),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurface.withValues(alpha: 0.5),
+                      if (userMessageSettings.showName &&
+                          userMessageSettings.showTimestamp)
+                        const SizedBox(height: 2),
+                      if (userMessageSettings.showTimestamp)
+                        Text(
+                          _dateFormat.format(widget.message.timestamp),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurface.withValues(alpha: 0.5),
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-              if (widget.showUserAvatar) ...[
-                const SizedBox(width: 8),
-                // User avatar
-                _buildUserAvatar(userAvatarType, userAvatarValue, cs),
+                    ],
+                  ),
+                if (widget.showUserAvatar) ...[
+                  const SizedBox(width: 8),
+                  // User avatar
+                  _buildUserAvatar(userAvatarType, userAvatarValue, cs),
+                ],
               ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          // Message content (context menu: long-press on mobile, right-click on desktop)
+            ),
+            const SizedBox(height: 8),
+            // Message content (context menu: long-press on mobile, right-click on desktop)
+          ],
           GestureDetector(
             onLongPressStart: (_) {
               final isDesktop =
@@ -3235,6 +3279,12 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
   /// output on screen, so the countdown has to ride along with this indicator
   /// instead of only the empty waiting bubble.
   Widget _streamingIndicator() {
+    final lastTool = widget.toolParts?.lastOrNull;
+    if (widget.retryStatus == null &&
+        (widget.embeddedTranscript ||
+            (lastTool?.toolName == Delegation.name && lastTool!.loading))) {
+      return const SizedBox.shrink();
+    }
     if (widget.hideStreamingIndicator) return const SizedBox(height: 16);
     final retryStatus = widget.retryStatus;
     if (retryStatus == null) return const LoadingIndicator();
@@ -3456,7 +3506,12 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               loading: step.reasoning!.loading,
               startAt: step.reasoning!.startAt,
               finishedAt: step.reasoning!.finishedAt,
-              onToggle: step.reasoningOverlayIndex == null
+              onToggle:
+                  _projectedReasoningToggle(
+                        step.reasoningOverlayIndex,
+                        reasoningSegments,
+                      ) ==
+                      null
                   ? null
                   : () => _projectedReasoningToggle(
                       step.reasoningOverlayIndex,
@@ -3633,66 +3688,74 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
       alignEnd: false,
     );
 
-    const contentInsets = EdgeInsets.symmetric(
-      horizontal: assistantMessageHorizontalPadding,
-    );
+    final contentInsets = widget.embeddedTranscript
+        ? EdgeInsets.zero
+        : const EdgeInsets.symmetric(
+            horizontal: assistantMessageHorizontalPadding,
+          );
     Widget buildMessageContent() {
       return Padding(
         padding: contentInsets,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: Model info and time
-            Row(
-              children: [
-                if (widget.useAssistantAvatar) ...[
-                  _buildAssistantAvatar(cs),
-                  const SizedBox(width: 8),
-                ] else if (widget.showModelIcon) ...[
-                  widget.modelIcon ??
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: cs.secondary.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Lucide.Bot, size: 18, color: cs.secondary),
-                      ),
-                  const SizedBox(width: 8),
-                ],
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (showModelName)
-                        Text(
-                          widget.useAssistantName
-                              ? (widget.assistantName?.trim().isNotEmpty == true
-                                    ? widget.assistantName!.trim()
-                                    : _assistantNameFallback())
-                              : modelDisplayName,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: AppFontWeights.medium,
-                            color: cs.onSurface.withValues(alpha: 0.7),
+            if (!widget.embeddedTranscript) ...[
+              Row(
+                children: [
+                  if (widget.useAssistantAvatar) ...[
+                    _buildAssistantAvatar(cs),
+                    const SizedBox(width: 8),
+                  ] else if (widget.showModelIcon) ...[
+                    widget.modelIcon ??
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: cs.secondary.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Lucide.Bot,
+                            size: 18,
+                            color: cs.secondary,
                           ),
                         ),
-                      if (showModelTimestamp)
-                        Text(
-                          _dateFormat.format(widget.message.timestamp),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: cs.onSurface.withValues(alpha: 0.5),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (showModelName)
+                          Text(
+                            widget.useAssistantName
+                                ? (widget.assistantName?.trim().isNotEmpty ==
+                                          true
+                                      ? widget.assistantName!.trim()
+                                      : _assistantNameFallback())
+                                : modelDisplayName,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: AppFontWeights.medium,
+                              color: cs.onSurface.withValues(alpha: 0.7),
+                            ),
                           ),
-                        ),
-                    ],
+                        if (showModelTimestamp)
+                          Text(
+                            _dateFormat.format(widget.message.timestamp),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.5),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
 
             if (mediaPreview != null) ...[
               mediaPreview,
@@ -4257,232 +4320,238 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     final body = ChatSurfaceTheme(
       palette: fg,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.symmetric(
+          vertical: widget.embeddedTranscript ? 6 : 12,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             buildMessageContent(),
             // Action buttons (hidden while generating)
-            AnimatedSwitcher(
-              // Completion previously remounted the row at its final height.
-              // Keep that geometry while retaining the expensive Markdown tree.
-              key: ValueKey(('assistant-actions', widget.message.isStreaming)),
-              duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, anim) => SizeTransition(
-                sizeFactor: anim,
-                alignment: const AlignmentDirectional(-1.0, -1.0),
-                child: FadeTransition(opacity: anim, child: child),
-              ),
-              child: widget.message.isStreaming
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      key: const ValueKey('assistant-actions'),
-                      padding: const EdgeInsets.only(top: 8),
-                      child: MessageTokenFooter(
-                        horizontalInset: assistantMessageHorizontalPadding,
-                        placement: footerPlacement,
-                        actions: Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 28,
-                              height: 28,
-                              child: Center(
-                                child: IosIconButton(
-                                  size: 16,
-                                  padding: EdgeInsets.all(4),
-                                  icon: Lucide.Copy,
-                                  color: cs.onSurface.withValues(alpha: 0.9),
-                                  onTap:
-                                      widget.onCopy ??
-                                      () => copyUiMessage(
-                                        context,
-                                        widget.message,
-                                      ),
+            if (!widget.embeddedTranscript)
+              AnimatedSwitcher(
+                // Completion previously remounted the row at its final height.
+                // Keep that geometry while retaining the expensive Markdown tree.
+                key: ValueKey((
+                  'assistant-actions',
+                  widget.message.isStreaming,
+                )),
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => SizeTransition(
+                  sizeFactor: anim,
+                  alignment: const AlignmentDirectional(-1.0, -1.0),
+                  child: FadeTransition(opacity: anim, child: child),
+                ),
+                child: widget.message.isStreaming
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        key: const ValueKey('assistant-actions'),
+                        padding: const EdgeInsets.only(top: 8),
+                        child: MessageTokenFooter(
+                          horizontalInset: assistantMessageHorizontalPadding,
+                          placement: footerPlacement,
+                          actions: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: Center(
+                                  child: IosIconButton(
+                                    size: 16,
+                                    padding: EdgeInsets.all(4),
+                                    icon: Lucide.Copy,
+                                    color: cs.onSurface.withValues(alpha: 0.9),
+                                    onTap:
+                                        widget.onCopy ??
+                                        () => copyUiMessage(
+                                          context,
+                                          widget.message,
+                                        ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            SizedBox(
-                              width: 28,
-                              height: 28,
-                              child: Center(
-                                child: IosIconButton(
-                                  size: 16,
-                                  padding: EdgeInsets.all(4),
-                                  icon: Lucide.RefreshCw,
-                                  color: cs.onSurface.withValues(alpha: 0.9),
-                                  onTap: widget.onRegenerate == null
-                                      ? null
-                                      : () => _confirmRegeneration(
-                                          widget.onRegenerate!,
-                                        ),
-                                ),
-                              ),
-                            ),
-                            Consumer<TtsProvider>(
-                              builder: (context, tts, _) {
-                                final ttsActive = tts.playbackState.isActive;
-                                return SizedBox(
-                                  width: 28,
-                                  height: 28,
-                                  child: Center(
-                                    child: IosIconButton(
-                                      size: 16,
-                                      padding: EdgeInsets.all(4),
-                                      onTap: widget.onSpeak,
-                                      color: cs.onSurface.withValues(
-                                        alpha: 0.9,
-                                      ),
-                                      builder: (color) => AnimatedSwitcher(
-                                        duration: const Duration(
-                                          milliseconds: 200,
-                                        ),
-                                        transitionBuilder: (child, anim) =>
-                                            ScaleTransition(
-                                              scale: anim,
-                                              child: FadeTransition(
-                                                opacity: anim,
-                                                child: child,
-                                              ),
-                                            ),
-                                        child: Icon(
-                                          ttsActive
-                                              ? Lucide.CircleStop
-                                              : Lucide.Volume2,
-                                          key: ValueKey(
-                                            ttsActive ? 'stop' : 'speak',
+                              SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: Center(
+                                  child: IosIconButton(
+                                    size: 16,
+                                    padding: EdgeInsets.all(4),
+                                    icon: Lucide.RefreshCw,
+                                    color: cs.onSurface.withValues(alpha: 0.9),
+                                    onTap: widget.onRegenerate == null
+                                        ? null
+                                        : () => _confirmRegeneration(
+                                            widget.onRegenerate!,
                                           ),
-                                          size: 16,
-                                          color: color,
+                                  ),
+                                ),
+                              ),
+                              Consumer<TtsProvider>(
+                                builder: (context, tts, _) {
+                                  final ttsActive = tts.playbackState.isActive;
+                                  return SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: Center(
+                                      child: IosIconButton(
+                                        size: 16,
+                                        padding: EdgeInsets.all(4),
+                                        onTap: widget.onSpeak,
+                                        color: cs.onSurface.withValues(
+                                          alpha: 0.9,
+                                        ),
+                                        builder: (color) => AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 200,
+                                          ),
+                                          transitionBuilder: (child, anim) =>
+                                              ScaleTransition(
+                                                scale: anim,
+                                                child: FadeTransition(
+                                                  opacity: anim,
+                                                  child: child,
+                                                ),
+                                              ),
+                                          child: Icon(
+                                            ttsActive
+                                                ? Lucide.CircleStop
+                                                : Lucide.Volume2,
+                                            key: ValueKey(
+                                              ttsActive ? 'stop' : 'speak',
+                                            ),
+                                            size: 16,
+                                            color: color,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              },
-                            ),
-                            SizedBox(
-                              width: 28,
-                              height: 28,
-                              child: Center(
-                                child: GestureDetector(
-                                  key: _translateBtnKey2,
-                                  behavior: HitTestBehavior.opaque,
-                                  onTapDown: (d) {
-                                    final isDesktop =
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.macOS ||
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.windows ||
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.linux;
-                                    if (isDesktop) {
-                                      try {
-                                        DesktopMenuAnchor.setPosition(
-                                          d.globalPosition,
-                                        );
-                                      } catch (_) {}
-                                    }
-                                  },
-                                  onTap: () {
-                                    final isDesktop =
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.macOS ||
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.windows ||
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.linux;
-                                    if (isDesktop) {
-                                      _setAnchorFromKey(_translateBtnKey2);
-                                    }
-                                    widget.onTranslate?.call();
-                                  },
-                                  child: IosIconButton(
-                                    size: 16,
-                                    padding: EdgeInsets.all(4),
-                                    icon: Lucide.Languages,
-                                    color: cs.onSurface.withValues(alpha: 0.9),
-                                    onTap: null,
-                                  ),
-                                ),
+                                  );
+                                },
                               ),
-                            ),
-                            SizedBox(
-                              width: 28,
-                              height: 28,
-                              child: Center(
-                                child: GestureDetector(
-                                  key: _moreBtnKey2,
-                                  onTapDown: (d) {
-                                    final isDesktop =
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.macOS ||
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.windows ||
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.linux;
-                                    if (isDesktop) {
-                                      try {
-                                        DesktopMenuAnchor.setPosition(
-                                          d.globalPosition,
-                                        );
-                                      } catch (_) {}
-                                    }
-                                  },
-                                  onTap: () {
-                                    final isDesktop =
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.macOS ||
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.windows ||
-                                        defaultTargetPlatform ==
-                                            TargetPlatform.linux;
-                                    if (isDesktop) {
-                                      _setAnchorFromKey(_moreBtnKey2);
-                                    }
-                                    widget.onMore?.call();
-                                  },
-                                  child: IosIconButton(
-                                    size: 16,
-                                    padding: EdgeInsets.all(4),
-                                    icon: Lucide.Ellipsis,
-                                    color: cs.onSurface.withValues(alpha: 0.9),
-                                    onTap: null,
+                              SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: Center(
+                                  child: GestureDetector(
+                                    key: _translateBtnKey2,
+                                    behavior: HitTestBehavior.opaque,
+                                    onTapDown: (d) {
+                                      final isDesktop =
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.macOS ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.windows ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.linux;
+                                      if (isDesktop) {
+                                        try {
+                                          DesktopMenuAnchor.setPosition(
+                                            d.globalPosition,
+                                          );
+                                        } catch (_) {}
+                                      }
+                                    },
+                                    onTap: () {
+                                      final isDesktop =
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.macOS ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.windows ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.linux;
+                                      if (isDesktop) {
+                                        _setAnchorFromKey(_translateBtnKey2);
+                                      }
+                                      widget.onTranslate?.call();
+                                    },
+                                    child: IosIconButton(
+                                      size: 16,
+                                      padding: EdgeInsets.all(4),
+                                      icon: Lucide.Languages,
+                                      color: cs.onSurface.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      onTap: null,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            if ((widget.versionCount ?? 1) > 1) ...[
-                              _BranchSelector(
-                                index: widget.versionIndex ?? 0,
-                                total: widget.versionCount ?? 1,
-                                onPrev: widget.onPrevVersion,
-                                onNext: widget.onNextVersion,
+                              SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: Center(
+                                  child: GestureDetector(
+                                    key: _moreBtnKey2,
+                                    onTapDown: (d) {
+                                      final isDesktop =
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.macOS ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.windows ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.linux;
+                                      if (isDesktop) {
+                                        try {
+                                          DesktopMenuAnchor.setPosition(
+                                            d.globalPosition,
+                                          );
+                                        } catch (_) {}
+                                      }
+                                    },
+                                    onTap: () {
+                                      final isDesktop =
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.macOS ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.windows ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.linux;
+                                      if (isDesktop) {
+                                        _setAnchorFromKey(_moreBtnKey2);
+                                      }
+                                      widget.onMore?.call();
+                                    },
+                                    child: IosIconButton(
+                                      size: 16,
+                                      padding: EdgeInsets.all(4),
+                                      icon: Lucide.Ellipsis,
+                                      color: cs.onSurface.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      onTap: null,
+                                    ),
+                                  ),
+                                ),
                               ),
+                              if ((widget.versionCount ?? 1) > 1) ...[
+                                _BranchSelector(
+                                  index: widget.versionIndex ?? 0,
+                                  total: widget.versionCount ?? 1,
+                                  onPrev: widget.onPrevVersion,
+                                  onNext: widget.onNextVersion,
+                                ),
+                              ],
+                              if (widget.onToggleFavorite case final toggle?)
+                                MessageFavoriteStar(
+                                  messageId: widget.message.id,
+                                  onTap: toggle,
+                                ),
                             ],
-                            if (widget.onToggleFavorite case final toggle?)
-                              MessageFavoriteStar(
-                                messageId: widget.message.id,
-                                onTap: toggle,
-                              ),
-                          ],
+                          ),
+                          usage:
+                              widget.showTokenStats &&
+                                  widget.message.totalTokens != null
+                              ? _messageUsageFooter()
+                              : null,
                         ),
-                        usage:
-                            widget.showTokenStats &&
-                                widget.message.totalTokens != null
-                            ? TokenDisplayWidget(
-                                data: MessageTokenUsage.fromMessage(
-                                  widget.message,
-                                ),
-                              )
-                            : null,
                       ),
-                    ),
-            ),
+              ),
             if (!widget.message.isStreaming &&
                 widget.suggestions.isNotEmpty &&
                 widget.onSuggestionTap != null) ...[
@@ -5552,10 +5621,32 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
     if (ungroupedSteps.isEmpty) {
       return const SizedBox.shrink();
     }
+    final subtaskChat =
+        ungroupedSteps.any((s) => s.tool?.toolName == Delegation.name)
+        ? context.read<ChatService?>()
+        : null;
     final pendingApprovalIds = context.select<ToolApprovalService, _IdSet>((
       approval,
     ) {
       return _IdSet({
+        if (subtaskChat != null && approval.hasPending)
+          for (final request in approval.pendingRequests)
+            if (subtaskChat
+                    .getConversation(request.conversationId ?? '')
+                    ?.subagent
+                case {
+                  'parent': final String parent,
+                  'message': final String origin,
+                  'call': final String call,
+                }
+                when parent == widget.conversationId &&
+                    origin == widget.message.id &&
+                    ungroupedSteps.any(
+                      (s) =>
+                          s.tool?.toolName == Delegation.name &&
+                          s.tool?.id == call,
+                    ))
+              call,
         for (final step in ungroupedSteps)
           if (step.tool != null &&
               _matchingApprovalRequest(
@@ -5858,6 +5949,15 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                       ),
                       builder: () {
                         debugTimelineToolStepBuilds++;
+                        if (part.toolName == Delegation.name) {
+                          return _SubagentStep(
+                            part: part,
+                            parentId: widget.conversationId,
+                            messageId: widget.message.id,
+                            first: isFirst,
+                            last: isLast,
+                          );
+                        }
                         if (part.toolName == LocalToolNames.appControl) {
                           return _AppControlStep(
                             messageStreaming: widget.message.isStreaming,
@@ -5907,6 +6007,7 @@ class _TimelineStepShell extends StatelessWidget {
     this.expectContent = false,
     this.stableKey,
     this.contentBottomPadding = 8,
+    this.contentHasOwnRail = false,
   });
 
   final Widget icon;
@@ -5925,6 +6026,7 @@ class _TimelineStepShell extends StatelessWidget {
   final bool expectContent;
   final Key? stableKey;
   final double contentBottomPadding;
+  final bool contentHasOwnRail;
 
   @override
   Widget build(BuildContext context) {
@@ -5966,7 +6068,7 @@ class _TimelineStepShell extends StatelessWidget {
           child: _TimelineIconColumn(
             icon: icon,
             isFirst: isFirst,
-            isLast: isLast,
+            isLast: isLast && !(contentHasOwnRail && contentVisible),
             lineColor: fg.divider,
           ),
         ),
@@ -6003,6 +6105,7 @@ class _TimelineStepShell extends StatelessWidget {
             content: content,
             visible: contentVisible,
             bottomPadding: contentBottomPadding,
+            contentHasOwnRail: contentHasOwnRail,
           ),
         ],
       ),
@@ -6019,19 +6122,21 @@ class _TimelineStepBody extends StatelessWidget {
     this.visible = true,
     this.animate = true,
     this.bottomPadding = 8,
+    this.contentHasOwnRail = false,
   });
 
   final bool isLast, visible, animate;
   final Widget? content;
   final double bottomPadding;
+  final bool contentHasOwnRail;
 
   @override
   Widget build(BuildContext context) {
     final body = visible
         ? Padding(
             padding: EdgeInsets.only(
-              left: timelineStepContentInset,
-              top: 4,
+              left: contentHasOwnRail ? 0 : timelineStepContentInset,
+              top: contentHasOwnRail ? 0 : 4,
               bottom: bottomPadding,
             ),
             child: content,
@@ -6040,7 +6145,7 @@ class _TimelineStepBody extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (!isLast)
+        if (!isLast && !contentHasOwnRail)
           Positioned(
             left: _timelineLineX,
             top: 0,
@@ -6127,12 +6232,14 @@ class _TimelineAnimatedSizeState extends State<_TimelineAnimatedSize> {
 class _TimelineIconColumn extends StatelessWidget {
   const _TimelineIconColumn({
     required this.icon,
+    this.iconExtent = _timelineIconSize,
     required this.isFirst,
     required this.isLast,
     required this.lineColor,
   });
 
   final Widget icon;
+  final double iconExtent;
   final bool isFirst;
   final bool isLast;
   final Color lineColor;
@@ -6142,6 +6249,7 @@ class _TimelineIconColumn extends StatelessWidget {
     return CustomPaint(
       key: ValueKey<String>('chatMessageTimelineIconColumn:$isFirst:$isLast'),
       painter: _TimelineLinePainter(
+        iconExtent: iconExtent,
         isFirst: isFirst,
         isLast: isLast,
         lineColor: lineColor,
@@ -6153,6 +6261,7 @@ class _TimelineIconColumn extends StatelessWidget {
 
 class _TimelineLinePainter extends CustomPainter {
   const _TimelineLinePainter({
+    required this.iconExtent,
     required this.isFirst,
     required this.isLast,
     required this.lineColor,
@@ -6160,6 +6269,7 @@ class _TimelineLinePainter extends CustomPainter {
 
   final bool isFirst;
   final bool isLast;
+  final double iconExtent;
   final Color lineColor;
 
   @override
@@ -6169,8 +6279,8 @@ class _TimelineLinePainter extends CustomPainter {
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
     final x = size.width / 2;
-    final iconTop = (size.height - _timelineIconSize) / 2;
-    final iconBottom = iconTop + _timelineIconSize;
+    final iconTop = (size.height - iconExtent) / 2;
+    final iconBottom = iconTop + iconExtent;
     if (!isFirst) {
       canvas.drawLine(
         Offset(x, 0),
@@ -6189,7 +6299,8 @@ class _TimelineLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TimelineLinePainter oldDelegate) {
-    return oldDelegate.isFirst != isFirst ||
+    return oldDelegate.iconExtent != iconExtent ||
+        oldDelegate.isFirst != isFirst ||
         oldDelegate.isLast != isLast ||
         oldDelegate.lineColor != lineColor;
   }
@@ -7786,6 +7897,16 @@ class _ToolCallItemState extends State<_ToolCallItem> {
 
   @override
   Widget build(BuildContext context) {
+    final scope = _ToolMessageScope.maybeOf(context);
+    if (widget.part.toolName == Delegation.name && scope != null) {
+      return _SubagentStep(
+        part: widget.part,
+        parentId: widget.conversationId,
+        messageId: scope.message.id,
+        first: true,
+        last: true,
+      );
+    }
     final workspacePart = _workspacePartFromUi(widget.part);
     if (widget.part.toolName == LocalToolNames.askUser ||
         !shouldUseWorkspaceToolUi(workspacePart)) {

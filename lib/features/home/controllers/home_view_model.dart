@@ -129,6 +129,8 @@ class HomeViewModel extends ChangeNotifier {
       contextUsage: contextUsage,
     );
 
+    _messageBuilderService.isDelegationActive =
+        _chatActions.subagents.isDelegationActive;
     // Wire up callbacks
     _chatActions.onMessagesChanged = _onMessagesChanged;
     _chatActions.onSendPairAppended = () => onScrollToBottom?.call();
@@ -165,7 +167,9 @@ class HomeViewModel extends ChangeNotifier {
         }
       }
       notifyListeners();
-      if (applied) unawaited(_drainQueuedInputIfReady(id));
+      if (applied || !_queuedInputs.containsKey(id)) {
+        unawaited(_drainConversationWork(id));
+      }
     };
     for (final task in _chatService.contextCompression.tasks.toList()) {
       _chatService.contextCompression.resumeIfReady(task.conversationId);
@@ -280,11 +284,14 @@ class HomeViewModel extends ChangeNotifier {
           task.resultConversationId == null) {
         queueChanged =
             _pausedQueuedInputs.remove(task.conversationId) || queueChanged;
-        unawaited(_drainQueuedInputIfReady(task.conversationId));
+        unawaited(_drainConversationWork(task.conversationId));
       } else if ((task.phase == CompressionPhase.review || !task.active) &&
           _queuedInputs.containsKey(task.conversationId)) {
         queueChanged =
             _pausedQueuedInputs.add(task.conversationId) || queueChanged;
+      } else if (!task.active &&
+          !_queuedInputs.containsKey(task.conversationId)) {
+        unawaited(_chatActions.subagents.drainReports(task.conversationId));
       }
     }
     if (queueChanged) _chatService.contextCompression.refreshInputStatus();
@@ -293,6 +300,8 @@ class HomeViewModel extends ChangeNotifier {
 
   late final StreamSubscription<Set<String>> _removedImageSubscription;
   bool _disposed = false;
+  Future<void>? _pendingGenerationShutdown;
+  Future<void>? get pendingGenerationShutdown => _pendingGenerationShutdown;
 
   Future<void> _refreshRemovedImage(Set<String> changed) async {
     final visible = {
@@ -334,12 +343,17 @@ class HomeViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _pendingGenerationShutdown = _chatActions.detach();
+    _messageBuilderService.isDelegationActive = null;
     _removedImageSubscription.cancel();
-    _chatService.contextCompression.removeListener(_onCompressionChanged);
-    _chatService.contextCompression.isConversationBusy = null;
-    _chatService.contextCompression.isInputPaused = null;
-    _chatService.contextCompression.estimateCandidate = null;
-    _chatService.contextCompression.onContextChangeFinished = null;
+    final compression = _chatService.contextCompression;
+    compression.removeListener(_onCompressionChanged);
+    if (compression.isConversationBusy == _isConversationBusy) {
+      compression.isConversationBusy = null;
+      compression.isInputPaused = null;
+      compression.estimateCandidate = null;
+      compression.onContextChangeFinished = null;
+    }
     super.dispose();
   }
 
@@ -445,7 +459,14 @@ class HomeViewModel extends ChangeNotifier {
     if (!loading) {
       onConversationIdle?.call();
       _chatService.contextCompression.resumeIfReady(conversationId);
-      unawaited(_drainQueuedInputIfReady(conversationId));
+      unawaited(_drainConversationWork(conversationId));
+    }
+  }
+
+  Future<void> _drainConversationWork(String id) async {
+    await _drainQueuedInputIfReady(id);
+    if (!_disposed && !_queuedInputs.containsKey(id)) {
+      await _chatActions.subagents.drainReports(id);
     }
   }
 
@@ -689,6 +710,7 @@ class HomeViewModel extends ChangeNotifier {
     _pausedQueuedInputs.remove(queued.conversationId);
     _chatService.contextCompression.refreshInputStatus();
     notifyListeners();
+    unawaited(_chatActions.subagents.drainReports(queued.conversationId));
     return _cloneInput(queued.input);
   }
 

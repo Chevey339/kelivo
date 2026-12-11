@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../../models/workspace_binding.dart';
+import '../../models/conversation.dart';
 import '../../providers/workspace_provider.dart';
 import '../../providers/external_mounts_provider.dart';
 import '../../../utils/app_directories.dart';
@@ -241,10 +242,15 @@ class FileLinkException implements Exception {
 }
 
 class FileLinkResolver {
-  FileLinkResolver({required this.workspaces, this.externalMounts});
+  FileLinkResolver({
+    required this.workspaces,
+    this.externalMounts,
+    this.conversationById,
+  });
 
   final WorkspaceProvider workspaces;
   final ExternalMountsProvider? externalMounts;
+  final Conversation? Function(String)? conversationById;
 
   Future<File?> resolveToHostFile(
     KelivoLink link, {
@@ -270,7 +276,8 @@ class FileLinkResolver {
   }) async {
     if (link.kind == KelivoLinkKind.terminal) return null;
     if (!_isSafeRelativePath(link.relativePath)) return null;
-    final sessionId = link.conversationId ?? conversationId;
+    final owner = link.conversationId ?? conversationId;
+    final sessionId = conversationById?.call(owner)?.fileSessionId ?? owner;
     late final String root;
     switch (link.kind) {
       case KelivoLinkKind.workspaceFile:

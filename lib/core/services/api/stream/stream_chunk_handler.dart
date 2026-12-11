@@ -1,3 +1,4 @@
+import '../../subagent/subagent_title_preview.dart';
 import 'dart:convert';
 
 import '../../../models/message_part.dart';
@@ -122,6 +123,9 @@ class StreamChunkHandler {
 
   /// The opening of a call's streamed arguments, enough to read its leading
   /// members before the call has ended. Empty once the call has a result.
+  Map<String, dynamic>? delegatePreview(String id) =>
+      _tools[id]?.delegatePreview?.arguments;
+
   String toolInputHead(String id) => _tools[id]?.inputHead ?? '';
 
   void _flushTools() {
@@ -486,7 +490,11 @@ class StreamChunkHandler {
     _restoreTool(id);
     if (name != null && name.isNotEmpty) buffer.name = name;
     if (nameDelta.isNotEmpty) buffer.name += nameDelta;
+    if (buffer.name == 'delegate' && buffer.delegatePreview == null) {
+      buffer.delegatePreview = SubagentTitlePreview()..add(buffer.input.value);
+    }
     if (inputDelta.isNotEmpty) {
+      buffer.delegatePreview?.add(inputDelta);
       buffer.input.add(inputDelta);
       buffer.inputDirty = true;
       final room = _ToolBuffer.inputHeadLimit - buffer.inputHead.length;
@@ -520,7 +528,11 @@ class StreamChunkHandler {
     if (!_dirtyTools.remove(id)) return;
     final buffer = _tools[id]!;
     if (buffer.inputDirty) {
-      if (buffer.name == 'kelivo' &&
+      if (buffer.delegatePreview != null &&
+          !buffer.inputComplete &&
+          buffer.content == null) {
+        buffer.decodedInput = buffer.delegatePreview!.arguments;
+      } else if (buffer.name == 'kelivo' &&
           !buffer.inputComplete &&
           buffer.content == null) {
         // Checkpoints need only the title and command. The optional input may
@@ -678,6 +690,7 @@ class StreamChunkHandler {
 
 class _ToolBuffer {
   String name = '';
+  SubagentTitlePreview? delegatePreview;
   static const inputHeadLimit = 4096;
   final StreamTextBuffer input = StreamTextBuffer();
   String inputHead = '';
@@ -694,6 +707,7 @@ class _ToolBuffer {
   void release() {
     input.value = '';
     inputHead = '';
+    delegatePreview = null;
     inputDirty = false;
     decodedInput = const <String, dynamic>{};
     arguments = null;

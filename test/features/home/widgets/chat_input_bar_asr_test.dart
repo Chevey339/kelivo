@@ -11,6 +11,9 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:provider/provider.dart';
 
 import 'package:Kelivo/core/models/chat_input_data.dart';
+import 'package:Kelivo/core/models/conversation.dart';
+import 'package:Kelivo/features/subagent/subagent_detail.dart';
+import 'package:Kelivo/desktop/desktop_settings_navigation_bus.dart';
 import 'package:Kelivo/core/providers/asr_provider.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
@@ -29,10 +32,12 @@ void main() {
     String? modelId,
     Future<ChatInputSubmissionResult> Function(ChatInputData)? onSend,
     String? conversationId,
+    bool subtask = false,
   }) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: settings),
+        ChangeNotifierProvider.value(value: asr),
         ChangeNotifierProvider.value(
           value: AssistantProvider(
             preferences: createBusinessTestPreferences(),
@@ -43,15 +48,29 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: ChatInputBar(
-            conversationId: conversationId,
-            controller: controller,
-            mediaController: mediaController,
-            asrProvider: asr,
-            chatModelProviderKey: modelId == null ? null : 'Gemini',
-            chatModelId: modelId,
-            onSend: onSend ?? (_) async => ChatInputSubmissionResult.rejected,
-          ),
+          body: subtask
+              ? SubagentReplyComposer(
+                  child: Conversation(
+                    id: 'child',
+                    title: 'Task',
+                    chatModelProvider: modelId == null ? null : 'Gemini',
+                    chatModelId: modelId,
+                  ),
+                  controller: controller,
+                  hint: 'Follow up',
+                  onSend:
+                      onSend ?? (_) async => ChatInputSubmissionResult.rejected,
+                )
+              : ChatInputBar(
+                  conversationId: conversationId,
+                  controller: controller,
+                  mediaController: mediaController,
+                  asrProvider: asr,
+                  chatModelProviderKey: modelId == null ? null : 'Gemini',
+                  chatModelId: modelId,
+                  onSend:
+                      onSend ?? (_) async => ChatInputSubmissionResult.rejected,
+                ),
         ),
       ),
     );
@@ -74,6 +93,35 @@ void main() {
 
     expect(find.byTooltip('Voice input'), findsNothing);
   });
+
+  testWidgets(
+    'the subtask microphone opens existing voice settings when a text-only model has no recognizer',
+    (tester) async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
+      final asr = AsrProvider();
+      final draft = TextEditingController(text: 'Keep this draft');
+      addTearDown(asr.dispose);
+      addTearDown(draft.dispose);
+      final destinations = <DesktopSettingsPane>[];
+      final sub = DesktopSettingsNavigationBus.instance.listenForPane(
+        (target) => destinations.add(target.pane),
+      );
+      addTearDown(sub.cancel);
+      await tester.pumpWidget(
+        harness(settings: settings, asr: asr, controller: draft, subtask: true),
+      );
+      final l = AppLocalizations.of(
+        tester.element(find.byType(SubagentReplyComposer)),
+      )!;
+      await tester.tap(find.byTooltip(l.asrServicesSectionTitle));
+      await tester.pump();
+      expect(destinations, [DesktopSettingsPane.voice]);
+      expect(asr.isActive, isFalse);
+      expect(draft.text, 'Keep this draft');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets('system ASR replaces partials from a stable draft base', (
     tester,
@@ -106,6 +154,49 @@ void main() {
     expect(controller.text, 'draft hello world');
     expect(find.byTooltip('Voice input'), findsOneWidget);
   });
+
+  testWidgets(
+    'subtask microphone sends only the final transcript to its own editor',
+    (tester) async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
+      await settings.setAsrServices([SystemAsrOptions(id: 'subtask-system')]);
+      final backend = _FakeSystemBackend();
+      final asr = AsrProvider(
+        systemService: SystemAsrService(backend: backend),
+      );
+      final draft = TextEditingController(text: 'Please');
+      final sent = <ChatInputData>[];
+      addTearDown(asr.dispose);
+      addTearDown(draft.dispose);
+      await tester.pumpWidget(
+        harness(
+          settings: settings,
+          asr: asr,
+          controller: draft,
+          subtask: true,
+          onSend: (input) async {
+            sent.add(input);
+            return ChatInputSubmissionResult.sent;
+          },
+        ),
+      );
+      final shared = tester.widget<ChatInputBar>(find.byType(ChatInputBar));
+      expect(shared.conversationId, 'child');
+      final l = AppLocalizations.of(tester.element(find.byType(ChatInputBar)))!;
+      expect(find.byTooltip(l.chatInputBarMoreTooltip), findsNothing);
+      await tester.tap(find.byTooltip(l.chatInputBarVoiceInputTooltip));
+      await tester.pump();
+      backend.emitTranscript('look', false);
+      await tester.pump();
+      backend.emitTranscript('hello world', false);
+      await tester.pump();
+      await tester.tap(find.byTooltip(l.chatInputBarVoiceSendTooltip));
+      await tester.pumpAndSettle();
+      expect(sent.single.text, 'Please hello world');
+      expect(draft.text, isEmpty);
+    },
+  );
 
   testWidgets('cancelling ASR restores the exact original editing value', (
     tester,
@@ -268,6 +359,7 @@ void _audioRecordingTests(
     String? modelId,
     Future<ChatInputSubmissionResult> Function(ChatInputData)? onSend,
     String? conversationId,
+    bool subtask,
   })
   harness,
 ) {
@@ -347,6 +439,48 @@ void _audioRecordingTests(
     expect(File(docs.single.path).lengthSync(), 44 + 16000);
     expect(controller.text, 'draft');
   });
+
+  testWidgets(
+    'subtask sends a native audio attachment when its assigned model accepts audio',
+    (tester) async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
+      final capture = _FakeAudioCapture();
+      final asr = AsrProvider(audioCaptureFactory: () => capture);
+      final draft = TextEditingController();
+      final sent = <ChatInputData>[];
+      addTearDown(asr.dispose);
+      addTearDown(draft.dispose);
+      await tester.pumpWidget(
+        harness(
+          settings: settings,
+          asr: asr,
+          controller: draft,
+          subtask: true,
+          modelId: 'gemini-2.5-flash',
+          onSend: (input) async {
+            sent.add(input);
+            return ChatInputSubmissionResult.sent;
+          },
+        ),
+      );
+      await tester.tap(find.byTooltip('Voice input'));
+      await tester.pump();
+      capture.add(Uint8List(16000));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send recording'));
+      for (var i = 0; sent.isEmpty && i < 100; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      final audio = sent.single.documents.single;
+      expect(audio.mime, 'audio/wav');
+      expect(File(audio.path).lengthSync(), 16044);
+      expect(sent.single.text, isEmpty);
+    },
+  );
 
   testWidgets('ASR recordings can end as audio and keep the draft text', (
     tester,

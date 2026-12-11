@@ -13,6 +13,7 @@ typedef TokenUsageModel = ({int? window, UsagePrice? price});
 class MessageTokenUsage {
   const MessageTokenUsage({
     required this.turn,
+    this.subtaskTokens = 0,
     this.last,
     this.requests,
     this.durationMs,
@@ -23,7 +24,7 @@ class MessageTokenUsage {
     this.modelId,
   });
 
-  MessageTokenUsage.fromMessage(ChatMessage message)
+  MessageTokenUsage.fromMessage(ChatMessage message, {this.subtaskTokens = 0})
     : turn = message.tokenUsage,
       last = message.finishUsage,
       requests = message.requestCount,
@@ -34,6 +35,7 @@ class MessageTokenUsage {
       providerId = message.providerId,
       modelId = message.modelId;
 
+  final int subtaskTokens;
   final TokenUsage turn;
   final TokenUsage? last;
   final int? requests, durationMs, firstResponseMs, firstTokenMs;
@@ -46,7 +48,9 @@ class MessageTokenUsage {
 
   bool get canSwitchScope =>
       last != null &&
-      ((requests ?? 0) > 1 || turn.totalTokens != last!.totalTokens);
+      ((requests ?? 0) > 1 ||
+          subtaskTokens > 0 ||
+          turn.totalTokens != last!.totalTokens);
 
   double? get speed {
     final output = _turnUsage.completionTokens;
@@ -83,10 +87,14 @@ class MessageTokenUsage {
     TokenFooterItem item,
     AppLocalizations l,
     TokenUsage u,
-    UsagePrice? price,
-  ) => switch (item) {
+    UsagePrice? price, {
+    bool wholeTurn = true,
+  }) => switch (item) {
     TokenFooterItem.total => l.tokenDetailTotalTokens(
-      formatTokenCount(u.totalTokens, round: true),
+      formatTokenCount(
+        u.totalTokens + (wholeTurn ? subtaskTokens : 0),
+        round: true,
+      ),
     ),
     TokenFooterItem.inputOutput
         when u.promptTokens > 0 || u.completionTokens > 0 =>

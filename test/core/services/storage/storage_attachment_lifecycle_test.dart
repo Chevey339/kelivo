@@ -593,6 +593,61 @@ void main() {
     },
   );
 
+  for (final temporary in [false, true]) {
+    test(
+      'subtask citations protect files in the shared parent session (temporary=$temporary)',
+      () async {
+        final parent = temporary
+            ? await chat.createDraftConversation(
+                title: 'Temporary',
+                temporary: true,
+              )
+            : await chat.createConversation(title: 'Parent');
+        final origin = await chat.addMessage(
+          conversationId: parent.id,
+          role: 'assistant',
+          content: 'Delegated',
+        );
+        final child = Conversation(
+          title: 'Research',
+          extras: {
+            'subagent': {
+              'parent': parent.id,
+              'message': origin.id,
+              'shareParentFiles': true,
+            },
+          },
+        );
+        await chat.createSubtasks(parent.id, origin.id, [child]);
+        final file = await fixture.file(
+          'sessions/${parent.id}/outputs/report.txt',
+        );
+        await chat.addMessage(
+          conversationId: child.id,
+          role: 'assistant',
+          content: '[report](kelivo://chat/outputs/report.txt)',
+        );
+        await chat.addMessage(
+          conversationId: parent.id,
+          role: 'assistant',
+          content: '[delivered](kelivo://chat/${child.id}/outputs/report.txt)',
+        );
+        final usage = await StorageAttachmentUsage.load();
+        expect(usage.isInUse(file.path), isTrue);
+        expect(usage.conversationsFor(file.path).keys.toSet(), {
+          parent.id,
+          child.id,
+        });
+        expect(
+          usage.conversationsFor(
+            '${fixture.root.path}/sessions/${child.id}/outputs/report.txt',
+          ),
+          isEmpty,
+        );
+      },
+    );
+  }
+
   test(
     'empty-folder cleanup waits for a tool writer and preserves its new file',
     () async {

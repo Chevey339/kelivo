@@ -74,6 +74,16 @@ Future<List<AttachmentInfo>> syncAttachments(
   List<ChatMessage> messages, {
   String? requiredMessageId,
 }) {
+  final hasUploads = messages.any(
+    (message) =>
+        message.role == 'user' &&
+        message.parts.any(
+          (part) =>
+              part is FilePart && !part.unavailable ||
+              part is ImagePart && !part.unavailable,
+        ),
+  );
+  if (!hasUploads) return Future.value(const []);
   return _serializeSessionMutation(
     ctx.sessionDir,
     () => _syncAttachments(ctx, messages, requiredMessageId: requiredMessageId),

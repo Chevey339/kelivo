@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'dart:convert';
 import '../../utils/utf16_safe_cut.dart';
 import 'assistant_regex.dart';
@@ -68,6 +69,10 @@ class Assistant {
   final bool searchEnabled; // per-assistant external web search switch
   final List<String> mcpServerIds; // bound MCP server IDs
   final bool allowConversationMcp;
+  final bool delegationEnabled;
+  final List<String> delegateAssistantIds;
+  final bool availableAsSubagent;
+  final String subagentDescription;
   final List<String> localToolIds; // enabled local tool IDs
   /// Default workspace for new conversations started with this assistant.
   final String? defaultWorkspaceId;
@@ -138,6 +143,10 @@ class Assistant {
     this.searchEnabled = false,
     this.mcpServerIds = const <String>[],
     this.allowConversationMcp = false,
+    this.delegationEnabled = false,
+    this.delegateAssistantIds = const <String>[],
+    this.availableAsSubagent = false,
+    this.subagentDescription = '',
     this.localToolIds = const <String>[],
     this.defaultWorkspaceId,
     this.defaultWorkspaceSetup = DefaultWorkspaceSetup.automatic,
@@ -191,6 +200,10 @@ class Assistant {
     bool? searchEnabled,
     List<String>? mcpServerIds,
     bool? allowConversationMcp,
+    bool? delegationEnabled,
+    List<String>? delegateAssistantIds,
+    bool? availableAsSubagent,
+    String? subagentDescription,
     List<String>? localToolIds,
     String? defaultWorkspaceId,
     DefaultWorkspaceSetup? defaultWorkspaceSetup,
@@ -256,6 +269,10 @@ class Assistant {
       searchEnabled: searchEnabled ?? this.searchEnabled,
       mcpServerIds: mcpServerIds ?? this.mcpServerIds,
       allowConversationMcp: allowConversationMcp ?? this.allowConversationMcp,
+      delegationEnabled: delegationEnabled ?? this.delegationEnabled,
+      delegateAssistantIds: delegateAssistantIds ?? this.delegateAssistantIds,
+      availableAsSubagent: availableAsSubagent ?? this.availableAsSubagent,
+      subagentDescription: subagentDescription ?? this.subagentDescription,
       localToolIds: localToolIds ?? this.localToolIds,
       defaultWorkspaceId: clearDefaultWorkspaceId
           ? null
@@ -332,6 +349,10 @@ class Assistant {
     'searchEnabled': searchEnabled,
     'mcpServerIds': mcpServerIds,
     'allowConversationMcp': allowConversationMcp,
+    'delegationEnabled': delegationEnabled,
+    'delegateAssistantIds': delegateAssistantIds,
+    'availableAsSubagent': availableAsSubagent,
+    'subagentDescription': subagentDescription,
     'localToolIds': localToolIds,
     'defaultWorkspaceId': defaultWorkspaceId,
     'defaultWorkspaceSetup': defaultWorkspaceSetup.name,
@@ -399,6 +420,15 @@ class Assistant {
     mcpServerIds:
         (json['mcpServerIds'] as List?)?.cast<String>() ?? const <String>[],
     allowConversationMcp: json['allowConversationMcp'] as bool? ?? false,
+    delegationEnabled: json['delegationEnabled'] == true,
+    delegateAssistantIds:
+        (json['delegateAssistantIds'] as List?)?.whereType<String>().toList() ??
+        const [],
+    availableAsSubagent: json['availableAsSubagent'] == true,
+    subagentDescription: (json['subagentDescription'] as String? ?? '')
+        .characters
+        .take(300)
+        .toString(),
     localToolIds:
         (json['localToolIds'] as List?)?.cast<String>() ?? const <String>[],
     defaultWorkspaceId: json['defaultWorkspaceId'] as String?,

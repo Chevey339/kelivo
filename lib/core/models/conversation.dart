@@ -77,6 +77,22 @@ class Conversation extends HiveObject {
   // legacy adapter must stay frozen, and Hive source data predates extras.
   final Map<String, dynamic> extras;
 
+  /// The on-disk owner of /chat. Subtasks keep their own message history and
+  /// tool permissions even when they share a file session with their parent.
+  String get fileSessionId => fileSessionIdFor(id, extras);
+
+  static String fileSessionIdFor(String id, Map<String, dynamic> extras) {
+    if (extras['subagent']
+        case {'shareParentFiles': true, 'parent': final String parent}
+        when parent.isNotEmpty &&
+            parent != '.' &&
+            parent != '..' &&
+            !parent.contains(RegExp(r'[/\\:\x00]'))) {
+      return parent;
+    }
+    return id;
+  }
+
   Conversation({
     String? id,
     required this.title,

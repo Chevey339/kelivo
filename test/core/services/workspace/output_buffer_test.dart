@@ -103,7 +103,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('kelivo_offload_');
       addTearDown(() => dir.delete(recursive: true));
       final result = await ToolOutputOffloader.maybeOffload(
-        toolCallId: 't1',
+        runId: 't1',
         stdout: 'hello',
         stderr: '',
         outputsDir: dir,
@@ -120,7 +120,7 @@ void main() {
         final stdout = 'S' * 40 * 1024;
         final stderr = 'E' * 1024;
         final result = await ToolOutputOffloader.maybeOffload(
-          toolCallId: 'big1',
+          runId: 'big1',
           stdout: stdout,
           stderr: stderr,
           outputsDir: dir,

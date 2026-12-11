@@ -19434,6 +19434,148 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
+
+  @override
+  String get subagentDelegation => '委派';
+
+  @override
+  String get subagentEnable => '允许委派子任务';
+
+  @override
+  String get subagentEnableHelp => '把独立任务交给子代理，并收回结论。';
+
+  @override
+  String get subagentEligible => '可被委派';
+
+  @override
+  String get subagentRole => '作为子代理';
+
+  @override
+  String get subagentEligibleHelp => '允许其他助手把任务交给它，也可以用 @ 点名。';
+
+  @override
+  String get subagentDescriptionHelp => '主助手根据简介选择子代理。';
+
+  @override
+  String get subagentRoster => '可以交给谁';
+
+  @override
+  String get subagentGeneral => '通用子代理';
+
+  @override
+  String get subagentGeneralHelp => '沿用当前模型和工具';
+
+  @override
+  String get subagentDescription => '简介';
+
+  @override
+  String get subagentDescriptionHint => '写一句适合交给它的任务';
+
+  @override
+  String get subagentRunSettings => '运行设置 · 所有助手共用';
+
+  @override
+  String subagentGroupWorking(int count) {
+    return '$count 个子任务';
+  }
+
+  @override
+  String get subagentGenerate => '根据提示词生成';
+
+  @override
+  String get subagentConcurrency => '同时运行';
+
+  @override
+  String get subagentRounds => '单个任务的请求轮数上限';
+
+  @override
+  String get subagentPlanning => '正在拆分任务';
+
+  @override
+  String subagentGroup(int count) {
+    return '委派了 $count 个子任务';
+  }
+
+  @override
+  String get subagentQueued => '排队中';
+
+  @override
+  String get subagentRunning => '正在处理';
+
+  @override
+  String get subagentApproval => '等待审批';
+
+  @override
+  String get subagentCompleted => '已完成';
+
+  @override
+  String get subagentFailed => '失败';
+
+  @override
+  String subagentFailedCount(int count) {
+    return '$count 个失败';
+  }
+
+  @override
+  String get subagentStopped => '已停止';
+
+  @override
+  String get subagentInterrupted => '已中断';
+
+  @override
+  String get subagentLimit => '已到上限';
+
+  @override
+  String get subagentStop => '停止子任务';
+
+  @override
+  String get subagentContinue => '继续子任务';
+
+  @override
+  String get subagentFollowUp => '接着问子代理';
+
+  @override
+  String get subagentSteer => '补充要求';
+
+  @override
+  String get subagentPromote => '转成独立对话';
+
+  @override
+  String subagentBackground(int count) {
+    return '$count 个后台子任务';
+  }
+
+  @override
+  String get subagentReport => '子代理报告';
+
+  @override
+  String get subagentReportReady => '子代理的结果已就绪。';
+
+  @override
+  String get subagentNotificationHelp => '离开当前对话后，后台子任务完成时通知你。';
+
+  @override
+  String get subagentBrief => '任务说明';
+
+  @override
+  String get subagentMention => '交给子代理';
+
+  @override
+  String get subagentGone => '这个子任务已移除。';
+
+  @override
+  String get subagentContinuePrompt => '请从已有进度继续完成子任务，并交回结论。';
+
+  @override
+  String get subagentUsagePurpose => '子任务';
+
+  @override
+  String subagentQueueAhead(int count) {
+    return '排队中 · 前面还有 $count 个';
+  }
+
+  @override
+  String get subagentSend => '发送要求';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -38866,6 +39008,148 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
+
+  @override
+  String get subagentDelegation => '委派';
+
+  @override
+  String get subagentEnable => '允许委派子任务';
+
+  @override
+  String get subagentEnableHelp => '把独立任务交给子代理，并收回结论。';
+
+  @override
+  String get subagentEligible => '可被委派';
+
+  @override
+  String get subagentRole => '作为子代理';
+
+  @override
+  String get subagentEligibleHelp => '允许其他助手把任务交给它，也可以用 @ 点名。';
+
+  @override
+  String get subagentDescriptionHelp => '主助手根据简介选择子代理。';
+
+  @override
+  String get subagentRoster => '可以交给谁';
+
+  @override
+  String get subagentGeneral => '通用子代理';
+
+  @override
+  String get subagentGeneralHelp => '沿用当前模型和工具';
+
+  @override
+  String get subagentDescription => '简介';
+
+  @override
+  String get subagentDescriptionHint => '写一句适合交给它的任务';
+
+  @override
+  String get subagentRunSettings => '运行设置 · 所有助手共用';
+
+  @override
+  String subagentGroupWorking(int count) {
+    return '$count 个子任务';
+  }
+
+  @override
+  String get subagentGenerate => '根据提示词生成';
+
+  @override
+  String get subagentConcurrency => '同时运行';
+
+  @override
+  String get subagentRounds => '单个任务的请求轮数上限';
+
+  @override
+  String get subagentPlanning => '正在拆分任务';
+
+  @override
+  String subagentGroup(int count) {
+    return '委派了 $count 个子任务';
+  }
+
+  @override
+  String get subagentQueued => '排队中';
+
+  @override
+  String get subagentRunning => '正在处理';
+
+  @override
+  String get subagentApproval => '等待审批';
+
+  @override
+  String get subagentCompleted => '已完成';
+
+  @override
+  String get subagentFailed => '失败';
+
+  @override
+  String subagentFailedCount(int count) {
+    return '$count 个失败';
+  }
+
+  @override
+  String get subagentStopped => '已停止';
+
+  @override
+  String get subagentInterrupted => '已中断';
+
+  @override
+  String get subagentLimit => '已到上限';
+
+  @override
+  String get subagentStop => '停止子任务';
+
+  @override
+  String get subagentContinue => '继续子任务';
+
+  @override
+  String get subagentFollowUp => '接着问子代理';
+
+  @override
+  String get subagentSteer => '补充要求';
+
+  @override
+  String get subagentPromote => '转成独立对话';
+
+  @override
+  String subagentBackground(int count) {
+    return '$count 个后台子任务';
+  }
+
+  @override
+  String get subagentReport => '子代理报告';
+
+  @override
+  String get subagentReportReady => '子代理的结果已就绪。';
+
+  @override
+  String get subagentNotificationHelp => '离开当前对话后，后台子任务完成时通知你。';
+
+  @override
+  String get subagentBrief => '任务说明';
+
+  @override
+  String get subagentMention => '交给子代理';
+
+  @override
+  String get subagentGone => '这个子任务已移除。';
+
+  @override
+  String get subagentContinuePrompt => '请从已有进度继续完成子任务，并交回结论。';
+
+  @override
+  String get subagentUsagePurpose => '子任务';
+
+  @override
+  String subagentQueueAhead(int count) {
+    return '排队中 · 前面还有 $count 个';
+  }
+
+  @override
+  String get subagentSend => '发送要求';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -58413,4 +58697,156 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get appControlUndoHistoryFailed => '已復原變更，但聊天無法儲存更新後的步驟。';
+
+  @override
+  String get subagentDelegation => '委派';
+
+  @override
+  String get subagentEnable => '允許委派子任務';
+
+  @override
+  String get subagentEnableHelp => '把獨立任務交給子代理，並收回結論。';
+
+  @override
+  String get subagentEligible => '可被委派';
+
+  @override
+  String get subagentRole => '作為子代理';
+
+  @override
+  String get subagentEligibleHelp => '允許其他助手將任務交給它，也可以用 @ 點名。';
+
+  @override
+  String get subagentDescriptionHelp => '協助其他助理判斷何時委派。';
+
+  @override
+  String get subagentRoster => '可用的子代理';
+
+  @override
+  String get subagentGeneral => '通用子代理';
+
+  @override
+  String get subagentGeneralHelp => '沿用目前模型和工具';
+
+  @override
+  String get subagentDescription => '簡介';
+
+  @override
+  String get subagentDescriptionHint => '這個助理適合處理哪些任務？';
+
+  @override
+  String get subagentRunSettings => '所有助理的執行設定';
+
+  @override
+  String subagentGroupWorking(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個子任務',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentGenerate => '根據提示詞生成';
+
+  @override
+  String get subagentConcurrency => '同時執行';
+
+  @override
+  String get subagentRounds => '每個子任務的模型請求次數';
+
+  @override
+  String get subagentPlanning => '正在拆分任務';
+
+  @override
+  String subagentGroup(int count) {
+    return '委派了 $count 個子任務';
+  }
+
+  @override
+  String get subagentQueued => '排隊中';
+
+  @override
+  String get subagentRunning => '正在處理';
+
+  @override
+  String get subagentApproval => '等待核准';
+
+  @override
+  String get subagentCompleted => '已完成';
+
+  @override
+  String get subagentFailed => '失敗';
+
+  @override
+  String subagentFailedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個失敗',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentStopped => '已停止';
+
+  @override
+  String get subagentInterrupted => '已中斷';
+
+  @override
+  String get subagentLimit => '已達上限';
+
+  @override
+  String get subagentStop => '停止子任務';
+
+  @override
+  String get subagentContinue => '繼續子任務';
+
+  @override
+  String get subagentFollowUp => '接著問子代理';
+
+  @override
+  String get subagentSteer => '補充要求';
+
+  @override
+  String get subagentPromote => '轉為獨立對話';
+
+  @override
+  String subagentBackground(int count) {
+    return '$count 個背景子任務';
+  }
+
+  @override
+  String get subagentReport => '子代理報告';
+
+  @override
+  String get subagentReportReady => '子代理的結果已就緒。';
+
+  @override
+  String get subagentNotificationHelp => '離開當前對話後，後台子任務完成時通知你。';
+
+  @override
+  String get subagentBrief => '任務說明';
+
+  @override
+  String get subagentMention => '交給子代理';
+
+  @override
+  String get subagentGone => '這個子任務已移除。';
+
+  @override
+  String get subagentContinuePrompt => '請從現有進度繼續完成子任務，並交回結論。';
+
+  @override
+  String get subagentUsagePurpose => '子任務';
+
+  @override
+  String subagentQueueAhead(int count) {
+    return '排隊中 · 前面還有 $count 個';
+  }
+
+  @override
+  String get subagentSend => '傳送指示';
 }

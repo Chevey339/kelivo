@@ -37,6 +37,7 @@ Future<FileSystemEntity?> _resolveLinkedEntry(
     if (workspaces == null) return null;
     resolver = FileLinkResolver(
       workspaces: workspaces,
+      conversationById: chat?.getConversation,
       externalMounts: context.read<ExternalMountsProvider?>(),
     );
   }

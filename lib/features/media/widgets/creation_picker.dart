@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'creation_controls.dart';
+import '../../../shared/widgets/plain_text_input.dart';
 
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/sliding_segmented_tabs.dart';
@@ -362,6 +363,121 @@ Future<T?> showCreationDialog<T>(
       );
     },
   );
+}
+
+/// The creation page's single-field dialog, also used by desktop number settings.
+Future<String?> showCreationTextDialog(
+  BuildContext context, {
+  required String title,
+  required TextEditingValue initialValue,
+  String? hint,
+  TextInputType? keyboardType,
+  bool Function(String)? isValid,
+  String? clearLabel,
+}) => showCreationDialog<String>(
+  context,
+  maxWidth: 380,
+  child: _CreationTextForm(
+    title: title,
+    initialValue: initialValue,
+    hint: hint,
+    keyboardType: keyboardType,
+    isValid: isValid,
+    clearLabel: clearLabel,
+  ),
+);
+
+class _CreationTextForm extends StatefulWidget {
+  const _CreationTextForm({
+    required this.title,
+    required this.initialValue,
+    this.hint,
+    this.keyboardType,
+    this.isValid,
+    this.clearLabel,
+  });
+  final String title;
+  final TextEditingValue initialValue;
+  final String? hint, clearLabel;
+  final TextInputType? keyboardType;
+  final bool Function(String)? isValid;
+  @override
+  State<_CreationTextForm> createState() => _CreationTextFormState();
+}
+
+class _CreationTextFormState extends State<_CreationTextForm> {
+  late final _text = TextEditingController.fromValue(widget.initialValue);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _submit(String value) {
+    if (widget.isValid?.call(value) ?? true) Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = MaterialLocalizations.of(context);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.title,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
+          PlainTextInput(
+            controller: _text,
+            autofocus: true,
+            placeholder: widget.hint,
+            keyboardType: widget.keyboardType,
+            textInputAction: TextInputAction.done,
+            onSubmitted: _submit,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: context.appColors.surfaceFill,
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              if (widget.clearLabel case final clear?)
+                CreationAction(
+                  onPressed: () => Navigator.of(context).pop(''),
+                  child: Text(clear),
+                ),
+              CreationAction(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(l.cancelButtonLabel),
+              ),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _text,
+                builder: (_, value, label) => CreationAction(
+                  tone: CreationActionTone.primary,
+                  onPressed: (widget.isValid?.call(value.text) ?? true)
+                      ? () => _submit(value.text)
+                      : null,
+                  child: label!,
+                ),
+                child: Text(l.saveButtonLabel),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Future<void> showCreationActions(

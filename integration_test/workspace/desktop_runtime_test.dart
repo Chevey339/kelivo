@@ -258,7 +258,7 @@ Future<void> _largeOutputOffload(
   expect(stdoutBuf.truncated, isTrue);
 
   final offload = await ToolOutputOffloader.maybeOffload(
-    toolCallId: 'seq-large',
+    runId: 'seq-large',
     stdout: utf8.decode(fullStdout.takeBytes()),
     stderr: '',
     outputsDir: outputsDir,

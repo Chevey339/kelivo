@@ -356,6 +356,7 @@ class _RoundCall implements ToolApprovalWait {
   final EmitToolCall call;
   late final List<AppResourceAccess>? accesses;
   bool conflicts(_RoundCall other) {
+    if (call.name == 'delegate' && other.call.name == 'delegate') return false;
     final mine = accesses, theirs = other.accesses;
     return mine == null ||
         theirs == null ||

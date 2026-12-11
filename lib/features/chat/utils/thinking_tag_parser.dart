@@ -50,10 +50,66 @@ class ThinkingTagParseRanges {
   bool get hasThinking => thinkingTexts.isNotEmpty || hiddenRanges.isNotEmpty;
 }
 
+const _thinkTags = {
+  '<think>': '</think>',
+  '<thinking>': '</thinking>',
+  '<thought>': '</thought>',
+  '<|channel>thought': '<channel|>',
+};
 final _legacyThinkOpenTagRe = RegExp(
-  r'<(think|thinking|thought)>|<\|channel>thought',
+  _thinkTags.keys.map(RegExp.escape).join('|'),
   caseSensitive: false,
 );
+final _closePatterns = {
+  for (final tag in _thinkTags.values)
+    tag: RegExp(RegExp.escape(tag), caseSensitive: false),
+};
+final _maxOpenLength = _thinkTags.keys.fold<int>(
+  0,
+  (max, tag) => tag.length > max ? tag.length : max,
+);
+
+/// Extract visible text from successive model deltas without retaining a
+/// reasoning block. Only a possible unfinished tag crosses chunk boundaries.
+class StreamingThinkingTagFilter {
+  String _pending = '';
+  String? _close;
+  bool get thinking => _close != null;
+
+  String add(String delta) {
+    if (_pending.isEmpty && !delta.contains('<')) return thinking ? '' : delta;
+    final input = _pending.isEmpty ? delta : _pending + delta;
+    _pending = '';
+    final visible = StringBuffer();
+    var start = 0;
+    while (start < input.length) {
+      final close = _close;
+      final pattern = close == null
+          ? _legacyThinkOpenTagRe
+          : _closePatterns[close]!;
+      final match = pattern.allMatches(input, start).firstOrNull;
+      if (match != null) {
+        if (close == null) visible.write(input.substring(start, match.start));
+        _close = close == null ? _thinkTags[match[0]!.toLowerCase()] : null;
+        start = match.end;
+        continue;
+      }
+      var end = input.length;
+      final tail = input.lastIndexOf('<');
+      if (tail >= start && end - tail < (close?.length ?? _maxOpenLength)) {
+        final suffix = input.substring(tail).toLowerCase();
+        if (close?.startsWith(suffix) ??
+            _thinkTags.keys.any((tag) => tag.startsWith(suffix))) {
+          _pending = input.substring(tail);
+          end = tail;
+        }
+      }
+      if (close == null) visible.write(input.substring(start, end));
+      break;
+    }
+    return visible.toString();
+  }
+}
 
 class ThinkingTagParser {
   /// Test hook: number of [parseLegacyInlineBlocks] executions.
@@ -94,10 +150,9 @@ class ThinkingTagParser {
 
       final openStart = openMatch.start;
       final openEnd = openMatch.end;
-      final tagName = openMatch.group(1)?.toLowerCase();
-      final closeTag = tagName == null ? '<channel|>' : '</$tagName>';
+      final closeTag = _thinkTags[openMatch[0]!.toLowerCase()]!;
       final closeMatch = _nextOutside(
-        RegExp(RegExp.escape(closeTag), caseSensitive: false),
+        _closePatterns[closeTag]!,
         input,
         openEnd,
         protectedRanges,

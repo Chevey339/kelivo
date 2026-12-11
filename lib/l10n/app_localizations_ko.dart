@@ -20047,4 +20047,169 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       '변경 사항은 실행 취소되었지만, 채팅에서 업데이트된 단계를 저장하지 못했습니다.';
+
+  @override
+  String get subagentDelegation => '위임';
+
+  @override
+  String get subagentEnable => '하위 작업 위임';
+
+  @override
+  String get subagentEnableHelp => '독립적인 작업을 하위 에이전트에게 맡기고 결론을 받아옵니다.';
+
+  @override
+  String get subagentEligible => '하위 에이전트로 사용 가능';
+
+  @override
+  String get subagentRole => '하위 에이전트로서';
+
+  @override
+  String get subagentEligibleHelp => '다른 어시스턴트가 작업을 맡기거나 @로 호출할 수 있도록 허용합니다.';
+
+  @override
+  String get subagentDescriptionHelp => '다른 어시스턴트가 위임 시점을 결정하는 데 도움을 줍니다.';
+
+  @override
+  String get subagentRoster => '사용 가능한 하위 에이전트';
+
+  @override
+  String get subagentGeneral => '범용 하위 에이전트';
+
+  @override
+  String get subagentGeneralHelp => '현재 모델과 도구를 사용합니다';
+
+  @override
+  String get subagentDescription => '설명';
+
+  @override
+  String get subagentDescriptionHint => '이 어시스턴트는 어떤 작업에 적합한가요?';
+
+  @override
+  String get subagentRunSettings => '모든 어시스턴트의 실행 설정';
+
+  @override
+  String subagentGroupWorking(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개의 하위 작업',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentGenerate => '지시문에서 생성';
+
+  @override
+  String get subagentConcurrency => '동시 하위 작업';
+
+  @override
+  String get subagentRounds => '하위 작업당 모델 요청 수';
+
+  @override
+  String get subagentPlanning => '작업 분할 중';
+
+  @override
+  String subagentGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '하위 작업 $count개 위임됨',
+      one: '하위 작업 1개 위임됨',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentQueued => '대기 중';
+
+  @override
+  String get subagentRunning => '처리 중';
+
+  @override
+  String get subagentApproval => '승인 대기 중';
+
+  @override
+  String get subagentCompleted => '완료됨';
+
+  @override
+  String get subagentFailed => '실패함';
+
+  @override
+  String subagentFailedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 실패',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentStopped => '중지됨';
+
+  @override
+  String get subagentInterrupted => '중단됨';
+
+  @override
+  String get subagentLimit => '요청 한도 도달';
+
+  @override
+  String get subagentStop => '하위 작업 중지';
+
+  @override
+  String get subagentContinue => '하위 작업 계속';
+
+  @override
+  String get subagentFollowUp => '추가 질문하기';
+
+  @override
+  String get subagentSteer => '지시 추가';
+
+  @override
+  String get subagentPromote => '별도 대화로 유지';
+
+  @override
+  String subagentBackground(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '백그라운드 하위 작업 $count개',
+      one: '백그라운드 하위 작업 1개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentReport => '하위 에이전트 보고서';
+
+  @override
+  String get subagentReportReady => '하위 에이전트 결과가 준비되었습니다.';
+
+  @override
+  String get subagentNotificationHelp =>
+      '대화를 벗어나 있는 동안 백그라운드 하위 작업이 완료되면 알림을 받습니다.';
+
+  @override
+  String get subagentBrief => '작업 설명';
+
+  @override
+  String get subagentMention => '위임 대상';
+
+  @override
+  String get subagentGone => '이 하위 작업은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String get subagentContinuePrompt => '기존 진행 상황에서 맡은 작업을 계속 수행하고 결론을 반환하세요.';
+
+  @override
+  String get subagentUsagePurpose => '하위 작업';
+
+  @override
+  String subagentQueueAhead(int count) {
+    return '대기 중 · 앞에 $count개';
+  }
+
+  @override
+  String get subagentSend => '지시 보내기';
 }

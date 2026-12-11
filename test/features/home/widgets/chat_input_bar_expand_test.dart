@@ -1,3 +1,4 @@
+import 'package:Kelivo/core/models/assistant.dart';
 import 'dart:async';
 
 import '../../../support/business_test_harness.dart';
@@ -42,6 +43,8 @@ void main() {
     TextEditingController controller, {
     ChatInputSubmissionResult sendResult = ChatInputSubmissionResult.rejected,
     bool showBar = true,
+    bool showTools = false,
+    AssistantProvider? assistants,
     List<ChatInputData>? submissions,
     ChatInputBarController? mediaController,
     Future<ChatInputSubmissionResult> Function(ChatInputData data)? onSend,
@@ -56,9 +59,9 @@ void main() {
         providers: [
           ChangeNotifierProvider.value(value: settings),
           ChangeNotifierProvider.value(
-            value: AssistantProvider(
-              preferences: createBusinessTestPreferences(),
-            ),
+            value:
+                assistants ??
+                AssistantProvider(preferences: createBusinessTestPreferences()),
           ),
         ],
         child: MaterialApp(
@@ -75,6 +78,7 @@ void main() {
                   child: showBar
                       ? ChatInputBar(
                           key: barKey,
+                          showToolsButton: showTools,
                           controller: controller,
                           focusNode: focusNode,
                           mediaController: mediaController,
@@ -371,6 +375,116 @@ void main() {
     expect(barHeight(tester), collapsedHeight);
     expect(events, [true, false]);
   });
+
+  testWidgets(
+    'at mention keyboard selection names the eligible subagent without submitting',
+    (tester) async {
+      final text = TextEditingController();
+      addTearDown(text.dispose);
+      final submissions = <ChatInputData>[];
+      final storage = await createBusinessTestHarness(
+        initial: {
+          'assistants_v1': Assistant.encodeList(const [
+            Assistant(
+              id: 'main',
+              name: 'Parent',
+              delegationEnabled: true,
+              delegateAssistantIds: ['reviewer'],
+            ),
+            Assistant(
+              id: 'reviewer',
+              name: 'Reviewer',
+              availableAsSubagent: true,
+              subagentDescription: 'Review a draft',
+            ),
+          ]),
+          'current_assistant_id_v1': 'main',
+        },
+      );
+      final assistants = AssistantProvider(preferences: storage.preferences);
+      await assistants.loaded;
+      await pumpBar(
+        tester,
+        text,
+        showTools: true,
+        submissions: submissions,
+        assistants: assistants,
+      );
+      await tester.enterText(find.byType(TextField), '请@');
+      await tester.pumpAndSettle();
+      expect(find.text('Reviewer'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(text.text, '请@Reviewer ');
+      expect(submissions, isEmpty);
+      expect(find.text('Review a draft'), findsNothing);
+      await tester.enterText(find.byType(TextField), '@');
+      await tester.pumpAndSettle();
+      final general = find.text('General subagent');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(general));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(text.text, '@general ');
+      expect(submissions, isEmpty);
+      await mouse.removePointer();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+  testWidgets(
+    'iOS mention menu keeps the composer in place and can be tapped while the keyboard resizes',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final text = TextEditingController();
+      addTearDown(text.dispose);
+      final storage = await createBusinessTestHarness(
+        initial: {
+          'assistants_v1': Assistant.encodeList(const [
+            Assistant(
+              id: 'main',
+              name: 'Parent',
+              delegationEnabled: true,
+              delegateAssistantIds: ['editor'],
+            ),
+            Assistant(id: 'editor', name: 'Editor', availableAsSubagent: true),
+          ]),
+          'current_assistant_id_v1': 'main',
+        },
+      );
+      final assistants = AssistantProvider(preferences: storage.preferences);
+      await assistants.loaded;
+      await pumpBar(tester, text, showTools: true, assistants: assistants);
+      await tester.tap(find.byType(TextField));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 296);
+      await tester.pumpAndSettle();
+      final originalHeight = barHeight(tester);
+      await tester.enterText(find.byType(TextField), '请@');
+      await tester.pumpAndSettle();
+      expect(barHeight(tester), originalHeight);
+      expect(find.text('Editor').hitTestable(), findsOneWidget);
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 244);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 296);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editor'));
+      await tester.pumpAndSettle();
+      expect(text.text, '请@Editor ');
+      expect(find.text('Editor'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('long drafts keep expansion and app send shortcuts', (
     tester,

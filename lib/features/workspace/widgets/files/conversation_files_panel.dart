@@ -173,11 +173,13 @@ class ConversationFilesPanelState extends State<ConversationFilesPanel> {
       final runtime =
           context.read<WorkspaceRuntimeProvider?>() ??
           WorkspaceRuntimeProvider();
-      final session = await AppDirectories.sessionDir(conversationId);
+      final conversation = chat.getConversation(conversationId);
+      final session = await AppDirectories.sessionDir(
+        conversation?.fileSessionId ?? conversationId,
+      );
       if (!mounted || serial != _loadSerial) return;
       final attachments = Directory('${session.path}/attachments');
       final outputs = Directory('${session.path}/outputs');
-      final conversation = chat.getConversation(conversationId);
       final binding = WorkspaceBinding.fromExtras(
         conversation?.extras ?? const <String, dynamic>{},
       );

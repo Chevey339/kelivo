@@ -10,10 +10,11 @@ class ChatInputOverlayLayout extends StatelessWidget {
     this.foreground,
     this.backgroundImageActive = false,
     this.editingUserMessage = false,
+    this.bottomFadeHeight = 180,
   });
 
   static const double _topOverlayTailHeight = 16;
-  static const double _bottomOverlayFadeHeight = 180;
+  final double bottomFadeHeight;
   // Leaves room for badges riding 12px above the composer's top edge.
   static const double _bottomOverlayTopGap = 12;
 
@@ -45,7 +46,7 @@ class ChatInputOverlayLayout extends StatelessWidget {
           0.0,
           size.height,
         );
-        final bottomHeight = _bottomOverlayFadeHeight.clamp(0.0, size.height);
+        final bottomHeight = bottomFadeHeight.clamp(0.0, size.height);
 
         return Stack(
           children: [
@@ -101,9 +102,9 @@ class ChatInputOverlayLayout extends StatelessWidget {
                       backgroundSize: backgroundSize,
                       shaderRect: Rect.fromLTWH(
                         0,
-                        bottomHeight - _bottomOverlayFadeHeight,
+                        bottomHeight - bottomFadeHeight,
                         size.width,
-                        _bottomOverlayFadeHeight,
+                        bottomFadeHeight,
                       ),
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
@@ -118,12 +119,12 @@ class ChatInputOverlayLayout extends StatelessWidget {
                       child: topBackground!,
                     )
                   else if (!backgroundImageActive)
-                    const Positioned(
+                    Positioned(
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      height: _bottomOverlayFadeHeight,
-                      child: _BottomOverlayFade(),
+                      height: bottomFadeHeight,
+                      child: const _BottomOverlayFade(),
                     ),
                   if (foreground != null) Positioned.fill(child: foreground!),
                 ],

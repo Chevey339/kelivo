@@ -163,9 +163,23 @@ class StreamController {
   final Map<String, _StreamSmoothState> _streamSmoothStates =
       <String, _StreamSmoothState>{};
   bool _presentationEnabled = true;
+  final _subtaskViews = <Object, String>{};
 
   bool _isPresented(String conversationId) =>
-      _presentationEnabled && getCurrentConversationId() == conversationId;
+      (_presentationEnabled && getCurrentConversationId() == conversationId) ||
+      _subtaskViews.containsValue(conversationId);
+
+  /// A visible transcript can stream alongside the main chat on desktop or
+  /// in place of the covered home route on mobile.
+  void setSubtaskView(Object view, String? conversationId) {
+    if (_subtaskViews[view] == conversationId) return;
+    if (conversationId == null) {
+      _subtaskViews.remove(view);
+    } else {
+      _subtaskViews[view] = conversationId;
+    }
+    refreshPresentation();
+  }
 
   /// Pause presentation while the home route/app is hidden; ingestion continues.
   void setPresentationEnabled(bool enabled) {
@@ -614,13 +628,16 @@ class StreamController {
     state.reasoningDirty = false;
     state.reasoningActivityDirty = false;
     state.partsDirty = false;
-    state.updateMessageInList?.call(
-      messageId,
-      state.targetContent,
-      state.totalTokens,
-    );
-    onMessagePresented?.call(messageId);
-    onStreamTick?.call();
+    if (_presentationEnabled &&
+        getCurrentConversationId() == state.conversationId) {
+      state.updateMessageInList?.call(
+        messageId,
+        state.targetContent,
+        state.totalTokens,
+      );
+      onMessagePresented?.call(messageId);
+      onStreamTick?.call();
+    }
   }
 
   /// Let the smooth-stream buffer catch up before the reply is finalized.
@@ -963,10 +980,12 @@ class StreamController {
     final name = current.toolName.isNotEmpty
         ? current.toolName
         : (state.pendingToolNames[id] ?? '');
-    final preview = workspaceToolPreviewArguments(
-      name,
-      state.partsHandler.toolInputHead(id),
-    );
+    final preview = name == 'delegate'
+        ? state.partsHandler.delegatePreview(id)
+        : workspaceToolPreviewArguments(
+            name,
+            state.partsHandler.toolInputHead(id),
+          );
     if (name == current.toolName &&
         (preview == null || mapEquals(preview, current.arguments))) {
       return;
@@ -1669,6 +1688,7 @@ class StreamController {
 
   /// Dispose of all resources.
   void dispose() {
+    _subtaskViews.clear();
     _cancelAllTimers();
     streamingContentNotifier.dispose();
   }

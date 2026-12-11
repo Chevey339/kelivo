@@ -64,6 +64,50 @@ void main() {
   }
 
   testWidgets(
+    'only visible subtask transcripts stream, independently of the home route',
+    (tester) async {
+      var parentTicks = 0;
+      final controller = buildController(
+        currentConversationId: 'parent',
+        onStreamTick: () => parentTicks++,
+      );
+      addTearDown(controller.dispose);
+      final builds = <String>[];
+      void queue(String id) => controller.scheduleThrottledUpdate(
+        id,
+        id,
+        () {
+          builds.add(id);
+          return 'text';
+        },
+        updateMessageInList: (_, _, _) {},
+        totalTokens: 3,
+      );
+      final view = Object();
+      controller.setPresentationEnabled(false);
+      for (final id in ['parent', 'one', 'two']) {
+        queue(id);
+      }
+      controller.setSubtaskView(view, 'one');
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(builds, ['one']);
+      expect(
+        controller.streamingContentNotifier.getNotifier('one').value.content,
+        'text',
+      );
+      expect(parentTicks, 0);
+      controller.setSubtaskView(view, null);
+      queue('one');
+      controller.setSubtaskView(view, 'two');
+      controller.setPresentationEnabled(true);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(builds.skip(1), unorderedEquals(['parent', 'two']));
+      expect(parentTicks, 1);
+      controller.setSubtaskView(view, null);
+    },
+  );
+
+  testWidgets(
     'hidden reasoning and tool updates deliver one height invalidation on resume',
     (tester) async {
       final settings = SettingsProvider(createBusinessTestPreferences());

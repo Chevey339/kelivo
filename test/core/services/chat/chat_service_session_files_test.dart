@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Kelivo/core/database/app_database.dart';
+import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/quote_ref.dart';
 import 'package:Kelivo/core/models/workspace.dart';
@@ -78,6 +79,124 @@ void main() {
     ),
     sessionDir: session,
     outputsDir: Directory('${session.path}/outputs'),
+  );
+
+  for (final temporary in [false, true]) {
+    test(
+      'promoting a subagent copies only its referenced shared session files (temporary=$temporary)',
+      () async {
+        final parent = temporary
+            ? await chat.createDraftConversation(
+                title: 'Temporary',
+                temporary: true,
+              )
+            : await chat.createConversation(title: 'Parent');
+        final origin = await chat.addMessage(
+          conversationId: parent.id,
+          role: 'assistant',
+          content: 'Delegated',
+        );
+        final child = Conversation(
+          title: 'Child',
+          extras: {
+            'subagent': {
+              'parent': parent.id,
+              'message': origin.id,
+              'shareParentFiles': true,
+            },
+          },
+        );
+        await chat.createSubtasks(parent.id, origin.id, [child]);
+        final session = await AppDirectories.sessionDir(parent.id);
+        for (final name in [
+          'implicit.txt',
+          'explicit.txt',
+          'parent.txt',
+          'private.txt',
+        ]) {
+          await File(
+            '${session.path}/outputs/$name',
+          ).writeAsString('shared $name');
+        }
+        final stale = await AppDirectories.sessionDir(child.id);
+        await File(
+          '${stale.path}/outputs/implicit.txt',
+        ).writeAsString('wrong owner');
+        await chat.addMessage(
+          conversationId: child.id,
+          role: 'assistant',
+          content:
+              '[implicit](kelivo://chat/outputs/implicit.txt) '
+              '[child](kelivo://chat/${child.id}/outputs/explicit.txt) '
+              '[parent](kelivo://chat/${parent.id}/outputs/parent.txt) '
+              '[unrelated](kelivo://chat/other/outputs/private.txt)',
+        );
+        final copy = temporary
+            ? await chat.forkConversationFromMessages(
+                title: child.title,
+                assistantId: child.assistantId,
+                sourceMessages: await chat.loadMessages(child.id),
+                activate: false,
+              )
+            : (await chat.duplicateConversation(child.id))!;
+        await chat.deleteConversation(parent.id);
+        final text = (await chat.loadMessages(copy.id)).single.content;
+        expect(text, contains('kelivo://chat/${copy.id}/outputs/explicit.txt'));
+        expect(text, contains('kelivo://chat/${copy.id}/outputs/parent.txt'));
+        expect(text, contains('kelivo://chat/other/outputs/private.txt'));
+        final target = await AppDirectories.sessionDir(copy.id);
+        for (final name in ['implicit.txt', 'explicit.txt', 'parent.txt']) {
+          expect(
+            await File('${target.path}/outputs/$name').readAsString(),
+            'shared $name',
+          );
+        }
+        expect(
+          await File('${target.path}/outputs/private.txt').exists(),
+          isFalse,
+        );
+      },
+    );
+  }
+
+  test(
+    'an existing child keeps files from its own session when promoted',
+    () async {
+      final parent = await chat.createConversation(title: 'Parent');
+      final origin = await chat.addMessage(
+        conversationId: parent.id,
+        role: 'assistant',
+        content: 'Assignment',
+      );
+      final child = Conversation(
+        title: 'Child',
+        extras: {
+          'subagent': {'parent': parent.id, 'message': origin.id},
+        },
+      );
+      await chat.createSubtasks(parent.id, origin.id, [child]);
+      for (final owner in [parent.id, child.id]) {
+        final dir = await AppDirectories.sessionDir(owner);
+        await File('${dir.path}/outputs/report.txt').writeAsString(owner);
+      }
+      await chat.addMessage(
+        conversationId: child.id,
+        role: 'assistant',
+        content:
+            '[local](kelivo://chat/outputs/report.txt) [parent](kelivo://chat/${parent.id}/outputs/report.txt)',
+      );
+      final promoted = (await chat.duplicateConversation(child.id))!;
+      final output = await resolve(
+        'kelivo://chat/outputs/report.txt',
+        promoted.id,
+      );
+      expect(await output.readAsString(), child.id);
+      final message = (await chat.loadMessages(promoted.id)).single;
+      expect(
+        message.content,
+        contains('kelivo://chat/${parent.id}/outputs/report.txt'),
+      );
+    },
   );
 
   for (final mode in ['selected versions', 'all versions', 'duplicate']) {

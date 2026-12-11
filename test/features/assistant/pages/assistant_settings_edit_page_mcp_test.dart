@@ -1,3 +1,6 @@
+import 'package:Kelivo/features/media/widgets/creation_controls.dart';
+import 'package:Kelivo/shared/widgets/ios_switch.dart';
+import 'package:Kelivo/shared/widgets/plain_text_input.dart';
 import 'package:Kelivo/core/providers/mcp_provider.dart';
 import 'dart:io';
 import "../../../support/business_test_harness.dart";
@@ -24,7 +27,6 @@ import 'package:Kelivo/features/assistant/pages/assistant_settings_edit_page.dar
 import 'package:Kelivo/features/home/services/local_tools_service.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
-import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform {
@@ -393,6 +395,109 @@ void main() {
     await tester.pump(const Duration(seconds: 8));
     await tester.pumpAndSettle();
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'delegation settings persist the roster, limits and description: desktop=$desktop',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1200, 800)
+            : const Size(390, 844);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final bundle = await _createAssistantProvider(tester);
+        final assistants = bundle.assistantProvider;
+        await tester.pumpWidget(
+          _buildHarness(
+            assistantProvider: assistants,
+            chatService: bundle.chatService,
+            memoryV2: bundle.memoryV2,
+            pipeline: bundle.pipeline,
+            child: desktop
+                ? Scaffold(
+                    body: Builder(
+                      builder: (context) => TextButton(
+                        onPressed: () => showAssistantDesktopDialog(
+                          context,
+                          assistantId: _assistantId,
+                        ),
+                        child: const Text('open'),
+                      ),
+                    ),
+                  )
+                : const AssistantSettingsEditPage(assistantId: _assistantId),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (desktop) {
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
+        }
+        final l = AppLocalizations.of(
+          tester.element(find.byType(Navigator).first),
+        )!;
+        final tab = find.text(l.subagentDelegation);
+        await tester.ensureVisible(tab);
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        expect(assistants.getById(_assistantId)!.delegationEnabled, isFalse);
+        await tester.tap(find.text(l.subagentEnable));
+        await tester.pumpAndSettle();
+        expect(assistants.getById(_assistantId)!.delegationEnabled, isTrue);
+        expect(find.text(l.subagentGeneral), findsOneWidget);
+        final inc = find.byTooltip(l.genuiIncrease(l.subagentConcurrency));
+        await tester.ensureVisible(inc);
+        await tester.tap(inc);
+        await tester.pumpAndSettle();
+        final settings = tester.element(inc).read<SettingsProvider>();
+        expect(settings.subagentConcurrency, 4);
+        final list = find
+            .ancestor(of: inc, matching: find.byType(Scrollable))
+            .first;
+        final rounds = find.text(l.subagentRounds);
+        await tester.scrollUntilVisible(rounds, 120, scrollable: list);
+        await tester.tap(rounds);
+        await tester.pumpAndSettle();
+        final number = find.byType(EditableText).hitTestable().last;
+        if (desktop) {
+          final save = find.ancestor(
+            of: find.text(
+              MaterialLocalizations.of(tester.element(number)).saveButtonLabel,
+            ),
+            matching: find.byType(CreationAction),
+          );
+          await tester.enterText(number, '0');
+          await tester.pump();
+          expect(tester.widget<CreationAction>(save).onPressed, isNull);
+        }
+        await tester.enterText(number, '18');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(settings.subagentMaxRequests, 18);
+        final eligible = find.text(l.subagentEligible);
+        await tester.scrollUntilVisible(eligible, 120, scrollable: list);
+        await tester.tap(eligible);
+        await tester.pumpAndSettle();
+        final input = find.byWidgetPredicate(
+          (w) =>
+              w is PlainTextInput && w.placeholder == l.subagentDescriptionHint,
+        );
+        await tester.scrollUntilVisible(input, 120, scrollable: list);
+        await tester.enterText(
+          find.descendant(of: input, matching: find.byType(EditableText)),
+          '研🧑‍💻',
+        );
+        await tester.pumpAndSettle();
+        expect(assistants.getById(_assistantId)!.subagentDescription, '研🧑‍💻');
+        expect(find.text('2 / 300'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(
+        desktop ? TargetPlatform.macOS : TargetPlatform.iOS,
+      ),
+    );
+  }
 
   testWidgets('assistant desktop dialog shows MCP menu item', (tester) async {
     final bundle = await _createAssistantProvider(tester);

@@ -1,3 +1,4 @@
+import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/memory/memory_tools.dart';
 import '../../../core/services/search/search_tool_service.dart';
 import '../../../core/services/search/web_fetch_tool_service.dart';
@@ -10,6 +11,7 @@ abstract final class BuiltInToolNames {
     SearchToolService.toolName,
     WebFetchToolService.toolName,
     'read_chat_context',
+    Delegation.name,
     ...MemoryTools.allToolNames,
     ...MemoryTools.legacyToolNames,
     ...LocalToolNames.all,

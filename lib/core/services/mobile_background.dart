@@ -90,6 +90,33 @@ class MobileBackgroundCoordinator extends ChangeNotifier
 
   bool wasInterrupted(String id) => _tasks[id]?.interrupted == true;
 
+  /// Mobile posts its usual completion when the parent finishes its reply.
+  Future<void> notifyDesktopSubagentReport({
+    required String conversationId,
+    required String title,
+    required MobileBackgroundSettings settings,
+    required AppLocalizations l10n,
+  }) async {
+    if (kIsWeb ||
+        !const {
+          TargetPlatform.macOS,
+          TargetPlatform.windows,
+          TargetPlatform.linux,
+        }.contains(platform) ||
+        !settings.notificationsEnabled ||
+        (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+            visibleConversation?.call() == conversationId)) {
+      return;
+    }
+    await _notificationSender(
+      conversationId: conversationId,
+      title: settings.privacyMode || title.trim().isEmpty
+          ? l10n.backgroundTaskTitle
+          : title,
+      body: l10n.subagentReportReady,
+    );
+  }
+
   Future<void> initialize() async {
     if (!supported || _initialized) return;
     _initialized = true;
@@ -434,7 +461,11 @@ class MobileBackgroundCoordinator extends ChangeNotifier
     final next = previous == null
         ? Future<void>.sync(operation)
         : previous.then((_) => operation());
-    return _tail = next.catchError(_recordError);
+    late final Future<void> pending;
+    pending = next.catchError(_recordError).whenComplete(() {
+      if (identical(_tail, pending)) _tail = null;
+    });
+    return _tail = pending;
   }
 
   void _recordError(Object error) {

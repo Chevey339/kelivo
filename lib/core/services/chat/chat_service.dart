@@ -1,3 +1,4 @@
+import '../subagent/delegation.dart';
 import '../../../utils/inline_image_file.dart' show clearStaleImageStages;
 import '../../database/media_repository.dart';
 import '../../../utils/kelivo_file_uri.dart';
@@ -704,6 +705,7 @@ class ChatService extends ChangeNotifier {
           (conversation) => MapEntry(conversation.id, conversation),
         ),
       );
+    _invalidateSubtaskIndex();
     _resetContextPreviewCaches(notify: true);
     _bumpConversationListRevision();
   }
@@ -1350,6 +1352,69 @@ class ChatService extends ChangeNotifier {
     _providerArtifactsCache.removeWhere((id, _) => !retainedIds.contains(id));
   }
 
+  Future<void> Function(String? id, {Set<String>? messages, String? group})?
+  beforeRemovingSubtask;
+  Map<String, List<String>>? _subagentsByParent;
+  int _subtaskRevision = 0;
+  int get subtaskRevision => _subtaskRevision;
+
+  void _invalidateSubtaskIndex() {
+    _subagentsByParent = null;
+    _subtaskRevision++;
+  }
+
+  List<Conversation> subtasksFor(
+    String parentId, {
+    String? messageId,
+    String? callId,
+  }) {
+    final index = _subagentsByParent ??= _indexSubagents();
+    return [
+      for (final id in index[parentId] ?? const <String>[])
+        if (getConversation(id) case final child?
+            when child.subagent != null &&
+                (messageId == null ||
+                    child.subagent!['message'] == messageId) &&
+                (callId == null || child.subagent!['call'] == callId))
+          child,
+    ];
+  }
+
+  Map<String, List<String>> _indexSubagents() {
+    final index = <String, List<String>>{};
+    for (final child in _conversationsCache.values.followedBy(
+      _draftConversations.values,
+    )) {
+      if (child.subagent?['parent'] case final String parent) {
+        (index[parent] ??= []).add(child.id);
+      }
+    }
+    return index;
+  }
+
+  Future<void> createSubtasks(
+    String parent,
+    String message,
+    List<Conversation> children,
+  ) async {
+    if (isTemporaryConversation(parent)) {
+      if (!getMessages(parent).any((m) => m.id == message)) {
+        throw StateError('parent_message_removed');
+      }
+      for (final child in children) {
+        _temporaryConversationIds.add(child.id);
+        _draftConversations[child.id] = child;
+      }
+    } else {
+      await _repo.putSubagentConversations(parent, message, children);
+      for (final child in children) {
+        _conversationsCache[child.id] = child;
+      }
+    }
+    _invalidateSubtaskIndex();
+    notifyListeners();
+  }
+
   List<Conversation> getAllConversations() {
     if (!_initialized) return [];
     final cached = _sortedConversationsCache;
@@ -1358,7 +1423,11 @@ class ChatService extends ChangeNotifier {
       return List<Conversation>.of(cached);
     }
     final conversations = _conversationsCache.values
-        .where((conversation) => !_unpublishedForks.contains(conversation.id))
+        .where(
+          (conversation) =>
+              !_unpublishedForks.contains(conversation.id) &&
+              conversation.subagent == null,
+        )
         .toList();
     conversations.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     _sortedConversationsCache = conversations;
@@ -1367,7 +1436,10 @@ class ChatService extends ChangeNotifier {
   }
 
   List<Conversation> getAllCompleteConversations() {
-    return getAllConversations();
+    return _conversationsCache.values
+        .where((c) => !_unpublishedForks.contains(c.id))
+        .toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
   List<Conversation> getPinnedConversations() {
@@ -2374,8 +2446,16 @@ class ChatService extends ChangeNotifier {
     _discardedTemporaryMessageIds.addAll(messages.map((message) => message.id));
   }
 
-  void _discardTemporaryConversation(String? id) {
+  void _discardTemporaryConversation(
+    String? id, {
+    bool alreadyStopping = false,
+  }) {
     if (id == null || !_temporaryConversationIds.remove(id)) return;
+    if (!alreadyStopping) unawaited(beforeRemovingSubtask?.call(id));
+    for (final child in subtasksFor(id)) {
+      _discardTemporaryConversation(child.id);
+    }
+    _invalidateSubtaskIndex();
     _temporaryImageSettings.remove(id);
     _temporaryCompressionSettings.remove(id);
     _contextCompression?.forget(id);
@@ -2448,12 +2528,16 @@ class ChatService extends ChangeNotifier {
 
   Future<bool> _deleteDraftConversation(String id) async {
     if (!_draftConversations.containsKey(id)) return false;
+    if (isTemporaryConversation(id)) {
+      final stopped = beforeRemovingSubtask?.call(id);
+      _discardTemporaryConversation(id, alreadyStopping: true);
+      await stopped;
+      await _repo.composerDrafts.delete(id);
+      return true;
+    }
 
     await _repo.composerDrafts.delete(id);
     _draftConversations.remove(id);
-    if (_temporaryConversationIds.remove(id)) {
-      _rememberDiscardedTemporaryConversation(id);
-    }
     final messages = _messagesCache[id] ?? const <ChatMessage>[];
     for (final message in messages) {
       _temporaryToolEvents.remove(message.id);
@@ -2474,7 +2558,19 @@ class ChatService extends ChangeNotifier {
     final conversation = _conversationsCache[id];
     if (conversation == null) return false;
 
+    await beforeRemovingSubtask?.call(id);
+    final children = subtasksFor(id);
     await _repo.deleteConversation(id);
+    for (final child in children) {
+      _forgetDeletedConversation(child.id);
+    }
+    _forgetDeletedConversation(id);
+    if (bump) _bumpConversationListRevision();
+    return true;
+  }
+
+  void _forgetDeletedConversation(String id) {
+    _invalidateSubtaskIndex();
     _conversationsCache.remove(id);
     // Stop any deferred/in-flight order backfill before clearing caches so a
     // late getMessageIds cannot resurrect order/count for a deleted id.
@@ -2495,10 +2591,6 @@ class ChatService extends ChangeNotifier {
       _currentConversationId = null;
     }
     _forgetContextRevision(id);
-    if (bump) {
-      _bumpConversationListRevision();
-    }
-    return true;
   }
 
   Future<void> deleteConversationsForAssistant(String assistantId) async {
@@ -2900,21 +2992,37 @@ class ChatService extends ChangeNotifier {
     Map<String, List<Map<String, dynamic>>> toolEvents,
   ) {
     if (messages.isEmpty) return null;
-    return _attachmentReader(SandboxPathResolver.docsDir ?? '', [
-      for (final message in messages)
-        (
-          conversationId: message.conversationId,
-          title: getConversation(message.conversationId)?.title ?? '',
-          parts: message.parts,
-          events: toolEvents[message.id] ?? const <Map<String, dynamic>>[],
-        ),
-    ]);
+    return _attachmentReader(
+      SandboxPathResolver.docsDir ?? '',
+      _sharedFileSessions(),
+      [
+        for (final message in messages)
+          (
+            conversationId: message.conversationId,
+            title: getConversation(message.conversationId)?.title ?? '',
+            parts: message.parts,
+            events: toolEvents[message.id] ?? const <Map<String, dynamic>>[],
+          ),
+      ],
+    );
+  }
+
+  Map<String, String> _sharedFileSessions() {
+    final index = _subagentsByParent ??= _indexSubagents();
+    return {
+      for (final children in index.values)
+        for (final id in children)
+          if (getConversation(id)?.fileSessionId case final owner?
+              when owner != id)
+            id: owner,
+    };
   }
 
   // Build this closure in a static method so it carries only the snapshot,
   // never ChatService, a database connection, or a live HiveObject.
   static AttachmentReferenceReader _attachmentReader(
     String root,
+    Map<String, String> fileSessions,
     List<
       ({
         String conversationId,
@@ -2929,7 +3037,12 @@ class ChatService extends ChangeNotifier {
     for (final message in messages) {
       final id = message.conversationId;
       void add(String uri) {
-        final source = resolveStorageSessionReference(uri, id, root);
+        final source = resolveStorageSessionReference(
+          uri,
+          id,
+          root,
+          fileSessions: fileSessions,
+        );
         references.putIfAbsent(source, () => {})[id] = message.title;
       }
 
@@ -3275,6 +3388,23 @@ class ChatService extends ChangeNotifier {
     notifyListeners();
   }
 
+  int _activeOverwrites = 0;
+  bool get isReplacingData => _activeOverwrites > 0;
+
+  /// Scheduled and interactive sends share this gate through the final
+  /// cache reload. An old conversation must not be written back mid-restore.
+  Future<void> _replaceData(Future<void> Function() replace) async {
+    _activeOverwrites++;
+    try {
+      if (!_initialized) await init();
+      await beforeRemovingSubtask?.call(null);
+      await _contextCompression?.cancelAll();
+      await replace();
+    } finally {
+      _activeOverwrites--;
+    }
+  }
+
   /// Publishes a fully parsed external import. Chat rows and the associated
   /// business patch commit in one transaction; caches and files change only
   /// after that transaction succeeds.
@@ -3297,13 +3427,13 @@ class ChatService extends ChangeNotifier {
     );
 
     if (overwrite) {
-      await _contextCompression?.cancelAll();
-      await _repo.composerDrafts.overwrite(() async {
-        await commit();
-        await _resetAfterOverwriteRestore();
+      return _replaceData(() async {
+        await _repo.composerDrafts.overwrite(() async {
+          await commit();
+          await _resetAfterOverwriteRestore();
+        });
+        if (deleteUploads) await _deleteUploadDirectory();
       });
-      if (deleteUploads) await _deleteUploadDirectory();
-      return;
     }
     await commit();
     _clearPersistedMessageCache();
@@ -3317,11 +3447,8 @@ class ChatService extends ChangeNotifier {
     required List<ChatMessage> messages,
     required Map<String, List<Map<String, dynamic>>> toolEventsByMessageId,
     required Map<String, String> geminiSignaturesByMessageId,
-  }) async {
-    if (!_initialized) await init();
-    await _contextCompression?.cancelAll();
-
-    await _repo.composerDrafts.overwrite(() async {
+  }) => _replaceData(
+    () => _repo.composerDrafts.overwrite(() async {
       await _repo.replaceBackupData(
         conversations: conversations,
         messages: ChatDatabaseRepository.orderBackupMessages(messages),
@@ -3330,8 +3457,8 @@ class ChatService extends ChangeNotifier {
       );
 
       await _resetAfterOverwriteRestore();
-    });
-  }
+    }),
+  );
 
   /// Snapshot scheduling can inspect change fingerprints before it builds an
   /// archive, so pending UI writes must be observable at both entry points.
@@ -4024,6 +4151,8 @@ class ChatService extends ChangeNotifier {
       groupId: groupId,
       version: version,
     );
+    final children = subtasksFor(conversationId);
+    await beforeRemovingSubtask?.call(conversationId, group: groupId);
     final result = await _repo.beginRegeneration(
       expectedContextState: expectedContextState,
       conversation: conversation,
@@ -4031,6 +4160,15 @@ class ChatService extends ChangeNotifier {
       runId: const Uuid().v4(),
       truncateFuture: truncateFuture,
     );
+    if (truncateFuture) {
+      await _forgetRemovedSubtasks(children);
+    } else {
+      for (final child in children) {
+        if (child.subagent!['group'] == groupId) {
+          _forgetDeletedConversation(child.id);
+        }
+      }
+    }
     if (truncateFuture) {
       _messagesCache.remove(conversationId);
       _messageOrderIds.remove(conversationId);
@@ -4062,6 +4200,9 @@ class ChatService extends ChangeNotifier {
       providerId: providerId,
       isStreaming: true,
     );
+    final children = truncateFuture
+        ? subtasksFor(conversationId)
+        : const <Conversation>[];
     final result = await _repo.beginAssistantGeneration(
       expectedContextState: expectedContextState,
       conversation: conversation,
@@ -4070,12 +4211,33 @@ class ChatService extends ChangeNotifier {
       runId: const Uuid().v4(),
       truncateFuture: truncateFuture,
     );
+    await _forgetRemovedSubtasks(children);
     _messagesCache.remove(conversationId);
     _messageOrderIds.remove(conversationId);
     _firstGroupIndicesCache.remove(conversationId);
     await _publishGenerationBegin(result);
     return result;
   });
+
+  Future<void> _forgetRemovedSubtasks(List<Conversation> candidates) async {
+    if (candidates.isEmpty) return;
+    final existing = await _repo.existingConversationIds([
+      for (final c in candidates) c.id,
+    ]);
+    final removed = candidates
+        .where((child) => !existing.contains(child.id))
+        .toList();
+    if (removed.isEmpty) return;
+    await beforeRemovingSubtask?.call(
+      removed.first.subagent!['parent'] as String,
+      messages: {
+        for (final child in removed) child.subagent!['message'] as String,
+      },
+    );
+    for (final child in removed) {
+      _forgetDeletedConversation(child.id);
+    }
+  }
 
   Future<void> _publishGenerationBegin(GenerationBeginResult result) async {
     final conversationId = result.conversation.id;
@@ -4892,10 +5054,21 @@ class ChatService extends ChangeNotifier {
               message.id: payload,
         },
     };
+    final sourceId = sourceMessages.firstOrNull?.conversationId;
+    final promotedFiles =
+        !temporary &&
+            sourceId != null &&
+            sourceExtras['subagent'] is Map &&
+            sourceMessages.every(
+              (message) => message.conversationId == sourceId,
+            )
+        ? (id: sourceId, aliases: _sharedFileSessions())
+        : null;
     final attachmentOwner = Object();
+    final retained = _captureAttachmentReferences(sourceMessages, cachedTools);
     AttachmentFileLock.registerTransientOwner(
       attachmentOwner,
-      capture: () => _captureAttachmentReferences(sourceMessages, cachedTools),
+      capture: () => retained,
       active: () => false,
     );
     try {
@@ -4939,6 +5112,13 @@ class ChatService extends ChangeNotifier {
           uiCopies,
           cachedTools: cachedTools,
           cachedArtifacts: cachedArtifacts,
+          copySessionFiles: promotedFiles == null
+              ? null
+              : () => _repo.copyPromotedSessionFiles(
+                  sourceId: promotedFiles.id,
+                  targetId: persisted.id,
+                  transientFileSessions: promotedFiles.aliases,
+                ),
           sourceImageSettings: ImageContextSettings(
             automatic: sourceImageSettings.singleOrNull?.automatic == true,
             historyImageLimit:
@@ -4986,6 +5166,7 @@ class ChatService extends ChangeNotifier {
     required Map<String, List<Map<String, dynamic>>> cachedTools,
     required Map<String, Map<String, String>> cachedArtifacts,
     required ImageContextSettings sourceImageSettings,
+    Future<void> Function()? copySessionFiles,
   }) async {
     final sourceIds = [
       for (final message in sourceMessages)
@@ -5110,6 +5291,7 @@ class ChatService extends ChangeNotifier {
       messageIdMap: messageIdMap,
       targetConversationId: targetConversationId,
     );
+    await copySessionFiles?.call();
     // Tool overlays can shift native surface ordinals. Publish the final parts
     // and copied completion proof together, rather than retaining clone drafts.
     final refreshed = await _repo.getMessagesByIds(
@@ -5748,6 +5930,10 @@ class ChatService extends ChangeNotifier {
         expectedState: expectedContextState,
         removedGroups: removedGroups.difference(survivingGroups),
       );
+      final stopped = beforeRemovingSubtask?.call(
+        conversationId,
+        messages: deletedIds,
+      );
       // Persistent groups keep their earliest message order when the anchor
       // is deleted. Keep the same slot in the temporary conversation's lists.
       if (retainedMessageId != null) {
@@ -5777,6 +5963,11 @@ class ChatService extends ChangeNotifier {
         }
       }
       conversation.updatedAt = DateTime.now();
+      for (final child in subtasksFor(conversationId)) {
+        if (deletedIds.contains(child.subagent!['message'])) {
+          _discardTemporaryConversation(child.id);
+        }
+      }
       for (final id in deletedIds) {
         _temporaryToolEvents.remove(id);
         _temporaryProviderArtifacts.remove(id);
@@ -5784,8 +5975,10 @@ class ChatService extends ChangeNotifier {
       _bumpContextRevision(conversationId);
       await loadContextOperations(conversationId, refresh: true);
       notifyListeners();
+      await stopped;
       return Set<String>.unmodifiable(deletedIds);
     }
+    await beforeRemovingSubtask?.call(conversationId, messages: messageIds);
     final result = await _repo.deleteMessages(
       expectedContextState: expectedContextState,
       includeMessageIds: false,
@@ -5801,6 +5994,11 @@ class ChatService extends ChangeNotifier {
     for (final message in result.messages) {
       deletedIds.add(message.id);
       _evictMessageCaches(message.id);
+    }
+    for (final child in subtasksFor(conversationId)) {
+      if (deletedIds.contains(child.subagent!['message'])) {
+        _forgetDeletedConversation(child.id);
+      }
     }
     _messagesCache.remove(conversationId);
     _firstGroupIndicesCache.remove(conversationId);
@@ -5846,42 +6044,41 @@ class ChatService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> clearAllData({bool deleteUploads = true}) async {
-    if (!_initialized) await init();
-    await _contextCompression?.cancelAll();
-
-    await _repo.composerDrafts.overwrite(_repo.clearAllData);
-    await _contextCompression?.restore();
-    for (final id in _temporaryConversationIds) {
-      _rememberDiscardedTemporaryConversation(id);
-    }
-    _messagesCache.clear();
-    _conversationsCache.clear();
-    _draftConversations.clear();
-    _temporaryConversationIds.clear();
-    _temporaryImageSettings.clear();
-    _temporaryCompressionSettings.clear();
-    _temporaryToolEvents.clear();
-    _temporaryProviderArtifacts.clear();
-    _toolEventsCache.clear();
-    _providerArtifactsCache.clear();
-    _messageCounts.clear();
-    _messageOrderIds.clear();
-    _firstGroupIndicesCache.clear();
-    _currentConversationId = null;
-    for (final id in {
-      ..._contextRevisionNotifiers.keys,
-      ..._compressionHistoryRevisionNotifiers.keys,
-    }) {
-      _forgetContextRevision(id);
-    }
-    _contextRevisions.clear();
-    _compressionHistoryRevisions.clear();
-    _resetContextPreviewCaches();
-    if (deleteUploads) await _deleteUploadDirectory();
-    _bumpConversationListRevision();
-    notifyListeners();
-  }
+  Future<void> clearAllData({bool deleteUploads = true}) =>
+      _replaceData(() async {
+        await _repo.composerDrafts.overwrite(_repo.clearAllData);
+        await _contextCompression?.restore();
+        for (final id in _temporaryConversationIds) {
+          _rememberDiscardedTemporaryConversation(id);
+        }
+        _messagesCache.clear();
+        _invalidateSubtaskIndex();
+        _conversationsCache.clear();
+        _draftConversations.clear();
+        _temporaryConversationIds.clear();
+        _temporaryImageSettings.clear();
+        _temporaryCompressionSettings.clear();
+        _temporaryToolEvents.clear();
+        _temporaryProviderArtifacts.clear();
+        _toolEventsCache.clear();
+        _providerArtifactsCache.clear();
+        _messageCounts.clear();
+        _messageOrderIds.clear();
+        _firstGroupIndicesCache.clear();
+        _currentConversationId = null;
+        for (final id in {
+          ..._contextRevisionNotifiers.keys,
+          ..._compressionHistoryRevisionNotifiers.keys,
+        }) {
+          _forgetContextRevision(id);
+        }
+        _contextRevisions.clear();
+        _compressionHistoryRevisions.clear();
+        _resetContextPreviewCaches();
+        if (deleteUploads) await _deleteUploadDirectory();
+        _bumpConversationListRevision();
+        notifyListeners();
+      });
 
   Future<void> _deleteUploadDirectory() =>
       AttachmentFileLock.synchronized(() async {

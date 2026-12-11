@@ -12,6 +12,7 @@ void main() {
         'localTools',
         'skills',
         'mcp',
+        'delegation',
         'quickPhrase',
         'custom',
         'regex',

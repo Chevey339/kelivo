@@ -1,3 +1,11 @@
+import '../../side_panel/side_panel_test_support.dart';
+import 'package:flutter/services.dart';
+import 'package:Kelivo/core/services/browser/browser_service.dart';
+import 'package:Kelivo/features/side_panel/desktop_side_panel_controller.dart';
+import 'package:Kelivo/features/side_panel/widgets/desktop_side_panel.dart';
+import 'package:Kelivo/core/providers/user_provider.dart';
+import 'package:Kelivo/core/services/subagent/delegation.dart';
+import 'package:Kelivo/core/models/assistant_regex.dart';
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/features/safe_launch/safe_launch.dart';
 import 'package:Kelivo/features/home/services/context_usage_service.dart';
@@ -39,6 +47,7 @@ import 'package:Kelivo/shared/text_input/message_editing_controller.dart';
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/database/business_preferences.dart';
 import 'package:Kelivo/core/models/chat_input_data.dart';
+import 'package:Kelivo/features/subagent/subagent_detail.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/composer_draft.dart';
 import 'package:Kelivo/core/models/conversation.dart';
@@ -59,7 +68,7 @@ import 'package:Kelivo/core/services/api/providers/google_gemini.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_emit.dart';
 import 'package:Kelivo/core/services/mcp/mcp_tool_service.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart'
-    show ToolUIPart;
+    show ChatMessageWidget, ToolUIPart;
 import 'package:Kelivo/features/home/controllers/home_page_controller.dart';
 import 'package:Kelivo/features/home/controllers/chat_actions.dart';
 import 'package:Kelivo/features/home/controllers/scroll_controller.dart';
@@ -757,6 +766,10 @@ void main() {
           ),
           ChangeNotifierProvider<SettingsProvider>.value(value: settings),
           ChangeNotifierProvider<ChatService>.value(value: service),
+          ChangeNotifierProvider(
+            create: (_) =>
+                UserProvider(preferences: assistantProvider.preferences),
+          ),
           ChangeNotifierProvider<AssistantProvider>.value(
             value: assistantProvider,
           ),
@@ -5454,6 +5467,1173 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
           secondMessages.where((m) => m.role == 'user').single.content,
           'from b',
         );
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
+  for (final background in [false, true]) {
+    testWidgets(
+      'delegation overlaps isolated children and delivers their reports (background=$background)',
+      (tester) async {
+        final controller = await pumpHarness(tester);
+        await tester.runAsync(() async {
+          await settings.disableTitleGeneration();
+          await settings.disableSuggestionGeneration();
+          await settings.setCurrentModel('SiliconFlow', 'gpt-4o');
+          final mainAssistant = assistantProvider.currentAssistant!;
+          final specialist = await assistantProvider.addAssistant(
+            name: 'Reviewer',
+          );
+          await assistantProvider.updateAssistant(
+            assistantProvider
+                .getById(specialist)!
+                .copyWith(
+                  availableAsSubagent: true,
+                  subagentDescription: 'Check estimates',
+                  systemPrompt: 'Independent specialist instructions',
+                  streamOutput: false,
+                  chatModelProvider: 'SiliconFlow',
+                  chatModelId: 'gpt-4o-mini',
+                ),
+          );
+          await assistantProvider.updateAssistant(
+            mainAssistant.copyWith(
+              delegateAssistantIds: [specialist],
+              delegationEnabled: true,
+              regexRules: const [
+                AssistantRegex(
+                  id: 'literal',
+                  name: 'Replace ordinary user text',
+                  pattern: '"conclusion":',
+                  replacement: 'changed:',
+                  scopes: [AssistantRegexScope.user],
+                ),
+              ],
+              streamOutput: !background,
+              localToolIds: [AskUserToolNames.askUser],
+            ),
+          );
+          final root = await openConversation(controller);
+          final observed = <String>[];
+          final started = <String>[];
+          final release = Completer<void>();
+          final firstChild = Completer<void>();
+          final summarizing = Completer<void>();
+          final finishCompression = Completer<void>();
+          final concurrentHistory = <String>[];
+          final reports = <String>[];
+          final advertised = <List<String>>[];
+          var assigned = false;
+          apiOverride = (request, body) async {
+            final messages = body['messages'] as List;
+            final last = messages.last;
+            final input = last['content'].toString();
+            observed.add('${body['model']}: ${last['role']}: $input');
+            final names = (body['tools'] as List? ?? [])
+                .map((t) => t['function']['name'] as String)
+                .toList();
+            Map<String, dynamic> reply;
+            if (input == 'main private context' && !assigned) {
+              assigned = true;
+              advertised.add(names);
+              reply = {
+                'role': 'assistant',
+                'tool_calls': [
+                  {
+                    'id': 'batch-1',
+                    'type': 'function',
+                    'function': {
+                      'name': 'delegate',
+                      'arguments': jsonEncode({
+                        'background': background,
+                        'tasks': [
+                          for (final id in ['A', 'B'])
+                            {
+                              'agent': id == 'A' ? 'general' : 'Reviewer',
+                              'title': 'Task $id',
+                              'prompt': 'brief $id',
+                            },
+                        ],
+                      }),
+                    },
+                  },
+                ],
+              };
+            } else if (input.startsWith('brief ')) {
+              expect(
+                messages.toString(),
+                isNot(contains('main private context')),
+              );
+              expect(names, isNot(contains('delegate')));
+              expect(names, isNot(contains(AskUserToolNames.askUser)));
+              expect(
+                body['model'],
+                input == 'brief B' ? 'gpt-4o-mini' : 'gpt-4o',
+              );
+              if (input == 'brief B') {
+                expect(
+                  messages.toString(),
+                  contains('Independent specialist instructions'),
+                );
+              }
+              started.add(input);
+              await (background && input == 'brief A'
+                  ? firstChild.future
+                  : release.future);
+              reply = {'role': 'assistant', 'content': 'conclusion $input'};
+            } else {
+              reports.add(input);
+              if (input == 'another visible turn') {
+                concurrentHistory.add(messages.toString());
+              }
+              reply = {'role': 'assistant', 'content': 'root reply'};
+            }
+            final calls = reply['tool_calls'] as List?;
+            final finish = calls == null ? 'stop' : 'tool_calls';
+            const usage = {
+              'prompt_tokens': 7,
+              'completion_tokens': 3,
+              'total_tokens': 10,
+            };
+            if (body['stream'] == true) {
+              request.response.headers.contentType = ContentType(
+                'text',
+                'event-stream',
+              );
+              void emit(Map<String, dynamic> delta, {String? end}) {
+                request.response.write(
+                  'data: ${jsonEncode({
+                    'choices': [
+                      {'index': 0, 'delta': delta, 'finish_reason': end},
+                    ],
+                    if (end != null) 'usage': usage,
+                  })}\n\n',
+                );
+              }
+
+              if (calls == null) {
+                emit(reply);
+              } else {
+                final call = calls.single as Map;
+                final args = call['function']['arguments'] as String;
+                final split = args.length ~/ 2;
+                emit({
+                  'role': 'assistant',
+                  'tool_calls': [
+                    {
+                      'index': 0,
+                      'type': 'function',
+                      'id': call['id'],
+                      'function': {
+                        'name': 'delegate',
+                        'arguments': args.substring(0, split),
+                      },
+                    },
+                  ],
+                });
+                emit({
+                  'tool_calls': [
+                    {
+                      'index': 0,
+                      'function': {'arguments': args.substring(split)},
+                    },
+                  ],
+                });
+              }
+              emit({}, end: finish);
+              request.response.write('data: [DONE]\n\n');
+            } else {
+              request.response.headers.contentType = ContentType.json;
+              request.response.write(
+                jsonEncode({
+                  'choices': [
+                    {'message': reply, 'finish_reason': finish},
+                  ],
+                  'usage': usage,
+                }),
+              );
+            }
+            await request.response.close();
+          };
+          try {
+            await controller.sendMessage(
+              const ChatInputData(text: 'main private context'),
+            );
+            try {
+              await waitFor(
+                () => started.length == 2,
+                'both child requests before either is released',
+              );
+            } catch (_) {
+              final children = service.subtasksFor(root.id);
+              fail(
+                'Parent advertised $advertised; HTTP requests $observed; children ${children.map((c) => [c.title, c.subagent?['status'], c.subagent?['gist']])}',
+              );
+            }
+            expect(advertised.single, contains('delegate'));
+            expect(service.getAllConversations().map((c) => c.id), [root.id]);
+            if (background) {
+              firstChild.complete();
+              await waitFor(
+                () => service
+                    .subtasksFor(root.id)
+                    .any((c) => c.subagent?['status'] == 'completed'),
+                'one conclusion available while the other child is running',
+              );
+              await waitFor(
+                () => !controller.chatController.isConversationLoading(root.id),
+                'parent idle while children run',
+              );
+              await controller.sendMessage(
+                const ChatInputData(text: 'another visible turn'),
+              );
+              await waitFor(
+                () =>
+                    reports.contains('another visible turn') &&
+                    !controller.chatController.isConversationLoading(root.id),
+                'unblocked parent chat',
+              );
+              await service.contextCompression.start(
+                root.id,
+                CompressionRequest(
+                  options: const CompressContextOptions(
+                    mode: CompressContextLimitMode.unlimited,
+                  ),
+                  model: 'test',
+                  generate: (_, _, _, _) async {
+                    if (!summarizing.isCompleted) summarizing.complete();
+                    await finishCompression.future;
+                    return const TextGenerationResult(
+                      parts: [TextPart('summary')],
+                    );
+                  },
+                  quoteMarker: AppLocalizationsEn().selectionQuoteMarker,
+                ),
+              );
+              await waitFor(
+                () => summarizing.isCompleted,
+                'manual compression started',
+              );
+              release.complete();
+              final batch =
+                  service.subtasksFor(root.id).first.subagent!['batch']
+                      as String;
+              await waitFor(
+                () => controller.debugViewModel.debugChatActions.subagents
+                    .hasPendingReport(root.id, batch),
+                'completed report is held while the parent compresses',
+              );
+              final builder = controller
+                  .debugViewModel
+                  .debugChatActions
+                  .messageGenerationService
+                  .messageBuilderService;
+              final outgoing = builder.buildApiMessages(
+                messages: [
+                  ...await service.loadMessages(root.id),
+                  ChatMessage(
+                    role: 'user',
+                    conversationId: root.id,
+                    content: 'Queued user turn',
+                  ),
+                ],
+                versionSelections: const {},
+                currentConversation: service.getConversation(root.id),
+                includeToolMessages: true,
+              );
+              expect(outgoing.toString(), contains('started'));
+              expect(
+                outgoing.toString(),
+                isNot(contains('conclusion brief B')),
+              );
+              expect(
+                reports.any((text) => text.contains('conclusion brief B')),
+                isFalse,
+              );
+            } else {
+              expect(
+                controller.chatController.isConversationLoading(root.id),
+                isTrue,
+              );
+              expect(reports, isEmpty);
+            }
+          } finally {
+            if (!release.isCompleted) release.complete();
+            finishCompression.complete();
+          }
+          await waitFor(
+            () => reports.any(
+              (text) =>
+                  text.contains('conclusion brief A') &&
+                  text.contains('conclusion brief B'),
+            ),
+            'both conclusions delivered',
+          );
+          await waitFor(
+            () => !controller.chatController.isConversationLoading(root.id),
+            'parent terminal',
+          );
+          final children = service.subtasksFor(root.id);
+          expect(children, hasLength(2));
+          if (background) {
+            final storedReport = (await service.loadMessages(
+              root.id,
+            )).singleWhere((m) => m.subagentReportBatch != null);
+            expect(jsonDecode(storedReport.content), hasLength(2));
+            expect(
+              reports,
+              contains(Delegation.backgroundReportPrompt(storedReport.content)),
+            );
+            expect(
+              concurrentHistory.single,
+              isNot(contains('conclusion brief A')),
+            );
+          }
+          expect(
+            children.map((c) => c.subagent!['status']),
+            everyElement('completed'),
+          );
+          expect(children.map((c) => c.subagent!['tokens']), everyElement(10));
+          expect(controller.chatController.currentConversation!.id, root.id);
+          await service.deleteConversation(root.id);
+          for (final c in children) {
+            expect(await repository.getConversation(c.id), isNull);
+            expect(service.getConversation(c.id), isNull);
+          }
+        });
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'parent subtask preview keeps the completed tool while its next HTTP request is pending',
+    (tester) async {
+      final controller = await pumpHarness(
+        tester,
+        approvals: ToolApprovalService(),
+      );
+      final notificationTargets = <String>{};
+      const channel = MethodChannel('app.mobile_background');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'sync') {
+          for (final task in (call.arguments as Map)['tasks'] as List) {
+            notificationTargets.add(task['conversationId'] as String);
+          }
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      late ChatMessage origin;
+      late Future<void> done;
+      late Completer<void> release;
+      await tester.runAsync(() async {
+        await settings.disableTitleGeneration();
+        await settings.disableSuggestionGeneration();
+        await settings.setPerChatModelEnabled(false);
+        expect(settings.currentModelId, 'test-model');
+        await settings.setSubagentMaxRequests(4);
+        final assistant = assistantProvider.currentAssistant!.copyWith(
+          delegationEnabled: true,
+          streamOutput: false,
+          localToolIds: ['calculate'],
+        );
+        await assistantProvider.updateAssistant(assistant);
+        final root = await openConversation(controller);
+        origin = await service.addMessage(
+          conversationId: root.id,
+          role: 'assistant',
+          content: 'Delegating',
+        );
+        final afterTool = Completer<void>();
+        release = Completer<void>();
+        var requests = 0;
+        final routes = <String>[];
+        apiOverride = (request, body) async {
+          routes.add(body['model'] as String);
+          final continued = requests++ > 0;
+          if (continued) {
+            afterTool.complete();
+            await release.future;
+          }
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'role': 'assistant',
+                    if (continued)
+                      'content': 'The result is three.'
+                    else
+                      'tool_calls': [
+                        {
+                          'id': 'math',
+                          'type': 'function',
+                          'function': {
+                            'name': 'calculate',
+                            'arguments': '{"expression":"1+2"}',
+                          },
+                        },
+                      ],
+                  },
+                  'finish_reason': continued ? 'stop' : 'tool_calls',
+                },
+              ],
+            }),
+          );
+          await request.response.close();
+        };
+        done = controller.debugViewModel.debugChatActions.subagents
+            .delegate(
+              parent: root,
+              message: origin.id,
+              call: 'preview',
+              assistant: assistant,
+              model: (providerKey: 'SiliconFlow', modelId: 'gpt-4o'),
+              arguments: {
+                'tasks': [
+                  {
+                    'agent': 'general',
+                    'title': 'Calculate',
+                    'prompt': 'Add one and two.',
+                  },
+                ],
+              },
+            )
+            .then((_) {});
+        await afterTool.future.timeout(
+          const Duration(seconds: 7),
+          onTimeout: () {
+            final children = service.subtasksFor(root.id);
+            fail(
+              'Requests: $requests, child status: ${children.map((child) => [child.subagent?['status'], child.subagent?['gist']])}',
+            );
+          },
+        );
+        expect(routes, ['gpt-4o', 'gpt-4o']);
+        expect(notificationTargets, {root.id});
+      });
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: SingleChildScrollView(
+                child: ChatMessageWidget(
+                  message: origin.copyWith(
+                    isStreaming: true,
+                    parts: const [
+                      ToolCallPart(
+                        '{"id":"preview","name":"delegate","arguments":{}}',
+                      ),
+                    ],
+                  ),
+                  showModelIcon: false,
+                  showTokenStats: false,
+                  toolParts: const [
+                    ToolUIPart(
+                      id: 'preview',
+                      toolName: 'delegate',
+                      arguments: {},
+                      loading: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      try {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        final l = AppLocalizations.of(
+          tester.element(find.byType(ChatMessageWidget)),
+        )!;
+        final preview = find.text(
+          '${l.subagentGeneral} · ${l.assistantEditLocalToolCalculateTitle}',
+        );
+        expect(preview, findsOneWidget);
+        await tester.pump(const Duration(seconds: 2));
+        expect(preview, findsOneWidget);
+      } finally {
+        await tester.runAsync(() async {
+          release.complete();
+          await done.timeout(const Duration(seconds: 8));
+        });
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final temporary in [false, true]) {
+    testWidgets(
+      'regenerating a reply removes only its own subtasks (temporary=$temporary)',
+      (tester) async {
+        final controller = await pumpHarness(tester);
+        await tester.runAsync(() async {
+          await settings.disableTitleGeneration();
+          await settings.disableSuggestionGeneration();
+          final assistant = assistantProvider.currentAssistant!.copyWith(
+            delegationEnabled: true,
+            streamOutput: false,
+          );
+          await assistantProvider.updateAssistant(assistant);
+          final parent = temporary
+              ? await service.createDraftConversation(
+                  temporary: true,
+                  assistantId: assistant.id,
+                )
+              : await openConversation(controller);
+          final actions = controller.debugViewModel.debugChatActions;
+          final release = Completer<void>(), childStarted = Completer<void>();
+          final drop = Completer<void>(), dropStarted = Completer<void>();
+          final reports = <String>[];
+          apiOverride = (request, body) async {
+            final prompt = (body['messages'] as List).last['content']
+                .toString();
+            if (prompt.startsWith('[Kelivo: background')) reports.add(prompt);
+            if (prompt == 'Drop with reply') {
+              dropStarted.complete();
+              await drop.future;
+            }
+            if (prompt == 'Keep this running') {
+              childStarted.complete();
+              await release.future;
+            }
+            request.response.headers.contentType = ContentType.json;
+            request.response.write(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {'role': 'assistant', 'content': 'Ready'},
+                    'finish_reason': 'stop',
+                  },
+                ],
+              }),
+            );
+            await request.response.close();
+          };
+          await service.addMessage(
+            conversationId: parent.id,
+            role: 'user',
+            content: 'First',
+          );
+          final first = await service.addMessage(
+            conversationId: parent.id,
+            role: 'assistant',
+            content: 'Delegating',
+          );
+          await service.addMessage(
+            conversationId: parent.id,
+            role: 'user',
+            content: 'Second',
+          );
+          final later = await service.addMessage(
+            conversationId: parent.id,
+            role: 'assistant',
+            content: 'Original reply',
+          );
+          await actions.subagents.delegate(
+            parent: parent,
+            message: first.id,
+            call: 'earlier',
+            assistant: assistant,
+            model: (providerKey: 'SiliconFlow', modelId: 'gpt-4o'),
+            arguments: {
+              'background': true,
+              'tasks': [
+                {
+                  'title': 'Earlier',
+                  'agent': 'general',
+                  'prompt': 'Keep this running',
+                },
+              ],
+            },
+          );
+          try {
+            await childStarted.future.timeout(const Duration(seconds: 5));
+            final kept = service.subtasksFor(parent.id).single;
+            await actions.subagents.delegate(
+              parent: parent,
+              message: later.id,
+              call: 'later',
+              assistant: assistant,
+              model: (providerKey: 'SiliconFlow', modelId: 'gpt-4o'),
+              arguments: {
+                'background': true,
+                'tasks': [
+                  {
+                    'title': 'Obsolete',
+                    'agent': 'general',
+                    'prompt': 'Drop with reply',
+                  },
+                ],
+              },
+            );
+            await dropStarted.future.timeout(const Duration(seconds: 5));
+            final removed = service
+                .subtasksFor(parent.id, messageId: later.id)
+                .single;
+            await controller.chatController.setCurrentConversationAndLoad(
+              parent,
+            );
+            final result = await actions.regenerateAtMessage(
+              message: later,
+              conversation: parent,
+            );
+            expect(result.success, isTrue, reason: result.errorMessage);
+            expect(service.getConversation(removed.id), isNull);
+            expect(actions.subagents.job(kept.id)?.stopped, isFalse);
+            await waitFor(
+              () => !controller.chatController.isConversationLoading(parent.id),
+              'regenerated reply finished',
+            );
+            release.complete();
+            await waitFor(
+              () =>
+                  service.getConversation(kept.id)?.subagent?['status'] ==
+                  'completed',
+              'older child still completes',
+            );
+            await waitFor(
+              () => reports.isNotEmpty,
+              'surviving background report delivered',
+            );
+            expect(reports.join(), isNot(contains('Obsolete')));
+            await waitFor(
+              () => !controller.chatController.isConversationLoading(parent.id),
+              'older report settled',
+            );
+          } finally {
+            if (!release.isCompleted) release.complete();
+            if (!drop.isCompleted) drop.complete();
+          }
+        });
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'unmounting Home with a pending child interrupts and persists it before releasing controllers',
+    (tester) async {
+      final home = await pumpHarness(tester);
+      late Completer<void> release;
+      final vm = home.debugViewModel;
+      final actions = vm.debugChatActions;
+      late String childId;
+      await tester.runAsync(() async {
+        final started = Completer<void>();
+        release = Completer<void>();
+        await settings.disableTitleGeneration();
+        await settings.disableSuggestionGeneration();
+        final parent = await openConversation(home);
+        final origin = await service.addMessage(
+          conversationId: parent.id,
+          role: 'assistant',
+          content: 'Delegating',
+        );
+        final assistant = assistantProvider.currentAssistant!.copyWith(
+          delegationEnabled: true,
+          streamOutput: false,
+        );
+        await assistantProvider.updateAssistant(assistant);
+        apiOverride = (request, body) async {
+          started.complete();
+          await release.future;
+          await request.response.close();
+        };
+        await actions.subagents.delegate(
+          parent: parent,
+          message: origin.id,
+          call: 'unmount',
+          assistant: assistant,
+          model: (providerKey: 'SiliconFlow', modelId: 'gpt-4o'),
+          arguments: {
+            'background': true,
+            'tasks': [
+              {
+                'agent': 'general',
+                'title': 'Pending',
+                'prompt': 'Keep running',
+              },
+            ],
+          },
+        );
+        childId = service.subtasksFor(parent.id).single.id;
+        await started.future.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => fail(
+            'Child state ${service.getConversation(childId)?.subagent}, messages ${service.getMessages(childId).map((message) => message.content)}',
+          ),
+        );
+      });
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(ChatActions.current, isNot(same(actions)));
+        release.complete();
+        await waitForWidget(
+          tester,
+          () => actions.subagents.job(childId) == null,
+          'interrupted subtask flushed',
+        );
+        await tester.runAsync(() async {
+          await vm.pendingGenerationShutdown?.timeout(
+            const Duration(seconds: 5),
+          );
+          expect(
+            (await repository.getConversation(childId))?.subagent?['status'],
+            'interrupted',
+          );
+        });
+      } finally {
+        if (!release.isCompleted) release.complete();
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a scheduled send cannot recreate an old conversation while restore is waiting on SQLite',
+    (tester) async {
+      final home = await pumpHarness(tester);
+      await tester.runAsync(() async {
+        final parent = await openConversation(home);
+        final locked = Completer<void>(), unlock = Completer<void>();
+        final write = repository.database.transaction(() async {
+          await repository.database.customSelect('SELECT 1').get();
+          locked.complete();
+          await unlock.future;
+        });
+        await locked.future;
+        final restore = service.replaceAllDataFromBackup(
+          conversations: const [],
+          messages: const [],
+          toolEventsByMessageId: const {},
+          geminiSignaturesByMessageId: const {},
+        );
+        try {
+          await Future<void>.delayed(Duration.zero);
+          final actions = home.debugViewModel.debugChatActions;
+          expect(actions.isSendInFlight(parent.id), isTrue);
+          final send = await actions.sendMessage(
+            conversation: parent,
+            input: const ChatInputData(text: 'Old schedule'),
+            scheduled: true,
+          );
+          expect(send.errorMessage, 'in_flight');
+        } finally {
+          unlock.complete();
+          await write;
+          await restore;
+        }
+        expect(service.isReplacingData, isFalse);
+        expect(await repository.getConversation(parent.id), isNull);
+        expect(
+          home.debugViewModel.debugChatActions.isSendInFlight(parent.id),
+          isFalse,
+        );
+      });
+    },
+  );
+
+  testWidgets('delegate obeys the tool choice in the dispatched request', (
+    tester,
+  ) async {
+    final home = await pumpHarness(tester);
+    late Conversation parent;
+    final bodies = <Map<String, dynamic>>[];
+    await tester.runAsync(() async {
+      await settings.disableTitleGeneration();
+      await settings.disableSuggestionGeneration();
+      final assistant = assistantProvider.currentAssistant!.copyWith(
+        delegationEnabled: true,
+        streamOutput: false,
+        customBody: const [
+          {'key': 'tool_choice', 'value': 'none'},
+        ],
+      );
+      await assistantProvider.updateAssistant(assistant);
+      parent = await openConversation(home);
+      apiOverride = (request, body) async {
+        bodies.add(body);
+        final first = bodies.length == 1;
+        final response = first
+            ? {
+                'role': 'assistant',
+                'tool_calls': [
+                  {
+                    'id': 'unavailable',
+                    'type': 'function',
+                    'function': {
+                      'name': 'delegate',
+                      'arguments': jsonEncode({
+                        'tasks': [
+                          {
+                            'agent': 'general',
+                            'title': 'Skip',
+                            'prompt': 'Skip',
+                          },
+                        ],
+                      }),
+                    },
+                  },
+                ],
+              }
+            : {'role': 'assistant', 'content': 'Done'};
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(
+          jsonEncode({
+            'choices': [
+              {
+                'message': response,
+                'finish_reason': first ? 'tool_calls' : 'stop',
+              },
+            ],
+          }),
+        );
+        await request.response.close();
+      };
+      final result = await home.debugViewModel.debugChatActions.sendMessage(
+        input: const ChatInputData(text: 'Hello'),
+        conversation: parent,
+      );
+      expect(result.success, isTrue);
+    });
+    await waitForWidget(
+      tester,
+      () => !home.chatController.isConversationLoading(parent.id),
+      'tool choice turn completed',
+    );
+    expect(bodies.first['tool_choice'], 'none');
+    expect(service.subtasksFor(parent.id), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'subtask request budget returns partial output before another HTTP dispatch',
+    (tester) async {
+      final controller = await pumpHarness(tester);
+      await tester.runAsync(() async {
+        await settings.disableTitleGeneration();
+        await settings.disableSuggestionGeneration();
+        await settings.setCurrentModel('SiliconFlow', 'gpt-4o');
+        await settings.setSubagentMaxRequests(1);
+        final a = assistantProvider.currentAssistant!.copyWith(
+          delegationEnabled: true,
+          streamOutput: false,
+          localToolIds: ['calculate'],
+        );
+        await assistantProvider.updateAssistant(a);
+        final root = await openConversation(controller);
+        final origin = await service.addMessage(
+          conversationId: root.id,
+          role: 'assistant',
+          content: 'Delegating',
+        );
+        var requests = 0;
+        apiOverride = (request, body) async {
+          requests++;
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'role': 'assistant',
+                    'content': 'partial answer',
+                    'tool_calls': [
+                      {
+                        'id': 'math',
+                        'type': 'function',
+                        'function': {
+                          'name': 'calculate',
+                          'arguments': '{"expression":"1+2"}',
+                        },
+                      },
+                    ],
+                  },
+                  'finish_reason': 'tool_calls',
+                },
+              ],
+            }),
+          );
+          await request.response.close();
+        };
+        final runtime = controller.debugViewModel.debugChatActions.subagents;
+        final result = await runtime
+            .delegate(
+              parent: root,
+              message: origin.id,
+              call: 'c',
+              assistant: a,
+              model: (providerKey: 'SiliconFlow', modelId: 'gpt-4o'),
+              arguments: {
+                'tasks': [
+                  {
+                    'agent': 'general',
+                    'title': 'Budget',
+                    'prompt': 'Calculate',
+                  },
+                ],
+              },
+            )
+            .timeout(const Duration(seconds: 8));
+        final row = (jsonDecode(result.content) as List).single;
+        expect(requests, 1);
+        expect(row['status'], 'limited');
+        expect(row['conclusion'], contains('partial answer'));
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'a real subtask opens beside the parent editor and survives keyboard changes: desktop=$desktop',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1180, 780)
+            : const Size(390, 844);
+        addTearDown(tester.view.reset);
+        final home = await pumpHarness(tester, withComposer: true);
+        late Conversation child;
+        await tester.runAsync(() async {
+          final parent = await openConversation(home);
+          final message = await service.addMessage(
+            conversationId: parent.id,
+            role: 'assistant',
+            content: 'Delegating',
+          );
+          child = Conversation(
+            title: 'Audit',
+            chatModelProvider: 'SiliconFlow',
+            chatModelId: 'gpt-4o',
+            assistantId: assistantProvider.currentAssistant!.id,
+            extras: {
+              'subagent': {
+                'agent': 'general',
+                'parent': parent.id,
+                'message': message.id,
+                'status': 'completed',
+                'brief': 'Review the notes.',
+              },
+            },
+          );
+          await service.createSubtasks(parent.id, message.id, [child]);
+        });
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        final browser = BrowserService(
+          store: SidePanelMemoryStore(),
+          supported: false,
+        );
+        final panel = DesktopSidePanelController(browser: browser);
+        addTearDown(() {
+          panel.dispose();
+          browser.dispose();
+        });
+        var filesTaps = 0;
+        const files = ValueKey('workspace-surface');
+        unawaited(
+          navigator.push(
+            MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                body: desktop
+                    ? DesktopSidePanel(
+                        controller: panel,
+                        conversationId: child.subagent!['parent'] as String,
+                        topicsOnRight: false,
+                        topicsBuilder: (_, _) => const SizedBox.shrink(),
+                        filesBuilder: (_) => GestureDetector(
+                          key: files,
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => filesTaps++,
+                          child: const Center(child: Text('Files surface')),
+                        ),
+                        child: const SizedBox.expand(),
+                      )
+                    : SubagentDetail(childId: child.id),
+              ),
+            ),
+          ),
+        );
+        if (desktop) {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          panel.open(tabId: 'files');
+          await tester.pump();
+          await tester.tap(find.byKey(files));
+          expect(filesTaps, 1);
+          panel.openSubagent(child.id, child.title, temporary: false);
+          await tester.pump();
+          expect(find.byKey(files).hitTestable(), findsNothing);
+        }
+        await waitForWidget(
+          tester,
+          () => find.text('Review the notes.').evaluate().isNotEmpty,
+          'subtask history',
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        final shared = find.descendant(
+          of: find.byType(SubagentDetail),
+          matching: find.byType(ChatInputBar),
+        );
+        expect(tester.widget<ChatInputBar>(shared).conversationId, child.id);
+        final editor = find.descendant(
+          of: shared,
+          matching: find.byType(EditableText),
+        );
+        await tester.tap(editor);
+        await tester.enterText(editor, 'Follow up');
+        if (!desktop) {
+          tester.view.physicalSize = const Size(844, 390);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 244);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(tester.takeException(), isNull);
+        }
+        expect(
+          tester.widget<EditableText>(editor).controller.text,
+          'Follow up',
+        );
+        if (desktop) {
+          panel.open(tabId: 'files');
+          await tester.pump();
+          expect(find.byType(SubagentDetail), findsNothing);
+          expect(find.byKey(files).hitTestable(), findsOneWidget);
+          panel.openSubagent(child.id, child.title, temporary: false);
+          await tester.pump();
+          expect(find.byKey(files).hitTestable(), findsNothing);
+          expect(find.byType(SubagentDetail), findsOneWidget);
+        }
+        navigator.pop();
+        tester.view.resetViewInsets();
+        await waitForWidget(
+          tester,
+          () => find.byType(SubagentDetail).evaluate().isEmpty,
+          'subtask route dismissal',
+        );
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(
+        desktop ? TargetPlatform.macOS : TargetPlatform.iOS,
+      ),
+    );
+  }
+
+  testWidgets(
+    'steering an active subtask keeps the original parent waiter and isolated transcript',
+    (tester) async {
+      final controller = await pumpHarness(tester);
+      await tester.runAsync(() async {
+        await settings.disableTitleGeneration();
+        await settings.disableSuggestionGeneration();
+        await settings.setCurrentModel('SiliconFlow', 'gpt-4o');
+        final a = assistantProvider.currentAssistant!.copyWith(
+          delegationEnabled: true,
+          streamOutput: false,
+        );
+        await assistantProvider.updateAssistant(a);
+        final parent = await openConversation(controller);
+        final original = await service.addMessage(
+          conversationId: parent.id,
+          role: 'assistant',
+          content: 'Private parent',
+        );
+        final first = Completer<void>(), release = Completer<void>();
+        final prompts = <List<String>>[];
+        apiOverride = (request, body) async {
+          final messages = (body['messages'] as List)
+              .where((m) => m['role'] == 'user')
+              .map((m) => m['content'].toString())
+              .toList();
+          prompts.add(messages);
+          if (messages.length == 1 && messages.first == 'Original brief') {
+            first.complete();
+            await release.future;
+          }
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'role': 'assistant',
+                    'content': 'Result for ${messages.last}',
+                  },
+                  'finish_reason': 'stop',
+                },
+              ],
+            }),
+          );
+          await request.response.close();
+        };
+        final runtime = controller.debugViewModel.debugChatActions.subagents;
+        final batch = runtime.delegate(
+          parent: parent,
+          message: original.id,
+          call: 'steer',
+          assistant: a,
+          model: (providerKey: 'SiliconFlow', modelId: 'gpt-4o'),
+          arguments: {
+            'tasks': [
+              {
+                'agent': 'general',
+                'title': 'Steer',
+                'prompt': 'Original brief',
+              },
+            ],
+          },
+        );
+        try {
+          await first.future.timeout(const Duration(seconds: 5));
+          final child = service.subtasksFor(parent.id).single;
+          runtime.followUp(
+            child,
+            const ChatInputData(text: 'Updated requirement'),
+          );
+          final report =
+              jsonDecode(
+                    (await batch.timeout(const Duration(seconds: 7))).content,
+                  )
+                  as List;
+          expect(report.single['status'], 'completed');
+          expect(report.single['conclusion'], 'Result for Updated requirement');
+          expect(prompts.last, ['Original brief', 'Updated requirement']);
+          runtime.followUp(
+            service.getConversation(child.id)!,
+            const ChatInputData(text: 'One more question'),
+          );
+          await waitFor(
+            () => runtime.job(child.id) == null,
+            'follow-up terminal',
+          );
+          expect(prompts.last, [
+            'Original brief',
+            'Updated requirement',
+            'One more question',
+          ]);
+          final renewed = await service.beginRegeneration(
+            conversationId: parent.id,
+            modelId: 'gpt-4o',
+            providerId: 'SiliconFlow',
+            groupId: original.id,
+            version: 1,
+            truncateFuture: false,
+          );
+          expect(renewed.assistantMessage.groupId, original.id);
+          expect(service.subtasksFor(parent.id), isEmpty);
+          expect(await repository.getConversation(child.id), isNull);
+        } finally {
+          release.complete();
+        }
       });
       expect(tester.takeException(), isNull);
     },

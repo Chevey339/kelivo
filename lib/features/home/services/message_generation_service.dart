@@ -1,3 +1,4 @@
+import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/tools/view_image_tool.dart';
 import '../../../core/services/tools/generate_image_tool.dart';
 import '../../../core/models/native_compaction.dart';
@@ -432,6 +433,28 @@ class MessageGenerationService {
             workspaceContext: workspaceContext,
             conversationId: currentConversation?.id,
           );
+    if (currentConversation?.subagent != null) {
+      messageBuilderService.appendToSystemMessage(
+        apiMessages,
+        Delegation.childInstruction,
+      );
+    } else if (assistant != null &&
+        toolDefs.any((t) => t['function']['name'] == Delegation.name)) {
+      if (!contextProvider.mounted) throw StateError('context_changed');
+      final roster = Delegation.roster(
+        assistant,
+        contextProvider.read<AssistantProvider>().assistants,
+      );
+      messageBuilderService.appendToSystemMessage(
+        apiMessages,
+        [
+          'Available subagents for delegate (respect an explicit @mention in the user request):',
+          'general: inherits your current model and tools.',
+          for (final e in roster.entries)
+            '${e.key}: ${e.value.subagentDescription}',
+        ].join('\n'),
+      );
+    }
     return UnprocessedRequestContext(
       selectedMessages: selectedMessages,
       apiMessages: apiMessages,
@@ -1115,6 +1138,15 @@ class MessageGenerationService {
     String? expectedContextState,
   }) async {
     if (chatService.isTemporaryConversation(conversationId)) {
+      await chatService.beforeRemovingSubtask?.call(
+        conversationId,
+        group: groupId,
+      );
+      await Future.wait([
+        for (final child in chatService.subtasksFor(conversationId))
+          if (child.subagent!['group'] == groupId)
+            chatService.deleteConversation(child.id),
+      ]);
       final assistantMessage = await createAssistantPlaceholder(
         conversationId: conversationId,
         modelId: modelId,
@@ -1173,6 +1205,12 @@ class MessageGenerationService {
     ChatInputData input, {
     required Assistant? assistant,
   }) async {
+    if (input.subagentReport case final batch?) {
+      return [
+        TextPart(input.text),
+        UnknownPart(rawKind: Delegation.reportKind, payload: batch),
+      ];
+    }
     String transform(String text) => applyAssistantRegexes(
       text,
       assistant: assistant,

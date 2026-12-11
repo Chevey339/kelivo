@@ -162,11 +162,14 @@ void _wireWorkspaceServices(BuildContext ctx) {
         .authorizeData = (sessionId, relativePath, write) async {
       if (!ctx.mounted) throw StateError('browser_workspace_not_bound');
       final mounts = ctx.read<ExternalMountsProvider>();
+      final conversation = chat.getConversation(sessionId);
       final state = ConversationToolPermissions.forChat(chat).read(sessionId);
       final workspace = state?.workspaceId == null
           ? null
           : workspaces.byId(state!.workspaceId!);
-      if (workspace == null) throw StateError('browser_workspace_not_bound');
+      if (conversation == null || workspace == null) {
+        throw StateError('browser_workspace_not_bound');
+      }
       final tool = write ? 'write_file' : 'read_file';
       final root = await workspaces.hostRootFor(workspace);
       final skills = await (storageSkills ??=
@@ -176,7 +179,9 @@ void _wireWorkspaceServices(BuildContext ctx) {
       // repeatedly resolving directory bookmarks for each auto-save.
       final paths = WorkspacePaths.sandboxed(
         workspaceHostRoot: root,
-        sessionHostDir: (await AppDirectories.sessionDir(sessionId)).path,
+        sessionHostDir: (await AppDirectories.sessionDir(
+          conversation.fileSessionId,
+        )).path,
         skillsHostDir: skills.path,
         externalMounts: mounts.activeMounts,
       );
@@ -209,8 +214,9 @@ void _wireWorkspaceServices(BuildContext ctx) {
     };
     BrowserWorkspaceResources.instance.sessionRootForSession =
         (sessionId) async {
-          if (chat.getConversation(sessionId) == null) return null;
-          return AppDirectories.sessionDir(sessionId);
+          final conversation = chat.getConversation(sessionId);
+          if (conversation == null) return null;
+          return AppDirectories.sessionDir(conversation.fileSessionId);
         };
     chat.newConversationExtras = (assistantId) {
       if (assistantId == null) {
@@ -264,14 +270,14 @@ Future<void> main(List<String> arguments) async {
         await DesktopStartupService.prepareLaunch(arguments);
         WindowsPasteFix.instance.install();
         AndroidImeSelection.instance.install();
-        // Register notification tap handling for every Android launch. This is
-        // independent of the current background-chat mode: an older completion
-        // notification can still launch the app after the mode has changed.
-        // Initialization does not request notification permission.
+        // A completion can launch the app after the user changes their settings.
+        // Register for taps without prompting for permissions.
         if (Platform.isAndroid || Platform.isIOS) {
           try {
             await NotificationService.ensureInitialized();
           } catch (_) {}
+        } else if (DesktopStartupService.isDesktop) {
+          unawaited(NotificationService.ensureInitialized().catchError((_) {}));
         }
         FlutterLogger.installGlobalHandlers();
         // The Linux runner starts hidden so decorations can be restored first.
@@ -1004,6 +1010,9 @@ class MyApp extends StatelessWidget {
             DesktopSidePanelController.instance.bindPreferences(
               businessPreferences,
             );
+            if (DesktopStartupService.isDesktop) {
+              DesktopSidePanelController.instance.bindChat(chatService);
+            }
             final settings = SettingsProvider(
               businessPreferences,
               mediaOutputsSaved: mediaRunner.mediaOutputsSaved,

@@ -9,7 +9,12 @@ import 'package:uuid/uuid.dart';
 
 import '../../database/app_database.dart';
 import '../../database/chat_database_repository.dart'
-    show assetLocalPaths, attachmentReferencePayloadSql, ChatStorageMetaKeys;
+    show
+        assetLocalPaths,
+        attachmentReferencePayloadSql,
+        ChatStorageMetaKeys,
+        sharedFileSessionsSql,
+        decodeSharedFileSessions;
 import '../backup/backup_file_digest.dart';
 import '../api/providers/openai/responses_image_payload.dart'
     show detachResponsesImages;
@@ -151,7 +156,12 @@ class StorageAttachmentUsage {
     for (final entry in references.entries) {
       for (final conversation in entry.value.entries) {
         for (final path in _paths(
-          resolveStorageSessionReference(entry.key, conversation.key, _root),
+          resolveStorageSessionReference(
+            entry.key,
+            conversation.key,
+            _root,
+            fileSessions: _references.fileSessions,
+          ),
           _root,
         )) {
           _conversations.putIfAbsent(path, () => {})[conversation.key] =
@@ -454,6 +464,7 @@ class StorageAttachmentUsage {
 }
 
 class _AttachmentReferences {
+  final fileSessions = <String, String>{};
   bool hasActiveGenerations = false;
   final appearance = <String>{};
   final tools = <String>{};
@@ -466,8 +477,9 @@ class _AttachmentReferences {
 String resolveStorageSessionReference(
   String uri,
   String conversationId,
-  String root,
-) {
+  String root, {
+  Map<String, String> fileSessions = const {},
+}) {
   final link = KelivoLink.tryParse(uri);
   if (link != null) {
     final folder = switch (link.kind) {
@@ -478,10 +490,11 @@ String resolveStorageSessionReference(
       _ => null,
     };
     if (folder != null) {
+      final owner = link.conversationId ?? conversationId;
       return p.join(
         root,
         'sessions',
-        link.conversationId ?? conversationId,
+        fileSessions[owner] ?? owner,
         folder,
         link.relativePath,
       );
@@ -492,7 +505,7 @@ String resolveStorageSessionReference(
     return p.join(
       root,
       'sessions',
-      conversationId,
+      fileSessions[conversationId] ?? conversationId,
       p.posix.relative(uri, from: '/chat'),
     );
   }
@@ -705,6 +718,13 @@ _AttachmentReferences _readReferences(
   }
 
   if (includeMessages) {
+    result.fileSessions.addAll(
+      decodeSharedFileSessions(
+        database
+            .select(sharedFileSessionsSql)
+            .map((row) => (row['id'] as String, row['parent'])),
+      ),
+    );
     if (!kindsOnly) {
       result.hasActiveGenerations = database
           .select('SELECT 1 FROM message_rows WHERE is_streaming = 1 LIMIT 1')
@@ -752,18 +772,17 @@ _AttachmentReferences _readReferences(
                 row['conversation_id'] as String,
               ).toSet()
             : _uris(payload).toSet();
-        (row['kind'] == 'tool_call' ? result.tools : result.chat).addAll(uris);
-        if (kindsOnly) continue;
+        final id = row['conversation_id'] as String;
+        final byKind = row['kind'] == 'tool_call' ? result.tools : result.chat;
         for (final uri in uris) {
-          associate(
-            resolveStorageSessionReference(
-              uri,
-              row['conversation_id'] as String,
-              root,
-            ),
-            row['conversation_id'] as String,
-            row['title'] as String,
+          final path = resolveStorageSessionReference(
+            uri,
+            id,
+            root,
+            fileSessions: result.fileSessions,
           );
+          byKind.add(path);
+          if (!kindsOnly) associate(path, id, row['title'] as String);
         }
       }
     } finally {

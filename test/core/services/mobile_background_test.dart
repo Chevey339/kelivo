@@ -332,6 +332,66 @@ void main() {
   );
 
   test(
+    'desktop subagent notifications follow chat visibility, opt-in and privacy',
+    () async {
+      final binding = TestWidgetsFlutterBinding.instance;
+      const enabled = MobileBackgroundSettings(notificationsEnabled: true);
+      for (final platform in [
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      ]) {
+        final desktop = MobileBackgroundCoordinator(
+          platform: platform,
+          notificationSender: ({required conversationId, title, body}) async {
+            notifications.add({
+              'id': conversationId,
+              'title': title,
+              'body': body,
+            });
+          },
+        )..visibleConversation = () => 'root';
+        Future<void> notify(String id, MobileBackgroundSettings settings) =>
+            desktop.notifyDesktopSubagentReport(
+              conversationId: id,
+              title: 'Parent title',
+              settings: settings,
+              l10n: l10n,
+            );
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await notify('other', const MobileBackgroundSettings());
+        await notify('root', enabled);
+        expect(notifications, isEmpty);
+        await notify('other', enabled);
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await notify('root', enabled.copyWith(privacyMode: true));
+        expect(notifications, [
+          {
+            'id': 'other',
+            'title': 'Parent title',
+            'body': l10n.subagentReportReady,
+          },
+          {
+            'id': 'root',
+            'title': l10n.backgroundTaskTitle,
+            'body': l10n.subagentReportReady,
+          },
+        ]);
+        notifications.clear();
+        desktop.dispose();
+      }
+      await coordinator.notifyDesktopSubagentReport(
+        conversationId: 'other',
+        title: 'Mobile',
+        settings: enabled,
+        l10n: l10n,
+      );
+      expect(notifications, isEmpty);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    },
+  );
+
+  test(
     'native errors remain observable and do not block a later terminal update',
     () async {
       intercept = (_) async => throw PlatformException(code: 'start_failed');

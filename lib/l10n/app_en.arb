@@ -26790,5 +26790,198 @@
   "appControlUndoHistoryFailed": "The change was undone, but the chat could not save the updated step.",
   "@appControlUndoHistoryFailed": {
     "description": "Snackbar when app settings were successfully reverted but recording that undo in the conversation failed."
+  },
+  "subagentDelegation": "Delegation",
+  "@subagentDelegation": {
+    "description": "Assistant settings tab for assigning independent tasks to subagents."
+  },
+  "subagentEnable": "Delegate subtasks",
+  "@subagentEnable": {
+    "description": "Assistant setting that enables the delegate tool in its chats."
+  },
+  "subagentEnableHelp": "Send independent tasks to subagents and collect their conclusions.",
+  "@subagentEnableHelp": {
+    "description": "Explanation below the delegation switch."
+  },
+  "subagentEligible": "Available as a subagent",
+  "@subagentEligible": {
+    "description": "Assistant setting that lets other assistants assign work to this assistant."
+  },
+  "subagentRole": "As a subagent",
+  "@subagentRole": {
+    "description": "Heading for how this assistant is presented to other assistants when they delegate to it."
+  },
+  "subagentEligibleHelp": "Let other assistants assign tasks to it, or mention it with @.",
+  "@subagentEligibleHelp": {
+    "description": "Explanation under the setting that makes this assistant eligible for delegation and @ mentions."
+  },
+  "subagentDescriptionHelp": "Helps other assistants decide when to delegate.",
+  "@subagentDescriptionHelp": {
+    "description": "Short help below the subagent description. Other assistants use the description when choosing whom to delegate to."
+  },
+  "subagentRoster": "Available subagents",
+  "@subagentRoster": {
+    "description": "Settings heading above one list containing the built-in subagent and eligible user-created assistants."
+  },
+  "subagentGeneral": "General subagent",
+  "@subagentGeneral": {
+    "description": "Built-in subagent name. It inherits the current chat model and tools."
+  },
+  "subagentGeneralHelp": "Uses the current model and tools",
+  "@subagentGeneralHelp": {
+    "description": "Settings and mention picker subtitle for the built-in general subagent."
+  },
+  "subagentDescription": "Description",
+  "subagentDescriptionHint": "What tasks is this assistant suited for?",
+  "@subagentDescriptionHint": {
+    "description": "Placeholder inside the editable subagent description in assistant settings. The description helps the parent choose an assistant."
+  },
+  "subagentRunSettings": "Run settings for all assistants",
+  "@subagentRunSettings": {
+    "description": "Section heading above the shared concurrency, request limit and desktop notification settings on the delegation tab."
+  },
+  "subagentGroupWorking": "{count, plural, =1{1 subtask} other{{count} subtasks}}",
+  "@subagentGroupWorking": {
+    "description": "Title of the delegation step while some subtasks are still running, queued or awaiting approval.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "@subagentDescription": {
+    "description": "Field label for the short description that helps a parent choose a subagent."
+  },
+  "subagentGenerate": "Generate from instructions",
+  "@subagentGenerate": {
+    "description": "Button to generate a short subagent description from its system prompt."
+  },
+  "subagentConcurrency": "Concurrent subtasks",
+  "@subagentConcurrency": {
+    "description": "Global limit on simultaneously executing subagent tasks in delegation settings."
+  },
+  "subagentRounds": "Model requests per subtask",
+  "@subagentRounds": {
+    "description": "Global request budget per delegated task before returning partial results."
+  },
+  "subagentPlanning": "Splitting the task",
+  "@subagentPlanning": {
+    "description": "Timeline header while the model streams delegate arguments."
+  },
+  "subagentGroup": "{count, plural, =1{Delegated 1 subtask} other{Delegated {count} subtasks}}",
+  "@subagentGroup": {
+    "description": "Delegation timeline header. Count is the number of children in the call.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subagentQueued": "Queued",
+  "@subagentQueued": {
+    "description": "Status of a subtask waiting for available execution capacity."
+  },
+  "subagentRunning": "Working",
+  "@subagentRunning": {
+    "description": "Status of a subtask actively generating a response."
+  },
+  "subagentApproval": "Awaiting approval",
+  "@subagentApproval": {
+    "description": "Subtask row status while a tool needs user approval."
+  },
+  "subagentCompleted": "Completed",
+  "@subagentCompleted": {
+    "description": "Subtask row status after successful completion."
+  },
+  "subagentFailed": "Failed",
+  "subagentFailedCount": "{count, plural, =1{1 failed} other{{count} failed}}",
+  "@subagentFailedCount": {
+    "description": "Status at the right of the delegation timeline header when some subtasks failed. Count is the number of failed subtasks.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "@subagentFailed": {
+    "description": "Subtask row status after an unsuccessful model request."
+  },
+  "subagentStopped": "Stopped",
+  "@subagentStopped": {
+    "description": "Subtask row status after explicit cancellation."
+  },
+  "subagentInterrupted": "Interrupted",
+  "@subagentInterrupted": {
+    "description": "Subtask row status after the app closed before completion."
+  },
+  "subagentLimit": "Request limit reached",
+  "@subagentLimit": {
+    "description": "Subtask row status when its model request budget runs out."
+  },
+  "subagentStop": "Stop subtask",
+  "@subagentStop": {
+    "description": "Tooltip for stopping one subagent while its siblings continue."
+  },
+  "subagentContinue": "Continue subtask",
+  "@subagentContinue": {
+    "description": "Action to explicitly resume an interrupted subtask."
+  },
+  "subagentFollowUp": "Ask a follow-up",
+  "@subagentFollowUp": {
+    "description": "Composer placeholder in a finished subtask conversation."
+  },
+  "subagentSteer": "Add instructions",
+  "@subagentSteer": {
+    "description": "Composer placeholder while a subagent is working."
+  },
+  "subagentPromote": "Keep as a separate chat",
+  "@subagentPromote": {
+    "description": "Action to retain a subtask transcript in the ordinary conversation list."
+  },
+  "subagentBackground": "{count, plural, =1{1 background subtask} other{{count} background subtasks}}",
+  "@subagentBackground": {
+    "description": "Status bar above the composer. Count is the number of unfinished background subtasks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subagentReport": "Subagent report",
+  "@subagentReport": {
+    "description": "Label for a background completion delivered to the parent chat."
+  },
+  "subagentReportReady": "Your subagent results are ready.",
+  "@subagentReportReady": {
+    "description": "Desktop system notification body when a batch of background subtasks finishes. Opening it takes the user back to the parent chat."
+  },
+  "subagentNotificationHelp": "Notify when background subtasks finish while you are away from their chat.",
+  "@subagentNotificationHelp": {
+    "description": "Subtitle for the global desktop completion notification switch in assistant delegation settings."
+  },
+  "subagentBrief": "Task brief",
+  "@subagentBrief": {
+    "description": "Heading of the expandable original task instructions at the top of a child transcript. The collapsed card shows a short preview."
+  },
+  "subagentMention": "Delegate to",
+  "@subagentMention": {
+    "description": "Heading for the chat composer at-mention picker for enabled subagents."
+  },
+  "subagentGone": "This subtask is no longer available.",
+  "@subagentGone": {
+    "description": "Placeholder in an open subtask tab after the conversation was deleted."
+  },
+  "subagentContinuePrompt": "Continue the assigned task from the existing work and return your conclusion.",
+  "@subagentContinuePrompt": {
+    "description": "Instruction sent when the user explicitly resumes an interrupted task."
+  },
+  "subagentUsagePurpose": "Subtask",
+  "@subagentUsagePurpose": {
+    "description": "Usage statistics purpose for the model requests made by a delegated subagent."
+  },
+  "subagentQueueAhead": "Queued · {count} ahead",
+  "@subagentQueueAhead": {
+    "description": "Subtask row while waiting for an execution slot. Count is the number of queued tasks ahead of it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subagentSend": "Send instructions",
+  "@subagentSend": {
+    "description": "Send button in the subtask transcript for steering or following up."
   }
 }

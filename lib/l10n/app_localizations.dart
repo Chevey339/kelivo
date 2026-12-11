@@ -35728,6 +35728,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The change was undone, but the chat could not save the updated step.'**
   String get appControlUndoHistoryFailed;
+
+  /// Assistant settings tab for assigning independent tasks to subagents.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegation'**
+  String get subagentDelegation;
+
+  /// Assistant setting that enables the delegate tool in its chats.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate subtasks'**
+  String get subagentEnable;
+
+  /// Explanation below the delegation switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Send independent tasks to subagents and collect their conclusions.'**
+  String get subagentEnableHelp;
+
+  /// Assistant setting that lets other assistants assign work to this assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Available as a subagent'**
+  String get subagentEligible;
+
+  /// Heading for how this assistant is presented to other assistants when they delegate to it.
+  ///
+  /// In en, this message translates to:
+  /// **'As a subagent'**
+  String get subagentRole;
+
+  /// Explanation under the setting that makes this assistant eligible for delegation and @ mentions.
+  ///
+  /// In en, this message translates to:
+  /// **'Let other assistants assign tasks to it, or mention it with @.'**
+  String get subagentEligibleHelp;
+
+  /// Short help below the subagent description. Other assistants use the description when choosing whom to delegate to.
+  ///
+  /// In en, this message translates to:
+  /// **'Helps other assistants decide when to delegate.'**
+  String get subagentDescriptionHelp;
+
+  /// Settings heading above one list containing the built-in subagent and eligible user-created assistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Available subagents'**
+  String get subagentRoster;
+
+  /// Built-in subagent name. It inherits the current chat model and tools.
+  ///
+  /// In en, this message translates to:
+  /// **'General subagent'**
+  String get subagentGeneral;
+
+  /// Settings and mention picker subtitle for the built-in general subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the current model and tools'**
+  String get subagentGeneralHelp;
+
+  /// Field label for the short description that helps a parent choose a subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get subagentDescription;
+
+  /// Placeholder inside the editable subagent description in assistant settings. The description helps the parent choose an assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'What tasks is this assistant suited for?'**
+  String get subagentDescriptionHint;
+
+  /// Section heading above the shared concurrency, request limit and desktop notification settings on the delegation tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Run settings for all assistants'**
+  String get subagentRunSettings;
+
+  /// Title of the delegation step while some subtasks are still running, queued or awaiting approval.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 subtask} other{{count} subtasks}}'**
+  String subagentGroupWorking(int count);
+
+  /// Button to generate a short subagent description from its system prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate from instructions'**
+  String get subagentGenerate;
+
+  /// Global limit on simultaneously executing subagent tasks in delegation settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Concurrent subtasks'**
+  String get subagentConcurrency;
+
+  /// Global request budget per delegated task before returning partial results.
+  ///
+  /// In en, this message translates to:
+  /// **'Model requests per subtask'**
+  String get subagentRounds;
+
+  /// Timeline header while the model streams delegate arguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Splitting the task'**
+  String get subagentPlanning;
+
+  /// Delegation timeline header. Count is the number of children in the call.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delegated 1 subtask} other{Delegated {count} subtasks}}'**
+  String subagentGroup(int count);
+
+  /// Status of a subtask waiting for available execution capacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get subagentQueued;
+
+  /// Status of a subtask actively generating a response.
+  ///
+  /// In en, this message translates to:
+  /// **'Working'**
+  String get subagentRunning;
+
+  /// Subtask row status while a tool needs user approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting approval'**
+  String get subagentApproval;
+
+  /// Subtask row status after successful completion.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get subagentCompleted;
+
+  /// Subtask row status after an unsuccessful model request.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get subagentFailed;
+
+  /// Status at the right of the delegation timeline header when some subtasks failed. Count is the number of failed subtasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 failed} other{{count} failed}}'**
+  String subagentFailedCount(int count);
+
+  /// Subtask row status after explicit cancellation.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get subagentStopped;
+
+  /// Subtask row status after the app closed before completion.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get subagentInterrupted;
+
+  /// Subtask row status when its model request budget runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'Request limit reached'**
+  String get subagentLimit;
+
+  /// Tooltip for stopping one subagent while its siblings continue.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop subtask'**
+  String get subagentStop;
+
+  /// Action to explicitly resume an interrupted subtask.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue subtask'**
+  String get subagentContinue;
+
+  /// Composer placeholder in a finished subtask conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a follow-up'**
+  String get subagentFollowUp;
+
+  /// Composer placeholder while a subagent is working.
+  ///
+  /// In en, this message translates to:
+  /// **'Add instructions'**
+  String get subagentSteer;
+
+  /// Action to retain a subtask transcript in the ordinary conversation list.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as a separate chat'**
+  String get subagentPromote;
+
+  /// Status bar above the composer. Count is the number of unfinished background subtasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 background subtask} other{{count} background subtasks}}'**
+  String subagentBackground(int count);
+
+  /// Label for a background completion delivered to the parent chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Subagent report'**
+  String get subagentReport;
+
+  /// Desktop system notification body when a batch of background subtasks finishes. Opening it takes the user back to the parent chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Your subagent results are ready.'**
+  String get subagentReportReady;
+
+  /// Subtitle for the global desktop completion notification switch in assistant delegation settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify when background subtasks finish while you are away from their chat.'**
+  String get subagentNotificationHelp;
+
+  /// Heading of the expandable original task instructions at the top of a child transcript. The collapsed card shows a short preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Task brief'**
+  String get subagentBrief;
+
+  /// Heading for the chat composer at-mention picker for enabled subagents.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate to'**
+  String get subagentMention;
+
+  /// Placeholder in an open subtask tab after the conversation was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This subtask is no longer available.'**
+  String get subagentGone;
+
+  /// Instruction sent when the user explicitly resumes an interrupted task.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue the assigned task from the existing work and return your conclusion.'**
+  String get subagentContinuePrompt;
+
+  /// Usage statistics purpose for the model requests made by a delegated subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtask'**
+  String get subagentUsagePurpose;
+
+  /// Subtask row while waiting for an execution slot. Count is the number of queued tasks ahead of it.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued · {count} ahead'**
+  String subagentQueueAhead(int count);
+
+  /// Send button in the subtask transcript for steering or following up.
+  ///
+  /// In en, this message translates to:
+  /// **'Send instructions'**
+  String get subagentSend;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,12 @@
 import 'dart:convert';
+import 'dart:ui' show PointerDeviceKind;
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
+import 'package:Kelivo/core/models/chat_input_data.dart';
+import 'package:Kelivo/core/models/conversation.dart';
+import 'package:Kelivo/core/providers/assistant_provider.dart';
+import 'package:Kelivo/core/providers/user_provider.dart';
+import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Kelivo/features/subagent/subagent_detail.dart';
 import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/database/media_repository.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
@@ -22,6 +30,7 @@ import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
 import 'package:Kelivo/features/chat/services/conversation_find_service.dart';
 import 'package:Kelivo/shared/markdown/markdown_with_code_highlight.dart';
 import 'package:Kelivo/shared/widgets/app_selection_area.dart';
+import 'package:Kelivo/shared/widgets/app_text_selection_toolbar.dart';
 import 'package:Kelivo/features/chat/widgets/quote_source_anchor.dart';
 import 'package:markstream/markstream.dart' show MarkstreamSelectionScope;
 import 'package:Kelivo/features/chat/widgets/timeline_projection.dart';
@@ -31,6 +40,7 @@ import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart'
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +49,7 @@ Widget _buildHarness({
   required Widget child,
   Brightness brightness = Brightness.light,
   SettingsProvider? settings,
+  String? fontFamily,
 }) {
   SharedPreferences.setMockInitialValues(const {});
   return MultiProvider(
@@ -55,7 +66,7 @@ Widget _buildHarness({
       ChangeNotifierProvider(create: (_) => AskUserInteractionService()),
     ],
     child: MaterialApp(
-      theme: ThemeData(brightness: brightness),
+      theme: ThemeData(brightness: brightness, fontFamily: fontFamily),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: child),
@@ -78,7 +89,576 @@ void expectAbove(WidgetTester tester, Object upper, Object lower) {
   expect(top(upper), lessThan(top(lower)));
 }
 
+class _PartialChildHistory extends ChatService {
+  _PartialChildHistory({this.brief = 'Original brief'});
+  final String brief;
+  final child = Conversation(
+    id: 'child',
+    title: 'Task',
+    extras: const {
+      'subagent': {
+        'agent': 'general',
+        'status': 'completed',
+        'parent': 'parent',
+      },
+    },
+  );
+  late final messages = [
+    ChatMessage(role: 'user', conversationId: 'child', content: brief),
+    ChatMessage(
+      role: 'user',
+      conversationId: 'child',
+      content: 'A later follow-up',
+    ),
+  ];
+  void appendReply(String content) {
+    messages.add(
+      ChatMessage(
+        role: 'assistant',
+        conversationId: child.id,
+        content: content,
+      ),
+    );
+    notifyListeners();
+  }
+
+  bool warm = false;
+  final pageReads = <(int, int)>[];
+  final cachedPages = <int, List<ChatMessage>>{};
+  @override
+  bool isConversationFullyCached(String conversationId) => warm;
+  @override
+  int getMessageCount(String conversationId) => messages.length;
+  @override
+  Conversation? getConversation(String id) => id == child.id ? child : null;
+  @override
+  List<ChatMessage> getMessages(String conversationId) =>
+      warm ? messages : [messages.last];
+  @override
+  List<ChatMessage> getMessagesRange(
+    String conversationId, {
+    required int start,
+    required int limit,
+  }) => cachedPages[start]?.take(limit).toList() ?? [];
+  @override
+  Future<List<ChatMessage>> loadMessagesRange(
+    String conversationId, {
+    required int start,
+    required int limit,
+    bool cacheInTimeline = true,
+  }) async {
+    pageReads.add((start, limit));
+    return cachedPages[start] = messages.skip(start).take(limit).toList();
+  }
+}
+
 void main() {
+  testWidgets(
+    'opening a long subtask reads only visible pages and reopens immediately from a complete cache',
+    (tester) async {
+      final chat = _PartialChildHistory();
+      for (var i = 0; i < 125; i++) {
+        chat.appendReply('Report paragraph $i.');
+      }
+      Widget page(Key key) => _buildHarness(
+        child: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ChatService>.value(value: chat),
+            ChangeNotifierProvider(
+              create: (_) =>
+                  UserProvider(preferences: createBusinessTestPreferences()),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => AssistantProvider(
+                preferences: createBusinessTestPreferences(),
+              ),
+            ),
+          ],
+          child: SubagentDetail(key: key, childId: 'child'),
+        ),
+      );
+      await tester.pumpWidget(page(const ValueKey('cold')));
+      await tester.pumpAndSettle();
+      expect(chat.pageReads, [(0, ChatService.defaultHistoryPageSize)]);
+      // On a second visit the visible page is warm even when the whole chat is not.
+      chat.pageReads.clear();
+      await tester.pumpWidget(page(const ValueKey('partial')));
+      expect(find.text('Original brief'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(chat.pageReads, isEmpty);
+      final scroll = tester
+          .widget<ListView>(find.byType(ListView).first)
+          .controller!;
+      for (
+        var i = 0;
+        i < 6 &&
+            (chat.pageReads.isEmpty ||
+                chat.pageReads.last.$1 + ChatService.defaultHistoryPageSize <
+                    chat.messages.length);
+        i++
+      ) {
+        scroll.jumpTo(scroll.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+      expect(
+        chat.pageReads.any((p) => p.$1 + p.$2 >= chat.messages.length),
+        isTrue,
+      );
+      chat.warm = true;
+      chat.pageReads.clear();
+      await tester.pumpWidget(page(const ValueKey('warm')));
+      await tester.pumpAndSettle();
+      expect(chat.pageReads, isEmpty);
+      expect(
+        find.byKey(const Key('chat-input-overlay-top-fade')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('chat-input-overlay-bottom-fade')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'first and later subtask reasoning steps expand independently while opening a warm route',
+    (tester) async {
+      final chat = _PartialChildHistory()..warm = true;
+      chat.messages.removeLast();
+      chat.messages.add(
+        ChatMessage(
+          role: 'assistant',
+          conversationId: 'child',
+          reasoningText: 'First thought. Second thought.',
+          parts: const [
+            ReasoningPart('First thought.'),
+            TextPart('First answer.'),
+            ReasoningPart('Second thought.'),
+            TextPart('Second answer.'),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        _buildHarness(
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MultiProvider(
+                    providers: [
+                      ChangeNotifierProvider<ChatService>.value(value: chat),
+                      ChangeNotifierProvider(
+                        create: (_) => UserProvider(
+                          preferences: createBusinessTestPreferences(),
+                        ),
+                      ),
+                      ChangeNotifierProvider(
+                        create: (_) => AssistantProvider(
+                          preferences: createBusinessTestPreferences(),
+                        ),
+                      ),
+                    ],
+                    child: const SubagentDetail(childId: 'child'),
+                  ),
+                ),
+              ),
+              child: const Text('Open task'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open task'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final page = find.byType(SubagentDetail);
+      final l = AppLocalizations.of(tester.element(page))!;
+      final steps = find.text(l.chatMessageWidgetDeepThinking);
+      expect(steps, findsNWidgets(2));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.pumpAndSettle();
+      expect(renderedParagraphsWith('First thought.'), isEmpty);
+      await tester.tap(steps.first);
+      await tester.pumpAndSettle();
+      expect(renderedParagraphsWith('First thought.'), isNotEmpty);
+      expect(renderedParagraphsWith('Second thought.'), isEmpty);
+      await tester.tap(steps.last);
+      await tester.pumpAndSettle();
+      expect(renderedParagraphsWith('Second thought.'), isNotEmpty);
+      await tester.tap(steps.first);
+      await tester.pumpAndSettle();
+      expect(renderedParagraphsWith('First thought.'), isEmpty);
+      expect(renderedParagraphsWith('Second thought.'), isNotEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'iOS subtask keeps the reader in place through incoming replies, keyboard changes and route dismissal',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final brief = List.generate(22, (i) => 'Instruction $i').join('\n');
+      final chat = _PartialChildHistory(brief: brief);
+      for (var i = 0; i < 25; i++) {
+        chat.appendReply('Working note $i.\n\nSecond paragraph.');
+      }
+      await tester.pumpWidget(
+        _buildHarness(
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MultiProvider(
+                    providers: [
+                      ChangeNotifierProvider<ChatService>.value(value: chat),
+                      ChangeNotifierProvider(
+                        create: (_) => UserProvider(
+                          preferences: createBusinessTestPreferences(),
+                        ),
+                      ),
+                      ChangeNotifierProvider(
+                        create: (_) => AssistantProvider(
+                          preferences: createBusinessTestPreferences(),
+                        ),
+                      ),
+                    ],
+                    child: const SubagentDetail(childId: 'child'),
+                  ),
+                ),
+              ),
+              child: const Text('Open task'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open task'));
+      await tester.pumpAndSettle();
+      final page = find.byType(SubagentDetail);
+      final l = AppLocalizations.of(tester.element(page))!;
+      await tester.tap(find.text(l.subagentBrief));
+      await tester.pumpAndSettle();
+      final list = find
+          .descendant(of: page, matching: find.byType(ListView))
+          .first;
+      final scroll = tester.widget<ListView>(list).controller!;
+      for (var i = 0; i < 5 && scroll.position.extentAfter > 1; i++) {
+        scroll.jumpTo(scroll.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+      expect(scroll.position.extentAfter, lessThanOrEqualTo(1));
+      final gesture = await tester.startGesture(tester.getCenter(list));
+      await gesture.moveBy(const Offset(0, 32));
+      await gesture.moveBy(const Offset(0, 6));
+      await tester.pump();
+      final reading = scroll.offset;
+      expect(scroll.position.extentAfter, greaterThan(1));
+      chat.appendReply('A new incoming reply while the finger is still down.');
+      await tester.pump();
+      await tester.pump();
+      expect(scroll.offset, closeTo(reading, 1));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final beforeKeyboard = scroll.offset;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, closeTo(beforeKeyboard, 1));
+      tester.view.resetViewInsets();
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SelectionArea),
+          matching: find.text(brief),
+        ),
+        findsOneWidget,
+      );
+      await tester.fling(list, const Offset(0, -500), 1400);
+      Navigator.of(tester.element(page)).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Open task'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      chat.dispose();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+  testWidgets(
+    'a partial message cache never replaces the original subtask brief or its attachments',
+    (tester) async {
+      final chat = _PartialChildHistory();
+      chat.messages[0] = chat.messages.first.copyWith(
+        parts: const [
+          TextPart('Original brief'),
+          FilePart(
+            uri: '/notes.pdf',
+            name: 'notes.pdf',
+            mime: 'application/pdf',
+          ),
+          ImagePart.deleted,
+        ],
+      );
+      await tester.pumpWidget(
+        _buildHarness(
+          child: MultiProvider(
+            providers: [
+              ChangeNotifierProvider(
+                create: (_) =>
+                    UserProvider(preferences: createBusinessTestPreferences()),
+              ),
+              ChangeNotifierProvider<ChatService>(create: (_) => chat),
+              ChangeNotifierProvider(
+                create: (_) => AssistantProvider(
+                  preferences: createBusinessTestPreferences(),
+                ),
+              ),
+            ],
+            child: const SubagentDetail(childId: 'child'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SelectionArea),
+          matching: find.text('Original brief'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('notes.pdf'), findsOneWidget);
+      final attachments = tester
+          .widget<ChatMessageWidget>(find.byType(ChatMessageWidget).first)
+          .message;
+      expect(attachments.parts, [isA<FilePart>(), ImagePart.deleted]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'a long assignment can be read in full and folded back while viewing its transcript',
+    (tester) async {
+      final brief = List.generate(14, (i) => 'Task instruction $i.').join('\n');
+      await tester.pumpWidget(
+        _buildHarness(
+          fontFamily: 'Configured app font',
+          child: MultiProvider(
+            providers: [
+              ChangeNotifierProvider(
+                create: (_) =>
+                    UserProvider(preferences: createBusinessTestPreferences()),
+              ),
+              ChangeNotifierProvider<ChatService>(
+                create: (_) => _PartialChildHistory(brief: brief),
+              ),
+            ],
+            child: const SizedBox(
+              width: 340,
+              child: SubagentDetail(childId: 'child', panel: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(
+        tester.element(find.byType(SubagentDetail)),
+      )!;
+      final complete = find.descendant(
+        of: find.byType(SelectionArea),
+        matching: find.text(brief),
+      );
+      expect(complete, findsNothing);
+      await tester.tap(find.text(l.subagentBrief));
+      await tester.pumpAndSettle();
+      expect(complete, findsOneWidget);
+      expect(
+        tester.widget<Text>(complete).style?.fontFamily,
+        'Configured app font',
+      );
+      final area = find.ancestor(
+        of: complete,
+        matching: find.byType(SelectionArea),
+      );
+      final region = tester.state<SelectableRegionState>(
+        find.descendant(of: area, matching: find.byType(SelectableRegion)),
+      );
+      region.selectAll(SelectionChangedCause.toolbar);
+      await tester.tapAt(
+        tester.getTopLeft(complete) + const Offset(12, 9),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      final menu = find.byType(AppTextSelectionToolbar);
+      expect(menu, findsOneWidget);
+      final copy = find.descendant(of: menu, matching: find.text('Copy'));
+      expect(
+        tester.widget<Text>(copy).style?.fontFamily,
+        'Configured app font',
+      );
+      region.clearSelection();
+      region.hideToolbar();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.subagentBrief));
+      await tester.pumpAndSettle();
+      expect(complete, findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'background reports disclose each saved conclusion and its failure status on demand',
+    (tester) async {
+      final report = jsonEncode([
+        {
+          'title': 'Audit',
+          'conclusion': 'Recoverable error',
+          'status': 'failed',
+        },
+      ]);
+      await tester.pumpWidget(
+        _buildHarness(
+          child: ChatMessageWidget(
+            message: ChatMessage(
+              role: 'user',
+              conversationId: 'root',
+              parts: [
+                TextPart(report),
+                const UnknownPart(rawKind: 'subagent_report', payload: 'batch'),
+              ],
+            ),
+          ),
+        ),
+      );
+      final l = AppLocalizations.of(
+        tester.element(find.byType(ChatMessageWidget)),
+      )!;
+      expect(find.text('Audit'), findsNothing);
+      await tester.tap(find.text(l.subagentReport));
+      await tester.pumpAndSettle();
+      expect(find.text('Audit'), findsOneWidget);
+      expect(find.text('Recoverable error'), findsOneWidget);
+      expect(find.text(l.subagentFailed), findsOneWidget);
+      await tester.tap(find.text(l.subagentReport));
+      await tester.pumpAndSettle();
+      expect(find.text('Audit'), findsNothing);
+    },
+  );
+
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'subagent reply composer edits multiple lines and only submits a nonempty draft: desktop=$desktop',
+      (tester) async {
+        final draft = TextEditingController();
+        addTearDown(draft.dispose);
+        final sent = <String>[];
+        await tester.pumpWidget(
+          _buildHarness(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                width: desktop ? 420 : 320,
+                child: SubagentReplyComposer(
+                  controller: draft,
+                  child: Conversation(id: 'child', title: 'Task'),
+                  hint: 'Follow up',
+                  onSend: (input) async {
+                    sent.add(input.text);
+                    return ChatInputSubmissionResult.sent;
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        final l = AppLocalizations.of(
+          tester.element(find.byType(SubagentReplyComposer)),
+        )!;
+        await tester.tap(find.byTooltip(l.subagentSend));
+        expect(sent, isEmpty);
+        final field = find.byType(EditableText);
+        await tester.tap(field);
+        await tester.enterText(field, 'First line');
+        if (desktop) {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          expect(draft.text, 'First line\n');
+          expect(sent, isEmpty);
+        }
+        await tester.enterText(field, 'First line\nSecond line');
+        await tester.pump();
+        if (desktop) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        } else {
+          await tester.tap(find.byTooltip(l.subagentSend));
+        }
+        await tester.pump();
+        expect(sent, ['First line\nSecond line']);
+        expect(draft.text, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(
+        desktop ? TargetPlatform.macOS : TargetPlatform.iOS,
+      ),
+    );
+  }
+
+  testWidgets(
+    'completed delegation is one timeline step and expands to the saved conclusions',
+    (tester) async {
+      await tester.pumpWidget(
+        _buildHarness(
+          child: ChatMessageWidget(
+            message: ChatMessage(
+              id: 'parent-message',
+              role: 'assistant',
+              conversationId: 'parent',
+              parts: const [
+                ToolCallPart(
+                  '{"id":"assignment","name":"delegate","arguments":{},"content":"[]"}',
+                ),
+                TextPart('Final response'),
+              ],
+            ),
+            showModelIcon: false,
+            toolParts: const [
+              ToolUIPart(
+                id: 'assignment',
+                toolName: 'delegate',
+                arguments: {},
+                content: '[]',
+                loading: false,
+                metadata: {
+                  'subagents': [
+                    {
+                      'id': 'child',
+                      'title': 'Budget',
+                      'status': 'completed',
+                      'gist': 'Within budget',
+                    },
+                  ],
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(
+        tester.element(find.byType(ChatMessageWidget)),
+      )!;
+      final header = find.text(l.subagentGroup(1));
+      expect(header, findsOneWidget);
+      expect(find.text('1/1'), findsOneWidget);
+      expect(find.text('Within budget'), findsNothing);
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      expect(find.text('Budget'), findsOneWidget);
+      expect(find.text('Within budget'), findsOneWidget);
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(

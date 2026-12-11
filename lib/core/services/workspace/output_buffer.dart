@@ -144,10 +144,10 @@ class ToolOutputOffload {
 
 class ToolOutputOffloader {
   /// When stdout+stderr exceed [inlineLimit] UTF-8 bytes, write the full
-  /// output to `outputs/<toolCallId>.txt` and give the model a head+tail
+  /// output to `outputs/<runId>.txt` and give the model a head+tail
   /// preview plus a `read_file`/`grep` hint.
   static Future<ToolOutputOffload> maybeOffload({
-    required String toolCallId,
+    required String runId,
     required String stdout,
     required String stderr,
     required Directory outputsDir,
@@ -165,7 +165,7 @@ class ToolOutputOffloader {
     }
 
     await outputsDir.create(recursive: true);
-    final file = File(p.join(outputsDir.path, '$toolCallId.txt'));
+    final file = File(p.join(outputsDir.path, '$runId.txt'));
     final full = StringBuffer()
       ..writeln('=== stdout ===')
       ..write(stdout);
@@ -177,7 +177,7 @@ class ToolOutputOffloader {
       ..write(stderr);
     await file.writeAsString(full.toString());
 
-    final modelPath = 'outputs/$toolCallId.txt';
+    final modelPath = 'outputs/$runId.txt';
     final json = jsonEncode(<String, Object?>{
       'stdout': _preview(stdout, previewChars),
       'stderr': _preview(stderr, previewChars),

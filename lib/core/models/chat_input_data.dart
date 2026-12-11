@@ -16,6 +16,7 @@ class DocumentAttachment {
 
 class ChatInputData {
   final String text;
+  final String? subagentReport;
   final List<QuoteRef> quotes;
   final List<String> imagePaths; // absolute file paths or data URLs
   final List<DocumentAttachment> documents; // selected files
@@ -24,6 +25,7 @@ class ChatInputData {
 
   const ChatInputData({
     required this.text,
+    this.subagentReport,
     this.quotes = const [],
     this.imagePaths = const [],
     this.documents = const [],

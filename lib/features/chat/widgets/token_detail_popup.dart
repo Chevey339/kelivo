@@ -111,7 +111,9 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
     final last = data.last ?? (data.requests == 1 ? data.turn : null);
     final contextTokens = last?.totalTokens ?? 0;
     final cost = tokenCost(u, model.price);
-    final total = number.format(u.totalTokens);
+    final total = number.format(
+      u.totalTokens + (wholeTurn ? data.subtaskTokens : 0),
+    );
     final totalLabel = l.tokenDetailTotalTokens(total);
     final unit = totalLabel.split(total);
     final divider = Padding(

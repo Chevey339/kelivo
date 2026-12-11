@@ -20686,4 +20686,176 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       'The change was undone, but the chat could not save the updated step.';
+
+  @override
+  String get subagentDelegation => 'Delegation';
+
+  @override
+  String get subagentEnable => 'Delegate subtasks';
+
+  @override
+  String get subagentEnableHelp =>
+      'Send independent tasks to subagents and collect their conclusions.';
+
+  @override
+  String get subagentEligible => 'Available as a subagent';
+
+  @override
+  String get subagentRole => 'As a subagent';
+
+  @override
+  String get subagentEligibleHelp =>
+      'Let other assistants assign tasks to it, or mention it with @.';
+
+  @override
+  String get subagentDescriptionHelp =>
+      'Helps other assistants decide when to delegate.';
+
+  @override
+  String get subagentRoster => 'Available subagents';
+
+  @override
+  String get subagentGeneral => 'General subagent';
+
+  @override
+  String get subagentGeneralHelp => 'Uses the current model and tools';
+
+  @override
+  String get subagentDescription => 'Description';
+
+  @override
+  String get subagentDescriptionHint =>
+      'What tasks is this assistant suited for?';
+
+  @override
+  String get subagentRunSettings => 'Run settings for all assistants';
+
+  @override
+  String subagentGroupWorking(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subtasks',
+      one: '1 subtask',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentGenerate => 'Generate from instructions';
+
+  @override
+  String get subagentConcurrency => 'Concurrent subtasks';
+
+  @override
+  String get subagentRounds => 'Model requests per subtask';
+
+  @override
+  String get subagentPlanning => 'Splitting the task';
+
+  @override
+  String subagentGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delegated $count subtasks',
+      one: 'Delegated 1 subtask',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentQueued => 'Queued';
+
+  @override
+  String get subagentRunning => 'Working';
+
+  @override
+  String get subagentApproval => 'Awaiting approval';
+
+  @override
+  String get subagentCompleted => 'Completed';
+
+  @override
+  String get subagentFailed => 'Failed';
+
+  @override
+  String subagentFailedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count failed',
+      one: '1 failed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentStopped => 'Stopped';
+
+  @override
+  String get subagentInterrupted => 'Interrupted';
+
+  @override
+  String get subagentLimit => 'Request limit reached';
+
+  @override
+  String get subagentStop => 'Stop subtask';
+
+  @override
+  String get subagentContinue => 'Continue subtask';
+
+  @override
+  String get subagentFollowUp => 'Ask a follow-up';
+
+  @override
+  String get subagentSteer => 'Add instructions';
+
+  @override
+  String get subagentPromote => 'Keep as a separate chat';
+
+  @override
+  String subagentBackground(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count background subtasks',
+      one: '1 background subtask',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subagentReport => 'Subagent report';
+
+  @override
+  String get subagentReportReady => 'Your subagent results are ready.';
+
+  @override
+  String get subagentNotificationHelp =>
+      'Notify when background subtasks finish while you are away from their chat.';
+
+  @override
+  String get subagentBrief => 'Task brief';
+
+  @override
+  String get subagentMention => 'Delegate to';
+
+  @override
+  String get subagentGone => 'This subtask is no longer available.';
+
+  @override
+  String get subagentContinuePrompt =>
+      'Continue the assigned task from the existing work and return your conclusion.';
+
+  @override
+  String get subagentUsagePurpose => 'Subtask';
+
+  @override
+  String subagentQueueAhead(int count) {
+    return 'Queued · $count ahead';
+  }
+
+  @override
+  String get subagentSend => 'Send instructions';
 }

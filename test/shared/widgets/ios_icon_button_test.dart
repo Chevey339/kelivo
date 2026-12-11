@@ -4,6 +4,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'replacing the running subtask stop button with the completed action keeps layout valid',
+    (tester) async {
+      final running = ValueNotifier(true);
+      addTearDown(running.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: running,
+                builder: (_, active, _) => IosIconButton(
+                  icon: active ? Lucide.Square : Lucide.MessagesSquare,
+                  minSize: 36,
+                  visualSize: active ? 28 : null,
+                  onTap: () => running.value = !active,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byType(IosIconButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets('tooltip and explicit label announce one button name', (
     tester,
   ) async {

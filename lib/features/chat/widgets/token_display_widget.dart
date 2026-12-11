@@ -317,12 +317,22 @@ class TokenFooterLabel extends StatelessWidget {
     final labels = [
       for (final item in TokenFooterItem.values)
         if (items.contains(item))
-          if (data.inlineValue(item, l, u, price) case final value?) value,
+          if (data.inlineValue(item, l, u, price, wholeTurn: wholeTurn)
+              case final value?)
+            value,
     ];
     // A message without any of the selected optional metrics still needs an
     // entry point to the breakdown (e.g. request count on a single request).
     if (labels.isEmpty) {
-      labels.add(data.inlineValue(TokenFooterItem.total, l, u, price)!);
+      labels.add(
+        data.inlineValue(
+          TokenFooterItem.total,
+          l,
+          u,
+          price,
+          wholeTurn: wholeTurn,
+        )!,
+      );
     }
     final label = Text.rich(
       TextSpan(

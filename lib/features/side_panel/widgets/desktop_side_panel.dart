@@ -1,3 +1,4 @@
+import '../../subagent/subagent_detail.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -73,6 +74,7 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
   double _available = 0;
   double? _dragWidth;
   Widget? _webBody;
+  bool _filesMounted = false;
   bool _webMounted = false, _visible = true, _wasOpen = false;
   SidePanelPresentation _presentation = SidePanelPresentation.hidden;
 
@@ -369,7 +371,10 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
   Future<void> _recentFiles() => _run(() async {
     final owner = widget.conversationId;
     if (owner == null) return;
-    final root = await AppDirectories.sessionDir(owner);
+    final conversation = context.read<ChatService?>()?.getConversation(owner);
+    final root = await AppDirectories.sessionDir(
+      conversation?.fileSessionId ?? owner,
+    );
     final files = <({File file, String source, DateTime modified})>[];
     for (final source in ['outputs', 'attachments']) {
       final dir = Directory(p.join(root.path, source));
@@ -474,47 +479,69 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
 
   Widget _body(double width) {
     final active = _controller.activeTab;
+    final index = switch (active.kind) {
+      SidePanelTabKind.files => 0,
+      SidePanelTabKind.topics => 1,
+      SidePanelTabKind.web => 2,
+      SidePanelTabKind.preview || SidePanelTabKind.subagent => 3,
+    };
     if (active is WebTab) _webMounted = true;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Visibility(
-          visible: active.kind == SidePanelTabKind.files,
-          maintainState: true,
-          child:
-              widget.filesBuilder?.call(context) ??
-              DesktopWorkspaceBar(
-                conversationId: widget.conversationId,
-                onOpenFile: (path, source, {owner}) async =>
-                    _controller.openPreview(path, source: source, owner: owner),
-              ),
-        ),
-        if (widget.topicsOnRight)
-          Visibility(
-            visible: active.kind == SidePanelTabKind.topics,
-            maintainState: true,
-            child: widget.topicsBuilder(context, width),
+    if (active.kind == SidePanelTabKind.files && _controller.isOpen) {
+      _filesMounted = true;
+    }
+    // Only the selected surface paints or handles input, including while the
+    // selected document is translucent. Preserve the resident tabs' state.
+    return RepaintBoundary(
+      child: IndexedStack(
+        sizing: StackFit.expand,
+        index: index,
+        children: [
+          TickerMode(
+            enabled: index == 0,
+            child: _filesMounted
+                ? widget.filesBuilder?.call(context) ??
+                      DesktopWorkspaceBar(
+                        conversationId: widget.conversationId,
+                        onOpenFile: (path, source, {owner}) async => _controller
+                            .openPreview(path, source: source, owner: owner),
+                      )
+                : const SizedBox.shrink(),
           ),
-        if (_webMounted)
-          Visibility(
-            visible: active is WebTab,
-            maintainState: true,
-            child: (_webBody ??=
-                widget.webBuilder?.call(context) ??
-                SidePanelBrowser(
-                  key: _browserKey,
-                  controller: _controller,
-                  onShowAllTabs: _allTabs,
-                )),
+          TickerMode(
+            enabled: index == 1,
+            child: widget.topicsOnRight
+                ? widget.topicsBuilder(context, width)
+                : const SizedBox.shrink(),
           ),
-        if (active is PreviewTab)
-          widget.previewBuilder?.call(context, active) ??
-              SidePanelFilePreview(
-                key: ValueKey((active.id, active.path)),
-                tab: active,
-                controller: _controller,
-              ),
-      ],
+          TickerMode(
+            enabled: index == 2,
+            child: _webMounted
+                ? (_webBody ??=
+                      widget.webBuilder?.call(context) ??
+                      SidePanelBrowser(
+                        key: _browserKey,
+                        controller: _controller,
+                        onShowAllTabs: _allTabs,
+                      ))
+                : const SizedBox.shrink(),
+          ),
+          switch (active) {
+            SubagentTab() => SubagentDetail(
+              key: ValueKey(active.id),
+              childId: active.childId,
+              panel: true,
+            ),
+            PreviewTab() =>
+              widget.previewBuilder?.call(context, active) ??
+                  SidePanelFilePreview(
+                    key: ValueKey((active.id, active.path)),
+                    tab: active,
+                    controller: _controller,
+                  ),
+            _ => const SizedBox.shrink(),
+          },
+        ],
+      ),
     );
   }
 

@@ -6,7 +6,7 @@ import '../../../core/models/workspace_file_owner.dart';
 import '../../workspace/widgets/preview/workspace_text_editing.dart';
 import '../../browser/models/browser_models.dart';
 
-enum SidePanelTabKind { topics, files, web, preview }
+enum SidePanelTabKind { topics, files, web, preview, subagent }
 
 sealed class SidePanelTab {
   const SidePanelTab();
@@ -89,5 +89,21 @@ class PreviewTab extends SidePanelTab {
     'source': source,
     if (owner case final scope?)
       'owner': {'kind': scope.kind.name, 'id': scope.id},
+  };
+}
+
+class SubagentTab extends SidePanelTab {
+  const SubagentTab(this.childId, this.title, {this.temporary = false});
+  final bool temporary;
+  final String childId, title;
+  @override
+  String get id => 'subagent:$childId';
+  @override
+  SidePanelTabKind get kind => SidePanelTabKind.subagent;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind.name,
+    'child': childId,
+    'title': title,
   };
 }

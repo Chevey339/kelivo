@@ -13,6 +13,7 @@ enum UsagePurpose {
   memory,
   compression,
   scheduled,
+  subagent,
   media,
   other;
 

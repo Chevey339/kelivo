@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 import 'package:markstream/markstream_core.dart' show SourceSpan;
 
+import '../models/conversation.dart' show Conversation;
 import '../models/message_part.dart' show tryParseContentSplits;
 import '../services/workspace/session_file_links.dart';
 import '../../utils/app_directories.dart';
@@ -21,11 +22,17 @@ import 'app_database.dart';
 /// Copies only files referenced by the rows actually retained by a fork. The
 /// new directory is published before the database transaction commits.
 final class ConversationSessionCopy {
-  ConversationSessionCopy._(this.root, this.sourceId, this.targetId);
+  ConversationSessionCopy._(
+    this.root,
+    this.sourceId,
+    this.targetId,
+    this.aliases,
+  );
 
   final String root;
   final String sourceId;
   final String targetId;
+  final Map<String, String> aliases;
   String get source => p.join(root, 'sessions', sourceId);
   String get target => p.join(root, 'sessions', targetId);
   bool _published = false;
@@ -33,17 +40,22 @@ final class ConversationSessionCopy {
   static Future<ConversationSessionCopy?> locate(
     File? database,
     String sourceId,
-    String targetId,
-  ) async {
+    String targetId, {
+    Map<String, String> fileSessions = const {},
+  }) async {
+    final physicalSource = fileSessions[sourceId] ?? sourceId;
     if (database == null ||
-        sourceId.isEmpty ||
-        sourceId == '.' ||
-        sourceId == '..' ||
-        sourceId.contains(RegExp(r'[/\\:\x00]'))) {
+        physicalSource.isEmpty ||
+        physicalSource == '.' ||
+        physicalSource == '..' ||
+        physicalSource.contains(RegExp(r'[/\\:\x00]'))) {
       return null;
     }
     final root = await AppDirectories.contentDirectoryFor(database.parent);
-    return ConversationSessionCopy._(root.path, sourceId, targetId);
+    return ConversationSessionCopy._(root.path, physicalSource, targetId, {
+      for (final entry in fileSessions.entries)
+        if (entry.value == physicalSource) entry.key: physicalSource,
+    });
   }
 
   Future<T> protect<T>(Future<T> Function() write) =>
@@ -67,133 +79,21 @@ final class ConversationSessionCopy {
         await FileSystemEntity.type(source, followLinks: false) ==
             FileSystemEntityType.directory;
     Directory? staging;
-    final shifts = <String, List<SessionTextShift>>{};
     Future<_SessionFileBatch> worker() async {
       if (canReadFiles) {
         staging ??= await Directory(p.dirname(target)).createTemp('.fork-');
       }
-      return _SessionFileBatch(root, sourceId, targetId, staging?.path);
+      return _SessionFileBatch(
+        root,
+        sourceId,
+        targetId,
+        staging?.path,
+        aliases,
+      );
     }
 
     try {
-      // The display body joins TextParts. A reference definition or even an
-      // individual URI may straddle part boundaries.
-      final bodies = await db
-          .customSelect(
-            r'''SELECT p.revision_id, m.role,
-                    max(p.kind IN ('tool_call','reasoning','image')) AS has_steps,
-                    CASE WHEN json_valid(m.reasoning_segments_json) THEN
-                      CASE WHEN json_type(m.reasoning_segments_json, '$.contentSplits') = 'object' THEN
-                        json_extract(m.reasoning_segments_json, '$.contentSplits') END END AS splits
-               FROM message_part_rows p JOIN message_rows m ON m.id = p.revision_id
-               WHERE p.conversation_id = ? GROUP BY p.revision_id
-               HAVING sum(p.kind='text') > 1 OR max(CASE WHEN p.kind='text' THEN
-                 p.payload LIKE '%kelivo%' OR instr(p.payload, '/chat/')>0 OR instr(p.payload, ?)>0 ELSE 0 END)''',
-            variables: [
-              Variable.withString(targetId),
-              Variable.withString(sourceId),
-            ],
-          )
-          .get();
-      for (var start = 0; start < bodies.length; start += 32) {
-        final grouped = <String, _BodyGroup>{
-          for (final row in bodies.skip(start).take(32))
-            row.read<String>('revision_id'): (
-              structured:
-                  row.read<String>('role') == 'assistant' &&
-                  row.read<int>('has_steps') != 0,
-              splits: row.readNullable<String>('splits'),
-              parts: [],
-            ),
-        };
-        final ids = grouped.keys;
-        final placeholders = List.filled(ids.length, '?').join(',');
-        final rows = await db
-            .customSelect(
-              "SELECT revision_id, ordinal, part_id, payload FROM message_part_rows "
-              "WHERE kind = 'text' AND revision_id IN ($placeholders) ORDER BY revision_id, ordinal",
-              variables: ids.map(Variable.withString).toList(),
-            )
-            .get();
-        for (final row in rows) {
-          grouped[row.read<String>('revision_id')]!.parts.add((
-            id: row.read<int>('part_id'),
-            ordinal: row.read<int>('ordinal'),
-            text: row.read<String>('payload'),
-          ));
-        }
-        final (edits, offsets) = await (await worker()).copyBodies(grouped);
-        shifts.addAll(offsets);
-        await _updateCopiedValues(
-          db,
-          'message_part_rows',
-          'payload',
-          'part_id',
-          edits,
-        );
-      }
-      // The translation is rendered as a separate Markdown body. Read both
-      // it and the retained parts in bounded batches from the same snapshot.
-      const columns = [
-        (
-          table: 'message_part_rows',
-          id: 'part_id',
-          value: 'payload',
-          kind: 'kind',
-          filter: "kind IN ('reasoning','tool_call','file','image')",
-        ),
-        (
-          table: 'message_rows',
-          id: 'rowid',
-          value: 'translation',
-          kind: "'translation'",
-          filter: 'translation IS NOT NULL',
-        ),
-        (
-          table: 'message_rows',
-          id: 'rowid',
-          value: 'reasoning_segments_json',
-          kind: "'segments'",
-          filter: 'reasoning_segments_json IS NOT NULL',
-        ),
-      ];
-      for (final column in columns) {
-        var after = 0;
-        while (true) {
-          final rows = await db
-              .customSelect(
-                'SELECT ${column.id} AS id, ${column.kind} AS kind, ${column.value} AS payload '
-                'FROM ${column.table} WHERE conversation_id = ? AND ${column.id} > ? AND ${column.filter} '
-                "AND (${column.value} LIKE '%kelivo%' OR instr(${column.value}, '/chat/') > 0 OR instr(${column.value}, ?) > 0) "
-                'ORDER BY ${column.id} LIMIT 64',
-                variables: [
-                  Variable.withString(targetId),
-                  Variable.withInt(after),
-                  Variable.withString(sourceId),
-                ],
-              )
-              .get();
-          if (rows.isEmpty) break;
-          final parts = [
-            for (final row in rows)
-              (
-                id: row.read<int>('id'),
-                kind: row.read<String>('kind'),
-                payload: row.read<String>('payload'),
-              ),
-          ];
-          final edits = await (await worker()).copy(parts);
-          await _updateCopiedValues(
-            db,
-            column.table,
-            column.value,
-            column.id,
-            edits,
-          );
-          after = parts.last.id;
-        }
-      }
-      if (shifts.isNotEmpty) await _moveTextRanges(db, shifts);
+      await _rewriteStoredRows(db, targetId, sourceId, worker);
       final staged = staging;
       if (staged != null && !await staged.list().isEmpty) {
         if (await FileSystemEntity.type(target, followLinks: false) !=
@@ -213,7 +113,226 @@ final class ConversationSessionCopy {
     }
   }
 
-  Future<void> _updateCopiedValues(
+  /// Most chats in a backup have no qualified links to resolve. Scan the
+  /// source once, including bodies whose URI spans several text parts.
+  static Future<Set<String>> mergeLinkCandidates(AppDatabase db) async {
+    final rows = await db.customSelect('''
+      SELECT m.conversation_id AS id FROM merge_source.message_part_rows p
+      JOIN merge_source.message_rows m ON m.id=p.revision_id GROUP BY p.revision_id
+      HAVING sum(p.kind='text')>1 OR max(p.payload LIKE '%kelivo%'
+        OR (p.kind='tool_call' AND instr(p.payload,'"subagents"')>0))
+      UNION
+      SELECT conversation_id FROM merge_source.message_rows
+      WHERE translation LIKE '%kelivo%' OR reasoning_segments_json LIKE '%kelivo%'
+      UNION
+      SELECT id FROM merge_source.conversation_rows
+      WHERE extras_json LIKE '%kelivo%'
+    ''').get();
+    return {for (final row in rows) row.read<String>('id')};
+  }
+
+  /// Visit the same rendered bodies, tool results and attachment fields during
+  /// a snapshot merge as during a fork; a merge relocates only owner IDs.
+  static Future<Set<String>> relinkMergedRows(
+    AppDatabase db,
+    String id,
+    Map<String, String> destinations, {
+    bool inspectSource = false,
+    Map<String, String> previousDestinations = const {},
+    Map<String, List<SessionTextShift>>? textShifts,
+  }) async {
+    if (destinations.isEmpty && previousDestinations.isEmpty) return {};
+    final worker = _MergedSessionLinks(destinations, previousDestinations);
+    final schema = inspectSource ? 'merge_source' : 'main';
+    final used = await _rewriteStoredRows(
+      db,
+      id,
+      '/sessions/',
+      () async => worker,
+      schema: schema,
+      write: !inspectSource,
+      includeDelegateIds: true,
+      textShifts: textShifts,
+    );
+    final row = await db
+        .customSelect(
+          'SELECT extras_json FROM $schema.conversation_rows WHERE id = ? '
+          "AND instr(extras_json, 'subagent') > 0",
+          variables: [Variable.withString(id)],
+        )
+        .getSingleOrNull();
+    if (row != null) {
+      final extras = Conversation.decodeExtras(row.read<String>('extras_json'));
+      if (extras case {'subagent': final Map data}) {
+        var changed = false;
+        for (final key in ['brief', 'gist', 'conclusion']) {
+          if (data[key] case final String text) {
+            final rewritten = worker._text(text);
+            if (rewritten != text) {
+              changed = true;
+              data[key] = rewritten;
+            }
+          }
+        }
+        if (changed && !inspectSource) {
+          await db.customStatement(
+            'UPDATE conversation_rows SET extras_json = ? WHERE id = ?',
+            [jsonEncode(extras), id],
+          );
+        }
+        used.addAll(worker.used);
+      }
+    }
+    return used;
+  }
+
+  static Future<Set<String>> _rewriteStoredRows(
+    AppDatabase db,
+    String targetId,
+    String sourceId,
+    Future<_StoredSessionLinks> Function() worker, {
+    String schema = 'main',
+    bool write = true,
+    bool includeDelegateIds = false,
+    Map<String, List<SessionTextShift>>? textShifts,
+  }) async {
+    final used = <String>{};
+    final shifts = <String, List<SessionTextShift>>{};
+    // The display body joins TextParts. A reference definition or even an
+    // individual URI may straddle part boundaries.
+    final bodies = await db
+        .customSelect(
+          '''SELECT p.revision_id, m.role,
+                    max(p.kind IN ('tool_call','reasoning','image')) AS has_steps,
+                    CASE WHEN json_valid(m.reasoning_segments_json) THEN
+                      CASE WHEN json_type(m.reasoning_segments_json, '\$.contentSplits') = 'object' THEN
+                        json_extract(m.reasoning_segments_json, '\$.contentSplits') END END AS splits
+               FROM $schema.message_part_rows p JOIN $schema.message_rows m ON m.id = p.revision_id
+               WHERE m.conversation_id = ? GROUP BY p.revision_id
+               HAVING sum(p.kind='text') > 1 OR max(CASE WHEN p.kind='text' THEN
+                 p.payload LIKE '%kelivo%' OR instr(p.payload, '/chat/')>0 OR instr(p.payload, ?)>0 ELSE 0 END)''',
+          variables: [
+            Variable.withString(targetId),
+            Variable.withString(sourceId),
+          ],
+        )
+        .get();
+    for (var start = 0; start < bodies.length; start += 32) {
+      final grouped = <String, _BodyGroup>{
+        for (final row in bodies.skip(start).take(32))
+          row.read<String>('revision_id'): (
+            structured:
+                row.read<String>('role') == 'assistant' &&
+                row.read<int>('has_steps') != 0,
+            splits: row.readNullable<String>('splits'),
+            parts: [],
+          ),
+      };
+      final ids = grouped.keys;
+      final placeholders = List.filled(ids.length, '?').join(',');
+      final rows = await db
+          .customSelect(
+            "SELECT revision_id, ordinal, part_id, payload FROM $schema.message_part_rows "
+            "WHERE kind = 'text' AND revision_id IN ($placeholders) ORDER BY revision_id, ordinal",
+            variables: ids.map(Variable.withString).toList(),
+          )
+          .get();
+      for (final row in rows) {
+        grouped[row.read<String>('revision_id')]!.parts.add((
+          id: row.read<int>('part_id'),
+          ordinal: row.read<int>('ordinal'),
+          text: row.read<String>('payload'),
+        ));
+      }
+      final (edits, offsets, seen) = await (await worker()).copyBodies(grouped);
+      used.addAll(seen);
+      textShifts?.addAll(offsets);
+      if (!write) continue;
+      if (textShifts == null) shifts.addAll(offsets);
+      await _updateCopiedValues(
+        db,
+        'message_part_rows',
+        'payload',
+        'part_id',
+        edits,
+      );
+    }
+    // The translation is rendered as a separate Markdown body. Read both
+    // it and the retained parts in bounded batches from the same snapshot.
+    const columns = [
+      (
+        table: 'message_part_rows',
+        id: 'part_id',
+        value: 'payload',
+        kind: 'kind',
+        filter: "kind IN ('reasoning','tool_call','file','image')",
+      ),
+      (
+        table: 'message_rows',
+        id: 'rowid',
+        value: 'translation',
+        kind: "'translation'",
+        filter: 'translation IS NOT NULL',
+      ),
+      (
+        table: 'message_rows',
+        id: 'rowid',
+        value: 'reasoning_segments_json',
+        kind: "'segments'",
+        filter: 'reasoning_segments_json IS NOT NULL',
+      ),
+    ];
+    for (final column in columns) {
+      final ownerFilter =
+          schema == 'merge_source' && column.table == 'message_part_rows'
+          ? 'revision_id IN (SELECT id FROM $schema.message_rows WHERE conversation_id = ?)'
+          : 'conversation_id = ?';
+      final delegateFilter =
+          includeDelegateIds && column.table == 'message_part_rows'
+          ? '''OR (${column.kind}='tool_call' AND instr(${column.value}, '"subagents"')>0)'''
+          : '';
+      var after = 0;
+      while (true) {
+        final rows = await db
+            .customSelect(
+              'SELECT ${column.id} AS id, ${column.kind} AS kind, ${column.value} AS payload '
+              'FROM $schema.${column.table} WHERE $ownerFilter AND ${column.id} > ? AND ${column.filter} '
+              "AND (${column.value} LIKE '%kelivo%' OR instr(${column.value}, '/chat/') > 0 OR instr(${column.value}, ?) > 0 $delegateFilter) "
+              'ORDER BY ${column.id} LIMIT 64',
+              variables: [
+                Variable.withString(targetId),
+                Variable.withInt(after),
+                Variable.withString(sourceId),
+              ],
+            )
+            .get();
+        if (rows.isEmpty) break;
+        final parts = [
+          for (final row in rows)
+            (
+              id: row.read<int>('id'),
+              kind: row.read<String>('kind'),
+              payload: row.read<String>('payload'),
+            ),
+        ];
+        final (edits, seen) = await (await worker()).copy(parts);
+        used.addAll(seen);
+        after = parts.last.id;
+        if (!write) continue;
+        await _updateCopiedValues(
+          db,
+          column.table,
+          column.value,
+          column.id,
+          edits,
+        );
+      }
+    }
+    if (shifts.isNotEmpty) await moveTextRanges(db, targetId, shifts);
+    return used;
+  }
+
+  static Future<void> _updateCopiedValues(
     AppDatabase db,
     String table,
     String column,
@@ -233,20 +352,22 @@ final class ConversationSessionCopy {
 
   // Imported conversation IDs can have a different length from a new UUID.
   // Quotes and timeline splits use UTF-16 offsets in the concatenated TextParts.
-  Future<void> _moveTextRanges(
+  static Future<bool> moveTextRanges(
     AppDatabase db,
+    String targetId,
     Map<String, List<SessionTextShift>> byRevision,
   ) async {
+    var changed = false;
     final messages = await db
         .customSelect(
           """SELECT id,extras_json,reasoning_segments_json FROM message_rows WHERE conversation_id=?
-         AND (instr(extras_json,'"quotes"')>0 OR instr(reasoning_segments_json,'"contentSplits"')>0)""",
+         AND (instr(extras_json,'quotes')>0 OR instr(reasoning_segments_json,'"contentSplits"')>0)""",
           variables: [Variable.withString(targetId)],
         )
         .get();
     for (final row in messages) {
       final id = row.read<String>('id');
-      final extras = jsonDecode(row.read<String>('extras_json')) as Map;
+      final extras = Conversation.decodeExtras(row.read<String>('extras_json'));
       var quotesChanged = false;
       if (extras['quotes'] case final List quotes) {
         for (final quote in quotes.whereType<Map>()) {
@@ -261,6 +382,7 @@ final class ConversationSessionCopy {
         }
       }
       if (quotesChanged) {
+        changed = true;
         await db.customStatement(
           'UPDATE message_rows SET extras_json=? WHERE id=?',
           [jsonEncode(extras), id],
@@ -280,17 +402,22 @@ final class ConversationSessionCopy {
         continue;
       }
       if (decoded case {'contentSplits': {'offsets': final List offsets}}) {
+        var moved = false;
         for (var i = 0; i < offsets.length; i++) {
           if (offsets[i] case final int offset) {
             offsets[i] = _moveOffset(offset, changes);
+            moved |= offsets[i] != offset;
           }
         }
+        if (!moved) continue;
+        changed = true;
         await db.customStatement(
           'UPDATE message_rows SET reasoning_segments_json=? WHERE id=?',
           [jsonEncode(decoded), id],
         );
       }
     }
+    return changed;
   }
 
   static int _moveOffset(int offset, List<SessionTextShift> shifts) {
@@ -313,20 +440,14 @@ typedef _BodyGroup = ({
   List<({int id, int ordinal, String text})> parts,
 });
 
-final class _SessionFileBatch {
-  _SessionFileBatch(this.root, this.sourceId, this.targetId, this.staging);
-  final String root, sourceId, targetId;
-  final String? staging;
-  late final source = p.join(root, 'sessions', sourceId);
-  late final realSource = p.join(
-    Directory(root).resolveSymbolicLinksSync(),
-    'sessions',
-    sourceId,
-  );
+abstract class _StoredSessionLinks {
+  final used = <String>{};
+  String get pathHint;
+  String mappedChild(String id) => id;
+  ({bool present, SessionLinkEdit? edit})? _transferFile(String uri);
 
-  Future<(Map<int, String>, Map<String, List<SessionTextShift>>)> copyBodies(
-    Map<String, _BodyGroup> groups,
-  ) => Isolate.run(() {
+  Future<(Map<int, String>, Map<String, List<SessionTextShift>>, Set<String>)>
+  copyBodies(Map<String, _BodyGroup> groups) => Isolate.run(() {
     final edits = <int, String>{};
     final shifts = <String, List<SessionTextShift>>{};
     for (final group in groups.entries) {
@@ -374,17 +495,18 @@ final class _SessionFileBatch {
         start = end;
       }
     }
-    return (edits, shifts);
+    return (edits, shifts, used);
   });
 
-  Future<Map<int, String>> copy(List<_Part> parts) => Isolate.run(() {
-    final edits = <int, String>{};
-    for (final part in parts) {
-      final next = _part(part);
-      if (next != part.payload) edits[part.id] = next;
-    }
-    return edits;
-  });
+  Future<(Map<int, String>, Set<String>)> copy(List<_Part> parts) =>
+      Isolate.run(() {
+        final edits = <int, String>{};
+        for (final part in parts) {
+          final next = _part(part);
+          if (next != part.payload) edits[part.id] = next;
+        }
+        return (edits, used);
+      });
 
   String _part(_Part part) {
     if (part.kind == 'translation' || part.kind == 'reasoning') {
@@ -461,6 +583,29 @@ final class _SessionFileBatch {
         }
       }
       final metadata = decoded['metadata'];
+      final rows = decoded['name'] == 'delegate' && metadata is Map
+          ? metadata['subagents']
+          : null;
+      if (rows is List) {
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i] case final String child) {
+            final moved = mappedChild(child);
+            if (moved != child) {
+              changed = true;
+              rows[i] = moved;
+            }
+          } else if (rows[i] case final Map row) {
+            if (row['id'] case final String child) {
+              final moved = mappedChild(child);
+              if (moved != child) {
+                changed = true;
+                row['id'] = moved;
+              }
+            }
+            if (row['gist'] case final String gist) row['gist'] = visit(gist);
+          }
+        }
+      }
       if (metadata is Map) {
         for (final field in const ['workspace', 'mcpResult', 'browser']) {
           if (metadata.containsKey(field)) {
@@ -482,7 +627,7 @@ final class _SessionFileBatch {
   }) {
     if (!text.toLowerCase().contains('kelivo') &&
         !text.contains('/chat/') &&
-        !text.contains(sourceId)) {
+        !text.contains(pathHint)) {
       return text;
     }
     // A whole native filename may contain unquoted spaces. A URI can carry
@@ -513,9 +658,71 @@ final class _SessionFileBatch {
     }
     return result;
   }
+}
 
+final class _MergedSessionLinks extends _StoredSessionLinks {
+  _MergedSessionLinks(this.owners, this.previous);
+  final Map<String, String> owners;
+  final Map<String, String> previous;
+  @override
+  String get pathHint => '/sessions/';
+
+  @override
+  String mappedChild(String id) {
+    final target = owners[id] ?? id;
+    final prior = previous[id] ?? id;
+    if (target == prior) return id;
+    used.add(id);
+    return target == id ? prior : target;
+  }
+
+  @override
   ({bool present, SessionLinkEdit? edit})? _transferFile(String uri) {
-    final path = resolveStorageSessionReference(uri, sourceId, root);
+    final owner = KelivoLink.tryParse(uri)?.conversationId;
+    if (owner == null) return null;
+    final target = mappedChild(owner);
+    if (target == owner) return null;
+    final address = uri.trim();
+    final prefix = address.substring(0, 'kelivo://chat/'.length);
+    final end = address.indexOf('/', prefix.length);
+    return (
+      present: false,
+      edit: (
+        from: address.substring(0, end + 1),
+        to: '$prefix${Uri.encodeComponent(target)}/',
+      ),
+    );
+  }
+}
+
+final class _SessionFileBatch extends _StoredSessionLinks {
+  _SessionFileBatch(
+    this.root,
+    this.sourceId,
+    this.targetId,
+    this.staging,
+    this.aliases,
+  );
+  final String root, sourceId, targetId;
+  final String? staging;
+  final Map<String, String> aliases;
+  late final source = p.join(root, 'sessions', sourceId);
+  late final realSource = p.join(
+    Directory(root).resolveSymbolicLinksSync(),
+    'sessions',
+    sourceId,
+  );
+
+  @override
+  String get pathHint => sourceId;
+  @override
+  ({bool present, SessionLinkEdit? edit})? _transferFile(String uri) {
+    final path = resolveStorageSessionReference(
+      uri,
+      sourceId,
+      root,
+      fileSessions: aliases,
+    );
     final local = SandboxPathResolver.tryDecodeLocalFileUri(path) ?? path;
     if (!p.isAbsolute(local) || local.contains('\x00')) return null;
     final base = p.isWithin(source, local) ? source : realSource;
@@ -546,7 +753,8 @@ final class _SessionFileBatch {
         }
       }
     }
-    if (link?.conversationId == sourceId) {
+    final explicitId = link?.conversationId;
+    if (explicitId != null && (aliases[explicitId] ?? explicitId) == sourceId) {
       final address = uri.trim();
       final ownerEnd = address.indexOf('/', 'kelivo://chat/'.length);
       final prefix = address.substring(0, 'kelivo://chat/'.length);

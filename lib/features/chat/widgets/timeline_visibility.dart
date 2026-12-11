@@ -61,7 +61,7 @@ bool isTimelineToolVisible({
   if (toolName == LocalToolNames.generateImage) return false;
   if (filterBuiltinSearch && !toolCreatesTimelineCard(toolName)) return false;
   if (showToolCards) return true;
-  if (toolName == LocalToolNames.askUser) return true;
+  if (toolName == LocalToolNames.askUser || toolName == 'delegate') return true;
   return loading && pendingApproval;
 }
 

@@ -12,7 +12,6 @@ import '../../../desktop/desktop_context_menu.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/action_sheet.dart';
-import '../../../shared/widgets/plain_text_input.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/sliding_segmented_tabs.dart'
     show handoffCurve, handoffDuration;
@@ -638,72 +637,12 @@ Future<void> renameCreationTopic(
   if (!context.mounted) return;
   final l10n = AppLocalizations.of(context)!;
   final media = context.read<MediaCreationController>();
-  final selected = await showCreationDialog<String>(
+  final selected = await showCreationTextDialog(
     context,
-    maxWidth: 380,
-    child: _RenameTopicForm(
-      title: topic.title,
-      label: l10n.creationRenameTopic,
-    ),
+    title: l10n.creationRenameTopic,
+    initialValue: TextEditingValue(text: topic.title),
   );
   if (selected != null && context.mounted) {
     await media.renameTopic(topic.id, selected);
   }
-}
-
-class _RenameTopicForm extends StatefulWidget {
-  const _RenameTopicForm({required this.title, required this.label});
-  final String title, label;
-  @override
-  State<_RenameTopicForm> createState() => _RenameTopicFormState();
-}
-
-class _RenameTopicFormState extends State<_RenameTopicForm> {
-  late final _name = TextEditingController(text: widget.title);
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(18),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          widget.label,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 12),
-        PlainTextInput(
-          controller: _name,
-          autofocus: true,
-          onSubmitted: (v) => Navigator.of(context).pop(v),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: context.appColors.surfaceFill,
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            CreationAction(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-            ),
-            CreationAction(
-              tone: CreationActionTone.primary,
-              onPressed: () => Navigator.of(context).pop(_name.text),
-              child: Text(MaterialLocalizations.of(context).saveButtonLabel),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
 }

@@ -571,8 +571,8 @@ class ChatApiService {
               onRequestDispatched: meter == null
                   ? onRequestDispatched
                   : () {
-                      meter.dispatched();
                       onRequestDispatched?.call();
+                      meter.dispatched();
                     },
               codexTurnState: codexTurnState,
               retryRound: retryRound,
