@@ -16,15 +16,17 @@ import '../../shared/widgets/ios_tile_button.dart';
 import '../../theme/app_font_weights.dart';
 
 class DesktopToolSchemasPane extends StatefulWidget {
-  const DesktopToolSchemasPane({super.key});
+  const DesktopToolSchemasPane({super.key, this.initialToolName});
+
+  final String? initialToolName;
 
   @override
   State<DesktopToolSchemasPane> createState() => _DesktopToolSchemasPaneState();
 }
 
 class _DesktopToolSchemasPaneState extends State<DesktopToolSchemasPane> {
-  String? _selectedName;
-  bool _showDetail = false;
+  late String? _selectedName = widget.initialToolName;
+  late bool _showDetail = widget.initialToolName != null;
   int _formEpoch = 0;
   SettingsProvider? _settings;
 
@@ -158,13 +160,7 @@ class _DesktopToolSchemasPaneState extends State<DesktopToolSchemasPane> {
     if (entries.isEmpty) return const [];
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final title = switch (group) {
-      BuiltInToolGroup.search => l10n.toolSchemaSettingsGroupSearch,
-      BuiltInToolGroup.images => l10n.toolSchemaSettingsGroupImages,
-      BuiltInToolGroup.memory => l10n.toolSchemaSettingsGroupMemory,
-      BuiltInToolGroup.local => l10n.toolSchemaSettingsGroupLocal,
-      BuiltInToolGroup.workspace => l10n.workspacesTitle,
-    };
+    final title = toolSchemaGroupTitle(group, l10n);
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),

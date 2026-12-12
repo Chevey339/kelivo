@@ -137,9 +137,12 @@ abstract final class Delegation {
     return choices;
   }
 
+  /// The settings catalog edits every parameter, independently of the current
+  /// assistant's roster and the user's favorite models.
   static Map<String, dynamic> definition(
     Iterable<String> agents, {
     Iterable<String> models = const [],
+    bool forCatalog = false,
   }) => {
     'type': 'function',
     'function': {
@@ -163,17 +166,17 @@ abstract final class Delegation {
               'properties': {
                 'agent': {
                   'type': 'string',
-                  'enum': [general, ...agents],
+                  if (!forCatalog) 'enum': [general, ...agents],
                 },
                 'title': {
                   'type': 'string',
                   'description':
                       'Short user-facing task title, ideally under 20 characters.',
                 },
-                if (models.isNotEmpty)
+                if (forCatalog || models.isNotEmpty)
                   'model': {
                     'type': 'string',
-                    'enum': models.toList(),
+                    if (!forCatalog) 'enum': models.toList(),
                     'description':
                         'Use only when the user names a model or requests a model comparison. '
                         'Otherwise omit to keep the agent’s default model. '

@@ -4,6 +4,10 @@ import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
 
 import '../../../core/services/api/request_image_context.dart';
+import '../../../core/services/api/chat_api_helpers.dart'
+    show apiModelId, builtInTools, customBody;
+import '../../../core/services/api/gemini_tool_config.dart';
+import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/message_part.dart';
 import '../../../core/models/native_compaction.dart';
@@ -15,6 +19,36 @@ import '../../../core/utils/multimodal_input_utils.dart';
 import '../../../core/utils/token_estimator.dart';
 import 'message_builder_service.dart';
 import 'assistant_tool_history.dart';
+
+/// The request and its token estimate must agree on which tools are sent.
+({bool usesClaudeHistory, bool builtInToolsOnly}) contextToolPolicy(
+  ProviderKind kind,
+  ProviderConfig config,
+  String modelId,
+  Assistant? assistant,
+) {
+  final usesClaudeHistory =
+      kind == ProviderKind.claude ||
+      (kind == ProviderKind.google &&
+          config.vertexAI == true &&
+          modelId.toLowerCase().startsWith('claude-'));
+  final builtInToolsOnly =
+      kind == ProviderKind.google &&
+      !usesClaudeHistory &&
+      !allowsGeminiFunctionDeclarations(
+        builtInTools(config, modelId),
+        allowCoexistence: supportsMixedBuiltInAndFunctionTools(
+          apiModelId(config, modelId),
+        ),
+      ) &&
+      !(assistant?.customBody.any((row) => row['key']?.trim() == 'tools') ??
+          false) &&
+      !customBody(config, modelId).containsKey('tools');
+  return (
+    usesClaudeHistory: usesClaudeHistory,
+    builtInToolsOnly: builtInToolsOnly,
+  );
+}
 
 class ContextImageRef {
   const ContextImageRef({

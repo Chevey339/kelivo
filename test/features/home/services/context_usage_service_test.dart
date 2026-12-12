@@ -16,6 +16,7 @@ import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/models/request_budget.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/token_usage.dart';
+import 'package:Kelivo/core/models/tool_schema_override.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/instruction_injection_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
@@ -24,6 +25,7 @@ import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/model_spec/model_list_metadata_cache.dart';
 import 'package:Kelivo/core/services/subagent/delegation.dart';
+import 'package:Kelivo/core/services/tools/tool_schema_overrides.dart';
 import 'package:Kelivo/core/utils/token_estimator.dart';
 import 'package:Kelivo/features/home/services/context_assembly.dart';
 import 'package:Kelivo/features/home/services/context_usage_service.dart';
@@ -212,7 +214,7 @@ void main() {
   String tokenWords(int count) => 'abcd' * count;
 
   test(
-    'delegation previews refresh when the offered model names change',
+    'delegation previews refresh for model choices and custom descriptions',
     () async {
       final chat = await createChat();
       final providers = await createProviders();
@@ -251,24 +253,89 @@ void main() {
               systemText: '',
               injectionsText: '',
               historyText: '',
-              tools: [
+              tools: ToolSchemaOverrides.apply([
                 Delegation.definition(
                   [],
                   models: Delegation.modelChoices(settings).keys,
                 ),
-              ],
+              ], settings.toolSchemaOverrides),
               images: [],
             ),
       );
       usage.setActiveConversation(conversation.id);
       await usage.refresh(conversation.id, force: true);
       final initial = usage.current!.buckets.tools;
+      final modelDescription = ToolSchemaOverride(
+        paramDescriptions: {'tasks.items.model': tokenWords(200)},
+      );
+      // Without favorites this field is editable but absent from the request.
+      final beforeEdit = usage.current;
+      await settings.setToolSchemaOverride(Delegation.name, modelDescription);
+      expect(usage.current, same(beforeEdit));
+      await settings.resetToolSchemaOverride(Delegation.name);
       await settings.togglePinModel('TestProvider', 'plain-model');
       await usage.refresh(conversation.id);
       expect(usage.current!.buckets.tools, greaterThan(initial));
+      final withModel = usage.current!.buckets.tools;
+      await settings.setToolSchemaOverride(Delegation.name, modelDescription);
+      await usage.refresh(conversation.id);
+      expect(usage.current!.buckets.tools, greaterThan(withModel));
+      await settings.resetToolSchemaOverride(Delegation.name);
+      await usage.refresh(conversation.id);
+      expect(usage.current!.buckets.tools, withModel);
       await settings.togglePinModel('TestProvider', 'plain-model');
       await usage.refresh(conversation.id);
       expect(usage.current!.buckets.tools, initial);
+    },
+  );
+
+  test(
+    'delegate descriptions only count if Gemini accepts client tools',
+    () async {
+      const model = 'gemini-2.5-flash';
+      final providers = await createProviders(modelId: model);
+      final settings = providers.settings;
+      final id = await providers.assistants.addAssistant(name: 'Main');
+      final assistant = providers.assistants
+          .getById(id)!
+          .copyWith(delegationEnabled: true);
+      final conversation = Conversation(title: 'Delegate', assistantId: id);
+      final config = settings
+          .getProviderConfig('TestProvider')
+          .copyWith(
+            providerType: ProviderKind.google,
+            modelOverrides: const {
+              model: {
+                'abilities': ['tool'],
+                'builtInTools': ['search'],
+              },
+            },
+          );
+      ContextUsageConfiguration snapshot({bool customTools = false}) =>
+          contextUsageConfiguration(
+            settings: settings,
+            config: config,
+            providerKey: 'TestProvider',
+            modelId: model,
+            assistant: customTools
+                ? assistant.copyWith(
+                    customBody: const [
+                      {'key': 'tools', 'value': '[]'},
+                    ],
+                  )
+                : assistant,
+            conversation: conversation,
+            instructions: null,
+            worldBooks: null,
+          );
+      final nativeOnly = snapshot();
+      final custom = snapshot(customTools: true);
+      await settings.setToolSchemaOverride(
+        Delegation.name,
+        const ToolSchemaOverride(description: 'Assign reviews only.'),
+      );
+      expect(snapshot(), nativeOnly);
+      expect(snapshot(customTools: true), isNot(custom));
     },
   );
 

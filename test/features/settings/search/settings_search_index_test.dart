@@ -8,6 +8,25 @@ void main() {
   final en = AppLocalizationsEn();
   final index = SettingsSearchIndex(en, platform: TargetPlatform.iOS);
 
+  test(
+    'delegate and subagent searches target the tool description on both layouts',
+    () {
+      for (final candidate in [
+        index,
+        SettingsSearchIndex(
+          AppLocalizationsZh(),
+          platform: TargetPlatform.macOS,
+        ),
+      ]) {
+        for (final query in ['delegate', 'subAgent', '子代理', '委派']) {
+          final hit = candidate.search(query).first;
+          expect(hit.destination, SettingsSearchDestination.toolSchemas);
+          expect(hit.id, 'delegate');
+        }
+      }
+    },
+  );
+
   test('model selector settings are searchable on mobile', () {
     final desktop = SettingsSearchIndex(en, platform: TargetPlatform.macOS);
     for (final query in ['模型选择器', '舒展双行', '右侧供应商滑动索引', '点按索引时展开']) {

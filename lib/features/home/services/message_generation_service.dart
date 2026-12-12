@@ -29,9 +29,6 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/services/api/builtin_tools.dart';
 import '../../../core/services/api/chat_api_service.dart';
-import '../../../core/services/api/chat_api_helpers.dart'
-    show apiModelId, builtInTools, customBody;
-import '../../../core/services/api/gemini_tool_config.dart';
 import '../../../core/services/api/response_speed.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
 import '../../../core/services/api/reasoning/reasoning_dialects.dart';
@@ -243,11 +240,12 @@ class MessageGenerationService {
     final includeToolMessages = switch (kind) {
       ProviderKind.openai || ProviderKind.claude || ProviderKind.google => true,
     };
-    final usesClaudeHistory =
-        kind == ProviderKind.claude ||
-        (kind == ProviderKind.google &&
-            cfg.vertexAI == true &&
-            modelId.toLowerCase().startsWith('claude-'));
+    final (:usesClaudeHistory, :builtInToolsOnly) = contextToolPolicy(
+      kind,
+      cfg,
+      modelId,
+      assistant,
+    );
 
     final apiMessages = messageBuilderService.buildApiMessages(
       messages: messages,
@@ -411,20 +409,6 @@ class MessageGenerationService {
           discoverWorkspaceTools &&
           ModelSpecResolver.instance.spec(cfg, modelId).supportsTool,
     );
-    final builtInToolsOnly =
-        kind == ProviderKind.google &&
-        !usesClaudeHistory &&
-        !allowsGeminiFunctionDeclarations(
-          builtInTools(cfg, modelId),
-          allowCoexistence: supportsMixedBuiltInAndFunctionTools(
-            apiModelId(cfg, modelId),
-          ),
-        ) &&
-        !customBody(
-          cfg,
-          modelId,
-          assistantBody: generationController.buildCustomBody(assistant),
-        ).containsKey('tools');
     final delegationModels =
         !builtInToolsOnly &&
             Delegation.canDelegate(assistant, currentConversation) &&

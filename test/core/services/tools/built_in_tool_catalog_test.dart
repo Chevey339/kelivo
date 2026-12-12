@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/services/memory/memory_prompts.dart';
+import 'package:Kelivo/core/services/subagent/delegation.dart';
 import 'package:Kelivo/core/services/tools/built_in_tool_catalog.dart';
 import 'package:Kelivo/core/services/tools/tool_schema_overrides.dart';
 import 'package:Kelivo/core/services/tools/view_image_tool.dart';
@@ -13,6 +14,61 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(DeviceLocalTools.debugResetIosCapabilities);
+
+  test(
+    'delegate exposes all editable paths without freezing the live choices',
+    () {
+      final entry = BuiltInToolCatalog.entries(
+        lang: MemoryPromptLang.en,
+        legacyMemoryMode: false,
+      ).singleWhere((e) => e.name == Delegation.name);
+      final params = ToolSchemaOverrides.describeParams(
+        entry.defaultDefinition,
+      );
+      expect(params.map((p) => p.path), [
+        'tasks',
+        'tasks.items.agent',
+        'tasks.items.title',
+        'tasks.items.model',
+        'tasks.items.prompt',
+        'background',
+      ]);
+      expect(params.every((p) => p.enumValues == null), isTrue);
+      final variants = ToolSchemaOverrides.apply(
+        [
+          Delegation.definition(const ['Reviewer'], models: const ['Writer']),
+          Delegation.definition(const []),
+        ],
+        const {
+          Delegation.name: ToolSchemaOverride(
+            description: 'Delegate a review.',
+            paramDescriptions: {
+              'tasks.items.model': 'Model for this review.',
+              'tasks.items.agent': 'Reviewer to use.',
+            },
+          ),
+        },
+      );
+      Map properties(Map definition) =>
+          definition['function']['parameters']['properties']['tasks']['items']['properties']
+              as Map;
+      expect(variants.first['function']['description'], 'Delegate a review.');
+      expect(properties(variants.first)['agent']['enum'], [
+        'general',
+        'Reviewer',
+      ]);
+      expect(properties(variants.first)['model']['enum'], ['Writer']);
+      expect(
+        properties(variants.first)['model']['description'],
+        'Model for this review.',
+      );
+      expect(
+        properties(variants.last)['agent']['description'],
+        'Reviewer to use.',
+      );
+      expect(properties(variants.last), isNot(contains('model')));
+    },
+  );
 
   test(
     'workspace catalog includes every executable schema and accepts overrides',

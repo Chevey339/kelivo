@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/models/tool_schema_override.dart';
 import '../../../core/services/memory/memory_tools.dart';
 import '../../../core/services/search/search_tool_service.dart';
 import '../../../core/services/search/web_fetch_tool_service.dart';
+import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/tools/built_in_tool_catalog.dart';
 import '../../../features/home/services/local_tool_labels.dart';
 import '../../chat/widgets/workspace_tool_ui.dart';
@@ -15,6 +17,16 @@ import '../../../shared/widgets/ios_tile_button.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 
+String toolSchemaGroupTitle(BuiltInToolGroup group, AppLocalizations l10n) =>
+    switch (group) {
+      BuiltInToolGroup.search => l10n.toolSchemaSettingsGroupSearch,
+      BuiltInToolGroup.images => l10n.toolSchemaSettingsGroupImages,
+      BuiltInToolGroup.delegation => l10n.subagentDelegation,
+      BuiltInToolGroup.memory => l10n.toolSchemaSettingsGroupMemory,
+      BuiltInToolGroup.local => l10n.toolSchemaSettingsGroupLocal,
+      BuiltInToolGroup.workspace => l10n.workspacesTitle,
+    };
+
 IconData toolSchemaIconFor(String name) {
   if (WorkspaceToolsService.toolNames.contains(name)) {
     return workspaceToolIcon(name);
@@ -24,6 +36,8 @@ IconData toolSchemaIconFor(String name) {
       return Lucide.Earth;
     case WebFetchToolService.toolName:
       return Lucide.Link;
+    case Delegation.name:
+      return LucideIcons.gitBranch;
     case MemoryTools.memoryRead:
     case MemoryTools.memoryUpdate:
     case MemoryTools.memorySearchProfile:

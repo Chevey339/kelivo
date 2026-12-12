@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/services/subagent/delegation.dart';
 import '../../../desktop/desktop_window_controller.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/app_localizations_en.dart';
@@ -540,6 +541,13 @@ class SettingsSearchIndex {
       (l) => l.toolSchemaSettingsPageTitle,
       page: true,
       keywords: 'tool schema json 工具 参数 參數 定义 定義',
+    );
+    add(
+      Delegation.name,
+      SettingsSearchDestination.toolSchemas,
+      (l) => '${l.subagentDelegation} · ${Delegation.name}',
+      keywords: 'subagent sub-agent 子代理 子任务 子任務',
+      targetLabel: desktop ? l.subagentDelegation : Delegation.name,
     );
     if (!desktop && logsEnabled) {
       add(

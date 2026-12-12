@@ -10,6 +10,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../theme/app_font_weights.dart';
+import '../widgets/settings_search_target.dart';
 import '../widgets/tool_schema_ui.dart';
 import 'tool_schema_editor_page.dart';
 
@@ -44,6 +45,26 @@ class _ToolSchemaSettingsPageState extends State<ToolSchemaSettingsPage> {
       lang: settings.resolvedMemoryPromptLang,
       legacyMemoryMode: settings.legacyMemoryMode,
     );
+    final overrides = settings.toolSchemaOverrides;
+    final target = context
+        .dependOnInheritedWidgetOfExactType<SettingsSearchTarget>()
+        ?.label;
+    final sections = <Widget>[];
+    var eagerCount = 0;
+    for (final group in BuiltInToolGroup.values) {
+      final entries = catalog.where((e) => e.group == group).toList();
+      sections.addAll(
+        _groupSection(
+          context,
+          group: group,
+          entries: entries,
+          overrides: overrides,
+        ),
+      );
+      if (target != null && entries.any((entry) => entry.name == target)) {
+        eagerCount = sections.length;
+      }
+    }
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -75,16 +96,24 @@ class _ToolSchemaSettingsPageState extends State<ToolSchemaSettingsPage> {
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        children: [
-          for (final group in BuiltInToolGroup.values)
-            ..._groupSection(
-              context,
-              group: group,
-              entries: catalog.where((e) => e.group == group).toList(),
-              overrides: settings.toolSchemaOverrides,
+      body: CustomScrollView(
+        slivers: [
+          // Keep the search target mounted so it can reveal itself once, even
+          // on a short screen. The rest of the catalog stays lazy.
+          if (eagerCount > 0)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: sections.sublist(0, eagerCount),
+                ),
+              ),
             ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, eagerCount == 0 ? 12 : 0, 16, 32),
+            sliver: SliverList.list(children: sections.sublist(eagerCount)),
+          ),
         ],
       ),
     );
@@ -99,13 +128,7 @@ class _ToolSchemaSettingsPageState extends State<ToolSchemaSettingsPage> {
     if (entries.isEmpty) return const [];
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final title = switch (group) {
-      BuiltInToolGroup.search => l10n.toolSchemaSettingsGroupSearch,
-      BuiltInToolGroup.images => l10n.toolSchemaSettingsGroupImages,
-      BuiltInToolGroup.memory => l10n.toolSchemaSettingsGroupMemory,
-      BuiltInToolGroup.local => l10n.toolSchemaSettingsGroupLocal,
-      BuiltInToolGroup.workspace => l10n.workspacesTitle,
-    };
+    final title = toolSchemaGroupTitle(group, l10n);
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
@@ -134,10 +157,14 @@ class _ToolSchemaSettingsPageState extends State<ToolSchemaSettingsPage> {
         padding: EdgeInsets.zero,
         children: [
           for (final entry in entries)
-            ToolSchemaToolRow(
-              entry: entry,
-              schemaOverride: overrides[entry.name],
-              onTap: () => _openEditor(context, entry, overrides[entry.name]),
+            SettingsSearchTarget.wrap(
+              context,
+              entry.name,
+              ToolSchemaToolRow(
+                entry: entry,
+                schemaOverride: overrides[entry.name],
+                onTap: () => _openEditor(context, entry, overrides[entry.name]),
+              ),
             ),
         ],
       ),
