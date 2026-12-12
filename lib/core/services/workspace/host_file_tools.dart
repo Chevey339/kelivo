@@ -458,9 +458,14 @@ class HostFileTools {
     if (!await root.exists()) {
       return const GrepResult(matches: [], truncated: false);
     }
-    await for (final entity in _walkEntities(root, skipDotDirs: true)) {
+    await for (final entity in _walkEntities(
+      root,
+      skipDotDirs: true,
+      skipUnreadable: true,
+    )) {
       if (entity is! File) continue;
       if (_isL2s(p.basename(entity.path))) continue;
+      if (!await _canOpen(entity)) continue;
       if (await scanFile(entity)) {
         truncated = true;
         break;
@@ -527,6 +532,7 @@ class HostFileTools {
   Stream<FileSystemEntity> _walkEntities(
     Directory root, {
     required bool skipDotDirs,
+    bool skipUnreadable = false,
   }) async* {
     final stack = <Directory>[root];
     while (stack.isNotEmpty) {
@@ -537,7 +543,14 @@ class HostFileTools {
         continue;
       }
       await access.checkDescendant(root.path, dir.path);
-      final children = await dir.list(followLinks: false).toList();
+      final List<FileSystemEntity> children;
+      try {
+        children = await dir.list(followLinks: false).toList();
+      } on FileSystemException {
+        // A permission-denied or vanished directory must not abort the scan.
+        if (!skipUnreadable) rethrow;
+        continue;
+      }
       for (final entity in children) {
         checkCancelled?.call();
         if (entity is Link) continue;
@@ -552,6 +565,18 @@ class HostFileTools {
           yield entity;
         }
       }
+    }
+  }
+
+  /// Opening is what fails for entries a scan cannot read: a socket has no
+  /// regular file behind its path, and an unreadable file raises EACCES.
+  static Future<bool> _canOpen(File file) async {
+    try {
+      final handle = await file.open();
+      await handle.close();
+      return true;
+    } on FileSystemException {
+      return false;
     }
   }
 

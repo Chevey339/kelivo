@@ -190,4 +190,33 @@ void main() {
     expect(limited.matches.length, 1);
     expect(limited.truncated, isTrue);
   });
+
+  test(
+    'grep skips entries it cannot open and keeps the other matches',
+    () async {
+      if (Platform.isWindows) return;
+      File(p.join(cwd, 'readable.txt')).writeAsStringSync('needle\n');
+      final locked = Directory(p.join(cwd, 'locked'))..createSync();
+      File(p.join(locked.path, 'inside.txt')).writeAsStringSync('needle\n');
+      final socketPath = p.join(cwd, 'app.sock');
+      final server = await ServerSocket.bind(
+        InternetAddress(socketPath, type: InternetAddressType.unix),
+        0,
+      );
+      addTearDown(() async {
+        await server.close();
+        if (File(socketPath).existsSync()) File(socketPath).deleteSync();
+      });
+      expect(
+        FileSystemEntity.typeSync(socketPath),
+        FileSystemEntityType.unixDomainSock,
+      );
+      Process.runSync('chmod', ['000', locked.path]);
+      addTearDown(() => Process.runSync('chmod', ['755', locked.path]));
+
+      final result = await tools.grep('needle', cwd: cwd);
+
+      expect(result.matches.map((m) => p.basename(m.path)), ['readable.txt']);
+    },
+  );
 }
