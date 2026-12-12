@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import '../../models/chat_message.dart';
 import '../../models/message_part.dart';
 import '../../models/assistant.dart';
 import '../../models/conversation.dart';
+import '../../models/model_spec.dart';
+import '../../providers/settings_provider.dart';
+import '../model_spec/model_spec_resolver.dart';
 import '../../../utils/utf16_safe_cut.dart';
 import '../../../features/chat/utils/message_reasoning_source.dart';
 import '../../../features/chat/utils/thinking_tag_parser.dart';
@@ -25,7 +30,13 @@ extension SubagentConversation on Conversation {
       : null;
 }
 
-typedef DelegatedTask = ({String agent, String title, String prompt});
+typedef SubagentModel = ({String providerKey, String modelId});
+typedef DelegatedTask = ({
+  String agent,
+  String title,
+  String prompt,
+  String? model,
+});
 
 extension SubagentReportMessage on ChatMessage {
   String? get subagentReportBatch {
@@ -48,6 +59,11 @@ abstract final class Delegation {
   static const childInstruction =
       'You are completing an independent delegated task. The user message contains your brief. '
       'Use your own tools as needed. Do not ask the user questions. Put your conclusion first in your final answer, with sources or artifact paths where relevant.';
+
+  static bool canDelegate(Assistant? assistant, Conversation? conversation) =>
+      assistant?.delegationEnabled == true &&
+      conversation != null &&
+      conversation.subagent == null;
 
   /// Names are the model-facing selectors. Disambiguate duplicate display names
   /// (including an assistant actually named "general") with their stable IDs.
@@ -75,10 +91,61 @@ abstract final class Delegation {
     return result;
   }
 
-  static Map<String, dynamic> definition(Iterable<String> agents) => {
+  /// Keep the same order and logical model keys as the Favorites picker.
+  /// Only display labels leave the client in the tool schema.
+  static Map<String, SubagentModel> modelChoices(SettingsProvider settings) {
+    final pins = settings.pinnedModels;
+    if (pins.isEmpty) return const {};
+    final providers = settings.providerConfigs;
+    final candidates =
+        <({String name, String provider, SubagentModel route})>[];
+    final counts = <String, int>{};
+    for (final pin in pins) {
+      final separator = pin.indexOf('::');
+      if (separator < 1 || separator + 2 == pin.length) continue;
+      final key = pin.substring(0, separator);
+      final id = pin.substring(separator + 2);
+      final config = providers[key];
+      if (config == null || !config.enabled || !config.isModelEnabled(id)) {
+        continue;
+      }
+      final spec = ModelSpecResolver.instance.spec(config, id);
+      if (spec.type != ModelType.chat) continue;
+      final label = spec.displayName.trim();
+      final name = label.isEmpty ? id : label;
+      final provider = config.name.trim();
+      counts[name] = (counts[name] ?? 0) + 1;
+      candidates.add((
+        name: name,
+        provider: provider.isEmpty ? key : provider,
+        route: (providerKey: key, modelId: id),
+      ));
+      if (candidates.length == 12) break;
+    }
+    final choices = <String, SubagentModel>{};
+    for (final candidate in candidates) {
+      final base = counts[candidate.name] == 1
+          ? candidate.name
+          : '${candidate.name} (${candidate.provider})';
+      // Providers and aliases within a provider can themselves share names.
+      var label = base;
+      for (var n = 2; choices.containsKey(label); n++) {
+        label = '$base #$n';
+      }
+      choices[label] = candidate.route;
+    }
+    return choices;
+  }
+
+  static Map<String, dynamic> definition(
+    Iterable<String> agents, {
+    Iterable<String> models = const [],
+  }) => {
     'type': 'function',
     'function': {
       'name': name,
+      // Keep tasks[].model optional when converted to a Responses function.
+      if (models.isNotEmpty) 'strict': false,
       'description':
           'Assign independent or specialized work in parallel. For simple tasks, answer directly. '
           'Each subagent sees its own instructions, shares the workspace and chat files with you, and returns its conclusion. Assign distinct output paths. '
@@ -103,6 +170,15 @@ abstract final class Delegation {
                   'description':
                       'Short user-facing task title, ideally under 20 characters.',
                 },
+                if (models.isNotEmpty)
+                  'model': {
+                    'type': 'string',
+                    'enum': models.toList(),
+                    'description':
+                        'Use only when the user names a model or requests a model comparison. '
+                        'Otherwise omit to keep the agent’s default model. '
+                        'This overrides only the model for this task.',
+                  },
                 'prompt': {
                   'type': 'string',
                   'description':
@@ -125,8 +201,10 @@ abstract final class Delegation {
 
   static List<DelegatedTask> parse(
     Map<String, dynamic> args,
-    Map<String, Assistant> roster,
-  ) {
+    Map<String, Assistant> roster, {
+    Iterable<String> models = const [],
+    bool replay = false,
+  }) {
     final tasks = args['tasks'];
     if (tasks is! List ||
         tasks.isEmpty ||
@@ -147,7 +225,27 @@ abstract final class Delegation {
               when (agent == general || roster.containsKey(agent)) &&
                   title.trim().isNotEmpty &&
                   prompt.trim().isNotEmpty) {
-            return (agent: agent, title: title.trim(), prompt: prompt.trim());
+            final model = item['model'];
+            if (item.containsKey('model') &&
+                (model is! String || (!replay && !models.contains(model)))) {
+              final available = models.toList();
+              if (available.isEmpty) {
+                throw const FormatException(
+                  'No favorite chat models are available for this request. '
+                  'Omit model or ask the user to favorite the requested model.',
+                );
+              }
+              throw FormatException(
+                'Unknown task model. Choose one of ${jsonEncode(available)} '
+                'or omit model to use the default.',
+              );
+            }
+            return (
+              agent: agent,
+              title: title.trim(),
+              prompt: prompt.trim(),
+              model: model as String?,
+            );
           }
           throw const FormatException(
             'Each task needs an available agent, title, and complete prompt.',

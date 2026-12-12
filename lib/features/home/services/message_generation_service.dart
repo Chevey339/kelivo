@@ -96,6 +96,7 @@ class UnprocessedRequestContext {
     required this.selectedMessages,
     required this.apiMessages,
     required this.toolDefs,
+    this.delegationModels = const {},
     required this.hasBuiltInSearch,
     required this.workspaceContext,
     required this.mcpRouteSnapshot,
@@ -106,6 +107,7 @@ class UnprocessedRequestContext {
   final List<ChatMessage> selectedMessages;
   final List<Map<String, dynamic>> apiMessages;
   final List<Map<String, dynamic>> toolDefs;
+  final Map<String, SubagentModel> delegationModels;
   final bool hasBuiltInSearch;
   final WorkspaceToolContext? workspaceContext;
   final McpToolRouteSnapshot? mcpRouteSnapshot;
@@ -116,6 +118,7 @@ class UnprocessedRequestContext {
 class PreparedGeneration {
   final List<Map<String, dynamic>> apiMessages;
   final List<Map<String, dynamic>> toolDefs;
+  final Map<String, SubagentModel> delegationModels;
   final ToolCallHandler? onToolCall;
   final bool hasBuiltInSearch;
   final List<String> lastUserImagePaths;
@@ -126,6 +129,7 @@ class PreparedGeneration {
   PreparedGeneration({
     required this.apiMessages,
     required this.toolDefs,
+    this.delegationModels = const {},
     this.onToolCall,
     required this.hasBuiltInSearch,
     required this.lastUserImagePaths,
@@ -421,6 +425,12 @@ class MessageGenerationService {
           modelId,
           assistantBody: generationController.buildCustomBody(assistant),
         ).containsKey('tools');
+    final delegationModels =
+        !builtInToolsOnly &&
+            Delegation.canDelegate(assistant, currentConversation) &&
+            ModelSpecResolver.instance.spec(cfg, modelId).supportsTool
+        ? Delegation.modelChoices(settings)
+        : const <String, SubagentModel>{};
     final toolDefs = builtInToolsOnly
         ? <Map<String, dynamic>>[]
         : generationController.buildToolDefinitions(
@@ -429,6 +439,7 @@ class MessageGenerationService {
             providerKey,
             modelId,
             hasBuiltInSearch,
+            delegationModels: delegationModels.keys,
             mcpRouteSnapshot: mcpRouteSnapshot,
             workspaceContext: workspaceContext,
             conversationId: currentConversation?.id,
@@ -449,7 +460,11 @@ class MessageGenerationService {
         apiMessages,
         [
           'Available subagents for delegate (respect an explicit @mention in the user request):',
-          'general: inherits your current model and tools.',
+          if (delegationModels.isEmpty)
+            'general: inherits your current model and tools.'
+          else
+            'general: inherits your tools and defaults to your current model. '
+                'Set a task model only for a named model or a requested model comparison.',
           for (final e in roster.entries)
             '${e.key}: ${e.value.subagentDescription}',
         ].join('\n'),
@@ -459,6 +474,7 @@ class MessageGenerationService {
       selectedMessages: selectedMessages,
       apiMessages: apiMessages,
       toolDefs: toolDefs,
+      delegationModels: delegationModels,
       hasBuiltInSearch: hasBuiltInSearch,
       workspaceContext: workspaceContext,
       mcpRouteSnapshot: mcpRouteSnapshot,
@@ -1008,6 +1024,7 @@ class MessageGenerationService {
     return PreparedGeneration(
       apiMessages: apiMessages,
       toolDefs: toolDefs,
+      delegationModels: packed.delegationModels,
       onToolCall: onToolCall,
       hasBuiltInSearch: hasBuiltInSearch,
       lastUserImagePaths: lastUserImagePaths,
@@ -1341,6 +1358,7 @@ class MessageGenerationService {
       settings: settings,
       config: settings.getProviderConfig(providerKey),
       toolDefs: prepared.toolDefs,
+      delegationModels: prepared.delegationModels,
       onToolCall: prepared.onToolCall,
       extraHeaders: buildConversationRequestHeaders(
         conversationId: assistantMessage.conversationId,

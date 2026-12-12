@@ -1,5 +1,24 @@
 part of 'chat_message_widget.dart';
 
+String _subagentSubtitle(
+  AppLocalizations l, {
+  required String? agent,
+  String? name,
+  Object? selectedModel,
+  Object? activity,
+}) {
+  final general = agent == Delegation.general;
+  final model = selectedModel is String && selectedModel.isNotEmpty
+      ? selectedModel
+      : null;
+  return [
+    if (general && model == null) l.subagentGeneral,
+    if (!general && agent != null) name ?? agent,
+    ?model,
+    if (activity is String && activity.isNotEmpty) activity,
+  ].join(' · ');
+}
+
 class _SubagentStep extends StatefulWidget {
   const _SubagentStep({
     required this.part,
@@ -63,10 +82,12 @@ class _SubagentStepState extends State<_SubagentStep> {
         : [
             for (var i = 0; i < 8; i++)
               if (part.arguments.containsKey('agent$i') ||
-                  part.arguments.containsKey('title$i'))
+                  part.arguments.containsKey('title$i') ||
+                  part.arguments.containsKey('model$i'))
                 {
                   'agent': part.arguments['agent$i'],
                   'title': part.arguments['title$i'],
+                  'model': part.arguments['model$i'],
                 },
           ];
     final stored = part.metadata?['subagents'];
@@ -185,12 +206,14 @@ class _SubagentStepState extends State<_SubagentStep> {
                   task['agent'] as String?,
                 ),
                 title: task['title']?.toString() ?? '',
-                subtitle: [
-                  if (task['agent'] case final String agent)
-                    agent == Delegation.general ? l.subagentGeneral : agent,
-                  if (task['gist'] case final String gist when gist.isNotEmpty)
-                    gist,
-                ].join(' · '),
+                subtitle: _subagentSubtitle(
+                  l,
+                  agent: task['agent'] as String?,
+                  selectedModel: manifest.isEmpty
+                      ? task['model']
+                      : task['selectedModel'],
+                  activity: task['gist'],
+                ),
               ),
             if (manifest.isEmpty && !part.loading && part.content != null)
               Text(part.content!, style: TextStyle(color: fg.body)),
@@ -296,7 +319,6 @@ class _SubagentRowState extends State<_SubagentRow> {
               status == SubagentStatus.limited
         ? context.appColors.warning
         : fg.body;
-    final name = subagentName(context, c);
     final tool = job?.displayedTool;
     final preview = job?.replyPreview ?? '';
     final ahead = status == SubagentStatus.queued
@@ -342,7 +364,13 @@ class _SubagentRowState extends State<_SubagentRow> {
       isLast: widget.isLast,
       avatar: subagentAvatar(context, c, 22),
       title: c.title,
-      subtitle: '$name · $activity',
+      subtitle: _subagentSubtitle(
+        l,
+        agent: data['agent'] as String?,
+        name: data['name'] as String?,
+        selectedModel: data['selectedModel'],
+        activity: activity,
+      ),
       sheen: status == SubagentStatus.running && approval == null,
       trailing: [
         if (approval != null)
@@ -666,6 +694,19 @@ class _SubagentReportMessageState extends State<_SubagentReportMessage> {
                         fontSize: 13,
                         fontWeight: AppFontWeights.semibold,
                         color: wallpaper?.foreground ?? plain.strong,
+                      ),
+                    ),
+                  if (row['model'] case final String model
+                      when model.isNotEmpty)
+                    Text(
+                      _subagentSubtitle(
+                        l,
+                        agent: row['agent']?.toString(),
+                        selectedModel: model,
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: wallpaper?.foreground ?? plain.body,
                       ),
                     ),
                   if (SubagentStatus.values.asNameMap()[row['status']]

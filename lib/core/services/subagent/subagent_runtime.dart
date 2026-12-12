@@ -177,8 +177,6 @@ class _Batch {
   final ended = Completer<void>();
 }
 
-typedef SubagentModel = ({String providerKey, String modelId});
-
 /// One execution slot owns one independent conversation. Parent generations
 /// and delivery of completed reports never acquire a child slot.
 class SubagentRuntime extends ChangeNotifier {
@@ -189,6 +187,7 @@ class SubagentRuntime extends ChangeNotifier {
     this.capacityChanges,
     required this.assistants,
     required this.modelFor,
+    this.modelChoices,
     required this.send,
     required this.cancel,
     required this.deliver,
@@ -201,6 +200,7 @@ class SubagentRuntime extends ChangeNotifier {
   final int Function() concurrency, maxRequests;
   final Iterable<Assistant> Function() assistants;
   final SubagentModel? Function(Assistant) modelFor;
+  final Map<String, SubagentModel> Function()? modelChoices;
   final Future<ChatMessage> Function(SubagentJob job, ChatInputData input) send;
   final Future<void> Function(String child) cancel;
   final Future<void> Function(Conversation parent)? onBackgroundCompleted;
@@ -251,26 +251,45 @@ class SubagentRuntime extends ChangeNotifier {
     required String call,
     required Assistant assistant,
     required SubagentModel model,
+    Map<String, SubagentModel>? offeredModels,
     required Map<String, dynamic> arguments,
   }) async {
     final key = (message, call);
 
-    if (parent.subagent != null || !assistant.delegationEnabled) {
+    if (!Delegation.canDelegate(assistant, parent)) {
       throw StateError('Delegation is disabled.');
     }
     final roster = Delegation.roster(assistant, assistants());
-    final tasks = Delegation.parse(arguments, roster);
+    final existing = _batches[key];
+    final stored = existing == null
+        ? chat.subtasksFor(parent.id, messageId: message, callId: call)
+        : const <Conversation>[];
+    // Replays must match the original signature and never start new work.
+    // Their selected models need not still be in the user's favorites.
+    final replay = existing != null || stored.isNotEmpty;
+    // A favorite may be renamed, disabled or replaced while the parent is
+    // streaming. Never resolve an advertised name to a different provider.
+    // Recheck the favorites only if the call actually selects a model.
+    late final current =
+        modelChoices?.call() ?? const <String, SubagentModel>{};
+    final models = offeredModels ?? current;
+    final tasks = Delegation.parse(
+      arguments,
+      roster,
+      replay: replay,
+      models: models.keys.where((name) => current[name] == models[name]),
+    );
     final signature = sha256
         .convert(
           utf8.encode(
             jsonEncode([
               arguments['background'] == true,
-              for (final task in tasks) [task.agent, task.title, task.prompt],
+              for (final task in tasks)
+                [task.agent, task.title, task.prompt, ?task.model],
             ]),
           ),
         )
         .toString();
-    final existing = _batches[key];
     if (existing != null) {
       if (existing.signature != signature) {
         throw const FormatException(
@@ -293,11 +312,6 @@ class SubagentRuntime extends ChangeNotifier {
     // Errors can occur before a duplicate caller subscribes.
     batch.ready.future.ignore();
     try {
-      final stored = chat.subtasksFor(
-        parent.id,
-        messageId: message,
-        callId: call,
-      );
       if (stored.isNotEmpty) {
         if (stored.first.subagent?['signature'] != signature) {
           throw const FormatException(
@@ -314,7 +328,8 @@ class SubagentRuntime extends ChangeNotifier {
       for (final (index, task) in tasks.indexed) {
         final general = task.agent == Delegation.general;
         final target = general ? assistant : roster[task.agent]!;
-        final route = general ? model : modelFor(target);
+        final defaultRoute = general ? model : modelFor(target);
+        final route = task.model == null ? defaultRoute : models[task.model]!;
         final child = Conversation(
           title: task.title,
           assistantId: target.id,
@@ -339,6 +354,13 @@ class SubagentRuntime extends ChangeNotifier {
               'order': index,
               'agent': task.agent,
               'name': target.name,
+              if (task.model != null) ...{
+                'selectedModel': task.model,
+                // A later change of defaults must not opt a different
+                // provider into receiving this assistant's raw overrides.
+                if (defaultRoute?.providerKey != route?.providerKey)
+                  'isolateAssistantRequest': true,
+              },
               'parentAssistant': parent.assistantId,
               'caller': assistant.id,
               'parentProvider': model.providerKey,
@@ -413,6 +435,7 @@ class SubagentRuntime extends ChangeNotifier {
       'durationMs': data['durationMs'],
       'tokens': data['tokens'],
       'model': c.chatModelId,
+      if (data['selectedModel'] != null) 'selectedModel': data['selectedModel'],
       'gist': data['gist'],
       'conclusion': Delegation.report(text ?? ''),
     };
@@ -425,6 +448,7 @@ class SubagentRuntime extends ChangeNotifier {
             {
               'title': r['title'],
               'agent': r['agent'],
+              if (r['selectedModel'] != null) 'model': r['selectedModel'],
               'status': r['status'],
               'conclusion': r['conclusion'],
             },
@@ -708,6 +732,8 @@ class SubagentRuntime extends ChangeNotifier {
         'durationMs': DateTime.now().difference(started).inMilliseconds,
         'tokens': tokens,
         'model': job.child.chatModelId,
+        if (job.child.subagent?['selectedModel'] case final String selected)
+          'selectedModel': selected,
         'gist': truncateHeadUtf16Safe(conclusion, 220).split('\n').first,
         'conclusion': job.status == SubagentStatus.failed
             ? Delegation.report(conclusion)

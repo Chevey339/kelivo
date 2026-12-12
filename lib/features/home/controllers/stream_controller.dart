@@ -1,4 +1,5 @@
 import '../../../core/services/api/request_tool_declarations.dart';
+import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/api/request_image_context.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1713,6 +1714,7 @@ class GenerationContext {
     required this.settings,
     required this.config,
     required this.toolDefs,
+    this.delegationModels = const {},
     this.onToolCall,
     this.extraHeaders,
     this.extraBody,
@@ -1741,6 +1743,7 @@ class GenerationContext {
   final SettingsProvider settings;
   final ProviderConfig config;
   final List<Map<String, dynamic>> toolDefs;
+  final Map<String, SubagentModel> delegationModels;
   final ToolCallHandler? onToolCall;
   final Map<String, String>? extraHeaders;
   final Map<String, dynamic>? extraBody;

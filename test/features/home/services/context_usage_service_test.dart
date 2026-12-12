@@ -23,6 +23,7 @@ import 'package:Kelivo/core/providers/world_book_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/model_spec/model_list_metadata_cache.dart';
+import 'package:Kelivo/core/services/subagent/delegation.dart';
 import 'package:Kelivo/core/utils/token_estimator.dart';
 import 'package:Kelivo/features/home/services/context_assembly.dart';
 import 'package:Kelivo/features/home/services/context_usage_service.dart';
@@ -209,6 +210,67 @@ void main() {
   );
 
   String tokenWords(int count) => 'abcd' * count;
+
+  test(
+    'delegation previews refresh when the offered model names change',
+    () async {
+      final chat = await createChat();
+      final providers = await createProviders();
+      final settings = providers.settings;
+      final config = settings.getProviderConfig('TestProvider');
+      await settings.setProviderConfig(
+        'TestProvider',
+        config.copyWith(
+          modelOverrides: const {
+            'window-model': {
+              'abilities': ['tool'],
+            },
+          },
+        ),
+      );
+      final id = await providers.assistants.addAssistant(name: 'Main');
+      final assistant = providers.assistants.getById(id)!;
+      await providers.assistants.updateAssistant(
+        assistant.copyWith(delegationEnabled: true),
+      );
+      final conversation = await chat.createDraftConversation(
+        title: 'Delegate',
+        assistantId: assistant.id,
+      );
+      final usage = createUsage(
+        chat: chat,
+        settings: settings,
+        assistants: providers.assistants,
+        assemble:
+            ({
+              required conversationId,
+              required providerKey,
+              required modelId,
+              required assistantId,
+            }) async => ContextAssemblyPreview(
+              systemText: '',
+              injectionsText: '',
+              historyText: '',
+              tools: [
+                Delegation.definition(
+                  [],
+                  models: Delegation.modelChoices(settings).keys,
+                ),
+              ],
+              images: [],
+            ),
+      );
+      usage.setActiveConversation(conversation.id);
+      await usage.refresh(conversation.id, force: true);
+      final initial = usage.current!.buckets.tools;
+      await settings.togglePinModel('TestProvider', 'plain-model');
+      await usage.refresh(conversation.id);
+      expect(usage.current!.buckets.tools, greaterThan(initial));
+      await settings.togglePinModel('TestProvider', 'plain-model');
+      await usage.refresh(conversation.id);
+      expect(usage.current!.buckets.tools, initial);
+    },
+  );
 
   test('model list metadata refreshes the active context window', () async {
     final chat = await createChat();

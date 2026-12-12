@@ -333,6 +333,7 @@ class ToolHandlerService {
     String modelId,
     bool hasBuiltInSearch, {
     required bool Function(String providerKey, String modelId) isToolModel,
+    Iterable<String>? delegationModels,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
@@ -446,14 +447,17 @@ class ToolHandlerService {
       toolDefs.removeWhere(
         (t) => _restrictedInSubtask(t['function']['name'] as String),
       );
-    } else if (supportsTools &&
-        assistant?.delegationEnabled == true &&
-        owner != null) {
+    } else if (supportsTools && Delegation.canDelegate(assistant, owner)) {
       final roster = Delegation.roster(
         assistant!,
         contextProvider.read<AssistantProvider>().assistants,
       );
-      toolDefs.add(Delegation.definition(roster.keys));
+      toolDefs.add(
+        Delegation.definition(
+          roster.keys,
+          models: delegationModels ?? Delegation.modelChoices(settings).keys,
+        ),
+      );
     }
 
     final overrides = settings.toolSchemaOverrides;

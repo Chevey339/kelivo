@@ -35831,6 +35831,24 @@ abstract class AppLocalizations {
   /// **'Model requests per subtask'**
   String get subagentRounds;
 
+  /// Read-only row in assistant delegation settings for the models the parent assistant can explicitly choose for individual subtasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Available models'**
+  String get subagentModelChoices;
+
+  /// Subtitle below Available models in delegation settings. The parent assistant uses a favorite model when the user asks for one or requests a comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'The parent assistant can choose from your favorites on request.'**
+  String get subagentModelChoicesHelp;
+
+  /// Value on the read-only Available models row in delegation settings. {count} is the number of eligible favorite chat models offered to the parent assistant, from 0 to 12.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 favorite} other{{count} favorites}}'**
+  String subagentModelChoicesCount(int count);
+
   /// Timeline header while the model streams delegate arguments.
   ///
   /// In en, this message translates to:

@@ -20862,6 +20862,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subagentRounds => 'Alt görev başına model isteği';
 
   @override
+  String get subagentModelChoices => 'Kullanılabilir modeller';
+
+  @override
+  String get subagentModelChoicesHelp =>
+      'Ana asistan, talebiniz üzerine favorileriniz arasından seçim yapabilir.';
+
+  @override
+  String subagentModelChoicesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count favori',
+      one: '1 favori',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get subagentPlanning => 'Görev bölünüyor';
 
   @override

@@ -1,6 +1,35 @@
 part of 'chat_actions.dart';
 
 extension SubagentChatActions on ChatActions {
+  Assistant _subtaskAssistant(Assistant target, Conversation child) {
+    final data = child.subagent!;
+    if (data['selectedModel'] == null ||
+        (target.customHeaders.isEmpty && target.customBody.isEmpty)) {
+      return target;
+    }
+
+    final parent = data['parent'];
+    final current = messageGenerationService.getModelConfig(
+      contextProvider.read<SettingsProvider>(),
+      target,
+      conversation: data['agent'] == Delegation.general && parent is String
+          ? chatService.getConversation(parent)
+          : null,
+    );
+    if (data['isolateAssistantRequest'] == true ||
+        child.chatModelProvider != current.providerKey) {
+      // Assistant overrides may carry credentials under arbitrary field names.
+      // A different provider must use its own request configuration.
+      return target.copyWith(customHeaders: const [], customBody: const []);
+    }
+    return target.copyWith(
+      customBody: [
+        for (final row in target.customBody)
+          if (row['key']?.trim() != 'model') row,
+      ],
+    );
+  }
+
   Future<ChatMessage> _sendSubtask(SubagentJob job, ChatInputData input) async {
     final child = chatService.getConversation(job.child.id);
     final target = contextProvider.read<AssistantProvider>().getById(
@@ -28,7 +57,7 @@ extension SubagentChatActions on ChatActions {
         conversation: child,
         scheduled: child.subagent?['unattended'] == true,
         scheduledNotify: false,
-        assistantOverride: target,
+        assistantOverride: _subtaskAssistant(target, child),
         modelOverride: (providerKey: provider, modelId: model),
         onGenerationStarted: (messageId) {
           job.messageId = messageId;

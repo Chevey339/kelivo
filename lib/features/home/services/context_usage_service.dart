@@ -26,6 +26,7 @@ import '../../../core/services/memory/memory_snapshot.dart';
 import '../../../core/services/model_catalog/model_catalog_service.dart';
 import '../../../core/services/model_spec/model_list_metadata_cache.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
+import '../../../core/services/subagent/delegation.dart';
 import '../utils/model_display_helper.dart';
 import 'context_assembly.dart';
 import 'draft_token_counter.dart';
@@ -79,6 +80,11 @@ ContextUsageConfiguration contextUsageConfiguration({
   String? memorySnapshotHash,
 }) {
   final spec = ModelSpecResolver.instance.spec(config, modelId);
+  // Only the advertised names (including their order) affect prompt tokens.
+  final delegationModels =
+      spec.supportsTool && Delegation.canDelegate(assistant, conversation)
+      ? Delegation.modelChoices(settings).keys.toList()
+      : const <String>[];
   return (
     memorySnapshotHash: memorySnapshotHash,
     // This value also identifies the request configuration after a cold start.
@@ -107,6 +113,7 @@ ContextUsageConfiguration contextUsageConfiguration({
         config.requestBudgetForModel(modelId).toJson(),
         settings.textAttachmentLimitBytes,
         assistant?.toJson(),
+        if (delegationModels.isNotEmpty) delegationModels,
         settings.legacyMemoryMode,
         settings.memoryInjectionMaxItems,
         settings.resolvedMemoryPromptLang.name,

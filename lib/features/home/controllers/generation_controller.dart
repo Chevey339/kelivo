@@ -115,6 +115,7 @@ class GenerationController {
     String providerKey,
     String modelId,
     bool hasBuiltInSearch, {
+    Iterable<String>? delegationModels,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
@@ -126,6 +127,7 @@ class GenerationController {
       modelId,
       hasBuiltInSearch,
       isToolModel: isToolModel,
+      delegationModels: delegationModels,
       mcpRouteSnapshot: mcpRouteSnapshot,
       workspaceContext: workspaceContext,
       conversationId: conversationId,

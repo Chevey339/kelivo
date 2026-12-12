@@ -556,6 +556,8 @@ void main() {
       final report = jsonEncode([
         {
           'title': 'Audit',
+          'agent': 'Reviewer',
+          'model': 'Writer (North)',
           'conclusion': 'Recoverable error',
           'status': 'failed',
         },
@@ -599,6 +601,7 @@ void main() {
       await tester.tap(find.text(l.subagentReport));
       await tester.pumpAndSettle();
       expect(find.text('Audit'), findsOneWidget);
+      expect(find.text('Reviewer · Writer (North)'), findsOneWidget);
       expect(find.text('Recoverable error'), findsOneWidget);
       expect(find.text(l.subagentFailed), findsOneWidget);
       final editable = find.descendant(
@@ -777,6 +780,22 @@ void main() {
                       'status': 'completed',
                       'gist': 'Within budget',
                     },
+                    {
+                      'id': 'model-only',
+                      'agent': 'general',
+                      'title': 'First draft',
+                      'selectedModel': 'Writer (North)',
+                      'status': 'completed',
+                      'gist': 'First option',
+                    },
+                    {
+                      'id': 'specialist',
+                      'agent': 'Reviewer',
+                      'title': 'Second draft',
+                      'selectedModel': 'Writer (South)',
+                      'status': 'completed',
+                      'gist': 'Second option',
+                    },
                   ],
                 },
               ),
@@ -788,14 +807,19 @@ void main() {
       final l = AppLocalizations.of(
         tester.element(find.byType(ChatMessageWidget)),
       )!;
-      final header = find.text(l.subagentGroup(1));
+      final header = find.text(l.subagentGroup(3));
       expect(header, findsOneWidget);
-      expect(find.text('1/1'), findsOneWidget);
+      expect(find.text('3/3'), findsOneWidget);
       expect(find.text('Within budget'), findsNothing);
       await tester.tap(header);
       await tester.pumpAndSettle();
       expect(find.text('Budget'), findsOneWidget);
       expect(find.text('Within budget'), findsOneWidget);
+      expect(find.text('Writer (North) · First option'), findsOneWidget);
+      expect(
+        find.text('Reviewer · Writer (South) · Second option'),
+        findsOneWidget,
+      );
     },
   );
 

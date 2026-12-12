@@ -109,6 +109,7 @@ class _Generation extends Fake implements GenerationController {
     String providerKey,
     String modelId,
     bool hasBuiltInSearch, {
+    Iterable<String>? delegationModels,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,

@@ -43,7 +43,7 @@ class SubagentTitlePreview {
                   _depth == 3 &&
                   _index >= 0 &&
                   _index < 8 &&
-                  (_key == 'agent' || _key == 'title')
+                  (_key == 'agent' || _key == 'title' || _key == 'model')
               ? '$_key$_index'
               : null;
         case 58:

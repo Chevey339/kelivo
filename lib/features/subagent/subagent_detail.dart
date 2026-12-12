@@ -285,7 +285,9 @@ class _SubagentDetailState extends State<SubagentDetail>
             };
       final identity = [
         subagentName(context, c),
-        if (c.chatModelId case final String model when model.isNotEmpty) model,
+        if ((c.subagent?['selectedModel'] ?? c.chatModelId)
+            case final String model when model.isNotEmpty)
+          model,
       ].join(' · ');
       final header = Align(
         alignment: Alignment.topCenter,

@@ -1,23 +1,36 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:Kelivo/core/models/assistant.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/chat_input_data.dart';
 import 'package:Kelivo/core/models/conversation.dart';
+import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/conversation_tool_permissions.dart';
 import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
+import 'package:Kelivo/core/services/api/providers/openai/responses_api.dart'
+    show toResponsesToolsFormat;
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/subagent/delegation.dart';
 import 'package:Kelivo/core/services/subagent/subagent_runtime.dart';
 import 'package:Kelivo/core/services/subagent/subagent_title_preview.dart';
+import 'package:Kelivo/utils/mcp_structured_image.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/business_test_harness.dart';
 
 class _Chat extends Fake implements ChatService {
   final conversations = <String, Conversation>{};
+  final messages = <String, List<ChatMessage>>{};
   final write = Completer<void>();
+  @override
+  bool isTemporaryConversation(String? id) => messages.containsKey(id);
+  @override
+  List<ChatMessage> getMessages(String conversationId) =>
+      messages[conversationId]!;
   @override
   Conversation? getConversation(String id) => conversations[id];
   @override
@@ -71,6 +84,294 @@ void main() {
     ],
     'background': background,
   };
+
+  test(
+    'only the first twelve enabled favorite chat models are offered in pin order',
+    () async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
+      addTearDown(settings.dispose);
+      final others = List.generate(12, (i) => 'other-$i');
+      await settings.setProviderConfig(
+        'a',
+        ProviderConfig.defaultsFor('a').copyWith(
+          enabled: true,
+          name: 'North',
+          models: [
+            'disabled',
+            'image',
+            'video',
+            'embedding',
+            'alias::one',
+            'alias2',
+            ...others,
+          ],
+          disabledModels: {'disabled'},
+          modelOverrides: const {
+            'image': {'type': 'image'},
+            'video': {'type': 'video'},
+            'embedding': {'type': 'embedding'},
+            'alias::one': {'name': 'Writer', 'abilities': []},
+            'alias2': {'name': 'Writer'},
+          },
+        ),
+      );
+      await settings.setProviderConfig(
+        'b',
+        ProviderConfig.defaultsFor(
+          'b',
+        ).copyWith(enabled: true, name: 'South', models: ['Writer']),
+      );
+      await settings.setProviderConfig(
+        'off',
+        ProviderConfig.defaultsFor(
+          'off',
+        ).copyWith(enabled: false, models: ['Hidden']),
+      );
+      for (final id in ['disabled', 'image', 'video', 'embedding', 'missing']) {
+        await settings.togglePinModel('a', id);
+      }
+      await settings.togglePinModel('off', 'Hidden');
+      expect(Delegation.modelChoices(settings), isEmpty);
+      await settings.togglePinModel('b', 'Writer');
+      await settings.togglePinModel('a', 'alias::one');
+      await settings.togglePinModel('a', 'alias2');
+      for (final id in others) {
+        await settings.togglePinModel('a', id);
+      }
+      final choices = Delegation.modelChoices(settings);
+      expect(choices.keys, [
+        'Writer (South)',
+        'Writer (North)',
+        'Writer (North) #2',
+        ...others.take(9),
+      ]);
+      expect(choices['Writer (North)'], (
+        providerKey: 'a',
+        modelId: 'alias::one',
+      ));
+      expect(choices['Writer (South)'], (providerKey: 'b', modelId: 'Writer'));
+      await settings.reorderPinnedModels(['a::other-11', 'b::Writer']);
+      expect(Delegation.modelChoices(settings).keys.first, 'other-11');
+    },
+  );
+
+  test(
+    'the model enum is optional, absent without candidates, and checked before dispatch',
+    () {
+      Map taskSchema(List<String> names) {
+        final tool = Delegation.definition(const [], models: names);
+        final wire = toResponsesToolsFormat([tool]).single;
+        if (names.isNotEmpty) expect(wire['strict'], isFalse);
+        final parameters = wire['parameters'];
+        expect(parameters['properties'], isNot(contains('model')));
+        return parameters['properties']['tasks']['items'] as Map;
+      }
+
+      expect(taskSchema([])['properties'], isNot(contains('model')));
+      expect(
+        () => Delegation.parse({
+          'tasks': [
+            {
+              'agent': 'general',
+              'title': 'Check',
+              'prompt': 'Review',
+              'model': 'A',
+            },
+          ],
+        }, const {}),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('No favorite chat models'),
+          ),
+        ),
+      );
+      final schema = taskSchema(['A', 'B']);
+      expect(schema['properties']['model']['enum'], ['A', 'B']);
+      expect(schema['required'], isNot(contains('model')));
+      for (final invalid in ['unknown', 'a', null, '', 1]) {
+        final input = {
+          'tasks': [
+            {
+              'agent': 'general',
+              'title': 'Check',
+              'prompt': 'Review',
+              'model': invalid,
+            },
+          ],
+        };
+        expect(
+          () => Delegation.parse(input, const {}, models: const ['A', 'B']),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'choices',
+              contains('["A","B"]'),
+            ),
+          ),
+        );
+      }
+    },
+  );
+
+  test(
+    'each task keeps its own model, assistant, and original route for follow-ups',
+    () async {
+      const specialist = Assistant(
+        id: 's',
+        name: 'Reviewer',
+        availableAsSubagent: true,
+      );
+      final owner = parentAssistant.copyWith(delegateAssistantIds: ['s']);
+      const defaultSpecialist = (
+        providerKey: 'p',
+        modelId: 'default-specialist',
+      );
+      const first = (providerKey: 'p1', modelId: 'chat');
+      const second = (providerKey: 'p2', modelId: 'chat');
+      final models = {'First': first, 'Second': second};
+      final offered = Map.of(models);
+      var lookups = 0;
+      final chat = _Chat()..write.complete();
+      chat.conversations[parent.id] = parent;
+      final sent = <Conversation>[];
+      final runtime = SubagentRuntime(
+        chat: chat,
+        concurrency: () => 2,
+        maxRequests: () => 40,
+        assistants: () => [owner, specialist],
+        modelChoices: () {
+          lookups++;
+          return models;
+        },
+        modelFor: (_) => defaultSpecialist,
+        cancel: (_) async {},
+        deliver: (_, _, _, _) async => true,
+        send: (job, input) async {
+          sent.add(job.child);
+          final reply = ChatMessage(
+            role: 'assistant',
+            conversationId: job.child.id,
+            content: 'Done',
+          );
+          (chat.messages[job.child.id] ??= []).add(reply);
+          return reply;
+        },
+      );
+      final tasks = [
+        for (final (agent, choice) in [
+          ('general', 'First'),
+          ('Reviewer', 'Second'),
+          ('general', null),
+          ('Reviewer', null),
+        ])
+          <String, dynamic>{
+            'agent': agent,
+            'title': 'Check',
+            'prompt': 'Review',
+            'model': ?choice,
+          },
+      ];
+      Future<ClientToolResult> assign(
+        String call,
+        List<Map<String, dynamic>> tasks,
+      ) {
+        return runtime.delegate(
+          parent: parent,
+          message: 'm',
+          call: call,
+          assistant: owner,
+          model: model,
+          arguments: {'tasks': tasks},
+          offeredModels: offered,
+        );
+      }
+
+      await expectLater(
+        assign('invalid', [
+          tasks.first,
+          {...tasks.last, 'model': 'Other'},
+        ]),
+        throwsFormatException,
+      );
+      expect(chat.subtasksFor(parent.id), isEmpty);
+      final pending = assign('batch', tasks);
+      models.clear();
+      final pair = await Future.wait([pending, assign('batch', tasks)]);
+      final result = pair.first;
+      expect(pair.last.content, result.content);
+      final replay = await assign('batch', tasks);
+      await expectLater(assign('new', tasks), throwsFormatException);
+      models.addAll(offered);
+      expect(sent, hasLength(4));
+      expect(replay.content, result.content);
+      final reports = jsonDecode(result.content) as List;
+      expect(reports.map((r) => r['model']), ['First', 'Second', null, null]);
+      expect(reports.last, isNot(contains('model')));
+      for (final response in [result, replay]) {
+        final rows = response.metadata!['subagents'] as List;
+        expect(rows.map((row) => row['selectedModel']), [
+          'First',
+          'Second',
+          null,
+          null,
+        ]);
+      }
+      final children = chat.subtasksFor(parent.id, callId: 'batch');
+      expect(children.map((c) => c.assistantId), ['a', 's', 'a', 's']);
+      expect(
+        children.map(
+          (c) => (providerKey: c.chatModelProvider, modelId: c.chatModelId),
+        ),
+        [first, second, model, defaultSpecialist],
+      );
+      expect(children.map((c) => c.subagent?['selectedModel']), [
+        'First',
+        'Second',
+        null,
+        null,
+      ]);
+      await expectLater(
+        assign('batch', [
+          {...tasks.first, 'model': 'Second'},
+          ...tasks.skip(1),
+        ]),
+        throwsFormatException,
+      );
+      final beforePlain = lookups;
+      await assign('plain', [tasks[2]]);
+      expect(lookups, beforePlain);
+      final expected = sha256
+          .convert(utf8.encode('[false,["general","Check","Review"]]'))
+          .toString();
+      expect(
+        chat
+            .subtasksFor(parent.id, callId: 'plain')
+            .single
+            .subagent!['signature'],
+        expected,
+      );
+      models['First'] = second;
+      await expectLater(
+        assign('reassigned', [tasks.first]),
+        throwsFormatException,
+      );
+      expect(chat.subtasksFor(parent.id, callId: 'reassigned'), isEmpty);
+      models.clear();
+      expect(
+        runtime.followUp(
+          children.first,
+          const ChatInputData(text: 'Another pass'),
+        ),
+        isTrue,
+      );
+      await runtime.job(children.first.id)!.done.future;
+      expect(sent.last.chatModelProvider, first.providerKey);
+      expect(sent.last.chatModelId, first.modelId);
+    },
+  );
 
   test(
     'parent preview and final report use visible text after a long inline reasoning block',
@@ -533,6 +834,7 @@ void main() {
           {
             'agent': 'general',
             'title': 'A "quoted" 🐱',
+            'model': 'Writer (North)',
             'prompt': 'fake "title": [' * 1000,
           },
           {'agent': 'B', 'title': 'next', 'prompt': 'secret'},
@@ -544,6 +846,7 @@ void main() {
       expect(preview.arguments, {
         'agent0': 'general',
         'title0': 'A "quoted" 🐱',
+        'model0': 'Writer (North)',
         'agent1': 'B',
         'title1': 'next',
       });

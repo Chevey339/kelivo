@@ -475,6 +475,19 @@ void main() {
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();
         expect(settings.subagentMaxRequests, 18);
+        final choices = find.text(l.subagentModelChoices);
+        await tester.scrollUntilVisible(choices, 100, scrollable: list);
+        expect(find.text(l.subagentModelChoicesHelp), findsOneWidget);
+        expect(find.text(l.subagentModelChoicesCount(0)), findsOneWidget);
+        await settings.setProviderConfig(
+          'models',
+          ProviderConfig.defaultsFor(
+            'models',
+          ).copyWith(enabled: true, models: ['gpt-4o']),
+        );
+        await settings.togglePinModel('models', 'gpt-4o');
+        await tester.pumpAndSettle();
+        expect(find.text(l.subagentModelChoicesCount(1)), findsOneWidget);
         final eligible = find.text(l.subagentEligible);
         await tester.scrollUntilVisible(eligible, 120, scrollable: list);
         await tester.tap(eligible);

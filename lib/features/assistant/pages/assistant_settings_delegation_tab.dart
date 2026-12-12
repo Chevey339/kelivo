@@ -207,6 +207,17 @@ class _DelegationTabState extends State<_DelegationTab> {
                 ),
                 onChanged: (v) => settings.setSubagentMaxRequests(v!.toInt()),
               ),
+              divider,
+              IosNavRow(
+                label: l.subagentModelChoices,
+                subtitle: l.subagentModelChoicesHelp,
+                subtitleMaxLines: null,
+                labelMaxLines: null,
+                detailText: l.subagentModelChoicesCount(
+                  Delegation.modelChoices(settings).length,
+                ),
+                padding: inset,
+              ),
               if (PlatformUtils.isDesktopTarget) ...[
                 divider,
                 IosSwitchRow(

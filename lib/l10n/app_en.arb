@@ -26860,6 +26860,19 @@
   "@subagentRounds": {
     "description": "Global request budget per delegated task before returning partial results."
   },
+  "subagentModelChoices": "Available models",
+  "@subagentModelChoices": {
+    "description": "Read-only row in assistant delegation settings for the models the parent assistant can explicitly choose for individual subtasks."
+  },
+  "subagentModelChoicesHelp": "The parent assistant can choose from your favorites on request.",
+  "@subagentModelChoicesHelp": {
+    "description": "Subtitle below Available models in delegation settings. The parent assistant uses a favorite model when the user asks for one or requests a comparison."
+  },
+  "subagentModelChoicesCount": "{count, plural, =1{1 favorite} other{{count} favorites}}",
+  "@subagentModelChoicesCount": {
+    "description": "Value on the read-only Available models row in delegation settings. {count} is the number of eligible favorite chat models offered to the parent assistant, from 0 to 12.",
+    "placeholders": {"count": {"type": "int"}}
+  },
   "subagentPlanning": "Splitting the task",
   "@subagentPlanning": {
     "description": "Timeline header while the model streams delegate arguments."

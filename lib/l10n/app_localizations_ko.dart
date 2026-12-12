@@ -20107,6 +20107,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subagentRounds => '하위 작업당 모델 요청 수';
 
   @override
+  String get subagentModelChoices => '사용 가능한 모델';
+
+  @override
+  String get subagentModelChoicesHelp => '상위 어시스턴트가 요청 시 즐겨찾기에서 선택할 수 있습니다.';
+
+  @override
+  String subagentModelChoicesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '즐겨찾기 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get subagentPlanning => '작업 분할 중';
 
   @override

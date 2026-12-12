@@ -5471,15 +5471,47 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
       expect(tester.takeException(), isNull);
     },
   );
-  for (final background in [false, true]) {
+  for (final (background, chooseModels) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
     testWidgets(
-      'delegation overlaps isolated children and delivers their reports (background=$background)',
+      'delegation overlaps isolated children and delivers their reports (background=$background, chooseModels=$chooseModels)',
       (tester) async {
         final controller = await pumpHarness(tester);
         await tester.runAsync(() async {
           await settings.disableTitleGeneration();
           await settings.disableSuggestionGeneration();
           await settings.setCurrentModel('SiliconFlow', 'gpt-4o');
+          // Cover both provider changes and same-provider model changes.
+          final sameProvider = chooseModels && background;
+          if (chooseModels) {
+            final base = settings.getProviderConfig('SiliconFlow');
+            for (final (provider, id) in [
+              ('North', 'writer-a'),
+              ('South', 'writer-b'),
+            ]) {
+              await settings.setProviderConfig(
+                provider,
+                base.copyWith(
+                  id: provider,
+                  name: provider,
+                  apiKey: 'test-key-$provider',
+                  models: [id, provider == 'South' ? 'gpt-4o-mini' : 'gpt-4o'],
+                  modelOverrides: {
+                    id: {
+                      'name': 'Writer',
+                      'abilities': [if (provider == 'South') 'tool'],
+                    },
+                  },
+                ),
+              );
+              await settings.togglePinModel(provider, id);
+            }
+            if (sameProvider) await settings.setCurrentModel('North', 'gpt-4o');
+          }
           final mainAssistant = assistantProvider.currentAssistant!;
           final specialist = await assistantProvider.addAssistant(
             name: 'Reviewer',
@@ -5491,8 +5523,16 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
                   availableAsSubagent: true,
                   subagentDescription: 'Check estimates',
                   systemPrompt: 'Independent specialist instructions',
+                  localToolIds: [if (chooseModels) 'calculate'],
+                  customHeaders: const [
+                    {'name': 'X-Api-Key', 'value': 'reviewer-only'},
+                  ],
+                  customBody: [
+                    if (chooseModels) {'key': 'model', 'value': 'other-model'},
+                    {'key': 'reviewer_setting', 'value': 'true'},
+                  ],
                   streamOutput: false,
-                  chatModelProvider: 'SiliconFlow',
+                  chatModelProvider: sameProvider ? 'South' : 'SiliconFlow',
                   chatModelId: 'gpt-4o-mini',
                 ),
           );
@@ -5510,7 +5550,13 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
                 ),
               ],
               streamOutput: !background,
-              localToolIds: [AskUserToolNames.askUser],
+              customHeaders: const [
+                {'name': 'Authorization', 'value': 'Bearer original-only'},
+              ],
+              localToolIds: [
+                AskUserToolNames.askUser,
+                if (chooseModels) 'calculate',
+              ],
             ),
           );
           final root = await openConversation(controller);
@@ -5523,6 +5569,11 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
           final concurrentHistory = <String>[];
           final reports = <String>[];
           final advertised = <List<String>>[];
+          final childRequests =
+              <
+                String,
+                ({String? auth, String? key, Object? model, Object? setting})
+              >{};
           var assigned = false;
           apiOverride = (request, body) async {
             final messages = body['messages'] as List;
@@ -5536,6 +5587,19 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
             if (input == 'main private context' && !assigned) {
               assigned = true;
               advertised.add(names);
+              final delegate = (body['tools'] as List).singleWhere(
+                (tool) => tool['function']['name'] == 'delegate',
+              );
+              final task =
+                  delegate['function']['parameters']['properties']['tasks']['items'];
+              if (chooseModels) {
+                expect(task['properties']['model']['enum'], [
+                  'Writer (North)',
+                  'Writer (South)',
+                ]);
+              } else {
+                expect(task['properties'], isNot(contains('model')));
+              }
               reply = {
                 'role': 'assistant',
                 'tool_calls': [
@@ -5551,6 +5615,10 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
                             {
                               'agent': id == 'A' ? 'general' : 'Reviewer',
                               'title': 'Task $id',
+                              if (chooseModels)
+                                'model': id == 'A'
+                                    ? 'Writer (North)'
+                                    : 'Writer (South)',
                               'prompt': 'brief $id',
                             },
                         ],
@@ -5560,16 +5628,29 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
                 ],
               };
             } else if (input.startsWith('brief ')) {
+              childRequests[input] = (
+                auth: request.headers.value('authorization'),
+                key: request.headers.value('x-api-key'),
+                model: body['model'],
+                setting: body['reviewer_setting'],
+              );
               expect(
                 messages.toString(),
                 isNot(contains('main private context')),
               );
               expect(names, isNot(contains('delegate')));
               expect(names, isNot(contains(AskUserToolNames.askUser)));
-              expect(
-                body['model'],
-                input == 'brief B' ? 'gpt-4o-mini' : 'gpt-4o',
-              );
+              if (chooseModels) {
+                expect(
+                  names,
+                  input == 'brief B' ? contains('calculate') : isEmpty,
+                );
+              } else {
+                expect(
+                  body['model'],
+                  input == 'brief B' ? 'gpt-4o-mini' : 'gpt-4o',
+                );
+              }
               if (input == 'brief B') {
                 expect(
                   messages.toString(),
@@ -5582,6 +5663,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
                   : release.future);
               reply = {'role': 'assistant', 'content': 'conclusion $input'};
             } else {
+              expect(body['model'], 'gpt-4o');
               reports.add(input);
               if (input == 'another visible turn') {
                 concurrentHistory.add(messages.toString());
@@ -5775,6 +5857,41 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
           );
           final children = service.subtasksFor(root.id);
           expect(children, hasLength(2));
+          final general = childRequests['brief A']!;
+          final reviewer = childRequests['brief B']!;
+          expect(
+            general.auth,
+            chooseModels && !sameProvider
+                ? 'Bearer test-key-North'
+                : 'Bearer original-only',
+          );
+          expect(
+            reviewer.key,
+            chooseModels && !sameProvider ? null : 'reviewer-only',
+          );
+          expect(reviewer.setting, chooseModels && !sameProvider ? null : true);
+          if (chooseModels) {
+            expect(general.model, 'writer-a');
+            expect(reviewer.model, 'writer-b');
+            expect(reviewer.auth, 'Bearer test-key-South');
+            final report = reports.singleWhere(
+              (r) => r.contains('conclusion brief B'),
+            );
+            expect(report, contains('Writer (North)'));
+            expect(report, contains('Writer (South)'));
+            expect(
+              children.map((c) => c.chatModelProvider),
+              unorderedEquals(['North', 'South']),
+            );
+            for (final child in children) {
+              final saved = await repository.getConversation(child.id);
+              expect(
+                saved?.subagent?['selectedModel'],
+                'Writer (${child.chatModelProvider})',
+              );
+              expect(saved?.chatModelId, child.chatModelId);
+            }
+          }
           if (background) {
             final storedReport = (await service.loadMessages(
               root.id,
@@ -5795,6 +5912,35 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
           );
           expect(children.map((c) => c.subagent!['tokens']), everyElement(10));
           expect(controller.chatController.currentConversation!.id, root.id);
+          if (chooseModels) {
+            // A fallback matching the child later must not re-enable the old
+            // provider's credentials. The reverse switch must isolate them too.
+            await settings.setCurrentModel('South', 'writer-b');
+            await assistantProvider.clearModelSelectionsForProvider(
+              'SiliconFlow',
+            );
+            final followUp = sameProvider ? 'brief A' : 'brief B';
+            final child = children.singleWhere(
+              (c) => c.chatModelProvider == (sameProvider ? 'North' : 'South'),
+            );
+            await settings.togglePinModel(
+              child.chatModelProvider!,
+              child.chatModelId!,
+            );
+            final runtime =
+                controller.debugViewModel.debugChatActions.subagents;
+            childRequests.clear();
+            expect(
+              runtime.followUp(child, ChatInputData(text: followUp)),
+              isTrue,
+            );
+            await runtime.job(child.id)!.done.future;
+            final next = childRequests[followUp]!;
+            expect(next.model, child.chatModelId);
+            expect(next.auth, 'Bearer test-key-${child.chatModelProvider}');
+            expect(next.key, isNull);
+            expect(next.setting, isNull);
+          }
           await service.deleteConversation(root.id);
           for (final c in children) {
             expect(await repository.getConversation(c.id), isNull);
