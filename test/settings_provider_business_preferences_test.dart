@@ -389,6 +389,7 @@ void main() {
         'MaruCode',
         '砂糖酒馆',
         'Vercel',
+        'Atlas Cloud',
         'fal',
       ]..insert(legacyOrder.indexOf('AIhubmix') + 1, 'x6.ai');
       await repository.replaceSnapshot(
