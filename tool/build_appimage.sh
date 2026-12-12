@@ -29,13 +29,15 @@ cp -a "$bundle_dir/." "$app_dir/usr/bin/"
 mv "$app_dir/usr/bin/lib" "$app_dir/usr/lib"
 ln -s ../lib "$app_dir/usr/bin/lib"
 
-cat > "$work_dir/kelivo.desktop" <<'DESKTOP'
+cat > "$work_dir/com.psyche.kelivo.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=Kelivo
 Exec=kelivo
 Icon=kelivo
 Type=Application
 Categories=Utility;
+Terminal=false
+StartupWMClass=com.psyche.kelivo
 DESKTOP
 dart run "$repo_root/tool/prepare_appimage_icon.dart" \
   "$repo_root/assets/app_icon.png" "$work_dir/kelivo.png"
@@ -64,7 +66,7 @@ bash "$repo_root/tool/bundle_appimage_gtk.sh" "$app_dir"
 # assets. The plugin also bundles GStreamer's dynamically loaded codecs and
 # gst-plugin-scanner, and installs the AppRun hook that selects those copies.
 "$work_dir/linuxdeploy.AppImage" --appdir "$app_dir" \
-  --desktop-file "$work_dir/kelivo.desktop" \
+  --desktop-file "$work_dir/com.psyche.kelivo.desktop" \
   --icon-file "$work_dir/kelivo.png" \
   --plugin gstreamer
 
