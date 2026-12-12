@@ -584,6 +584,7 @@ class ChatService extends ChangeNotifier {
         this,
         capture: _captureTemporaryReferences,
         active: () => hasTransientGeneration,
+        sessionIds: () => _draftConversations.keys,
       );
       notifyListeners();
       if (safeLaunch) return;

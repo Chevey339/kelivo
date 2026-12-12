@@ -15,6 +15,7 @@ import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/storage/storage_attachment_usage.dart';
 import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
 import 'package:Kelivo/core/services/workspace/workspace_file_coordinator.dart';
+import 'package:Kelivo/core/services/workspace/workspace_file_permissions.dart';
 import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 
 import '../../../support/storage_images_test_fixture.dart';
@@ -569,6 +570,124 @@ void main() {
     },
   );
 
+  Future<Directory> restrictScratch(String id, {String mode = '000'}) async {
+    final file = await fixture.file(
+      'sessions/$id/tmp/docx/word/_rels/document.xml.rels',
+    );
+    final dir = file.parent;
+    addTearDown(() async {
+      if (dir.existsSync()) await Process.run('chmod', ['700', dir.path]);
+    });
+    expect((await Process.run('chmod', [mode, dir.path])).exitCode, 0);
+    return dir;
+  }
+
+  test(
+    'manual cleanup repairs orphan directories only, preserving live and shared scratch',
+    () async {
+      final conversation = Conversation(title: 'Keep');
+      await repository.putConversation(conversation);
+      final live = await restrictScratch(conversation.id);
+      final tempChat = await chat.createDraftConversation(temporary: true);
+      final temporary = await restrictScratch(tempChat.id);
+      final shared = await restrictScratch('shared');
+      await repository.putMessage(
+        ChatMessage(
+          role: 'assistant',
+          conversationId: conversation.id,
+          content: '[Report](kelivo://chat/shared/outputs/report.txt)',
+        ),
+      );
+      final orphan = await restrictScratch('gone');
+      final readOnly = await restrictScratch('readonly', mode: '500');
+      final other = await fixture.file('sessions/other/outputs/out.txt');
+
+      final removed = await StorageUsageService.clearOrphanSessionFiles();
+
+      expect(removed.directories, 3);
+      expect(removed.failedDirectories, 0);
+      expect(removed.fileCount, 3);
+      expect(removed.bytes, 9);
+      expect(orphan.existsSync(), isFalse);
+      expect(readOnly.existsSync(), isFalse);
+      expect(other.existsSync(), isFalse);
+      for (final dir in [live, temporary, shared]) {
+        expect(dir.existsSync(), isTrue);
+        expect(dir.statSync().mode & 0x1ff, 0);
+      }
+    },
+    skip: Platform.isWindows,
+  );
+
+  test(
+    'a saved draft protects a linked output from a deleted conversation',
+    () async {
+      final report = await fixture.file('sessions/gone/outputs/report.txt');
+      await fixture.database.customStatement(
+        "INSERT INTO extension_entity_rows(kind,id,sort_order,payload,updated_at) VALUES ('composerDraft','draft',0,?,0)",
+        [
+          jsonEncode({
+            'text': '[Report](kelivo://chat/gone/outputs/report.txt)',
+          }),
+        ],
+      );
+      final result = await StorageUsageService.clearOrphanSessionFiles();
+      expect(result.directories, 0);
+      expect(report.existsSync(), isTrue);
+    },
+  );
+
+  test(
+    'active generation blocks permission repair and orphan deletion',
+    () async {
+      final locked = await restrictScratch('running');
+      final owner = Object();
+      AttachmentFileLock.registerTransientOwner(
+        owner,
+        capture: () => null,
+        active: () => true,
+      );
+      addTearDown(() => AttachmentFileLock.unregisterTransientOwner(owner));
+      final removed = await StorageUsageService.clearOrphanSessionFiles();
+      expect(removed.directories, 0);
+      expect(locked.statSync().mode & 0x1ff, 0);
+    },
+    skip: Platform.isWindows,
+  );
+
+  test(
+    'directory permission repair rejects a link in any path component',
+    () async {
+      final target = await restrictScratch('protected');
+      final session = Directory('${fixture.root.path}/sessions/gone')
+        ..createSync();
+      final alias = Link('${session.path}/alias')
+        ..createSync(target.parent.path);
+      final leaf = Link('${session.path}/leaf')..createSync(target.path);
+      for (final path in [leaf.path, '${alias.path}/_rels']) {
+        expect(
+          () => ensureSessionDirectoryAccess(session, Directory(path)),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(target.statSync().mode & 0x1ff, 0);
+      }
+    },
+    skip: Platform.isWindows,
+  );
+
+  test(
+    'automatic cleanup skips unreadable trees and still prunes index-only sessions',
+    () async {
+      final locked = await restrictScratch('locked');
+      final index = await fixture.file('sessions/empty/.attachment-index.json');
+      final removed = await StorageAttachmentUsage.cleanSessions();
+      expect(removed.directories, 1);
+      expect(index.parent.existsSync(), isFalse);
+      expect(locked.statSync().mode & 0x1ff, 0);
+    },
+    skip: Platform.isWindows,
+  );
+
   test(
     'cross-conversation kelivo links protect orphaned session outputs',
     () async {
@@ -656,7 +775,7 @@ void main() {
         '${fixture.root.path}/sessions/${conversation.id}',
       );
       await session.create(recursive: true);
-      late Future<({int bytes, int files, int directories})> cleanup;
+      late Future<SessionCleanupResult> cleanup;
       await WorkspaceFileCoordinator.run(session.path, () async {
         cleanup = StorageAttachmentUsage.cleanSessions();
         await fixture.file('sessions/${conversation.id}/outputs/new.txt');
@@ -672,7 +791,7 @@ void main() {
       final sessions = Directory('${fixture.root.path}/sessions');
       await sessions.create(recursive: true);
       final index = File('${sessions.path}/new/.attachment-index.json');
-      late Future<({int bytes, int files, int directories})> cleanup;
+      late Future<SessionCleanupResult> cleanup;
       await WorkspaceFileCoordinator.run(sessions.path, () async {
         cleanup = StorageAttachmentUsage.cleanSessions(
           sessionsDirectory: sessions,

@@ -4,7 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
+import 'package:Kelivo/core/database/app_database.dart';
+import 'package:Kelivo/core/database/chat_database_repository.dart';
+import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
 
 class _FakePathProviderPlatform extends PathProviderPlatform {
@@ -181,9 +185,28 @@ void main() {
     },
   );
 
+  test('a missing database cannot authorize orphan cleanup', () async {
+    await _writeSizedFile(tempDir, 'sessions/unknown/outputs/keep.txt', 50);
+    await expectLater(
+      StorageUsageService.clearOrphanSessionFiles(),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(
+      File(
+        p.join(tempDir.path, 'sessions/unknown/outputs/keep.txt'),
+      ).existsSync(),
+      isTrue,
+    );
+  });
+
   test(
     'orphan session cleaner deletes only unmatched conversation dirs',
     () async {
+      final database = AppDatabase.open();
+      addTearDown(database.close);
+      await ChatDatabaseRepository(
+        database,
+      ).putConversation(Conversation(id: 'keep-me', title: 'Live'));
       await _writeSizedFile(
         tempDir,
         p.join('sessions', 'keep-me', 'attachments', 'a.bin'),
@@ -206,9 +229,7 @@ void main() {
       expect(before.bytes, 40);
       expect(before.fileCount, 2);
 
-      final cleared = await StorageUsageService.clearOrphanSessionFiles(
-        conversationIds: {'keep-me'},
-      );
+      final cleared = await StorageUsageService.clearOrphanSessionFiles();
       expect(cleared.bytes, 40);
       expect(cleared.fileCount, 2);
 

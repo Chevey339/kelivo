@@ -1,12 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
+import 'package:Kelivo/core/services/workspace/workspace_file_coordinator.dart';
+import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Kelivo/features/workspace/terminal/osc_1337.dart';
 import 'package:Kelivo/features/workspace/terminal/terminal_session_manager.dart';
 import 'package:Kelivo/theme/theme_factory.dart';
 
+import '../../../support/storage_images_test_fixture.dart';
 import 'fake_workspace_runtime.dart';
 
 void main() {
@@ -35,6 +40,51 @@ void main() {
     runtime.lastPty!.emitString('hello from pty');
     await flush();
     expect(session.terminal.buffer.getText(), contains('hello from pty'));
+  });
+
+  test('terminal mounts survive cleanup from startup until exit', () async {
+    final fixture = await StorageImagesFixture.create();
+    addTearDown(fixture.dispose);
+    final runtime = FakeWorkspaceRuntime();
+    final starting = Completer<void>();
+    final environment = Completer<Map<String, String>>();
+    final manager = TerminalSessionManager(
+      setWakelock: (_) async {},
+      loadEnvironment: () {
+        starting.complete();
+        return environment.future;
+      },
+    );
+    addTearDown(() async {
+      await manager.closeAll();
+      manager.dispose();
+    });
+    final work = await fixture.file('sessions/terminal-demo/tmp/work.txt');
+    final root = work.parent.parent;
+    late Future<TerminalSession> opening;
+    await WorkspaceFileCoordinator.run(root.parent.path, () async {
+      opening = manager.open(
+        runtime: runtime,
+        mounts: [Mount(host: root.path, guest: '/chat')],
+        cwd: '/workspace',
+      );
+      // Simulate a cleaner that took its snapshot before the terminal opened.
+      await root.delete(recursive: true);
+      expect(starting.isCompleted, isFalse);
+    });
+    await starting.future;
+    expect(work.parent.existsSync(), isTrue);
+    await work.writeAsString('new');
+    await StorageUsageService.clearOrphanSessionFiles();
+    expect(work.existsSync(), isTrue);
+    environment.complete({});
+    await opening;
+    await StorageUsageService.clearOrphanSessionFiles();
+    expect(work.existsSync(), isTrue);
+    runtime.lastPty!.completeExit(0);
+    await flush();
+    await StorageUsageService.clearOrphanSessionFiles();
+    expect(work.existsSync(), isFalse);
   });
 
   test(

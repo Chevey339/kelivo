@@ -599,46 +599,12 @@ class _StorageSpacePageState extends State<StorageSpacePage> {
 
   Future<void> _doCleanOrphanSessionFiles() async {
     if (_clearing) return;
-    final l10n = AppLocalizations.of(context)!;
-    final conversationIds = _conversationIdsOrNull(context);
-    final reclaimable = await StorageUsageService.measureOrphanSessionFiles(
-      conversationIds: conversationIds,
-    );
-    if (!mounted) return;
-    final ok = await _confirmStorageAction(
+    await _cleanSessionFiles(
       context,
-      title: l10n.storageSpaceClearConfirmTitle,
-      message: l10n.storageSessionFilesCleanOrphansHint(
-        _fmtBytes(reclaimable.bytes),
-      ),
-      actionLabel: l10n.storageSpaceClearButton,
+      fmtBytes: _fmtBytes,
+      setClearing: (value) => setState(() => _clearing = value),
+      refresh: _refreshReport,
     );
-    if (!ok || !mounted) return;
-
-    setState(() => _clearing = true);
-    try {
-      await StorageUsageService.clearOrphanSessionFiles(
-        conversationIds: conversationIds,
-      );
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        message: l10n.storageSpaceClearDone(
-          l10n.storageSpaceCategorySessionFiles,
-        ),
-        type: NotificationType.success,
-      );
-      await _refreshReport();
-    } catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        message: l10n.storageSpaceClearFailed(e.toString()),
-        type: NotificationType.error,
-      );
-    } finally {
-      if (mounted) setState(() => _clearing = false);
-    }
   }
 
   Future<void> _openCategoryDetail(StorageUsageCategoryKey key) async {
@@ -1341,45 +1307,12 @@ class _StorageCategoryPageState extends State<_StorageCategoryPage> {
 
   Future<void> _clearOrphanSessionFiles() async {
     if (_clearing) return;
-    final l10n = AppLocalizations.of(context)!;
-    final conversationIds = _conversationIdsOrNull(context);
-    final reclaimable = await StorageUsageService.measureOrphanSessionFiles(
-      conversationIds: conversationIds,
+    await _cleanSessionFiles(
+      context,
+      fmtBytes: widget.fmtBytes,
+      setClearing: (value) => setState(() => _clearing = value),
+      refresh: _refresh,
     );
-    if (!mounted) return;
-    final ok = await _confirmAction(
-      title: l10n.storageSpaceClearConfirmTitle,
-      message: l10n.storageSessionFilesCleanOrphansHint(
-        widget.fmtBytes(reclaimable.bytes),
-      ),
-      actionLabel: l10n.storageSpaceClearButton,
-    );
-    if (!ok || !mounted) return;
-
-    setState(() => _clearing = true);
-    try {
-      await StorageUsageService.clearOrphanSessionFiles(
-        conversationIds: conversationIds,
-      );
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        message: l10n.storageSpaceClearDone(
-          l10n.storageSpaceCategorySessionFiles,
-        ),
-        type: NotificationType.success,
-      );
-      await _refresh();
-    } catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        message: l10n.storageSpaceClearFailed(e.toString()),
-        type: NotificationType.error,
-      );
-    } finally {
-      if (mounted) setState(() => _clearing = false);
-    }
   }
 
   @override
@@ -1637,6 +1570,55 @@ class _CategoryMenu extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+Future<void> _cleanSessionFiles(
+  BuildContext context, {
+  required String Function(int) fmtBytes,
+  required ValueChanged<bool> setClearing,
+  required Future<void> Function() refresh,
+}) async {
+  final l10n = AppLocalizations.of(context)!;
+  setClearing(true);
+  try {
+    final reclaimable = await StorageUsageService.measureOrphanSessionFiles(
+      conversationIds: _conversationIdsOrNull(context),
+    );
+    if (!context.mounted) return;
+    final confirmed = await _confirmStorageAction(
+      context,
+      title: l10n.storageSpaceClearConfirmTitle,
+      message: l10n.storageSessionFilesCleanOrphansHint(
+        fmtBytes(reclaimable.bytes),
+      ),
+      actionLabel: l10n.storageSpaceClearButton,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    final result = await StorageUsageService.clearOrphanSessionFiles();
+    if (!context.mounted) return;
+    final partial = result.failedDirectories > 0;
+    showAppSnackBar(
+      context,
+      message: partial
+          ? l10n.storageSpaceDeletedUploadsPartial(
+              result.directories,
+              result.failedDirectories,
+            )
+          : l10n.storageSpaceClearDone(l10n.storageSpaceCategorySessionFiles),
+      type: partial ? NotificationType.warning : NotificationType.success,
+    );
+    await refresh();
+  } catch (e) {
+    if (!context.mounted) return;
+    showAppSnackBar(
+      context,
+      message: l10n.storageSpaceClearFailed(e.toString()),
+      type: NotificationType.error,
+    );
+  } finally {
+    if (context.mounted) setClearing(false);
   }
 }
 

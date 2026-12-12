@@ -2,6 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../utils/windows_file_path.dart';
 import 'atomic_file.dart';
@@ -79,6 +80,37 @@ external int _setPermissions(
   symbol: 'workspace_copy_exclusive',
 )
 external int _copyExclusive(Pointer<Utf8> source, Pointer<Utf8> target);
+
+@Native<Int32 Function(Pointer<Utf8>, Pointer<Utf8>)>(
+  symbol: 'workspace_restore_directory_access',
+)
+external int _restoreDirectoryAccess(
+  Pointer<Utf8> root,
+  Pointer<Utf8> relative,
+);
+
+/// A guest can remove its owner's access to scratch directories. Only call
+/// this on an orphan approved for deletion. Leave Windows ACLs intact.
+void ensureSessionDirectoryAccess(Directory session, Directory directory) {
+  if (Platform.isWindows) return;
+  const ownerRwx = 0x1c0;
+  if (directory.statSync().mode & ownerRwx == ownerRwx) return;
+  final root = session.parent.path;
+  final relative = p.relative(directory.path, from: root);
+  final error = using(
+    (arena) => _restoreDirectoryAccess(
+      root.toNativeUtf8(allocator: arena),
+      relative.toNativeUtf8(allocator: arena),
+    ),
+  );
+  if (error != 0) {
+    throw FileSystemException(
+      'Could not restore session directory access',
+      directory.path,
+      OSError('', error),
+    );
+  }
+}
 
 void copyWorkspaceFileExclusively(String source, String target) {
   final error = using(

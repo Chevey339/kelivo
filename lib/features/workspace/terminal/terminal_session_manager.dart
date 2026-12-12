@@ -1,13 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:terminal_view/core.dart';
 import 'package:terminal_view/ui.dart';
 import 'package:uuid/uuid.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:Kelivo/core/services/storage/attachment_file_lock.dart';
+import 'package:Kelivo/core/services/workspace/workspace_file_coordinator.dart';
+import 'package:Kelivo/core/services/workspace/workspace_paths.dart';
 import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Kelivo/features/workspace/terminal/osc_1337.dart';
 
@@ -247,11 +252,24 @@ class TerminalSessionManager extends ChangeNotifier {
   TerminalSessionManager({
     TerminalWakelockSetter? setWakelock,
     this.loadEnvironment,
-  }) : _setWakelock = setWakelock ?? _pluginWakelock;
+  }) : _setWakelock = setWakelock ?? _pluginWakelock {
+    AttachmentFileLock.registerTransientOwner(
+      this,
+      sessionIds: () => [
+        for (final mount in _openingMounts) p.basename(mount.host),
+        for (final session in _sessions)
+          if (session.isAlive)
+            for (final mount in session.mounts)
+              if (mount.guest == WorkspacePaths.guestChat)
+                p.basename(mount.host),
+      ],
+    );
+  }
 
   final TerminalWakelockSetter _setWakelock;
   final Future<Map<String, String>> Function()? loadEnvironment;
   final List<TerminalSession> _sessions = <TerminalSession>[];
+  final List<Mount> _openingMounts = [];
   bool _wakelockOn = false;
   bool _disposed = false;
 
@@ -317,13 +335,36 @@ class TerminalSessionManager extends ChangeNotifier {
     int cols = 80,
     int rows = 24,
   }) async {
-    final pty = await runtime.openPty(
-      mounts: mounts,
-      cwd: cwd,
-      env: {...kTerminalGuestEnv, ...?await loadEnvironment?.call()},
-      cols: cols,
-      rows: rows,
-    );
+    final chat = mounts
+        .where((m) => m.guest == WorkspacePaths.guestChat)
+        .firstOrNull;
+    final PtySession pty;
+    try {
+      if (chat != null) {
+        // Reserve the mount for new cleanups, then wait out any older scan
+        // and re-create its scratch directory before launching the PTY.
+        _openingMounts.add(chat);
+        await WorkspaceFileCoordinator.run(
+          chat.host,
+          () => Directory(p.join(chat.host, 'tmp')).create(recursive: true),
+        );
+      }
+      final env = {...kTerminalGuestEnv, ...?await loadEnvironment?.call()};
+      if (_disposed) throw StateError('terminal_manager_disposed');
+      pty = await runtime.openPty(
+        mounts: mounts,
+        cwd: cwd,
+        env: env,
+        cols: cols,
+        rows: rows,
+      );
+    } finally {
+      if (chat != null) _openingMounts.remove(chat);
+    }
+    if (_disposed) {
+      await pty.close();
+      throw StateError('terminal_manager_disposed');
+    }
     final terminal = Terminal(
       maxLines: 10000,
       platform: defaultTargetPlatform == TargetPlatform.iOS
@@ -527,6 +568,7 @@ class TerminalSessionManager extends ChangeNotifier {
 
   @override
   void dispose() {
+    AttachmentFileLock.unregisterTransientOwner(this);
     _disposed = true;
     for (final session in List<TerminalSession>.from(_sessions)) {
       unawaited(session.dispose());

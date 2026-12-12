@@ -1215,29 +1215,27 @@ abstract final class StorageUsageService {
     Set<String>? conversationIds,
     Future<Directory> Function()? sessionsDirectory,
   }) async {
-    final ids = conversationIds ?? await _readConversationIdsFromDatabase();
+    final ids = {
+      ...conversationIds ?? await _readConversationIdsFromDatabase(),
+      ...AttachmentFileLock.liveSessionIds,
+    };
     final sessions =
         await (sessionsDirectory ?? AppDirectories.getSessionsDirectory)();
     return _orphanSessionStats(sessions: sessions, conversationIds: ids);
   }
 
-  static Future<StorageUsageStats> clearOrphanSessionFiles({
-    Set<String>? conversationIds,
+  static Future<SessionCleanupResult> clearOrphanSessionFiles({
     Set<String> protectedPaths = const {},
     Future<Directory> Function()? sessionsDirectory,
-  }) async {
-    final cleared = await AttachmentFileLock.synchronized(
-      () async => StorageAttachmentUsage.cleanSessions(
-        includeOrphans: true,
-        sessionsDirectory: sessionsDirectory == null
-            ? null
-            : await sessionsDirectory(),
-        conversationIds: conversationIds,
-        protectedPaths: protectedPaths,
-      ),
-    );
-    return StorageUsageStats(fileCount: cleared.files, bytes: cleared.bytes);
-  }
+  }) => AttachmentFileLock.synchronized(
+    () async => StorageAttachmentUsage.cleanSessions(
+      includeOrphans: true,
+      sessionsDirectory: sessionsDirectory == null
+          ? null
+          : await sessionsDirectory(),
+      protectedPaths: protectedPaths,
+    ),
+  );
 
   static Future<StorageUsageStats> _orphanSessionStats({
     required Directory sessions,

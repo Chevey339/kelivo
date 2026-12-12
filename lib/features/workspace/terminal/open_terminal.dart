@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
@@ -120,16 +118,13 @@ Future<void> openTerminal(
       return;
     }
     final sessionsDir = await AppDirectories.getSessionsDirectory();
-    final scratch = Directory(p.join(sessionsDir.path, 'terminal-$id'));
-    await scratch.create(recursive: true);
     final skillsDir = await AppDirectories.getSkillsDirectory();
     final paths = WorkspacePaths.sandboxed(
       workspaceHostRoot: hostRoot,
-      sessionHostDir: scratch.path,
+      sessionHostDir: p.join(sessionsDir.path, 'terminal-$id'),
       skillsHostDir: skillsDir.path,
       externalMounts: await externalMounts?.resolveMounts() ?? const [],
     );
-    await Directory(paths.tmpHostRoot).create(recursive: true);
     mounts = paths.mounts;
     cwd = paths.modelRoot;
     title = workspace.name.isNotEmpty ? workspace.name : p.basename(cwd);
