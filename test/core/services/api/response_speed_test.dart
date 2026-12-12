@@ -152,6 +152,17 @@ void main() {
     },
   );
 
+  test('GPT-6.3 Astra offers Fast only on both API key transports', () {
+    for (final responses in [false, true]) {
+      final config = _config().copyWith(useResponseApi: responses);
+      for (final model in ['gpt-6.3-astra', 'gpt-6.3-astra-2026-12-11']) {
+        final speeds = ResponseSpeedCapabilities.resolve(config, model);
+        expect(speeds.tiers, {ResponseSpeed.fast: 'fast'});
+        expect(speeds.ultrafastRequiresResponses, isFalse);
+      }
+    }
+  });
+
   for (final modelId in ['gpt-6.2-astra', 'gpt-6.2-sol']) {
     test(
       '$modelId offers Fast on both APIs and UltraFast only on Responses',
@@ -354,6 +365,10 @@ void main() {
     expect(capabilities.supports(ResponseSpeed.ultrafast), isFalse);
     expect(
       ResponseSpeedCapabilities.resolve(config, 'other-model').tiers,
+      isEmpty,
+    );
+    expect(
+      ResponseSpeedCapabilities.resolve(config, 'gpt-6.3-astra').tiers,
       isEmpty,
     );
     expect(

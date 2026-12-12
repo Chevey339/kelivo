@@ -107,6 +107,7 @@ class ResponseSpeedCapabilities {
     final family = model.replaceFirst(_snapshotSuffix, '');
     // Official Fast pricing table: https://developers.openai.com/api/docs/pricing
     final fast = const [
+      'gpt-6.3-astra',
       'gpt-6.2-astra',
       'gpt-6.2-sol',
       'gpt-6-astra',
