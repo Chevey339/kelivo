@@ -48,6 +48,7 @@ class PerplexitySearchService extends SearchService<PerplexityOptions> {
                 'Authorization':
                     'Bearer ${serviceOptions.effectiveApiKey(serviceOptions.apiKey)}',
                 'Content-Type': 'application/json',
+                'X-Pplx-Integration': 'kelivo',
               },
               body: jsonEncode(body),
             )
