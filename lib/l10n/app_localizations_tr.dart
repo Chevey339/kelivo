@@ -4617,6 +4617,126 @@ class AppLocalizationsTr extends AppLocalizations {
   String get providerDetailPageModelsTab => 'Modeller';
 
   @override
+  String get providerDetailWebsite => 'Web sitesi';
+
+  @override
+  String get providerDetailBuy => 'Satın al';
+
+  @override
+  String get providerDetailEditName => 'Adı düzenle';
+
+  @override
+  String get providerDetailChangeAvatar => 'Simgeyi değiştir';
+
+  @override
+  String get providerDetailEnabled => 'Etkin';
+
+  @override
+  String get providerDetailDisabled => 'Devre dışı';
+
+  @override
+  String get providerDetailBalanceOff => 'Kapalı';
+
+  @override
+  String get providerDetailBalanceFailed => 'Sorgu başarısız';
+
+  @override
+  String get providerDetailConnection => 'Bağlantı';
+
+  @override
+  String get providerDetailInterface => 'API';
+
+  @override
+  String get providerDetailResponsesTitle => 'Response API';
+
+  @override
+  String get providerDetailResponsesHint =>
+      'İstekleri /responses adresine gönder';
+
+  @override
+  String get providerDetailCacheKeyHint =>
+      'Destekleniyorsa prompt_cache_key ekle';
+
+  @override
+  String get providerDetailVertexHint =>
+      'Bölge, proje kimliği ve hizmet hesabı JSON\'u kullan';
+
+  @override
+  String get providerDetailClaudeCacheHint =>
+      'Claude isteklerine cache_control ekle';
+
+  @override
+  String get providerDetailMultiKeyHint =>
+      'Anahtarları yük dengeleme stratejisiyle döndür';
+
+  @override
+  String get providerDetailMoreHint =>
+      'Bağlam penceresi, istek bütçesi, proxy, özel istekler ve fiyatlandırma';
+
+  @override
+  String get providerDetailTestHeading => 'Bağlantı testi';
+
+  @override
+  String get providerDetailUntested => 'Henüz test edilmedi';
+
+  @override
+  String get providerDetailTestHint =>
+      'Anahtarı ve URL\'yi kontrol etmek için küçük bir istek gönder';
+
+  @override
+  String get providerDetailAwaiting => 'Sağlayıcı bekleniyor';
+
+  @override
+  String get providerDetailTestFailed => 'Test başarısız';
+
+  @override
+  String get providerDetailModified => 'Yapılandırma değişti';
+
+  @override
+  String get providerDetailRetestHint => 'Değişiklikler henüz test edilmedi';
+
+  @override
+  String get providerDetailTestModel => 'Test modeli';
+
+  @override
+  String get providerDetailRequestDetails => 'İstek ayrıntıları';
+
+  @override
+  String get providerDetailResponse => 'Yanıt';
+
+  @override
+  String get providerDetailSearch => 'Model ara';
+
+  @override
+  String providerDetailMatches(int count) {
+    return '$count eşleşme';
+  }
+
+  @override
+  String providerDetailNoMatch(String query) {
+    return '“$query” içeren model kimliği yok';
+  }
+
+  @override
+  String providerDetailEmptyHint(String provider) {
+    return '$provider sağlayıcısından kullanılabilir modelleri getir veya model kimliğini elle gir.';
+  }
+
+  @override
+  String get providerDetailManualAdd => 'Elle ekle';
+
+  @override
+  String get providerDetailStream => 'Akış';
+
+  @override
+  String providerDetailRemoved(String model) {
+    return '$model kaldırıldı';
+  }
+
+  @override
+  String get providerDetailRestored => 'Geri yüklendi';
+
+  @override
   String get providerDetailPageMore => 'Daha fazla';
 
   @override

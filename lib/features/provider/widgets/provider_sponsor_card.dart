@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/section_card.dart';
 import '../../../theme/app_font_weights.dart';
 
 class ProviderSponsorCard extends StatelessWidget {
-  const ProviderSponsorCard({super.key, required this.providerKey});
+  const ProviderSponsorCard({
+    super.key,
+    required this.providerKey,
+    this.inline = false,
+  });
 
   final String providerKey;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
@@ -50,11 +57,106 @@ class ProviderSponsorCard extends StatelessWidget {
         website: 'https://ai.ota1245.top/',
         purchaseUrl: 'https://www.16688.com.cn/shop/S929990',
       ),
+      'tensdaq' when inline => (
+        description: '革命性竞价 AI MaaS 平台，价格由市场供需决定，告别高成本固定定价。',
+        website: 'https://dashboard.x-aio.com',
+        purchaseUrl: null,
+      ),
+      'siliconflow' when inline => (
+        description: '',
+        website: 'https://siliconflow.cn',
+        purchaseUrl: null,
+      ),
+      '随想ai中转站' when inline => (
+        description:
+            '可靠高效的 API 中继服务，提供 Claude、Codex、Gemini 等中继服务。注重隐私·无数据倒卖·无模型掺水，充值额度 1:1，按量付费。多线路冗余、跨区域容灾、自动故障切换，长链路 SSE 不中断。',
+        website: 'https://sui-xiang.com',
+        purchaseUrl: null,
+      ),
+      'marucode' when inline => (
+        description:
+            '偶尔做做慈善的小破站 API，自营号池，主要提供 Codex、Claude Code、GPT Image 等主流模型。支持 Websocket 协议，明码标价(Codex 0.25x, CC 1.5x)，透明汇率(1:1)，新用户注册送 2 刀。',
+        website: 'https://api.muteki.site/register?aff=kelivo&promo=kelivo',
+        purchaseUrl: null,
+      ),
       _ => null,
     };
     if (info == null) return const SizedBox.shrink();
 
     final cs = Theme.of(context).colorScheme;
+    if (inline) {
+      WidgetSpan link(String label, String url) {
+        final host = Uri.parse(url).host.replaceFirst(RegExp(r'^www\.'), '');
+        return WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Semantics(
+            link: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _openLink(url),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.5,
+                        color: cs.onSurface,
+                        fontWeight: AppFontWeights.semibold,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        host,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.5,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      LucideIcons.arrowUpRight,
+                      size: 12,
+                      color: cs.onSurface.withValues(alpha: .42),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: SectionCard(
+          radius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text.rich(
+            TextSpan(
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: cs.onSurfaceVariant,
+              ),
+              children: [
+                if (info.description.isNotEmpty)
+                  TextSpan(text: '${info.description} '),
+                link(l10n.providerDetailWebsite, info.website),
+                if (info.purchaseUrl case final String purchase)
+                  link(l10n.providerDetailBuy, purchase),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

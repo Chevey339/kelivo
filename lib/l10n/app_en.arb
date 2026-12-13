@@ -2307,6 +2307,166 @@
   "providerDetailPageProviderDeletedSnackbar": "Provider deleted",
   "providerDetailPageConfigTab": "Config",
   "providerDetailPageModelsTab": "Models",
+  "providerDetailWebsite": "Website",
+  "@providerDetailWebsite": {
+    "description": "Provider details. Link to the provider website in the sponsor card."
+  },
+  "providerDetailBuy": "Buy",
+  "@providerDetailBuy": {
+    "description": "Provider details. Link to the sponsor’s purchase page."
+  },
+  "providerDetailEditName": "Edit name",
+  "@providerDetailEditName": {
+    "description": "Provider details. Accessibility label for editing the provider name in place."
+  },
+  "providerDetailChangeAvatar": "Change icon",
+  "@providerDetailChangeAvatar": {
+    "description": "Provider details. Accessibility label for choosing a new provider avatar."
+  },
+  "providerDetailEnabled": "Enabled",
+  "@providerDetailEnabled": {
+    "description": "Provider details. Status under the provider name when enabled."
+  },
+  "providerDetailDisabled": "Disabled",
+  "@providerDetailDisabled": {
+    "description": "Provider details. Status under the provider name when disabled."
+  },
+  "providerDetailBalanceOff": "Off",
+  "@providerDetailBalanceOff": {
+    "description": "Provider details. Value on the account balance row when balance queries are disabled."
+  },
+  "providerDetailBalanceFailed": "Query failed",
+  "@providerDetailBalanceFailed": {
+    "description": "Provider details. Short error replacing the account balance after a failed query."
+  },
+  "providerDetailConnection": "Connection",
+  "@providerDetailConnection": {
+    "description": "Provider details. Heading above the API credentials, base URL and path."
+  },
+  "providerDetailInterface": "API",
+  "@providerDetailInterface": {
+    "description": "Provider details. Section heading for the provider protocol and API options."
+  },
+  "providerDetailResponsesTitle": "Response API",
+  "@providerDetailResponsesTitle": {
+    "description": "Title of the OpenAI Response API switch on the mobile provider detail page. The separate subtitle gives the endpoint. Keep the API name in English."
+  },
+  "providerDetailResponsesHint": "Send requests to /responses",
+  "@providerDetailResponsesHint": {
+    "description": "Provider details. Subtitle of the Response API toggle. Keep the endpoint literal."
+  },
+  "providerDetailCacheKeyHint": "Include prompt_cache_key if supported",
+  "@providerDetailCacheKeyHint": {
+    "description": "Provider details. Short subtitle of the conversation cache key switch. Preserve prompt_cache_key."
+  },
+  "providerDetailVertexHint": "Use a region, project ID and service account JSON",
+  "@providerDetailVertexHint": {
+    "description": "Provider details. Subtitle of the Vertex AI authentication switch."
+  },
+  "providerDetailClaudeCacheHint": "Include cache_control for Claude requests",
+  "@providerDetailClaudeCacheHint": {
+    "description": "Provider details. Subtitle of the Claude prompt caching switch. Preserve cache_control."
+  },
+  "providerDetailMultiKeyHint": "Rotate keys using the load balancing strategy",
+  "@providerDetailMultiKeyHint": {
+    "description": "Provider details. Subtitle explaining how multiple API keys are used."
+  },
+  "providerDetailMoreHint": "Context window, request budget, proxy, custom requests and pricing",
+  "@providerDetailMoreHint": {
+    "description": "Provider details. Subtitle summarizing settings behind More."
+  },
+  "providerDetailTestHeading": "Connection test",
+  "@providerDetailTestHeading": {
+    "description": "Provider details. Section heading for the inline connection test."
+  },
+  "providerDetailUntested": "Not tested yet",
+  "@providerDetailUntested": {
+    "description": "Provider details. Title before the first connection test."
+  },
+  "providerDetailTestHint": "Send a minimal request to check the key and URL",
+  "@providerDetailTestHint": {
+    "description": "Provider details. Subtitle explaining the connection test."
+  },
+  "providerDetailAwaiting": "Waiting for the provider",
+  "@providerDetailAwaiting": {
+    "description": "Provider details. Subtitle while a connection test is in progress."
+  },
+  "providerDetailTestFailed": "Test failed",
+  "@providerDetailTestFailed": {
+    "description": "Provider details. Title of a failed connection test on mobile and desktop."
+  },
+  "providerDetailModified": "Configuration changed",
+  "@providerDetailModified": {
+    "description": "Provider details. Title replacing a previous result after editing the connection or API options."
+  },
+  "providerDetailRetestHint": "Changes haven’t been tested yet",
+  "@providerDetailRetestHint": {
+    "description": "Provider details. Subtitle explaining that the previous result is out of date."
+  },
+  "providerDetailTestModel": "Test model",
+  "@providerDetailTestModel": {
+    "description": "Provider details. Row for selecting the model used in the connection test."
+  },
+  "providerDetailRequestDetails": "Request details",
+  "@providerDetailRequestDetails": {
+    "description": "Provider details. Expand or collapse the failed connection test request and response."
+  },
+  "providerDetailResponse": "Response",
+  "@providerDetailResponse": {
+    "description": "Provider details. Heading above the response or error in the failed connection test details."
+  },
+  "providerDetailSearch": "Search models",
+  "@providerDetailSearch": {
+    "description": "Provider details. Placeholder for the mobile provider model ID filter."
+  },
+  "providerDetailMatches": "{count} matches",
+  "@providerDetailMatches": {
+    "description": "Provider details. Number of models matching the current filter. count is the number of matches.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerDetailNoMatch": "No model IDs contain “{query}”",
+  "@providerDetailNoMatch": {
+    "description": "Provider details. Empty result in model search. query is the entered filter.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDetailEmptyHint": "Fetch available models from {provider} or enter a model ID manually.",
+  "@providerDetailEmptyHint": {
+    "description": "Provider details. Empty model list. provider is the display name of this provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDetailManualAdd": "Add manually",
+  "@providerDetailManualAdd": {
+    "description": "Provider details. Secondary action on an empty model list to enter a model ID."
+  },
+  "providerDetailStream": "Stream",
+  "@providerDetailStream": {
+    "description": "Provider details. Short label for the switch to use streaming in batch model tests."
+  },
+  "providerDetailRemoved": "Removed {model}",
+  "@providerDetailRemoved": {
+    "description": "Provider details. Desktop undo notification for a single removed model. model is the model ID.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDetailRestored": "Restored",
+  "@providerDetailRestored": {
+    "description": "Provider details. Confirmation after undoing a model removal."
+  },
   "providerDetailPageMore": "More",
   "providerDetailPageCustomRequestTitle": "Custom Request",
   "providerDetailPageCustomRequestDescription": "Applies to every model from this provider. Model settings override these values; these values override assistant settings.",

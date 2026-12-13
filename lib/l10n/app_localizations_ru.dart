@@ -4642,6 +4642,125 @@ class AppLocalizationsRu extends AppLocalizations {
   String get providerDetailPageModelsTab => 'Модели';
 
   @override
+  String get providerDetailWebsite => 'Сайт';
+
+  @override
+  String get providerDetailBuy => 'Купить';
+
+  @override
+  String get providerDetailEditName => 'Изменить название';
+
+  @override
+  String get providerDetailChangeAvatar => 'Сменить иконку';
+
+  @override
+  String get providerDetailEnabled => 'Включён';
+
+  @override
+  String get providerDetailDisabled => 'Отключён';
+
+  @override
+  String get providerDetailBalanceOff => 'Выкл.';
+
+  @override
+  String get providerDetailBalanceFailed => 'Ошибка запроса';
+
+  @override
+  String get providerDetailConnection => 'Подключение';
+
+  @override
+  String get providerDetailInterface => 'API';
+
+  @override
+  String get providerDetailResponsesTitle => 'Response API';
+
+  @override
+  String get providerDetailResponsesHint => 'Отправлять запросы на /responses';
+
+  @override
+  String get providerDetailCacheKeyHint =>
+      'Добавлять prompt_cache_key, если поддерживается';
+
+  @override
+  String get providerDetailVertexHint =>
+      'Использовать регион, ID проекта и JSON сервисного аккаунта';
+
+  @override
+  String get providerDetailClaudeCacheHint =>
+      'Добавлять cache_control в запросы Claude';
+
+  @override
+  String get providerDetailMultiKeyHint =>
+      'Ротация ключей по стратегии балансировки нагрузки';
+
+  @override
+  String get providerDetailMoreHint =>
+      'Контекстное окно, лимит запросов, прокси, пользовательские запросы и цены';
+
+  @override
+  String get providerDetailTestHeading => 'Проверка подключения';
+
+  @override
+  String get providerDetailUntested => 'Ещё не проверено';
+
+  @override
+  String get providerDetailTestHint =>
+      'Отправить минимальный запрос для проверки ключа и адреса';
+
+  @override
+  String get providerDetailAwaiting => 'Ожидание ответа провайдера';
+
+  @override
+  String get providerDetailTestFailed => 'Проверка не удалась';
+
+  @override
+  String get providerDetailModified => 'Конфигурация изменена';
+
+  @override
+  String get providerDetailRetestHint => 'Изменения ещё не проверены';
+
+  @override
+  String get providerDetailTestModel => 'Тестовая модель';
+
+  @override
+  String get providerDetailRequestDetails => 'Детали запроса';
+
+  @override
+  String get providerDetailResponse => 'Ответ';
+
+  @override
+  String get providerDetailSearch => 'Поиск моделей';
+
+  @override
+  String providerDetailMatches(int count) {
+    return 'Совпадений: $count';
+  }
+
+  @override
+  String providerDetailNoMatch(String query) {
+    return 'Нет моделей с «$query» в названии';
+  }
+
+  @override
+  String providerDetailEmptyHint(String provider) {
+    return 'Получите доступные модели от $provider или введите ID модели вручную.';
+  }
+
+  @override
+  String get providerDetailManualAdd => 'Добавить вручную';
+
+  @override
+  String get providerDetailStream => 'Поток';
+
+  @override
+  String providerDetailRemoved(String model) {
+    return 'Удалено: $model';
+  }
+
+  @override
+  String get providerDetailRestored => 'Восстановлено';
+
+  @override
   String get providerDetailPageMore => 'Ещё';
 
   @override

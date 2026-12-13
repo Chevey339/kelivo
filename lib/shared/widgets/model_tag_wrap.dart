@@ -46,6 +46,7 @@ class ModelCapsulesRow extends StatelessWidget {
   }) : _mobilePicker = null,
        _providerList = false,
        _wrap = false,
+       selected = false,
        trailing = null;
 
   /// Borderless badges for the model picker (single-line by default, or wrapping
@@ -70,11 +71,13 @@ class ModelCapsulesRow extends StatelessWidget {
     Key? key,
     required ModelSpec model,
     required bool mobile,
+    bool selected = false,
   }) : this._compact(
          key: key,
          model: model,
          mobile: mobile,
          providerList: true,
+         selected: selected,
        );
 
   const ModelCapsulesRow._compact({
@@ -82,6 +85,7 @@ class ModelCapsulesRow extends StatelessWidget {
     required this.model,
     required bool mobile,
     required bool providerList,
+    this.selected = false,
     bool wrap = false,
     this.trailing,
   }) : iconSize = 12,
@@ -97,6 +101,7 @@ class ModelCapsulesRow extends StatelessWidget {
        _providerList = providerList,
        _wrap = wrap;
 
+  final bool selected;
   final bool _providerList;
   final bool _wrap;
   final Widget? trailing;
@@ -129,8 +134,8 @@ class ModelCapsulesRow extends StatelessWidget {
             ability == ModelAbility.tool || ability == ModelAbility.reasoning,
       ),
   };
-  double get _pickerIconWidth => _mobilePicker! ? 19 : 22;
-  double get _pickerContextPadding => _mobilePicker! ? 5 : 6;
+  double get _pickerIconWidth => _mobilePicker! && !_providerList ? 19 : 22;
+  double get _pickerContextPadding => _mobilePicker! && !_providerList ? 5 : 6;
   String? get _contextCount {
     final tokens = model.contextWindow;
     if (tokens == null || model.type.isMedia) return null;
@@ -190,14 +195,16 @@ class ModelCapsulesRow extends StatelessWidget {
     Widget pillCapsule(Widget icon, Color color, {required bool contextBadge}) {
       if (_mobilePicker case final mobile?) {
         final textColor = cs.onSurface.withValues(alpha: isDark ? .68 : .64);
-        final bg = contextBadge
+        final bg = _mobileProviderList && selected
+            ? cs.surface
+            : contextBadge
             ? cs.onSurface.withValues(alpha: isDark ? .07 : .055)
             : color.withValues(
                 alpha: color == cs.primary
                     ? (isDark ? .14 : .10)
                     : (isDark ? .15 : .12),
               );
-        final height = mobile ? 19.0 : 20.0;
+        final height = mobile && !_providerList ? 19.0 : 20.0;
         return Container(
           constraints: contextBadge && _providerList
               ? BoxConstraints(minHeight: height)

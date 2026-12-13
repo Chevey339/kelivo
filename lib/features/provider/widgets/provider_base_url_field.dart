@@ -17,6 +17,7 @@ class ProviderBaseUrlField extends StatefulWidget {
     this.restoreDefault = false,
     this.enabled = true,
     this.desktop = false,
+    this.hintKey,
     this.focusNode,
     this.label,
     this.onDetachedUndo,
@@ -28,6 +29,7 @@ class ProviderBaseUrlField extends StatefulWidget {
   final bool restoreDefault;
   final bool enabled;
   final bool desktop;
+  final GlobalKey? hintKey;
   final FocusNode? focusNode;
   final String? label;
   final void Function(String bareUrl, String replacedUrl)? onDetachedUndo;
@@ -108,26 +110,7 @@ class ProviderBaseUrlFieldState extends State<ProviderBaseUrlField> {
     return ListenableBuilder(
       listenable: widget.editor,
       builder: (context, _) {
-        final result = widget.editor.preview(_kind);
         final error = widget.editor.error(_kind);
-        final config = widget.config.copyWith(
-          baseUrl: result.value,
-          chatPath: _kind == ProviderKind.openai
-              ? result.movedPath ?? widget.config.chatPath
-              : null,
-        );
-        final version = providerUrlVersion(_kind);
-        final messages = <String>[
-          if (result.error == null &&
-              result.notes.contains(NormalizeNote.addedVersion))
-            l10n.providerDetailPageUrlWillAppendVersion(version),
-          if (widget.editor.notes.contains(NormalizeNote.addedVersion))
-            l10n.providerDetailPageUrlAppendedVersion(version),
-          if (widget.editor.notes.contains(NormalizeNote.trimmedSlash))
-            l10n.providerDetailPageUrlTrimmedSlash,
-          if (_kind == ProviderKind.openai && widget.editor.movedPath != null)
-            l10n.providerDetailPageUrlMovedPath(widget.editor.movedPath!),
-        ];
         return ProviderInputRow(
           label: widget.label ?? l10n.providerDetailPageApiBaseUrlLabel,
           controller: widget.editor.controller,
@@ -152,35 +135,85 @@ class ProviderBaseUrlFieldState extends State<ProviderBaseUrlField> {
             UrlError.invalid => l10n.providerDetailPageUrlInvalidError,
             null => null,
           },
-          helperRich: result.error != null
+          inCard: widget.hintKey != null,
+          revealThrough: widget.hintKey,
+          helperRich:
+              widget.hintKey != null ||
+                  widget.editor.preview(_kind).error != null
               ? null
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ProviderRequestUrlPreview(
-                      config: config,
-                      base: result.notes.contains(NormalizeNote.addedVersion)
-                          ? normalizeBaseUrl(
-                              widget.editor.controller.text,
-                              _kind,
-                              allowAutoVersion: false,
-                            ).value
-                          : result.value,
-                    ),
-                    for (final message in messages)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          message,
-                          style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ),
-                  ],
+              : ProviderUrlHint(editor: widget.editor, source: widget.config),
+        );
+      },
+    );
+  }
+}
+
+/// Can sit below the entire connection card, including the optional API path.
+class ProviderUrlHint extends StatelessWidget {
+  const ProviderUrlHint({
+    super.key,
+    required this.editor,
+    required this.source,
+    this.compact = false,
+  });
+  final ProviderUrlEditor editor;
+  final ProviderConfig source;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final kind = source.kind;
+    return ListenableBuilder(
+      listenable: editor,
+      builder: (context, _) {
+        final result = editor.preview(kind);
+        final config = source.copyWith(
+          baseUrl: result.value,
+          chatPath: kind == ProviderKind.openai
+              ? result.movedPath ?? source.chatPath
+              : null,
+        );
+        final version = providerUrlVersion(kind);
+        final messages = <String>[
+          if (result.error == null &&
+              result.notes.contains(NormalizeNote.addedVersion))
+            l10n.providerDetailPageUrlWillAppendVersion(version),
+          if (editor.notes.contains(NormalizeNote.addedVersion))
+            l10n.providerDetailPageUrlAppendedVersion(version),
+          if (editor.notes.contains(NormalizeNote.trimmedSlash))
+            l10n.providerDetailPageUrlTrimmedSlash,
+          if (kind == ProviderKind.openai && editor.movedPath != null)
+            l10n.providerDetailPageUrlMovedPath(editor.movedPath!),
+        ];
+        if (result.error != null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ProviderRequestUrlPreview(
+              config: config,
+              compact: compact,
+              base: result.notes.contains(NormalizeNote.addedVersion)
+                  ? normalizeBaseUrl(
+                      editor.controller.text,
+                      kind,
+                      allowAutoVersion: false,
+                    ).value
+                  : result.value,
+            ),
+            for (final message in messages)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.5),
+                  ),
                 ),
+              ),
+          ],
         );
       },
     );
@@ -188,7 +221,13 @@ class ProviderBaseUrlFieldState extends State<ProviderBaseUrlField> {
 }
 
 class ProviderRequestUrlPreview extends StatelessWidget {
-  const ProviderRequestUrlPreview({super.key, required this.config, this.base});
+  const ProviderRequestUrlPreview({
+    super.key,
+    required this.config,
+    this.base,
+    this.compact = false,
+  });
+  final bool compact;
   final ProviderConfig config;
   final String? base;
 
@@ -217,14 +256,22 @@ class ProviderRequestUrlPreview extends StatelessWidget {
             text: url.substring(0, split),
             style: TextStyle(
               fontFamily: 'monospace',
-              color: cs.onSurface.withValues(alpha: 0.6),
+              fontFamilyFallback: compact ? const ['Menlo', 'Consolas'] : null,
+              letterSpacing: compact ? -.22 : null,
+              fontSize: compact ? 11 : null,
+              color: compact
+                  ? cs.onSurfaceVariant
+                  : cs.onSurface.withValues(alpha: 0.6),
             ),
           ),
           TextSpan(
             text: url.substring(split),
             style: TextStyle(
               fontFamily: 'monospace',
-              color: cs.primary,
+              fontFamilyFallback: compact ? const ['Menlo', 'Consolas'] : null,
+              letterSpacing: compact ? -.22 : null,
+              fontSize: compact ? 11 : null,
+              color: compact ? cs.onSurface : cs.primary,
               fontWeight: AppFontWeights.semibold,
             ),
           ),

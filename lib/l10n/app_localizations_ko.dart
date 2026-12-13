@@ -4475,6 +4475,119 @@ class AppLocalizationsKo extends AppLocalizations {
   String get providerDetailPageModelsTab => '모델';
 
   @override
+  String get providerDetailWebsite => '웹사이트';
+
+  @override
+  String get providerDetailBuy => '구매';
+
+  @override
+  String get providerDetailEditName => '이름 편집';
+
+  @override
+  String get providerDetailChangeAvatar => '아이콘 변경';
+
+  @override
+  String get providerDetailEnabled => '사용 중';
+
+  @override
+  String get providerDetailDisabled => '사용 안 함';
+
+  @override
+  String get providerDetailBalanceOff => '꺼짐';
+
+  @override
+  String get providerDetailBalanceFailed => '조회 실패';
+
+  @override
+  String get providerDetailConnection => '연결';
+
+  @override
+  String get providerDetailInterface => 'API';
+
+  @override
+  String get providerDetailResponsesTitle => 'Response API';
+
+  @override
+  String get providerDetailResponsesHint => '/responses로 요청 전송';
+
+  @override
+  String get providerDetailCacheKeyHint => '지원되는 경우 prompt_cache_key 포함';
+
+  @override
+  String get providerDetailVertexHint => '리전, 프로젝트 ID 및 서비스 계정 JSON 사용';
+
+  @override
+  String get providerDetailClaudeCacheHint => 'Claude 요청에 cache_control 포함';
+
+  @override
+  String get providerDetailMultiKeyHint => '로드 밸런싱 전략으로 키 순환';
+
+  @override
+  String get providerDetailMoreHint => '컨텍스트 창, 요청 예산, 프록시, 사용자 지정 요청 및 가격';
+
+  @override
+  String get providerDetailTestHeading => '연결 테스트';
+
+  @override
+  String get providerDetailUntested => '아직 테스트하지 않음';
+
+  @override
+  String get providerDetailTestHint => '최소 요청을 보내 키와 URL 확인';
+
+  @override
+  String get providerDetailAwaiting => '공급자 응답 대기 중';
+
+  @override
+  String get providerDetailTestFailed => '테스트 실패';
+
+  @override
+  String get providerDetailModified => '구성 변경됨';
+
+  @override
+  String get providerDetailRetestHint => '변경 사항은 아직 테스트되지 않았습니다';
+
+  @override
+  String get providerDetailTestModel => '테스트 모델';
+
+  @override
+  String get providerDetailRequestDetails => '요청 세부 정보';
+
+  @override
+  String get providerDetailResponse => '응답';
+
+  @override
+  String get providerDetailSearch => '모델 검색';
+
+  @override
+  String providerDetailMatches(int count) {
+    return '$count개 일치';
+  }
+
+  @override
+  String providerDetailNoMatch(String query) {
+    return '“$query”이(가) 포함된 모델 ID가 없습니다';
+  }
+
+  @override
+  String providerDetailEmptyHint(String provider) {
+    return '$provider에서 사용 가능한 모델을 가져오거나 모델 ID를 직접 입력하세요.';
+  }
+
+  @override
+  String get providerDetailManualAdd => '직접 추가';
+
+  @override
+  String get providerDetailStream => '스트리밍';
+
+  @override
+  String providerDetailRemoved(String model) {
+    return '$model 제거됨';
+  }
+
+  @override
+  String get providerDetailRestored => '복원됨';
+
+  @override
   String get providerDetailPageMore => '더 보기';
 
   @override

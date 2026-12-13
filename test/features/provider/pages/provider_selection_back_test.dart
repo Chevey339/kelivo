@@ -105,34 +105,43 @@ void main() {
     },
   );
 
-  testWidgets('deleting a provider still dismisses its selected models page', (
-    tester,
-  ) async {
-    await _openSelection(tester, models: true);
-    await tester.tap(find.byTooltip('Delete Provider'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Delete'),
-      ),
-    );
-    for (
-      var i = 0;
-      i < 100 && find.byType(ProviderDetailPage).evaluate().isNotEmpty;
-      i++
-    ) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+  testWidgets(
+    'deleting a provider from the config footer confirms and dismisses the page',
+    (tester) async {
+      await _openSelection(tester, models: true);
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Config'));
+      await tester.pumpAndSettle();
+      final delete = find.text('Delete Provider');
+      await tester.ensureVisible(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete'),
+        ),
       );
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    AppSnackBarManager().dismissAll();
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
-    expect(find.text('Parent page'), findsOneWidget);
-    expect(find.byType(ProviderDetailPage), findsNothing);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+      for (
+        var i = 0;
+        i < 100 && find.byType(ProviderDetailPage).evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      AppSnackBarManager().dismissAll();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Parent page'), findsOneWidget);
+      expect(find.byType(ProviderDetailPage), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   for (final models in [false, true]) {
     final name = models ? 'models' : 'providers';

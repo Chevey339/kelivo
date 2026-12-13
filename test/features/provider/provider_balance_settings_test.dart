@@ -52,7 +52,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         Future<void> tap(Finder finder) async {
-          await tester.ensureVisible(finder);
+          await Scrollable.ensureVisible(tester.element(finder), alignment: .5);
           await tester.tap(finder);
           await tester.pumpAndSettle();
         }
@@ -60,7 +60,7 @@ void main() {
         await tap(
           desktop
               ? find.byKey(const ValueKey('desktop-provider-settings-fal'))
-              : find.text('Get account balance'),
+              : find.text('Account Balance'),
         );
         await tap(find.byKey(const ValueKey('provider-balance-enabled')));
         expect(settings.getProviderConfig('fal').balanceEnabled, isTrue);
@@ -187,14 +187,20 @@ void main() {
           );
 
           Future<void> tap(Finder finder) async {
-            await tester.ensureVisible(finder);
+            await Scrollable.ensureVisible(
+              tester.element(finder),
+              alignment: .5,
+            );
             await tester.pump();
             await tester.tap(finder);
             await tester.pumpAndSettle();
           }
 
           Future<void> enter(Finder finder, String text) async {
-            await tester.ensureVisible(finder);
+            await Scrollable.ensureVisible(
+              tester.element(finder),
+              alignment: .5,
+            );
             await tester.enterText(finder, text);
             await tester.pumpAndSettle();
           }
@@ -219,7 +225,7 @@ void main() {
               kind == ProviderKind.openai ? findsOneWidget : findsNothing,
             );
             if (!desktop) {
-              await tap(find.text('Get account balance'));
+              await tap(find.text('Account Balance'));
               expect(find.byType(ProviderBalancePage), findsOneWidget);
             }
           }

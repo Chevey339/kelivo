@@ -4585,6 +4585,125 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerDetailPageModelsTab => 'Models';
 
   @override
+  String get providerDetailWebsite => 'Website';
+
+  @override
+  String get providerDetailBuy => 'Buy';
+
+  @override
+  String get providerDetailEditName => 'Edit name';
+
+  @override
+  String get providerDetailChangeAvatar => 'Change icon';
+
+  @override
+  String get providerDetailEnabled => 'Enabled';
+
+  @override
+  String get providerDetailDisabled => 'Disabled';
+
+  @override
+  String get providerDetailBalanceOff => 'Off';
+
+  @override
+  String get providerDetailBalanceFailed => 'Query failed';
+
+  @override
+  String get providerDetailConnection => 'Connection';
+
+  @override
+  String get providerDetailInterface => 'API';
+
+  @override
+  String get providerDetailResponsesTitle => 'Response API';
+
+  @override
+  String get providerDetailResponsesHint => 'Send requests to /responses';
+
+  @override
+  String get providerDetailCacheKeyHint =>
+      'Include prompt_cache_key if supported';
+
+  @override
+  String get providerDetailVertexHint =>
+      'Use a region, project ID and service account JSON';
+
+  @override
+  String get providerDetailClaudeCacheHint =>
+      'Include cache_control for Claude requests';
+
+  @override
+  String get providerDetailMultiKeyHint =>
+      'Rotate keys using the load balancing strategy';
+
+  @override
+  String get providerDetailMoreHint =>
+      'Context window, request budget, proxy, custom requests and pricing';
+
+  @override
+  String get providerDetailTestHeading => 'Connection test';
+
+  @override
+  String get providerDetailUntested => 'Not tested yet';
+
+  @override
+  String get providerDetailTestHint =>
+      'Send a minimal request to check the key and URL';
+
+  @override
+  String get providerDetailAwaiting => 'Waiting for the provider';
+
+  @override
+  String get providerDetailTestFailed => 'Test failed';
+
+  @override
+  String get providerDetailModified => 'Configuration changed';
+
+  @override
+  String get providerDetailRetestHint => 'Changes haven’t been tested yet';
+
+  @override
+  String get providerDetailTestModel => 'Test model';
+
+  @override
+  String get providerDetailRequestDetails => 'Request details';
+
+  @override
+  String get providerDetailResponse => 'Response';
+
+  @override
+  String get providerDetailSearch => 'Search models';
+
+  @override
+  String providerDetailMatches(int count) {
+    return '$count matches';
+  }
+
+  @override
+  String providerDetailNoMatch(String query) {
+    return 'No model IDs contain “$query”';
+  }
+
+  @override
+  String providerDetailEmptyHint(String provider) {
+    return 'Fetch available models from $provider or enter a model ID manually.';
+  }
+
+  @override
+  String get providerDetailManualAdd => 'Add manually';
+
+  @override
+  String get providerDetailStream => 'Stream';
+
+  @override
+  String providerDetailRemoved(String model) {
+    return 'Removed $model';
+  }
+
+  @override
+  String get providerDetailRestored => 'Restored';
+
+  @override
   String get providerDetailPageMore => 'More';
 
   @override

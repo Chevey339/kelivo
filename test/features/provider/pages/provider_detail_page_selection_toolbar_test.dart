@@ -16,7 +16,6 @@ import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
-import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/model_tag_wrap.dart';
 
 Future<SettingsProvider> _createSettings(WidgetTester tester) async {
@@ -97,7 +96,7 @@ Future<void> _pumpSelectedToolbar(
   await tester.pumpAndSettle();
   await tester.tap(find.byIcon(Lucide.CheckSquare).first);
   await tester.pumpAndSettle();
-  await tester.tap(find.byIcon(Lucide.CheckSquare).first);
+  await tester.tap(find.text('全选'));
   await tester.pumpAndSettle();
 }
 
@@ -119,10 +118,11 @@ void main() {
         await settings.setProviderConfig(
           cfg.id,
           cfg.copyWith(
+            models: ['model-a', longName],
             modelOverrides: {
               'model-a': {'name': 'Seed', 'contextWindow': 1000000},
-              'model-b': {
-                'name': longName,
+              longName: {
+                'name': 'Custom display name',
                 'input': ['text', 'image', 'audio', 'video', 'pdf'],
                 'abilities': ['tool', 'reasoning'],
                 'contextWindow': 128000,
@@ -148,36 +148,42 @@ void main() {
         Finder row(String id) => find.byKey(ValueKey('model-$id'));
         Finder inside(String id, Finder child) =>
             find.descendant(of: row(id), matching: child);
-        Finder edit(String id) => inside(id, find.byType(IosIconButton));
-        final title = inside('model-b', find.text(longName));
+        Finder edit(String id) => inside(id, find.byIcon(Lucide.ChevronRight));
+        final title = inside(
+          longName,
+          find.byWidgetPredicate(
+            (w) => w is Text && w.semanticsLabel == longName,
+          ),
+        );
+        expect(find.text('Custom display name'), findsNothing);
         final paragraph = tester.renderObject<RenderParagraph>(
           find.descendant(of: title, matching: find.byType(RichText)),
         );
         expect(paragraph.didExceedMaxLines, isFalse);
+        final rendered = paragraph.text.toPlainText();
+        expect(rendered.replaceAll('\u200b', ''), longName);
         expect(
           paragraph.getBoxesForSelection(
-            const TextSelection(
-              baseOffset: longName.length - 1,
-              extentOffset: longName.length,
+            TextSelection(
+              baseOffset: rendered.length - 1,
+              extentOffset: rendered.length,
             ),
           ),
           isNotEmpty,
         );
         expect(
-          tester
-              .getTopLeft(inside('model-b', find.byType(ModelCapsulesRow)))
-              .dy,
+          tester.getTopLeft(inside(longName, find.byType(ModelCapsulesRow))).dy,
           greaterThanOrEqualTo(tester.getBottomLeft(title).dy),
         );
         expect(
-          tester.getCenter(inside('model-a', find.text('Seed'))).dy,
-          closeTo(tester.getCenter(inside('model-a', find.text('1M'))).dy, 1),
+          tester.getTopLeft(inside('model-a', find.text('1M'))).dy,
+          greaterThan(tester.getCenter(row('model-a')).dy),
         );
         expect(
           tester.getCenter(edit('model-a')).dx,
-          closeTo(tester.getCenter(edit('model-b')).dx, .01),
+          closeTo(tester.getCenter(edit(longName)).dx, .01),
         );
-        expect(tester.getSize(edit('model-b')).width, greaterThanOrEqualTo(44));
+        expect(tester.getSize(row(longName)).height, greaterThanOrEqualTo(54));
         expect(tester.takeException(), isNull);
 
         for (final target in [edit('model-a'), title]) {
@@ -191,7 +197,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(title);
         await tester.pumpAndSettle();
-        final checkbox = inside('model-b', find.byType(IosCheckbox));
+        final checkbox = inside(longName, find.byType(IosCheckbox));
         expect(tester.widget<IosCheckbox>(checkbox).value, isTrue);
         await tester.tap(checkbox);
         await tester.pumpAndSettle();
@@ -245,7 +251,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(delete.hitTestable(), findsNothing);
 
-    final start = tester.getCenter(find.text('model-a'));
+    final start = tester.getCenter(first);
     final end = Offset(
       start.dx,
       tester.getBottomLeft(second).dy + tester.getSize(second).height,
@@ -378,7 +384,7 @@ void main() {
   });
 
   testWidgets(
-    'model selection toolbar keeps detect label before delete label on narrow phones',
+    'selection dock keeps delete before the expanding detect button',
     (tester) async {
       tester.view.physicalSize = const Size(400, 720);
       tester.view.devicePixelRatio = 1;
@@ -388,10 +394,13 @@ void main() {
       await _pumpSelectedToolbar(tester, width: 400);
 
       final detectText = find.text('检测');
-      expect(find.text('全不选'), findsOneWidget);
+      expect(find.text('取消全选'), findsOneWidget);
       expect(detectText, findsOneWidget);
       expect(tester.getSize(detectText).width, greaterThan(20));
-      expect(find.text('删除'), findsNothing);
+      expect(
+        tester.getCenter(find.text('删除').hitTestable()).dx,
+        lessThan(tester.getCenter(detectText).dx),
+      );
       expect(find.byIcon(Lucide.HeartPulse), findsOneWidget);
       expect(find.byIcon(Lucide.Trash2), findsWidgets);
       expect(tester.takeException(), isNull);
@@ -407,8 +416,11 @@ void main() {
     for (final width in const <double>[320, 360, 375, 390, 400]) {
       await _pumpSelectedToolbar(tester, width: width);
 
-      expect(find.byIcon(Lucide.HeartPulse), findsOneWidget);
-      expect(find.byIcon(Lucide.Trash2), findsWidgets);
+      expect(
+        find.byIcon(Lucide.HeartPulse).hitTestable(),
+        width == 320 ? findsNothing : findsOneWidget,
+      );
+      expect(find.byIcon(Lucide.Trash2).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'width $width');
 
       await tester.pumpWidget(const SizedBox());
@@ -426,7 +438,7 @@ void main() {
 
     expect(find.text('使用流式'), findsNothing);
 
-    await tester.longPress(find.byIcon(Lucide.SquareEqual));
+    await tester.longPress(find.text('流式'));
     await tester.pumpAndSettle();
 
     expect(find.text('使用流式'), findsOneWidget);

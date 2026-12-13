@@ -1,55 +1,66 @@
-import '../../../core/utils/provider_url.dart';
-import '../utils/provider_test_failure.dart';
-import '../widgets/provider_test_details.dart';
-import '../utils/provider_url_editor.dart';
-import '../widgets/provider_input_row.dart';
-import '../widgets/fal_catalog_notice.dart';
-import '../widgets/fal_model_picker.dart';
-import '../widgets/provider_base_url_field.dart';
-import '../widgets/provider_icon_picker.dart';
-import '../widgets/provider_sponsor_card.dart';
-import '../widgets/avatar_input_dialog.dart';
-import '../../../core/models/avatar_config.dart';
-import '../widgets/prompt_cache_ttl_control.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:collection/collection.dart' show DeepCollectionEquality;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import '../../../shared/widgets/selection_back_scope.dart';
-import '../../home/widgets/model_icon.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/gestures.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+
+import '../../../core/models/avatar_config.dart';
+import '../../../core/providers/assistant_provider.dart';
+import '../../../core/providers/model_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:image_picker/image_picker.dart';
-import '../../../icons/lucide_adapter.dart';
-import '../../../core/providers/model_provider.dart';
-import '../../../core/providers/assistant_provider.dart';
-import '../../model/pages/model_spec_edit_page.dart';
-import '../../model/widgets/model_select_sheet.dart';
-import '../widgets/share_provider_sheet.dart';
-import '../widgets/provider_group_picker_sheet.dart';
-import 'package:flutter_slidable/flutter_slidable.dart';
-import '../../../l10n/app_localizations.dart';
+import '../../../core/services/haptics.dart';
 import '../../../core/services/logging/flutter_logger.dart';
+import '../../../core/services/model_override_payload_parser.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
-import '../../../shared/widgets/snackbar.dart';
-import '../../../shared/widgets/model_tag_wrap.dart';
+import '../../../core/utils/provider_url.dart';
+import '../../../icons/lucide_adapter.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../shared/animations/widgets.dart';
 import '../../../shared/widgets/ios_checkbox.dart';
-import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
+import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/model_tag_wrap.dart';
+import '../../../shared/widgets/section_card.dart';
+import '../../../shared/widgets/selection_back_scope.dart';
+import '../../../shared/widgets/sliding_segmented_tabs.dart';
+import '../../../shared/widgets/snackbar.dart';
+import '../../../theme/app_font_weights.dart';
+import '../../../theme/app_semantic_colors.dart';
+import '../../home/widgets/model_icon.dart';
+import '../../model/pages/model_spec_edit_page.dart';
+import '../../model/widgets/model_select_sheet.dart';
+import '../utils/provider_test_failure.dart';
+import '../utils/provider_url_editor.dart';
+import '../utils/removed_provider_models.dart';
+import '../widgets/avatar_input_dialog.dart';
+import '../widgets/fal_catalog_notice.dart';
+import '../widgets/fal_model_picker.dart';
+import '../widgets/model_fetch_picker.dart';
+import '../widgets/provider_avatar.dart';
+import '../widgets/provider_balance_badge.dart';
+import '../widgets/provider_base_url_field.dart';
+import '../widgets/provider_group_picker_sheet.dart';
+import '../widgets/provider_icon_picker.dart';
+import '../widgets/provider_input_row.dart';
+import '../widgets/provider_sponsor_card.dart';
+import '../widgets/provider_test_details.dart';
+import '../widgets/share_provider_sheet.dart';
 import 'multi_key_manager_page.dart';
 import 'provider_balance_page.dart';
 import 'provider_more_page.dart';
-import '../../../core/services/haptics.dart';
-import '../../provider/widgets/provider_balance_badge.dart';
-import '../../provider/widgets/provider_avatar.dart';
-import '../widgets/model_fetch_picker.dart';
-import '../../../theme/app_font_weights.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
-import 'package:Kelivo/shared/widgets/section_card.dart';
+
+part 'provider_detail_models.dart';
+part 'provider_detail_controls.dart';
+
+enum _TestState { idle, loading, success, error, stale }
 
 class ProviderDetailPage extends StatefulWidget {
   const ProviderDetailPage({
@@ -77,6 +88,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   final _baseCtrl = TextEditingController();
   late final ProviderUrlEditor _baseEditor;
   final _baseFieldKey = GlobalKey<ProviderBaseUrlFieldState>();
+  final _urlHintKey = GlobalKey();
   final _pathCtrl = TextEditingController();
   // Google Vertex AI extras
   final _locationCtrl = TextEditingController();
@@ -101,6 +113,37 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   bool _aihubmixAppCodeEnabled = false;
   bool _claudePromptCachingEnabled = false;
   String _claudePromptCachingTtl = ProviderConfig.claudePromptCachingTtl5m;
+
+  final _configScroll = ScrollController();
+  final _modelsScroll = ScrollController();
+  final _nameFocus = FocusNode();
+  final _searchFocus = FocusNode();
+  final _search = TextEditingController();
+  bool _editingName = false;
+  String _query = '';
+  bool get _searching => _searchFocus.hasFocus || _search.text.isNotEmpty;
+  int _detectionRun = 0;
+  int _completed = 0;
+  int _total = 0;
+  ProviderConfig? _beforeRemoval;
+  Set<String> _leaving = {};
+  Set<String> _restoring = {};
+
+  String? _testModel;
+  _TestState _test = _TestState.idle;
+  ProviderTestFailure? _failure;
+  String _requestUrl = '';
+  String _testBaseUrl = '';
+  int _latencyMs = 0;
+  bool _showDetails = false;
+  int _testRun = 0;
+
+  String get _name => _nameCtrl.text.trim().isEmpty
+      ? widget.displayName
+      : _nameCtrl.text.trim();
+  AppLocalizations get _l => AppLocalizations.of(context)!;
+  ColorScheme get _cs => Theme.of(context).colorScheme;
+  double get _top => MediaQuery.paddingOf(context).top + 56;
 
   @override
   void initState() {
@@ -138,6 +181,10 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     _claudePromptCachingTtl = ProviderConfig.resolveClaudePromptCachingTtl(
       _cfg.claudePromptCachingTtl,
     );
+    _testModel = connectionTestModels(_cfg).firstOrNull;
+    _nameFocus.addListener(_finishName);
+    _searchFocus.addListener(_updateSearch);
+    _baseEditor.addListener(_onBaseDraft);
     _settings.addListener(_syncProviderSettings);
   }
 
@@ -146,6 +193,26 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     if (next == null || identical(_cfg, next)) return;
     final previous = _cfg;
     _cfg = next;
+    if (previous.enabled != next.enabled ||
+        previous.models != next.models ||
+        previous.disabledModels != next.disabledModels ||
+        previous.modelOverrides != next.modelOverrides ||
+        previous.kind != next.kind ||
+        previous.baseUrl != next.baseUrl) {
+      final candidates = connectionTestModels(next);
+      if (_testModel == null || !candidates.contains(_testModel)) {
+        _testModel = candidates.firstOrNull;
+        _resetTest();
+      }
+    }
+    if (_test != _TestState.idle &&
+        _test != _TestState.stale &&
+        !const DeepCollectionEquality().equals(
+          _testRequestSettings(previous),
+          _testRequestSettings(next),
+        )) {
+      _markStale();
+    }
     if (previous.name == next.name &&
         previous.apiKey == next.apiKey &&
         previous.enabled == next.enabled &&
@@ -168,6 +235,11 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   @override
   void dispose() {
     _settings.removeListener(_syncProviderSettings);
+    _configScroll.dispose();
+    _modelsScroll.dispose();
+    _nameFocus.dispose();
+    _searchFocus.dispose();
+    _search.dispose();
     _pc.dispose();
     _nameCtrl.dispose();
     _keyCtrl.dispose();
@@ -180,208 +252,33 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     super.dispose();
   }
 
+  void _finishName() {
+    if (_nameFocus.hasFocus || !_editingName) return;
+    _nameCtrl.text = _name;
+    setState(() => _editingName = false);
+  }
+
+  void _changeTab(int index) {
+    if (index == _index) return;
+    FocusScope.of(context).unfocus();
+    if (index == 1) _commitBaseUrlDraft();
+    setState(() => _index = index);
+  }
+
+  void _openTab(int index) {
+    _changeTab(index);
+    final duration = handoffDuration(context, 280);
+    if (duration == Duration.zero) {
+      _pc.jumpToPage(index);
+    } else {
+      _pc.animateToPage(index, duration: duration, curve: handoffCurve);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    bool isUserAdded(String key) => !SettingsProvider.isBuiltInProvider(key);
-
-    final page = Scaffold(
-      appBar: AppBar(
-        leading: Tooltip(
-          message: l10n.settingsPageBackButton,
-          child: _TactileIconButton(
-            icon: Lucide.ArrowLeft,
-            color: cs.onSurface,
-            semanticLabel: l10n.settingsPageBackButton,
-            size: 22,
-            onTap: () => Navigator.of(context).maybePop(),
-          ),
-        ),
-        title: Row(
-          children: [
-            ProviderAvatar(
-              providerKey: widget.keyName,
-              displayName: (_nameCtrl.text.isEmpty
-                  ? widget.displayName
-                  : _nameCtrl.text),
-              size: 24,
-              onTap: () async {
-                try {
-                  Haptics.light();
-                } catch (_) {}
-                await _editProviderAvatar(context);
-              },
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _nameCtrl.text.isEmpty ? widget.displayName : _nameCtrl.text,
-                style: TextStyle(fontSize: 16),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (_index == 0)
-            Tooltip(
-              message: l10n.providerDetailPageTestButton,
-              child: _TactileIconButton(
-                icon: Lucide.HeartPulse,
-                color: cs.onSurface,
-                semanticLabel: l10n.providerDetailPageTestButton,
-                size: 22,
-                onTap: () {
-                  if (_isDetecting) return;
-                  if (_baseFieldKey.currentState?.commit() == false) return;
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  _openTestDialog();
-                },
-              ),
-            )
-          else if (_isSelectionMode)
-            Tooltip(
-              message: l10n.providerDetailPageCancelButton,
-              child: _TactileIconButton(
-                icon: Lucide.X,
-                color: cs.onSurface,
-                semanticLabel: l10n.providerDetailPageCancelButton,
-                size: 22,
-                onTap: _exitSelectionMode,
-              ),
-            )
-          else
-            Tooltip(
-              message: _isDetecting
-                  ? l10n.providerDetailPageBatchDetecting
-                  : l10n.providerDetailPageMultiSelectButton,
-              child: _TactileIconButton(
-                icon: _isDetecting ? Lucide.Loader : Lucide.CheckSquare,
-                color: cs.onSurface,
-                semanticLabel: _isDetecting
-                    ? l10n.providerDetailPageBatchDetecting
-                    : l10n.providerDetailPageMultiSelectButton,
-                size: 22,
-                onTap: _isDetecting ? () {} : _enterSelectionMode,
-              ),
-            ),
-          Tooltip(
-            message: l10n.providerDetailPageShareTooltip,
-            child: _TactileIconButton(
-              icon: Lucide.Share2,
-              color: cs.onSurface,
-              semanticLabel: l10n.providerDetailPageShareTooltip,
-              size: 22,
-              onTap: () async {
-                await showShareProviderSheet(context, widget.keyName);
-              },
-            ),
-          ),
-          if (isUserAdded(widget.keyName))
-            Tooltip(
-              message: l10n.providerDetailPageDeleteProviderTooltip,
-              child: _TactileIconButton(
-                icon: Lucide.Trash2,
-                color: cs.error,
-                semanticLabel: l10n.providerDetailPageDeleteProviderTooltip,
-                size: 22,
-                onTap: () async {
-                  final assistantProvider = context.read<AssistantProvider>();
-                  final chatService = context.read<ChatService>();
-                  final settings = context.read<SettingsProvider>();
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text(l10n.providerDetailPageDeleteProviderTitle),
-                      content: Text(
-                        l10n.providerDetailPageDeleteProviderContent,
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: Text(l10n.providerDetailPageCancelButton),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          child: Text(
-                            l10n.providerDetailPageDeleteButton,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirm == true) {
-                    // Clear assistant-level model selections that reference this provider
-                    try {
-                      for (final a in assistantProvider.assistants) {
-                        if (a.chatModelProvider == widget.keyName) {
-                          await assistantProvider.updateAssistant(
-                            a.copyWith(clearChatModel: true),
-                          );
-                        }
-                      }
-                      // Conversations can pin a model too.
-                      await chatService.clearConversationModelOverrides(
-                        providerKey: widget.keyName,
-                      );
-                    } catch (_) {}
-
-                    // Remove provider config and related selections/pins
-                    await settings.removeProviderConfig(widget.keyName);
-                    if (!context.mounted) return;
-                    showAppSnackBar(
-                      context,
-                      message: l10n.providerDetailPageProviderDeletedSnackbar,
-                      type: NotificationType.success,
-                    );
-                    // A deleted provider must close even during model selection.
-                    Navigator.of(context).pop();
-                  }
-                },
-              ),
-            ),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: PageView(
-        controller: _pc,
-        onPageChanged: (i) {
-          if (i != 0) _commitBaseUrlDraft();
-          setState(() => _index = i);
-        },
-        children: [
-          _buildConfigTab(context, cs, l10n),
-          _buildModelsTab(context, cs, l10n),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-          child: _BottomTabs(
-            index: _index,
-            leftIcon: Lucide.Settings2,
-            leftLabel: l10n.providerDetailPageConfigTab,
-            rightIcon: Lucide.Boxes,
-            rightLabel: l10n.providerDetailPageModelsTab,
-            onSelect: (i) {
-              if (i != 0) _commitBaseUrlDraft();
-              setState(() => _index = i);
-              _pc.animateToPage(
-                i,
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-              );
-            },
-          ),
-        ),
-      ),
-    );
+    final sp = context.watch<SettingsProvider>();
+    final selecting = _index == 1 && _isSelectionMode;
     return SelectionBackScope(
       selecting: _isSelectionMode,
       onCancel: _exitSelectionMode,
@@ -389,9 +286,207 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) _commitBaseUrlDraft();
         },
-        child: page,
+        child: Scaffold(
+          backgroundColor: _cs.surface,
+          body: SafeArea(
+            top: false,
+            bottom: false,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(letterSpacing: 0),
+              child: GestureDetector(
+                onTap: () => FocusScope.of(context).unfocus(),
+                child: Stack(
+                  children: [
+                    PageView(
+                      controller: _pc,
+                      onPageChanged: _changeTab,
+                      children: [
+                        Stack(
+                          children: [
+                            _buildConfigTab(sp),
+                            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                              const _BottomFade(height: 72),
+                          ],
+                        ),
+                        _buildModelsTab(sp),
+                      ],
+                    ),
+                    _TopFade(
+                      controller: _index == 0 ? _configScroll : _modelsScroll,
+                      height: _top + 28,
+                    ),
+                    Positioned(
+                      top: MediaQuery.paddingOf(context).top,
+                      left: 8,
+                      right: 8,
+                      height: 52,
+                      child: _swap(
+                        context,
+                        selecting,
+                        selecting ? _selectionBar() : _normalBar(),
+                        offset: 6,
+                        fill: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
+  }
+
+  Widget _normalBar() => Row(
+    children: [
+      IosIconButton(
+        icon: Lucide.ArrowLeft,
+        size: 22,
+        minSize: 44,
+        tooltip: _l.settingsPageBackButton,
+        semanticLabel: _l.settingsPageBackButton,
+        onTap: () => Navigator.of(context).maybePop(),
+      ),
+      Expanded(
+        child: Center(
+          child: SizedBox(
+            width: 184,
+            child: SlidingSegmentedTabs(
+              tabs: [
+                SegmentedTab(label: _l.providerDetailPageConfigTab),
+                SegmentedTab(label: _l.providerDetailPageModelsTab),
+              ],
+              index: _index,
+              borderRadius: 18,
+              onChanged: _openTab,
+            ),
+          ),
+        ),
+      ),
+      IosIconButton(
+        icon: Lucide.Share2,
+        size: 20,
+        minSize: 44,
+        tooltip: _l.providerDetailPageShareTooltip,
+        semanticLabel: _l.providerDetailPageShareTooltip,
+        onTap: () => showShareProviderSheet(context, widget.keyName),
+      ),
+    ],
+  );
+
+  Widget _selectionBar() {
+    final all =
+        _selectedModels.length == _cfg.models.length && _cfg.models.isNotEmpty;
+    return Row(
+      children: [
+        SizedBox(
+          width: 80,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: IosIconButton(
+              icon: Lucide.X,
+              size: 22,
+              minSize: 44,
+              tooltip: _l.providerDetailPageCancelButton,
+              semanticLabel: _l.providerDetailPageCancelButton,
+              onTap: _exitSelectionMode,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _SelectedCount(count: _selectedModels.length),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 80,
+          child: IosCardPress(
+            onTap: _isDetecting
+                ? null
+                : () => setState(() {
+                    _selectedModels.clear();
+                    if (!all) _selectedModels.addAll(_cfg.models);
+                  }),
+            baseColor: Colors.transparent,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    all
+                        ? _l.sideDrawerSelectionDeselectAll
+                        : _l.sideDrawerSelectionSelectAll,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: AppFontWeights.semibold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _deleteProvider() async {
+    final l10n = _l;
+    final assistantProvider = context.read<AssistantProvider>();
+    final chatService = context.read<ChatService>();
+    final settings = context.read<SettingsProvider>();
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.providerDetailPageDeleteProviderTitle),
+        content: Text(l10n.providerDetailPageDeleteProviderContent),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.providerDetailPageCancelButton),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              l10n.providerDetailPageDeleteButton,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      // Clear assistant-level model selections that reference this provider
+      try {
+        for (final a in assistantProvider.assistants) {
+          if (a.chatModelProvider == widget.keyName) {
+            await assistantProvider.updateAssistant(
+              a.copyWith(clearChatModel: true),
+            );
+          }
+        }
+        // Conversations can pin a model too.
+        await chatService.clearConversationModelOverrides(
+          providerKey: widget.keyName,
+        );
+      } catch (_) {}
+
+      // Remove provider config and related selections/pins
+      await settings.removeProviderConfig(widget.keyName);
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        message: l10n.providerDetailPageProviderDeletedSnackbar,
+        type: NotificationType.success,
+      );
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _editProviderAvatar(BuildContext context) async {
@@ -534,409 +629,240 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     }
   }
 
-  Widget _buildConfigTab(
-    BuildContext context,
-    ColorScheme cs,
-    AppLocalizations l10n,
-  ) {
-    final sp = context.watch<SettingsProvider>();
-    final gid = sp.groupIdForProvider(widget.keyName);
+  Widget _buildConfigTab(SettingsProvider settings) {
+    final gid = settings.groupIdForProvider(widget.keyName);
     final groupName = gid == null
-        ? l10n.providerGroupsOther
-        : (sp.groupById(gid)?.name ?? l10n.providerGroupsOther);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      children: [
-        if (widget.keyName.toLowerCase() == 'tensdaq') ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: cs.primary.withValues(alpha: 0.35)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '革命性竞价 AI MaaS 平台，价格由市场供需决定，告别高成本固定定价。',
-                  style: TextStyle(color: cs.onSurface.withValues(alpha: 0.8)),
-                ),
-                const SizedBox(height: 6),
-                Text.rich(
-                  TextSpan(
-                    text: '官网：',
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.8),
-                    ),
-                    children: [
-                      TextSpan(
-                        text: 'https://dashboard.x-aio.com',
-                        style: TextStyle(
-                          color: cs.primary,
-                          fontWeight: AppFontWeights.emphasis,
-                        ),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            final uri = Uri.parse(
-                              'https://dashboard.x-aio.com',
-                            );
-                            try {
-                              final ok = await launchUrl(
-                                uri,
-                                mode: LaunchMode.externalApplication,
-                              );
-                              if (!ok) {
-                                await launchUrl(uri);
-                              }
-                            } catch (_) {
-                              await launchUrl(uri);
-                            }
-                          },
-                      ),
-                    ],
+        ? _l.providerGroupsOther
+        : (settings.groupById(gid)?.name ?? _l.providerGroupsOther);
+    final key = widget.keyName.toLowerCase();
+    final fixed = key == 'kelivoin';
+    final vertex = _kind == ProviderKind.google && _vertexAI;
+    final config = _cfg.copyWith(
+      providerType: _kind,
+      useResponseApi: _useResp,
+      chatPath: _pathCtrl.text,
+      vertexAI: _vertexAI,
+      location: _locationCtrl.text,
+      projectId: _projectCtrl.text,
+    );
+    return SingleChildScrollView(
+      key: const PageStorageKey('provider-config'),
+      controller: _configScroll,
+      padding: EdgeInsets.fromLTRB(16, _top + 4, 16, 112),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ProviderSponsorCard(providerKey: widget.keyName, inline: true),
+          _Card([
+            _identity(fixed),
+            _ValueRow(
+              _l.providerDetailPageBalanceTitle,
+              value: ProviderBalanceBadge(
+                providerKey: widget.keyName,
+                displayName: widget.displayName,
+                showManualResultWhenDisabled: true,
+                detailRow: true,
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProviderBalancePage(
+                    providerKey: widget.keyName,
+                    providerDisplayName: widget.displayName,
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (widget.keyName.toLowerCase() == 'siliconflow') ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: cs.primary.withValues(alpha: 0.35)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    text: '官网：',
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.8),
-                    ),
-                    children: [
-                      TextSpan(
-                        text: 'https://siliconflow.cn',
-                        style: TextStyle(
-                          color: cs.primary,
-                          fontWeight: AppFontWeights.emphasis,
-                        ),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            final uri = Uri.parse('https://siliconflow.cn');
-                            try {
-                              final ok = await launchUrl(
-                                uri,
-                                mode: LaunchMode.externalApplication,
-                              );
-                              if (!ok) {
-                                await launchUrl(uri);
-                              }
-                            } catch (_) {
-                              await launchUrl(uri);
-                            }
-                          },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (widget.keyName.toLowerCase() == '随想ai中转站') ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: cs.primary.withValues(alpha: 0.35)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '可靠高效的 API 中继服务，提供 Claude、Codex、Gemini 等中继服务。注重隐私·无数据倒卖·无模型掺水，充值额度 1:1，按量付费。多线路冗余、跨区域容灾、自动故障切换，长链路 SSE 不中断。',
-                  style: TextStyle(color: cs.onSurface.withValues(alpha: 0.8)),
-                ),
-                const SizedBox(height: 6),
-                Text.rich(
-                  TextSpan(
-                    text: '官网：',
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.8),
-                    ),
-                    children: [
-                      TextSpan(
-                        text: 'https://sui-xiang.com',
-                        style: TextStyle(
-                          color: cs.primary,
-                          fontWeight: AppFontWeights.emphasis,
-                        ),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            final uri = Uri.parse('https://sui-xiang.com');
-                            try {
-                              final ok = await launchUrl(
-                                uri,
-                                mode: LaunchMode.externalApplication,
-                              );
-                              if (!ok) {
-                                await launchUrl(uri);
-                              }
-                            } catch (_) {
-                              await launchUrl(uri);
-                            }
-                          },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (widget.keyName.toLowerCase() == 'marucode') ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: cs.primary.withValues(alpha: 0.35)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '偶尔做做慈善的小破站 API，自营号池，主要提供 Codex、Claude Code、GPT Image 等主流模型。支持 Websocket 协议，明码标价(Codex 0.25x, CC 1.5x)，透明汇率(1:1)，新用户注册送 2 刀。',
-                  style: TextStyle(color: cs.onSurface.withValues(alpha: 0.8)),
-                ),
-                const SizedBox(height: 6),
-                Text.rich(
-                  TextSpan(
-                    text: '官网：',
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.8),
-                    ),
-                    children: [
-                      TextSpan(
-                        text: 'https://api.muteki.site',
-                        style: TextStyle(
-                          color: cs.primary,
-                          fontWeight: AppFontWeights.emphasis,
-                        ),
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () async {
-                            final uri = Uri.parse(
-                              'https://api.muteki.site/register?aff=kelivo&promo=kelivo',
-                            );
-                            try {
-                              final ok = await launchUrl(
-                                uri,
-                                mode: LaunchMode.externalApplication,
-                              );
-                              if (!ok) {
-                                await launchUrl(uri);
-                              }
-                            } catch (_) {
-                              await launchUrl(uri);
-                            }
-                          },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        ProviderSponsorCard(providerKey: widget.keyName),
-        // 顶部管理分组标题（左侧缩进以对齐卡片内容）
-        Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Text(
-            l10n.providerDetailPageManageSectionTitle,
-            style: TextStyle(
-              fontSize: 13,
-              color: cs.onSurface.withValues(alpha: 0.8),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        // Top iOS-style section card for key settings
-        SectionCard(
-          children: [
-            if (!_cfg.isFal && widget.keyName.toLowerCase() != 'kelivoin')
-              _providerKindRow(context),
-            _providerGroupRow(context, groupName: groupName),
-            _iosRow(
-              context,
-              label: l10n.providerDetailPageEnabledTitle,
-              trailing: IosSwitch(
-                value: _enabled,
-                onChanged: (v) {
-                  setState(() => _enabled = v);
-                  _save();
-                },
               ),
             ),
-            _iosRow(
-              context,
-              label: l10n.providerDetailPageMultiKeyModeTitle,
-              trailing: IosSwitch(
-                value: _multiKeyEnabled,
-                onChanged: (v) {
-                  setState(() => _multiKeyEnabled = v);
-                  _save();
-                },
+            _ValueRow(
+              _l.providerGroupsGroupLabel,
+              value: Text(groupName),
+              onTap: () => showProviderGroupPickerSheet(
+                context,
+                providerKey: widget.keyName,
               ),
+            ),
+          ]),
+          _heading(context, _l.providerDetailConnection),
+          _Card.resizing([
+            if (!vertex) ...[
+              if (!fixed && !_multiKeyEnabled)
+                ProviderInputRow(
+                  key: const ValueKey('provider-key'),
+                  inCard: true,
+                  label: _l.multiKeyPageKey,
+                  controller: _keyCtrl,
+                  hint: _cfg.isFal
+                      ? _l.creationFalKeyHint
+                      : _l.providerDetailPageApiKeyExample,
+                  obscure: !_showApiKey,
+                  enableSuggestions: false,
+                  trailing: TrailingKind.eye,
+                  onTrailingTap: () =>
+                      setState(() => _showApiKey = !_showApiKey),
+                  onChanged: (_) => _save(),
+                ),
+              ProviderBaseUrlField(
+                key: _baseFieldKey,
+                hintKey: _urlHintKey,
+                editor: _baseEditor,
+                config: config,
+                defaultBaseUrl: ProviderConfig.defaultsFor(
+                  widget.keyName,
+                  displayName: widget.displayName,
+                ).baseUrl,
+                onDetachedUndo: (bare, replaced) => undoSavedProviderUrl(
+                  settings,
+                  widget.keyName,
+                  bare,
+                  replaced,
+                ),
+                restoreDefault: SettingsProvider.isBuiltInProvider(
+                  widget.keyName,
+                ),
+                enabled: !fixed,
+                onCommit: _applyBaseUrlCommit,
+              ),
+              if (_kind == ProviderKind.openai &&
+                  !_cfg.isFal &&
+                  !fixed &&
+                  !_useResp)
+                ProviderInputRow(
+                  key: const ValueKey('provider-path'),
+                  inCard: true,
+                  label: _l.providerDetailPageApiPathLabel,
+                  controller: _pathCtrl,
+                  enabled: key != 'openai' && key != 'tensdaq',
+                  hint: '/chat/completions',
+                  onChanged: (_) {
+                    setState(() {});
+                    _save();
+                  },
+                ),
+            ] else ...[
+              ProviderInputRow(
+                key: const ValueKey('provider-location'),
+                inCard: true,
+                label: _l.providerDetailPageLocationLabel,
+                controller: _locationCtrl,
+                hint: 'us-central1',
+                onChanged: (_) => _save(),
+              ),
+              ProviderInputRow(
+                key: const ValueKey('provider-project'),
+                inCard: true,
+                label: _l.providerDetailPageProjectIdLabel,
+                controller: _projectCtrl,
+                hint: 'my-project-id',
+                onChanged: (_) => _save(),
+              ),
+              Padding(
+                padding: _rowPadding,
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _l.providerDetailPageServiceAccountJsonLabel,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: _cs.onSurfaceVariant,
+                              fontWeight: AppFontWeights.medium,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _importServiceAccountJson,
+                          icon: const Icon(Lucide.Upload, size: 16),
+                          label: Text(_l.providerDetailPageImportJsonButton),
+                        ),
+                      ],
+                    ),
+                    TextField(
+                      controller: _saJsonCtrl,
+                      minLines: 4,
+                      maxLines: 8,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 14,
+                      ),
+                      decoration: const InputDecoration.collapsed(
+                        hintText: '{\n  "type": "service_account", ...\n}',
+                      ),
+                      onChanged: (_) => _save(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ]),
+          _resize(
+            context,
+            Padding(
+              key: _urlHintKey,
+              padding: const EdgeInsets.fromLTRB(4, 7, 4, 0),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 17 / 12,
+                  color: _muted(context),
+                ),
+                child: vertex
+                    ? ProviderRequestUrlPreview(config: config, compact: true)
+                    : ProviderUrlHint(
+                        editor: _baseEditor,
+                        source: config,
+                        compact: true,
+                      ),
+              ),
+            ),
+          ),
+          if (!_cfg.isFal) ...[
+            _heading(context, _l.providerDetailInterface),
+            _Card.resizing([
+              if (!fixed)
+                _ChoiceRow(
+                  _l.providerDetailPageProviderTypeTitle,
+                  const ['OpenAI', 'Gemini', 'Claude'],
+                  _kind.index,
+                  (index) {
+                    // Normalize the draft using the protocol it was entered for.
+                    _commitBaseUrlDraft();
+                    FocusScope.of(context).unfocus();
+                    setState(() => _kind = ProviderKind.values[index]);
+                    _save();
+                  },
+                ),
+              _interfaceOptions(),
+            ]),
+          ],
+          _heading(context, _l.providerDetailTestHeading),
+          _testCard(),
+          const SizedBox(height: 20),
+          _Card([
+            _OptionRow(
+              _l.providerDetailPageMultiKeyModeTitle,
+              subtitle: _l.providerDetailMultiKeyHint,
+              value: _multiKeyEnabled,
+              onChanged: (value) {
+                setState(() => _multiKeyEnabled = value);
+                _save();
+              },
             ),
             if (_multiKeyEnabled)
-              _TactileRow(
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => MultiKeyManagerPage(
-                        providerKey: widget.keyName,
-                        providerDisplayName: widget.displayName,
-                      ),
+              _ValueRow(
+                _l.providerDetailPageManageKeysButton,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => MultiKeyManagerPage(
+                      providerKey: widget.keyName,
+                      providerDisplayName: widget.displayName,
                     ),
-                  );
-                  if (mounted) setState(() {});
-                },
-                builder: (pressed) {
-                  final base = Theme.of(context).colorScheme.onSurface;
-                  final target = pressed
-                      ? (Color.lerp(
-                              base,
-                              Theme.of(context).colorScheme.surface,
-                              0.55,
-                            ) ??
-                            base)
-                      : base;
-                  return TweenAnimationBuilder<Color?>(
-                    tween: ColorTween(end: target),
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, color, _) {
-                      final c = color ?? base;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.providerDetailPageManageKeysButton,
-                                style: TextStyle(fontSize: 15, color: c),
-                              ),
-                            ),
-                            Icon(Lucide.ChevronRight, size: 16, color: c),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            if (_kind == ProviderKind.openai && !_cfg.isFal)
-              _iosRow(
-                context,
-                label: l10n.providerDetailPageResponseApiTitle,
-                trailing: IosSwitch(
-                  value: _useResp,
-                  onChanged: (v) {
-                    setState(() => _useResp = v);
-                    _save();
-                  },
+                  ),
                 ),
               ),
-            if (_kind == ProviderKind.openai && !_cfg.isOAuth && !_cfg.isFal)
-              _iosRowWithHelp(
-                context,
-                label: l10n.providerDetailPagePromptCacheKeyTitle,
-                helpText: l10n.providerDetailPagePromptCacheKeyHelp,
-                trailing: IosSwitch(
-                  value: _promptCacheKeyEnabled,
-                  semanticLabel: l10n.providerDetailPagePromptCacheKeyTitle,
-                  onChanged: (value) {
-                    setState(() => _promptCacheKeyEnabled = value);
-                    _save();
-                  },
-                ),
-              ),
-            _buildBalanceEntry(context),
-            if (_kind == ProviderKind.google)
-              _iosRow(
-                context,
-                label: l10n.providerDetailPageVertexAiTitle,
-                trailing: IosSwitch(
-                  value: _vertexAI,
-                  onChanged: (v) {
-                    setState(() => _vertexAI = v);
-                    _save();
-                  },
-                ),
-              ),
-            if (_isAihubmix)
-              _iosRowWithHelp(
-                context,
-                label: l10n.providerDetailPageAihubmixAppCodeLabel,
-                helpText: l10n.providerDetailPageAihubmixAppCodeHelp,
-                trailing: IosSwitch(
-                  value: _aihubmixAppCodeEnabled,
-                  onChanged: (v) {
-                    setState(() => _aihubmixAppCodeEnabled = v);
-                    _save();
-                  },
-                ),
-              ),
-            if (_supportsClaudePromptCaching)
-              _iosRowWithHelp(
-                context,
-                label: l10n.providerDetailPageClaudePromptCachingTitle,
-                helpText: l10n.providerDetailPageClaudePromptCachingHelp,
-                trailing: IosSwitch(
-                  value: _claudePromptCachingEnabled,
-                  semanticLabel:
-                      l10n.providerDetailPageClaudePromptCachingTitle,
-                  onChanged: (v) {
-                    setState(() => _claudePromptCachingEnabled = v);
-                    _save();
-                  },
-                ),
-              ),
-            if (_supportsClaudePromptCaching && _claudePromptCachingEnabled)
-              _iosRowWithHelp(
-                context,
-                label: l10n.providerDetailPageClaudePromptCachingTtlTitle,
-                helpText: l10n.providerDetailPageClaudePromptCachingTtlHelp,
-                trailing: PromptCachingTtlSegmentedControl(
-                  value: _claudePromptCachingTtl,
-                  fiveMinuteLabel:
-                      l10n.providerDetailPageClaudePromptCachingTtl5m,
-                  oneHourLabel: l10n.providerDetailPageClaudePromptCachingTtl1h,
-                  semanticLabel:
-                      l10n.providerDetailPageClaudePromptCachingTtlTitle,
-                  onChanged: (value) {
-                    setState(() => _claudePromptCachingTtl = value);
-                    _save();
-                  },
-                ),
-              ),
-            IosNavRow(
-              label: l10n.providerDetailPageMore,
+            _ValueRow(
+              _l.providerDetailPageMore,
+              subtitle: _l.providerDetailMoreHint,
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (_) => ProviderMorePage(
@@ -946,678 +872,323 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                 ),
               ),
             ),
+          ]),
+          if (!SettingsProvider.isBuiltInProvider(widget.keyName)) ...[
+            const SizedBox(height: 20),
+            _Card([
+              IosCardPress(
+                onTap: _deleteProvider,
+                baseColor: Colors.transparent,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Lucide.Trash2, size: 18, color: _cs.error),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _l.providerDetailPageDeleteProviderTitle,
+                          style: TextStyle(
+                            fontSize: 15,
+                            height: 20 / 15,
+                            color: _cs.error,
+                            fontWeight: AppFontWeights.medium,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ]),
           ],
-        ),
-        const SizedBox(height: 12),
-        _inputRow(
-          context,
-          label: l10n.providerDetailPageNameLabel,
-          controller: _nameCtrl,
-          hint: widget.displayName,
-          enabled: widget.keyName.toLowerCase() != 'kelivoin',
-          onChanged: (_) => _save(),
-        ),
-        const SizedBox(height: 12),
-        if (!(_kind == ProviderKind.google && _vertexAI)) ...[
-          if (widget.keyName.toLowerCase() != 'kelivoin' &&
-              !_multiKeyEnabled) ...[
-            _inputRow(
-              context,
-              label: l10n.multiKeyPageKey,
-              controller: _keyCtrl,
-              hint: _cfg.isFal
-                  ? l10n.creationFalKeyHint
-                  : l10n.providerDetailPageApiKeyExample,
-              obscure: !_showApiKey,
-              enableSuggestions: false,
-              mono: _showApiKey,
-              trailing: TrailingKind.eye,
-              onTrailingTap: () => setState(() => _showApiKey = !_showApiKey),
-              onChanged: (_) => _save(),
+          if (key == 'siliconflow')
+            Padding(
+              padding: const EdgeInsets.only(top: 26),
+              child: Opacity(
+                opacity: .9,
+                child: Image.asset(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? 'assets/icons/Powered-by-dark.png'
+                      : 'assets/icons/Powered-by-light.png',
+                  height: 40,
+                  fit: BoxFit.contain,
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-          ],
-          ProviderBaseUrlField(
-            key: _baseFieldKey,
-            editor: _baseEditor,
-            config: _cfg.copyWith(
-              providerType: _kind,
-              useResponseApi: _useResp,
-              chatPath: _pathCtrl.text,
-              vertexAI: _vertexAI,
-              location: _locationCtrl.text,
-              projectId: _projectCtrl.text,
-            ),
-            defaultBaseUrl: ProviderConfig.defaultsFor(
-              widget.keyName,
-              displayName: widget.displayName,
-            ).baseUrl,
-            onDetachedUndo: (bare, replaced) =>
-                undoSavedProviderUrl(sp, widget.keyName, bare, replaced),
-            restoreDefault: SettingsProvider.isBuiltInProvider(widget.keyName),
-            enabled: widget.keyName.toLowerCase() != 'kelivoin',
-            onCommit: _applyBaseUrlCommit,
-          ),
         ],
-        if (_kind == ProviderKind.openai &&
-            !_cfg.isFal &&
-            widget.keyName.toLowerCase() != 'kelivoin' &&
-            !_useResp) ...[
-          const SizedBox(height: 12),
-          _inputRow(
-            context,
-            label: l10n.providerDetailPageApiPathLabel,
-            controller: _pathCtrl,
-            enabled:
-                widget.keyName.toLowerCase() != 'openai' &&
-                widget.keyName.toLowerCase() != 'tensdaq',
-            hint: '/chat/completions',
-            onChanged: (_) {
-              setState(() {});
+      ),
+    );
+  }
+
+  Widget _identity(bool fixed) {
+    final style = TextStyle(
+      fontSize: 17,
+      height: 22 / 17,
+      fontWeight: AppFontWeights.semibold,
+      color: _cs.onSurface,
+    );
+    final status = _enabled
+        ? _l.providerDetailEnabled
+        : _l.providerDetailDisabled;
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: _l.providerDetailChangeAvatar,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                ProviderAvatar(
+                  providerKey: widget.keyName,
+                  displayName: _name,
+                  size: 44,
+                  iconScale: 26 / 44,
+                  onTap: () {
+                    Haptics.light();
+                    _editProviderAvatar(context);
+                  },
+                ),
+                PositionedDirectional(
+                  end: -3,
+                  bottom: -3,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: context.appColors.surfaceCard,
+                        border: Border.all(
+                          width: .6,
+                          color: context.appColors.hairlineStrong,
+                        ),
+                      ),
+                      child: Icon(
+                        Lucide.Camera,
+                        size: 10,
+                        color: _cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: _swap(
+                context,
+                _editingName,
+                _editingName
+                    ? Container(
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: context.appColors.surfaceFill,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          10,
+                          0,
+                          4,
+                          0,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                key: const ValueKey('provider-name'),
+                                controller: _nameCtrl,
+                                focusNode: _nameFocus,
+                                autocorrect: false,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  height: 20 / 15,
+                                  fontWeight: AppFontWeights.regular,
+                                  color: _cs.onSurface,
+                                ),
+                                onChanged: (_) => _save(),
+                                decoration: InputDecoration.collapsed(
+                                  hintText: widget.displayName,
+                                ),
+                              ),
+                            ),
+                            _ClearButton(
+                              onTap: () {
+                                _nameCtrl.clear();
+                                _nameFocus.requestFocus();
+                                _save();
+                              },
+                            ),
+                          ],
+                        ),
+                      )
+                    : Semantics(
+                        label: fixed ? null : _l.providerDetailEditName,
+                        child: IosCardPress(
+                          onTap: fixed
+                              ? null
+                              : () {
+                                  _nameCtrl.selection = TextSelection.collapsed(
+                                    offset: _nameCtrl.text.length,
+                                  );
+                                  setState(() => _editingName = true);
+                                  _nameFocus.requestFocus();
+                                },
+                          baseColor: Colors.transparent,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      _name,
+                                      style: style,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (!fixed) ...[
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Lucide.Pencil,
+                                      size: 14,
+                                      color: _muted(context),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                '$status · ${_l.modelCatalogModelCount(_cfg.models.length)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  height: 18 / 13,
+                                  color: _cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                alignment: AlignmentDirectional.centerStart,
+                scale: .98,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          IosSwitch(
+            value: _enabled,
+            semanticLabel: _l.providerDetailPageEnabledTitle,
+            onChanged: (v) {
+              setState(() => _enabled = v);
               _save();
             },
           ),
         ],
-        if (_kind == ProviderKind.google) ...[
-          const SizedBox(height: 12),
-          if (_vertexAI) ...[
-            const SizedBox(height: 12),
-            _inputRow(
-              context,
-              label: l10n.providerDetailPageLocationLabel,
-              controller: _locationCtrl,
-              hint: 'us-central1',
-              onChanged: (_) => _save(),
-            ),
-            const SizedBox(height: 12),
-            _inputRow(
-              context,
-              label: l10n.providerDetailPageProjectIdLabel,
-              controller: _projectCtrl,
-              helperRich: ProviderRequestUrlPreview(
-                config: _cfg.copyWith(
-                  providerType: _kind,
-                  vertexAI: true,
-                  location: _locationCtrl.text,
-                  projectId: _projectCtrl.text,
-                ),
-              ),
-              hint: 'my-project-id',
-              onChanged: (_) => _save(),
-            ),
-            const SizedBox(height: 12),
-            _multilineRow(
-              context,
-              label: l10n.providerDetailPageServiceAccountJsonLabel,
-              controller: _saJsonCtrl,
-              hint: '{\n  "type": "service_account", ...\n}',
-              actions: [
-                TextButton.icon(
-                  onPressed: _importServiceAccountJson,
-                  icon: Icon(Lucide.Upload, size: 16),
-                  label: Text(l10n.providerDetailPageImportJsonButton),
-                ),
-              ],
-              onChanged: (_) => _save(),
-            ),
-          ],
-        ],
-        if (widget.keyName.toLowerCase() == 'siliconflow') ...[
-          const SizedBox(height: 18),
-          Center(
-            child: Image.asset(
-              Theme.of(context).brightness == Brightness.dark
-                  ? 'assets/icons/Powered-by-dark.png'
-                  : 'assets/icons/Powered-by-light.png',
-              height: 64,
-              fit: BoxFit.contain,
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 
-  Widget _buildModelsTab(
-    BuildContext context,
-    ColorScheme cs,
-    AppLocalizations l10n,
-  ) {
-    final settings = context.watch<SettingsProvider>();
-    final bool providerKnown =
-        settings.providersOrder.contains(widget.keyName) ||
-        settings.providerConfigs.containsKey(widget.keyName);
-    if (!providerKnown) {
-      return Center(
-        child: Text(
-          l10n.providerDetailPageProviderRemovedMessage,
-          style: TextStyle(color: cs.onSurface.withValues(alpha: 0.7)),
+  Widget _interfaceOptions() {
+    final rows = [
+      if (_kind == ProviderKind.openai) ...[
+        _OptionRow(
+          _l.providerDetailResponsesTitle,
+          value: _useResp,
+          subtitle: _l.providerDetailResponsesHint,
+          onChanged: (v) {
+            setState(() => _useResp = v);
+            _save();
+          },
         ),
-      );
-    }
-    final cfg = settings.getProviderConfig(
-      widget.keyName,
-      defaultName: widget.displayName,
-    );
-    final models = cfg.models;
-    final allSelected =
-        _selectedModels.length == models.length && models.isNotEmpty;
-    final hasFailedDetectedModels = _failedDetectedModels(models).isNotEmpty;
-    return Stack(
-      children: [
-        if (models.isEmpty && cfg.isFal)
-          const Positioned(
-            top: 16,
-            left: 16,
-            right: 16,
-            child: FalCatalogNotice(),
-          ),
-        if (models.isEmpty)
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n.providerDetailPageNoModelsTitle,
-                  style: TextStyle(fontSize: 18, color: cs.onSurface),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  l10n.providerDetailPageNoModelsSubtitle,
-                  style: TextStyle(fontSize: 13, color: cs.primary),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          )
-        else
-          ReorderableListView.builder(
-            buildDefaultDragHandles: false,
-            header: cfg.isFal
-                ? const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: FalCatalogNotice(),
-                  )
-                : null,
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              _isSelectionMode ? 160 : 100,
-            ),
-            itemCount: models.length,
-            onReorderItem: (oldIndex, newIndex) {
-              if (_isSelectionMode) return;
-              final list = List<String>.from(models);
-              final item = list.removeAt(oldIndex);
-              list.insert(newIndex, item);
-              setState(() {});
-              final settings = context.read<SettingsProvider>();
-              // 使用 Future.microtask 来异步执行，避免阻塞回调
-              Future.microtask(() async {
-                final latest = settings.getProviderConfig(
-                  widget.keyName,
-                  defaultName: widget.displayName,
-                );
-                await settings.setProviderConfig(
-                  widget.keyName,
-                  latest.copyWith(models: list),
-                );
-              });
+        if (!_cfg.isOAuth)
+          _OptionRow(
+            _l.providerDetailPagePromptCacheKeyTitle,
+            value: _promptCacheKeyEnabled,
+            subtitle: _l.providerDetailCacheKeyHint,
+            help: _l.providerDetailPagePromptCacheKeyHelp,
+            onChanged: (v) {
+              setState(() => _promptCacheKeyEnabled = v);
+              _save();
             },
-            proxyDecorator: (child, index, animation) {
-              return AnimatedBuilder(
-                animation: animation,
-                builder: (context, _) {
-                  final t = Curves.easeOut.transform(animation.value);
-                  return Transform.scale(scale: 0.98 + 0.02 * t, child: child);
-                },
-                child: child,
-              );
-            },
-            itemBuilder: (c, i) {
-              final id = models[i];
-              final cs = Theme.of(context).colorScheme;
-              return KeyedSubtree(
-                key: ValueKey('reorder-model-$id'),
-                child: ReorderableDelayedDragStartListener(
-                  index: i,
-                  enabled: !_isSelectionMode,
-                  child: Slidable(
-                    key: ValueKey('model-$id'),
-                    enabled: !_isSelectionMode,
-                    endActionPane: ActionPane(
-                      motion: const StretchMotion(),
-                      extentRatio: 0.42,
-                      children: [
-                        CustomSlidableAction(
-                          autoClose: true,
-                          backgroundColor: Colors.transparent,
-                          child: Container(
-                            width: double.infinity,
-                            height: double.infinity,
-                            decoration: BoxDecoration(
-                              color:
-                                  Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? cs.error.withValues(alpha: 0.22)
-                                  : cs.error.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: cs.error.withValues(alpha: 0.35),
-                              ),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            alignment: Alignment.center,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Lucide.Trash2,
-                                    color: cs.error,
-                                    size: 18,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.providerDetailPageDeleteModelButton,
-                                    style: TextStyle(
-                                      color: cs.error,
-                                      fontWeight: AppFontWeights.emphasis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          onPressed: (_) async {
-                            final settings = context.read<SettingsProvider>();
-                            final assistantProvider = context
-                                .read<AssistantProvider>();
-                            final chatService = context.read<ChatService>();
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (dctx) => AlertDialog(
-                                backgroundColor: context.overlaySurface,
-                                title: Text(
-                                  l10n.providerDetailPageConfirmDeleteTitle,
-                                ),
-                                content: Text(
-                                  l10n.providerDetailPageConfirmDeleteContent,
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.of(dctx).pop(false),
-                                    child: Text(
-                                      l10n.providerDetailPageCancelButton,
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.of(dctx).pop(true),
-                                    child: Text(
-                                      l10n.providerDetailPageDeleteButton,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (ok != true) return;
-                            final old = settings.getProviderConfig(
-                              widget.keyName,
-                              defaultName: widget.displayName,
-                            );
-                            final prevList = List<String>.from(old.models);
-                            final prevOverrides = Map<String, dynamic>.from(
-                              old.modelOverrides,
-                            );
-                            final removeIndex = prevList.indexOf(id);
-                            final newList = prevList
-                                .where((e) => e != id)
-                                .toList();
-                            final newOverrides = Map<String, dynamic>.from(
-                              prevOverrides,
-                            )..remove(id);
-                            await settings.setProviderConfig(
-                              widget.keyName,
-                              old.copyWith(
-                                models: newList,
-                                modelOverrides: newOverrides,
-                              ),
-                            );
-
-                            // Clear global and assistant-level model selections that reference the deleted model
-                            await settings.clearSelectionsForModel(
-                              widget.keyName,
-                              id,
-                            );
-                            try {
-                              for (final a in assistantProvider.assistants) {
-                                if (a.chatModelProvider == widget.keyName &&
-                                    a.chatModelId == id) {
-                                  await assistantProvider.updateAssistant(
-                                    a.copyWith(clearChatModel: true),
-                                  );
-                                }
-                              }
-                              // Conversations can pin a model too.
-                              await chatService.clearConversationModelOverrides(
-                                providerKey: widget.keyName,
-                                modelId: id,
-                              );
-                            } catch (_) {}
-
-                            if (!context.mounted) return;
-                            showAppSnackBar(
-                              context,
-                              message:
-                                  l10n.providerDetailPageModelDeletedSnackbar,
-                              type: NotificationType.info,
-                              actionLabel: l10n.providerDetailPageUndoButton,
-                              onAction: () {
-                                Future(() async {
-                                  final cfg2 = settings.getProviderConfig(
-                                    widget.keyName,
-                                    defaultName: widget.displayName,
-                                  );
-                                  final restoredList = List<String>.from(
-                                    cfg2.models,
-                                  );
-                                  if (!restoredList.contains(id)) {
-                                    if (removeIndex >= 0 &&
-                                        removeIndex <= restoredList.length) {
-                                      restoredList.insert(removeIndex, id);
-                                    } else {
-                                      restoredList.add(id);
-                                    }
-                                  }
-                                  final restoredOverrides =
-                                      Map<String, dynamic>.from(
-                                        cfg2.modelOverrides,
-                                      );
-                                  if (!restoredOverrides.containsKey(id) &&
-                                      prevOverrides.containsKey(id)) {
-                                    restoredOverrides[id] = prevOverrides[id];
-                                  }
-                                  await settings.setProviderConfig(
-                                    widget.keyName,
-                                    cfg2.copyWith(
-                                      models: restoredList,
-                                      modelOverrides: restoredOverrides,
-                                    ),
-                                  );
-                                });
-                              },
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                    child: _ModelCard(
-                      config: cfg,
-                      providerKey: widget.keyName,
-                      modelId: id,
-                      isSelectionMode: _isSelectionMode,
-                      isSelected: _selectedModels.contains(id),
-                      onSelectionChanged: (selected) {
-                        setState(() {
-                          if (selected) {
-                            _selectedModels.add(id);
-                          } else {
-                            _selectedModels.remove(id);
-                          }
-                        });
-                      },
-                      detectionResult: _detectionResults[id],
-                      detectionErrorMessage: _detectionErrorMessages[id],
-                      isDetecting: _currentDetectingModel == id,
-                      isPending: _pendingModels.contains(id),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        if (_isSelectionMode)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 12 + MediaQuery.of(context).padding.bottom,
-            child: _buildModelSelectionToolbar(
-              l10n: l10n,
-              cs: cs,
-              allSelected: allSelected,
-              hasFailedDetectedModels: hasFailedDetectedModels,
-            ),
-          )
-        else
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 12 + MediaQuery.of(context).padding.bottom,
-            child: _buildModelActionToolbar(
-              l10n: l10n,
-              cs: cs,
-              hasModels: models.isNotEmpty,
-            ),
           ),
       ],
-    );
-  }
-
-  Widget _inputRow(
-    BuildContext context, {
-    required String label,
-    required TextEditingController controller,
-    String? hint,
-    bool obscure = false,
-    bool enableSuggestions = true,
-    bool enabled = true,
-    String? helper,
-    Widget? helperRich,
-    String? errorText,
-    TrailingKind trailing = TrailingKind.clear,
-    bool mono = false,
-    TextInputType? keyboardType,
-    FocusNode? focusNode,
-    VoidCallback? onTrailingTap,
-    ValueChanged<String>? onChanged,
-  }) => ProviderInputRow(
-    label: label,
-    controller: controller,
-    hint: hint,
-    obscure: obscure,
-    enableSuggestions: enableSuggestions,
-    enabled: enabled,
-    helper: helper,
-    helperRich: helperRich,
-    errorText: errorText,
-    trailing: trailing,
-    mono: mono,
-    keyboardType: keyboardType,
-    focusNode: focusNode,
-    onTrailingTap: onTrailingTap,
-    onChanged: onChanged,
-  );
-
-  Widget _buildBalanceEntry(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final settings = context.watch<SettingsProvider>();
-    final cfg = settings.getProviderConfig(
-      widget.keyName,
-      defaultName: widget.displayName,
-    );
-    final enabled = cfg.balanceEnabled == true;
-    return _TactileRow(
-      onTap: () async {
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ProviderBalancePage(
-              providerKey: widget.keyName,
-              providerDisplayName: widget.displayName,
-            ),
-          ),
-        );
-        if (!mounted) return;
-        setState(() {
-          _cfg = context.read<SettingsProvider>().getProviderConfig(
-            widget.keyName,
-            defaultName: widget.displayName,
-          );
-        });
-      },
-      builder: (pressed) {
-        final base = cs.onSurface;
-        final target = pressed
-            ? (Color.lerp(base, cs.surface, 0.55) ?? base)
-            : base;
-        return TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: target),
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          builder: (context, color, _) {
-            final c = color ?? base;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Row(
-                children: [
-                  // Icon(Lucide.Coins, size: 18, color: c),
-                  // const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      l10n.providerDetailPageBalanceInfo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 15, color: c),
-                    ),
-                  ),
-                  if (enabled) ...[
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 108),
-                      child: ProviderBalanceBadge(
-                        providerKey: widget.keyName,
-                        displayName: widget.displayName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: AppFontWeights.semibold,
-                        ),
-                        color: cs.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Icon(Lucide.ChevronRight, size: 16, color: c),
-                ],
-              ),
-            );
+      if (_kind == ProviderKind.google)
+        _OptionRow(
+          _l.providerDetailPageVertexAiTitle,
+          value: _vertexAI,
+          subtitle: _l.providerDetailVertexHint,
+          onChanged: (v) {
+            _commitBaseUrlDraft();
+            FocusScope.of(context).unfocus();
+            setState(() => _vertexAI = v);
+            _save();
           },
-        );
-      },
-    );
-  }
-
-  // --- iOS style helpers (consistent with MultiKeyManagerPage) ---
-
-  Widget _iosRow(
-    BuildContext context, {
-    required String label,
-    Widget? trailing,
-    GestureTapCallback? onTap,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    return _TactileRow(
-      onTap: onTap,
-      builder: (pressed) {
-        final base = cs.onSurface;
-        final target = pressed
-            ? (Color.lerp(base, cs.surface, 0.55) ?? base)
-            : base;
-        return TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: target),
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          builder: (context, color, _) {
-            final c = color ?? base;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(fontSize: 15, color: c),
-                    ),
-                  ),
-                  if (trailing != null) trailing,
-                ],
-              ),
-            );
+        ),
+      if (_isAihubmix)
+        _OptionRow(
+          _l.providerDetailPageAihubmixAppCodeLabel,
+          subtitle: _l.providerDetailPageAihubmixAppCodeHelp,
+          value: _aihubmixAppCodeEnabled,
+          onChanged: (v) {
+            setState(() => _aihubmixAppCodeEnabled = v);
+            _save();
           },
-        );
-      },
-    );
-  }
-
-  Widget _iosRowWithHelp(
-    BuildContext context, {
-    required String label,
-    required String helpText,
-    Widget? trailing,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    return _TactileRow(
-      onTap: null,
-      builder: (pressed) {
-        final base = cs.onSurface;
-        final target = pressed
-            ? (Color.lerp(base, cs.surface, 0.55) ?? base)
-            : base;
-        return TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: target),
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          builder: (context, color, _) {
-            final c = color ?? base;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            label,
-                            style: TextStyle(fontSize: 15, color: c),
-                          ),
-                        ),
-                        Tooltip(
-                          message: helpText,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(
-                              Icons.help_outline,
-                              size: 18,
-                              color: cs.onSurface.withValues(alpha: 0.6),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (trailing != null) trailing,
-                ],
-              ),
-            );
+        ),
+      if (_supportsClaudePromptCaching)
+        _OptionRow(
+          _l.providerDetailPageClaudePromptCachingTitle,
+          subtitle: _l.providerDetailClaudeCacheHint,
+          help: _l.providerDetailPageClaudePromptCachingHelp,
+          value: _claudePromptCachingEnabled,
+          onChanged: (v) {
+            setState(() => _claudePromptCachingEnabled = v);
+            _save();
           },
-        );
-      },
+        ),
+      if (_supportsClaudePromptCaching && _claudePromptCachingEnabled)
+        _ChoiceRow(
+          _l.providerDetailPageClaudePromptCachingTtlTitle,
+          [
+            _l.providerDetailPageClaudePromptCachingTtl5m,
+            _l.providerDetailPageClaudePromptCachingTtl1h,
+          ],
+          _claudePromptCachingTtl == ProviderConfig.claudePromptCachingTtl5m
+              ? 0
+              : 1,
+          (index) {
+            setState(
+              () => _claudePromptCachingTtl = index == 0
+                  ? ProviderConfig.claudePromptCachingTtl5m
+                  : ProviderConfig.claudePromptCachingTtl1h,
+            );
+            _save();
+          },
+          help: _l.providerDetailPageClaudePromptCachingTtlHelp,
+        ),
+    ];
+    // Only the active controls are painted, even when switching repeatedly.
+    final options = _cardRows(context, rows);
+    if (MediaQuery.disableAnimationsOf(context)) return options;
+    return KeyedSubtree(
+      key: ValueKey(_kind),
+      child: options.appear(
+        duration: const Duration(milliseconds: 200),
+        begin: .45,
+      ),
     );
   }
 
@@ -1636,200 +1207,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   bool get _supportsClaudePromptCaching {
     return _kind == ProviderKind.claude ||
         (_kind == ProviderKind.openai && _isOpenRouter);
-  }
-
-  Widget _providerKindRow(BuildContext context) {
-    String labelFor(ProviderKind k) {
-      switch (k) {
-        case ProviderKind.google:
-          return 'Gemini';
-        case ProviderKind.claude:
-          return 'Claude';
-        case ProviderKind.openai:
-          return 'OpenAI';
-      }
-    }
-
-    return _TactileRow(
-      onTap: _showProviderKindSheet,
-      builder: (pressed) {
-        final cs = Theme.of(context).colorScheme;
-        final base = cs.onSurface;
-        final target = pressed
-            ? (Color.lerp(base, cs.surface, 0.55) ?? base)
-            : base;
-        return TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: target),
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          builder: (context, color, _) {
-            final c = color ?? base;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      AppLocalizations.of(
-                        context,
-                      )!.providerDetailPageProviderTypeTitle,
-                      style: TextStyle(fontSize: 15, color: c),
-                    ),
-                  ),
-                  Text(
-                    labelFor(_kind),
-                    style: TextStyle(fontSize: 15, color: c),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(Lucide.ChevronRight, size: 16, color: c),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _providerGroupRow(BuildContext context, {required String groupName}) {
-    final l10n = AppLocalizations.of(context)!;
-    return _TactileRow(
-      onTap: () async {
-        await showProviderGroupPickerSheet(
-          context,
-          providerKey: widget.keyName,
-        );
-      },
-      pressedScale: 1.00,
-      haptics: false,
-      builder: (pressed) {
-        final cs = Theme.of(context).colorScheme;
-        final base = cs.onSurface;
-        final target = pressed
-            ? (Color.lerp(base, cs.surface, 0.55) ?? base)
-            : base;
-        return TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: target),
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          builder: (context, color, _) {
-            final c = color ?? base;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final maxTrailingW = constraints.maxWidth * 0.55;
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.providerGroupsGroupLabel,
-                          style: TextStyle(fontSize: 15, color: c),
-                        ),
-                      ),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: maxTrailingW),
-                        child: Text(
-                          groupName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(fontSize: 15, color: c),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(Lucide.ChevronRight, size: 16, color: c),
-                    ],
-                  );
-                },
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _showProviderKindSheet() async {
-    final cs = Theme.of(context).colorScheme;
-    final selected = await showModalBottomSheet<ProviderKind>(
-      context: context,
-      backgroundColor: context.overlaySurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: cs.onSurface.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _providerKindTile(ctx, ProviderKind.openai, label: 'OpenAI'),
-                _providerKindTile(ctx, ProviderKind.google, label: 'Gemini'),
-                _providerKindTile(ctx, ProviderKind.claude, label: 'Claude'),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    if (selected != null) {
-      setState(() => _kind = selected);
-      await _save();
-    }
-  }
-
-  Widget _providerKindTile(
-    BuildContext ctx,
-    ProviderKind k, {
-    required String label,
-  }) {
-    final cs = Theme.of(ctx).colorScheme;
-    final selected = _kind == k;
-    return _TactileRow(
-      pressedScale: 1.00,
-      haptics: false,
-      onTap: () => Navigator.of(ctx).pop(k),
-      builder: (pressed) {
-        final base = cs.onSurface;
-        final target = pressed
-            ? (Color.lerp(base, cs.surface, 0.55) ?? base)
-            : base;
-        return TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: target),
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          builder: (context, color, _) {
-            final c = color ?? base;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(fontSize: 15, color: c),
-                    ),
-                  ),
-                  if (selected) Icon(Icons.check, color: cs.primary),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
   }
 
   void _applyBaseUrlCommit(NormalizeResult result) {
@@ -1957,72 +1334,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     // Silent auto-save (no snackbar) for immediate-save UX
   }
 
-  Widget _multilineRow(
-    BuildContext context, {
-    required String label,
-    required TextEditingController controller,
-    String? hint,
-    List<Widget>? actions,
-    ValueChanged<String>? onChanged,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurface.withValues(alpha: 0.8),
-                  ),
-                ),
-              ),
-            ),
-            if (actions != null) ...actions,
-          ],
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          maxLines: 8,
-          minLines: 4,
-          onChanged: onChanged,
-          decoration: InputDecoration(
-            hintText: hint,
-            filled: true,
-            alignLabelWithHint: true,
-            fillColor: context.appColors.surfaceCard,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: cs.outlineVariant.withValues(alpha: 0.4),
-              ),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: cs.outlineVariant.withValues(alpha: 0.4),
-              ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: cs.primary.withValues(alpha: 0.5)),
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Future<void> _importServiceAccountJson() async {
     try {
       // Lazy import to avoid hard dependency errors in web
@@ -2069,653 +1380,664 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     }
   }
 
-  Widget _buildToolbarShell({
-    required Widget child,
-    required ColorScheme colorScheme,
-    required double horizontalMargin,
-    required EdgeInsetsGeometry padding,
-    required double maxWidth,
-  }) {
-    final toolbarColor = context.appColors.surfaceFill;
+  // Ignore cosmetic edits and changes to unrelated models. Invalidate both
+  // in-flight and completed tests when their request settings change.
+  List<Object?> _testRequestSettings(ProviderConfig cfg) {
+    final model = ModelOverridePayloadParser.modelOverride(
+      cfg.modelOverrides,
+      _testModel!,
+    );
+    return [
+      cfg.apiKey,
+      cfg.baseUrl,
+      cfg.kind,
+      cfg.chatPath,
+      cfg.useResponseApi,
+      cfg.multiKeyEnabled,
+      cfg.apiKeys,
+      cfg.keyManagement,
+      cfg.vertexAI,
+      cfg.projectId,
+      cfg.location,
+      cfg.serviceAccountJson,
+      cfg.promptCacheKeyEnabled,
+      cfg.aihubmixAppCodeEnabled,
+      cfg.claudePromptCachingEnabled,
+      cfg.claudePromptCachingTtl,
+      cfg.proxyEnabled,
+      cfg.proxyType,
+      cfg.proxyHost,
+      cfg.proxyPort,
+      cfg.proxyUsername,
+      cfg.proxyPassword,
+      cfg.customHeaders,
+      cfg.customBody,
+      model['type'],
+      model['apiModelId'] ?? model['api_model_id'],
+      model['oauthProtocol'],
+      model['headers'],
+      model['body'],
+    ];
+  }
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: horizontalMargin),
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth: maxWidth - horizontalMargin * 2,
-          ),
-          decoration: BoxDecoration(
-            color: toolbarColor,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          padding: padding,
-          child: child,
-        ),
+  void _onBaseDraft() {
+    if (_baseEditor.dirty &&
+        _test != _TestState.idle &&
+        _test != _TestState.stale) {
+      setState(_markStale);
+    }
+  }
+
+  void _markStale() {
+    if (_test == _TestState.idle) return;
+    _testRun++;
+    _test = _TestState.stale;
+    _showDetails = false;
+  }
+
+  void _resetTest() {
+    _testRun++;
+    _test = _TestState.idle;
+    _showDetails = false;
+    _failure = null;
+  }
+
+  Future<void> _pickTestModel() async {
+    if (_test == _TestState.loading) return;
+    if (_testModel == null) {
+      _openTab(1);
+      return;
+    }
+    final selected = await showModelPickerForTest(
+      context,
+      widget.keyName,
+      widget.displayName,
+      initialModelId: _testModel,
+    );
+    if (!mounted || selected == null || _testModel == selected) return;
+    setState(() {
+      _testModel = selected;
+      _resetTest();
+    });
+  }
+
+  Future<void> _testConnection() async {
+    if (_test == _TestState.loading || _isDetecting) return;
+    if (_baseFieldKey.currentState?.commit() == false) return;
+    FocusScope.of(context).unfocus();
+    final modelId = _testModel;
+    if (modelId == null) return _pickTestModel();
+    final cfg = _settings.getProviderConfig(
+      widget.keyName,
+      defaultName: widget.displayName,
+    );
+    final run = ++_testRun;
+    final watch = Stopwatch()..start();
+    setState(() {
+      _test = _TestState.loading;
+      _showDetails = false;
+      _testBaseUrl = cfg.baseUrl;
+      _requestUrl = '';
+    });
+    try {
+      _requestUrl = ProviderManager.connectionTestUrl(
+        cfg,
+        modelId,
+        useStream: _detectUseStream,
+      );
+      await ProviderManager.testConnection(
+        cfg,
+        modelId,
+        useStream: _detectUseStream,
+        onRequestUrl: (url) {
+          if (run == _testRun) _requestUrl = url;
+        },
+      );
+      if (!mounted || run != _testRun) return;
+      setState(() {
+        _test = _TestState.success;
+        _latencyMs = watch.elapsedMilliseconds;
+        _failure = null;
+      });
+    } catch (error) {
+      if (!mounted || run != _testRun) return;
+      setState(() {
+        _test = _TestState.error;
+        _failure = ProviderTestFailure(error);
+      });
+    } finally {
+      watch.stop();
+    }
+  }
+
+  void _toggleStream(bool value) {
+    setState(() {
+      _detectUseStream = value;
+      if (_test == _TestState.loading) _resetTest();
+    });
+  }
+
+  Widget _testCard() {
+    final busy = _test == _TestState.loading;
+    final stale = _test == _TestState.stale;
+    final (icon, title, subtitle) = switch (_test) {
+      _TestState.idle => (
+        Icon(Lucide.HeartPulse, color: _cs.onSurfaceVariant, size: 20),
+        _l.providerDetailUntested,
+        _l.providerDetailTestHint,
       ),
-    );
-  }
-
-  Widget _buildModelActionToolbar({
-    required AppLocalizations l10n,
-    required ColorScheme cs,
-    required bool hasModels,
-  }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
-        final compact = availableWidth < 370;
-        final horizontalMargin = compact ? 10.0 : 16.0;
-        final itemGap = compact ? 8.0 : 10.0;
-        final toolbarPadding = EdgeInsets.symmetric(
-          horizontal: compact ? 10 : 14,
-          vertical: 10,
-        );
-        final textButtonPadding = EdgeInsets.symmetric(
-          horizontal: compact ? 14 : 18,
-          vertical: 10,
-        );
-        final iconButtonPadding = EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 18,
-          vertical: 10,
-        );
-
-        return _buildToolbarShell(
-          colorScheme: cs,
-          horizontalMargin: horizontalMargin,
-          padding: toolbarPadding,
-          maxWidth: availableWidth,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                fit: FlexFit.loose,
-                child: _buildActionToolbarButton(
-                  label: l10n.providerDetailPageFetchModelsButton,
-                  icon: Lucide.Boxes,
-                  showLabel: !compact,
-                  padding: compact ? iconButtonPadding : textButtonPadding,
-                  colorScheme: cs,
-                  outlined: true,
-                  onTap: () => _showModelPicker(context),
+      _TestState.loading => (
+        _spinner(context, 18),
+        _l.providerDetailPageTestingMessage,
+        _l.providerDetailAwaiting,
+      ),
+      _TestState.success => (
+        Icon(Lucide.CheckCircle, color: context.appColors.success, size: 20),
+        _l.providerDetailPageTestSuccessMessage,
+        '$_latencyMs ms',
+      ),
+      _TestState.error => (
+        Icon(Lucide.CircleX, color: _cs.error, size: 20),
+        _l.providerDetailTestFailed,
+        _failure!.inlineReason,
+      ),
+      _TestState.stale => (
+        Icon(Lucide.CircleAlert, color: context.appColors.warning, size: 20),
+        _l.providerDetailModified,
+        _l.providerDetailRetestHint,
+      ),
+    };
+    return _Card([
+      Column(
+        children: [
+          Container(
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: _rowPadding,
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: 24,
+                  child: _swap(context, _test, icon, scale: .6, pop: true),
                 ),
-              ),
-              SizedBox(width: itemGap),
-              Flexible(
-                fit: FlexFit.loose,
-                child: _buildActionToolbarButton(
-                  label: l10n.providerDetailPageAddNewModelButton,
-                  icon: Lucide.Plus,
-                  showLabel: !compact,
-                  padding: compact ? iconButtonPadding : textButtonPadding,
-                  colorScheme: cs,
-                  onTap: () async {
-                    await showCreateModelSpecPage(
-                      context,
-                      providerKey: widget.keyName,
-                    );
-                  },
-                ),
-              ),
-              if (hasModels) ...[
-                SizedBox(width: itemGap),
-                _buildActionToolbarButton(
-                  label: l10n.providerDetailPageDeleteAllModelsTooltip,
-                  icon: Lucide.Trash2,
-                  showLabel: false,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  colorScheme: cs,
-                  destructive: true,
-                  onTap: _deleteAllModels,
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildToolbarTooltip({
-    required String message,
-    required Widget child,
-  }) {
-    return Tooltip(
-      message: message,
-      triggerMode: TooltipTriggerMode.longPress,
-      child: child,
-    );
-  }
-
-  Widget _buildActionToolbarButton({
-    required String label,
-    required IconData icon,
-    required bool showLabel,
-    required EdgeInsetsGeometry padding,
-    required ColorScheme colorScheme,
-    required VoidCallback onTap,
-    bool outlined = false,
-    bool destructive = false,
-  }) {
-    final fg = destructive ? colorScheme.error : colorScheme.primary;
-    return _buildToolbarTooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        child: _TactileRow(
-          pressedScale: 0.97,
-          haptics: false,
-          onTap: onTap,
-          builder: (pressed) {
-            return Container(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              decoration: BoxDecoration(
-                color: destructive
-                    ? colorScheme.error.withValues(alpha: 0.1)
-                    : (outlined
-                          ? null
-                          : colorScheme.primary.withValues(alpha: 0.12)),
-                borderRadius: BorderRadius.circular(999),
-                border: outlined
-                    ? Border.all(
-                        color: colorScheme.primary.withValues(alpha: 0.35),
-                      )
-                    : null,
-              ),
-              padding: padding,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: destructive ? 18 : 20, color: fg),
-                  if (showLabel) ...[
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: fg,
-                          fontSize: 14,
-                          fontWeight: outlined
-                              ? AppFontWeights.semibold
-                              : AppFontWeights.medium,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _swap(
+                    context,
+                    _test,
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            height: 20 / 15,
+                            fontWeight: AppFontWeights.semibold,
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 18 / 13,
+                            color: _cs.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModelSelectionToolbar({
-    required AppLocalizations l10n,
-    required ColorScheme cs,
-    required bool allSelected,
-    required bool hasFailedDetectedModels,
-  }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
-        final compact = availableWidth < 370;
-        final horizontalMargin = compact ? 10.0 : 16.0;
-        final itemGap = compact ? 8.0 : 10.0;
-        final toolbarPadding = EdgeInsets.symmetric(
-          horizontal: compact ? 10 : 14,
-          vertical: 10,
-        );
-        final textButtonPadding = EdgeInsets.symmetric(
-          horizontal: compact ? 14 : 18,
-          vertical: 10,
-        );
-        final iconButtonPadding = EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 14,
-          vertical: compact ? 10 : 9,
-        );
-        final iconOnlyPadding = EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 18,
-          vertical: 10,
-        );
-        final selectLabel = allSelected
-            ? l10n.mcpAssistantSheetClearAll
-            : l10n.mcpAssistantSheetSelectAll;
-        final selectIcon = allSelected ? Lucide.Square : Lucide.CheckSquare;
-        final detectLabel = _isDetecting
-            ? l10n.providerDetailPageBatchDetecting
-            : l10n.providerDetailPageBatchDetectButton;
-        final deleteFailedLabel =
-            l10n.providerDetailPageDeleteFailedDetectedModelsButton;
-        final deleteDisabled = _selectedModels.isEmpty || _isDetecting;
-        final deleteFailedDisabled = !hasFailedDetectedModels || _isDetecting;
-        final buttonTextStyle = DefaultTextStyle.of(context).style.merge(
-          TextStyle(fontSize: 14, fontWeight: AppFontWeights.semibold),
-        );
-        final textScaler = MediaQuery.textScalerOf(context);
-        final textDirection = Directionality.of(context);
-        final locale = Localizations.maybeLocaleOf(context);
-
-        double labelWidth(String label) {
-          final painter = TextPainter(
-            text: TextSpan(text: label, style: buttonTextStyle),
-            maxLines: 1,
-            textDirection: textDirection,
-            textScaler: textScaler,
-            locale: locale,
-          )..layout();
-          return painter.width;
-        }
-
-        double buttonWidth({
-          required String label,
-          required bool showLabel,
-          required EdgeInsets padding,
-          double iconSize = 20,
-        }) {
-          final width =
-              padding.horizontal +
-              iconSize +
-              (showLabel ? 8 + labelWidth(label) : 0);
-          return width < 44 ? 44 : width;
-        }
-
-        final toolbarInnerWidth =
-            availableWidth - horizontalMargin * 2 - toolbarPadding.horizontal;
-        final toolbarTextBudget = toolbarInnerWidth - 8;
-        double totalWidth({
-          required bool showSelectLabel,
-          required bool showDetectLabel,
-          required bool showDeleteLabel,
-        }) {
-          return buttonWidth(
-                label: selectLabel,
-                showLabel: showSelectLabel,
-                padding: iconOnlyPadding,
-              ) +
-              itemGap +
-              buttonWidth(
-                label: '',
-                showLabel: false,
-                padding: iconButtonPadding,
-                iconSize: 18,
-              ) +
-              itemGap +
-              buttonWidth(
-                label: detectLabel,
-                showLabel: showDetectLabel,
-                padding: showDetectLabel ? textButtonPadding : iconOnlyPadding,
-              ) +
-              (hasFailedDetectedModels
-                  ? itemGap +
-                        buttonWidth(
-                          label: deleteFailedLabel,
-                          showLabel: false,
-                          padding: iconOnlyPadding,
-                        )
-                  : 0) +
-              itemGap +
-              buttonWidth(
-                label: l10n.providerDetailPageDeleteSelectedModelsButton,
-                showLabel: showDeleteLabel,
-                padding: iconOnlyPadding,
-              );
-        }
-
-        var showSelectLabel = true;
-        var showDetectLabel = true;
-        var showDeleteLabel = true;
-        if (totalWidth(
-              showSelectLabel: showSelectLabel,
-              showDetectLabel: showDetectLabel,
-              showDeleteLabel: showDeleteLabel,
-            ) >
-            toolbarTextBudget) {
-          showDeleteLabel = false;
-        }
-        if (totalWidth(
-              showSelectLabel: showSelectLabel,
-              showDetectLabel: showDetectLabel,
-              showDeleteLabel: showDeleteLabel,
-            ) >
-            toolbarTextBudget) {
-          showSelectLabel = false;
-        }
-        if (totalWidth(
-              showSelectLabel: showSelectLabel,
-              showDetectLabel: showDetectLabel,
-              showDeleteLabel: showDeleteLabel,
-            ) >
-            toolbarTextBudget) {
-          showDetectLabel = false;
-        }
-
-        return _buildToolbarShell(
-          colorScheme: cs,
-          horizontalMargin: horizontalMargin,
-          padding: toolbarPadding,
-          maxWidth: availableWidth,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildSelectionToolbarSelectButton(
-                label: selectLabel,
-                icon: selectIcon,
-                showLabel: showSelectLabel,
-                padding: iconOnlyPadding,
-                colorScheme: cs,
-                allSelected: allSelected,
-              ),
-              SizedBox(width: itemGap),
-              _buildSelectionToolbarStreamButton(
-                label: l10n.providerDetailPageUseStreamingLabel,
-                padding: iconButtonPadding,
-                colorScheme: cs,
-              ),
-              SizedBox(width: itemGap),
-              _buildSelectionToolbarDetectButton(
-                l10n: l10n,
-                showLabel: showDetectLabel,
-                padding: showDetectLabel ? textButtonPadding : iconOnlyPadding,
-                colorScheme: cs,
-              ),
-              if (hasFailedDetectedModels) ...[
-                SizedBox(width: itemGap),
-                _buildSelectionToolbarDestructiveButton(
-                  label: deleteFailedLabel,
-                  icon: Lucide.CircleX,
-                  showLabel: false,
-                  padding: iconOnlyPadding,
-                  disabled: deleteFailedDisabled,
-                  colorScheme: cs,
-                  onTap: _confirmDeleteFailedDetectedModels,
+                    offset: 3,
+                    alignment: AlignmentDirectional.centerStart,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                IosCardPress(
+                  onTap: busy || _isDetecting ? null : _testConnection,
+                  baseColor: stale
+                      ? _cs.primary
+                      : context.appColors.surfaceFill,
+                  duration: handoffDuration(context, 200),
+                  pressedScale: .97,
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    height: 36,
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      maxWidth: 112,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        AnimatedOpacity(
+                          opacity: busy ? 0 : 1,
+                          duration: handoffDuration(context, 200),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _l.providerDetailPageTestButton,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: AppFontWeights.semibold,
+                                color: stale ? _cs.onPrimary : _cs.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (busy) _spinner(context, 14),
+                      ],
+                    ),
+                  ),
                 ),
               ],
-              SizedBox(width: itemGap),
-              _buildSelectionToolbarDestructiveButton(
-                label: l10n.providerDetailPageDeleteSelectedModelsButton,
-                icon: Lucide.Trash2,
-                showLabel: showDeleteLabel,
-                padding: iconOnlyPadding,
-                disabled: deleteDisabled,
-                colorScheme: cs,
-                onTap: _confirmDeleteSelectedModels,
-              ),
-            ],
+            ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildSelectionToolbarSelectButton({
-    required String label,
-    required IconData icon,
-    required bool showLabel,
-    required EdgeInsetsGeometry padding,
-    required ColorScheme colorScheme,
-    required bool allSelected,
-  }) {
-    return _buildToolbarTooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        child: _TactileRow(
-          pressedScale: 0.97,
-          haptics: false,
-          onTap: () {
-            if (allSelected) {
-              setState(() {
-                _selectedModels.clear();
-              });
-            } else {
-              _selectAll();
-            }
-          },
-          builder: (pressed) {
-            return Container(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: colorScheme.onSurface.withValues(alpha: 0.2),
-                ),
-                color: pressed
-                    ? colorScheme.onSurface.withValues(alpha: 0.06)
-                    : null,
-              ),
-              padding: padding,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 160),
-                    transitionBuilder: (child, anim) =>
-                        ScaleTransition(scale: anim, child: child),
+          _reveal(
+            context,
+            _test == _TestState.error,
+            Column(
+              children: [
+                _divider(context),
+                _ValueRow(
+                  _l.providerDetailRequestDetails,
+                  onTap: () => setState(() => _showDetails = !_showDetails),
+                  trailing: AnimatedRotation(
+                    turns: _showDetails ? .5 : 0,
+                    curve: _easeOut,
+                    duration: handoffDuration(context, 200),
                     child: Icon(
-                      icon,
-                      key: ValueKey(allSelected),
-                      size: 20,
-                      color: colorScheme.onSurface,
+                      Lucide.ChevronDown,
+                      size: 16,
+                      color: _muted(context),
                     ),
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: colorScheme.onSurface,
-                          fontSize: 14,
-                          fontWeight: AppFontWeights.semibold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSelectionToolbarStreamButton({
-    required String label,
-    required EdgeInsetsGeometry padding,
-    required ColorScheme colorScheme,
-  }) {
-    return _buildToolbarTooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        toggled: _detectUseStream,
-        child: _TactileRow(
-          pressedScale: 0.97,
-          haptics: false,
-          onTap: () => setState(() => _detectUseStream = !_detectUseStream),
-          builder: (pressed) {
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              padding: padding,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: colorScheme.onSurface.withValues(alpha: 0.2),
-                ),
-                color: pressed
-                    ? colorScheme.onSurface.withValues(alpha: 0.06)
-                    : (_detectUseStream
-                          ? colorScheme.onSurface.withValues(alpha: 0.08)
-                          : Colors.transparent),
-              ),
-              child: Center(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 160),
-                  transitionBuilder: (child, anim) =>
-                      ScaleTransition(scale: anim, child: child),
-                  child: Icon(
-                    _detectUseStream
-                        ? Lucide.AudioWaveform
-                        : Lucide.SquareEqual,
-                    key: ValueKey(_detectUseStream),
-                    size: 18,
-                    color: colorScheme.onSurface,
                   ),
                 ),
-              ),
-            );
-          },
-        ),
+                _reveal(
+                  context,
+                  _showDetails,
+                  Container(
+                    width: double.infinity,
+                    padding: _rowPadding,
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      color: context.appColors.surfaceFill,
+                    ),
+                    child: ProviderTestDetails(
+                      requestUrl: _requestUrl,
+                      baseUrl: _testBaseUrl,
+                      failure: _failure,
+                      inline: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
+      _ValueRow(
+        _l.providerDetailTestModel,
+        value: Text(_testModel ?? _l.providerDetailPageSelectModelButton),
+        onTap: busy ? null : _pickTestModel,
+      ),
+      _OptionRow(
+        _l.providerDetailPageUseStreamingLabel,
+        value: _detectUseStream,
+        onChanged: busy || _isDetecting ? null : _toggleStream,
+      ),
+    ]);
+  }
+
+  void _updateSearch() {
+    final next = _search.text.trim();
+    if (_query != next && _modelsScroll.hasClients) _modelsScroll.jumpTo(0);
+    setState(() => _query = next);
+  }
+
+  void _cancelSearch() {
+    _searchFocus.unfocus();
+    _search.clear();
+    _updateSearch();
+  }
+
+  Widget _buildModelsTab(SettingsProvider settings) {
+    if (!settings.providersOrder.contains(widget.keyName) &&
+        !settings.providerConfigs.containsKey(widget.keyName)) {
+      return Center(child: Text(_l.providerDetailPageProviderRemovedMessage));
+    }
+    final cfg = _beforeRemoval ?? _cfg;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final empty = cfg.models.isEmpty;
+    final query = _query.toLowerCase();
+    final models = query.isEmpty
+        ? cfg.models
+        : cfg.models.where((id) => id.toLowerCase().contains(query)).toList();
+    final failed = _failedDetectedModels(_cfg.models);
+    // The scaffold already follows the keyboard. Keep the dock above the
+    // home indicator throughout the last frames of an interactive dismissal.
+    final restingInset = MediaQuery.viewPaddingOf(context).bottom + 12;
+    final inset = math.max(8.0, restingInset - keyboard);
+    final mode = _isDetecting
+        ? _DockMode.progress
+        : _isSelectionMode
+        ? _DockMode.batch
+        : _DockMode.main;
+    return Stack(
+      children: [
+        if (!empty)
+          ReorderableListView.builder(
+            key: const PageStorageKey('provider-models'),
+            scrollController: _modelsScroll,
+            buildDefaultDragHandles: false,
+            padding: EdgeInsets.fromLTRB(8, _top, 8, inset + 116),
+            header: Column(
+              children: [
+                if (cfg.isFal)
+                  const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: FalCatalogNotice(),
+                  ),
+                _modelHeader(models.length),
+                if (models.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 28,
+                    ),
+                    child: Text(
+                      _l.providerDetailNoMatch(_query),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: _cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            itemCount: models.length,
+            onReorderItem: (from, to) {
+              if (_isSelectionMode ||
+                  _query.isNotEmpty ||
+                  _beforeRemoval != null) {
+                return;
+              }
+              final reordered = [...models];
+              reordered.insert(to, reordered.removeAt(from));
+              _settings.setProviderConfig(
+                widget.keyName,
+                _cfg.copyWith(models: reordered),
+              );
+            },
+            proxyDecorator: (child, index, animation) => ScaleTransition(
+              scale: animation.drive(Tween(begin: .98, end: 1.0)),
+              child: child,
+            ),
+            itemBuilder: (context, i) {
+              final id = models[i];
+              final leaving = _leaving.contains(id);
+              final restoring = _restoring.contains(id);
+              final row = Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: ReorderableDelayedDragStartListener(
+                  index: i,
+                  enabled:
+                      !_isSelectionMode &&
+                      _query.isEmpty &&
+                      _beforeRemoval == null,
+                  child: Slidable(
+                    key: ValueKey('model-$id'),
+                    enabled: !_isSelectionMode && !leaving,
+                    endActionPane: ActionPane(
+                      motion: const StretchMotion(),
+                      extentRatio: .41,
+                      children: [
+                        CustomSlidableAction(
+                          padding: EdgeInsets.zero,
+                          backgroundColor: Colors.transparent,
+                          onPressed: (_) => _removeModels({id}),
+                          child: Container(
+                            margin: const EdgeInsetsDirectional.only(start: 8),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              color: _cs.error.withValues(alpha: .08),
+                              border: Border.all(
+                                color: _cs.error.withValues(alpha: .22),
+                              ),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Lucide.Trash2,
+                                    size: 18,
+                                    color: _cs.error,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _l.providerDetailPageDeleteModelButton,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: _cs.error,
+                                      fontWeight: AppFontWeights.semibold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    child: _ModelCard(
+                      config: cfg,
+                      modelId: id,
+                      query: _query,
+                      selecting: _isSelectionMode,
+                      selected: _selectedModels.contains(id),
+                      onSelectionChanged: (value) {
+                        if (_isDetecting) return;
+                        setState(() {
+                          if (value) {
+                            _selectedModels.add(id);
+                          } else {
+                            _selectedModels.remove(id);
+                          }
+                        });
+                      },
+                      result: _detectionResults[id],
+                      error: _detectionErrorMessages[id],
+                      detecting: _currentDetectingModel == id,
+                      pending: _pendingModels.contains(id),
+                    ),
+                  ),
+                ),
+              );
+              return TweenAnimationBuilder<double>(
+                key: ValueKey('reorder-model-$id'),
+                tween: Tween(begin: restoring ? 0 : 1, end: leaving ? 0 : 1),
+                duration: handoffDuration(context, 260),
+                curve: _easeOut,
+                builder: (_, t, child) => ClipRect(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: t,
+                    child: IgnorePointer(
+                      ignoring: leaving,
+                      child: Opacity(opacity: t, child: child),
+                    ),
+                  ),
+                ),
+                child: row,
+              );
+            },
+          ),
+        if (empty)
+          _EmptyModels(
+            name: _name,
+            top: _top,
+            fal: cfg.isFal,
+            onFetch: () => _showModelPicker(context),
+            onAdd: () =>
+                showCreateModelSpecPage(context, providerKey: widget.keyName),
+          ),
+        if (!empty) ...[
+          _BottomFade(
+            height: math.max(80.0, restingInset + 86 - keyboard),
+            dock: true,
+          ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: inset,
+            child: _ModelDock(
+              mode: mode,
+              search: _search,
+              focus: _searchFocus,
+              searching: _searching,
+              onSearch: _updateSearch,
+              onCancel: _cancelSearch,
+              onAdd: () =>
+                  showCreateModelSpecPage(context, providerKey: widget.keyName),
+              onFetch: () => _showModelPicker(context),
+              stream: _detectUseStream,
+              onStream: _toggleStream,
+              selected: _selectedModels.length,
+              failed: failed.length,
+              onDelete: () => _removeModels({..._selectedModels}),
+              onDeleteFailed: () => _removeModels(failed),
+              onDetect: _startDetection,
+              completed: _completed,
+              total: _total,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
-  Widget _buildSelectionToolbarDetectButton({
-    required AppLocalizations l10n,
-    required bool showLabel,
-    required EdgeInsetsGeometry padding,
-    required ColorScheme colorScheme,
-  }) {
-    final disabled = _selectedModels.isEmpty;
-    final label = _isDetecting
-        ? l10n.providerDetailPageBatchDetecting
-        : l10n.providerDetailPageBatchDetectButton;
-    return _buildToolbarTooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        enabled: !disabled,
-        child: _TactileRow(
-          pressedScale: 0.97,
-          haptics: false,
-          onTap: disabled ? null : _startDetection,
-          builder: (pressed) {
-            return Container(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              decoration: BoxDecoration(
-                color: disabled
-                    ? colorScheme.onSurface.withValues(alpha: 0.1)
-                    : colorScheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              padding: padding,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    _isDetecting ? Lucide.Loader : Lucide.HeartPulse,
-                    size: 20,
-                    color: disabled
-                        ? colorScheme.onSurface.withValues(alpha: 0.5)
-                        : colorScheme.primary,
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: disabled
-                              ? colorScheme.onSurface.withValues(alpha: 0.5)
-                              : colorScheme.primary,
-                          fontSize: 14,
-                          fontWeight: AppFontWeights.semibold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
+  Widget _modelHeader(int count) {
+    final hideActions = _isSelectionMode || _searching;
+    return DefaultTextStyle(
+      style: TextStyle(
+        fontSize: 13,
+        height: 18 / 13,
+        color: _muted(context),
+        fontWeight: AppFontWeights.semibold,
       ),
-    );
-  }
-
-  Widget _buildSelectionToolbarDestructiveButton({
-    required String label,
-    required IconData icon,
-    required bool showLabel,
-    required EdgeInsetsGeometry padding,
-    required bool disabled,
-    required ColorScheme colorScheme,
-    required VoidCallback onTap,
-  }) {
-    return _buildToolbarTooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        enabled: !disabled,
-        child: _TactileRow(
-          pressedScale: 0.97,
-          haptics: false,
-          onTap: disabled ? null : onTap,
-          builder: (pressed) {
-            return Container(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              decoration: BoxDecoration(
-                color: disabled
-                    ? colorScheme.onSurface.withValues(alpha: 0.1)
-                    : colorScheme.error.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              padding: padding,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: disabled
-                        ? colorScheme.onSurface.withValues(alpha: 0.5)
-                        : colorScheme.error,
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: disabled
-                              ? colorScheme.onSurface.withValues(alpha: 0.5)
-                              : colorScheme.error,
-                          fontSize: 14,
-                          fontWeight: AppFontWeights.semibold,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsetsDirectional.only(start: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: _query.isNotEmpty
+                  ? Text(
+                      _l.providerDetailMatches(count),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    )
+                  : Row(
+                      children: [
+                        ProviderAvatar(
+                          providerKey: widget.keyName,
+                          displayName: _name,
+                          size: 18,
+                          iconScale: 12 / 18,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _name,
+                            style: TextStyle(color: _cs.onSurfaceVariant),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: Text('·'),
+                        ),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * .26,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _l.modelCatalogModelCount(count),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            IgnorePointer(
+              ignoring: hideActions,
+              child: AnimatedOpacity(
+                opacity: hideActions ? 0 : 1,
+                duration: handoffDuration(context, 200),
+                curve: _easeOut,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Tooltip(
+                      message: _l.providerDetailPageMultiSelectButton,
+                      child: IosCardPress(
+                        baseColor: Colors.transparent,
+                        onTap: _enterSelectionMode,
+                        child: Container(
+                          height: 36,
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * .35,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Lucide.CheckSquare,
+                                  size: 15,
+                                  color: _cs.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  _l.providerDetailPageMultiSelectButton,
+                                  style: TextStyle(color: _cs.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                    IosIconButton(
+                      icon: Lucide.Trash2,
+                      size: 17,
+                      minSize: 36,
+                      color: _cs.onSurfaceVariant,
+                      semanticLabel:
+                          _l.providerDetailPageDeleteAllModelsTooltip,
+                      tooltip: _l.providerDetailPageDeleteAllModelsTooltip,
+                      onTap: _deleteAllModels,
+                    ),
                   ],
-                ],
+                ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
@@ -2725,24 +2047,21 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     setState(() {
       _isSelectionMode = true;
       _selectedModels.clear();
+      _detectionResults.clear();
+      _detectionErrorMessages.clear();
     });
   }
 
   void _exitSelectionMode() {
     setState(() {
+      _detectionRun++;
+      _isDetecting = false;
       _isSelectionMode = false;
       _selectedModels.clear();
-    });
-  }
-
-  void _selectAll() {
-    final cfg = context.read<SettingsProvider>().getProviderConfig(
-      widget.keyName,
-      defaultName: widget.displayName,
-    );
-    setState(() {
-      _selectedModels.clear();
-      _selectedModels.addAll(cfg.models);
+      _detectionResults.clear();
+      _detectionErrorMessages.clear();
+      _pendingModels.clear();
+      _currentDetectingModel = null;
     });
   }
 
@@ -2755,6 +2074,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   }
 
   Future<void> _clearAssistantSelectionsForModels(
+    String providerKey,
     Set<String> modelIds,
     AssistantProvider assistantProvider,
     ChatService chatService,
@@ -2762,7 +2082,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     if (modelIds.isEmpty) return;
     try {
       for (final assistant in assistantProvider.assistants) {
-        if (assistant.chatModelProvider == widget.keyName &&
+        if (assistant.chatModelProvider == providerKey &&
             assistant.chatModelId != null &&
             modelIds.contains(assistant.chatModelId)) {
           await assistantProvider.updateAssistant(
@@ -2773,7 +2093,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       // Conversations can pin a model too.
       for (final modelId in modelIds) {
         await chatService.clearConversationModelOverrides(
-          providerKey: widget.keyName,
+          providerKey: providerKey,
           modelId: modelId,
         );
       }
@@ -2782,169 +2102,170 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         '[ProviderDetail] clear assistant model selections failed: $e\n$st',
         tag: 'Provider',
       );
-      assert(() {
-        debugPrint(
-          '[ProviderDetail] clear assistant model selections failed: $e',
-        );
-        return true;
-      }());
     }
   }
 
-  Future<void> _confirmDeleteSelectedModels() async {
-    if (_selectedModels.isEmpty || _isDetecting) return;
-    final l10n = AppLocalizations.of(context)!;
-    final modelsToDelete = Set<String>.from(_selectedModels);
-    await _confirmDeleteModels(
-      modelsToDelete,
-      l10n.providerDetailPageDeleteSelectedModelsConfirm(modelsToDelete.length),
-    );
-  }
-
-  Future<void> _confirmDeleteFailedDetectedModels() async {
-    if (_isDetecting) return;
-    final settings = context.read<SettingsProvider>();
-    final cfg = settings.getProviderConfig(
-      widget.keyName,
-      defaultName: widget.displayName,
-    );
-    final modelsToDelete = _failedDetectedModels(cfg.models);
-    if (modelsToDelete.isEmpty) return;
-    final l10n = AppLocalizations.of(context)!;
-    await _confirmDeleteModels(
-      modelsToDelete,
-      l10n.providerDetailPageDeleteFailedDetectedModelsConfirm(
-        modelsToDelete.length,
-      ),
-    );
-  }
-
-  Future<void> _confirmDeleteModels(
-    Set<String> modelsToDelete,
-    String confirmMessage,
-  ) async {
-    if (modelsToDelete.isEmpty) return;
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: context.overlaySurface,
-        title: Text(l10n.providerDetailPageConfirmDeleteTitle),
-        content: Text(confirmMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.providerDetailPageCancelButton),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              l10n.providerDetailPageDeleteButton,
-              style: TextStyle(color: cs.error),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    if (!mounted) return;
-
-    final settings = context.read<SettingsProvider>();
-    final assistantProvider = context.read<AssistantProvider>();
-    final chatService = context.read<ChatService>();
-    final deletedCount = await settings.deleteModels(
-      widget.keyName,
-      modelsToDelete,
-    );
-    await _clearAssistantSelectionsForModels(
-      modelsToDelete,
-      assistantProvider,
-      chatService,
-    );
-    if (!mounted) return;
+  Future<void> _removeModels(Set<String> ids) async {
+    if (ids.isEmpty || _isDetecting || _beforeRemoval != null) return;
+    final host = Navigator.of(context).context;
+    final settings = _settings;
+    final before = _cfg;
+    final removed = RemovedProviderModels(before, ids);
+    final assistant = context.read<AssistantProvider>();
+    final chat = context.read<ChatService>();
+    final l10n = _l;
+    final selection = _selectedModels.intersection(ids);
+    final wasSelecting = _isSelectionMode;
+    final results = {
+      for (final id in ids)
+        if (_detectionResults.containsKey(id)) id: _detectionResults[id]!,
+    };
+    final errors = {
+      for (final id in ids)
+        if (_detectionErrorMessages.containsKey(id))
+          id: _detectionErrorMessages[id]!,
+    };
+    final duration = handoffDuration(context, 260);
     setState(() {
-      _selectedModels.clear();
-      _detectionResults.removeWhere((id, _) => modelsToDelete.contains(id));
-      _detectionErrorMessages.removeWhere(
-        (id, _) => modelsToDelete.contains(id),
-      );
-      _pendingModels.removeAll(modelsToDelete);
-      if (_currentDetectingModel != null &&
-          modelsToDelete.contains(_currentDetectingModel)) {
-        _currentDetectingModel = null;
-      }
-      _isSelectionMode = false;
+      _beforeRemoval = before;
+      _leaving = ids;
+      _restoring = {};
     });
-    if (deletedCount > 0) {
+    // Keep the outgoing rows just long enough to finish their height transition.
+    final animation = Future<void>.delayed(duration);
+    final int count;
+    try {
+      count = await settings.deleteModels(before.id, ids);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _beforeRemoval = null;
+          _leaving = {};
+        });
+      }
+      if (!host.mounted) return;
       showAppSnackBar(
-        context,
-        message: l10n.providerDetailPageSelectedModelsDeletedSnackbar(
-          deletedCount,
-        ),
-        type: NotificationType.info,
+        host,
+        message: l10n.modelDetailSheetSaveFailedMessage,
+        type: NotificationType.error,
       );
+      return;
     }
+    await _clearAssistantSelectionsForModels(before.id, ids, assistant, chat);
+    await animation;
+    if (mounted) {
+      setState(() {
+        _beforeRemoval = null;
+        _leaving = {};
+        _selectedModels.removeAll(ids);
+        _detectionResults.removeWhere((id, _) => ids.contains(id));
+        _detectionErrorMessages.removeWhere((id, _) => ids.contains(id));
+        if (_cfg.models.isEmpty) {
+          _isSelectionMode = false;
+          _search.clear();
+          _query = '';
+        }
+      });
+    }
+    // Reference cleanup may finish after the user has left this page.
+    if (count == 0 || !host.mounted) return;
+    showAppSnackBar(
+      host,
+      message: l10n.providerDetailPageSelectedModelsDeletedSnackbar(count),
+      type: NotificationType.success,
+      duration: const Duration(seconds: 5),
+      actionLabel: l10n.providerDetailPageUndoButton,
+      onAction: () async {
+        // setProviderConfig notifies before the storage write completes.
+        // Start expanding the rows on that first frame.
+        if (mounted) _restoring = ids;
+        final Set<String> restored;
+        try {
+          restored = await removed.restore(settings);
+        } catch (_) {
+          if (!host.mounted) return;
+          _restoring = {};
+          showAppSnackBar(
+            host,
+            message: l10n.modelDetailSheetSaveFailedMessage,
+            type: NotificationType.error,
+          );
+          return;
+        }
+        if (restored.isEmpty) {
+          _restoring = {};
+          return;
+        }
+        if (mounted && wasSelecting && !_isDetecting && !_searching) {
+          setState(() {
+            _isSelectionMode = true;
+            _selectedModels.addAll(selection.intersection(restored));
+            for (final id in restored) {
+              if (results[id] case final result?) {
+                _detectionResults[id] = result;
+              }
+              if (errors[id] case final error?) {
+                _detectionErrorMessages[id] = error;
+              }
+            }
+          });
+        }
+        if (!host.mounted) return;
+        showAppSnackBar(
+          host,
+          message: l10n.providerDetailRestored,
+          type: NotificationType.success,
+        );
+        await Future<void>.delayed(duration);
+        if (mounted && identical(_restoring, ids)) _restoring = {};
+      },
+    );
   }
 
   Future<void> _startDetection() async {
-    if (_selectedModels.isEmpty || _isDetecting) return;
-
-    final modelsToTest = Set<String>.from(_selectedModels);
-
+    if (_selectedModels.isEmpty || _isDetecting || _beforeRemoval != null) {
+      return;
+    }
+    final cfg = _cfg;
+    final models = cfg.models.where(_selectedModels.contains).toList();
+    final run = ++_detectionRun;
     setState(() {
       _isDetecting = true;
-      _detectionResults.removeWhere((id, _) => modelsToTest.contains(id));
-      _detectionErrorMessages.removeWhere((id, _) => modelsToTest.contains(id));
-      _pendingModels.clear();
-      _pendingModels.addAll(modelsToTest);
-      _currentDetectingModel = null;
+      _completed = 0;
+      _total = models.length;
+      _detectionResults.clear();
+      _detectionErrorMessages.clear();
+      _pendingModels
+        ..clear()
+        ..addAll(models);
     });
-
-    final cfg = context.read<SettingsProvider>().getProviderConfig(
-      widget.keyName,
-      defaultName: widget.displayName,
-    );
-
-    // 顺序检测,防止并发导致API被封锁
-    for (final modelId in modelsToTest) {
-      if (mounted) {
-        setState(() {
-          _currentDetectingModel = modelId;
-          _pendingModels.remove(modelId);
-        });
-      }
-
+    // Keep the existing sequential request pacing.
+    for (final id in models) {
+      if (!mounted || run != _detectionRun) return;
+      setState(() {
+        _currentDetectingModel = id;
+        _pendingModels.remove(id);
+      });
+      ProviderTestFailure? failure;
       try {
         await ProviderManager.testConnection(
           cfg,
-          modelId,
+          id,
           useStream: _detectUseStream,
         );
-        if (mounted) {
-          setState(() {
-            _detectionResults[modelId] = true;
-            _detectionErrorMessages.remove(modelId);
-          });
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() {
-            _detectionResults[modelId] = false;
-            _detectionErrorMessages[modelId] = e.toString();
-          });
-        }
+      } catch (error) {
+        failure = ProviderTestFailure(error);
       }
-      await Future.delayed(const Duration(milliseconds: 500));
-    }
-
-    if (mounted) {
+      if (!mounted || run != _detectionRun) return;
       setState(() {
-        _isDetecting = false;
         _currentDetectingModel = null;
-        _pendingModels.clear();
+        _detectionResults[id] = failure == null;
+        if (failure != null) _detectionErrorMessages[id] = failure.inlineReason;
+        _completed++;
       });
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     }
+    if (mounted && run == _detectionRun) setState(() => _isDetecting = false);
   }
 
   Future<void> _deleteAllModels() async {
@@ -2984,6 +2305,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     final modelsToDelete = Set<String>.from(cfg.models);
     await settings.deleteModels(widget.keyName, modelsToDelete);
     await _clearAssistantSelectionsForModels(
+      cfg.id,
       modelsToDelete,
       assistantProvider,
       chatService,
@@ -2998,19 +2320,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       _isSelectionMode = false;
     });
   }
-
-  Future<void> _openTestDialog() async {
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => _ConnectionTestDialog(
-        providerKey: widget.keyName,
-        providerDisplayName: widget.displayName,
-      ),
-    );
-  }
-
-  // _saveNetwork moved to ProviderNetworkPage
 
   Future<void> _showModelPicker(BuildContext context) async {
     final cfg = context.read<SettingsProvider>().getProviderConfig(
@@ -3029,514 +2338,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   }
 }
 
-class _ModelCard extends StatelessWidget {
-  const _ModelCard({
-    required this.config,
-    required this.providerKey,
-    required this.modelId,
-    this.isSelectionMode = false,
-    this.isSelected = false,
-    this.onSelectionChanged,
-    this.detectionResult,
-    this.detectionErrorMessage,
-    this.isDetecting = false,
-    this.isPending = false,
-  });
-  final ProviderConfig config;
-  final String providerKey;
-  final String modelId;
-  final bool isSelectionMode;
-  final bool isSelected;
-  final ValueChanged<bool>? onSelectionChanged;
-  final bool? detectionResult;
-  final String? detectionErrorMessage;
-  final bool isDetecting;
-  final bool isPending;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final model = ModelSpecResolver.instance.spec(config, modelId);
-    final displayName = model.displayName.trim();
-    final selected = isSelectionMode && isSelected;
-    void edit() => showModelSpecEditPage(
-      context,
-      providerKey: providerKey,
-      modelKey: modelId,
-    );
-
-    final Widget? detectionIndicator = isDetecting
-        ? SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
-          )
-        : isPending
-        ? Container(
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: cs.onSurface.withValues(alpha: 0.3),
-                width: 2,
-              ),
-            ),
-          )
-        : detectionResult != null
-        ? MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: Tooltip(
-              message: detectionResult!
-                  ? l10n.providerDetailPageDetectSuccess
-                  : (detectionErrorMessage ??
-                        l10n.providerDetailPageDetectFailed),
-              child: Icon(
-                detectionResult! ? Lucide.CheckCircle : Lucide.XCircle,
-                size: 16,
-                color: detectionResult! ? context.appColors.success : cs.error,
-              ),
-            ),
-          )
-        : null;
-    return Semantics(
-      selected: isSelectionMode ? isSelected : null,
-      child: IosCardPress(
-        onTap: isSelectionMode
-            ? () => onSelectionChanged?.call(!isSelected)
-            : edit,
-        haptics: false,
-        baseColor: selected
-            ? Color.alphaBlend(
-                cs.primary.withValues(
-                  alpha: Theme.of(context).brightness == Brightness.dark
-                      ? .16
-                      : .10,
-                ),
-                cs.surface,
-              )
-            : cs.surface,
-        borderRadius: BorderRadius.circular(12),
-        padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 2, 2),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            children: [
-              if (isSelectionMode) ...[
-                IosCheckbox(
-                  value: isSelected,
-                  onChanged: onSelectionChanged,
-                  size: 18,
-                  hitTestSize: 32,
-                ),
-                const SizedBox(width: 6),
-              ],
-              CurrentModelIcon(
-                providerKey: providerKey,
-                modelId: modelId,
-                size: 22,
-                iconScale: 16 / 22,
-                withBackground: false,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  overflowAlignment: OverflowBarAlignment.start,
-                  spacing: 8,
-                  overflowSpacing: 4,
-                  children: [
-                    Text(
-                      displayName.isEmpty ? modelId : displayName,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.33,
-                        color: selected ? cs.primary : cs.onSurface,
-                        fontWeight: selected
-                            ? AppFontWeights.semibold
-                            : AppFontWeights.medium,
-                      ),
-                    ),
-                    ModelCapsulesRow.providerList(
-                      model: mediaCapsuleModel(config, model),
-                      mobile: true,
-                    ),
-                  ],
-                ),
-              ),
-              if (detectionIndicator != null) ...[
-                const SizedBox(width: 8),
-                detectionIndicator,
-              ],
-              if (!isSelectionMode) ...[
-                const SizedBox(width: 4),
-                IosIconButton(
-                  icon: Lucide.Settings2,
-                  size: 17,
-                  minSize: 44,
-                  visualSize: 30,
-                  borderRadius: 9,
-                  padding: EdgeInsets.zero,
-                  color: cs.onSurface.withValues(alpha: .56),
-                  semanticLabel: l10n.providerDetailPageEditTooltip,
-                  onTap: edit,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ConnectionTestDialog extends StatefulWidget {
-  const _ConnectionTestDialog({
-    required this.providerKey,
-    required this.providerDisplayName,
-  });
-  final String providerKey;
-  final String providerDisplayName;
-
-  @override
-  State<_ConnectionTestDialog> createState() => _ConnectionTestDialogState();
-}
-
-enum _TestState { idle, loading, success, error }
-
-class _ConnectionTestDialogState extends State<_ConnectionTestDialog> {
-  String? _selectedModelId;
-  _TestState _state = _TestState.idle;
-  ProviderTestFailure? _failure;
-  String _requestUrl = '';
-  String _testBaseUrl = '';
-  int _latencyMs = 0;
-  bool _useStream = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    final title = l10n.providerDetailPageTestConnectionTitle;
-    final canTest = _selectedModelId != null && _state != _TestState.loading;
-    return Dialog(
-      backgroundColor: context.overlaySurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Center(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: AppFontWeights.emphasis,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildBody(context, cs, l10n),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(l10n.providerDetailPageCancelButton),
-                  ),
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: canTest ? _doTest : null,
-                    style: TextButton.styleFrom(
-                      foregroundColor: canTest
-                          ? cs.primary
-                          : cs.onSurface.withValues(alpha: 0.4),
-                    ),
-                    child: Text(l10n.providerDetailPageTestButton),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBody(
-    BuildContext context,
-    ColorScheme cs,
-    AppLocalizations l10n,
-  ) {
-    switch (_state) {
-      case _TestState.idle:
-        return _buildIdle(context, cs, l10n);
-      case _TestState.loading:
-        return _buildLoading(context, cs, l10n);
-      case _TestState.success:
-        return _buildResult(
-          context,
-          cs,
-          l10n,
-          success: true,
-          message: l10n.providerDetailPageTestSuccessWithLatency(
-            _latencyMs.toString(),
-          ),
-        );
-      case _TestState.error:
-        return _buildResult(
-          context,
-          cs,
-          l10n,
-          success: false,
-          message: l10n.providerDetailPageTestFailedWithCode(
-            _failure?.summary ?? '',
-          ),
-        );
-    }
-  }
-
-  Widget _buildIdle(
-    BuildContext context,
-    ColorScheme cs,
-    AppLocalizations l10n,
-  ) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (_selectedModelId == null)
-          TextButton(
-            onPressed: _pickModel,
-            child: Text(l10n.providerDetailPageSelectModelButton),
-          )
-        else
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CurrentModelIcon(
-                providerKey: widget.providerKey,
-                modelId: _selectedModelId,
-                size: 24,
-                iconScale: .62,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  _selectedModelId!,
-                  style: TextStyle(fontWeight: AppFontWeights.semibold),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 10),
-              TextButton(
-                onPressed: _pickModel,
-                child: Text(l10n.providerDetailPageChangeButton),
-              ),
-            ],
-          ),
-        if (_selectedModelId != null) ...[
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                l10n.providerDetailPageUseStreamingLabel,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: cs.onSurface.withValues(alpha: 0.9),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IosSwitch(
-                value: _useStream,
-                onChanged: (v) => setState(() => _useStream = v),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildLoading(
-    BuildContext context,
-    ColorScheme cs,
-    AppLocalizations l10n,
-  ) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (_selectedModelId != null)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CurrentModelIcon(
-                providerKey: widget.providerKey,
-                modelId: _selectedModelId,
-                size: 24,
-                iconScale: .62,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  _selectedModelId!,
-                  style: TextStyle(fontWeight: AppFontWeights.semibold),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(height: 16),
-        const LinearProgressIndicator(minHeight: 4),
-        const SizedBox(height: 12),
-        Text(
-          l10n.providerDetailPageTestingMessage,
-          style: TextStyle(color: cs.onSurface.withValues(alpha: 0.7)),
-        ),
-        ProviderTestDetails(requestUrl: _requestUrl, baseUrl: _testBaseUrl),
-      ],
-    );
-  }
-
-  Widget _buildResult(
-    BuildContext context,
-    ColorScheme cs,
-    AppLocalizations l10n, {
-    required bool success,
-    required String message,
-  }) {
-    final color = success ? context.appColors.success : cs.error;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (_selectedModelId != null)
-          _TactileRow(
-            pressedScale: 0.98,
-            haptics: false,
-            onTap: _pickModel,
-            builder: (_) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    CurrentModelIcon(
-                      providerKey: widget.providerKey,
-                      modelId: _selectedModelId,
-                      size: 24,
-                      iconScale: .62,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _selectedModelId!,
-                        style: TextStyle(fontWeight: AppFontWeights.semibold),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Lucide.ChevronDown,
-                      size: 16,
-                      color: cs.onSurface.withValues(alpha: 0.7),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        const SizedBox(height: 14),
-        Text(
-          message,
-          style: TextStyle(
-            color: color,
-            fontSize: 14,
-            fontWeight: AppFontWeights.semibold,
-          ),
-        ),
-        ProviderTestDetails(
-          requestUrl: _requestUrl,
-          baseUrl: _testBaseUrl,
-          failure: _failure,
-        ),
-      ],
-    );
-  }
-
-  Future<void> _pickModel() async {
-    final selected = await showModelPickerForTest(
-      context,
-      widget.providerKey,
-      widget.providerDisplayName,
-      initialModelId: _selectedModelId,
-    );
-    if (selected != null) {
-      setState(() {
-        _selectedModelId = selected;
-        _state = _TestState.idle;
-        _failure = null;
-      });
-    }
-  }
-
-  Future<void> _doTest() async {
-    if (_selectedModelId == null) return;
-    final cfg = context.read<SettingsProvider>().getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
-    final stopwatch = Stopwatch()..start();
-    setState(() {
-      _state = _TestState.loading;
-      _failure = null;
-      _testBaseUrl = cfg.baseUrl;
-      _requestUrl = ProviderManager.connectionTestUrl(
-        cfg,
-        _selectedModelId!,
-        useStream: _useStream,
-      );
-    });
-    try {
-      await ProviderManager.testConnection(
-        cfg,
-        _selectedModelId!,
-        useStream: _useStream,
-        onRequestUrl: (url) {
-          if (mounted) setState(() => _requestUrl = url);
-        },
-      );
-      if (!mounted) return;
-      setState(() {
-        _latencyMs = stopwatch.elapsedMilliseconds;
-        _state = _TestState.success;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _state = _TestState.error;
-        _failure = ProviderTestFailure(e);
-      });
-    } finally {
-      stopwatch.stop();
-    }
-  }
-}
-
 Future<String?> showModelPickerForTest(
   BuildContext context,
   String providerKey,
@@ -3550,244 +2351,4 @@ Future<String?> showModelPickerForTest(
     initialModelId: initialModelId,
   );
   return sel?.modelId;
-}
-
-// Using flutter_slidable for reliable swipe actions with confirm + undo.
-
-// Legacy page-based implementations removed in favor of swipeable PageView tabs.
-
-// Top-level tactile row used by iOS-style lists here
-class _TactileRow extends StatefulWidget {
-  const _TactileRow({
-    required this.builder,
-    this.onTap,
-    this.pressedScale = 1.00,
-    this.haptics = true,
-  });
-  final Widget Function(bool pressed) builder;
-  final VoidCallback? onTap;
-  final double pressedScale;
-  final bool haptics;
-  @override
-  State<_TactileRow> createState() => _TactileRowState();
-}
-
-// Icon-only tactile button for AppBar (no ripple, slight press scale)
-class _TactileIconButton extends StatefulWidget {
-  const _TactileIconButton({
-    required this.icon,
-    required this.color,
-    required this.onTap,
-    this.semanticLabel,
-    this.size = 22,
-  });
-
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-  final String? semanticLabel;
-  final double size;
-
-  @override
-  State<_TactileIconButton> createState() => _TactileIconButtonState();
-}
-
-class _TactileIconButtonState extends State<_TactileIconButton> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = widget.color;
-    final pressColor = base.withValues(alpha: 0.7);
-    final icon = Icon(
-      widget.icon,
-      size: widget.size,
-      color: _pressed ? pressColor : base,
-      semanticLabel: widget.semanticLabel,
-    );
-
-    return Semantics(
-      button: true,
-      label: widget.semanticLabel,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _pressed ? 0.95 : 1.0,
-          duration: const Duration(milliseconds: 100),
-          curve: Curves.easeOut,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: icon,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TactileRowState extends State<_TactileRow> {
-  bool _pressed = false;
-  void _setPressed(bool v) {
-    if (_pressed != v) setState(() => _pressed = v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: widget.onTap == null ? null : (_) => _setPressed(true),
-      onTapUp: widget.onTap == null ? null : (_) => _setPressed(false),
-      onTapCancel: widget.onTap == null ? null : () => _setPressed(false),
-      onTap: widget.onTap == null
-          ? null
-          : () {
-              if (widget.haptics &&
-                  context.read<SettingsProvider>().hapticsOnListItemTap) {
-                Haptics.soft();
-              }
-              widget.onTap!.call();
-            },
-      child: AnimatedScale(
-        scale: _pressed ? widget.pressedScale : 1.0,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOutCubic,
-        child: widget.builder(_pressed),
-      ),
-    );
-  }
-}
-
-// Bottom tactile tabs (two items) without ripple
-class _BottomTabs extends StatelessWidget {
-  const _BottomTabs({
-    required this.index,
-    required this.leftIcon,
-    required this.leftLabel,
-    required this.rightIcon,
-    required this.rightLabel,
-    required this.onSelect,
-  });
-  final int index;
-  final IconData leftIcon;
-  final String leftLabel;
-  final IconData rightIcon;
-  final String rightLabel;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? Colors.transparent : cs.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.18 : 0.12),
-          width: 0.8,
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: _BottomTabItem(
-              icon: leftIcon,
-              label: leftLabel,
-              selected: index == 0,
-              onTap: () => onSelect(0),
-            ),
-          ),
-          Expanded(
-            child: _BottomTabItem(
-              icon: rightIcon,
-              label: rightLabel,
-              selected: index == 1,
-              onTap: () => onSelect(1),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BottomTabItem extends StatefulWidget {
-  const _BottomTabItem({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  State<_BottomTabItem> createState() => _BottomTabItemState();
-}
-
-class _BottomTabItemState extends State<_BottomTabItem> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final baseColor = cs.onSurface.withValues(alpha: 0.7);
-    final selColor = cs.primary;
-    final target = widget.selected ? selColor : baseColor;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: () {
-        Haptics.soft();
-        widget.onTap();
-      },
-      child: TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: target),
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        builder: (context, color, _) {
-          final c = color ?? baseColor;
-          return AnimatedScale(
-            scale: _pressed ? 0.95 : 1.0,
-            duration: const Duration(milliseconds: 110),
-            curve: Curves.easeOutCubic,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(widget.icon, size: 20, color: c),
-                  const SizedBox(height: 4),
-                  AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: AppFontWeights.semibold,
-                      color: c,
-                    ),
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
 }

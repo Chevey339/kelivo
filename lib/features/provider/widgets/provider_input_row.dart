@@ -25,6 +25,8 @@ class ProviderInputRow extends StatefulWidget {
     this.onChanged,
     this.onTrailingTap,
     this.desktop = false,
+    this.inCard = false,
+    this.revealThrough,
     this.onSubmitted,
   });
 
@@ -47,6 +49,9 @@ class ProviderInputRow extends StatefulWidget {
   final VoidCallback? onTrailingTap;
   final ValueChanged<String>? onSubmitted;
   final bool desktop;
+  final bool inCard;
+  // For the base URL, keep the preview below the connection card above the keyboard.
+  final GlobalKey? revealThrough;
 
   @override
   State<ProviderInputRow> createState() => _ProviderInputRowState();
@@ -88,13 +93,13 @@ class _ProviderInputRowState extends State<ProviderInputRow>
 
   void _onFocus() {
     _refresh();
-    _ensureVisible();
+    _ensureVisible(focusing: true);
   }
 
   @override
-  void didChangeMetrics() => _ensureVisible();
+  void didChangeMetrics() => _ensureVisible(focusing: true);
 
-  void _ensureVisible() {
+  void _ensureVisible({bool focusing = false}) {
     if (widget.desktop || !_focus.hasFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_focus.hasFocus) return;
@@ -103,14 +108,24 @@ class _ProviderInputRowState extends State<ProviderInputRow>
           ? helper.size.height
           : 0.0;
       if (height != _helperHeight) setState(() => _helperHeight = height);
-      final rowContext = _rowKey.currentContext;
+      final rowContext =
+          widget.revealThrough?.currentContext ?? _rowKey.currentContext;
       if (rowContext != null) {
+        // Scaffold consumes viewInsets when resizing for the keyboard.
+        final alignKey =
+            focusing &&
+            widget.inCard &&
+            widget.trailing == TrailingKind.eye &&
+            View.of(context).viewInsets.bottom > 0;
         Scrollable.ensureVisible(
           rowContext,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          alignment: 1,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          // Keep the rest of the connection card visible when editing the key.
+          alignment: alignKey ? .32 : 1,
+          alignmentPolicy: alignKey
+              ? ScrollPositionAlignmentPolicy.explicit
+              : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
         );
       }
     });
@@ -148,7 +163,26 @@ class _ProviderInputRowState extends State<ProviderInputRow>
             ? l10n.providerDetailPageShowTooltip
             : l10n.providerDetailPageHideTooltip,
         onPressed: widget.onTrailingTap,
-        icon: Icon(widget.obscure ? Lucide.Eye : Lucide.EyeOff, size: 18),
+        icon: widget.inCard
+            ? AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                switchInCurve: const Cubic(.16, 1, .3, 1),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: animation.drive(Tween(begin: .6, end: 1.0)),
+                    child: child,
+                  ),
+                ),
+                child: Icon(
+                  widget.obscure ? Lucide.Eye : Lucide.EyeOff,
+                  key: ValueKey(widget.obscure),
+                  size: 18,
+                ),
+              )
+            : Icon(widget.obscure ? Lucide.Eye : Lucide.EyeOff, size: 18),
       );
     } else if (_focus.hasFocus &&
         widget.controller.text.isNotEmpty &&
@@ -178,6 +212,7 @@ class _ProviderInputRowState extends State<ProviderInputRow>
         icon: Icon(Lucide.RotateCcw, size: 18, color: cs.primary),
       );
     }
+    if (widget.inCard) return _cardField(cs, suffix);
     final left = widget.desktop ? 2.0 : 12.0;
     return Column(
       key: _rowKey,
@@ -281,6 +316,118 @@ class _ProviderInputRowState extends State<ProviderInputRow>
             ),
           ),
       ],
+    );
+  }
+
+  Widget _cardField(ColorScheme cs, Widget? suffix) {
+    final focused = _focus.hasFocus;
+    final error = widget.errorText;
+    final key = widget.controller.text;
+    // The editable field stays a password field, including its platform IME
+    // and semantics. Only the unfocused preview reveals a partial identifier.
+    final preview = widget.obscure && !focused && key.length >= 12;
+    final style = TextStyle(
+      fontFamily: 'monospace',
+      fontFamilyFallback: const ['Menlo', 'Consolas'],
+      letterSpacing: -.14,
+      fontSize: 14,
+      height: 22 / 14,
+      color: widget.enabled ? cs.onSurface : cs.onSurfaceVariant,
+    );
+    return GestureDetector(
+      key: _rowKey,
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.enabled ? _focus.requestFocus : null,
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 140),
+        curve: Curves.ease,
+        constraints: const BoxConstraints(minHeight: 56),
+        margin: const EdgeInsets.all(4),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 7, 1.5, 7),
+        foregroundDecoration: error == null
+            ? null
+            : BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(width: 1.5, color: cs.error),
+              ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.label!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 16 / 12,
+                      fontWeight: AppFontWeights.medium,
+                      color: focused ? cs.onSurface : cs.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Stack(
+                    alignment: AlignmentDirectional.centerStart,
+                    children: [
+                      Opacity(
+                        opacity: preview ? 0 : 1,
+                        child: TextField(
+                          controller: widget.controller,
+                          focusNode: _focus,
+                          enabled: widget.enabled,
+                          obscureText: widget.obscure,
+                          keyboardType: widget.keyboardType,
+                          autocorrect: false,
+                          enableSuggestions: widget.enableSuggestions,
+                          onChanged: widget.onChanged,
+                          onSubmitted: widget.onSubmitted,
+                          style: style,
+                          decoration: InputDecoration.collapsed(
+                            hintText: widget.hint,
+                            hintStyle: style.copyWith(
+                              color: cs.onSurface.withValues(alpha: .42),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (preview)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                '${key.substring(0, 3)}••••••••••••••••${key.substring(key.length - 4)}',
+                                style: style,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (error != null)
+                    Text(
+                      error,
+                      style: TextStyle(fontSize: 12, color: cs.error),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (suffix != null)
+              SizedBox.square(
+                dimension: 36,
+                child: IconTheme.merge(
+                  data: IconThemeData(color: cs.onSurfaceVariant),
+                  child: suffix,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

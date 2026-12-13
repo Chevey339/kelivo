@@ -123,7 +123,7 @@ Finder get baseField => find
     )
     .first;
 Future<void> edit(WidgetTester tester, String value) async {
-  await tester.ensureVisible(baseField);
+  await Scrollable.ensureVisible(tester.element(baseField), alignment: .45);
   await tester.enterText(baseField, value);
   await tester.pumpAndSettle();
 }
@@ -184,9 +184,11 @@ void main() {
       find.textContaining('/images/generations', findRichText: true),
       findsNothing,
     );
+    await tester.tap(find.text('Relay'));
+    await tester.pumpAndSettle();
     await expectInputConfiguration(
       tester,
-      providerField('Name'),
+      find.byKey(const ValueKey('provider-name')),
       enableSuggestions: true,
     );
     await expectInputConfiguration(
@@ -245,7 +247,10 @@ void main() {
         if (adding) {
           await tester.tap(find.text('Google').first);
         } else {
-          await tester.ensureVisible(find.byTooltip('Show'));
+          await Scrollable.ensureVisible(
+            tester.element(find.byTooltip('Show')),
+            alignment: .45,
+          );
           await tester.tap(find.byTooltip('Show'));
         }
         await tester.pumpAndSettle();
@@ -287,6 +292,46 @@ void main() {
     );
   }
 
+  formTest(
+    'mobile commits a focused URL before changing protocol or hiding it',
+    (tester) async {
+      final settings = await mount(tester, false);
+      Future<void> tap(Finder target) async {
+        await Scrollable.ensureVisible(tester.element(target), alignment: .5);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await edit(tester, 'https://new.example.com/responses');
+      await tap(find.text('Gemini'));
+      final saved = settings.getProviderConfig('Relay');
+      expect(saved.kind, ProviderKind.google);
+      expect(saved.baseUrl, 'https://new.example.com/v1');
+      expect(saved.chatPath, '/responses');
+      expect(tester.widget<TextField>(baseField).focusNode!.hasFocus, isFalse);
+
+      await edit(tester, 'https://other.example.com/v1beta');
+      await tap(
+        find.byWidgetPredicate(
+          (w) => w is IosSwitch && w.semanticLabel == 'Vertex AI',
+        ),
+      );
+      expect(find.byType(ProviderBaseUrlField), findsNothing);
+      expect(
+        settings.getProviderConfig('Relay').baseUrl,
+        'https://other.example.com/v1beta',
+      );
+      await tap(find.text('OpenAI'));
+      await edit(tester, 'https://final.example.com/v1');
+      await tap(find.text('Gemini'));
+      expect(find.byType(ProviderBaseUrlField), findsNothing);
+      expect(
+        settings.getProviderConfig('Relay').baseUrl,
+        'https://final.example.com/v1',
+      );
+    },
+  );
+
   for (final swipe in [false, true]) {
     formTest('mobile saves the URL before opening models with swipe=$swipe', (
       tester,
@@ -295,7 +340,7 @@ void main() {
       await edit(tester, 'https://edited.example.com/v3');
       if (swipe) {
         await tester.dragFrom(
-          tester.getTopRight(find.byType(PageView)) + const Offset(-8, 12),
+          tester.getTopRight(find.byType(PageView)) + const Offset(-8, 95),
           const Offset(-380, 0),
         );
       } else {
@@ -310,7 +355,10 @@ void main() {
         settings.getProviderConfig('Relay').baseUrl,
         'https://edited.example.com/v3',
       );
-      expect(find.text('test-model').hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('model-test-model')).hitTestable(),
+        findsOneWidget,
+      );
     });
   }
   formTest('mobile model tab keeps auto-version undo usable', (tester) async {
@@ -652,7 +700,7 @@ void main() {
           enableSuggestions: false,
           obscureText: true,
         );
-        await tester.ensureVisible(keyRow);
+        await Scrollable.ensureVisible(tester.element(keyRow), alignment: .45);
         await tester.tap(
           find.descendant(of: keyRow, matching: find.byType(IconButton)),
         );
@@ -666,9 +714,15 @@ void main() {
         expect(key.obscureText, isFalse);
         expect(key.style!.fontFamily, 'monospace');
         if (!desktop) {
+          await Scrollable.ensureVisible(
+            tester.element(find.text('Relay')),
+            alignment: .45,
+          );
+          await tester.tap(find.text('Relay'));
+          await tester.pumpAndSettle();
           await expectInputConfiguration(
             tester,
-            providerField('Name'),
+            find.byKey(const ValueKey('provider-name')),
             enableSuggestions: true,
           );
         }

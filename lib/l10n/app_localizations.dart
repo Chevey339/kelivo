@@ -8329,6 +8329,216 @@ abstract class AppLocalizations {
   /// **'Models'**
   String get providerDetailPageModelsTab;
 
+  /// Provider details. Link to the provider website in the sponsor card.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get providerDetailWebsite;
+
+  /// Provider details. Link to the sponsor’s purchase page.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy'**
+  String get providerDetailBuy;
+
+  /// Provider details. Accessibility label for editing the provider name in place.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit name'**
+  String get providerDetailEditName;
+
+  /// Provider details. Accessibility label for choosing a new provider avatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Change icon'**
+  String get providerDetailChangeAvatar;
+
+  /// Provider details. Status under the provider name when enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get providerDetailEnabled;
+
+  /// Provider details. Status under the provider name when disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get providerDetailDisabled;
+
+  /// Provider details. Value on the account balance row when balance queries are disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get providerDetailBalanceOff;
+
+  /// Provider details. Short error replacing the account balance after a failed query.
+  ///
+  /// In en, this message translates to:
+  /// **'Query failed'**
+  String get providerDetailBalanceFailed;
+
+  /// Provider details. Heading above the API credentials, base URL and path.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get providerDetailConnection;
+
+  /// Provider details. Section heading for the provider protocol and API options.
+  ///
+  /// In en, this message translates to:
+  /// **'API'**
+  String get providerDetailInterface;
+
+  /// Title of the OpenAI Response API switch on the mobile provider detail page. The separate subtitle gives the endpoint. Keep the API name in English.
+  ///
+  /// In en, this message translates to:
+  /// **'Response API'**
+  String get providerDetailResponsesTitle;
+
+  /// Provider details. Subtitle of the Response API toggle. Keep the endpoint literal.
+  ///
+  /// In en, this message translates to:
+  /// **'Send requests to /responses'**
+  String get providerDetailResponsesHint;
+
+  /// Provider details. Short subtitle of the conversation cache key switch. Preserve prompt_cache_key.
+  ///
+  /// In en, this message translates to:
+  /// **'Include prompt_cache_key if supported'**
+  String get providerDetailCacheKeyHint;
+
+  /// Provider details. Subtitle of the Vertex AI authentication switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a region, project ID and service account JSON'**
+  String get providerDetailVertexHint;
+
+  /// Provider details. Subtitle of the Claude prompt caching switch. Preserve cache_control.
+  ///
+  /// In en, this message translates to:
+  /// **'Include cache_control for Claude requests'**
+  String get providerDetailClaudeCacheHint;
+
+  /// Provider details. Subtitle explaining how multiple API keys are used.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate keys using the load balancing strategy'**
+  String get providerDetailMultiKeyHint;
+
+  /// Provider details. Subtitle summarizing settings behind More.
+  ///
+  /// In en, this message translates to:
+  /// **'Context window, request budget, proxy, custom requests and pricing'**
+  String get providerDetailMoreHint;
+
+  /// Provider details. Section heading for the inline connection test.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection test'**
+  String get providerDetailTestHeading;
+
+  /// Provider details. Title before the first connection test.
+  ///
+  /// In en, this message translates to:
+  /// **'Not tested yet'**
+  String get providerDetailUntested;
+
+  /// Provider details. Subtitle explaining the connection test.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a minimal request to check the key and URL'**
+  String get providerDetailTestHint;
+
+  /// Provider details. Subtitle while a connection test is in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the provider'**
+  String get providerDetailAwaiting;
+
+  /// Provider details. Title of a failed connection test on mobile and desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Test failed'**
+  String get providerDetailTestFailed;
+
+  /// Provider details. Title replacing a previous result after editing the connection or API options.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration changed'**
+  String get providerDetailModified;
+
+  /// Provider details. Subtitle explaining that the previous result is out of date.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes haven’t been tested yet'**
+  String get providerDetailRetestHint;
+
+  /// Provider details. Row for selecting the model used in the connection test.
+  ///
+  /// In en, this message translates to:
+  /// **'Test model'**
+  String get providerDetailTestModel;
+
+  /// Provider details. Expand or collapse the failed connection test request and response.
+  ///
+  /// In en, this message translates to:
+  /// **'Request details'**
+  String get providerDetailRequestDetails;
+
+  /// Provider details. Heading above the response or error in the failed connection test details.
+  ///
+  /// In en, this message translates to:
+  /// **'Response'**
+  String get providerDetailResponse;
+
+  /// Provider details. Placeholder for the mobile provider model ID filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models'**
+  String get providerDetailSearch;
+
+  /// Provider details. Number of models matching the current filter. count is the number of matches.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} matches'**
+  String providerDetailMatches(int count);
+
+  /// Provider details. Empty result in model search. query is the entered filter.
+  ///
+  /// In en, this message translates to:
+  /// **'No model IDs contain “{query}”'**
+  String providerDetailNoMatch(String query);
+
+  /// Provider details. Empty model list. provider is the display name of this provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch available models from {provider} or enter a model ID manually.'**
+  String providerDetailEmptyHint(String provider);
+
+  /// Provider details. Secondary action on an empty model list to enter a model ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Add manually'**
+  String get providerDetailManualAdd;
+
+  /// Provider details. Short label for the switch to use streaming in batch model tests.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream'**
+  String get providerDetailStream;
+
+  /// Provider details. Desktop undo notification for a single removed model. model is the model ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {model}'**
+  String providerDetailRemoved(String model);
+
+  /// Provider details. Confirmation after undoing a model removal.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored'**
+  String get providerDetailRestored;
+
   /// Navigation row label and page title in mobile provider settings for image and request budgets, network proxy, custom requests, and pricing.
   ///
   /// In en, this message translates to:

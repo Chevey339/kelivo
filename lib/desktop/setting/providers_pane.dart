@@ -1077,8 +1077,8 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   final Set<String> _pendingModels = {};
   int _providerScopedStateEpoch = 0;
 
-  // Connection test state for inline dialog
-  // Keep local to this file to avoid cross-file coupling
+  ({String model, int ms, ProviderTestFailure? failure})? _lastTest;
+  int _testRun = 0;
 
   // Persistent controllers for provider top inputs (desktop)
   // Avoid rebuilding controllers each frame which breaks focus/IME
@@ -1175,6 +1175,8 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.providerKey == widget.providerKey) return;
     _clearProviderScopedState(cancelRunningDetection: true);
+    _lastTest = null;
+    _testRun++;
     _commitPendingBaseUrl(oldWidget.providerKey);
     _baseEditor?.dispose();
     _baseEditor = null;
@@ -1635,6 +1637,12 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                         bold: true,
                       ),
                     ),
+                    if (_lastTest case final result?) ...[
+                      Flexible(
+                        flex: 4,
+                        child: _lastTestResult(context, result),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     Tooltip(
                       message: l10n.providerDetailPageTestButton,
@@ -4788,11 +4796,113 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     if (res == true && mounted) setState(() {});
   }
 
-  Future<void> _showTestConnectionDialog(BuildContext context) async {
+  Widget _lastTestResult(
+    BuildContext context,
+    ({String model, int ms, ProviderTestFailure? failure}) result,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final failure = result.failure;
+    final status = failure == null
+        ? l10n.providerDetailPageTestSuccessMessage
+        : l10n.providerDetailTestFailed;
+    final detail = failure?.summary ?? '${result.ms} ms';
+    return Tooltip(
+      message: '$status · $detail\n${result.model}',
+      child: DefaultTextStyle.merge(
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: AppFontWeights.medium,
+          color: cs.onSurfaceVariant,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: failure == null ? context.appColors.success : cs.error,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                status,
+                style: TextStyle(color: cs.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '· $detail',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              flex: 2,
+              child: IosCardPress(
+                onTap: () =>
+                    _showTestConnectionDialog(context, pickFirst: true),
+                baseColor: context.appColors.surfaceFill,
+                borderRadius: BorderRadius.circular(7),
+                padding: const EdgeInsetsDirectional.fromSTEB(8, 3, 4, 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        result.model,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(lucide.Lucide.ChevronDown, size: 13),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showTestConnectionDialog(
+    BuildContext context, {
+    bool pickFirst = false,
+  }) async {
     if (_baseFieldKey.currentState?.commit() == false) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final cs = Theme.of(context).colorScheme;
-    String? selectedModelId;
+    final provider = widget.providerKey;
+    final cfg = _settings.getProviderConfig(provider);
+    String? selectedModelId =
+        _lastTest != null &&
+            connectionTestModels(cfg).contains(_lastTest!.model)
+        ? _lastTest?.model
+        : null;
+    if (pickFirst) {
+      final picked = await showModelSelector(
+        context,
+        limitProviderKey: provider,
+        initialProviderKey: provider,
+        initialModelId: selectedModelId,
+      );
+      if (picked == null ||
+          !mounted ||
+          !context.mounted ||
+          widget.providerKey != provider) {
+        return;
+      }
+      selectedModelId = picked.modelId;
+    }
     _TestState state = _TestState.idle;
     ProviderTestFailure? failure;
     String requestUrl = '';
@@ -4813,7 +4923,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                 : widget.providerKey,
             initialModelId: selectedModelId,
           );
-          if (sel != null) {
+          if (sel != null &&
+              mounted &&
+              ctx.mounted &&
+              widget.providerKey == provider) {
+            _testRun++;
             selectedModelId = sel.modelId;
             state = _TestState.idle;
             failure = null;
@@ -4822,10 +4936,16 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
         }
 
         Future<void> doTest() async {
-          if (selectedModelId == null) return;
+          final model = selectedModelId;
+          if (model == null || !mounted || widget.providerKey != provider) {
+            return;
+          }
+          final run = ++_testRun;
+          bool current() => mounted && run == _testRun;
           final stopwatch = Stopwatch()..start();
           state = _TestState.loading;
           failure = null;
+          requestUrl = '';
           (ctx as Element).markNeedsBuild();
           try {
             final sp = context.read<SettingsProvider>();
@@ -4836,25 +4956,32 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
             testBaseUrl = cfg.baseUrl;
             requestUrl = ProviderManager.connectionTestUrl(
               cfg,
-              selectedModelId!,
+              model,
               useStream: useStream,
             );
             await ProviderManager.testConnection(
               cfg,
-              selectedModelId!,
+              model,
               useStream: useStream,
               onRequestUrl: (url) {
+                if (!current()) return;
                 requestUrl = url;
                 if (ctx.mounted) ctx.markNeedsBuild();
               },
             );
+            if (!current()) return;
             latencyMs = stopwatch.elapsedMilliseconds;
             state = _TestState.success;
           } catch (e) {
+            if (!current()) return;
             state = _TestState.error;
             failure = ProviderTestFailure(e);
+          } finally {
+            stopwatch.stop();
           }
-          stopwatch.stop();
+          setState(
+            () => _lastTest = (model: model, ms: latencyMs, failure: failure),
+          );
           if (ctx.mounted) (ctx).markNeedsBuild();
         }
 
@@ -7311,7 +7438,11 @@ class _ModelRow extends StatelessWidget {
                         final sp = context.read<SettingsProvider>();
                         final ap = context.read<AssistantProvider>();
                         final chatService = context.read<ChatService>();
+                        // Removing the row also unmounts its BuildContext.
+                        final host = Navigator.of(context).context;
                         final old = sp.getProviderConfig(providerKey);
+                        final index = old.models.indexOf(modelId);
+                        if (index < 0) return;
                         final list = List<String>.from(old.models)
                           ..removeWhere((e) => e == modelId);
                         await sp.setProviderConfig(
@@ -7335,6 +7466,30 @@ class _ModelRow extends StatelessWidget {
                             modelId: modelId,
                           );
                         } catch (_) {}
+                        if (!host.mounted) return;
+                        showAppSnackBar(
+                          host,
+                          message: l10n.providerDetailRemoved(modelId),
+                          type: NotificationType.success,
+                          duration: const Duration(seconds: 5),
+                          actionLabel: l10n.providerDetailPageUndoButton,
+                          onAction: () async {
+                            final current = sp.providerConfigs[providerKey];
+                            if (current == null ||
+                                current.models.contains(modelId)) {
+                              return;
+                            }
+                            final restored = [...current.models]
+                              ..insert(
+                                index.clamp(0, current.models.length),
+                                modelId,
+                              );
+                            await sp.setProviderConfig(
+                              providerKey,
+                              current.copyWith(models: restored),
+                            );
+                          },
+                        );
                       },
                     ),
                   ],

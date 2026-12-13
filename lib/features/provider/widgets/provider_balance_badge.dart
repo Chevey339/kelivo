@@ -18,6 +18,7 @@ class ProviderBalanceBadge extends StatefulWidget {
     this.color,
     this.iconSize,
     this.showManualResultWhenDisabled = false,
+    this.detailRow = false,
   });
 
   final String providerKey;
@@ -26,6 +27,7 @@ class ProviderBalanceBadge extends StatefulWidget {
   final Color? color;
   final double? iconSize;
   final bool showManualResultWhenDisabled;
+  final bool detailRow;
 
   @override
   State<ProviderBalanceBadge> createState() => _ProviderBalanceBadgeState();
@@ -129,7 +131,11 @@ class _ProviderBalanceBadgeState extends State<ProviderBalanceBadge> {
         ? settings.balanceRefresh.forProvider(widget.providerKey)
         : null;
     _bind(entry);
-    if (entry == null) return const SizedBox.shrink();
+    if (entry == null) {
+      return widget.detailRow
+          ? Text(AppLocalizations.of(context)!.providerDetailBalanceOff)
+          : const SizedBox.shrink();
+    }
 
     _routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
     _syncVisibility();
@@ -159,21 +165,24 @@ class _ProviderBalanceBadgeState extends State<ProviderBalanceBadge> {
                 _showMenu(details.globalPosition, entry, status),
             onSecondaryTapUp: (details) =>
                 _showMenu(details.globalPosition, entry, status),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Lucide.Coins, size: iconSize, color: color),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    snapshot.balance ?? (snapshot.error == null ? '~' : '!'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style?.copyWith(color: color),
+            child: widget.detailRow
+                ? _detailValue(context, snapshot)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Lucide.Coins, size: iconSize, color: color),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          snapshot.balance ??
+                              (snapshot.error == null ? '~' : '!'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style?.copyWith(color: color),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           );
           return status == null
               ? child
@@ -184,6 +193,56 @@ class _ProviderBalanceBadgeState extends State<ProviderBalanceBadge> {
                 );
         },
       ),
+    );
+  }
+
+  Widget _detailValue(BuildContext context, ProviderBalanceSnapshot snapshot) {
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final balance = snapshot.balance;
+    final failed = snapshot.error != null;
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      switchInCurve: const Cubic(.16, 1, .3, 1),
+      child: failed
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Lucide.CircleAlert, size: 15, color: cs.error),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    l10n.providerDetailBalanceFailed,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: cs.error, fontSize: 14),
+                  ),
+                ),
+              ],
+            )
+          : balance == null
+          ? SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(
+                semanticsLabel: l10n.providerDetailPageBalanceQuerying,
+                strokeWidth: 2,
+                color: cs.onSurfaceVariant,
+              ),
+            )
+          : Text(
+              balance,
+              key: ValueKey(balance),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
     );
   }
 }

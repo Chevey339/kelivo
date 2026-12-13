@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Extracts the status line while preserving useful non-HTTP failures.
 class ProviderTestFailure {
   ProviderTestFailure(Object error) {
@@ -13,4 +15,28 @@ class ProviderTestFailure {
   late final int? statusCode;
   late final String summary;
   late final String? detail;
+
+  // A provider's actual error message is more useful in the row than a
+  // generic HTTP reason phrase. The original response remains expandable.
+  late final String inlineReason = _inlineReason();
+
+  String _inlineReason() {
+    final raw = detail;
+    if (raw == null) return summary;
+    final start = raw.indexOf('{');
+    if (start < 0) return summary;
+    try {
+      final body = jsonDecode(raw.substring(start));
+      final message = switch (body) {
+        {'error': {'message': final String value}} => value,
+        {'message': final String value} => value,
+        {'error': final String value} => value,
+        _ => '',
+      };
+      if (message.trim().isNotEmpty) return '$statusCode · ${message.trim()}';
+    } on FormatException {
+      // Non-JSON error responses still have a status line.
+    }
+    return summary;
+  }
 }
