@@ -736,6 +736,11 @@ class SettingsProvider extends ChangeNotifier {
   // Search service settings
   List<SearchServiceOptions> _searchServices = [
     SearchServiceOptions.defaultOption,
+    ExaMcpOptions(id: 'default-exa-mcp'),
+    DuckDuckGoOptions(id: 'default-duckduckgo'),
+    FirecrawlOptions(id: 'default-firecrawl', apiKey: ''),
+    AnySearchOptions(id: 'default-anysearch', apiKey: ''),
+    KeenableOptions(id: 'default-keenable'),
   ];
   List<SearchServiceOptions> get searchServices =>
       List.unmodifiable(_searchServices);
@@ -7307,6 +7312,17 @@ Requirements:
             _searchServices.isEmpty ? 0 : _searchServices.length - 1,
           );
     notifyListeners();
+    await _persistSearchServices(saveFetchMode: resetFetchMode);
+  }
+
+  // A backup merge only sees stored rows. Save the presets with the first
+  // choice that refers to their order (search) or IDs (page reader).
+  bool get _hasUnsavedSearchPresets {
+    final saved = _preferences.getString(_searchServicesKey);
+    return saved == null || saved == '[]';
+  }
+
+  Future<void> _persistSearchServices({bool saveFetchMode = false}) async {
     await _preferences.setMany({
       _searchServicesKey: jsonEncode([
         for (final service in _searchServices)
@@ -7317,7 +7333,7 @@ Requirements:
           },
       ]),
       _searchSelectedKey: _searchServiceSelected,
-      if (resetFetchMode) _webFetchModeKey: _webFetchMode,
+      if (saveFetchMode) _webFetchModeKey: _webFetchMode,
     });
   }
 
@@ -7334,8 +7350,11 @@ Requirements:
       _searchServices.isNotEmpty ? _searchServices.length - 1 : 0,
     );
     notifyListeners();
-    final prefs = _preferences;
-    await prefs.setInt(_searchSelectedKey, _searchServiceSelected);
+    if (_hasUnsavedSearchPresets) {
+      await _persistSearchServices();
+    } else {
+      await _preferences.setInt(_searchSelectedKey, _searchServiceSelected);
+    }
   }
 
   Future<void> setSearchEnabled(bool enabled) async {
@@ -7355,8 +7374,12 @@ Requirements:
   Future<void> setWebFetchMode(String mode) async {
     _webFetchMode = WebFetchService.effectiveMode(mode, _searchServices);
     notifyListeners();
-    final prefs = _preferences;
-    await prefs.setString(_webFetchModeKey, _webFetchMode);
+    if (_hasUnsavedSearchPresets &&
+        _searchServices.any((service) => service.id == _webFetchMode)) {
+      await _persistSearchServices(saveFetchMode: true);
+    } else {
+      await _preferences.setString(_webFetchModeKey, _webFetchMode);
+    }
   }
 
   // Combined update for settings

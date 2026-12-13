@@ -79,8 +79,13 @@ Widget _app({required _Fixture fixture, required Widget home}) {
   );
 }
 
-void _expectExternalSearchEnabled(_Fixture fixture) {
+void _expectExaSearchEnabled(_Fixture fixture) {
   expect(fixture.assistants.currentSearchEnabled, isTrue);
+  final settings = fixture.settings;
+  expect(
+    settings.searchServices[settings.searchServiceSelected],
+    isA<ExaMcpOptions>(),
+  );
   expect(
     BuiltInToolsHelper.isBuiltInSearchEnabled(
       cfg: fixture.settings.getProviderConfig(_providerKey),
@@ -124,18 +129,20 @@ void main() {
       expect(find.text('Bing (Local)'), findsOneWidget);
       expect(
         tester
-            .widget<SearchServiceAvatar>(find.byType(SearchServiceAvatar))
+            .widget<SearchServiceAvatar>(find.byType(SearchServiceAvatar).first)
             .avatar,
         _searchIcon,
       );
 
-      await tester.tap(find.text('Bing (Local)'));
+      await tester.tap(find.text('Exa MCP'));
       await tester.pumpAndSettle();
 
-      _expectExternalSearchEnabled(fixture);
+      _expectExaSearchEnabled(fixture);
     },
   );
 
+  // The expanded composer leaves just the toolbar and a 12px gap above it.
+  final composerHeight = ValueVariant<double>({48, 600 - kToolbarHeight - 12});
   testWidgets(
     'desktop popover keeps external providers visible and switches modes',
     (tester) async {
@@ -151,7 +158,7 @@ void main() {
               builder: (context) => SizedBox(
                 key: anchorKey,
                 width: 500,
-                height: 48,
+                height: composerHeight.currentValue,
                 child: FilledButton(
                   onPressed: () => showDesktopSearchProviderPopover(
                     context,
@@ -179,10 +186,15 @@ void main() {
         _searchIcon,
       );
 
-      await tester.tap(find.text('Bing (Local)'));
+      final exa = find.text('Exa MCP');
+      await tester.ensureVisible(exa);
+      await tester.pumpAndSettle();
+      expect(exa.hitTestable(), findsOneWidget);
+      await tester.tap(exa);
       await tester.pumpAndSettle();
 
-      _expectExternalSearchEnabled(fixture);
+      _expectExaSearchEnabled(fixture);
     },
+    variant: composerHeight,
   );
 }

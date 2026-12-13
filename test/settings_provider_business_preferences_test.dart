@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/database/business_preferences.dart';
 import 'package:Kelivo/core/database/business_repository.dart';
+import 'package:Kelivo/core/database/business_restore_service.dart';
 import 'package:Kelivo/core/database/business_settings_router.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/asr/asr_service_options.dart';
@@ -61,18 +62,81 @@ void main() {
   );
 
   test(
-    'fresh business storage preserves the built-in search service',
+    'fresh search settings offer keyless services with Bing selected',
     () async {
       final settings = SettingsProvider(BusinessPreferences(repository));
-
+      addTearDown(settings.dispose);
       await settings.loaded;
 
-      expect(settings.searchServices, <SearchServiceOptions>[
-        SearchServiceOptions.defaultOption,
+      final services = settings.searchServices;
+      expect(services, [
+        isA<BingLocalOptions>(),
+        isA<ExaMcpOptions>(),
+        isA<DuckDuckGoOptions>(),
+        isA<FirecrawlOptions>(),
+        isA<AnySearchOptions>(),
+        isA<KeenableOptions>(),
       ]);
+      expect(services.first.id, 'default');
+      expect(services.map((s) => s.id).toSet(), hasLength(services.length));
+      expect(services.map((s) => s.primaryApiKey), everyElement(isEmpty));
       expect(settings.searchServiceSelected, 0);
+      expect(settings.searchEnabled, isFalse);
     },
   );
+
+  for (final pinReader in [false, true]) {
+    test(
+      'a preset ${pinReader ? 'page reader' : 'search selection'} survives a backup merge',
+      () async {
+        final settings = SettingsProvider(BusinessPreferences(repository));
+        addTearDown(settings.dispose);
+        await settings.loaded;
+        final exa = settings.searchServices.whereType<ExaMcpOptions>().single;
+        if (pinReader) {
+          await settings.setWebFetchMode(exa.id);
+        } else {
+          await settings.setSearchServiceSelected(
+            settings.searchServices.indexOf(exa),
+          );
+        }
+
+        await BusinessRestoreService(repository).merge({
+          'search_services_v1': jsonEncode([
+            SearchServiceOptions.defaultOption.toJson(),
+            TavilyOptions(id: 'imported', apiKey: 'key').toJson(),
+          ]),
+          'search_selected_v1': 0,
+        });
+        final reloaded = SettingsProvider(BusinessPreferences(repository));
+        addTearDown(reloaded.dispose);
+        await reloaded.loaded;
+        final ids = reloaded.searchServices.map((s) => s.id);
+        expect(ids, contains('imported'));
+        if (pinReader) {
+          expect(ids, contains(reloaded.webFetchMode));
+          expect(reloaded.webFetchMode, exa.id);
+        } else {
+          expect(
+            reloaded.searchServices[reloaded.searchServiceSelected].id,
+            exa.id,
+          );
+        }
+      },
+    );
+  }
+
+  test('a saved Bing-only list stays unchanged after reload', () async {
+    final settings = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(settings.dispose);
+    await settings.loaded;
+    await settings.setSearchServices([SearchServiceOptions.defaultOption]);
+
+    final reloaded = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(reloaded.dispose);
+    await reloaded.loaded;
+    expect(reloaded.searchServices, [isA<BingLocalOptions>()]);
+  });
 
   test('model selector folds survive reload and follow provider IDs', () async {
     const id = 'favorites'; // A provider may have the same name as the section.

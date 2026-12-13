@@ -145,39 +145,33 @@ class _SearchPopoverOverlayState extends State<_SearchPopoverOverlay>
             onTap: _close,
           ),
         ),
-        // Clip area so the panel is only visible above the input's top edge
+        // Bound the scroll view to the space above the composer, even when expanded.
         Positioned(
-          left: 0,
-          right: 0,
+          left: left,
+          width: width,
           top: 0,
           height: clipHeight,
           child: ClipRect(
-            child: Stack(
-              children: [
-                Positioned(
-                  left: left,
-                  width: width,
-                  bottom: 0,
-                  child: FadeTransition(
-                    opacity: _fadeIn,
-                    child: AnimatedSlide(
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
-                      offset: _offset,
-                      child: _GlassPanel(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(14),
-                        ),
-                        child: _SearchContent(
-                          onDone: _close,
-                          chatModelProviderKey: widget.chatModelProviderKey,
-                          chatModelId: widget.chatModelId,
-                        ),
-                      ),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: FadeTransition(
+                opacity: _fadeIn,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  offset: _offset,
+                  child: _GlassPanel(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(14),
+                    ),
+                    child: _SearchContent(
+                      onDone: _close,
+                      chatModelProviderKey: widget.chatModelProviderKey,
+                      chatModelId: widget.chatModelId,
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
