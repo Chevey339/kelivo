@@ -128,7 +128,7 @@ class UpdateDetailBody extends StatelessWidget {
         alpha: dark ? .09 : .07,
       ),
     );
-    final notes = release.notes[locale.languageCode == 'zh' ? 'zh' : 'en']!;
+    final notes = release.notesFor(locale.languageCode);
     final lineHeight = desktop ? 20.0 : 22.0;
     final textSize = desktop ? 14.0 : 15.0;
     final bulletTop =
@@ -413,7 +413,7 @@ class _UpdateActions extends StatelessWidget {
           [UpdateButton(l.appUpdateDone, close, primary: true)],
           leading: UpdateButton(
             l.appUpdateAllNotes,
-            () => u.openRelease(info: u.installed),
+            () => openInstalledReleaseLink(context, u),
             icon: LucideIcons.externalLink,
           ),
         ),
@@ -647,7 +647,7 @@ class _UpdateActions extends StatelessWidget {
           break;
       }
     }
-    if (u.openFailed) {
+    if (!whatsNew && u.openFailed) {
       widgets.add(
         Text(l.appUpdateOpenFailed, style: TextStyle(color: cs.error)),
       );

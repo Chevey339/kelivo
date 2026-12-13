@@ -158,6 +158,9 @@ class UpdateManifest {
   final DateTime date;
   final Map<String, List<UpdateNoteSection>> notes;
 
+  List<UpdateNoteSection> notesFor(String languageCode) =>
+      notes[languageCode == 'zh' ? 'zh' : 'en']!;
+
   static final _versionPattern = RegExp(r'^\d{1,8}(?:\.\d{1,8}){0,2}$');
   static int compareVersions(String first, String second) {
     List<int> parts(String version) {
@@ -224,7 +227,7 @@ class UpdateManifest {
     };
   }
 
-  Uri get releasePage =>
+  static Uri releasePage(String version) =>
       Uri.https('github.com', '/Chevey339/kelivo/releases/tag/v$version');
   static final downloadPage = Uri.https('kelivo.psycheas.top', '/downloads');
   static final appStore = Uri.https('apps.apple.com', '/app/id6752122930');

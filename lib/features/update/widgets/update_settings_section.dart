@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/update_provider.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/section_card.dart';
@@ -24,6 +25,11 @@ class UpdateSettingsSection extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final auto = context.select((SettingsProvider s) => s.autoCheckAppUpdates);
+    final hasNotes =
+        u.installed
+            ?.notesFor(Localizations.localeOf(context).languageCode)
+            .any((section) => section.items.isNotEmpty) ??
+        false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -45,6 +51,31 @@ class UpdateSettingsSection extends StatelessWidget {
             children: [
               _CheckRow(check: u.check, update: u),
               Divider(height: 1, color: context.appColors.hairline),
+              if (!u.visible && u.currentVersion.isNotEmpty) ...[
+                IosNavRow(
+                  label: l.appUpdateNotes(u.currentVersion),
+                  labelMaxLines: null,
+                  labelWeight: FontWeight.w500,
+                  detailText: hasNotes ? null : 'GitHub',
+                  trailing: Icon(
+                    hasNotes
+                        ? LucideIcons.chevronRight
+                        : LucideIcons.externalLink,
+                    size: 16,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  focusable: true,
+                  haptics: false,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  onTap: hasNotes
+                      ? () => showUpdateDetails(context, whatsNew: true)
+                      : () => openInstalledReleaseLink(context, u),
+                ),
+                Divider(height: 1, color: context.appColors.hairline),
+              ],
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,

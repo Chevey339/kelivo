@@ -284,6 +284,7 @@ final class BusinessKeyRegistry {
     }
     if (localOnlyKeys.contains(key) ||
         key.startsWith(appControlExplainedPrefix) ||
+        key.startsWith('kelivo_update_') ||
         key.startsWith('restore_')) {
       return BusinessKeyDisposition.localOnly;
     }

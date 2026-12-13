@@ -1,12 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/providers/update_provider.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../shared/responsive/screen_type_helper.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_semantic_colors.dart';
 
 const updateDetailsRouteName = 'kelivo-update-details';
 const updateDetailsIconSize = 52.0;
+
+Future<void> openInstalledReleaseLink(
+  BuildContext context,
+  UpdateProvider update,
+) async {
+  if (!await update.openInstalledRelease() && context.mounted) {
+    showAppSnackBar(
+      context,
+      message: AppLocalizations.of(context)!.appUpdateOpenFailed,
+      type: NotificationType.error,
+    );
+  }
+}
 
 ResizeImage updateDetailsIcon(BuildContext context) => ResizeImage(
   const AssetImage('assets/app_icon.png'),

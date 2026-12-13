@@ -1291,11 +1291,13 @@ class MyApp extends StatelessWidget {
               try {
                 await updates.initialize();
                 final ctx = rootNavigatorKey.currentState?.overlay?.context;
-                if (ctx != null && ctx.mounted && updates.installed != null) {
+                if (ctx != null &&
+                    ctx.mounted &&
+                    updates.previousVersion != null) {
                   final l = AppLocalizations.of(ctx)!;
                   showAppSnackBar(
                     ctx,
-                    message: l.appUpdateInstalled(updates.installed!.version),
+                    message: l.appUpdateInstalled(updates.currentVersion),
                     type: NotificationType.success,
                     duration: const Duration(seconds: 6),
                     actionLabel: l.appUpdateWhatsNew,

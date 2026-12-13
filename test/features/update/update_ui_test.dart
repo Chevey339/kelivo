@@ -77,9 +77,15 @@ class _Update extends UpdateProvider {
   @override
   void cancelDownload() => setPhase(UpdatePhase.available);
   @override
-  Future<void> openRelease({bool store = false, UpdateManifest? info}) async {
+  Future<void> openRelease({bool store = false}) async {
     storeOpened = store;
-    openedVersion = (info ?? release)?.version;
+    openedVersion = release?.version;
+  }
+
+  @override
+  Future<bool> openInstalledRelease() async {
+    openedVersion = currentVersion;
+    return true;
   }
 
   @override
@@ -433,6 +439,11 @@ void main() {
         desktop: false,
       );
       expect(find.text('Could not reach the update server'), findsOneWidget);
+      expect(find.text('GitHub'), findsOneWidget);
+      await t.tap(find.text('What’s new in Kelivo 1.3.6'));
+      await t.pumpAndSettle();
+      expect(u.openedVersion, '1.3.6');
+      expect(u.check, UpdateCheck.failed);
       await t.tap(find.text('Retry'));
       await t.pumpAndSettle();
       expect(find.text('Up to date'), findsOneWidget);
@@ -440,6 +451,52 @@ void main() {
     },
   );
   for (final desktop in [false, true]) {
+    testWidgets(
+      'About reopens the installed notes on ${desktop ? 'desktop' : 'mobile'} without checking again',
+      (t) async {
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        await settings.loaded;
+        addTearDown(settings.dispose);
+        final u = _Update(desktop ? UpdateTarget.macos : UpdateTarget.appStore);
+        u.installed = u.release;
+        u.currentVersion = u.installed!.version;
+        u.release = null;
+        u.phase = UpdatePhase.idle;
+        u.check = desktop ? UpdateCheck.current : UpdateCheck.idle;
+        u.openFailed = true;
+        await _pumpUpdate(
+          t,
+          u,
+          desktop: desktop,
+          contentWidth: desktop ? 640 : 320,
+          locale: const Locale.fromSubtags(
+            languageCode: 'zh',
+            scriptCode: 'Hans',
+          ),
+          settings: settings,
+          child: const UpdateSettingsSection(),
+        );
+        final l = AppLocalizations.of(
+          t.element(find.byType(UpdateSettingsSection)),
+        )!;
+        final notes = find.text(l.appUpdateNotes('1.3.7'));
+        expect(find.text('GitHub'), findsNothing);
+        if (desktop) expect(find.text(l.appUpdateLatest), findsOneWidget);
+        for (var i = 0; i < 2; i++) {
+          await t.tap(notes);
+          await t.pumpAndSettle();
+          expect(find.text('中文更新说明'), findsOneWidget);
+          expect(find.textContaining('→'), findsNothing);
+          expect(find.text(l.appUpdateOpenFailed), findsNothing);
+          expect(find.text(l.appUpdateDownload), findsNothing);
+          await t.tap(find.text(l.appUpdateDone));
+          await t.pumpAndSettle();
+        }
+        expect(u.check, desktop ? UpdateCheck.current : UpdateCheck.idle);
+        expect(u.openedVersion, isNull);
+        expect(u.downloads, 0);
+      },
+    );
     testWidgets(
       'About opens View at the end of the ${desktop ? 'desktop' : 'mobile'} check row',
       (t) async {
@@ -462,6 +519,7 @@ void main() {
         );
         final section = find.byType(UpdateSettingsSection);
         final l = AppLocalizations.of(t.element(section))!;
+        expect(find.text(l.appUpdateNotes(u.currentVersion)), findsNothing);
         final right = t.getRect(section).right;
         final actionY = t.getCenter(find.text(l.appUpdateView)).dy;
         await t.tapAt(Offset(right - 24, actionY));
