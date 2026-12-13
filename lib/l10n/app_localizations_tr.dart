@@ -20880,7 +20880,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get appControlAskBody =>
-      'Silme, kimlik bilgilerini değiştirme, uç noktaları değiştirme, yerel MCP komutları, zamanlanmış görevler ve toplu düzenlemeler onay ister.';
+      'Silmeler, kimlik bilgilerini değiştirme, uç noktaları değiştirme, yerel MCP komutları, zamanlanmış görevler, daha yüksek alt görev limitleri ve toplu düzenlemeler onay ister.';
 
   @override
   String get appControlLimitsTitle => 'İzinlerinin dışında';
@@ -20985,6 +20985,14 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       'Değişiklik geri alındı, ancak sohbet güncellenen adımı kaydedemedi.';
+
+  @override
+  String get toolApprovalFullAccessScope =>
+      'Üst sohbet ve tüm alt görevleri için bekleyen istekleri onaylar.';
+
+  @override
+  String get appControlSubagentLimit =>
+      'Bu limiti yükseltmek tüm asistanları etkiler ve kullanım maliyetlerini artırabilir.';
 
   @override
   String get subagentDelegation => 'Yetkilendirme';

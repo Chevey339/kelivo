@@ -375,6 +375,212 @@ void main() {
     await undo(changed);
     expect(current().toJson(), original);
   });
+  test(
+    'model assignments reject media-only models without changing chat',
+    () async {
+      const id = 'SiliconFlow';
+      await settings.setProviderConfig(
+        id,
+        settings
+            .getProviderConfig(id)
+            .copyWith(
+              enabled: true,
+              models: ['chat', 'picture', 'movie'],
+              modelOverrides: const {
+                'picture': {'type': 'image'},
+                'movie': {'type': 'video'},
+              },
+            ),
+      );
+      await settings.setCurrentModel(id, 'chat');
+      for (final command in [
+        'settings set default-model --model $id::picture',
+        'settings set default-model --title-model $id::movie',
+        'assistant set $aid --model $id::picture',
+      ]) {
+        final result = await run(command);
+        expect(data(result)['status'], 'error', reason: result.content);
+        expect(result.content, contains('chat model'));
+      }
+      expect(settings.currentModelKey, '$id::chat');
+      expect(settings.titleModelKey, isNull);
+      expect(assistants.getById(aid)!.chatModelId, isNull);
+    },
+  );
+
+  test('undo can restore a picker-selected embedding model', () async {
+    const id = 'SiliconFlow';
+    await settings.setProviderConfig(
+      id,
+      settings
+          .getProviderConfig(id)
+          .copyWith(
+            enabled: true,
+            models: ['gpt-4o', 'embed'],
+            modelOverrides: const {
+              'embed': {'type': 'embedding'},
+            },
+          ),
+    );
+    await settings.setCurrentModel(id, 'embed');
+    await assistants.updateAssistant(
+      assistants
+          .getById(aid)!
+          .copyWith(chatModelProvider: id, chatModelId: 'embed'),
+    );
+    for (final target in ['settings set default-model', 'assistant set $aid']) {
+      final change = await run('$target --model $id::gpt-4o');
+      expect(data(change)['status'], 'done', reason: change.content);
+      expect(data(await run('$target --model $id::embed'))['status'], 'error');
+      await undo(change);
+    }
+    expect(settings.currentModelKey, '$id::embed');
+    expect(assistants.getById(aid)!.chatModelId, 'embed');
+  });
+
+  test(
+    'undo restores disabled generation and the original OCR switch',
+    () async {
+      const id = 'SiliconFlow';
+      await settings.setProviderConfig(
+        id,
+        settings
+            .getProviderConfig(id)
+            .copyWith(enabled: true, models: ['gpt-4o']),
+      );
+      await settings.disableTitleGeneration();
+      await settings.disableSuggestionGeneration();
+      for (final key in ['title', 'suggestion']) {
+        final applied = await run(
+          'settings set default-model --$key-model $id::gpt-4o',
+        );
+        expect(data(applied)['status'], 'done', reason: applied.content);
+        expect(
+          key == 'title'
+              ? settings.isTitleGenerationEnabled
+              : settings.isSuggestionGenerationEnabled,
+          isTrue,
+        );
+        await undo(applied);
+        expect(settings.titleModelKey, isNull);
+        expect(settings.suggestionModelKey, isNull);
+        expect(settings.isTitleGenerationEnabled, isFalse);
+        expect(settings.isSuggestionGenerationEnabled, isFalse);
+      }
+      await settings.setOcrModel(id, 'gpt-4o');
+      await settings.setOcrEnabled(true);
+      final cleared = await run('settings set default-model --ocr-model ""');
+      expect(settings.ocrActive, isFalse);
+      await undo(cleared);
+      expect(settings.ocrActive, isTrue);
+      expect(settings.ocrModelKey, '$id::gpt-4o');
+    },
+  );
+
+  test(
+    'assistant show exposes the eligible roster without granting access',
+    () async {
+      final helper = await assistants.addAssistant(name: 'Reviewer');
+      await assistants.updateAssistant(
+        assistants
+            .getById(helper)!
+            .copyWith(
+              availableAsSubagent: true,
+              subagentDescription: 'Check facts',
+            ),
+      );
+      await assistants.updateAssistant(
+        assistants
+            .getById(aid)!
+            .copyWith(
+              delegationEnabled: true,
+              delegateAssistantIds: [helper],
+              systemPrompt: 'x' * 25000,
+            ),
+      );
+      final info = await run('assistant show $aid');
+      expect(info.content, contains('"delegationEnabled":true'));
+      expect(info.content, contains('"Reviewer":"Check facts"'));
+      Set<String> resolve(String domain, String name, String? parent) => {name};
+      final reads = AppCommand.access(
+        'kelivo assistant show $aid',
+        resolve: resolve,
+      );
+      final writes = AppCommand.access(
+        'kelivo assistant set $helper --name Editor',
+        resolve: resolve,
+      );
+      expect(reads.any((read) => writes.any(read.conflicts)), isTrue);
+      expect(
+        (await run('help subagent')).content,
+        contains('settings show subagent'),
+      );
+      for (final flag in [
+        'delegation-enabled',
+        'available-as-subagent',
+        'delegate-assistant-ids',
+      ]) {
+        expect(
+          data(await run('assistant set $aid --$flag true'))['status'],
+          'error',
+        );
+      }
+      expect(assistants.getById(aid)!.availableAsSubagent, isFalse);
+      await assistants.updateAssistant(
+        assistants.getById(helper)!.copyWith(availableAsSubagent: false),
+      );
+      expect(
+        (await run('assistant show $aid')).content,
+        isNot(contains('Check facts')),
+      );
+    },
+  );
+
+  test(
+    'shared delegation limits validate, request increases, recheck and undo',
+    () async {
+      expect(
+        (await run('settings show subagent')).content,
+        contains('"concurrency":3'),
+      );
+      for (final flags in [
+        '--concurrency 0',
+        '--concurrency 9',
+        '--max-requests 0',
+        '--concurrency 2 --max-requests 10',
+        '--user-avatar false',
+      ]) {
+        expect(
+          data(await run('settings set subagent $flags'))['status'],
+          'error',
+        );
+      }
+      final reduced = await run('settings set subagent --max-requests 12');
+      expect(settings.subagentMaxRequests, 12);
+      await undo(reduced);
+      expect(settings.subagentMaxRequests, 40);
+      final pending = run('settings set subagent --concurrency 6');
+      await pumpEventQueue();
+      final request = approvals.pendingRequests.single;
+      expect(request.arguments['effects'], contains('subagentLimit'));
+      expect(request.arguments['detail'], 'concurrency: 3 → 6');
+      expect(settings.subagentConcurrency, 3);
+      await settings.setSubagentConcurrency(4);
+      approvals.approve(request.toolCallId, conversationId: 'chat');
+      expect((await pending).content, contains('target_changed'));
+      expect(settings.subagentConcurrency, 4);
+      final increase = run('settings set subagent --max-requests 50');
+      await pumpEventQueue();
+      approvals.approve(
+        approvals.pendingRequests.single.toolCallId,
+        conversationId: 'chat',
+      );
+      final changed = await increase;
+      expect(settings.subagentMaxRequests, 50);
+      await undo(changed);
+      expect(settings.subagentMaxRequests, 40);
+    },
+  );
 
   test(
     'assistant, prompt, injection, tag, model and service settings round-trip',

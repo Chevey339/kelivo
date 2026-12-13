@@ -1537,6 +1537,37 @@ void main() {
       expect(result.denyReason, 'Use the project directory');
     });
 
+    testWidgets(
+      'full access in a subtask describes the shared approval scope',
+      (tester) async {
+        final chat = _FakeChatService();
+        addTearDown(chat.dispose);
+        chat.conversation = chat.conversation.copyWith(
+          extras: {
+            'subagent': {'parent': 'main'},
+          },
+        );
+        final approval = ToolApprovalService();
+        final pending = request(approval);
+        await tester.pumpWidget(
+          _harness(chat: chat, approval: approval, toolParts: [pendingShell()]),
+        );
+        await tester.pump();
+        final l = AppLocalizations.of(
+          tester.element(find.byType(ToolApprovalActions)),
+        )!;
+        await tester.tap(find.byKey(ToolApprovalActions.moreKey));
+        await tester.pumpAndSettle();
+        expect(find.text(l.toolApprovalFullAccessScope), findsOneWidget);
+        approval.deny('pending-1', conversationId: 'c1');
+        expect((await pending).approved, isFalse);
+      },
+      variant: TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.macOS,
+      }),
+    );
+
     testWidgets('More switches to full access and releases every request', (
       tester,
     ) async {

@@ -565,6 +565,43 @@ void main() {
   });
 
   test(
+    'imported subtask rounds count toward the parent conversation',
+    () async {
+      await put(
+        [
+          Conversation(id: 'root', title: 'Parent'),
+          Conversation(
+            id: 'child',
+            title: 'Subtask',
+            extras: const {
+              'subagent': {'parent': 'root'},
+            },
+          ),
+        ],
+        [
+          ChatMessage(
+            id: 'reply',
+            conversationId: 'child',
+            role: 'assistant',
+            promptTokens: 300,
+            completionTokens: 30,
+            requestUsages: const [
+              TokenUsage(promptTokens: 100, completionTokens: 10),
+              TokenUsage(promptTokens: 200, completionTokens: 20),
+            ],
+          ),
+        ],
+      );
+      await ledger.backfillFromMessages(['child']);
+      await ledger.backfillFromMessages(['child']);
+      final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(rows, hasLength(2));
+      expect(rows.map((r) => r.purpose), everyElement(UsagePurpose.subagent));
+      expect(rows.map((r) => r.conversationTitle), everyElement('Parent'));
+    },
+  );
+
+  test(
     'backfill estimates input for each total-only snapshot with explicit zeros',
     () async {
       await put(

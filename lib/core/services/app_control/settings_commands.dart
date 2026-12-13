@@ -1,7 +1,21 @@
 part of 'app_control_service.dart';
 
 extension _SettingsCommands on AppControlService {
-  ControlResource _settings() {
+  String? _limitIncrease(ControlRecord limits, Fields changes) {
+    if (changes.length != 1 ||
+        !limits.fields.containsKey(changes.keys.single)) {
+      throw const ControlError(
+        'Set --concurrency or --max-requests, one at a time.',
+      );
+    }
+    final change = changes.entries.single;
+    final previous = limits.fields[change.key] as int;
+    return (change.value as int) > previous
+        ? '${change.key}: $previous → ${change.value}'
+        : null;
+  }
+
+  ControlResource _settings({required bool restoring}) {
     final s = settings;
     Map<String, Fields> values() => {
       'rendering': {
@@ -16,13 +30,20 @@ extension _SettingsCommands on AppControlService {
         'app': s.flutterLogEnabled,
         'context': s.contextLogEnabled,
       },
+      'subagent': {
+        'concurrency': s.subagentConcurrency,
+        'max-requests': s.subagentMaxRequests,
+      },
       'default-model': {
         'model': s.currentModelKey,
         'title-model': s.titleModelKey,
+        'title-enabled': s.isTitleGenerationEnabled,
         'translation-model': s.translateModelKey,
         'ocr-model': s.ocrModelKey,
+        'ocr-enabled': s.ocrEnabled,
         'summary-model': s.summaryModelKey,
         'suggestion-model': s.suggestionModelKey,
+        'suggestion-enabled': s.isSuggestionGenerationEnabled,
         'memory-model': s.memoryModelKey,
         'compression-model': s.compressModelKey,
       },
@@ -43,11 +64,28 @@ extension _SettingsCommands on AppControlService {
       save: (id, v, {required adding, required check}) async {
         check();
         final old = values()[id]!;
+        // Only signed undo receipts can supply the switches paired with a
+        // model. An unset model by itself also means "use the chat model".
+        final enabledKey = switch (id) {
+          'default-model' when v.containsKey('title-model') => 'title-enabled',
+          'default-model' when v.containsKey('suggestion-model') =>
+            'suggestion-enabled',
+          'default-model' when v.containsKey('ocr-model') => 'ocr-enabled',
+          _ => null,
+        };
+        final restoreEnabled = restoring && enabledKey != null
+            ? v.remove(enabledKey) as bool?
+            : null;
         if (v.length != 1 || !old.containsKey(v.keys.single)) {
-          throw ControlError('Change one of: ${old.keys.join(", ")}.');
+          final editable = old.keys.where(settingFields.containsKey);
+          throw ControlError('Change one of: ${editable.join(", ")}.');
         }
         final e = v.entries.single;
         switch (e.key) {
+          case 'concurrency':
+            await s.setSubagentConcurrency(e.value);
+          case 'max-requests':
+            await s.setSubagentMaxRequests(e.value);
           case 'user-avatar':
             await s.setShowUserAvatar(e.value);
           case 'assistant-avatar':
@@ -102,13 +140,25 @@ extension _SettingsCommands on AppControlService {
               'compression-model' => (s.setCompressModel, s.resetCompressModel),
               _ => (s.setCurrentModel, s.resetCurrentModel),
             };
-            if (e.value == null || e.value == '') {
+            if (restoreEnabled == false && e.key == 'title-model') {
+              await s.disableTitleGeneration();
+            } else if (restoreEnabled == false && e.key == 'suggestion-model') {
+              await s.disableSuggestionGeneration();
+            } else if (e.value == null || e.value == '') {
               await reset();
               v[e.key] = null;
             } else {
-              final m = _resolveModel(e.value);
+              final m = _resolveModel(e.value, restoring: restoring);
               await set(m.$1, m.$2);
               v[e.key] = '${m.$1}::${m.$2}';
+            }
+            if (e.key == 'ocr-model' && restoreEnabled != null) {
+              await s.setOcrEnabled(restoreEnabled);
+            }
+            // Include side effects in both the displayed change and its undo.
+            if (!restoring && enabledKey != null) {
+              final enabled = values()[id]![enabledKey];
+              if (enabled != old[enabledKey]) v[enabledKey] = enabled;
             }
         }
         return ControlRecord(id, id, {...old, ...v});
@@ -394,6 +444,7 @@ extension _SettingsCommands on AppControlService {
   Future<String> _manual(String path) async {
     await settings.loaded;
     final flags = switch (path) {
+      'subagent' => 'Calling assistant ID: $assistantId.',
       'regex' =>
         'Current assistant regex rules: ${assistants.getById(assistantId)?.regexRules.length ?? 0}',
       'message-style' =>

@@ -73,6 +73,7 @@ ContextUsageConfiguration contextUsageConfiguration({
   required String providerKey,
   required String modelId,
   required Assistant? assistant,
+  AssistantProvider? assistants,
   required InstructionInjectionProvider? instructions,
   required WorldBookProvider? worldBooks,
   Conversation? conversation,
@@ -91,6 +92,11 @@ ContextUsageConfiguration contextUsageConfiguration({
   final delegationModels = canDelegate
       ? Delegation.modelChoices(settings).keys.toList()
       : const <String>[];
+  // The delegate schema and system prompt also depend on other assistants.
+  // Only include the labels and descriptions actually exposed to this model.
+  final roster = canDelegate && assistant!.delegateAssistantIds.isNotEmpty
+      ? Delegation.roster(assistant, assistants?.assistants ?? const [])
+      : const <String, Assistant>{};
   final edits = canDelegate
       ? settings.toolSchemaOverrides[Delegation.name]
       : null;
@@ -129,6 +135,8 @@ ContextUsageConfiguration contextUsageConfiguration({
         config.requestBudgetForModel(modelId).toJson(),
         settings.textAttachmentLimitBytes,
         assistant?.toJson(),
+        if (roster.isNotEmpty)
+          {for (final e in roster.entries) e.key: e.value.subagentDescription},
         if (delegationModels.isNotEmpty) delegationModels,
         if (delegationDescriptions.isNotEmpty) delegationDescriptions,
         settings.legacyMemoryMode,
@@ -1246,6 +1254,7 @@ class ContextUsageService extends ChangeNotifier {
         providerKey: providerKey,
         modelId: modelId,
         assistant: assistant,
+        assistants: _assistants,
         assistantId: assistantId,
         instructions: _instructions,
         worldBooks: _worldBooks,

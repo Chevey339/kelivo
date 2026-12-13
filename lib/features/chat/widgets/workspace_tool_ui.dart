@@ -1676,6 +1676,7 @@ class ToolApprovalActions extends StatelessWidget {
                         key: fullAccessKey,
                         icon: Lucide.ShieldAlert,
                         label: l10n.toolApprovalSwitchToFullAccess,
+                        subtitle: fullAccessScopeHint(context, conversationId),
                         onTap: () => unawaited(
                           setToolPermissionFromUi(
                             context,

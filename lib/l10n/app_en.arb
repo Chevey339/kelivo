@@ -26921,9 +26921,9 @@
   "@appControlAskTitle": {
     "description": "Heading for actions that require approval under the default permission mode."
   },
-  "appControlAskBody": "Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, and bulk edits ask for approval.",
+  "appControlAskBody": "Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, higher subtask limits, and bulk edits ask for approval.",
   "@appControlAskBody": {
-    "description": "Explains sensitive actions in the app control introduction."
+    "description": "Lists actions that normally ask for approval, including increases to shared subtask limits, in the app control introduction."
   },
   "appControlLimitsTitle": "Outside its permissions",
   "@appControlLimitsTitle": {
@@ -27019,6 +27019,14 @@
   "appControlUndoHistoryFailed": "The change was undone, but the chat could not save the updated step.",
   "@appControlUndoHistoryFailed": {
     "description": "Snackbar when app settings were successfully reverted but recording that undo in the conversation failed."
+  },
+  "toolApprovalFullAccessScope": "Approves pending requests for the parent chat and all its subtasks.",
+  "@toolApprovalFullAccessScope": {
+    "description": "Subtitle for full access in the tool approval and chat permissions menus. Switching also approves pending calls in the parent chat and all of its delegated subtasks."
+  },
+  "appControlSubagentLimit": "Raising this limit affects all assistants and may increase usage costs.",
+  "@appControlSubagentLimit": {
+    "description": "Warning on the app control approval card when increasing the shared number of parallel subtasks or requests per subtask."
   },
   "subagentDelegation": "Delegation",
   "@subagentDelegation": {

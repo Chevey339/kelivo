@@ -69,6 +69,7 @@ String _controlTitle(
 }
 
 String _controlEffect(AppLocalizations l, String effect) {
+  if (effect == 'subagentLimit') return l.appControlSubagentLimit;
   if (effect.startsWith('conversationOverrides:')) {
     final count = int.tryParse(
       effect.substring('conversationOverrides:'.length),
@@ -97,6 +98,8 @@ String _controlFact(AppLocalizations l, String text) {
   final key = text.substring(0, i), v = text.substring(i + 2);
   final label = switch (key) {
     'name' => l.providerDetailPageNameLabel,
+    'concurrency' => l.subagentConcurrency,
+    'max-requests' => l.subagentRounds,
     'priority' => l.worldBookEntryPriorityLabel,
     'apiKey' || 'api-key' => l.asrServicesApiKeyLabel,
     'keywords' => l.worldBookEntryKeywordsLabel,
@@ -127,7 +130,11 @@ List<String> _controlApprovalLines(
     if (data['executable'] != null)
       [data['executable'], ...?data['arguments'] as List?].join(' '),
     for (final key in ['detail', 'destination', 'schedule'])
-      if (data[key] != null) data[key].toString(),
+      if (data[key] != null)
+        if (key == 'detail' && effects.contains('subagentLimit'))
+          _controlFact(l, data[key].toString())
+        else
+          data[key].toString(),
     if (assistants.isNotEmpty) assistants.join(compact ? ' · ' : '\n'),
   ];
 }

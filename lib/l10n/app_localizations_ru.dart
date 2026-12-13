@@ -21171,7 +21171,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appControlAskBody =>
-      'Удаление, замена учётных данных, смена адресов, локальные команды MCP, запланированные задачи и массовые изменения требуют подтверждения.';
+      'Удаление, замена учётных данных, изменение адресов, локальные команды MCP, запланированные задачи, повышение лимитов подзадач и массовые изменения требуют подтверждения.';
 
   @override
   String get appControlLimitsTitle => 'Вне его разрешений';
@@ -21281,6 +21281,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       'Изменение отменено, но чат не смог сохранить обновлённое состояние этого шага.';
+
+  @override
+  String get toolApprovalFullAccessScope =>
+      'Одобряет ожидающие запросы для родительского чата и всех его подзадач.';
+
+  @override
+  String get appControlSubagentLimit =>
+      'Повышение этого лимита влияет на всех ассистентов и может увеличить расходы на использование.';
 
   @override
   String get subagentDelegation => 'Делегирование';

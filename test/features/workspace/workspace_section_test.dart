@@ -68,6 +68,15 @@ class _FakeChatService extends ChatService {
   Completer<void>? saveBarrier;
   final Map<String, Conversation> _conversations = <String, Conversation>{};
 
+  @override
+  List<Conversation> subtasksFor(
+    String parentId, {
+    String? messageId,
+    String? callId,
+  }) => _conversations.values
+      .where((c) => c.extras['subagent']?['parent'] == parentId)
+      .toList();
+
   void setConversation(Conversation? next) {
     conversation = next;
     if (next != null) {
@@ -491,7 +500,7 @@ void main() {
   });
 
   testWidgets(
-    'permission selector saves full access and releases pending calls',
+    'permission selector warns before granting the parent and subtasks full access',
     (tester) async {
       final workspace = await tester.runAsync(
         () => workspaces.create(name: 'Tools'),
@@ -505,13 +514,29 @@ void main() {
       );
       final approvals = ToolApprovalService();
       addTearDown(approvals.dispose);
+      final parent = chat.conversation!;
+      final child = Conversation(
+        title: 'Subtask',
+        extras: WorkspaceBinding(workspaceId: workspace.id).applyTo({
+          'subagent': {
+            'parent': parent.id,
+            'parentAssistant': parent.assistantId,
+          },
+        }),
+      );
+      chat.setConversation(child);
+      chat.setConversation(parent);
       final pending = [
-        for (final id in ['first', 'second'])
+        for (final (callId, id) in [
+          ('first', parent.id),
+          ('second', parent.id),
+          ('third', child.id),
+        ])
           approvals.requestApproval(
-            toolCallId: id,
+            toolCallId: callId,
             toolName: 'shell',
             arguments: const {'command': 'ls'},
-            conversationId: chat.conversation!.id,
+            conversationId: id,
             workspaceId: workspace.id,
           ),
       ];
@@ -524,6 +549,8 @@ void main() {
       await tester.ensureVisible(find.byKey(WorkspaceSection.permissionKey));
       await tester.tap(find.byKey(WorkspaceSection.permissionKey));
       await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(find.text('Full access')))!;
+      expect(find.text(l.toolApprovalFullAccessScope), findsOneWidget);
       await tester.tap(find.text('Full access'));
       await tester.pumpAndSettle();
       expect(

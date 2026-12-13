@@ -5,6 +5,7 @@ import 'package:Kelivo/features/side_panel/desktop_side_panel_controller.dart';
 import 'package:Kelivo/features/side_panel/widgets/desktop_side_panel.dart';
 import 'package:Kelivo/core/providers/user_provider.dart';
 import 'package:Kelivo/core/services/subagent/delegation.dart';
+import 'package:Kelivo/core/services/mobile_background.dart';
 import 'package:Kelivo/core/models/assistant_regex.dart';
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/features/safe_launch/safe_launch.dart';
@@ -498,6 +499,9 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  // The singleton captures the platform once. A filtered run may otherwise
+  // initialize it inside the Windows history variant before the mobile tests.
+  final backgroundCoordinator = MobileBackgroundCoordinator.instance;
 
   late Directory directory;
   late PathProviderPlatform previousPathProvider;
@@ -1258,6 +1262,10 @@ void main() {
             'ok',
           );
           if (history == 'legacy cutoff') {
+            final clearedAt = service
+                .contextOperationsFor(other.id)
+                .single
+                .createdAt;
             await service.setConversationCompressionMode(
               other.id,
               AutoCompressionMode.auto,
@@ -1272,6 +1280,7 @@ void main() {
             )).single;
             expect(persisted.id, boundaryId);
             expect(persisted.anchorGroupId, saved.id);
+            expect(persisted.createdAt, clearedAt);
           }
         });
         expect(tester.takeException(), isNull);
@@ -5471,6 +5480,135 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
       expect(tester.takeException(), isNull);
     },
   );
+  for (final (background, pinned) in [
+    (false, false),
+    (true, false),
+    (true, true),
+  ]) {
+    testWidgets(
+      'a provider switch isolates assistant overrides on delegated ${background ? "reports" : "follow-ups"} (pinned=$pinned)',
+      (tester) async {
+        final controller = await pumpHarness(tester);
+        await tester.runAsync(() async {
+          await settings.disableTitleGeneration();
+          await settings.disableSuggestionGeneration();
+          final base = settings.getProviderConfig('SiliconFlow');
+          await settings.setProviderConfig(
+            'Other',
+            base.copyWith(
+              id: 'Other',
+              name: 'Other',
+              baseUrl: '${base.baseUrl}/other',
+              models: ['other-model'],
+            ),
+          );
+          final a = assistantProvider.currentAssistant!.copyWith(
+            delegationEnabled: true,
+            streamOutput: false,
+            chatModelProvider: pinned ? null : 'SiliconFlow',
+            chatModelId: pinned ? null : 'gpt-4o',
+            customHeaders: const [
+              {'name': 'X-Route', 'value': 'original'},
+            ],
+          );
+          await assistantProvider.updateAssistant(a);
+          final parent = await openConversation(controller);
+          if (pinned) {
+            await settings.resetCurrentModel();
+            await settings.setPerChatModelEnabled(true);
+            await service.setConversationModel(
+              parent.id,
+              providerKey: 'SiliconFlow',
+              modelId: 'gpt-4o',
+            );
+          }
+          final origin = await service.addMessage(
+            conversationId: parent.id,
+            role: 'assistant',
+            content: 'Delegating',
+          );
+          final requests = <(String, Object?, String?, Object?)>[];
+          final release = Completer<void>();
+          apiOverride = (request, body) async {
+            requests.add((
+              request.uri.path,
+              body['model'],
+              request.headers.value('x-route'),
+              body['other_only'],
+            ));
+            if (background && requests.length == 1) await release.future;
+            request.response.headers.contentType = ContentType.json;
+            request.response.write(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {'role': 'assistant', 'content': 'Done'},
+                    'finish_reason': 'stop',
+                  },
+                ],
+              }),
+            );
+            await request.response.close();
+          };
+          final runtime = controller.debugViewModel.debugChatActions.subagents;
+          try {
+            await runtime.delegate(
+              parent: parent,
+              message: origin.id,
+              call: 'check',
+              assistant: a,
+              model: (providerKey: 'SiliconFlow', modelId: 'gpt-4o'),
+              arguments: {
+                'background': background,
+                'tasks': [
+                  {'agent': 'general', 'title': 'Inspect', 'prompt': 'Inspect'},
+                ],
+              },
+            );
+            await waitFor(() => requests.isNotEmpty, 'initial subtask');
+            await assistantProvider.updateAssistant(
+              a.copyWith(
+                chatModelProvider: 'Other',
+                chatModelId: 'other-model',
+                customHeaders: const [
+                  {'name': 'X-Route', 'value': 'other'},
+                ],
+                customBody: const [
+                  {'key': 'other_only', 'value': 'true'},
+                ],
+              ),
+            );
+            if (background) {
+              release.complete();
+            } else {
+              expect(
+                runtime.followUp(
+                  service.subtasksFor(parent.id).single,
+                  const ChatInputData(text: 'Follow up'),
+                ),
+                isTrue,
+              );
+            }
+            await waitFor(
+              () =>
+                  requests.length >= 2 &&
+                  !runtime.hasWork &&
+                  !controller.chatController.isConversationLoading(parent.id),
+              'delegated response',
+            );
+            expect(requests, [
+              ('/v1/chat/completions', 'gpt-4o', 'original', null),
+              ('/v1/chat/completions', 'gpt-4o', null, null),
+            ]);
+          } finally {
+            if (!release.isCompleted) release.complete();
+          }
+        });
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final (background, chooseModels) in [
     (false, false),
     (true, false),
@@ -5960,6 +6098,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
         approvals: ToolApprovalService(),
       );
       final notificationTargets = <String>{};
+      expect(backgroundCoordinator.supported, isTrue);
       const channel = MethodChannel('app.mobile_background');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

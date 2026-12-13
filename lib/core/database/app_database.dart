@@ -1291,6 +1291,8 @@ FROM probe;
     WITH requests AS (
       SELECT m.id, m.timestamp, m.provider_id, m.model_id, c.assistant_id,
         m.conversation_id, r.key AS round_index,
+        CASE WHEN json_valid(c.extras_json)
+          THEN json_extract(c.extras_json, '\$.subagent.parent') END AS parent_id,
         CASE WHEN r.key IS NULL THEN m.duration_ms END AS duration_ms,
         COALESCE(CASE WHEN r.key IS NULL THEN m.prompt_tokens
           ELSE json_extract(r.value, '\$.promptTokens') END, 0) AS prompt,
@@ -1323,11 +1325,12 @@ FROM probe;
     SELECT timestamp,
       CAST(strftime('%Y%m%d', timestamp / 1000000.0, 'unixepoch',
         'localtime') AS INTEGER),
-      CASE WHEN round_index > 0 THEN 'toolRound' ELSE 'chat' END,
+      CASE WHEN parent_id IS NOT NULL THEN 'subagent'
+        WHEN round_index > 0 THEN 'toolRound' ELSE 'chat' END,
       COALESCE(NULLIF(TRIM(provider_id), ''), ''),
       COALESCE(NULLIF(TRIM(model_id), ''), ''),
       COALESCE(NULLIF(TRIM(assistant_id), ''), ''),
-      conversation_id, id,
+      COALESCE(parent_id, conversation_id), id,
       -- A total alone is estimated input, even in a zero-filled snapshot.
       CASE WHEN prompt > 0 THEN prompt ELSE MAX(total - completion, 0) END,
       completion, cached, written, reasoning,

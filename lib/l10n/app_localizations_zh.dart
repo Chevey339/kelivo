@@ -19518,7 +19518,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appControlAskTitle => '先问你';
 
   @override
-  String get appControlAskBody => '删除、替换密钥、更换地址、配置本地 MCP 命令、设置定时任务及批量修改会请求批准。';
+  String get appControlAskBody =>
+      '删除、替换密钥、更换地址、配置本地 MCP 命令、设置定时任务、提高子任务运行上限及批量修改会请求批准。';
 
   @override
   String get appControlLimitsTitle => '权限范围之外';
@@ -19611,6 +19612,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
+
+  @override
+  String get toolApprovalFullAccessScope => '主对话和所有子任务的待审批请求都会通过。';
+
+  @override
+  String get appControlSubagentLimit => '提高上限会影响所有助手，可能增加模型费用。';
 
   @override
   String get subagentDelegation => '委派';
@@ -39280,7 +39287,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get appControlAskTitle => '先问你';
 
   @override
-  String get appControlAskBody => '删除、替换密钥、更换地址、配置本地 MCP 命令、设置定时任务及批量修改会请求批准。';
+  String get appControlAskBody =>
+      '删除、替换密钥、更换地址、配置本地 MCP 命令、设置定时任务、提高子任务运行上限及批量修改会请求批准。';
 
   @override
   String get appControlLimitsTitle => '权限范围之外';
@@ -39373,6 +39381,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
+
+  @override
+  String get toolApprovalFullAccessScope => '主对话和所有子任务的待审批请求都会通过。';
+
+  @override
+  String get appControlSubagentLimit => '提高上限会影响所有助手，可能增加模型费用。';
 
   @override
   String get subagentDelegation => '委派';
@@ -59152,7 +59166,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appControlAskTitle => '先問你';
 
   @override
-  String get appControlAskBody => '刪除、替換密鑰、更換位址、設定本機 MCP 命令、設定排程任務及批次修改會請求批准。';
+  String get appControlAskBody =>
+      '刪除、替換金鑰、更換位址、設定本機 MCP 命令、設定排程任務、提高子任務執行上限及批次修改會請求核准。';
 
   @override
   String get appControlLimitsTitle => '權限範圍之外';
@@ -59250,6 +59265,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get appControlUndoHistoryFailed => '已復原變更，但聊天無法儲存更新後的步驟。';
+
+  @override
+  String get toolApprovalFullAccessScope => '主對話和所有子任務的待審批請求都會通過。';
+
+  @override
+  String get appControlSubagentLimit => '提高上限會影響所有助手，可能增加模型費用。';
 
   @override
   String get subagentDelegation => '委派';

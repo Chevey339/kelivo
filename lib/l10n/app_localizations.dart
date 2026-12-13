@@ -35933,10 +35933,10 @@ abstract class AppLocalizations {
   /// **'Asks first'**
   String get appControlAskTitle;
 
-  /// Explains sensitive actions in the app control introduction.
+  /// Lists actions that normally ask for approval, including increases to shared subtask limits, in the app control introduction.
   ///
   /// In en, this message translates to:
-  /// **'Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, and bulk edits ask for approval.'**
+  /// **'Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, higher subtask limits, and bulk edits ask for approval.'**
   String get appControlAskBody;
 
   /// Heading for unavailable app control operations.
@@ -36034,6 +36034,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The change was undone, but the chat could not save the updated step.'**
   String get appControlUndoHistoryFailed;
+
+  /// Subtitle for full access in the tool approval and chat permissions menus. Switching also approves pending calls in the parent chat and all of its delegated subtasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Approves pending requests for the parent chat and all its subtasks.'**
+  String get toolApprovalFullAccessScope;
+
+  /// Warning on the app control approval card when increasing the shared number of parallel subtasks or requests per subtask.
+  ///
+  /// In en, this message translates to:
+  /// **'Raising this limit affects all assistants and may increase usage costs.'**
+  String get appControlSubagentLimit;
 
   /// Assistant settings tab for assigning independent tasks to subagents.
   ///

@@ -1,6 +1,18 @@
 part of 'app_control_service.dart';
 
 extension _AssistantCommands on AppControlService {
+  Fields _delegationInfo(Assistant a) => {
+    'delegationEnabled': a.delegationEnabled,
+    'availableAsSubagent': a.availableAsSubagent,
+    'subagentDescription': a.subagentDescription,
+    if (a.delegationEnabled)
+      'subagents': {
+        Delegation.general: 'Uses the current model and tools by default.',
+        for (final entry in Delegation.roster(a, assistants.assistants).entries)
+          entry.key: entry.value.subagentDescription,
+      },
+  };
+
   ControlRecord _assistantRecord(Assistant a) => ControlRecord(a.id, a.name, {
     'name': a.name,
     'temperature': a.temperature,
@@ -14,14 +26,14 @@ extension _AssistantCommands on AppControlService {
         ? ''
         : '${a.chatModelProvider}::${a.chatModelId}',
   }, revision: a.toJson);
-  ControlResource _assistants() => ControlResource(
+  ControlResource _assistants({bool restoring = false}) => ControlResource(
     records: () => assistants.assistants.map(_assistantRecord),
     save: (id, v, {required adding, required check}) async {
       check();
       final old = assistants.getById(id)!;
       final model = v['model'] == null || v['model'] == ''
           ? null
-          : _resolveModel(v['model']);
+          : _resolveModel(v['model'], restoring: restoring);
       final next = old.copyWith(
         name: v['name'],
         temperature: v['temperature'],
@@ -43,7 +55,7 @@ extension _AssistantCommands on AppControlService {
       return _assistantRecord(next);
     },
   );
-  (String, String) _resolveModel(String input) {
+  (String, String) _resolveModel(String input, {required bool restoring}) {
     final split = input.indexOf('::');
     if (split < 1) {
       throw const ControlError(
@@ -58,6 +70,12 @@ extension _AssistantCommands on AppControlService {
     final cfg = settings.getProviderConfig(provider.id);
     if (!cfg.enabled || !cfg.isModelEnabled(id)) {
       throw const ControlError('Choose an enabled provider and model.');
+    }
+    // The regular model picker also offers embeddings. Allow restoring a
+    // previously selected one, but never replace a chat model with it.
+    final type = ModelSpecResolver.instance.spec(cfg, id).type;
+    if (type != ModelType.chat && !(restoring && type == ModelType.embedding)) {
+      throw const ControlError('Choose a chat model for this setting.');
     }
     return (provider.id, id);
   }

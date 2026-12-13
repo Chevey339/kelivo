@@ -20124,7 +20124,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get appControlAskBody =>
-      '삭제, 자격 증명 교체, 엔드포인트 변경, 로컬 MCP 명령, 예약 작업 및 일괄 편집은 승인을 요청합니다.';
+      '삭제, 자격 증명 교체, 엔드포인트 변경, 로컬 MCP 명령, 예약 작업, 더 높은 하위 작업 한도, 일괄 편집은 승인을 요청합니다.';
 
   @override
   String get appControlLimitsTitle => '권한 범위 밖';
@@ -20226,6 +20226,13 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       '변경 사항은 실행 취소되었지만, 채팅에서 업데이트된 단계를 저장하지 못했습니다.';
+
+  @override
+  String get toolApprovalFullAccessScope => '상위 대화와 모든 하위 작업의 대기 중인 요청을 승인합니다.';
+
+  @override
+  String get appControlSubagentLimit =>
+      '이 한도를 높이면 모든 어시스턴트에 영향을 미치며 사용 비용이 증가할 수 있습니다.';
 
   @override
   String get subagentDelegation => '위임';

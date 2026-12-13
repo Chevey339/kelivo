@@ -71,11 +71,11 @@ abstract final class Delegation {
     Assistant parent,
     Iterable<Assistant> assistants,
   ) {
+    if (parent.delegateAssistantIds.isEmpty) return const {};
+    final allowed = parent.delegateAssistantIds.toSet();
     final eligible = assistants.where(
       (a) =>
-          a.id != parent.id &&
-          a.availableAsSubagent &&
-          parent.delegateAssistantIds.contains(a.id),
+          a.id != parent.id && a.availableAsSubagent && allowed.contains(a.id),
     );
     final result = <String, Assistant>{};
     for (final a in eligible) {

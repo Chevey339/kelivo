@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:Kelivo/core/models/tool_permission_mode.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/conversation_tool_permissions.dart';
+import 'package:Kelivo/core/services/subagent/delegation.dart';
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -12,6 +13,17 @@ import 'package:Kelivo/shared/widgets/action_sheet.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import 'tools_sheet_row.dart';
+
+String? fullAccessScopeHint(BuildContext context, String? conversationId) {
+  if (conversationId == null) return null;
+  final chat = context.read<ChatService?>();
+  if (chat == null ||
+      (chat.getConversation(conversationId)?.subagent == null &&
+          chat.subtasksFor(conversationId).isEmpty)) {
+    return null;
+  }
+  return AppLocalizations.of(context)!.toolApprovalFullAccessScope;
+}
 
 Future<bool> setToolPermissionFromUi(
   BuildContext context,
@@ -187,6 +199,10 @@ class ToolPermissionRow extends StatelessWidget {
                     label: candidate == ToolPermissionMode.fullAccess
                         ? l10n.toolPermissionFullAccess
                         : l10n.toolPermissionRequestApproval,
+                    subtitle:
+                        candidate == ToolPermissionMode.fullAccess && !full
+                        ? fullAccessScopeHint(context, conversationId)
+                        : null,
                     checked: candidate == mode,
                     onTap: () async {
                       final id = conversationId ?? await ensureConversationId();

@@ -17,6 +17,14 @@ void main() {
         ),
     };
     const parser = MarkdownParser();
+    final limits = RegExp(r'`(kelivo settings set subagent [^`]+)`')
+        .allMatches(pages['subagent']!)
+        .map((m) => AppCommand.parse({'command': m.group(1)}));
+    expect(limits.map((c) => c.target), ['subagent', 'subagent']);
+    expect(limits.map((c) => c.options), [
+      {'concurrency': 3},
+      {'max-requests': 40},
+    ]);
     final inline = RegExp(
       r'Example: `([^`]+)`',
     ).firstMatch(pages['rendering math']!)!.group(1)!;

@@ -20766,7 +20766,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appControlAskBody =>
-      'Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, and bulk edits ask for approval.';
+      'Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, higher subtask limits, and bulk edits ask for approval.';
 
   @override
   String get appControlLimitsTitle => 'Outside its permissions';
@@ -20872,6 +20872,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       'The change was undone, but the chat could not save the updated step.';
+
+  @override
+  String get toolApprovalFullAccessScope =>
+      'Approves pending requests for the parent chat and all its subtasks.';
+
+  @override
+  String get appControlSubagentLimit =>
+      'Raising this limit affects all assistants and may increase usage costs.';
 
   @override
   String get subagentDelegation => 'Delegation';
