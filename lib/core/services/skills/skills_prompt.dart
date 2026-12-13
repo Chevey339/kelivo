@@ -39,9 +39,9 @@ String buildAvailableSkillsFragment(
   final buf = StringBuffer()
     ..writeln('<available_skills>')
     ..writeln(
-      'Use a skill when the task matches its description: call read_file on '
-      'its SKILL.md first and follow it. Files referenced by a skill live in '
-      'the same directory.',
+      'When the task matches a skill description, use read_file to open '
+      'the listed SKILL.md first, then follow its instructions. '
+      'Files referenced by a skill live in the same directory.',
     );
   if (ordered.any(visualize)) {
     buf.writeln(UiGuidance.capabilitySummary);

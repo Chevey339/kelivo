@@ -107,6 +107,11 @@ void main() {
       ], skillsModelRoot: '/skills');
       expect(prompt, contains(UiGuidance.capabilitySummary));
       expect(prompt, contains('/skills/visualize/SKILL.md'));
+      expect(
+        prompt,
+        isNot(contains('call read_file on its SKILL.md')),
+        reason: 'Avoid the wording associated with Antigravity 429s (#1661).',
+      );
       expect(prompt.length, lessThanOrEqualTo(1536));
     },
   );

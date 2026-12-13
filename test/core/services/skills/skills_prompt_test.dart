@@ -40,8 +40,8 @@ void main() {
     expect(
       fragment,
       contains(
-        'Use a skill when the task matches its description: call read_file on '
-        'its SKILL.md first and follow it.',
+        'When the task matches a skill description, use read_file to open '
+        'the listed SKILL.md first, then follow its instructions.',
       ),
     );
     expect(
