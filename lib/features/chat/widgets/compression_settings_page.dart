@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/models/carried_original.dart';
 import '../../../core/models/compression_config.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../desktop/widgets/desktop_form_dialog.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
@@ -57,6 +58,14 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
     final l = AppLocalizations.of(context)!;
     final settings = context.watch<SettingsProvider>();
     final config = settings.compressionDefaults;
+    String modelLabel() {
+      final providerId = config.providerId;
+      final modelId = config.modelId;
+      if (providerId == null || modelId == null) return l.compressionFollowChat;
+      final provider = settings.getProviderConfig(providerId);
+      return ModelSpecResolver.instance.spec(provider, modelId).displayName;
+    }
+
     Future<void> save(Map<String, dynamic> changes) =>
         settings.setCompressionDefaults(
           settings.compressionDefaults.withOverrides(changes),
@@ -96,7 +105,7 @@ class _CompressionSettingsPageState extends State<CompressionSettingsPage> {
             if (!config.nativeEnabled)
               CompressionSettingRow(
                 label: l.compressContextModelLabel,
-                value: config.modelId ?? l.compressionFollowChat,
+                value: modelLabel(),
                 onTap: () async {
                   final choice = await pickCompressionModel(
                     context,

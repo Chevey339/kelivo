@@ -57,6 +57,8 @@ void main() {
         tester.view.physicalSize = Size(width, 800);
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
+        const modelId = 'deepseek-v4.1-flash';
+        const modelName = 'DeepSeek V4.1 Flash';
         late SettingsProvider settings;
         late ChatService chat;
         await tester.runAsync(() async {
@@ -66,6 +68,19 @@ void main() {
             existingRepository: ChatDatabaseRepository(harness.database),
           );
           await settings.loaded;
+          await settings.setProviderConfig(
+            'preview',
+            settings
+                .getProviderConfig('preview')
+                .copyWith(
+                  enabled: true,
+                  models: const [modelId, 'unnamed-model'],
+                  modelOverrides: const {
+                    modelId: {'name': modelName},
+                  },
+                ),
+          );
+          await settings.setCompressModel('preview', modelId);
         });
         addTearDown(settings.dispose);
         addTearDown(chat.dispose);
@@ -102,11 +117,25 @@ void main() {
               .descendant(of: models, matching: find.byType(Scrollable))
               .first,
         );
+        expect(find.text(modelName), findsOneWidget);
         await tester.tap(gear);
         await tester.pumpAndSettle();
-        expect(find.byType(CompressionSettingsPage), findsOneWidget);
+        final page = find.byType(CompressionSettingsPage);
+        Finder onPage(String text) =>
+            find.descendant(of: page, matching: find.text(text));
+        expect(page, findsOneWidget);
         expect(settings.compressionDefaults.mode, AutoCompressionMode.notify);
         expect(find.text(l.compressContextModelLabel), findsOneWidget);
+        expect(onPage(modelName), findsOneWidget);
+        expect(onPage(modelId), findsNothing);
+        await tester.runAsync(
+          () => settings.setCompressModel('preview', 'unnamed-model'),
+        );
+        await tester.pumpAndSettle();
+        expect(onPage('unnamed-model'), findsOneWidget);
+        await tester.runAsync(settings.resetCompressModel);
+        await tester.pumpAndSettle();
+        expect(onPage(l.compressionFollowChat), findsOneWidget);
         await tester.tap(find.text(l.compressionManageTemplates));
         await tester.pumpAndSettle();
         final library = find.byType(CompressionTemplateLibrary);
@@ -170,7 +199,7 @@ void main() {
           find.byType(BottomSheet),
           desktop ? findsNothing : findsOneWidget,
         );
-        await tester.enterText(find.byType(TextField), '75');
+        await tester.enterText(find.byType(EditableText).hitTestable(), '75');
         await tester.pump();
         await tester.tap(find.text(l.multiKeyPageSave));
         await tester.pumpAndSettle();
