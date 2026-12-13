@@ -87,6 +87,11 @@ final class UsageMeter {
       case ToolCallResult(:final output):
         if (output is String) _resultBytes += utf8ByteLength(output);
         if (_roundEnded) _next = _Round(_clock.elapsedMicroseconds);
+      case RetryPending():
+        // The empty attempt failed. Stopping during backoff must not charge
+        // it as an in-flight cancellation. The next dispatch sets this again.
+        final round = _roundEnded ? _next : _round;
+        round?.dispatched = false;
       case RetryAttemptStart():
         // The failed attempt's partial output is not part of this request.
         final round = _roundEnded ? _next : _round;
@@ -170,7 +175,12 @@ final class UsageMeter {
         estimated = true;
       }
     }
-    if (input == 0 && output == 0) return;
+    if (!_priceResolved) {
+      _priceResolved = true;
+      _price = price();
+    }
+    // Some flat-rate relays return a successful response with zero counters.
+    if (input == 0 && output == 0 && _price?.perRequestMicros == null) return;
 
     final usage = TokenUsage(
       promptTokens: input,
@@ -179,10 +189,6 @@ final class UsageMeter {
       cacheWriteTokens: reportedUsage?.cacheWriteTokens ?? 0,
       reasoningTokens: reportedUsage?.reasoningTokens ?? 0,
     );
-    if (!_priceResolved) {
-      _priceResolved = true;
-      _price = price();
-    }
     final first = round.firstAt;
     final end = round.lastAt ?? _clock.elapsedMicroseconds;
     final purpose = _written > 0 && attribution.purpose == UsagePurpose.chat

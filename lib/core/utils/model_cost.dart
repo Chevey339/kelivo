@@ -62,8 +62,18 @@ final class UsagePrice {
     required this.cacheWrite,
     required this.currency,
     this.tiers = const [],
-  });
+  }) : perRequestMicros = null;
 
+  const UsagePrice.perRequest({required int micros, required this.currency})
+    : perRequestMicros = micros,
+      input = 0,
+      output = 0,
+      cacheRead = 0,
+      cacheWrite = 0,
+      tiers = const [];
+
+  /// Fixed charge rounded once per request, in the ledger's currency unit.
+  final int? perRequestMicros;
   final double input;
   final double output;
   final double cacheRead;
@@ -91,6 +101,7 @@ final class UsagePrice {
   @override
   bool operator ==(Object other) =>
       other is UsagePrice &&
+      perRequestMicros == other.perRequestMicros &&
       input == other.input &&
       output == other.output &&
       cacheRead == other.cacheRead &&
@@ -100,6 +111,7 @@ final class UsagePrice {
 
   @override
   int get hashCode => Object.hash(
+    perRequestMicros,
     input,
     output,
     cacheRead,
@@ -111,6 +123,7 @@ final class UsagePrice {
   /// A price per million tokens is also the cost of one token in millionths.
   /// The ledger's SQL repricing repeats this arithmetic; keep them in step.
   double micros(TokenUsage usage) {
+    if (perRequestMicros case final fixed?) return fixed.toDouble();
     final rates = ratesFor(usage.promptTokens);
     final cached = usage.cachedTokens + usage.cacheWriteTokens;
     final billedPrompt = usage.promptTokens > cached
@@ -140,7 +153,10 @@ UsagePrice? resolveUsagePrice(
   String? topUpCurrency,
   UsageCurrency? currency,
 }) {
-  if (pricing == null || (pricing.input == null && pricing.output == null)) {
+  if (pricing == null ||
+      (pricing.perRequest == null &&
+          pricing.input == null &&
+          pricing.output == null)) {
     return null;
   }
   final converted = convertModelCost(
@@ -151,6 +167,14 @@ UsagePrice? resolveUsagePrice(
     currency: currency,
   );
   final factor = converted.amount;
+  if (pricing.perRequest case final price?) {
+    final micros = price * factor * 1000000;
+    if (!micros.isFinite || micros < 0) return null;
+    return UsagePrice.perRequest(
+      micros: micros.round(),
+      currency: converted.currency,
+    );
+  }
   UsageRates rates(
     int threshold,
     double input,

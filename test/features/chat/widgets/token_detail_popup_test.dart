@@ -30,6 +30,9 @@ class _PricedSettings extends SettingsProvider {
       apiKey: '',
       baseUrl: 'https://api.example.com/v1',
       modelOverrides: {
+        'flat': const ModelSpecOverride(
+          pricing: ModelPricing.perRequest(.5, currency: 'CNY'),
+        ).toJson(),
         'tiered': const ModelSpecOverride(
           pricing: ModelPricing(
             input: 1,
@@ -945,6 +948,93 @@ void main() {
       );
     },
   );
+
+  testWidgets('fixed cost counts model calls without cache savings or tiers', (
+    tester,
+  ) async {
+    final settings = _PricedSettings();
+    await settings.loaded;
+    addTearDown(settings.dispose);
+    const last = TokenUsage(promptTokens: 1000, cachedTokens: 990);
+    const data = MessageTokenUsage(
+      turn: TokenUsage(
+        promptTokens: 1400,
+        cachedTokens: 990,
+        totalTokens: 1420,
+      ),
+      last: last,
+      requests: 3,
+      requestUsages: [
+        TokenUsage(totalTokens: 20),
+        TokenUsage(promptTokens: 400),
+        last,
+      ],
+      providerId: 'openai',
+      modelId: 'flat',
+    );
+    final price = data.resolveModel(settings).price;
+    expect(data.needsRequests(price), isFalse);
+    expect(data.costForScope(true, price)!.thresholds, isEmpty);
+    expect(data.costForScope(true, price)!.savings, isNull);
+    await tester.pumpWidget(
+      _harness(
+        settings: settings,
+        child: const TokenDetailPopup(data: data),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('¥0.5'), findsOneWidget);
+    await tester.tap(find.text('Whole turn'));
+    await tester.pumpAndSettle();
+    expect(find.text('¥1.5'), findsOneWidget);
+  });
+
+  test('dispatches alone cannot distinguish retries from unreported calls', () {
+    const price = UsagePrice.perRequest(micros: 500000, currency: 'CNY');
+    const usage = TokenUsage(promptTokens: 100);
+    const data = MessageTokenUsage(turn: usage, last: usage, requests: 2);
+    expect(data.needsRequests(price), isTrue);
+    expect(data.costForScope(true, price), isNull);
+    expect(
+      data.costForScope(true, price, history: const [usage])!.amount,
+      '¥0.5',
+    );
+    expect(
+      data.costForScope(true, price, history: const [usage, usage])!.amount,
+      '¥1',
+    );
+    const empty = MessageTokenUsage(turn: TokenUsage(), requests: 1);
+    expect(empty.costForScope(true, price), isNull);
+    expect(
+      empty.costForScope(true, price, history: const [usage])!.amount,
+      '¥0.5',
+    );
+    const totalOnly = MessageTokenUsage(
+      turn: TokenUsage(totalTokens: 50),
+      requests: 1,
+    );
+    expect(totalOnly.costForScope(true, price)!.amount, '¥0.5');
+  });
+
+  test('fixed costs survive different adapter and ledger token estimates', () {
+    const price = UsagePrice.perRequest(micros: 500000, currency: 'CNY');
+    const data = MessageTokenUsage(
+      turn: TokenUsage(totalTokens: 107),
+      last: TokenUsage(totalTokens: 107),
+      requests: 3,
+    );
+    const history = [
+      TokenUsage(promptTokens: 38, completionTokens: 1),
+      TokenUsage(promptTokens: 40, completionTokens: 3),
+    ];
+    expect(data.costForScope(true, price, history: history)!.amount, '¥1');
+    const resumed = MessageTokenUsage(
+      turn: TokenUsage(totalTokens: 107),
+      requests: 3,
+      requestUsages: [TokenUsage(totalTokens: 50), TokenUsage(totalTokens: 57)],
+    );
+    expect(resumed.costForScope(true, price, history: [history.last]), isNull);
+  });
 
   test('two reported requests can be separated without reading the ledger', () {
     const data = MessageTokenUsage(

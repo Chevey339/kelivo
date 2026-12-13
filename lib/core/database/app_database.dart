@@ -1312,8 +1312,12 @@ FROM probe;
       JOIN conversation_rows c ON c.id = m.conversation_id
       LEFT JOIN json_each(m.extras_json, '\$."tokens.byRequest"') r
         ON r.type = 'object' AND typeof(r.key) = 'integer'
-      WHERE COALESCE(m.prompt_tokens, 0) + COALESCE(m.completion_tokens, 0)
+      WHERE (COALESCE(m.prompt_tokens, 0) + COALESCE(m.completion_tokens, 0)
         + COALESCE(m.total_tokens, 0) > 0
+        -- A per-request relay may explicitly report zero tokens. A dispatch
+        -- count alone could also describe an unserved attempt.
+        OR (m.role = 'assistant' AND (r.key IS NOT NULL
+          OR json_type(m.extras_json, '\$."tokens.finish"') = 'object')))
         AND m.id NOT IN (SELECT message_id FROM usage_event_rows
           WHERE message_id IS NOT NULL)
         $scope

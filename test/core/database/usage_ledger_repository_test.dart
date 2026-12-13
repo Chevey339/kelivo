@@ -336,6 +336,48 @@ void main() {
     },
   );
 
+  test('flat repricing respects scope, media charges and day totals', () async {
+    const price = UsagePrice.perRequest(micros: 500000, currency: 'CNY');
+    await ledger.insertAll([
+      event(input: 800000, cached: 500000),
+      event(input: 0, output: 0, cost: null),
+      event(model: 'm2', conversationId: 'other'),
+      UsageEvent(
+        timestamp: day,
+        purpose: UsagePurpose.media,
+        providerId: 'p1',
+        modelId: 'm1',
+        usage: const TokenUsage(),
+        mediaRequestId: 'image',
+        media: const MediaUsage(mode: MediaMode.image, count: 1),
+        costMicros: 900000,
+        currency: 'CNY',
+      ),
+    ]);
+    Future<void> update(bool missing) => ledger.reprice(
+      dayStart: usageLocalDay(day),
+      dayEnd: usageLocalDay(day),
+      onlyMissing: missing,
+      model: ('p1', 'm1'),
+      priceOf: (_, _) => price,
+    );
+    await update(true);
+    expect(
+      (await stats()).days.map((d) => d.costMicros),
+      unorderedEquals([500, 500000, 500, 900000]),
+    );
+    await update(false);
+    final days = (await stats()).days;
+    expect(
+      days.map((d) => d.costMicros),
+      unorderedEquals([1000000, 500, 900000]),
+    );
+    expect(
+      await ledger.conversationCost('c1', const UsageCurrency(display: 'CNY')),
+      (micros: 1000000, partial: false),
+    );
+  });
+
   test(
     'SQL repricing selects tiers per request just like live pricing',
     () async {
@@ -490,6 +532,41 @@ void main() {
     },
   );
 
+  test(
+    'zero-token imports require a completed usage record to count',
+    () async {
+      const zero = TokenUsage(promptTokens: 0, completionTokens: 0);
+      await put(
+        [Conversation(id: 'c1', title: 'Relay')],
+        [
+          for (final n in [0, 1, 2])
+            ChatMessage(
+              id: 'm$n',
+              role: 'assistant',
+              conversationId: 'c1',
+              providerId: 'p1',
+              modelId: 'm1',
+              totalTokens: 0,
+              requestCount: n == 0 ? 1 : n,
+              finishUsage: n == 0 ? null : zero,
+              requestUsages: n == 2 ? const [zero, zero] : const [],
+            ),
+        ],
+      );
+      await ledger.backfillFromMessages();
+      await ledger.priceBackfillOnce(
+        (_, _) => const UsagePrice.perRequest(micros: 500000, currency: 'CNY'),
+      );
+      final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(rows, hasLength(3));
+      expect(rows.map((r) => r.costMicros), everyElement(500000));
+      expect(
+        rows.where((r) => r.purpose == UsagePurpose.toolRound),
+        hasLength(1),
+      );
+    },
+  );
+
   test('imported tool rounds retain per-request pricing and totals', () async {
     const price = UsagePrice(
       input: 1,
@@ -562,6 +639,16 @@ void main() {
     final days = (await stats()).days;
     expect(days.fold<int>(0, (sum, row) => sum + row.cacheReadTokens), 40000);
     expect(days.fold<int>(0, (sum, row) => sum + row.cacheWriteTokens), 5000);
+    const fixed = UsagePrice.perRequest(micros: 500000, currency: 'USD');
+    await ledger.reprice(
+      dayStart: null,
+      dayEnd: null,
+      priceOf: (_, _) => fixed,
+    );
+    expect(await ledger.conversationCost('c1', const UsageCurrency()), (
+      micros: 1500000,
+      partial: false,
+    ));
   });
 
   test(
@@ -687,6 +774,17 @@ void main() {
         {for (final row in rows) row.inputTokens: row.costMicros},
         {130000: 130000, 190000: 670000, 240000: null},
       );
+      const fixed = UsagePrice.perRequest(micros: 500000, currency: 'USD');
+      await ledger.reprice(
+        dayStart: null,
+        dayEnd: null,
+        priceOf: (_, _) => fixed,
+      );
+      final flat = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(
+        {for (final row in flat) row.inputTokens: row.costMicros},
+        {130000: 1000000, 190000: 1000000, 240000: null},
+      );
       await repository.deleteConversation('c1');
       await ledger.reprice(
         dayStart: null,
@@ -696,7 +794,7 @@ void main() {
       final orphaned = await ledger.queryRequests(dayStart: null, dayEnd: null);
       expect(
         orphaned.map((row) => row.costMicros),
-        rows.map((row) => row.costMicros),
+        flat.map((row) => row.costMicros),
       );
     },
   );

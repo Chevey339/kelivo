@@ -4344,7 +4344,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelSpecFormMaxOutput => '최대 출력';
 
   @override
-  String get modelSpecFormPricingSection => '가격 / 1M';
+  String get modelSpecFormPricingSection => '가격 책정';
+
+  @override
+  String get modelSpecFormPerRequestHint =>
+      '모델 요청마다 동일한 비용이 부과됩니다. 도구를 사용하는 응답은 여러 번의 요청이 필요할 수 있습니다.';
 
   @override
   String get modelSpecFormPricingInput => '입력';
@@ -19839,7 +19843,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mediaPricingMegapixel => '메가픽셀당';
 
   @override
-  String get mediaPricingTokens => '1M 토큰당';
+  String get mediaPricingTokens => '100만 토큰당';
 
   @override
   String get mediaPricingRefresh => '참조 가격 새로고침';

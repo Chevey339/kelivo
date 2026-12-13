@@ -8077,11 +8077,17 @@ abstract class AppLocalizations {
   /// **'Max output'**
   String get modelSpecFormMaxOutput;
 
-  /// Field header label 'Pricing / 1M' for the per-million-token pricing inputs.
+  /// Heading in the model editor above the choice between token pricing and a fixed price per request.
   ///
   /// In en, this message translates to:
-  /// **'Pricing / 1M'**
+  /// **'Pricing'**
   String get modelSpecFormPricingSection;
+
+  /// Help below per-request pricing in the model editor. The fixed price applies to each call to the model, including follow-up requests after tool results.
+  ///
+  /// In en, this message translates to:
+  /// **'Each model request costs the same. A reply that uses tools may require several requests.'**
+  String get modelSpecFormPerRequestHint;
 
   /// Text field label for the input token price in the pricing section.
   ///
@@ -35453,13 +35459,13 @@ abstract class AppLocalizations {
   /// **'Billing unit'**
   String get mediaPricingUnit;
 
-  /// Amount paid per selected billing unit in the image or video model editor.
+  /// Numeric field in the model editor for the price of one request or one selected media billing unit.
   ///
   /// In en, this message translates to:
   /// **'Unit price'**
   String get mediaPricingRate;
 
-  /// Media billing unit. One successful upstream generation request, including one that returns multiple outputs.
+  /// Billing unit in the model editor for one upstream model request, even when it generates multiple outputs. Keep the label short for a two-option selector.
   ///
   /// In en, this message translates to:
   /// **'Per request'**
@@ -35489,7 +35495,7 @@ abstract class AppLocalizations {
   /// **'Per megapixel'**
   String get mediaPricingMegapixel;
 
-  /// Media pricing unit for one million tokens. The image or video editor accepts separate input and output token rates.
+  /// Billing unit in the model editor for one million tokens, with separate input and output rates. Keep the label short for a two-option selector.
   ///
   /// In en, this message translates to:
   /// **'Per 1M tokens'**

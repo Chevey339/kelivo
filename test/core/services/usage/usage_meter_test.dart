@@ -26,6 +26,65 @@ void main() {
 
   setUp(() => events = []);
 
+  test(
+    'a flat fee is charged per served round, even with zero or missing usage',
+    () {
+      const price = UsagePrice.perRequest(micros: 500000, currency: 'CNY');
+      final m = meter(price: price);
+      m.dispatched();
+      m.add(const RetryAttemptStart());
+      m.dispatched();
+      m.add(const ToolCallStart(id: 'call', toolName: 'lookup'));
+      m.add(const Usage(TokenUsage(promptTokens: 300), startsRequest: true));
+      m.add(const Usage(TokenUsage(completionTokens: 200)));
+      m.add(const AssistantRoundEnd());
+      m.add(const ToolCallResult(id: 'call'));
+      m.dispatched();
+      m.add(const TextDelta(id: 't', text: 'done'));
+      m.add(
+        const Usage(
+          TokenUsage(promptTokens: 0, completionTokens: 0),
+          startsRequest: true,
+        ),
+      );
+      m.finish(UsageStatus.ok);
+      final missing = meter(price: price)..dispatched();
+      missing.add(const TextDelta(id: 't', text: 'answer'));
+      missing.finish(UsageStatus.ok);
+      final failed = meter(price: price)..dispatched();
+      failed.finish(UsageStatus.error);
+      expect(events.map((e) => e.costMicros), [500000, 500000, 500000]);
+      expect(events.map((e) => e.currency), everyElement('CNY'));
+      expect(events.first.usage.totalTokens, 500);
+      expect(events[1].usage.totalTokens, 0);
+      expect(events.last.estimated, isTrue);
+    },
+  );
+
+  test('cancelling a retry delay never charges the failed attempt', () {
+    const price = UsagePrice.perRequest(micros: 500000, currency: 'CNY');
+    const retry = RetryPending(
+      attempt: 1,
+      maxRetries: 2,
+      delay: Duration(seconds: 5),
+    );
+    for (final followUp in [false, true]) {
+      final m = meter(price: price);
+      if (followUp) {
+        m.dispatched();
+        m.add(const Usage(TokenUsage(promptTokens: 100)));
+        m.add(const AssistantRoundEnd());
+        m.add(const ToolCallResult(id: 'tool'));
+      }
+      m.dispatched();
+      m.add(retry);
+      m.finish(UsageStatus.cancelled);
+      expect(events, hasLength(followUp ? 1 : 0));
+    }
+    expect(events.single.costMicros, 500000);
+    expect(events.single.status, UsageStatus.ok);
+  });
+
   test('one request with trailing usage is recorded once and priced', () {
     final m = meter(
       price: const UsagePrice(

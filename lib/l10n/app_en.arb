@@ -2244,7 +2244,11 @@
   "modelSpecFormLimitsPricingSection": "Limits & pricing",
   "modelSpecFormContextWindow": "Context window",
   "modelSpecFormMaxOutput": "Max output",
-  "modelSpecFormPricingSection": "Pricing / 1M",
+  "modelSpecFormPricingSection": "Pricing",
+  "modelSpecFormPerRequestHint": "Each model request costs the same. A reply that uses tools may require several requests.",
+  "@modelSpecFormPerRequestHint": {
+    "description": "Help below per-request pricing in the model editor. The fixed price applies to each call to the model, including follow-up requests after tool results."
+  },
   "modelSpecFormPricingInput": "Input",
   "modelSpecFormPricingOutput": "Output",
   "modelSpecFormPricingCacheRead": "Cache read",
@@ -13357,7 +13361,7 @@
     "description": "Text field label for the model's maximum output token count in the limits section."
   },
   "@modelSpecFormPricingSection": {
-    "description": "Field header label 'Pricing / 1M' for the per-million-token pricing inputs."
+    "description": "Heading in the model editor above the choice between token pricing and a fixed price per request."
   },
   "@modelSpecFormPricingInput": {
     "description": "Text field label for the input token price in the pricing section."
@@ -26532,11 +26536,11 @@
   },
   "mediaPricingRate": "Unit price",
   "@mediaPricingRate": {
-    "description": "Amount paid per selected billing unit in the image or video model editor."
+    "description": "Numeric field in the model editor for the price of one request or one selected media billing unit."
   },
   "mediaPricingRequest": "Per request",
   "@mediaPricingRequest": {
-    "description": "Media billing unit. One successful upstream generation request, including one that returns multiple outputs."
+    "description": "Billing unit in the model editor for one upstream model request, even when it generates multiple outputs. Keep the label short for a two-option selector."
   },
   "mediaPricingImage": "Per image",
   "@mediaPricingImage": {
@@ -26556,7 +26560,7 @@
   },
   "mediaPricingTokens": "Per 1M tokens",
   "@mediaPricingTokens": {
-    "description": "Media pricing unit for one million tokens. The image or video editor accepts separate input and output token rates."
+    "description": "Billing unit in the model editor for one million tokens, with separate input and output rates. Keep the label short for a two-option selector."
   },
   "mediaPricingRefresh": "Refresh reference price",
   "@mediaPricingRefresh": {

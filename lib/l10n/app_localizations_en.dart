@@ -4451,7 +4451,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelSpecFormMaxOutput => 'Max output';
 
   @override
-  String get modelSpecFormPricingSection => 'Pricing / 1M';
+  String get modelSpecFormPricingSection => 'Pricing';
+
+  @override
+  String get modelSpecFormPerRequestHint =>
+      'Each model request costs the same. A reply that uses tools may require several requests.';
 
   @override
   String get modelSpecFormPricingInput => 'Input';

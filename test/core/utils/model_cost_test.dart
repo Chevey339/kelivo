@@ -5,6 +5,60 @@ import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/utils/model_cost.dart';
 
 void main() {
+  group('per-request pricing', () {
+    test('uses one exclusive rate and preserves an explicit zero', () {
+      const free = ModelPricing.perRequest(0);
+      expect(ModelPricing.fromJson(free.toJson()), free);
+      expect(resolveUsagePrice(free)!.perRequestMicros, 0);
+      expect(free, isNot(const ModelPricing()));
+      final pricing = ModelPricing.fromJson({
+        'perRequest': 0.5,
+        'input': 100,
+        'tiers': [
+          {'threshold': 1000, 'input': 1, 'output': 2},
+        ],
+      });
+      expect(pricing.copyWith(currency: 'CNY').toJson(), {
+        'perRequest': 0.5,
+        'currency': 'CNY',
+      });
+      for (final invalid in [-1, 'NaN', 'Infinity', 'unknown']) {
+        expect(
+          resolveUsagePrice(ModelPricing.fromJson({'perRequest': invalid})),
+          isNull,
+        );
+      }
+    });
+
+    test('converts the fixed amount once, irrespective of token counts', () {
+      final price = resolveUsagePrice(
+        const ModelPricing.perRequest(.5),
+        priceRate: .8,
+        topUpRate: 6,
+        topUpCurrency: 'CNY',
+        currency: const UsageCurrency(cnyPerUsd: 8),
+      )!;
+      expect(price.currency, 'USD');
+      expect(price.micros(const TokenUsage()), 300000);
+      expect(
+        price.micros(
+          const TokenUsage(
+            promptTokens: 500000,
+            cachedTokens: 400000,
+            cacheWriteTokens: 50000,
+            completionTokens: 100000,
+          ),
+        ),
+        300000,
+      );
+      expect(price.tiers, isEmpty);
+      expect(
+        price,
+        isNot(const UsagePrice.perRequest(micros: 100000, currency: 'USD')),
+      );
+    });
+  });
+
   group('context pricing', () {
     const pricing = ModelPricing(
       input: 1,
