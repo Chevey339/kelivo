@@ -63,6 +63,13 @@ Conversations, settings and files are stored locally. Kelivo has no account syst
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">
+  <a href="https://layso.ai"><img src="docs/sponsors/layso-ai.webp" alt="LAYSO AI" width="150"></a><br />
+  <b><a href="https://layso.ai">LAYSO AI</a></b>
+</td>
+<td valign="middle">Thanks to <a href="https://layso.ai">LAYSO AI</a> for sponsoring Kelivo! Use one API key for Claude, GPT, Gemini, DeepSeek, Grok, Codex, and more. LAYSO AI is fully compatible with the OpenAI API and uses smart routing to connect to Kelivo and other AI clients. Pay as you go without a subscription. Select models cost less than 10% of the official price. <a href="https://layso.ai">Sign up</a> to get 1🍪. When a friend signs up through your invite, you each get 1🍪, and you earn a commission every time they top up.</td>
+</tr>
+<tr>
+<td width="180" align="center" valign="middle">
   <a href="https://console.x6.ai/register?code=gEu7fmAi"><img src="docs/sponsors/x6-ai.png" alt="x6.ai" width="150"></a><br />
   <b><a href="https://console.x6.ai/register?code=gEu7fmAi">x6.ai</a></b>
 </td>
@@ -87,12 +94,6 @@ Conversations, settings and files are stored locally. Kelivo has no account syst
   <a href="https://api.muteki.site/register?aff=kelivo&promo=kelivo"><img src="docs/sponsors/marucode.jpg" alt="MaruCode" width="150"></a>
 </td>
 <td valign="middle"><b><a href="https://api.muteki.site/register?aff=kelivo&promo=kelivo">MaruCode</a></b> 是一家偶尔做做慈善的小破站 API，自营号池，已运营半年有余。本站不搞充值营销套路，主要提供 Codex（GPT 6.2 Astra Sol 等）、Claude Code（Claude Fable 5.2、Opus 5.5 等）、GPT Image 2.6 等主流模型，独家支持 WebSocket 协议，Cache Hit 90%+，明码标价（Codex 0.3x，CC 1.7x）。站内 3K 人，欢迎学校、企业、工作室和个人对接。<a href="https://images-2.muteki.site">生图工作台🖼️</a></td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <b><a href="https://ai.ota1245.top/">砂糖酒馆</a></b>
-</td>
-<td valign="middle">Thanks to <a href="https://ai.ota1245.top/">砂糖酒馆</a> for sponsoring Kelivo! Focused on character chat with transparent, per-request pricing. Offers mainstream text models including Gemini, Claude, DeepSeek and GLM, plus NAI image generation, TTS and video models. Prioritizes privacy, with no data reselling or model substitution, and a 1:1 recharge credit ratio. <a href="https://www.16688.com.cn/shop/S929990">Purchase credits</a>.</td>
 </tr>
 </table>
 

@@ -36,6 +36,11 @@ class ProviderSponsorCard extends StatelessWidget {
         website: 'https://go.toter.me/?from=kelivo',
         purchaseUrl: 'https://go.toter.me/buy?from=kelivo',
       ),
+      'layso ai' => (
+        description: l10n.providerSponsorLaysoAiDescription,
+        website: 'https://layso.ai',
+        purchaseUrl: null,
+      ),
       'x6.ai' => (
         description: l10n.providerSponsorX6AiDescription,
         website: 'https://console.x6.ai/register?code=gEu7fmAi',
@@ -56,11 +61,6 @@ class ProviderSponsorCard extends StatelessWidget {
             '主营角色聊天，按次收费，价格透明。提供 Gemini、Claude、DeepSeek、GLM 等主流文本模型，以及 NAI 生图、TTS 和视频模型。注重隐私，无数据倒卖，无模型掺水，充值额度 1:1。',
         website: 'https://ai.ota1245.top/',
         purchaseUrl: 'https://www.16688.com.cn/shop/S929990',
-      ),
-      'tensdaq' when inline => (
-        description: '革命性竞价 AI MaaS 平台，价格由市场供需决定，告别高成本固定定价。',
-        website: 'https://dashboard.x-aio.com',
-        purchaseUrl: null,
       ),
       'siliconflow' when inline => (
         description: '',

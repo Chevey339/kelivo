@@ -4542,6 +4542,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '免注册、免填密钥，打开就能直接试聊 20 次！官网包月不限次数畅聊，不用算额度；注册、每日签到还送大量免费额度。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。';
 
   @override
+  String get providerSponsorLaysoAiDescription =>
+      '一个 API Key 畅享 Claude、GPT、Gemini、DeepSeek、Grok、Codex 等主流 AI 模型，完全兼容 OpenAI 接口。精选模型低至官方价格 1 折以下，按量计费，无需订阅，智能路由，轻松接入 Kelivo 等主流 AI 客户端。注册即送 1🍪，邀请好友注册，双方各得 1🍪，好友每次充值均可享受推广返佣，让 AI 使用更省钱，邀请好友持续赚收益！';
+
+  @override
   String get providerSponsorX6AiDescription =>
       '一个 Key 畅用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全兼容 OpenAI 接口。订阅套餐超划算，低至每月 5 美元，折合人民币每天 1 块钱。提供 Windows、Mac、安卓、iPhone、鸿蒙全平台客户端，免配置、开箱即用，新手也能轻松上手。点击注册，首充立减 20%。';
 
@@ -24298,6 +24302,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get providerSponsorSeanAiDescription =>
       '免注册、免填密钥，打开就能直接试聊 20 次！官网包月不限次数畅聊，不用算额度；注册、每日签到还送大量免费额度。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。';
+
+  @override
+  String get providerSponsorLaysoAiDescription =>
+      '一个 API Key 畅享 Claude、GPT、Gemini、DeepSeek、Grok、Codex 等主流 AI 模型，完全兼容 OpenAI 接口。精选模型低至官方价格 1 折以下，按量计费，无需订阅，智能路由，轻松接入 Kelivo 等主流 AI 客户端。注册即送 1🍪，邀请好友注册，双方各得 1🍪，好友每次充值均可享受推广返佣，让 AI 使用更省钱，邀请好友持续赚收益！';
 
   @override
   String get providerSponsorX6AiDescription =>
@@ -44066,6 +44074,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get providerSponsorSeanAiDescription =>
       '免註冊、免填金鑰，開啟即可直接試聊 20 次！官網包月不限次數暢聊，無需計算額度；註冊、每日簽到還送大量免費額度。提供入夢、DeepSeek、Gemini、Claude 等熱門模型，陪伴創作、日常暢聊都拿手。';
+
+  @override
+  String get providerSponsorLaysoAiDescription =>
+      '一組 API Key 即可暢享 Claude、GPT、Gemini、DeepSeek、Grok、Codex 等主流 AI 模型，完全相容於 OpenAI API，並透過智慧路由輕鬆接入 Kelivo 等主流 AI 用戶端。精選模型低至官方價格 1 折以下，按用量計費，無需訂閱。註冊即送 1🍪；好友透過你的邀請註冊，雙方各得 1🍪，且好友每次儲值你都能獲得推廣佣金。';
 
   @override
   String get providerSponsorX6AiDescription =>

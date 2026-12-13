@@ -3,6 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('BrandAssets', () {
+    test('offers the LAYSO AI icon and retires Tensdaq artwork', () {
+      const logo = 'assets/icons/layso-ai.webp';
+      expect(BrandAssets.assetForName('LAYSO AI'), logo);
+      expect(BrandAssets.selectableAssetOrNull(logo), logo);
+      expect(BrandAssets.assetForName('Tensdaq'), isNull);
+      expect(
+        BrandAssets.selectableAssetOrNull('assets/icons/tensdaq-color.svg'),
+        isNull,
+      );
+    });
+
     test('recognizes media model families independently of the gateway', () {
       for (final entry in {
         'qwen-image-2.1-pro': 'qwen-color.svg',

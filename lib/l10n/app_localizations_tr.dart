@@ -4767,6 +4767,10 @@ class AppLocalizationsTr extends AppLocalizations {
       '20 ücretsiz denemeyle hemen sohbet etmeye başlayın; kayıt veya API anahtarı gerekmez. Resmi web sitesindeki aylık planlar, kredi takibi olmadan sınırsız sohbet sunar. Kaydolun ve her gün giriş yaparak ücretsiz kredi kazanın. Rumeng (入梦), DeepSeek, Gemini ve Claude dahil popüler modeller; arkadaşlık, yaratıcı yazarlık ve günlük sohbet için kullanılabilir.';
 
   @override
+  String get providerSponsorLaysoAiDescription =>
+      'Claude, GPT, Gemini, DeepSeek, Grok, Codex ve daha fazlası için tek bir API anahtarı kullanın. LAYSO AI, OpenAI API\'siyle tamamen uyumludur ve Kelivo ile diğer AI istemcilerine bağlanmak için akıllı yönlendirme kullanır. Abonelik olmadan kullandığınız kadar ödeyin. Seçili modeller resmi fiyatın %10\'undan daha ucuza gelir. Kaydolun ve 1🍪 kazanın. Bir arkadaşınız davetinizle kaydolduğunda her biriniz 1🍪 kazanır ve arkadaşınız her bakiye yüklediğinde komisyon kazanırsınız.';
+
+  @override
   String get providerSponsorX6AiDescription =>
       'Claude, GPT, Gemini, DeepSeek, Grok ve daha fazlası için tek API anahtarı, tamamen OpenAI uyumlu. Planlar ayda sadece \$5\'ten başlıyor, günde yaklaşık 1 yuan. Windows, Mac, Android, iPhone ve HarmonyOS istemcileri — sıfır kurulum, kutudan çıktığı gibi çalışır, yeni başlayanlar için kolay. Kaydolun ve ilk bakiye yüklemenizde %20 indirim kazanın.';
 

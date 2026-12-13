@@ -132,6 +132,7 @@ class SettingsProvider extends ChangeNotifier {
     'DeepSeek',
     'SiliconFlow',
     'AIhubmix',
+    'LAYSO AI',
     'x6.ai',
     '随想AI中转站',
     'Mumu API',
@@ -139,7 +140,6 @@ class SettingsProvider extends ChangeNotifier {
     'MaruCode',
     '砂糖酒馆',
     'Vercel',
-    'Tensdaq',
     'Aliyun',
     'Zhipu AI',
     'Claude',
@@ -1783,7 +1783,6 @@ class SettingsProvider extends ChangeNotifier {
       // Seed a couple of sensible defaults on first launch, but do not recreate
       // providers implicitly during later reads (e.g., when switching chats).
       ensureProviderConfig('KelivoIN', defaultName: 'KelivoIN');
-      ensureProviderConfig('Tensdaq', defaultName: 'Tensdaq');
       ensureProviderConfig('SiliconFlow', defaultName: 'SiliconFlow');
       ensureProviderConfig('AIhubmix', defaultName: 'AIhubmix');
     }
@@ -1821,24 +1820,29 @@ class SettingsProvider extends ChangeNotifier {
     await _reloadLocalFontsIfAny();
 
     // Final cleanup pass for provider order + grouping state (best-effort).
-    // Reordering providers in the preview also persisted unused presets.
-    // Keep entries with settings, models, or a group chosen by the user.
+    // Startup and reordering persisted some unused presets. Keep customized
+    // providers and any that the user assigned to a group.
     var removedUnusedPreset = false;
-    for (final key in const ['Replicate', 'ModelScope', 'BytePlus']) {
+    for (final key in const [
+      'Replicate',
+      'ModelScope',
+      'BytePlus',
+      'Tensdaq',
+    ]) {
       final saved = _providerConfigs[key];
-      if (saved == null ||
-          saved.enabled ||
-          saved.apiKey.isNotEmpty ||
-          saved.modelOverrides.isNotEmpty ||
-          _providerGroupMap.containsKey(key)) {
-        continue;
+      if (saved == null || _providerGroupMap.containsKey(key)) continue;
+      var preset = ProviderConfig.defaultsFor(key);
+      if (key == 'Tensdaq') {
+        // The old preset was enabled even with no key or models.
+        preset = preset.copyWith(
+          enabled: saved.enabled,
+          baseUrl: 'https://tensdaq-api.x-aio.com/v1',
+        );
       }
-      final preset = ProviderConfig.defaultsFor(key);
-      if (listEquals(saved.models, preset.models) &&
-          const DeepCollectionEquality().equals(
-            saved.toJson(),
-            preset.toJson(),
-          )) {
+      if (const DeepCollectionEquality().equals(
+        saved.toJson(),
+        preset.toJson(),
+      )) {
         _providerConfigs.remove(key);
         removedUnusedPreset = true;
       }
@@ -2978,16 +2982,23 @@ class SettingsProvider extends ChangeNotifier {
       ..._builtInProviderKeysInOrder,
       ..._providerConfigs.keys.where((k) => !_builtInProviderKeys.contains(k)),
     ];
+    int after(String key) {
+      final index = nextOrder.indexOf(key);
+      return index < 0 ? nextOrder.length : index + 1;
+    }
+
     for (final k in mergedDefault) {
       if (knownKeys.contains(k) && seen.add(k)) {
-        final previous = switch (k) {
-          'Sean AI' => nextOrder.indexOf('10dian-API'),
-          'x6.ai' => nextOrder.indexOf('AIhubmix'),
-          'Mumu API' => nextOrder.indexOf('随想AI中转站'),
-          '芯云' => nextOrder.indexOf('Mumu API'),
-          _ => -1,
+        final index = switch (k) {
+          'Sean AI' => after('10dian-API'),
+          'LAYSO AI' when seen.contains('x6.ai') => nextOrder.indexOf('x6.ai'),
+          'LAYSO AI' => after('AIhubmix'),
+          'x6.ai' => after('LAYSO AI'),
+          'Mumu API' => after('随想AI中转站'),
+          '芯云' => after('Mumu API'),
+          _ => nextOrder.length,
         };
-        nextOrder.insert(previous == -1 ? nextOrder.length : previous + 1, k);
+        nextOrder.insert(index, k);
         changed = true;
       }
     }
@@ -8406,7 +8417,6 @@ class ProviderConfig {
       return 'https://ark.ap-southeast.bytepluses.com/api/v3';
     }
     if (k == 'replicate') return 'https://api.replicate.com/v1';
-    if (k.contains('tensdaq')) return 'https://tensdaq-api.x-aio.com/v1';
     if (k.contains('kelivoin')) return 'https://api.psycheas.top/v1';
     if (k.contains('openrouter')) return 'https://openrouter.ai/api/v1';
     if (k.contains('vercel')) return 'https://ai-gateway.vercel.sh/v1';
@@ -8414,6 +8424,7 @@ class ProviderConfig {
     if (k.contains('sta1n')) return 'https://sta1n.ai/v1';
     if (k.contains('10dian')) return 'https://api.10dianai.com/v1';
     if (k == 'sean ai') return 'https://speed.toter.me/v1';
+    if (k == 'layso ai') return 'https://api.layso.ai/v1';
     if (k == 'x6.ai') return 'https://api.x6.ai/v1';
     if (k == 'mumu api') return 'https://api.mutoken.top/v1';
     if (k == '芯云') return 'https://xinyuntoken.com/v1';
@@ -8451,7 +8462,6 @@ class ProviderConfig {
   static ProviderConfig defaultsFor(String key, {String? displayName}) {
     bool defaultEnabled(String k) {
       final s = k.toLowerCase();
-      if (s.contains('tensdaq')) return true;
       if (s.contains('openai')) return true;
       if (s.contains('gemini') || s.contains('google')) return true;
       if (s.contains('silicon')) return true;

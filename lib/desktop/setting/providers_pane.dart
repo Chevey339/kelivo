@@ -375,6 +375,7 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
       (name: 'DeepSeek', key: 'DeepSeek'),
       (name: l10n.providersPageSiliconFlowName, key: 'SiliconFlow'),
       (name: 'AIhubmix', key: 'AIhubmix'),
+      (name: 'LAYSO AI', key: 'LAYSO AI'),
       (name: 'x6.ai', key: 'x6.ai'),
       (name: '随想AI中转站', key: '随想AI中转站'),
       (name: 'Mumu API', key: 'Mumu API'),
@@ -382,7 +383,6 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
       (name: 'MaruCode', key: 'MaruCode'),
       (name: '砂糖酒馆', key: '砂糖酒馆'),
       (name: 'Vercel AI Gateway', key: 'Vercel'),
-      (name: 'Tensdaq', key: 'Tensdaq'),
       (name: l10n.providersPageAliyunName, key: 'Aliyun'),
       (name: l10n.providersPageZhipuName, key: 'Zhipu AI'),
       (name: 'Claude', key: 'Claude'),
@@ -1379,69 +1379,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
               // Partner info banners
-              if (widget.providerKey.toLowerCase() == 'tensdaq') ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: cs.primary.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '革命性竞价 AI MaaS 平台，价格由市场供需决定，告别高成本固定定价。',
-                        style: TextStyle(
-                          color: cs.onSurface.withValues(alpha: 0.8),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text.rich(
-                        TextSpan(
-                          text: '官网：',
-                          style: TextStyle(
-                            color: cs.onSurface.withValues(alpha: 0.8),
-                          ),
-                          children: [
-                            TextSpan(
-                              text: 'https://dashboard.x-aio.com',
-                              style: TextStyle(
-                                color: cs.primary,
-                                fontWeight: AppFontWeights.emphasis,
-                              ),
-                              recognizer: TapGestureRecognizer()
-                                ..onTap = () async {
-                                  final uri = Uri.parse(
-                                    'https://dashboard.x-aio.com',
-                                  );
-                                  try {
-                                    final ok = await launchUrl(
-                                      uri,
-                                      mode: LaunchMode.externalApplication,
-                                    );
-                                    if (!ok) {
-                                      await launchUrl(uri);
-                                    }
-                                  } catch (_) {
-                                    await launchUrl(uri);
-                                  }
-                                },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-
               if (widget.providerKey.toLowerCase() == 'siliconflow') ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -1989,7 +1926,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                     desktop: true,
                     enabled: !const [
                       'openai',
-                      'tensdaq',
                       'kelivoin',
                     ].contains(widget.providerKey.toLowerCase()),
                     hint: '/chat/completions',

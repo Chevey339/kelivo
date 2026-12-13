@@ -142,11 +142,11 @@ class BrandAssets {
         MapEntry(RegExp(r'juhenext'), 'juhenext.png'),
         MapEntry(RegExp(r'302'), '302ai-color.svg'),
         MapEntry(RegExp(r'kelivo'), 'kelivo.png'),
-        MapEntry(RegExp(r'tensdaq'), 'tensdaq-color.svg'),
         MapEntry(RegExp(r'marucode|muteki'), 'marucode.png'),
         MapEntry(RegExp(r'sta1n'), 'sta1n.png'),
         MapEntry(RegExp(r'10dian'), '10dian.png'),
         MapEntry(RegExp(r'^sean ai$'), 'sean-ai.png'),
+        MapEntry(RegExp(r'^layso ai$'), 'layso-ai.webp'),
         MapEntry(RegExp(r'^x6\.ai$'), 'x6-ai.png'),
         MapEntry(RegExp(r'^mumu api$'), 'mumu-api.png'),
         MapEntry(RegExp(r'^芯云$'), 'xinyun.png'),
@@ -360,11 +360,6 @@ class BrandAssets {
       asset: 'assets/icons/kelivo.png',
     ),
     BrandIconOption(
-      id: 'tensdaq',
-      label: 'Tensdaq',
-      asset: 'assets/icons/tensdaq-color.svg',
-    ),
-    BrandIconOption(
       id: 'marucode',
       label: 'MaruCode',
       asset: 'assets/icons/marucode.png',
@@ -383,6 +378,11 @@ class BrandAssets {
       id: 'sean-ai',
       label: 'Sean AI',
       asset: 'assets/icons/sean-ai.png',
+    ),
+    BrandIconOption(
+      id: 'layso-ai',
+      label: 'LAYSO AI',
+      asset: 'assets/icons/layso-ai.webp',
     ),
     BrandIconOption(
       id: 'x6-ai',

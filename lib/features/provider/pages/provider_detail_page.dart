@@ -730,7 +730,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                   inCard: true,
                   label: _l.providerDetailPageApiPathLabel,
                   controller: _pathCtrl,
-                  enabled: key != 'openai' && key != 'tensdaq',
+                  enabled: key != 'openai',
                   hint: '/chat/completions',
                   onChanged: (_) {
                     setState(() {});
