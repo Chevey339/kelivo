@@ -45,6 +45,7 @@ import 'package:Kelivo/features/home/controllers/stream_controller.dart';
 import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/utils/safe_resize_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1833,7 +1834,7 @@ void main() {
   );
 
   testWidgets(
-    'structured image restores viewer, aspect, bubble, and ResizeImage',
+    'structured image restores viewer, aspect, bubble, and bounded decoding',
     (tester) async {
       const png =
           'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD5N/qhAAAAEklEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -1863,14 +1864,21 @@ void main() {
         ),
         findsNothing,
       );
-      final image = tester.widget<Image>(find.byType(Image).first);
+      final inline = find.byKey(
+        const ValueKey('assistant-inline-image:image-ordinal:0'),
+      );
+      final image = tester.widget<Image>(
+        find.descendant(of: inline, matching: find.byType(Image)),
+      );
       expect(image.height, isNot(kTimelineImageBlockHeight));
-      expect(image.image, isA<ResizeImage>());
+      final resized = image.image as SafeResizeImage;
+      expect(resized.fit, SafeResizeFit.contain);
+      expect(resized.maxEdge, kToolImageMaxDecodeEdge);
+      expect(resized.maxPixels, kToolImageMaxDecodePixels);
+      expect(resized.maxSourcePixels, maxCreationSourcePixels);
       expect(find.byType(ImageViewerPage), findsNothing);
 
-      await tester.tap(
-        find.byKey(const ValueKey('assistant-inline-image:image-ordinal:0')),
-      );
+      await tester.tap(inline);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(ImageViewerPage), findsOneWidget);

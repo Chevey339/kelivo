@@ -7,6 +7,7 @@ import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/conversation.dart';
+import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/quote_ref.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -579,15 +580,38 @@ void main() {
             },
             geminiSignaturesByMessageId: {ids[34]: 'signed'},
           );
+          // Pin the v1.3.9 fingerprint inputs so only the edit on the second
+          // page distinguishes the two conversations, regardless of defaults.
+          await repo.compression.saveOverrides('paged', const {
+            'nativeEnabled': false,
+            'carryOriginals': {'mode': 'unset', 'count': 3},
+            'nativeCarryOriginals': {'mode': 'unset', 'count': 3},
+            'templateId': 'general',
+            'includeReference': false,
+            'includeInstructionInjections': false,
+            'replaceConsumedTools': false,
+            'summaryInWorldBookScan': false,
+            'providerId': null,
+            'modelId': null,
+          });
+          await repo.saveImageContextSettings(
+            'paged',
+            const ImageContextSettings(
+              automatic: false,
+              historyImageLimit: 20,
+              allowRecall: false,
+            ),
+          );
         }
         await source.close();
         sourceClosed = true;
         final first = await live.mergeBackupSnapshot(sourceFile);
         final remapped = first.remappedConversationIds['paged'];
-        // Previously imported conflicts must still resolve to this exact ID.
-        expect(remapped, 'merge-f3ddb40c9a609871d237693575d571cd');
+        expect(first.importedConversations, 1);
+        expect(remapped, 'merge-c6df2c49a5c30e2c81e6b9eeaae41f1b');
         final again = await live.mergeBackupSnapshot(sourceFile);
         expect(again.remappedConversationIds['paged'], remapped);
+        expect(again.importedConversations, 0);
         expect(again.deduplicatedConversations, 1);
         expect(await live.getMessageIds(remapped!), hasLength(ids.length));
       },
