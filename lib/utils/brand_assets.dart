@@ -146,7 +146,7 @@ class BrandAssets {
         MapEntry(RegExp(r'sta1n'), 'sta1n.png'),
         MapEntry(RegExp(r'10dian'), '10dian.png'),
         MapEntry(RegExp(r'^sean ai$'), 'sean-ai.png'),
-        MapEntry(RegExp(r'^layso ai$'), 'layso-ai.webp'),
+        MapEntry(RegExp(r'^layso ai$'), 'layso-ai.png'),
         MapEntry(RegExp(r'^x6\.ai$'), 'x6-ai.png'),
         MapEntry(RegExp(r'^mumu api$'), 'mumu-api.png'),
         MapEntry(RegExp(r'^芯云$'), 'xinyun.png'),
@@ -382,7 +382,7 @@ class BrandAssets {
     BrandIconOption(
       id: 'layso-ai',
       label: 'LAYSO AI',
-      asset: 'assets/icons/layso-ai.webp',
+      asset: 'assets/icons/layso-ai.png',
     ),
     BrandIconOption(
       id: 'x6-ai',
@@ -567,6 +567,7 @@ class BrandAssets {
     'xai.svg',
     'kimi-color.svg',
     'openrouter.svg',
+    'layso-ai.png',
     'vercel.svg',
     'ollama.svg',
     'github.svg',

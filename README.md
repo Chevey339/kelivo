@@ -63,7 +63,12 @@ Conversations, settings and files are stored locally. Kelivo has no account syst
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">
-  <a href="https://layso.ai"><img src="docs/sponsors/layso-ai.webp" alt="LAYSO AI" width="150"></a><br />
+  <a href="https://layso.ai">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/sponsors/layso-ai-dark.png">
+      <img src="docs/sponsors/layso-ai.png" alt="LAYSO AI" width="150">
+    </picture>
+  </a><br />
   <b><a href="https://layso.ai">LAYSO AI</a></b>
 </td>
 <td valign="middle">Thanks to <a href="https://layso.ai">LAYSO AI</a> for sponsoring Kelivo! Use one API key for Claude, GPT, Gemini, DeepSeek, Grok, Codex, and more. LAYSO AI is fully compatible with the OpenAI API and uses smart routing to connect to Kelivo and other AI clients. Pay as you go without a subscription. Select models cost less than 10% of the official price. <a href="https://layso.ai">Sign up</a> to get 1🍪. When a friend signs up through your invite, you each get 1🍪, and you earn a commission every time they top up.</td>

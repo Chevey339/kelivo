@@ -63,7 +63,12 @@ Kelivo 不只是聊天。模型可以联网搜索、调用 MCP 服务器、按�
 </tr>
 <tr>
 <td width="180" align="center" valign="middle">
-  <a href="https://layso.ai"><img src="docs/sponsors/layso-ai.webp" alt="LAYSO AI" width="150"></a><br />
+  <a href="https://layso.ai">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/sponsors/layso-ai-dark.png">
+      <img src="docs/sponsors/layso-ai.png" alt="LAYSO AI" width="150">
+    </picture>
+  </a><br />
   <b><a href="https://layso.ai">LAYSO AI</a></b>
 </td>
 <td valign="middle">感谢 <a href="https://layso.ai">LAYSO AI</a> 对 Kelivo 的赞助！一个 API Key 畅享 Claude、GPT、Gemini、DeepSeek、Grok、Codex 等主流 AI 模型，完全兼容 OpenAI 接口。精选模型低至官方价格 1 折以下，按量计费，无需订阅，智能路由，轻松接入 Kelivo 等主流 AI 客户端。<a href="https://layso.ai">点击注册</a>即送 1🍪，邀请好友注册，双方各得 1🍪，好友每次充值均可享受推广返佣，让 AI 使用更省钱，邀请好友持续赚收益！</td>
