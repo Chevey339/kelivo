@@ -5836,6 +5836,7 @@
   "appUpdateWaiting": "等待回覆生成結束",
   "appUpdateInstalled": "已更新至 {version}",
   "appUpdateWhatsNew": "看看更新了什麼",
+  "appUpdateNotesAction": "更新內容",
   "appUpdateNotes": "Kelivo {version} 更新內容",
   "appUpdateAllNotes": "在 GitHub 查看全部",
   "appUpdateDone": "知道了",

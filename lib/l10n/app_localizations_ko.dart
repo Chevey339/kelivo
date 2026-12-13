@@ -19656,6 +19656,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appUpdateWhatsNew => '변경 사항 보기';
 
   @override
+  String get appUpdateNotesAction => '새로운 기능';
+
+  @override
   String appUpdateNotes(String version) {
     return 'Kelivo $version의 새로운 기능';
   }

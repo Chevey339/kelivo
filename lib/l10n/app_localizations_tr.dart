@@ -20387,6 +20387,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appUpdateWhatsNew => 'Nelerin değiştiğini görün';
 
   @override
+  String get appUpdateNotesAction => 'Yenilikler';
+
+  @override
   String appUpdateNotes(String version) {
     return 'Kelivo $version sürümündeki yenilikler';
   }

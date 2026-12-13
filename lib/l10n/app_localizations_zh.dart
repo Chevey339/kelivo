@@ -19087,6 +19087,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appUpdateWhatsNew => '看看更新了什么';
 
   @override
+  String get appUpdateNotesAction => '更新内容';
+
+  @override
   String appUpdateNotes(String version) {
     return 'Kelivo $version 更新内容';
   }
@@ -38857,6 +38860,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get appUpdateWhatsNew => '看看更新了什么';
+
+  @override
+  String get appUpdateNotesAction => '更新内容';
 
   @override
   String appUpdateNotes(String version) {
@@ -58725,6 +58731,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get appUpdateWhatsNew => '看看更新了什麼';
+
+  @override
+  String get appUpdateNotesAction => '更新內容';
 
   @override
   String appUpdateNotes(String version) {

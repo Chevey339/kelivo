@@ -5836,6 +5836,7 @@
   "appUpdateWaiting": "답변 완료 대기 중",
   "appUpdateInstalled": "{version}(으)로 업데이트됨",
   "appUpdateWhatsNew": "변경 사항 보기",
+  "appUpdateNotesAction": "새로운 기능",
   "appUpdateNotes": "Kelivo {version}의 새로운 기능",
   "appUpdateAllNotes": "GitHub에서 전체 릴리스 보기",
   "appUpdateDone": "확인",

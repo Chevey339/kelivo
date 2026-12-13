@@ -8,13 +8,46 @@ import 'package:provider/provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/update_provider.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../pages/update_details.dart';
 import 'update_controls.dart';
+
+class InstalledReleaseNotesButton extends StatelessWidget {
+  const InstalledReleaseNotesButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final u = context.watch<UpdateProvider?>();
+    if (u == null || u.visible || u.currentVersion.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final l = AppLocalizations.of(context)!;
+    final hasNotes =
+        u.installed
+            ?.notesFor(Localizations.localeOf(context).languageCode)
+            .any((section) => section.items.isNotEmpty) ??
+        false;
+    final button = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 116),
+      child: IosTextButton(
+        label: l.appUpdateNotesAction,
+        fontSize: 13,
+        padding: const EdgeInsets.only(left: 12, right: 4),
+        icon: hasNotes ? null : LucideIcons.externalLink,
+        onPressed: hasNotes
+            ? () => showUpdateDetails(context, whatsNew: true)
+            : () => openInstalledReleaseLink(context, u),
+      ),
+    );
+    return hasNotes
+        ? button
+        : Tooltip(message: l.appUpdateAllNotes, child: button);
+  }
+}
 
 class UpdateSettingsSection extends StatelessWidget {
   const UpdateSettingsSection({super.key});
@@ -25,11 +58,6 @@ class UpdateSettingsSection extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final auto = context.select((SettingsProvider s) => s.autoCheckAppUpdates);
-    final hasNotes =
-        u.installed
-            ?.notesFor(Localizations.localeOf(context).languageCode)
-            .any((section) => section.items.isNotEmpty) ??
-        false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -51,31 +79,6 @@ class UpdateSettingsSection extends StatelessWidget {
             children: [
               _CheckRow(check: u.check, update: u),
               Divider(height: 1, color: context.appColors.hairline),
-              if (!u.visible && u.currentVersion.isNotEmpty) ...[
-                IosNavRow(
-                  label: l.appUpdateNotes(u.currentVersion),
-                  labelMaxLines: null,
-                  labelWeight: FontWeight.w500,
-                  detailText: hasNotes ? null : 'GitHub',
-                  trailing: Icon(
-                    hasNotes
-                        ? LucideIcons.chevronRight
-                        : LucideIcons.externalLink,
-                    size: 16,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  focusable: true,
-                  haptics: false,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  onTap: hasNotes
-                      ? () => showUpdateDetails(context, whatsNew: true)
-                      : () => openInstalledReleaseLink(context, u),
-                ),
-                Divider(height: 1, color: context.appColors.hairline),
-              ],
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,

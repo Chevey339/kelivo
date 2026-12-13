@@ -20663,6 +20663,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appUpdateWhatsNew => 'Что изменилось';
 
   @override
+  String get appUpdateNotesAction => 'Что нового';
+
+  @override
   String appUpdateNotes(String version) {
     return 'Что нового в Kelivo $version';
   }

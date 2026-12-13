@@ -20274,6 +20274,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appUpdateWhatsNew => 'See what changed';
 
   @override
+  String get appUpdateNotesAction => 'What’s new';
+
+  @override
   String appUpdateNotes(String version) {
     return 'What’s new in Kelivo $version';
   }

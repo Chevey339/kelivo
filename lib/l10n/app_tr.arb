@@ -5836,6 +5836,7 @@
   "appUpdateWaiting": "Yanıtların bitmesi bekleniyor",
   "appUpdateInstalled": "{version} sürümüne güncellendi",
   "appUpdateWhatsNew": "Nelerin değiştiğini görün",
+  "appUpdateNotesAction": "Yenilikler",
   "appUpdateNotes": "Kelivo {version} sürümündeki yenilikler",
   "appUpdateAllNotes": "Tam sürümü GitHub'da görün",
   "appUpdateDone": "Anladım",

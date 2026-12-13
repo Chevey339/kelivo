@@ -9,12 +9,15 @@ import '../../support/business_test_harness.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:Kelivo/core/providers/update_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/update/update_installer.dart';
 import 'package:Kelivo/core/services/update/update_manifest.dart';
+import 'package:Kelivo/desktop/setting/about_pane.dart';
+import 'package:Kelivo/features/settings/pages/about_page.dart';
 import 'package:Kelivo/features/update/widgets/update_card.dart';
 import 'package:Kelivo/features/update/pages/update_details.dart';
 import 'package:Kelivo/features/update/widgets/update_settings_section.dart';
@@ -96,6 +99,17 @@ class _Update extends UpdateProvider {
     installs++;
     forced = interruptReplies;
   }
+}
+
+Widget _aboutPage(_Update update, {required bool desktop}) {
+  PackageInfo.setMockInitialValues(
+    appName: 'Kelivo',
+    packageName: 'Kelivo',
+    version: update.currentVersion,
+    buildNumber: '89',
+    buildSignature: '',
+  );
+  return desktop ? const DesktopAboutPane() : const AboutPage();
 }
 
 Future<void> _pumpUpdate(
@@ -434,13 +448,13 @@ void main() {
       await _pumpUpdate(
         t,
         u,
-        child: const UpdateSettingsSection(),
+        child: _aboutPage(u, desktop: false),
         settings: settings,
         desktop: false,
       );
       expect(find.text('Could not reach the update server'), findsOneWidget);
-      expect(find.text('GitHub'), findsOneWidget);
-      await t.tap(find.text('What’s new in Kelivo 1.3.6'));
+      expect(find.byTooltip('See full release on GitHub'), findsOneWidget);
+      await t.tap(find.text('What’s new'));
       await t.pumpAndSettle();
       expect(u.openedVersion, '1.3.6');
       expect(u.check, UpdateCheck.failed);
@@ -452,7 +466,7 @@ void main() {
   );
   for (final desktop in [false, true]) {
     testWidgets(
-      'About reopens the installed notes on ${desktop ? 'desktop' : 'mobile'} without checking again',
+      'About header reopens the installed notes on ${desktop ? 'desktop' : 'mobile'} without checking again',
       (t) async {
         final settings = SettingsProvider(createBusinessTestPreferences());
         await settings.loaded;
@@ -474,17 +488,25 @@ void main() {
             scriptCode: 'Hans',
           ),
           settings: settings,
-          child: const UpdateSettingsSection(),
+          child: _aboutPage(u, desktop: desktop),
         );
         final l = AppLocalizations.of(
           t.element(find.byType(UpdateSettingsSection)),
         )!;
-        final notes = find.text(l.appUpdateNotes('1.3.7'));
-        expect(find.text('GitHub'), findsNothing);
+        final notes = find.text(l.appUpdateNotesAction);
+        final name = find.byKey(const ValueKey('about-page-app-name'));
+        expect(t.getTopLeft(notes).dx, greaterThan(t.getTopRight(name).dx));
+        expect(
+          t.getBottomLeft(notes).dy,
+          lessThan(t.getTopLeft(find.byType(UpdateSettingsSection)).dy),
+        );
+        expect(find.text(l.appUpdateNotes('1.3.7')), findsNothing);
+        expect(find.byTooltip(l.appUpdateAllNotes), findsNothing);
         if (desktop) expect(find.text(l.appUpdateLatest), findsOneWidget);
         for (var i = 0; i < 2; i++) {
           await t.tap(notes);
           await t.pumpAndSettle();
+          expect(find.text(l.appUpdateNotes('1.3.7')), findsOneWidget);
           expect(find.text('中文更新说明'), findsOneWidget);
           expect(find.textContaining('→'), findsNothing);
           expect(find.text(l.appUpdateOpenFailed), findsNothing);
@@ -515,11 +537,11 @@ void main() {
             scriptCode: 'Hans',
           ),
           settings: settings,
-          child: const UpdateSettingsSection(),
+          child: _aboutPage(u, desktop: desktop),
         );
         final section = find.byType(UpdateSettingsSection);
         final l = AppLocalizations.of(t.element(section))!;
-        expect(find.text(l.appUpdateNotes(u.currentVersion)), findsNothing);
+        expect(find.text(l.appUpdateNotesAction), findsNothing);
         final right = t.getRect(section).right;
         final actionY = t.getCenter(find.text(l.appUpdateView)).dy;
         await t.tapAt(Offset(right - 24, actionY));

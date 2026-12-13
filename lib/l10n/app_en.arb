@@ -26302,6 +26302,10 @@
   "@appUpdateWhatsNew": {
     "description": "Notification action opening notes for the installed version."
   },
+  "appUpdateNotesAction": "What’s new",
+  "@appUpdateNotesAction": {
+    "description": "Short text button beside the installed version in the About header. Opens release notes for this version. Keep it brief and omit the app name and version number."
+  },
   "appUpdateNotes": "What’s new in Kelivo {version}",
   "@appUpdateNotes": {
     "description": "Heading above release notes for the newly installed version.",

@@ -35153,6 +35153,12 @@ abstract class AppLocalizations {
   /// **'See what changed'**
   String get appUpdateWhatsNew;
 
+  /// Short text button beside the installed version in the About header. Opens release notes for this version. Keep it brief and omit the app name and version number.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s new'**
+  String get appUpdateNotesAction;
+
   /// Heading above release notes for the newly installed version.
   ///
   /// In en, this message translates to:

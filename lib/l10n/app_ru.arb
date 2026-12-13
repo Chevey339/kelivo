@@ -5836,6 +5836,7 @@
   "appUpdateWaiting": "Ожидание завершения ответов",
   "appUpdateInstalled": "Обновлено до {version}",
   "appUpdateWhatsNew": "Что изменилось",
+  "appUpdateNotesAction": "Что нового",
   "appUpdateNotes": "Что нового в Kelivo {version}",
   "appUpdateAllNotes": "Полный релиз на GitHub",
   "appUpdateDone": "Понятно",
