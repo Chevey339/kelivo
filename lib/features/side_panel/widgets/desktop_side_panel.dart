@@ -767,25 +767,28 @@ class _DesktopSidePanelState extends State<DesktopSidePanel> {
                                         ),
                                       ],
                                     ),
-                                    // Paint chrome after the native viewport so
-                                    // AppKit also sees its full cursor region.
-                                    Positioned(
-                                      top: 0,
-                                      left: 0,
-                                      right: 0,
-                                      child: Focus(
-                                        focusNode: _tabsFocus,
-                                        child: SidePanelTabBar(
-                                          key: _tabBarKey,
-                                          controller: _controller,
-                                          onAdd: _addMenu,
-                                          onAllTabs: _allTabs,
-                                          onContextMenu: _contextMenu,
-                                          onClose: _close,
-                                          conversationTitle: _title,
+                                    // Dispose the bar when hidden so paused
+                                    // tickers cannot strand its tooltips.
+                                    if (open && _visible)
+                                      // Paint chrome after the native viewport so
+                                      // AppKit also sees its full cursor region.
+                                      Positioned(
+                                        top: 0,
+                                        left: 0,
+                                        right: 0,
+                                        child: Focus(
+                                          focusNode: _tabsFocus,
+                                          child: SidePanelTabBar(
+                                            key: _tabBarKey,
+                                            controller: _controller,
+                                            onAdd: _addMenu,
+                                            onAllTabs: _allTabs,
+                                            onContextMenu: _contextMenu,
+                                            onClose: _close,
+                                            conversationTitle: _title,
+                                          ),
                                         ),
                                       ),
-                                    ),
                                   ],
                                 ),
                               ),

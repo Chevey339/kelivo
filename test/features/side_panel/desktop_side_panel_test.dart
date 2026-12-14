@@ -256,6 +256,83 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  for (final width in [1126.0, 726.0]) {
+    testWidgets(
+      'closing the panel clears its hovered tooltip at width $width',
+      (tester) async {
+        await size(tester, width);
+        await tester.pumpWidget(sidePanelHarness(panel));
+        panel.open();
+        await tester.pumpAndSettle();
+
+        const label = 'Toggle side panel';
+        final close = tester.getCenter(find.byTooltip(label));
+        // The overlay can outlive its offstage trigger.
+        final tooltip = find.text(label, skipOffstage: false);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: close);
+        await tester.pumpAndSettle();
+        expect(tooltip, findsOneWidget);
+
+        // Release while the tooltip is still fading out.
+        await mouse.down(close);
+        await tester.pump();
+        await mouse.up();
+        await tester.pump(const Duration(milliseconds: 16));
+        await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        expect(panel.isOpen, isFalse);
+        expect(tooltip, findsNothing);
+
+        panel.open();
+        await tester.pumpAndSettle();
+        expect(tooltip, findsNothing);
+        await mouse.moveTo(close);
+        await tester.pumpAndSettle();
+        expect(tooltip, findsOneWidget);
+        panel.close();
+        await tester.pumpAndSettle();
+        expect(tooltip, findsNothing);
+
+        await mouse.removePointer();
+        await browser.flush();
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
+  testWidgets('reopening the panel clears hover actions on inactive tabs', (
+    tester,
+  ) async {
+    await size(tester, 1126);
+    await tester.pumpWidget(sidePanelHarness(panel));
+    panel.openPreview('/first.md');
+    final first = find.byKey(ValueKey('sidePanelTab-${panel.activeTab.id}'));
+    panel.openPreview('/second.md');
+    await tester.pumpAndSettle();
+
+    final closeFirst = find.descendant(
+      of: first,
+      matching: find.bySemanticsLabel('Close tab'),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(first));
+    await tester.pumpAndSettle();
+    expect(closeFirst, findsOneWidget);
+
+    panel.close();
+    await tester.pumpAndSettle();
+    await mouse.moveTo(Offset.zero);
+    panel.open();
+    await tester.pumpAndSettle();
+    expect(first, findsOneWidget);
+    expect(closeFirst, findsNothing);
+    await mouse.removePointer();
+    await browser.flush();
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('overlay dismisses, returns focus and widens into docked', (
     tester,
   ) async {
