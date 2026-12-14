@@ -33,6 +33,7 @@ import '../../../shared/widgets/optional_shader_mask.dart';
 import '../../../shared/widgets/plain_text_input.dart';
 import '../../../shared/widgets/sliding_segmented_tabs.dart'
     show handoffCurve, handoffDuration;
+import '../../../shared/widgets/tip_icon.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../../theme/palettes.dart';
@@ -41,6 +42,7 @@ import '../../../utils/provider_grouping_logic.dart';
 import '../../home/controllers/home_page_controller.dart';
 import '../../home/utils/model_display_helper.dart';
 import '../../home/widgets/model_icon.dart';
+import '../../media/widgets/creation_controls.dart';
 import '../../provider/pages/provider_detail_page.dart';
 import '../../provider/widgets/provider_avatar.dart';
 import '../../provider/widgets/provider_balance_badge.dart';
@@ -99,12 +101,14 @@ Future<ModelSelection?> showModelSelector(
 /// Returns the checked chat models on Done, or null on dismissal.
 Future<List<ModelRoute>?> showChatModelMultiSelector(
   BuildContext context, {
+  required String title,
+  required String help,
   required Iterable<ModelRoute> initial,
   required int limit,
 }) => _showModelPicker<List<ModelRoute>>(
   context,
   _ModelPicker(
-    multiSelect: (initial: initial, limit: limit),
+    multiSelect: (title: title, help: help, initial: initial, limit: limit),
     parentContext: context,
   ),
 );
@@ -309,7 +313,8 @@ class _ModelPicker extends StatefulWidget {
 
   final bool desktop = !kIsWeb && PlatformUtils.isDesktopTarget;
   final bool allowInherit;
-  final ({Iterable<ModelRoute> initial, int limit})? multiSelect;
+  final ({String title, String help, Iterable<ModelRoute> initial, int limit})?
+  multiSelect;
   final String? limitProviderKey, initialProviderKey, initialModelId;
   final String? inheritLabel, inheritModelName;
   final bool pinInheritAction;
@@ -338,15 +343,11 @@ class _ModelPickerState extends State<_ModelPicker> {
   late List<String> _pins;
   ModelRoute? _selected;
   late final _CheckedModels? _checked = switch (widget.multiSelect) {
-    (:final initial, :final limit) => _CheckedModels(initial, limit),
+    final options? => _CheckedModels(options.initial, options.limit),
     null => null,
   };
-  bool _onlyChecked = false;
-
   bool get _filtering =>
-      _onlyChecked ||
-      _search.text.trim().isNotEmpty ||
-      _filter != _ModelFilter.all;
+      _search.text.trim().isNotEmpty || _filter != _ModelFilter.all;
   Set<String?> get _folded {
     if (_filtering) return Set.of(_filteredCollapsed);
     final saved = context.read<SettingsProvider>().collapsedModelSelectorGroups;
@@ -413,7 +414,7 @@ class _ModelPickerState extends State<_ModelPicker> {
       _search.text.trim().toLowerCase(),
       _filter,
       grouped: widget.limitProviderKey == null,
-      checked: _onlyChecked ? _checked?.value : null,
+      checked: _checked?.value,
     );
   }
 
@@ -425,10 +426,7 @@ class _ModelPickerState extends State<_ModelPicker> {
     super.dispose();
   }
 
-  void _resetFilters({bool onlyChecked = false}) {
-    _onlyChecked = onlyChecked;
-    _changeFilter(_ModelFilter.all, clearSearch: true);
-  }
+  void _resetFilters() => _changeFilter(_ModelFilter.all, clearSearch: true);
 
   void _changeFilter(_ModelFilter filter, {bool clearSearch = false}) {
     if (clearSearch) _search.clear();
@@ -450,7 +448,7 @@ class _ModelPickerState extends State<_ModelPicker> {
       return;
     }
     checked.toggle(model.route);
-    if (_onlyChecked) {
+    if (_filter == _ModelFilter.selected) {
       if (checked.value.isEmpty) {
         _resetFilters();
       } else {
@@ -495,7 +493,7 @@ class _ModelPickerState extends State<_ModelPicker> {
 
   bool _jumpTo(String? key, {bool animate = true, bool autoExpand = true}) {
     // A dock/rail shortcut should reveal its group even when a filter hides it.
-    if (_onlyChecked ||
+    if (_filter == _ModelFilter.selected ||
         (key != null && _filter == _ModelFilter.favorites) ||
         !_results.sections.any((s) => s.providerKey == key)) {
       _resetFilters();
@@ -577,9 +575,11 @@ class _ModelPickerState extends State<_ModelPicker> {
         (_search.text.isEmpty || list?.navigating == true)) {
       list?.foldHighlight(key == LogicalKeyboardKey.arrowLeft);
     } else if (key == LogicalKeyboardKey.tab && _checked == null) {
-      final filters = _ModelFilter.values;
+      final filters = _ModelFilter.standard;
       final step = HardwareKeyboard.instance.isShiftPressed ? -1 : 1;
-      _changeFilter(filters[(_filter.index + step) % filters.length]);
+      _changeFilter(
+        filters[(filters.indexOf(_filter) + step) % filters.length],
+      );
     } else if (key == LogicalKeyboardKey.escape) {
       if (_search.text.isNotEmpty) {
         _changeFilter(_filter, clearSearch: true);
@@ -614,9 +614,16 @@ class _ModelPickerState extends State<_ModelPicker> {
       search: _search,
       focus: _focus,
       filter: _filter,
+      checked: _checked,
       counts: _results.counts,
       onSearch: (_) => _changeFilter(_filter),
-      onFilter: _changeFilter,
+      onFilter: (filter) {
+        if (filter == _ModelFilter.selected && filter == _filter) {
+          _resetFilters();
+        } else {
+          _changeFilter(filter, clearSearch: filter == _ModelFilter.selected);
+        }
+      },
       onClear: () => _changeFilter(_filter, clearSearch: true),
       allFolded: allFolded,
       onFold: canFold ? () => _toggleAll(allFolded) : null,
@@ -637,12 +644,12 @@ class _ModelPickerState extends State<_ModelPicker> {
             children: [
               if (_checked != null)
                 _ModelSelectionBar(
+                  title: widget.multiSelect!.title,
+                  help: widget.multiSelect!.help,
                   checked: _checked,
-                  onlyChecked: _onlyChecked,
-                  onFilter: () => _resetFilters(onlyChecked: !_onlyChecked),
                   onClear: () {
                     _checked.value = {};
-                    if (_onlyChecked) {
+                    if (_filter == _ModelFilter.selected) {
                       _resetFilters();
                     }
                   },

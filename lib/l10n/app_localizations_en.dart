@@ -20956,7 +20956,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subagentModelChoicesHelp =>
-      'The parent assistant can request only these models. Leave empty to keep each subagent’s default.';
+      'The parent assistant can only specify models you select here. If you leave this empty, general subagents use the current chat model and other assistants use their own default.';
 
   @override
   String subagentModelChoicesCount(int count) {

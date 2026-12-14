@@ -120,6 +120,7 @@ _createAssistantProvider(WidgetTester tester) async {
 }
 
 Widget _buildHarness({
+  Locale? locale,
   required AssistantProvider assistantProvider,
   required ChatService chatService,
   required MemoryProviderV2 memoryV2,
@@ -148,6 +149,7 @@ Widget _buildHarness({
       ),
     ],
     child: MaterialApp(
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: child,
@@ -411,6 +413,7 @@ void main() {
         final assistants = bundle.assistantProvider;
         await tester.pumpWidget(
           _buildHarness(
+            locale: desktop ? null : const Locale('zh'),
             assistantProvider: assistants,
             chatService: bundle.chatService,
             memoryV2: bundle.memoryV2,
@@ -478,8 +481,20 @@ void main() {
         expect(settings.subagentMaxRequests, 18);
         final choices = find.text(l.subagentModelChoices);
         await tester.scrollUntilVisible(choices, 100, scrollable: list);
-        expect(find.text(l.subagentModelChoicesHelp), findsOneWidget);
-        expect(find.text(l.subagentModelChoicesCount(0)), findsOneWidget);
+        expect(find.text(l.subagentModelChoicesHelp), findsNothing);
+        void expectInlineCount(int count) {
+          final detail = find.text(l.subagentModelChoicesCount(count));
+          expect(
+            tester.getCenter(detail).dy,
+            closeTo(tester.getCenter(choices).dy, 1),
+          );
+          expect(
+            tester.getCenter(detail).dx,
+            greaterThan(tester.getCenter(choices).dx),
+          );
+        }
+
+        expectInlineCount(0);
         await settings.setProviderConfig(
           'models',
           ProviderConfig.defaultsFor('models').copyWith(
@@ -500,6 +515,7 @@ void main() {
           await tester.tap(choices);
           await tester.pumpAndSettle();
           expect(picker, findsOneWidget);
+          expect(find.byTooltip(l.subagentModelChoicesHelp), findsOneWidget);
           expect(
             find.byType(BottomSheet),
             desktop ? findsNothing : findsOneWidget,
@@ -538,9 +554,14 @@ void main() {
         );
         await tester.tap(checkbox('quick'));
         await tester.pumpAndSettle();
+        final selected = find.byKey(const ValueKey('model-filter-selected'));
         expect(
-          find.text('${l.modelSelectSheetSelected} 1 / 12'),
+          find.descendant(of: selected, matching: find.text('1/12')),
           findsOneWidget,
+        );
+        expect(
+          tester.getCenter(selected).dy,
+          tester.getCenter(find.byKey(const ValueKey('model-filter-all'))).dy,
         );
         await search('writer');
         if (desktop) {
@@ -555,20 +576,26 @@ void main() {
         }
         await tester.pumpAndSettle();
         expect(settings.subagentModels, isEmpty);
-        final selected = find.text('${l.modelSelectSheetSelected} 2 / 12');
+        expect(
+          find.descendant(of: selected, matching: find.text('2/12')),
+          findsOneWidget,
+        );
         await tester.tap(selected);
         await tester.pumpAndSettle();
         for (final name in ['quick', 'writer']) {
           expect(tester.widget<IosCheckbox>(checkbox(name)).value, isTrue);
         }
         expect(checkbox('slow'), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('model-filter-all')));
+        await tester.pumpAndSettle();
+        expect(checkbox('slow'), findsWidgets);
         await tester.tap(find.text(l.homePageDone).last);
         await tester.pumpAndSettle();
         expect(settings.subagentModels, [
           (providerKey: 'models', modelId: 'quick'),
           (providerKey: 'models', modelId: 'writer'),
         ]);
-        expect(find.text(l.subagentModelChoicesCount(2)), findsOneWidget);
+        expectInlineCount(2);
         await openModels();
         await tester.tap(find.text(l.modelSelectSheetClearSelection));
         await tester.pumpAndSettle();

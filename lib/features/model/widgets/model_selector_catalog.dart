@@ -2,21 +2,26 @@ part of 'model_select_sheet.dart';
 
 enum _ModelFilter {
   all,
+  selected,
   favorites,
   reasoning,
   vision,
   tools;
 
+  static const standard = [all, favorites, reasoning, vision, tools];
+
   String label(AppLocalizations l10n) => switch (this) {
     all => l10n.creationFilterAll,
+    selected => l10n.modelSelectSheetSelected,
     favorites => l10n.modelSelectSheetFavoritesSection,
     reasoning => l10n.modelDetailSheetReasoningAbility,
     vision => l10n.providerDetailPageCapsVision,
     tools => l10n.modelDetailSheetToolsAbility,
   };
 
-  bool accepts(_PickerModel m) => switch (this) {
+  bool accepts(_PickerModel m, {Set<ModelRoute>? checked}) => switch (this) {
     all => true,
+    selected => checked?.contains(m.route) == true,
     favorites => m.pinned,
     reasoning => m.spec.abilities.contains(ModelAbility.reasoning),
     vision => m.spec.input.contains(Modality.image),
@@ -164,14 +169,15 @@ class _PickerResults {
     final favorites = <String, _PickerModel>{};
     final providers = <String, List<_PickerModel>>{};
     final showFavorites =
-        grouped && checked == null && filter != _ModelFilter.favorites;
+        grouped &&
+        filter != _ModelFilter.selected &&
+        filter != _ModelFilter.favorites;
     for (final model in models) {
-      if (checked != null && !checked.contains(model.route)) continue;
       if (!model.matches(query)) continue;
-      for (final cap in _ModelFilter.values) {
+      for (final cap in _ModelFilter.standard) {
         if (cap.accepts(model)) counts[cap] = counts[cap]! + 1;
       }
-      if (!filter.accepts(model)) continue;
+      if (!filter.accepts(model, checked: checked)) continue;
       if (showFavorites && model.pinned) favorites[model.key] = model;
       if ((model.favoriteOnly && filter != _ModelFilter.favorites) ||
           (showFavorites &&
@@ -194,6 +200,6 @@ class _PickerResults {
       sections.add(_PickerSection(entry.key, entry.value));
     }
   }
-  final counts = {for (final f in _ModelFilter.values) f: 0};
+  final counts = {for (final f in _ModelFilter.standard) f: 0};
   final sections = <_PickerSection>[];
 }

@@ -6005,7 +6005,7 @@
   "subagentConcurrency": "Одновременные подзадачи",
   "subagentRounds": "Запросов к модели на подзадачу",
   "subagentModelChoices": "Переопределения моделей",
-  "subagentModelChoicesHelp": "Родительский ассистент может запрашивать только эти модели. Оставьте пустым, чтобы сохранить модель по умолчанию для каждого субагента.",
+  "subagentModelChoicesHelp": "Родительский ассистент может указывать только те модели, которые вы выбрали здесь. Если оставить поле пустым, общие субагенты используют текущую модель чата, а другие ассистенты — свои модели по умолчанию.",
   "subagentModelChoicesCount": "{count, plural, =0{Не выбрано} one{{count} выбрана} few{{count} выбрано} many{{count} выбрано} other{{count} выбрано}}",
   "modelSelectSheetClearSelection": "Очистить",
   "modelSelectSheetSelected": "Выбрано",

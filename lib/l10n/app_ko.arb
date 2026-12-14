@@ -6005,7 +6005,7 @@
   "subagentConcurrency": "동시 하위 작업",
   "subagentRounds": "하위 작업당 모델 요청 수",
   "subagentModelChoices": "모델 재정의",
-  "subagentModelChoicesHelp": "상위 어시스턴트는 여기서 선택한 모델만 요청할 수 있습니다. 비워 두면 각 하위 에이전트의 기본 모델을 사용합니다.",
+  "subagentModelChoicesHelp": "상위 어시스턴트는 여기서 선택한 모델만 지정할 수 있습니다. 비워 두면 일반 하위 에이전트는 현재 대화 모델을 사용하고 다른 어시스턴트는 각자의 기본 모델을 사용합니다.",
   "subagentModelChoicesCount": "{count, plural, =0{없음} other{{count}개 선택됨}}",
   "modelSelectSheetClearSelection": "지우기",
   "modelSelectSheetSelected": "선택됨",

@@ -21069,7 +21069,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subagentModelChoicesHelp =>
-      'Ana asistan yalnızca bu modelleri isteyebilir. Her alt aracının varsayılanını korumak için boş bırakın.';
+      'Ana asistan yalnızca burada seçtiğiniz modelleri belirtebilir. Burayı boş bırakırsanız, genel alt asistanlar geçerli sohbet modelini kullanır ve diğer asistanlar kendi varsayılanlarını kullanır.';
 
   @override
   String subagentModelChoicesCount(int count) {

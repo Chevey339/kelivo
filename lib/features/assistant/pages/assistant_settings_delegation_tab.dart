@@ -213,14 +213,14 @@ class _DelegationTabState extends State<_DelegationTab> {
               divider,
               IosNavRow(
                 label: l.subagentModelChoices,
-                subtitle: l.subagentModelChoicesHelp,
-                subtitleMaxLines: null,
                 labelMaxLines: null,
                 detailText: l.subagentModelChoicesCount(choices.length),
                 focusable: true,
                 onTap: () async {
                   final models = await showChatModelMultiSelector(
                     context,
+                    title: l.subagentModelChoices,
+                    help: l.subagentModelChoicesHelp,
                     initial: choices,
                     limit: SettingsProvider.maxSubagentModels,
                   );
@@ -228,7 +228,10 @@ class _DelegationTabState extends State<_DelegationTab> {
                     await settings.setSubagentModels(models);
                   }
                 },
-                padding: inset,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
               ),
               if (PlatformUtils.isDesktopTarget) ...[
                 divider,

@@ -36161,16 +36161,16 @@ abstract class AppLocalizations {
   /// **'Model requests per subtask'**
   String get subagentRounds;
 
-  /// Tappable row in Assistant settings > Delegation that opens a multi-select picker for models the parent assistant may explicitly request for individual subtasks. The list applies to all assistants.
+  /// Row label in Assistant settings > Delegation and heading of its multi-select model picker. These models can be explicitly requested for individual subtasks. The list applies to all assistants.
   ///
   /// In en, this message translates to:
   /// **'Model overrides'**
   String get subagentModelChoices;
 
-  /// Subtitle of the model picker row in delegation settings. The list limits explicit model overrides only. Without one, general subagents use the current chat model and specialists use their own default.
+  /// Tooltip next to the title in the delegation model picker. Explain what the selection restricts and which defaults apply when no models are selected.
   ///
   /// In en, this message translates to:
-  /// **'The parent assistant can request only these models. Leave empty to keep each subagent’s default.'**
+  /// **'The parent assistant can only specify models you select here. If you leave this empty, general subagents use the current chat model and other assistants use their own default.'**
   String get subagentModelChoicesHelp;
 
   /// Value on the model picker row in delegation settings. {count} is the number of selected, available chat models for explicit overrides. Zero means overrides are disabled.

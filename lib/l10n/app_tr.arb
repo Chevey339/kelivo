@@ -6005,7 +6005,7 @@
   "subagentConcurrency": "Eşzamanlı alt görevler",
   "subagentRounds": "Alt görev başına model isteği",
   "subagentModelChoices": "Model geçersiz kılmaları",
-  "subagentModelChoicesHelp": "Ana asistan yalnızca bu modelleri isteyebilir. Her alt aracının varsayılanını korumak için boş bırakın.",
+  "subagentModelChoicesHelp": "Ana asistan yalnızca burada seçtiğiniz modelleri belirtebilir. Burayı boş bırakırsanız, genel alt asistanlar geçerli sohbet modelini kullanır ve diğer asistanlar kendi varsayılanlarını kullanır.",
   "subagentModelChoicesCount": "{count, plural, =0{Hiçbiri} other{{count} seçili}}",
   "modelSelectSheetClearSelection": "Temizle",
   "modelSelectSheetSelected": "Seçili",

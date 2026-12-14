@@ -161,9 +161,12 @@ Future<void> _pumpModelSelector(
                 key: const ValueKey('open-model-selector'),
                 onPressed: () async {
                   if (onMultiSelected != null) {
+                    final l = AppLocalizations.of(context)!;
                     onMultiSelected(
                       await showChatModelMultiSelector(
                         context,
+                        title: l.subagentModelChoices,
+                        help: l.subagentModelChoicesHelp,
                         initial: settings.subagentModels,
                         limit: SettingsProvider.maxSubagentModels,
                       ),

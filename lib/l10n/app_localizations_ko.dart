@@ -20304,7 +20304,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get subagentModelChoicesHelp =>
-      '상위 어시스턴트는 여기서 선택한 모델만 요청할 수 있습니다. 비워 두면 각 하위 에이전트의 기본 모델을 사용합니다.';
+      '상위 어시스턴트는 여기서 선택한 모델만 지정할 수 있습니다. 비워 두면 일반 하위 에이전트는 현재 대화 모델을 사용하고 다른 어시스턴트는 각자의 기본 모델을 사용합니다.';
 
   @override
   String subagentModelChoicesCount(int count) {

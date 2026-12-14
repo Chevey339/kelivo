@@ -27107,11 +27107,11 @@
   },
   "subagentModelChoices": "Model overrides",
   "@subagentModelChoices": {
-    "description": "Tappable row in Assistant settings > Delegation that opens a multi-select picker for models the parent assistant may explicitly request for individual subtasks. The list applies to all assistants."
+    "description": "Row label in Assistant settings > Delegation and heading of its multi-select model picker. These models can be explicitly requested for individual subtasks. The list applies to all assistants."
   },
-  "subagentModelChoicesHelp": "The parent assistant can request only these models. Leave empty to keep each subagent’s default.",
+  "subagentModelChoicesHelp": "The parent assistant can only specify models you select here. If you leave this empty, general subagents use the current chat model and other assistants use their own default.",
   "@subagentModelChoicesHelp": {
-    "description": "Subtitle of the model picker row in delegation settings. The list limits explicit model overrides only. Without one, general subagents use the current chat model and specialists use their own default."
+    "description": "Tooltip next to the title in the delegation model picker. Explain what the selection restricts and which defaults apply when no models are selected."
   },
   "subagentModelChoicesCount": "{count, plural, =0{None} other{{count} selected}}",
   "@subagentModelChoicesCount": {

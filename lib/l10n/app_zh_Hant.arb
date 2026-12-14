@@ -6005,7 +6005,7 @@
   "subagentConcurrency": "同時執行",
   "subagentRounds": "每個子任務的模型請求次數",
   "subagentModelChoices": "可指定的模型",
-  "subagentModelChoicesHelp": "主助手只能指定這裡選取的模型。留空時，子代理沿用各自的預設模型。",
+  "subagentModelChoicesHelp": "主助手只能指定這裡選取的模型。留空時，通用子代理跟隨目前對話，其他助手則使用各自的預設模型。",
   "subagentModelChoicesCount": "{count, plural, =0{未指定} other{已選 {count} 個}}",
   "modelSelectSheetClearSelection": "清空",
   "modelSelectSheetSelected": "已選",

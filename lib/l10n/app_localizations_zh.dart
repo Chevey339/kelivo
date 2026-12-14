@@ -19682,7 +19682,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subagentModelChoices => '可指定的模型';
 
   @override
-  String get subagentModelChoicesHelp => '主助手只能指定这里选中的模型。留空时，子代理沿用各自的默认模型。';
+  String get subagentModelChoicesHelp =>
+      '主助手只能指定这里选中的模型。留空时，通用子代理跟随当前对话，其他助手使用各自的默认模型。';
 
   @override
   String subagentModelChoicesCount(int count) {
@@ -39469,7 +39470,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get subagentModelChoices => '可指定的模型';
 
   @override
-  String get subagentModelChoicesHelp => '主助手只能指定这里选中的模型。留空时，子代理沿用各自的默认模型。';
+  String get subagentModelChoicesHelp =>
+      '主助手只能指定这里选中的模型。留空时，通用子代理跟随当前对话，其他助手使用各自的默认模型。';
 
   @override
   String subagentModelChoicesCount(int count) {
@@ -59377,7 +59379,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentModelChoices => '可指定的模型';
 
   @override
-  String get subagentModelChoicesHelp => '主助手只能指定這裡選取的模型。留空時，子代理沿用各自的預設模型。';
+  String get subagentModelChoicesHelp =>
+      '主助手只能指定這裡選取的模型。留空時，通用子代理跟隨目前對話，其他助手則使用各自的預設模型。';
 
   @override
   String subagentModelChoicesCount(int count) {
