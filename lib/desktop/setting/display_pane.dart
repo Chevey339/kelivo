@@ -1808,11 +1808,14 @@ class _ChatFontSizeRowState extends State<_ChatFontSizeRow> {
   }
 
   void _commit(String text) {
-    final v = text.trim();
-    final n = double.tryParse(v);
-    if (n == null) return;
+    final settings = context.read<SettingsProvider>();
+    final n = double.tryParse(text.trim());
+    if (n == null) {
+      _controller.text = '${(settings.chatFontScale * 100).round()}';
+      return;
+    }
     final clamped = (n / 100.0).clamp(0.5, 1.5);
-    context.read<SettingsProvider>().setChatFontScale(clamped);
+    settings.setChatFontScale(clamped);
     _controller.text = '${(clamped * 100).round()}';
   }
 
