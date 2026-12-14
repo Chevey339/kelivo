@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/models/media_creation.dart';
-import '../../../../core/services/media/adapters/gemini_images.dart';
 import '../../../../core/services/media/media_adapter.dart';
 import '../../../../core/services/media/media_request.dart';
 import '../../../../core/services/media/media_adapter_resolver.dart';
@@ -39,11 +38,6 @@ class MediaOptionsSection extends StatelessWidget {
     final minReferences = defaults.referenceLimits(const {}).min;
     final video = controller.mediaMode == MediaMode.video;
     final automatic = controller.automaticMediaAdapter;
-    final geminiSingleImage =
-        defaults.configurableOutputs == 1 &&
-        (controller.mediaProtocol == MediaApiProtocol.geminiImage ||
-            controller.mediaProtocol == MediaApiProtocol.auto &&
-                automatic is GeminiImagesAdapter);
     final known = controller.hasMediaModelData;
     final statusColor = known ? colors.primary : context.appColors.warning;
     final first = caps.frameRoles.isNotEmpty;
@@ -201,21 +195,24 @@ class MediaOptionsSection extends StatelessWidget {
                       controller.setMediaValue('sizes', values),
                 ),
               ),
-            _Field(
-              title: l10n.creationMaxPerRequest,
-              help: geminiSingleImage
-                  ? l10n.creationGeminiCountHelp
-                  : l10n.creationMaxPerRequestHelp,
-              child: geminiSingleImage
-                  ? Text(l10n.creationImagesCount(caps.maxPerRequest))
-                  : _Count(
-                      value: caps.maxPerRequest,
-                      maximum: defaults.configurableOutputs,
-                      minimum: 1,
-                      onChanged: (value) =>
-                          controller.setMediaValue('maxPerRequest', value),
-                    ),
-            ),
+            if (caps.variableImageCount)
+              _Field(
+                title: l10n.creationCountLabel,
+                help: l10n.creationGeminiCountHelp,
+                child: Text(l10n.creationAuto),
+              )
+            else
+              _Field(
+                title: l10n.creationMaxPerRequest,
+                help: l10n.creationMaxPerRequestHelp,
+                child: _Count(
+                  value: caps.maxPerRequest,
+                  maximum: defaults.configurableOutputs,
+                  minimum: 1,
+                  onChanged: (value) =>
+                      controller.setMediaValue('maxPerRequest', value),
+                ),
+              ),
           ],
           if (!video || defaults.usesReferenceImages)
             _Field(

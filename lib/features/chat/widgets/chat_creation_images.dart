@@ -313,6 +313,13 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
     final desktop = PlatformUtils.isDesktopTarget;
     final ratio = _ratio(slot);
     final batch = slot.batch;
+    final retryStatus = switch (batch?.status) {
+      GenerationStatus.cancelled => l10n.creationChatCancelled,
+      GenerationStatus.partial when slot.item != null => l10n.creationPartial,
+      GenerationStatus.interrupted when slot.item != null =>
+        l10n.creationInterrupted,
+      _ => null,
+    };
     final active = batch?.status.isActive == true;
     final held = _holding == slot.id && !active && slot.item != null;
     final ids = slots.map((v) => v.id).toSet();
@@ -376,11 +383,12 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
                       ],
                     )
                   else if (batch != null &&
-                      batch.status == GenerationStatus.cancelled &&
+                      batch.messageId == widget.messageId &&
+                      retryStatus != null &&
                       media != null)
                     Row(
                       children: [
-                        Expanded(child: Text(l10n.creationChatCancelled)),
+                        Expanded(child: Text(retryStatus)),
                         _link(
                           l10n.creationChatRegenerate,
                           widget.streaming || _retrying != null

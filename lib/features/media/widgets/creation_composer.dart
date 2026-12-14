@@ -1527,7 +1527,9 @@ class _ImageCountOptionsState extends State<_ImageCountOptions> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              count <= max
+              model.capabilities.variableImageCount
+                  ? l10n.creationGeminiCountHelp
+                  : count <= max
                   ? '${model.spec.displayName} · ${l10n.creationMaxPerRequest} ${l10n.creationImagesCount(max)}'
                   : l10n.creationRequestSplit(
                       model.spec.displayName,

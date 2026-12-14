@@ -19570,7 +19570,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creationGeminiCountHelp =>
-      'Gemini может вернуть не то количество изображений, которое было запрошено. Выберите общее количество в разделе «Создание». Kelivo запрашивает по одному изображению за раз и группирует результаты.';
+      'Gemini может вернуть несколько изображений сразу. Kelivo сохраняет их все и прекращает отправлять запросы, как только достигает выбранного общего количества.';
 
   @override
   String get creationReferenceLimit => 'Референсные изображения';

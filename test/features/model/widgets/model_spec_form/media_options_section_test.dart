@@ -48,7 +48,7 @@ Future<ModelSpecFormController> _showMediaOptions(
 
 void main() {
   testWidgets(
-    'Nano Banana 3 exposes native options and explains the fixed request count',
+    'Nano Banana 3 exposes native options and explains the variable image count',
     (tester) async {
       const id = 'nano-banana-3';
       final form = await _showMediaOptions(
@@ -62,6 +62,7 @@ void main() {
       expect(find.text('JPEG'), findsOneWidget);
       expect(find.text('WEBP'), findsNothing);
       expect(find.textContaining('Gemini may return'), findsOneWidget);
+      expect(find.text('Maximum per request'), findsNothing);
       // Only the reference image limit has a stepper.
       expect(find.widgetWithIcon(IosIconButton, Lucide.Plus), findsOneWidget);
       await tester.ensureVisible(find.text('8K'));
@@ -78,6 +79,7 @@ void main() {
       form.setMediaValue('protocol', MediaApiProtocol.openAiImage.name);
       await tester.pump();
       expect(find.textContaining('Gemini may return'), findsNothing);
+      expect(find.text('Maximum per request'), findsOneWidget);
       expect(find.widgetWithIcon(IosIconButton, Lucide.Plus), findsNWidgets(2));
     },
     variant: TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.macOS}),

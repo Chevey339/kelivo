@@ -81,6 +81,33 @@ void main() {
       for (var index = 0; index < count; index++) {'b64_json': png},
     ],
   });
+  http.Response geminiImages(
+    Iterable<String> images, {
+    bool download = false,
+  }) => http.Response(
+    jsonEncode({
+      'candidates': [
+        {
+          'content': {
+            'parts': [
+              for (final data in images)
+                {
+                  'inlineData': {'mimeType': 'image/png', 'data': data},
+                },
+              if (download)
+                {
+                  'fileData': {
+                    'mimeType': 'image/png',
+                    'fileUri': 'https://cdn.test/layer.png',
+                  },
+                },
+            ],
+          },
+        },
+      ],
+    }),
+    200,
+  );
 
   setUp(() async {
     database = AppDatabase(NativeDatabase.memory());
@@ -371,22 +398,7 @@ void main() {
         files: files,
         clientFactory: (_, _) => MockClient((req) async {
           requests.add(jsonDecode(req.body)['generationConfig']);
-          return http.Response(
-            jsonEncode({
-              'candidates': [
-                {
-                  'content': {
-                    'parts': [
-                      {
-                        'inlineData': {'mimeType': 'image/png', 'data': png},
-                      },
-                    ],
-                  },
-                },
-              ],
-            }),
-            200,
-          );
+          return geminiImages([png]);
         }),
       );
       addTearDown(runner.dispose);
@@ -412,6 +424,170 @@ void main() {
           },
         }),
       );
+      expect(await repository.itemsForBatch(ticket.batchId), hasLength(2));
+    },
+  );
+
+  for (final (target, replies) in [
+    (1, [6]),
+    (4, [6]),
+    (4, [2, 3]),
+    (4, [1, 1, 1, 1]),
+  ]) {
+    test(
+      'Nano Banana 3 keeps all images from $replies for target $target',
+      () async {
+        const id = 'nano-banana-3';
+        final config = ProviderConfig.defaultsFor('Gemini').copyWith(
+          baseUrl: 'https://relay.test/v1beta',
+          enabled: true,
+          apiKey: 'fixture',
+          models: [id],
+        );
+        final ledger = attachLedger();
+        var calls = 0;
+        var width = 10;
+        final runner = MediaGenerationRunner(
+          repository: repository,
+          files: files,
+          clientFactory: (_, _) => MockClient((req) async {
+            expect(req.url.path, '/v1beta/models/$id:generateContent');
+            return geminiImages(
+              List.generate(
+                replies[calls++],
+                (_) => base64Encode(
+                  image.encodePng(image.Image(width: width++, height: 10)),
+                ),
+              ),
+            );
+          }),
+        );
+        addTearDown(runner.dispose);
+        final ticket = await runner.enqueue(
+          provider: config,
+          request: MediaRequest(
+            modelId: id,
+            mode: MediaMode.image,
+            prompt: 'Separate the layers',
+            count: target,
+          ),
+        );
+        expect(await ticket.completed, GenerationStatus.succeeded);
+        expect(calls, replies.length);
+        final items = await repository.itemsForBatch(ticket.batchId);
+        final total = replies.reduce((a, b) => a + b);
+        expect(
+          items.map((item) => (item.ordinal, item.width)),
+          List.generate(total, (i) => (i, i + 10)),
+        );
+        final batch = (await repository.batch(ticket.batchId))!;
+        expect(MediaRequest.fromBatch(batch).count, target);
+        final usage = await ledger.queryRequests(dayStart: null, dayEnd: null);
+        expect(usage.map((row) => row.media?.count), unorderedEquals(replies));
+      },
+    );
+  }
+
+  for (final (target, status) in [
+    (2, GenerationStatus.partial),
+    (3, GenerationStatus.partial),
+    (1, GenerationStatus.cancelled),
+    (1, GenerationStatus.interrupted),
+  ]) {
+    test(
+      'Gemini keeps saved layers until manual retry after ${status.name} (target $target)',
+      () async {
+        const id = 'gemini-nano-banana-3';
+        final config = ProviderConfig.defaultsFor(
+          'Gemini',
+        ).copyWith(enabled: true, apiKey: 'fixture', models: [id]);
+        var calls = 0;
+        final downloading = Completer<void>();
+        MediaGenerationRunner createRunner() => MediaGenerationRunner(
+          repository: repository,
+          files: files,
+          clientFactory: (_, token) => MockClient((req) async {
+            if (req.method == 'GET') {
+              downloading.complete();
+              throw await token.whenCancel;
+            }
+            if (++calls > 1) return geminiImages([png, png]);
+            if (status == GenerationStatus.partial) {
+              return geminiImages([png, 'AAAA', png]);
+            }
+            return geminiImages([png, png], download: true);
+          }),
+        );
+        final runner = createRunner();
+        addTearDown(runner.dispose);
+        final ticket = await runner.enqueue(
+          provider: config,
+          request: MediaRequest(
+            modelId: id,
+            mode: MediaMode.image,
+            prompt: 'Layers',
+            count: target,
+          ),
+        );
+        if (status != GenerationStatus.partial) {
+          await downloading.future.timeout(const Duration(seconds: 5));
+          if (status == GenerationStatus.cancelled) {
+            await runner.cancel(ticket.batchId);
+          } else {
+            await runner.shutdown();
+          }
+        }
+        expect(await ticket.completed, status);
+        expect(calls, 1);
+        final kept = await repository.itemsForBatch(ticket.batchId);
+        expect(kept, hasLength(2));
+        final restarted = createRunner();
+        addTearDown(restarted.dispose);
+        final retry = (await restarted.retry(ticket.batchId, config))!;
+        expect(await retry.completed, GenerationStatus.succeeded);
+        expect(calls, 2);
+        final result = await repository.itemsForBatch(ticket.batchId);
+        expect(result.take(2), kept);
+        expect(result.map((item) => item.ordinal), [0, 1, 2, 3]);
+      },
+    );
+  }
+
+  test(
+    'Imagen predict still caps results to the requested sample count',
+    () async {
+      const id = 'imagen-4.0-generate-001';
+      final config = ProviderConfig.defaultsFor('Gemini').copyWith(
+        baseUrl: 'https://relay.test/v1beta',
+        enabled: true,
+        apiKey: 'fixture',
+        models: [id],
+      );
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        clientFactory: (_, _) => MockClient((req) async {
+          expect(req.url.path, '/v1beta/models/$id:predict');
+          expect(jsonDecode(req.body)['parameters']['sampleCount'], 2);
+          return http.Response(
+            jsonEncode({
+              'predictions': List.filled(3, {'bytesBase64Encoded': png}),
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(runner.dispose);
+      final ticket = await runner.enqueue(
+        provider: config,
+        request: const MediaRequest(
+          modelId: id,
+          mode: MediaMode.image,
+          prompt: 'Draw',
+          count: 2,
+        ),
+      );
+      expect(await ticket.completed, GenerationStatus.succeeded);
       expect(await repository.itemsForBatch(ticket.batchId), hasLength(2));
     },
   );
@@ -509,7 +685,7 @@ void main() {
                             : 'A red kite.',
                       },
                       if (sent > 1)
-                        // Keep the response caption even when only one image was requested.
+                        // Both returned images share a single caption.
                         for (var i = 0; i < 2; i++)
                           {
                             'inlineData': {
@@ -582,7 +758,7 @@ void main() {
         GenerationStatus.succeeded,
       );
       expect(await readNotes(), ['A red kite.']);
-      expect(await repository.itemsForBatch(ticket.batchId), hasLength(1));
+      expect(await repository.itemsForBatch(ticket.batchId), hasLength(2));
       expect(sent, 2);
     },
   );

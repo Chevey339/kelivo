@@ -646,7 +646,7 @@ class _BatchGroupState extends State<_BatchGroup> {
     final cs = Theme.of(context).colorScheme;
     final media = context.read<MediaCreationController>();
     final modelName = media.batchModelName(batch);
-    final p = _parameters(batch);
+    final p = _parameters(batch, savedImages: media.itemsFor(batch.id).length);
     final frameLabel =
         _refs.any((ref) => ref.role == MediaReferenceRole.lastFrame)
         ? l10n.creationFirstLastFrame
@@ -1667,14 +1667,18 @@ class _BatchFailure extends StatelessWidget {
   String? resolution,
   Object? responseNotes,
 })
-_parameters(GenerationBatchRow row) {
+_parameters(GenerationBatchRow row, {int savedImages = 0}) {
   try {
     final params = jsonDecode(row.paramsJson);
     if (params is Map) {
+      final requested = params['count'] is int
+          ? (params['count'] as int).clamp(1, 16)
+          : 1;
       return (
-        count: params['count'] is int
-            ? (params['count'] as int).clamp(1, 16)
-            : 1,
+        // fal counts generations, which may each include multiple files.
+        count: params.containsKey(FalBatchState.key)
+            ? requested
+            : math.max(requested, savedImages),
         ratio: params['aspectRatio'] is String
             ? params['aspectRatio'] as String
             : 'auto',

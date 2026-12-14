@@ -337,6 +337,7 @@ void main() {
       }
 
       await tap('1:1 · 1 image');
+      expect(find.textContaining('Gemini may return'), findsNothing);
       await tap('Extra high');
       expect(media.parameters['quality'], 'xhigh');
       await tap('GIF');
@@ -435,6 +436,10 @@ void main() {
         await media.preferences.flushPendingWrites();
       });
       await tester.pumpAndSettle();
+      await tap('4');
+      expect(media.count, 4);
+      expect(find.textContaining('Gemini may return'), findsOneWidget);
+      expect(find.textContaining('4 requests'), findsNothing);
       await tap('8K');
       await tap('JPEG');
       expect(media.parameters['size'], '8K');
@@ -491,7 +496,7 @@ void main() {
   );
 
   testWidgets(
-    'a reopened creation topic displays generated text and search links',
+    'a reopened creation topic shows all returned images, text and search links',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1150, 820);
@@ -500,8 +505,9 @@ void main() {
       await _pumpCreationGallery(
         tester,
         desktop: true,
-        count: 1,
+        count: 2,
         batchParameters: const {
+          'count': 1,
           '_responseNotes': {
             '0': {
               'text': 'A cloudless lake.',
@@ -516,9 +522,48 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mountain trip'));
       await tester.pumpAndSettle();
+      expect(find.text('2 images'), findsOneWidget);
+      expect(find.byType(CreationArtworkTile), findsNWidgets(2));
       expect(find.text('A cloudless lake.'), findsOneWidget);
       expect(find.text('Lake weather'), findsOneWidget);
       expect(find.text('Weather station'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'chat keeps saved images visible and offers a retry for unfinished layers',
+    (tester) async {
+      final media = await _pumpCreationGallery(
+        tester,
+        desktop: false,
+        chatMessageId: 'chat-result',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Generate again'), findsNothing);
+      final repository = media.runner.repository;
+      for (final (status, text) in [
+        (GenerationStatus.partial, 'Some results could not be saved'),
+        (
+          GenerationStatus.interrupted,
+          'Generation interrupted when the app closed',
+        ),
+        (GenerationStatus.cancelled, 'Image creation cancelled'),
+      ]) {
+        await tester.runAsync(() async {
+          await repository.updateBatch(
+            'batch',
+            GenerationBatchRowsCompanion(status: Value(status)),
+          );
+          await repository.watchBatches().firstWhere(
+            (rows) => rows.single.status == status,
+          );
+        });
+        await tester.pumpAndSettle();
+        expect(find.text(text), findsOneWidget);
+        expect(find.text('Generate again').hitTestable(), findsOneWidget);
+        expect(find.textContaining('Generated 2 images'), findsOneWidget);
+        expect(find.byType(CreationFileImage), findsWidgets);
+      }
     },
   );
 

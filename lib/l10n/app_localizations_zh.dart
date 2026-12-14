@@ -18104,7 +18104,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creationGeminiCountHelp =>
-      'Gemini 不保证按指定张数出图。可在「创作」页选择总张数，Kelivo 会逐张请求，结果放在同一组。';
+      'Gemini 一次可能返回多张图片。Kelivo 会全部保留，累计达到所选张数后停止请求。';
 
   @override
   String get creationReferenceLimit => '参考图';
@@ -37892,7 +37892,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get creationGeminiCountHelp =>
-      'Gemini 不保证按指定张数出图。可在「创作」页选择总张数，Kelivo 会逐张请求，结果放在同一组。';
+      'Gemini 一次可能返回多张图片。Kelivo 会全部保留，累计达到所选张数后停止请求。';
 
   @override
   String get creationReferenceLimit => '参考图';
@@ -57765,7 +57765,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get creationGeminiCountHelp =>
-      'Gemini 不一定會依照指定張數產生圖片。可在「創作」頁選擇總張數，Kelivo 會逐張請求，並將結果放在同一組。';
+      'Gemini 一次可能回傳多張圖片。Kelivo 會全部保留，累計達到所選張數後停止請求。';
 
   @override
   String get creationReferenceLimit => '參考圖';

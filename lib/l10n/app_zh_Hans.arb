@@ -6893,7 +6893,7 @@
   "creationModelUnknown": "Kelivo 没有这个模型的资料，先按常见参数填好了，可以对照平台文档修改。",
   "creationMaxPerRequest": "单次最多生成",
   "creationMaxPerRequestHelp": "超过此数量时会拆成多次请求，结果放在同一组。",
-  "creationGeminiCountHelp": "Gemini 不保证按指定张数出图。可在「创作」页选择总张数，Kelivo 会逐张请求，结果放在同一组。",
+  "creationGeminiCountHelp": "Gemini 一次可能返回多张图片。Kelivo 会全部保留，累计达到所选张数后停止请求。",
   "creationReferenceLimit": "参考图",
   "creationReferenceLimitHelp": "设为 0 时，创作页将隐藏添加参考图及编辑入口。",
   "creationRatioHelp": "创作页只显示勾选的比例。选「自动」时由模型决定。",

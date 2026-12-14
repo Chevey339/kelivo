@@ -19317,7 +19317,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationGeminiCountHelp =>
-      'Gemini, istenen sayıdan farklı sayıda görsel döndürebilir. Toplam sayıyı Oluşturma bölümünde seçin. Kelivo her seferinde bir görsel ister ve sonuçları gruplar.';
+      'Gemini bir seferde birden fazla görsel döndürebilir. Kelivo hepsini saklar ve seçilen toplam sayıya ulaştığında istek göndermeyi durdurur.';
 
   @override
   String get creationReferenceLimit => 'Referans görseller';

@@ -127,6 +127,7 @@ class MediaModelOverrides {
       fixedAspectRatio: base.fixedAspectRatio,
       configurableReferences: base.configurableReferences,
       requestTimeout: base.requestTimeout,
+      variableImageCount: base.variableImageCount,
       maxPerRequest: video
           ? 1
           : (maxPerRequest ?? base.maxPerRequest).clamp(

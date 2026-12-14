@@ -32921,7 +32921,7 @@ abstract class AppLocalizations {
   /// **'Aspect ratio'**
   String get creationAspectRatio;
 
-  /// Heading of the number of images picker.
+  /// Label for image count in the Creation picker and the model editor, where the model may decide how many images it returns per request.
   ///
   /// In en, this message translates to:
   /// **'Image count'**
@@ -33047,7 +33047,7 @@ abstract class AppLocalizations {
   /// **'Generation options'**
   String get creationParameters;
 
-  /// Default aspect ratio that lets a media provider pick image dimensions.
+  /// Automatic setting in Creation and the model editor. The provider chooses the aspect ratio or the number of images returned in a single request.
   ///
   /// In en, this message translates to:
   /// **'Auto'**
@@ -33431,10 +33431,10 @@ abstract class AppLocalizations {
   /// **'Larger batches are split into multiple requests and kept in one group.'**
   String get creationMaxPerRequestHelp;
 
-  /// Help below the fixed per-request image count in the model editor for Gemini generateContent. Creation is the app's image creation page, where users can still choose the total number of images.
+  /// Help in the Gemini generateContent model editor and the image count picker in Creation. The chosen count is a target for the batch. All images in the last response are kept even if they exceed that target.
   ///
   /// In en, this message translates to:
-  /// **'Gemini may return a different number of images than requested. Choose the total in Creation. Kelivo requests one image at a time and groups the results.'**
+  /// **'Gemini may return several images at once. Kelivo keeps them all and stops sending requests once it reaches the selected total.'**
   String get creationGeminiCountHelp;
 
   /// Model editor field for the maximum number of input images accepted by this model.
@@ -34361,7 +34361,7 @@ abstract class AppLocalizations {
   /// **'Image creation cancelled'**
   String get creationChatCancelled;
 
-  /// Action that retries a cancelled chat image generation with its saved prompt.
+  /// Action to generate images again with the saved prompt after cancellation, interruption or a failed download in chat or Creation. Previously saved images are kept.
   ///
   /// In en, this message translates to:
   /// **'Generate again'**

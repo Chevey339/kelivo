@@ -66,6 +66,7 @@ class GeminiImagesAdapter implements MediaAdapter {
       // High-resolution Nano Banana 3 responses can take several minutes.
       requestTimeout: banana3 ? const Duration(minutes: 5) : null,
       maxPerRequest: imagen ? 4 : 1,
+      variableImageCount: !imagen,
       maxReferenceImages: imagen
           ? 0
           : id.startsWith('gemini-2.5')

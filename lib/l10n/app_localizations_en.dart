@@ -19209,7 +19209,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creationGeminiCountHelp =>
-      'Gemini may return a different number of images than requested. Choose the total in Creation. Kelivo requests one image at a time and groups the results.';
+      'Gemini may return several images at once. Kelivo keeps them all and stops sending requests once it reaches the selected total.';
 
   @override
   String get creationReferenceLimit => 'Reference images';

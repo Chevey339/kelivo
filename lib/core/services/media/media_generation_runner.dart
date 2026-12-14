@@ -536,8 +536,8 @@ class MediaGenerationRunner extends ChangeNotifier {
       final existing = await repository.itemsForBatch(job.id);
       saved = existing.length;
       final ordinals = existing.map((row) => row.ordinal).toSet();
-      job.endOrdinal =
-          job.firstOrdinal + math.max(0, job.request.count - saved);
+      final remaining = job.remainingCount(saved);
+      job.endOrdinal = job.firstOrdinal + remaining;
       await _updateActiveBatch(
         job,
         GenerationBatchRowsCompanion(
@@ -621,7 +621,7 @@ class MediaGenerationRunner extends ChangeNotifier {
                 includeDefaults: false,
               )
             : null;
-        var attempt = job.falState?.completed ?? saved;
+        var attempt = job.falState?.completed ?? job.request.count - remaining;
         // Older multi-file partial batches have no logical progress cursor.
         // Without its queue result we can neither recover the missing files nor infer which generations to repeat.
         if (job.falState == null &&
@@ -888,7 +888,8 @@ class MediaGenerationRunner extends ChangeNotifier {
               );
             }
           } else {
-            attempt += count;
+            // A failed download must not trigger another paid generation.
+            attempt += caps.variableImageCount ? results.length : count;
           }
           if (attempt < job.request.count) {
             if (_progress[job.id] case (:final fraction, preview: String _)) {
@@ -1044,7 +1045,9 @@ class MediaGenerationRunner extends ChangeNotifier {
             case MediaOutput(results: final values):
               context.meter?.observeOutput(values);
               output =
-                  event is FalCompletedOutput || values.length <= request.count
+                  event is FalCompletedOutput ||
+                      job.capabilities.variableImageCount ||
+                      values.length <= request.count
                   ? event
                   : MediaOutput(
                       values.sublist(0, request.count),
@@ -1300,8 +1303,9 @@ class _MediaJob {
     this.falState,
     Map<String, CreationResponseNote>? responseNotes,
   }) : responseNotes = responseNotes ?? {},
-       nextOrdinal = firstOrdinal,
-       endOrdinal = firstOrdinal + math.max(0, request.count - retainedCount);
+       nextOrdinal = firstOrdinal {
+    endOrdinal = firstOrdinal + remainingCount(retainedCount);
+  }
 
   final String id;
   final ProviderConfig provider;
@@ -1310,9 +1314,15 @@ class _MediaJob {
   final int replacementVersion;
   final UsageAttribution attribution;
   final int firstOrdinal;
-  int nextOrdinal, endOrdinal;
+  int nextOrdinal;
+  late int endOrdinal;
   FalBatchState? falState;
   final Map<String, CreationResponseNote> responseNotes;
+
+  // Only a manual retry can start with saved images. A variable-size reply
+  // may have met the target before saving was interrupted or a layer failed.
+  int remainingCount(int saved) =>
+      math.max(capabilities.variableImageCount ? 1 : 0, request.count - saved);
 
   String encodeParameters({FalBatchState? fal}) => jsonEncode({
     ...request.storedParameters,

@@ -5549,7 +5549,7 @@
   "creationModelUnknown": "Kelivo yaygın parametreleri doldurdu. Sağlayıcınızın belgelerine göre bunları düzenleyebilirsiniz.",
   "creationMaxPerRequest": "İstek başına en fazla",
   "creationMaxPerRequestHelp": "Daha büyük gruplar birden çok isteğe bölünür ve tek bir grupta tutulur.",
-  "creationGeminiCountHelp": "Gemini, istenen sayıdan farklı sayıda görsel döndürebilir. Toplam sayıyı Oluşturma bölümünde seçin. Kelivo her seferinde bir görsel ister ve sonuçları gruplar.",
+  "creationGeminiCountHelp": "Gemini bir seferde birden fazla görsel döndürebilir. Kelivo hepsini saklar ve seçilen toplam sayıya ulaştığında istek göndermeyi durdurur.",
   "creationReferenceLimit": "Referans görseller",
   "creationReferenceLimitHelp": "Bu model için referans görselleri ve düzenlemeyi gizlemek üzere sıfıra ayarlayın.",
   "creationRatioHelp": "Oluştur bölümünde kullanılabilir oranları seçin. Otomatik, modelin karar vermesini sağlar.",
