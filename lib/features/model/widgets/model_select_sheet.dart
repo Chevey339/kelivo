@@ -24,7 +24,9 @@ import '../../../desktop/desktop_settings_page.dart'
 import '../../../desktop/model_spec_edit_dialog.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/ios_checkbox.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/keyboard_shortcut_hint.dart';
 import '../../../shared/widgets/model_tag_wrap.dart';
 import '../../../shared/widgets/optional_shader_mask.dart';
@@ -79,29 +81,45 @@ Future<ModelSelection?> showModelSelector(
   String? inheritLabel,
   String? inheritModelName,
   bool pinInheritAction = false,
-}) async {
+}) => _showModelPicker<ModelSelection>(
+  context,
+  _ModelPicker(
+    limitProviderKey: limitProviderKey,
+    creationSlot: creationSlot,
+    initialProviderKey: initialProviderKey,
+    initialModelId: initialModelId,
+    allowInherit: allowInherit,
+    inheritLabel: inheritLabel,
+    inheritModelName: inheritModelName,
+    pinInheritAction: pinInheritAction,
+    parentContext: context,
+  ),
+);
+
+/// Returns the checked chat models on Done, or null on dismissal.
+Future<List<ModelRoute>?> showChatModelMultiSelector(
+  BuildContext context, {
+  required Iterable<ModelRoute> initial,
+  required int limit,
+}) => _showModelPicker<List<ModelRoute>>(
+  context,
+  _ModelPicker(
+    multiSelect: (initial: initial, limit: limit),
+    parentContext: context,
+  ),
+);
+
+Future<T?> _showModelPicker<T>(
+  BuildContext context,
+  _ModelPicker picker,
+) async {
   if (_modelSelectorOpen) return null;
   _modelSelectorOpen = true;
   try {
-    final desktop = !kIsWeb && PlatformUtils.isDesktopTarget;
-    final picker = _ModelPicker(
-      desktop: desktop,
-      limitProviderKey: limitProviderKey,
-      creationSlot: creationSlot,
-      initialProviderKey: initialProviderKey,
-      initialModelId: initialModelId,
-      allowInherit: allowInherit,
-      inheritLabel: inheritLabel,
-      inheritModelName: inheritModelName,
-      pinInheritAction: pinInheritAction,
-      onOpenProvider: (key) {
-        if (context.mounted) openDesktopProviderSettings(context, key);
-      },
-    );
     final dark = Theme.of(context).brightness == Brightness.dark;
     final barrier = Colors.black.withValues(alpha: dark ? .54 : .30);
-    if (desktop) {
-      return await showGeneralDialog<ModelSelection>(
+    if (picker.desktop) {
+      return await showGeneralDialog<T>(
         context: context,
         barrierDismissible: true,
         barrierLabel: MaterialLocalizations.of(
@@ -126,7 +144,7 @@ Future<ModelSelection?> showModelSelector(
         },
       );
     }
-    return await showModalBottomSheet<ModelSelection>(
+    return await showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -272,20 +290,26 @@ Future<void> showModelSelectSheet(
 }
 
 class _ModelPicker extends StatefulWidget {
-  const _ModelPicker({
-    required this.desktop,
-    required this.onOpenProvider,
+  _ModelPicker({
+    required BuildContext parentContext,
     this.limitProviderKey,
     this.creationSlot,
     this.initialProviderKey,
     this.initialModelId,
-    required this.allowInherit,
+    this.allowInherit = false,
+    this.multiSelect,
     this.inheritLabel,
     this.inheritModelName,
     this.pinInheritAction = false,
-  });
+  }) : onOpenProvider = ((key) {
+         if (parentContext.mounted) {
+           openDesktopProviderSettings(parentContext, key);
+         }
+       });
 
-  final bool desktop, allowInherit;
+  final bool desktop = !kIsWeb && PlatformUtils.isDesktopTarget;
+  final bool allowInherit;
+  final ({Iterable<ModelRoute> initial, int limit})? multiSelect;
   final String? limitProviderKey, initialProviderKey, initialModelId;
   final String? inheritLabel, inheritModelName;
   final bool pinInheritAction;
@@ -312,10 +336,17 @@ class _ModelPickerState extends State<_ModelPicker> {
   int _favoriteCount = 0;
   late _PickerResults _results;
   late List<String> _pins;
-  _PickerSelection? _selected;
+  ModelRoute? _selected;
+  late final _CheckedModels? _checked = switch (widget.multiSelect) {
+    (:final initial, :final limit) => _CheckedModels(initial, limit),
+    null => null,
+  };
+  bool _onlyChecked = false;
 
   bool get _filtering =>
-      _search.text.trim().isNotEmpty || _filter != _ModelFilter.all;
+      _onlyChecked ||
+      _search.text.trim().isNotEmpty ||
+      _filter != _ModelFilter.all;
   Set<String?> get _folded {
     if (_filtering) return Set.of(_filteredCollapsed);
     final saved = context.read<SettingsProvider>().collapsedModelSelectorGroups;
@@ -326,29 +357,35 @@ class _ModelPickerState extends State<_ModelPicker> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final settings = Provider.of<SettingsProvider>(context);
-    final assistants = Provider.of<AssistantProvider>(context);
-    final explicit =
-        widget.initialModelId != null && widget.initialProviderKey != null;
-    final fallback = resolveChatModel(
-      settings,
-      assistant: assistants.currentAssistant,
-    );
-    final pk = explicit ? widget.initialProviderKey : fallback.providerKey;
-    final id = explicit ? widget.initialModelId : fallback.modelId;
-    _selected =
-        (explicit || widget.creationSlot == null) && pk != null && id != null
-        ? (providerKey: pk, modelId: id)
-        : null;
+    if (_checked == null) {
+      final explicit =
+          widget.initialModelId != null && widget.initialProviderKey != null;
+      final fallback = resolveChatModel(
+        settings,
+        assistant: Provider.of<AssistantProvider>(context).currentAssistant,
+      );
+      final pk = explicit ? widget.initialProviderKey : fallback.providerKey;
+      final id = explicit ? widget.initialModelId : fallback.modelId;
+      _selected =
+          (explicit || widget.creationSlot == null) && pk != null && id != null
+          ? (providerKey: pk, modelId: id)
+          : null;
+    }
     _pins = settings.pinnedModels.toList();
     _models = _pickerModels(
       settings,
       widget.limitProviderKey,
       widget.creationSlot,
+      chatOnly: _checked != null,
     );
     _providers = {};
     _providerCounts.clear();
     _favoriteCount = 0;
+    final unavailable = _checked?.value.toSet();
     for (final model in _models) {
+      if (unavailable != null && unavailable.isNotEmpty) {
+        unavailable.remove(model.route);
+      }
       if (model.pinned) _favoriteCount++;
       if (model.favoriteOnly) continue;
       _providers[model.providerKey] = model.providerName;
@@ -357,6 +394,9 @@ class _ModelPickerState extends State<_ModelPicker> {
         (n) => n + 1,
         ifAbsent: () => 1,
       );
+    }
+    if (unavailable != null && unavailable.isNotEmpty) {
+      _checked!.value = _checked.value.difference(unavailable);
     }
     _applyFilters();
     if (!_results.sections.any(
@@ -373,14 +413,21 @@ class _ModelPickerState extends State<_ModelPicker> {
       _search.text.trim().toLowerCase(),
       _filter,
       grouped: widget.limitProviderKey == null,
+      checked: _onlyChecked ? _checked?.value : null,
     );
   }
 
   @override
   void dispose() {
+    _checked?.dispose();
     _focus.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  void _resetFilters({bool onlyChecked = false}) {
+    _onlyChecked = onlyChecked;
+    _changeFilter(_ModelFilter.all, clearSearch: true);
   }
 
   void _changeFilter(_ModelFilter filter, {bool clearSearch = false}) {
@@ -394,6 +441,22 @@ class _ModelPickerState extends State<_ModelPicker> {
     });
     _list.currentState?.resetPosition();
     if (widget.desktop) _focus.requestFocus();
+  }
+
+  void _pick(_PickerModel model) {
+    final checked = _checked;
+    if (checked == null) {
+      Navigator.of(context).pop(ModelSelection(model.providerKey, model.id));
+      return;
+    }
+    checked.toggle(model.route);
+    if (_onlyChecked) {
+      if (checked.value.isEmpty) {
+        _resetFilters();
+      } else {
+        setState(_applyFilters);
+      }
+    }
   }
 
   void _setGroupsCollapsed(Iterable<String?> keys, {required bool collapsed}) {
@@ -432,9 +495,10 @@ class _ModelPickerState extends State<_ModelPicker> {
 
   bool _jumpTo(String? key, {bool animate = true, bool autoExpand = true}) {
     // A dock/rail shortcut should reveal its group even when a filter hides it.
-    if ((key != null && _filter == _ModelFilter.favorites) ||
+    if (_onlyChecked ||
+        (key != null && _filter == _ModelFilter.favorites) ||
         !_results.sections.any((s) => s.providerKey == key)) {
-      _changeFilter(_ModelFilter.all, clearSearch: true);
+      _resetFilters();
     }
     var expanded = false;
     if (autoExpand && _folded.contains(key)) {
@@ -512,7 +576,7 @@ class _ModelPickerState extends State<_ModelPicker> {
             key == LogicalKeyboardKey.arrowRight) &&
         (_search.text.isEmpty || list?.navigating == true)) {
       list?.foldHighlight(key == LogicalKeyboardKey.arrowLeft);
-    } else if (key == LogicalKeyboardKey.tab) {
+    } else if (key == LogicalKeyboardKey.tab && _checked == null) {
       final filters = _ModelFilter.values;
       final step = HardwareKeyboard.instance.isShiftPressed ? -1 : 1;
       _changeFilter(filters[(_filter.index + step) % filters.length]);
@@ -566,16 +630,29 @@ class _ModelPickerState extends State<_ModelPicker> {
           )
         : null;
     final pinned = desktop && widget.pinInheritAction && inherit != null;
-    final header = pinned
+    final header = _checked != null || pinned
         ? Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_checked != null)
+                _ModelSelectionBar(
+                  checked: _checked,
+                  onlyChecked: _onlyChecked,
+                  onFilter: () => _resetFilters(onlyChecked: !_onlyChecked),
+                  onClear: () {
+                    _checked.value = {};
+                    if (_onlyChecked) {
+                      _resetFilters();
+                    }
+                  },
+                ),
               toolbar,
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: inherit,
-              ),
+              if (pinned)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: inherit,
+                ),
             ],
           )
         : toolbar;
@@ -588,6 +665,8 @@ class _ModelPickerState extends State<_ModelPicker> {
       sections: _results.sections,
       folded: folded,
       selected: _selected,
+      checked: _checked,
+      onPick: _pick,
       query: _search.text.trim(),
       sorting: _sort,
       inherit: desktop && !pinned ? inherit : null,
@@ -602,9 +681,7 @@ class _ModelPickerState extends State<_ModelPicker> {
           _dock.currentState?.showProvider(key);
         }
       },
-      onReset: _filtering
-          ? () => _changeFilter(_ModelFilter.all, clearSearch: true)
-          : null,
+      onReset: _filtering ? _resetFilters : null,
     );
     if (desktop) {
       return TextFieldTapRegion(

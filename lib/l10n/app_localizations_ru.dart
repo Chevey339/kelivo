@@ -21363,24 +21363,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subagentRounds => 'Запросов к модели на подзадачу';
 
   @override
-  String get subagentModelChoices => 'Доступные модели';
+  String get subagentModelChoices => 'Переопределения моделей';
 
   @override
   String get subagentModelChoicesHelp =>
-      'Основной ассистент может выбрать из ваших избранных по запросу.';
+      'Родительский ассистент может запрашивать только эти модели. Оставьте пустым, чтобы сохранить модель по умолчанию для каждого субагента.';
 
   @override
   String subagentModelChoicesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count избранных',
-      many: '$count избранных',
-      few: '$count избранные',
-      one: '$count избранная',
+      other: '$count выбрано',
+      many: '$count выбрано',
+      few: '$count выбрано',
+      one: '$count выбрана',
+      zero: 'Не выбрано',
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelSelectSheetClearSelection => 'Очистить';
+
+  @override
+  String get modelSelectSheetSelected => 'Выбрано';
 
   @override
   String get subagentPlanning => 'Разделение задачи';

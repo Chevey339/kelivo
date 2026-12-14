@@ -224,6 +224,69 @@ class _DesktopPickerPanel extends StatelessWidget {
   }
 }
 
+class _ModelSelectionBar extends StatelessWidget {
+  const _ModelSelectionBar({
+    required this.checked,
+    required this.onlyChecked,
+    required this.onFilter,
+    required this.onClear,
+  });
+
+  final _CheckedModels checked;
+  final bool onlyChecked;
+  final VoidCallback onFilter, onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return ValueListenableBuilder(
+      valueListenable: checked,
+      builder: (context, keys, _) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Semantics(
+                selected: onlyChecked,
+                child: IosTextButton(
+                  icon: onlyChecked ? LucideIcons.x : LucideIcons.listFilter,
+                  label:
+                      '${l.modelSelectSheetSelected} ${keys.length} / ${checked.limit}',
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  color: onlyChecked ? cs.primary : context._muted,
+                  onPressed: keys.isEmpty && !onlyChecked ? null : onFilter,
+                ),
+              ),
+            ),
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: IosTextButton(
+                      label: l.modelSelectSheetClearSelection,
+                      color: context._muted,
+                      onPressed: keys.isEmpty ? null : onClear,
+                    ),
+                  ),
+                  Flexible(
+                    child: IosTextButton(
+                      label: l.homePageDone,
+                      onPressed: () => Navigator.of(context).pop(keys.toList()),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PickerToolbar extends StatelessWidget {
   const _PickerToolbar({
     required this.desktop,

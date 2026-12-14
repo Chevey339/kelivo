@@ -5625,6 +5625,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
           await settings.setCurrentModel('SiliconFlow', 'gpt-4o');
           // Cover both provider changes and same-provider model changes.
           final sameProvider = chooseModels && background;
+          await settings.togglePinModel('SiliconFlow', 'gpt-4o');
           if (chooseModels) {
             final base = settings.getProviderConfig('SiliconFlow');
             for (final (provider, id) in [
@@ -5646,8 +5647,11 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
                   },
                 ),
               );
-              await settings.togglePinModel(provider, id);
             }
+            await settings.setSubagentModels([
+              (providerKey: 'North', modelId: 'writer-a'),
+              (providerKey: 'South', modelId: 'writer-b'),
+            ]);
             if (sameProvider) await settings.setCurrentModel('North', 'gpt-4o');
           }
           final mainAssistant = assistantProvider.currentAssistant!;
@@ -6061,10 +6065,7 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
             final child = children.singleWhere(
               (c) => c.chatModelProvider == (sameProvider ? 'North' : 'South'),
             );
-            await settings.togglePinModel(
-              child.chatModelProvider!,
-              child.chatModelId!,
-            );
+            await settings.setSubagentModels([]);
             final runtime =
                 controller.debugViewModel.debugChatActions.subagents;
             childRequests.clear();

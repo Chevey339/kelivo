@@ -265,11 +265,11 @@ class SubagentRuntime extends ChangeNotifier {
         ? chat.subtasksFor(parent.id, messageId: message, callId: call)
         : const <Conversation>[];
     // Replays must match the original signature and never start new work.
-    // Their selected models need not still be in the user's favorites.
+    // Their selected models need not still be available.
     final replay = existing != null || stored.isNotEmpty;
-    // A favorite may be renamed, disabled or replaced while the parent is
+    // A model may be renamed, disabled or removed while the parent is
     // streaming. Never resolve an advertised name to a different provider.
-    // Recheck the favorites only if the call actually selects a model.
+    // Recheck the choices only if the call actually selects a model.
     late final current =
         modelChoices?.call() ?? const <String, SubagentModel>{};
     final models = offeredModels ?? current;

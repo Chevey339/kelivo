@@ -932,6 +932,9 @@ class SettingsProvider extends ChangeNotifier {
     _pinnedModels
       ..clear()
       ..addAll(pinned);
+    _subagentModels = _readSubagentModels(
+      prefs.get(BusinessKeyRegistry.subagentModelsKey),
+    );
     // load selected model
     final sel = prefs.getString(_selectedModelKey);
     if (sel != null && sel.contains('::')) {
@@ -4144,6 +4147,7 @@ class SettingsProvider extends ChangeNotifier {
   /// Used when a provider is disabled or deleted.
   Future<void> clearSelectionsForProvider(String providerKey) async {
     final prefs = _preferences;
+    await _clearSubagentModels(providerKey);
     bool changed = await _clearCreationSelections(providerKey);
     if (_currentModelProvider == providerKey) {
       _currentModelProvider = null;
@@ -4208,6 +4212,7 @@ class SettingsProvider extends ChangeNotifier {
     bool preserveModelPreferences = false,
   }) async {
     final prefs = _preferences;
+    await _clearSubagentModels(providerKey, modelId);
     bool changed = await _clearCreationSelections(providerKey, modelId);
     if (_currentModelProvider == providerKey && _currentModelId == modelId) {
       _currentModelProvider = null;
@@ -4295,6 +4300,7 @@ class SettingsProvider extends ChangeNotifier {
 
     // Clear selections referencing this provider to avoid re-creating defaults
     final prefs = _preferences;
+    await _clearSubagentModels(key);
     await _clearCreationSelections(key);
     if (_currentModelProvider == key) {
       _currentModelProvider = null;
@@ -7213,6 +7219,63 @@ Requirements:
   int get subagentMaxRequests =>
       max(1, _preferences.getInt('subagent_max_requests') ?? 40);
 
+  // Bound the model enum sent with every request that advertises delegation.
+  static const maxSubagentModels = 12;
+  List<ModelRoute> _subagentModels = const [];
+  List<ModelRoute> get subagentModels => _subagentModels;
+
+  // Either half of a model route can contain "::". Store the pair intact.
+  static List<ModelRoute> _readSubagentModels(Object? raw) {
+    if (raw is! String) return const [];
+    try {
+      final pairs = jsonDecode(raw);
+      if (pairs is! List) return const [];
+      final routes = <ModelRoute>{};
+      for (final pair in pairs) {
+        if (pair case [
+          String provider,
+          String id,
+        ] when provider.isNotEmpty && id.isNotEmpty) {
+          routes.add((providerKey: provider, modelId: id));
+          if (routes.length == maxSubagentModels) break;
+        }
+      }
+      return List.unmodifiable(routes);
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  Future<void> setSubagentModels(Iterable<ModelRoute> models) =>
+      _preferences.runExclusiveMutation(() => _saveSubagentModels(models));
+
+  Future<void> _saveSubagentModels(Iterable<ModelRoute> models) async {
+    final next = List<ModelRoute>.unmodifiable(
+      models.toSet().take(maxSubagentModels),
+    );
+    if (listEquals(_subagentModels, next)) return;
+    await _preferences.setString(
+      BusinessKeyRegistry.subagentModelsKey,
+      jsonEncode([
+        for (final m in next) [m.providerKey, m.modelId],
+      ]),
+    );
+    _subagentModels = next;
+    notifyListeners();
+  }
+
+  Future<void> _clearSubagentModels(String provider, [String? model]) =>
+      _preferences.runExclusiveMutation(() async {
+        if (_subagentModels.isEmpty) return;
+        await _saveSubagentModels(
+          _subagentModels.where(
+            (route) =>
+                route.providerKey != provider ||
+                (model != null && route.modelId != model),
+          ),
+        );
+      });
+
   Future<void> setSubagentConcurrency(int value) async {
     await _preferences.setInt('subagent_concurrency', value.clamp(1, 8));
     notifyListeners();
@@ -7440,6 +7503,7 @@ Requirements:
     copy._balanceRefreshInterval = _balanceRefreshInterval;
     copy._balanceRefreshOnReply = _balanceRefreshOnReply;
     copy._pinnedModels.addAll(_pinnedModels);
+    copy._subagentModels = _subagentModels;
     copy._collapsedModelSelectorGroups = _collapsedModelSelectorGroups;
     copy._currentModelProvider = _currentModelProvider;
     copy._currentModelId = _currentModelId;

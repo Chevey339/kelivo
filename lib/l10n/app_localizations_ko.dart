@@ -20300,20 +20300,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subagentRounds => '하위 작업당 모델 요청 수';
 
   @override
-  String get subagentModelChoices => '사용 가능한 모델';
+  String get subagentModelChoices => '모델 재정의';
 
   @override
-  String get subagentModelChoicesHelp => '상위 어시스턴트가 요청 시 즐겨찾기에서 선택할 수 있습니다.';
+  String get subagentModelChoicesHelp =>
+      '상위 어시스턴트는 여기서 선택한 모델만 요청할 수 있습니다. 비워 두면 각 하위 에이전트의 기본 모델을 사용합니다.';
 
   @override
   String subagentModelChoicesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '즐겨찾기 $count개',
+      other: '$count개 선택됨',
+      zero: '없음',
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelSelectSheetClearSelection => '지우기';
+
+  @override
+  String get modelSelectSheetSelected => '선택됨';
 
   @override
   String get subagentPlanning => '작업 분할 중';

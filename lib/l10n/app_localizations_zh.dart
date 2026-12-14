@@ -19682,12 +19682,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subagentModelChoices => '可指定的模型';
 
   @override
-  String get subagentModelChoicesHelp => '主助手按你的要求从收藏里选';
+  String get subagentModelChoicesHelp => '主助手只能指定这里选中的模型。留空时，子代理沿用各自的默认模型。';
 
   @override
   String subagentModelChoicesCount(int count) {
-    return '收藏的 $count 个';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已选 $count 个',
+      zero: '未指定',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get modelSelectSheetClearSelection => '清空';
+
+  @override
+  String get modelSelectSheetSelected => '已选';
 
   @override
   String get subagentPlanning => '正在拆分任务';
@@ -39457,12 +39469,24 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get subagentModelChoices => '可指定的模型';
 
   @override
-  String get subagentModelChoicesHelp => '主助手按你的要求从收藏里选';
+  String get subagentModelChoicesHelp => '主助手只能指定这里选中的模型。留空时，子代理沿用各自的默认模型。';
 
   @override
   String subagentModelChoicesCount(int count) {
-    return '收藏的 $count 个';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已选 $count 个',
+      zero: '未指定',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get modelSelectSheetClearSelection => '清空';
+
+  @override
+  String get modelSelectSheetSelected => '已选';
 
   @override
   String get subagentPlanning => '正在拆分任务';
@@ -59328,7 +59352,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentDescriptionHint => '這個助理適合處理哪些任務？';
 
   @override
-  String get subagentRunSettings => '所有助理的執行設定';
+  String get subagentRunSettings => '所有助手共用的執行設定';
 
   @override
   String subagentGroupWorking(int count) {
@@ -59353,17 +59377,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentModelChoices => '可指定的模型';
 
   @override
-  String get subagentModelChoicesHelp => '主助手會依你的要求從收藏中選擇';
+  String get subagentModelChoicesHelp => '主助手只能指定這裡選取的模型。留空時，子代理沿用各自的預設模型。';
 
   @override
   String subagentModelChoicesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '收藏的 $count 個',
+      other: '已選 $count 個',
+      zero: '未指定',
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelSelectSheetClearSelection => '清空';
+
+  @override
+  String get modelSelectSheetSelected => '已選';
 
   @override
   String get subagentPlanning => '正在拆分任務';

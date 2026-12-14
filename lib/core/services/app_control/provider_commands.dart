@@ -39,6 +39,12 @@ extension _ProviderCommands on AppControlService {
             ? e.value?.startsWith('$id::') == true
             : e.value == '$id::$model')
           e.key,
+      if (settings.subagentModels.any(
+        (route) =>
+            route.providerKey == id &&
+            (model == null || route.modelId == model),
+      ))
+        'subagentModels',
       for (final a in assistants.assistants)
         if (a.chatModelProvider == id &&
             (model == null || a.chatModelId == model))

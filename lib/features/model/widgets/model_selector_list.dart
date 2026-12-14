@@ -11,6 +11,8 @@ class _PickerList extends StatefulWidget {
     required this.sections,
     required this.folded,
     required this.selected,
+    required this.checked,
+    required this.onPick,
     required this.query,
     required this.sorting,
     required this.inherit,
@@ -26,7 +28,9 @@ class _PickerList extends StatefulWidget {
   double get rightInset => rightRail ? 2 : _PickerListState._listSideInset;
   final List<_PickerSection> sections;
   final Set<String?> folded;
-  final _PickerSelection? selected;
+  final ModelRoute? selected;
+  final _CheckedModels? checked;
+  final ValueChanged<_PickerModel> onPick;
   final String query;
   final Widget? inherit;
   final ValueChanged<String?> onToggle, onVisibleGroup;
@@ -599,7 +603,7 @@ class _PickerListState extends State<_PickerList>
       Navigator.of(context).pop(const ModelSelection.inherit());
     } else if (row.model case final model?) {
       if (_sortingFavorites(row.section!)) return;
-      Navigator.of(context).pop(ModelSelection(model.providerKey, model.id));
+      widget.onPick(model);
     } else {
       foldHighlight(!widget.folded.contains(row.section!.providerKey));
     }
@@ -656,17 +660,34 @@ class _PickerListState extends State<_PickerList>
         }
         final pk = section.providerKey;
         if (model != null) {
-          return _PickerModelTile(
-            desktop: widget.desktop,
-            twoLine: widget.twoLine,
-            model: model,
-            name: name!,
-            selected: model.isSelected(widget.selected),
-            highlighted: highlighted,
-            favoriteIndex: favoriteIndex,
-            favoriteProviderName: pk == null ? model.providerName : null,
-            sorting: _sortingFavorites(section),
-            onEdit: () => widget.onEdit(model),
+          Widget tile({required bool selected, bool enabled = true}) =>
+              _PickerModelTile(
+                desktop: widget.desktop,
+                twoLine: widget.twoLine,
+                model: model,
+                name: name!,
+                selected: selected,
+                multiSelect: widget.checked != null,
+                onPick: enabled ? () => widget.onPick(model) : null,
+                highlighted: highlighted,
+                favoriteIndex: favoriteIndex,
+                favoriteProviderName: pk == null ? model.providerName : null,
+                sorting: _sortingFavorites(section),
+                onEdit: () => widget.onEdit(model),
+              );
+          final checked = widget.checked;
+          if (checked == null) {
+            return tile(selected: model.isSelected(widget.selected));
+          }
+          return ValueListenableBuilder(
+            valueListenable: checked,
+            builder: (_, keys, _) {
+              final selected = keys.contains(model.route);
+              return tile(
+                selected: selected,
+                enabled: selected || !checked.full,
+              );
+            },
           );
         }
         return _SectionHeader(
@@ -686,7 +707,8 @@ class _PickerListState extends State<_PickerList>
                 }
               : null,
           onSort:
-              pk == null &&
+              widget.checked == null &&
+                  pk == null &&
                   !widget.folded.contains(pk) &&
                   section.models.length > 1 &&
                   widget.query.isEmpty
@@ -729,7 +751,11 @@ class _PickerListState extends State<_PickerList>
     final folded = widget.grouped && widget.folded.contains(key);
     final models = section.models;
     final rows = _sectionRows[section]!;
-    final sortable = key == null && models.length > 1 && widget.query.isEmpty;
+    final sortable =
+        widget.checked == null &&
+        key == null &&
+        models.length > 1 &&
+        widget.query.isEmpty;
     Widget modelRow(BuildContext context, int i) => _row(
       folded ? null : start + i,
       section,

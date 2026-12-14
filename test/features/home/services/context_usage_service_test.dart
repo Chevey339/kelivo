@@ -269,12 +269,16 @@ void main() {
       final modelDescription = ToolSchemaOverride(
         paramDescriptions: {'tasks.items.model': tokenWords(200)},
       );
-      // Without favorites this field is editable but absent from the request.
+      // With no overrides, editing the description or favorites has no effect.
       final beforeEdit = usage.current;
       await settings.setToolSchemaOverride(Delegation.name, modelDescription);
       expect(usage.current, same(beforeEdit));
       await settings.resetToolSchemaOverride(Delegation.name);
       await settings.togglePinModel('TestProvider', 'plain-model');
+      expect(usage.current, same(beforeEdit));
+      await settings.setSubagentModels([
+        (providerKey: 'TestProvider', modelId: 'plain-model'),
+      ]);
       await usage.refresh(conversation.id);
       expect(usage.current!.buckets.tools, greaterThan(initial));
       final withModel = usage.current!.buckets.tools;
@@ -284,7 +288,7 @@ void main() {
       await settings.resetToolSchemaOverride(Delegation.name);
       await usage.refresh(conversation.id);
       expect(usage.current!.buckets.tools, withModel);
-      await settings.togglePinModel('TestProvider', 'plain-model');
+      await settings.setSubagentModels([]);
       await usage.refresh(conversation.id);
       expect(usage.current!.buckets.tools, initial);
     },

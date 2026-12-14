@@ -30,7 +30,7 @@ extension SubagentConversation on Conversation {
       : null;
 }
 
-typedef SubagentModel = ({String providerKey, String modelId});
+typedef SubagentModel = ModelRoute;
 typedef DelegatedTask = ({
   String agent,
   String title,
@@ -91,21 +91,18 @@ abstract final class Delegation {
     return result;
   }
 
-  /// Keep the same order and logical model keys as the Favorites picker.
+  /// Only offer chat models explicitly enabled for delegation, in selection order.
   /// Only display labels leave the client in the tool schema.
   static Map<String, SubagentModel> modelChoices(SettingsProvider settings) {
-    final pins = settings.pinnedModels;
-    if (pins.isEmpty) return const {};
+    final models = settings.subagentModels;
+    if (models.isEmpty) return const {};
     final providers = settings.providerConfigs;
     final candidates =
         <({String name, String provider, SubagentModel route})>[];
     final counts = <String, int>{};
-    for (final pin in pins) {
-      final separator = pin.indexOf('::');
-      if (separator < 1 || separator + 2 == pin.length) continue;
-      final key = pin.substring(0, separator);
-      final id = pin.substring(separator + 2);
-      final config = providers[key];
+    for (final route in models) {
+      final id = route.modelId;
+      final config = providers[route.providerKey];
       if (config == null || !config.enabled || !config.isModelEnabled(id)) {
         continue;
       }
@@ -117,10 +114,9 @@ abstract final class Delegation {
       counts[name] = (counts[name] ?? 0) + 1;
       candidates.add((
         name: name,
-        provider: provider.isEmpty ? key : provider,
-        route: (providerKey: key, modelId: id),
+        provider: provider.isEmpty ? route.providerKey : provider,
+        route: route,
       ));
-      if (candidates.length == 12) break;
     }
     final choices = <String, SubagentModel>{};
     for (final candidate in candidates) {
@@ -138,7 +134,7 @@ abstract final class Delegation {
   }
 
   /// The settings catalog edits every parameter, independently of the current
-  /// assistant's roster and the user's favorite models.
+  /// assistant's roster and the user's model choices.
   static Map<String, dynamic> definition(
     Iterable<String> agents, {
     Iterable<String> models = const [],
@@ -234,8 +230,8 @@ abstract final class Delegation {
               final available = models.toList();
               if (available.isEmpty) {
                 throw const FormatException(
-                  'No favorite chat models are available for this request. '
-                  'Omit model or ask the user to favorite the requested model.',
+                  'No model overrides are available for this request. '
+                  'Omit model to use the default.',
                 );
               }
               throw FormatException(

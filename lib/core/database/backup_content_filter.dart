@@ -19,6 +19,7 @@ final class BackupContentFilter {
     if (key.startsWith('provider') ||
         key == 'selected_model_v1' ||
         key == 'pinned_models_v1' ||
+        key == BusinessKeyRegistry.subagentModelsKey ||
         key == BusinessKeyRegistry.modelSelectorCollapsedGroupsKey ||
         key == 'reasoning_choice_by_model_v1') {
       return BackupCategory.providers;

@@ -408,6 +408,40 @@ void main() {
     },
   );
 
+  test(
+    'disabling a delegation model requires approval before clearing it',
+    () async {
+      const id = 'SiliconFlow';
+      await settings.setProviderConfig(
+        id,
+        settings
+            .getProviderConfig(id)
+            .copyWith(enabled: true, models: ['writer']),
+      );
+      const choice = (providerKey: id, modelId: 'writer');
+      await settings.setSubagentModels([choice]);
+      for (final command in [
+        'provider disable $id',
+        'provider models disable $id --model writer',
+      ]) {
+        final pending = run(command);
+        await pumpEventQueue(times: 100);
+        final approval = approvals.pendingRequests.single;
+        expect(approval.arguments['effects'], contains('subagentModels'));
+        expect(settings.subagentModels, [choice]);
+        if (command.startsWith('provider models')) {
+          approvals.approve(approval.toolCallId, conversationId: 'chat');
+          expect(data(await pending)['status'], 'done');
+          expect(settings.subagentModels, isEmpty);
+        } else {
+          approvals.deny(approval.toolCallId, conversationId: 'chat');
+          expect(data(await pending)['status'], 'denied');
+          expect(settings.subagentModels, [choice]);
+        }
+      }
+    },
+  );
+
   test('undo can restore a picker-selected embedding model', () async {
     const id = 'SiliconFlow';
     await settings.setProviderConfig(

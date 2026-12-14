@@ -24,7 +24,23 @@ enum _ModelFilter {
   };
 }
 
-typedef _PickerSelection = ({String providerKey, String modelId});
+// Notify the visible rows and the selection bar without remeasuring the list.
+class _CheckedModels extends ValueNotifier<Set<ModelRoute>> {
+  _CheckedModels(Iterable<ModelRoute> initial, this.limit)
+    : super(initial.take(limit).toSet());
+  final int limit;
+
+  bool get full => value.length >= limit;
+
+  void toggle(ModelRoute route) {
+    final next = Set.of(value);
+    if (!next.remove(route)) {
+      if (full) return;
+      next.add(route);
+    }
+    value = next;
+  }
+}
 
 class _PickerModel {
   const _PickerModel(
@@ -38,9 +54,10 @@ class _PickerModel {
   final String providerKey, providerName, id;
   final ModelSpec spec;
   final bool pinned, favoriteOnly;
+  ModelRoute get route => (providerKey: providerKey, modelId: id);
   String get key => '$providerKey::$id';
 
-  bool isSelected(_PickerSelection? selection) =>
+  bool isSelected(ModelRoute? selection) =>
       selection?.providerKey == providerKey && selection?.modelId == id;
 
   bool matches(String q) =>
@@ -54,12 +71,11 @@ class _PickerModel {
 List<_PickerModel> _pickerModels(
   SettingsProvider settings,
   String? limit,
-  CreationModelSlot? slot,
-) {
-  final providerKeys = {
-    ...settings.providersOrder,
-    ...settings.providerConfigs.keys,
-  };
+  CreationModelSlot? slot, {
+  required bool chatOnly,
+}) {
+  final configured = settings.providerConfigs;
+  final providerKeys = {...settings.providersOrder, ...configured.keys};
   final order = limit != null
       ? [limit]
       : buildProviderKeysInGroupedDisplayOrder(
@@ -74,7 +90,7 @@ List<_PickerModel> _pickerModels(
         );
   // Imported favorites may refer to an alias outside the provider's current list.
   final pinnedIds = <String, List<String>>{};
-  if (slot == null && limit == null) {
+  if (!chatOnly && slot == null && limit == null) {
     for (final key in settings.pinnedModels) {
       final separator = key.indexOf('::');
       if (separator < 0) continue;
@@ -86,6 +102,8 @@ List<_PickerModel> _pickerModels(
   final models = <_PickerModel>[];
   for (final key in order) {
     if (key.trim().isEmpty) continue;
+    // Only configured providers can be dispatched to by delegation.
+    if (chatOnly && !configured.containsKey(key)) continue;
     final cfg = settings.getProviderConfig(key, defaultName: key);
     if (!cfg.enabled) continue;
     final enabled = cfg.enabledModels.toSet();
@@ -95,7 +113,8 @@ List<_PickerModel> _pickerModels(
       if (cfg.disabledModels.contains(id)) continue;
       final spec = ModelSpecResolver.instance.spec(cfg, id);
       if (slot == null) {
-        if (spec.type != ModelType.chat && spec.type != ModelType.embedding) {
+        if (spec.type != ModelType.chat &&
+            (chatOnly || spec.type != ModelType.embedding)) {
           continue;
         }
       } else if (slot.mode case final mode?) {
@@ -140,11 +159,14 @@ class _PickerResults {
     String query,
     _ModelFilter filter, {
     required bool grouped,
+    Set<ModelRoute>? checked,
   }) {
     final favorites = <String, _PickerModel>{};
     final providers = <String, List<_PickerModel>>{};
-    final showFavorites = grouped && filter != _ModelFilter.favorites;
+    final showFavorites =
+        grouped && checked == null && filter != _ModelFilter.favorites;
     for (final model in models) {
+      if (checked != null && !checked.contains(model.route)) continue;
       if (!model.matches(query)) continue;
       for (final cap in _ModelFilter.values) {
         if (cap.accepts(model)) counts[cap] = counts[cap]! + 1;

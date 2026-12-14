@@ -86,12 +86,13 @@ void main() {
   };
 
   test(
-    'only the first twelve enabled favorite chat models are offered in pin order',
+    'only selected chat models are offered, independently of favorites',
     () async {
-      final settings = SettingsProvider(createBusinessTestPreferences());
+      final preferences = createBusinessTestPreferences();
+      final settings = SettingsProvider(preferences);
       await settings.loaded;
       addTearDown(settings.dispose);
-      final others = List.generate(12, (i) => 'other-$i');
+
       await settings.setProviderConfig(
         'a',
         ProviderConfig.defaultsFor('a').copyWith(
@@ -104,7 +105,7 @@ void main() {
             'embedding',
             'alias::one',
             'alias2',
-            ...others,
+            'slow',
           ],
           disabledModels: {'disabled'},
           modelOverrides: const {
@@ -128,31 +129,57 @@ void main() {
           'off',
         ).copyWith(enabled: false, models: ['Hidden']),
       );
-      for (final id in ['disabled', 'image', 'video', 'embedding', 'missing']) {
-        await settings.togglePinModel('a', id);
-      }
-      await settings.togglePinModel('off', 'Hidden');
+      await settings.togglePinModel('a', 'slow');
       expect(Delegation.modelChoices(settings), isEmpty);
-      await settings.togglePinModel('b', 'Writer');
-      await settings.togglePinModel('a', 'alias::one');
-      await settings.togglePinModel('a', 'alias2');
-      for (final id in others) {
-        await settings.togglePinModel('a', id);
-      }
+      await settings.setSubagentModels([
+        for (final id in ['disabled', 'image', 'video', 'embedding', 'missing'])
+          (providerKey: 'a', modelId: id),
+        (providerKey: 'off', modelId: 'Hidden'),
+        (providerKey: 'missing', modelId: 'Writer'),
+        (providerKey: 'b', modelId: 'Writer'),
+        (providerKey: 'a', modelId: 'alias::one'),
+        (providerKey: 'a', modelId: 'alias2'),
+        (providerKey: 'a', modelId: 'alias2'),
+      ]);
       final choices = Delegation.modelChoices(settings);
       expect(choices.keys, [
         'Writer (South)',
         'Writer (North)',
         'Writer (North) #2',
-        ...others.take(9),
       ]);
       expect(choices['Writer (North)'], (
         providerKey: 'a',
         modelId: 'alias::one',
       ));
       expect(choices['Writer (South)'], (providerKey: 'b', modelId: 'Writer'));
-      await settings.reorderPinnedModels(['a::other-11', 'b::Writer']);
-      expect(Delegation.modelChoices(settings).keys.first, 'other-11');
+      expect(settings.pinnedModels, {'a::slow'});
+      await settings.togglePinModel('b', 'Writer');
+      await settings.reorderPinnedModels(['b::Writer', 'a::slow']);
+      final reloaded = SettingsProvider(preferences);
+      addTearDown(reloaded.dispose);
+      await reloaded.loaded;
+      expect(Delegation.modelChoices(reloaded), choices);
+      await reloaded.setSubagentModels([
+        (providerKey: 'a', modelId: 'alias::one'),
+      ]);
+      expect(Delegation.modelChoices(reloaded), {
+        'Writer': (providerKey: 'a', modelId: 'alias::one'),
+      });
+      const other = (providerKey: 'a::alias', modelId: 'one');
+      await reloaded.setProviderConfig(
+        other.providerKey,
+        ProviderConfig.defaultsFor(
+          other.providerKey,
+        ).copyWith(enabled: true, models: [other.modelId]),
+      );
+      await reloaded.setSubagentModels([other]);
+      final restored = SettingsProvider(preferences);
+      addTearDown(restored.dispose);
+      await restored.loaded;
+      expect(Delegation.modelChoices(restored).values.single, other);
+      await reloaded.setSubagentModels([]);
+      expect(Delegation.modelChoices(reloaded), isEmpty);
+      expect(reloaded.pinnedModels, {'b::Writer', 'a::slow'});
     },
   );
 
@@ -184,7 +211,7 @@ void main() {
           isA<FormatException>().having(
             (e) => e.message,
             'message',
-            contains('No favorite chat models'),
+            contains('Omit model'),
           ),
         ),
       );

@@ -71,6 +71,9 @@ class _DelegationTabState extends State<_DelegationTab> {
     final settings = context.watch<SettingsProvider>();
     final l = AppLocalizations.of(context)!;
     final model = resolveChatModel(settings, assistant: a);
+    final choices = a.delegationEnabled
+        ? Delegation.modelChoices(settings).values
+        : const <SubagentModel>[];
     final eligible = provider.assistants.where(
       (s) => s.id != a.id && s.availableAsSubagent,
     );
@@ -213,9 +216,18 @@ class _DelegationTabState extends State<_DelegationTab> {
                 subtitle: l.subagentModelChoicesHelp,
                 subtitleMaxLines: null,
                 labelMaxLines: null,
-                detailText: l.subagentModelChoicesCount(
-                  Delegation.modelChoices(settings).length,
-                ),
+                detailText: l.subagentModelChoicesCount(choices.length),
+                focusable: true,
+                onTap: () async {
+                  final models = await showChatModelMultiSelector(
+                    context,
+                    initial: choices,
+                    limit: SettingsProvider.maxSubagentModels,
+                  );
+                  if (models != null && context.mounted) {
+                    await settings.setSubagentModels(models);
+                  }
+                },
                 padding: inset,
               ),
               if (PlatformUtils.isDesktopTarget) ...[

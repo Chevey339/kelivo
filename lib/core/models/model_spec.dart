@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import 'context_price_tier.dart';
 
+/// A configured provider and its logical model ID, before upstream overrides.
+typedef ModelRoute = ({String providerKey, String modelId});
+
 enum ModelType {
   chat,
   embedding,

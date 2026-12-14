@@ -20952,22 +20952,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subagentRounds => 'Model requests per subtask';
 
   @override
-  String get subagentModelChoices => 'Available models';
+  String get subagentModelChoices => 'Model overrides';
 
   @override
   String get subagentModelChoicesHelp =>
-      'The parent assistant can choose from your favorites on request.';
+      'The parent assistant can request only these models. Leave empty to keep each subagent’s default.';
 
   @override
   String subagentModelChoicesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count favorites',
-      one: '1 favorite',
+      other: '$count selected',
+      zero: 'None',
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelSelectSheetClearSelection => 'Clear';
+
+  @override
+  String get modelSelectSheetSelected => 'Selected';
 
   @override
   String get subagentPlanning => 'Splitting the task';

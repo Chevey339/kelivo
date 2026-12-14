@@ -12,6 +12,8 @@ import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/models/provider_oauth.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
+import 'package:Kelivo/core/models/model_spec.dart';
+import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/features/model/pages/model_spec_edit_page.dart';
 import 'package:Kelivo/features/model/widgets/model_select_sheet.dart';
 import 'package:Kelivo/features/provider/pages/provider_detail_page.dart';
@@ -129,6 +131,7 @@ Future<void> _pumpModelSelector(
   bool allowInherit = false,
   TextScaler textScaler = TextScaler.noScaling,
   ValueChanged<ModelSelection?>? onSelected,
+  ValueChanged<List<ModelRoute>?>? onMultiSelected,
   NotificationListenerCallback<ScrollUpdateNotification>? onScrollUpdate,
 }) async {
   await tester.pumpWidget(
@@ -157,6 +160,16 @@ Future<void> _pumpModelSelector(
               return TextButton(
                 key: const ValueKey('open-model-selector'),
                 onPressed: () async {
+                  if (onMultiSelected != null) {
+                    onMultiSelected(
+                      await showChatModelMultiSelector(
+                        context,
+                        initial: settings.subagentModels,
+                        limit: SettingsProvider.maxSubagentModels,
+                      ),
+                    );
+                    return;
+                  }
                   final selection = await showModelSelector(
                     context,
                     limitProviderKey: limitProviderKey,
@@ -262,6 +275,89 @@ Future<void> _dismissModelSelector(WidgetTester tester) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'multi-select limits choices without remeasuring the catalog or reordering favorites',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1100, 800);
+      addTearDown(tester.view.reset);
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      const provider = 'provider-0';
+      final names = List.generate(500, (i) => 'writer-$i');
+      await settings.setProviderConfig(
+        provider,
+        _providerConfig(provider, 'Writers', names),
+      );
+      for (final name in names.take(2)) {
+        await settings.togglePinModel(provider, name);
+      }
+      await settings.setSubagentModels([
+        for (final name in names.skip(2).take(11))
+          (providerKey: provider, modelId: name),
+      ]);
+      // Built-in defaults can appear in the provider order without a saved
+      // config. Delegation can't dispatch to such a placeholder.
+      expect(settings.providersOrder, contains('KelivoIN'));
+      expect(settings.providerConfigs.containsKey('KelivoIN'), isFalse);
+      var scaleCalls = 0;
+      List<ModelRoute>? result;
+      await _pumpModelSelector(
+        tester,
+        settings: settings,
+        textScaler: _CountingTextScaler(() => scaleCalls++),
+        onMultiSelected: (models) => result = models,
+      );
+      try {
+        final l = AppLocalizations.of(tester.element(_modelList))!;
+        await tester.enterText(find.byType(EditableText), 'KelivoIN');
+        await tester.pumpAndSettle();
+        expect(find.text(l.modelSelectSheetNoMatches), findsOneWidget);
+        await tester.enterText(find.byType(EditableText), '');
+        await tester.pumpAndSettle();
+        expect(find.text(l.modelSelectSheetDragToReorder), findsNothing);
+        expect(find.byTooltip(l.modelSelectSheetFavoriteTooltip), findsNothing);
+        Finder boxes(String name) => find.byWidgetPredicate(
+          (w) => w is IosCheckbox && w.semanticLabel == name,
+        );
+        scaleCalls = 0;
+        await tester.tap(boxes('writer-0').first);
+        await tester.pumpAndSettle();
+        expect(scaleCalls, lessThan(names.length));
+        expect(
+          tester.widgetList<IosCheckbox>(boxes('writer-0')).map((w) => w.value),
+          [true, true],
+        );
+        expect(
+          tester.widget<IosCheckbox>(boxes('writer-1').first).onChanged,
+          isNull,
+        );
+        await tester.tap(boxes('writer-0').last);
+        await tester.pumpAndSettle();
+        await tester.tap(boxes('writer-1').first);
+        await tester.pumpAndSettle();
+        // In multi-select, Shift+Tab from search reaches Done.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(result, hasLength(12));
+        expect(result!.last, (providerKey: provider, modelId: 'writer-1'));
+        expect(settings.pinnedModels.toList(), [
+          '$provider::writer-0',
+          '$provider::writer-1',
+        ]);
+      } finally {
+        if (_modelList.evaluate().isNotEmpty) {
+          Navigator.of(tester.element(_modelList)).pop();
+          await tester.pumpAndSettle();
+        }
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets(
     'dragging the model sheet header expands above its opening height',

@@ -117,6 +117,9 @@ Map<String, Object?> _fixture(String prefix) => {
   }),
   'providers_order_v1': [prefix],
   BusinessKeyRegistry.modelSelectorCollapsedGroupsKey: [prefix, ''],
+  BusinessKeyRegistry.subagentModelsKey: jsonEncode([
+    [prefix, 'chat'],
+  ]),
   'assistants_v1': jsonEncode([
     {'id': prefix, 'name': '$prefix assistant'},
   ]),
@@ -769,6 +772,10 @@ void main() {
               ),
               category == BackupCategory.providers,
             );
+            expect(
+              exported.containsKey(BusinessKeyRegistry.subagentModelsKey),
+              category == BackupCategory.providers,
+            );
             for (final entry in keys.entries) {
               expect(
                 exported.containsKey(entry.value),
@@ -805,6 +812,12 @@ void main() {
             category == BackupCategory.providers ? 'source' : 'local',
             '',
           ]);
+          expect(
+            after[BusinessKeyRegistry.subagentModelsKey],
+            category == BackupCategory.providers
+                ? incoming[BusinessKeyRegistry.subagentModelsKey]
+                : before[BusinessKeyRegistry.subagentModelsKey],
+          );
           for (final entry in keys.entries) {
             expect(
               after[entry.value],

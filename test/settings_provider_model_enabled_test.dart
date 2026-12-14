@@ -12,6 +12,56 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'delegation model choices are bounded and cleared with their targets',
+    () async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      final models = List.generate(14, (i) => 'model-$i');
+      for (final id in ['one', 'two']) {
+        await settings.setProviderConfig(
+          id,
+          ProviderConfig.defaultsFor(
+            id,
+          ).copyWith(models: models, enabled: true),
+        );
+      }
+      await settings.setSubagentModels([
+        (providerKey: 'one', modelId: 'model-0'),
+        (providerKey: 'two', modelId: 'model-0'),
+        for (final model in models) (providerKey: 'one', modelId: model),
+      ]);
+      expect(settings.subagentModels, hasLength(12));
+      expect(settings.subagentModels.last, (
+        providerKey: 'one',
+        modelId: 'model-10',
+      ));
+      await settings.setModelEnabled('one', 'model-0', false);
+      await settings.deleteModels('one', {'model-1'});
+      expect(settings.subagentModels.take(2), [
+        (providerKey: 'two', modelId: 'model-0'),
+        (providerKey: 'one', modelId: 'model-2'),
+      ]);
+      await settings.removeProviderConfig('one');
+      expect(settings.subagentModels, [
+        (providerKey: 'two', modelId: 'model-0'),
+      ]);
+      await settings.clearSelectionsForProvider('two');
+      expect(settings.subagentModels, isEmpty);
+      // Concurrent provider edits must not restore an earlier cleared route.
+      await settings.setSubagentModels([
+        (providerKey: 'two', modelId: 'model-0'),
+        (providerKey: 'two', modelId: 'model-1'),
+      ]);
+      await Future.wait([
+        settings.clearSelectionsForModel('two', 'model-0'),
+        settings.clearSelectionsForModel('two', 'model-1'),
+      ]);
+      expect(settings.subagentModels, isEmpty);
+    },
+  );
+
+  test(
     'failed concurrent model changes restore the durable state and can be retried',
     () async {
       final harness = await createBusinessTestHarness();

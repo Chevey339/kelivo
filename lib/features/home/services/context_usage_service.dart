@@ -100,7 +100,7 @@ ContextUsageConfiguration contextUsageConfiguration({
   final edits = canDelegate
       ? settings.toolSchemaOverrides[Delegation.name]
       : null;
-  // The catalog can edit the model description before any favorites exist.
+  // The catalog can edit the model description before any overrides are enabled.
   // Only descriptions included in the request should invalidate usage.
   final delegationDescriptions = edits == null
       ? const <String, String>{}

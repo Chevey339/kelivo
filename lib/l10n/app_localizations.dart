@@ -36131,7 +36131,7 @@ abstract class AppLocalizations {
   /// **'What tasks is this assistant suited for?'**
   String get subagentDescriptionHint;
 
-  /// Section heading above the shared concurrency, request limit and desktop notification settings on the delegation tab.
+  /// Section heading above the shared concurrency, request limit, model choices and desktop notification settings on the delegation tab.
   ///
   /// In en, this message translates to:
   /// **'Run settings for all assistants'**
@@ -36161,23 +36161,35 @@ abstract class AppLocalizations {
   /// **'Model requests per subtask'**
   String get subagentRounds;
 
-  /// Read-only row in assistant delegation settings for the models the parent assistant can explicitly choose for individual subtasks.
+  /// Tappable row in Assistant settings > Delegation that opens a multi-select picker for models the parent assistant may explicitly request for individual subtasks. The list applies to all assistants.
   ///
   /// In en, this message translates to:
-  /// **'Available models'**
+  /// **'Model overrides'**
   String get subagentModelChoices;
 
-  /// Subtitle below Available models in delegation settings. The parent assistant uses a favorite model when the user asks for one or requests a comparison.
+  /// Subtitle of the model picker row in delegation settings. The list limits explicit model overrides only. Without one, general subagents use the current chat model and specialists use their own default.
   ///
   /// In en, this message translates to:
-  /// **'The parent assistant can choose from your favorites on request.'**
+  /// **'The parent assistant can request only these models. Leave empty to keep each subagent’s default.'**
   String get subagentModelChoicesHelp;
 
-  /// Value on the read-only Available models row in delegation settings. {count} is the number of eligible favorite chat models offered to the parent assistant, from 0 to 12.
+  /// Value on the model picker row in delegation settings. {count} is the number of selected, available chat models for explicit overrides. Zero means overrides are disabled.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 favorite} other{{count} favorites}}'**
+  /// **'{count, plural, =0{None} other{{count} selected}}'**
   String subagentModelChoicesCount(int count);
+
+  /// Button in the multi-select chat model picker to uncheck all selected models, including those hidden by search or filters. The change is saved only on Done.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get modelSelectSheetClearSelection;
+
+  /// Filter in the multi-select chat model picker to show only the models currently checked. Followed by the selected count and limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get modelSelectSheetSelected;
 
   /// Timeline header while the model streams delegate arguments.
   ///

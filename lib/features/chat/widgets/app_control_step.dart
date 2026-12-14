@@ -85,6 +85,7 @@ String _controlEffect(AppLocalizations l, String effect) {
     'suggestions' => l.defaultModelPageSuggestionModelTitle,
     'compression' => l.defaultModelPageCompressModelTitle,
     'memory' => l.settingsPageMemory,
+    'subagentModels' => l.subagentDelegation,
     _ => null,
   };
   return slot == null

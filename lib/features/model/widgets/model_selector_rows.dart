@@ -316,6 +316,8 @@ class _PickerModelTile extends StatefulWidget {
     required this.twoLine,
     required this.model,
     required this.selected,
+    required this.multiSelect,
+    required this.onPick,
     required this.highlighted,
     required this.favoriteIndex,
     required this.favoriteProviderName,
@@ -324,6 +326,8 @@ class _PickerModelTile extends StatefulWidget {
     required this.onEdit,
   });
   final bool desktop, twoLine, selected, highlighted, sorting;
+  final bool multiSelect;
+  final VoidCallback? onPick;
   final TextSpan name;
   final _PickerModel model;
   final int? favoriteIndex;
@@ -455,9 +459,7 @@ class _PickerModelTileState extends State<_PickerModelTile> {
       withBackground: false,
     );
     final row = IosCardPress(
-      onTap: canPick
-          ? () => Navigator.of(context).pop(ModelSelection(m.providerKey, m.id))
-          : null,
+      onTap: canPick ? widget.onPick : null,
       onLongPress: !desktop && canPick ? widget.onEdit : null,
       baseColor: widget.selected
           ? selectedFill
@@ -498,6 +500,14 @@ class _PickerModelTileState extends State<_PickerModelTile> {
           SizedBox(width: layout.actionGap),
           if (!desktop && widget.sorting && widget.favoriteIndex != null)
             _grip(widget.favoriteIndex!)
+          else if (widget.multiSelect)
+            IosCheckbox(
+              value: widget.selected,
+              size: desktop ? 17 : 19,
+              hitTestSize: layout.actionSize,
+              semanticLabel: m.spec.displayName,
+              onChanged: widget.onPick == null ? null : (_) => widget.onPick!(),
+            )
           else
             Semantics(
               toggled: m.pinned,
