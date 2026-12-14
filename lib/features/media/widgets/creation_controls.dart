@@ -272,6 +272,7 @@ class CreationAction extends StatelessWidget {
     this.minHeight,
     this.borderRadius,
     this.horizontalPadding,
+    this.hitTestPadding,
   });
   final VoidCallback? onPressed;
   final Widget child;
@@ -280,6 +281,7 @@ class CreationAction extends StatelessWidget {
   final bool small, pill;
   final Color? foreground, fill;
   final double? minHeight, borderRadius, horizontalPadding;
+  final EdgeInsetsGeometry? hitTestPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -311,6 +313,7 @@ class CreationAction extends StatelessWidget {
           focusable: true,
           onTap: onPressed,
           baseColor: background,
+          hitTestPadding: hitTestPadding,
           pressedScale: .98,
           duration: handoffDuration(context, 140),
           borderRadius: BorderRadius.circular(

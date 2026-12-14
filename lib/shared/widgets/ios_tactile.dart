@@ -247,6 +247,7 @@ class IosCardPress extends StatefulWidget {
     this.baseColor,
     this.pressedBlendStrength,
     this.padding,
+    this.hitTestPadding,
     this.pressedScale,
     this.duration,
     this.haptics = true,
@@ -266,6 +267,9 @@ class IosCardPress extends StatefulWidget {
   // 0..1; how much to blend towards surface tint on press
   final double? pressedBlendStrength;
   final EdgeInsetsGeometry? padding;
+
+  /// Extends the tap target outside the painted card.
+  final EdgeInsetsGeometry? hitTestPadding;
   // Optional subtle scale when pressed (e.g., 0.98). Defaults to 1.0 (no scale).
   final double? pressedScale;
   // Optional custom animation duration for color/scale tween.
@@ -435,6 +439,9 @@ class _IosCardPressState extends State<IosCardPress> {
       );
     }
 
+    if (widget.hitTestPadding case final insets?) {
+      painted = Padding(padding: insets, child: painted);
+    }
     final interactiveContent = MouseRegion(
       cursor: _interactive ? widget.mouseCursor : MouseCursor.defer,
       onEnter: (_) {

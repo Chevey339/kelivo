@@ -242,9 +242,9 @@ class _ModelSelectionBar extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
-        PlatformUtils.isDesktopTarget ? 8 : 2,
+        PlatformUtils.isDesktopTarget ? 4 : 0,
         12,
-        6,
+        0,
       ),
       child: CreationLabeledActions(
         label: Row(
@@ -253,7 +253,7 @@ class _ModelSelectionBar extends StatelessWidget {
               child: Text(
                 title,
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: AppFontWeights.semibold,
                 ),
               ),
@@ -270,13 +270,17 @@ class _ModelSelectionBar extends StatelessWidget {
               valueListenable: checked,
               builder: (context, models, _) => IosTextButton(
                 label: l.modelSelectSheetClearSelection,
+                fontSize: 12.5,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 color: context._muted,
                 onPressed: models.isEmpty ? null : onClear,
               ),
             ),
             CreationAction(
               tone: CreationActionTone.primary,
-              horizontalPadding: 16,
+              small: true,
+              horizontalPadding: 12,
+              hitTestPadding: const EdgeInsets.symmetric(vertical: 8),
               onPressed: () =>
                   Navigator.of(context).pop(checked.value.toList()),
               child: Text(l.homePageDone),

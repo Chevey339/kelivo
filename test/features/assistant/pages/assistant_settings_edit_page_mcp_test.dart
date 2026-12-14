@@ -589,7 +589,17 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('model-filter-all')));
         await tester.pumpAndSettle();
         expect(checkbox('slow'), findsWidgets);
-        await tester.tap(find.text(l.homePageDone).last);
+        final done = find.ancestor(
+          of: find.text(l.homePageDone).last,
+          matching: find.byType(CreationAction),
+        );
+        final target = tester.getRect(done);
+        final fill = tester.getRect(
+          find.descendant(of: done, matching: find.byType(AnimatedContainer)),
+        );
+        expect(target.height, greaterThanOrEqualTo(44));
+        expect(fill.height, lessThanOrEqualTo(28));
+        await tester.tapAt(target.topCenter + const Offset(0, 2));
         await tester.pumpAndSettle();
         expect(settings.subagentModels, [
           (providerKey: 'models', modelId: 'quick'),
