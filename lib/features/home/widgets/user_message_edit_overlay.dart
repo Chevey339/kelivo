@@ -48,7 +48,14 @@ class UserMessageEditOverlay extends StatelessWidget {
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: onCancel,
+                  onTap: () {
+                    // A tap just outside the Android keyboard can reach the backdrop.
+                    if (theme.platform == TargetPlatform.android &&
+                        View.of(context).viewInsets.bottom > 0) {
+                      return;
+                    }
+                    onCancel();
+                  },
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: cs.surface.withValues(alpha: isDark ? 0.78 : 0.82),
