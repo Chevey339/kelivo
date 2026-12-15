@@ -1086,7 +1086,7 @@ void main() {
     },
   );
 
-  for (final status in [null, 502, 504]) {
+  for (final status in [null, 502, 504, 524]) {
     test(
       'an uncertain generation response ($status) does not submit a second billable job',
       () async {
@@ -1170,7 +1170,7 @@ void main() {
   );
 
   test(
-    'a failed Replicate reference upload is not a generation request',
+    'Replicate retries a 524 on reference upload without recording a generation',
     () async {
       final ledger = attachLedger();
       const id = 'bytedance/seedance-1-pro';
@@ -1195,8 +1195,10 @@ void main() {
       final runner = MediaGenerationRunner(
         repository: repository,
         files: files,
+        delay: (_) async {},
         clientFactory: (_, _) => MockClient((req) async {
           paths.add(req.url.path);
+          if (paths.length == 1) return http.Response('Gateway timeout', 524);
           return http.Response('unauthorized', 401);
         }),
       );
@@ -1216,7 +1218,7 @@ void main() {
         ),
       );
       expect(await ticket.completed, GenerationStatus.failed);
-      expect(paths, ['/v1/files']);
+      expect(paths, ['/v1/files', '/v1/files']);
       expect(await ledger.queryRequests(dayStart: null, dayEnd: null), isEmpty);
       expect(
         await files.referenceMegapixels([MediaReference(reference.path)]),
