@@ -8,8 +8,12 @@ import '../auth/claude_oauth_request.dart' show encodeClaudeOAuthToolName;
 /// Provider-specific tool selection and custom bodies can replace the app's
 /// original definitions before each send.
 class RequestToolDeclarations {
-  RequestToolDeclarations({this.appControlTargets});
+  RequestToolDeclarations({this.appControlTargets, this.prepareRound});
   final AppTargetResolver? appControlTargets;
+
+  /// Apply a per-round tool policy after provider overrides and history
+  /// replacement, before byte checks and recording the advertised functions.
+  final Map<String, dynamic> Function(Map<String, dynamic>)? prepareRound;
   final amendedToolResults = <String, String>{};
   final _wireIds = <String, String>{};
 

@@ -20326,7 +20326,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subagentConcurrency => '동시 하위 작업';
 
   @override
-  String get subagentRounds => '하위 작업당 모델 요청 수';
+  String get subagentRounds => '실행당 모델 요청 수';
+
+  @override
+  String get subagentRoundsHelp =>
+      '다중 라운드 작업에서는 마지막 요청을 결과 보고용으로 예약합니다. 한도에 도달하면 메인 어시스턴트가 새 요청 예산으로 해당 작업을 한 번 계속할 수 있습니다.';
 
   @override
   String get subagentModelChoices => '모델 재정의';
@@ -20404,7 +20408,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subagentStop => '하위 작업 중지';
 
   @override
-  String get subagentContinue => '하위 작업 계속';
+  String get subagentContinue => '계속하고 메인 어시스턴트에게 보고';
 
   @override
   String get subagentFollowUp => '추가 질문하기';
@@ -20446,7 +20450,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subagentGone => '이 하위 작업은 더 이상 사용할 수 없습니다.';
 
   @override
-  String get subagentContinuePrompt => '기존 진행 상황에서 맡은 작업을 계속 수행하고 결론을 반환하세요.';
+  String get subagentContinuePrompt => '기존 작업에서 할당된 작업을 계속 진행하고 결론을 반환하세요.';
 
   @override
   String get subagentUsagePurpose => '하위 작업';

@@ -293,7 +293,7 @@ void main() {
                 title: 'Topic',
                 createdAt: at,
                 updatedAt: at,
-                messageIds: ['origin'],
+                messageIds: ['origin', 'follow-up'],
               ),
               Conversation(
                 id: 'child',
@@ -308,6 +308,18 @@ void main() {
                     'message': 'origin',
                     'group': 'origin',
                     'lastMessage': 'answer',
+                    'agentId': 'stable-handle',
+                    'resume': {
+                      'message': 'follow-up',
+                      'group': 'follow-up',
+                      'call': 'later',
+                    },
+                    'originalReport': {
+                      'lastMessage': 'answer',
+                      'conclusion':
+                          '[file](kelivo://chat/child/outputs/report.txt)',
+                    },
+                    'resumeReport': {'lastMessage': 'answer'},
                     'status': 'completed',
                     'conclusion':
                         '[file](kelivo://chat/child/outputs/report.txt)',
@@ -330,6 +342,16 @@ void main() {
               ),
               (
                 message: ChatMessage(
+                  id: 'follow-up',
+                  conversationId: 'parent',
+                  role: 'assistant',
+                  timestamp: at,
+                  content: 'Continue the task',
+                ),
+                messageOrder: 1,
+              ),
+              (
+                message: ChatMessage(
                   id: 'answer',
                   conversationId: 'child',
                   role: 'assistant',
@@ -349,7 +371,7 @@ void main() {
                   'id': 'delegate-call',
                   'name': 'delegate',
                   'arguments': const {},
-                  'content': 'Task done',
+                  'content': '[{"agentId":"stable-handle","status":"limited"}]',
                   'metadata': {
                     'subagents': [
                       {'id': 'child', 'gist': 'Saved a report'},
@@ -378,13 +400,26 @@ void main() {
         final child = first.remappedConversationIds['child']!;
         final data = (await live.getConversation(child))!.extras['subagent'];
         expect(data['parent'], parent);
-        expect(data['message'], (await live.getMessageIds(parent)).single);
+        final anchors = await live.getMessageIds(parent);
+        expect(data['message'], anchors.first);
+        expect(data['resume']['message'], anchors.last);
+        expect(data['resume']['group'], anchors.last);
+        expect(data['originalReport']['lastMessage'], data['lastMessage']);
+        expect(
+          data['originalReport']['conclusion'],
+          contains('kelivo://chat/$child/outputs/report.txt'),
+        );
+        expect(data['resumeReport']['lastMessage'], data['lastMessage']);
         expect(data['group'], data['message']);
         expect(data['lastMessage'], (await live.getMessageIds(child)).single);
         final parentReply = (await live.getMessage(data['message']))!;
         final childReply = (await live.getMessage(data['lastMessage']))!;
         final delegation = (await live.getToolEvents(parentReply.id)).single;
         expect(delegation['metadata']['subagents'].single['id'], child);
+        expect(
+          jsonDecode(delegation['content']).single['agentId'],
+          data['agentId'],
+        );
         expect(
           parentReply.content,
           contains('kelivo://chat/$child/outputs/report.txt'),

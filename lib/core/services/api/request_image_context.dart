@@ -2205,8 +2205,10 @@ class RequestImageContext {
   }) async {
     final context = current;
     final history = RequestHistoryContext.current;
-    final prepared = history == null ? body : await history.prepare(body);
-    final amendments = RequestToolDeclarations.current?.amendedToolResults;
+    final projected = history == null ? body : await history.prepare(body);
+    final declarations = RequestToolDeclarations.current;
+    final prepared = declarations?.prepareRound?.call(projected) ?? projected;
+    final amendments = declarations?.amendedToolResults;
     final amended = amendments == null || amendments.isEmpty
         ? prepared
         : RequestHistoryContext.projectToolResults(
@@ -2217,7 +2219,7 @@ class RequestImageContext {
     final request = context == null
         ? RequestHistoryContext.stripSources(_projectTools(amended, null))
         : await context.project(amended);
-    RequestToolDeclarations.current?.record(request, claudeOAuth: claudeOAuth);
+    declarations?.record(request, claudeOAuth: claudeOAuth);
     return AppControlTranscript.request(request);
   }
 

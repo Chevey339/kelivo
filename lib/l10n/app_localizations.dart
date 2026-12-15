@@ -36209,11 +36209,17 @@ abstract class AppLocalizations {
   /// **'Concurrent subtasks'**
   String get subagentConcurrency;
 
-  /// Global request budget per delegated task before returning partial results.
+  /// Global model request limit for each run of a delegated task, including a final text-only request on long tasks. A continuation starts a new run.
   ///
   /// In en, this message translates to:
-  /// **'Model requests per subtask'**
+  /// **'Model requests per run'**
   String get subagentRounds;
+
+  /// Footer below the shared run settings in Assistant settings > Delegation. Explain when a subagent wraps up, and that the parent assistant may continue a limited task once with a new allowance. Explicit user continuations remain available.
+  ///
+  /// In en, this message translates to:
+  /// **'For multi-round tasks, the last request is reserved for reporting. At the limit, the main assistant can resume the task once with a fresh request budget.'**
+  String get subagentRoundsHelp;
 
   /// Row label in Assistant settings > Delegation and heading of its multi-select model picker. These models can be explicitly requested for individual subtasks. The list applies to all assistants.
   ///
@@ -36317,10 +36323,10 @@ abstract class AppLocalizations {
   /// **'Stop subtask'**
   String get subagentStop;
 
-  /// Action to explicitly resume an interrupted subtask.
+  /// Tooltip on the play button in a delegation card and subtask details. Explicitly continue an interrupted or request-limited task and send the new result back to the parent assistant.
   ///
   /// In en, this message translates to:
-  /// **'Continue subtask'**
+  /// **'Continue and report back to the main assistant'**
   String get subagentContinue;
 
   /// Composer placeholder in a finished subtask conversation.
@@ -36383,7 +36389,7 @@ abstract class AppLocalizations {
   /// **'This subtask is no longer available.'**
   String get subagentGone;
 
-  /// Instruction sent when the user explicitly resumes an interrupted task.
+  /// Instruction sent to a subagent when the user resumes an interrupted or request-limited task with its existing conversation history.
   ///
   /// In en, this message translates to:
   /// **'Continue the assigned task from the existing work and return your conclusion.'**

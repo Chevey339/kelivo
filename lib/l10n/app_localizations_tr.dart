@@ -21093,7 +21093,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subagentConcurrency => 'Eşzamanlı alt görevler';
 
   @override
-  String get subagentRounds => 'Alt görev başına model isteği';
+  String get subagentRounds => 'Çalıştırma başına model isteği';
+
+  @override
+  String get subagentRoundsHelp =>
+      'Çok turlu görevlerde son istek raporlamaya ayrılır. Sınıra ulaşıldığında ana asistan, görevi yeni bir istek bütçesiyle bir kez sürdürebilir.';
 
   @override
   String get subagentModelChoices => 'Model geçersiz kılmaları';
@@ -21172,7 +21176,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subagentStop => 'Alt görevi durdur';
 
   @override
-  String get subagentContinue => 'Alt göreve devam et';
+  String get subagentContinue => 'Devam et ve ana asistana rapor ver';
 
   @override
   String get subagentFollowUp => 'Takip sorusu sor';
@@ -21215,7 +21219,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subagentContinuePrompt =>
-      'Atanan görevi mevcut çalışmadan devam ettir ve sonucunu bildir.';
+      'Atanan göreve mevcut çalışmadan devam et ve sonucunu döndür.';
 
   @override
   String get subagentUsagePurpose => 'Alt görev';

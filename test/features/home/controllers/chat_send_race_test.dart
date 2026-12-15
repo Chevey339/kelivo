@@ -6602,10 +6602,218 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
     expect(tester.takeException(), isNull);
   });
 
+  for (final (limit, stream, failSummary, failWrite) in [
+    (2, false, false, false),
+    (2, true, true, false),
+    (2, true, false, true),
+    (2, true, true, true),
+    (40, true, true, false),
+  ]) {
+    testWidgets(
+      'subtask reports progress and resumes after a limit (limit=$limit, stream=$stream, error=$failSummary, rejected write=$failWrite)',
+      (tester) async {
+        final controller = await pumpHarness(tester);
+        await tester.runAsync(() async {
+          await settings.disableTitleGeneration();
+          await settings.disableSuggestionGeneration();
+          await settings.setCurrentModel('SiliconFlow', 'gpt-4o');
+          await settings.setSubagentMaxRequests(limit);
+          await assistantProvider.updateAssistant(
+            assistantProvider.currentAssistant!.copyWith(
+              delegationEnabled: true,
+              streamOutput: stream,
+              localToolIds: ['calculate'],
+            ),
+          );
+          final root = await openConversation(controller);
+          final requests = <Map<String, dynamic>>[];
+          final reports = <Map>[];
+          final idleAfterLimit = <bool>[];
+          Map<String, dynamic> call(String name, Map<String, dynamic> args) => {
+            'role': 'assistant',
+            'tool_calls': [
+              {
+                'id': 'call-${requests.length}',
+                'type': 'function',
+                'function': {'name': name, 'arguments': jsonEncode(args)},
+              },
+            ],
+          };
+          apiOverride = (request, body) async {
+            requests.add(body);
+            final last = (body['messages'] as List).last;
+            if (requests.length == 3 && failWrite) {
+              await repository.database.customStatement('''
+CREATE TRIGGER reject_subtask_terminal BEFORE UPDATE OF state ON generation_run_rows
+WHEN NEW.state = 'completed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); END
+''');
+            }
+            if (requests.length == 4 && failWrite) {
+              await repository.database.customStatement(
+                'DROP TRIGGER reject_subtask_terminal',
+              );
+            }
+            if (requests.length == 3 && failSummary) {
+              // The final model request fails after a successful tool round.
+              request.response.statusCode = 400;
+              request.response.write('unavailable');
+              await request.response.close();
+              return;
+            }
+            final reply = switch (requests.length) {
+              1 => call('delegate', {
+                'tasks': [
+                  {
+                    'agent': 'general',
+                    'title': 'Math',
+                    'prompt': 'Check the numbers',
+                  },
+                ],
+              }),
+              2 => {
+                ...call('calculate', {'expression': '1+2'}),
+                'reasoning_content': 'private',
+              },
+              3 => {
+                'role': 'assistant',
+                'content': 'Verified 3, second sum pending.',
+              },
+              4 => () {
+                final child = service.subtasksFor(root.id).single;
+                idleAfterLimit.add(
+                  !controller.conversationStreams.containsKey(child.id),
+                );
+                reports.add((jsonDecode(last['content']) as List).single);
+                if (limit > 2) {
+                  return {'role': 'assistant', 'content': 'Check failed'};
+                }
+                return call('delegate', {
+                  'tasks': [
+                    {
+                      'agent': 'general',
+                      'title': 'Math',
+                      'prompt': 'Only check the second sum',
+                      'resume': reports.single['agentId'],
+                    },
+                  ],
+                });
+              }(),
+              5 => {'role': 'assistant', 'content': 'Verified both sums.'},
+              _ => {'role': 'assistant', 'content': 'Finished'},
+            };
+            if (requests.length == 6) {
+              reports.add((jsonDecode(last['content']) as List).single);
+            }
+            final calls = reply['tool_calls'] as List?;
+            final finish = calls == null ? 'stop' : 'tool_calls';
+            if (body['stream'] == true) {
+              request.response.headers.contentType = ContentType(
+                'text',
+                'event-stream',
+              );
+              final delta = {
+                ...reply,
+                if (calls != null)
+                  'tool_calls': [
+                    {'index': 0, ...calls.single as Map},
+                  ],
+              };
+              for (final item in [delta, <String, dynamic>{}]) {
+                request.response.write(
+                  'data: ${jsonEncode({
+                    'choices': [
+                      {'index': 0, 'delta': item, 'finish_reason': item.isEmpty ? finish : null},
+                    ],
+                  })}\n\n',
+                );
+              }
+              request.response.write('data: [DONE]\n\n');
+            } else {
+              request.response.headers.contentType = ContentType.json;
+              request.response.write(
+                jsonEncode({
+                  'choices': [
+                    {'message': reply, 'finish_reason': finish},
+                  ],
+                }),
+              );
+            }
+            await request.response.close();
+          };
+          await controller.sendMessage(
+            const ChatInputData(text: 'Check these sums'),
+          );
+          await waitFor(
+            () =>
+                requests.isNotEmpty &&
+                !controller.chatController.isConversationLoading(root.id),
+            'parent finished both tasks',
+          );
+          if (limit > 2) {
+            expect(requests, hasLength(4));
+            expect(reports.single['status'], 'failed');
+            expect(reports.single['conclusion'], contains('calculate'));
+            expect(
+              reports.single['conclusion'],
+              isNot(contains('unavailable')),
+            );
+            expect(ChatActions.hasAnyActiveGeneration, isFalse);
+            return;
+          }
+          expect(requests, hasLength(6));
+          final closing = requests[2];
+          expect(closing.containsKey('tools'), isFalse);
+          expect(closing.containsKey('tool_choice'), isFalse);
+          expect(
+            closing['messages'].last['content'],
+            contains('Tools are disabled'),
+          );
+          expect(reports.first['status'], 'limited');
+          expect(reports.first['partial'], isTrue);
+          expect(reports.first['canResume'], isTrue);
+          expect(
+            reports.first['conclusion'],
+            contains(failSummary ? 'calculate' : 'Verified 3'),
+          );
+          expect(reports.first.toString(), isNot(contains('private')));
+          expect(idleAfterLimit, [true]);
+          final child = service.subtasksFor(root.id).single;
+          expect(reports.first['agentId'], child.subagent!['agentId']);
+          expect(reports.first['agentId'], isNot(child.id));
+          expect(
+            service.subtasksFor(root.id, callId: 'call-4').single.id,
+            child.id,
+          );
+          final continuation = requests[4]['messages'] as List;
+          expect(continuation.last['content'], 'Only check the second sum');
+          expect(
+            continuation.toString(),
+            isNot(contains('Tools are disabled')),
+          );
+          expect(continuation.where((m) => m['role'] == 'tool'), hasLength(1));
+          expect(reports.last['conclusion'], 'Verified both sums.');
+          expect(reports.last['status'], 'completed');
+          expect(ChatActions.hasAnyActiveGeneration, isFalse);
+        });
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  final switchWorkspace = ValueVariant<bool>({false, true});
   testWidgets(
-    'subtask request budget returns partial output before another HTTP dispatch',
+    'subtask request budget returns partial output and rechecks workspace before reporting',
     (tester) async {
-      final controller = await pumpHarness(tester);
+      final changeDuringRun = switchWorkspace.currentValue!;
+      final controller = await pumpHarness(
+        tester,
+        approvals: ToolApprovalService(),
+      );
+      late Conversation limited;
+      final followUps = <List>[];
+      final errors = <String>[];
+      final actions = controller.debugViewModel.debugChatActions;
+      final previous = actions.onStreamError;
       await tester.runAsync(() async {
         await settings.disableTitleGeneration();
         await settings.disableSuggestionGeneration();
@@ -6675,9 +6883,113 @@ WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write failed'); EN
         expect(requests, 1);
         expect(row['status'], 'limited');
         expect(row['conclusion'], contains('partial answer'));
+        limited = service.subtasksFor(root.id).single;
+        actions.onStreamError = errors.add;
+        // A missing continuation anchor or revoked workspace makes a new
+        // report undeliverable. Neither should spend requests or lose the
+        // original answer and the user's chance to try again.
+        final original = limited.extras;
+        for (final extras in [
+          {...original, 'workspace.id': 'no-longer-shared'},
+          {
+            ...original,
+            'subagent': {
+              ...limited.subagent!,
+              'resume': {'message': 'removed', 'call': 'old-call'},
+            },
+          },
+        ]) {
+          await service.updateConversationExtras(limited.id, (_) => extras);
+          runtime.followUp(
+            limited,
+            const ChatInputData(text: 'Continue'),
+            reportBack: true,
+          );
+          await runtime.job(limited.id)!.done.future;
+          expect(
+            service.getConversation(limited.id)!.subagent!['status'],
+            'limited',
+          );
+          expect(requests, 1);
+          expect(runtime.hasWork, isFalse);
+        }
+        expect(errors, hasLength(2));
+        await service.updateConversationExtras(limited.id, (_) => original);
+        apiOverride = (request, body) async {
+          followUps.add(body['messages'] as List);
+          if (changeDuringRun && followUps.length == 1) {
+            await service.updateConversationExtras(
+              root.id,
+              (extras) => {...extras, 'workspace.id': 'replacement'},
+            );
+          }
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'role': 'assistant',
+                    'content': followUps.length == 1
+                        ? 'The answer is three.'
+                        : 'Thanks.',
+                  },
+                  'finish_reason': 'stop',
+                },
+              ],
+            }),
+          );
+          await request.response.close();
+        };
       });
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => SubagentDetail(childId: limited.id),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final l = AppLocalizations.of(
+        tester.element(find.byType(SubagentDetail)),
+      )!;
+      final button = find.byTooltip(l.subagentContinue);
+      expect(button, findsOneWidget);
+      await tester.tap(button);
+      await waitForWidget(
+        tester,
+        () =>
+            (changeDuringRun ? errors.length == 3 : followUps.length == 2) &&
+            !actions.subagents.hasWork &&
+            !controller.chatController.isConversationLoading(
+              limited.subagent!['parent'] as String,
+            ),
+        'explicit continuation returns only to the original workspace',
+      );
+      actions.onStreamError = previous;
+      expect(followUps.first.last['content'], l.subagentContinuePrompt);
+      expect(followUps.first.where((m) => m['role'] == 'tool'), hasLength(1));
+      expect(
+        service.getConversation(limited.id)!.subagent!['gist'],
+        'The answer is three.',
+      );
+      if (changeDuringRun) {
+        expect(errors.last, l.wsContextChanged);
+        expect(followUps, hasLength(1));
+      } else {
+        expect(
+          followUps.last.last['content'],
+          contains('The answer is three.'),
+        );
+      }
+      expect(find.byTooltip(l.subagentContinue), findsNothing);
+      navigator.pop();
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },
+    variant: switchWorkspace,
   );
 
   for (final desktop in [false, true]) {

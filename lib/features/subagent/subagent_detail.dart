@@ -358,7 +358,7 @@ class _SubagentDetailState extends State<SubagentDetail>
                     ),
                   ),
                   const SizedBox(width: 6),
-                  if (runtime != null && status == SubagentStatus.interrupted)
+                  if (runtime != null && status.canContinue)
                     IosIconButton(
                       icon: LucideIcons.play,
                       minSize: 36,
@@ -367,6 +367,7 @@ class _SubagentDetailState extends State<SubagentDetail>
                       onTap: () => runtime.followUp(
                         c,
                         ChatInputData(text: l.subagentContinuePrompt),
+                        reportBack: true,
                       ),
                     ),
                   if (status.active && runtime != null)

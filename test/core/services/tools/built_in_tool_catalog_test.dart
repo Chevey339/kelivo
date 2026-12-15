@@ -30,6 +30,7 @@ void main() {
         'tasks.items.agent',
         'tasks.items.title',
         'tasks.items.model',
+        'tasks.items.resume',
         'tasks.items.prompt',
         'background',
       ]);

@@ -2829,17 +2829,15 @@ class MessageBuilderService {
       }
       final reports = <Map<String, dynamic>>[];
       for (final c in children) {
-        final data = c.subagent!;
-        reports.add({
-          'title': c.title,
-          'agent': data['agent'],
-          if (data['selectedModel'] != null) 'model': data['selectedModel'],
-          // A saved nonterminal child with no live batch was interrupted.
-          'status': data['conclusion'] == null
-              ? SubagentStatus.interrupted.name
-              : data['status'],
-          'conclusion': data['conclusion'] ?? '',
-        });
+        final data = c.delegationReport;
+        reports.add(
+          Delegation.result(c.title, {
+            ...data,
+            // A saved nonterminal child with no live batch was interrupted.
+            if (data['conclusion'] == null)
+              'status': SubagentStatus.interrupted.name,
+          }),
+        );
       }
       if (reports.isNotEmpty) block['content'] = jsonEncode(reports);
     }

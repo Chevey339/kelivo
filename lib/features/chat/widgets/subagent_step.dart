@@ -57,7 +57,9 @@ class _SubagentStepState extends State<_SubagentStep> {
     if (runtime == null || children.isEmpty) {
       return _group(context, children, runtime);
     }
-    bool active() => children.any((c) => runtime.job(c.id) != null);
+    bool active() => children.any(
+      (c) => c.subagent?['previousRun'] != true && runtime.job(c.id) != null,
+    );
     return ListenableBuilder(
       listenable: runtime,
       // Reuse the completed group's tree on unrelated tool events. A manual
@@ -103,7 +105,13 @@ class _SubagentStepState extends State<_SubagentStep> {
               SubagentStatus.values.asNameMap()[row['status']] ??
                   SubagentStatus.interrupted,
           ]
-        : [for (final c in children) subagentStatus(c, runtime)];
+        : [
+            for (final c in children)
+              subagentStatus(
+                c,
+                c.subagent?['previousRun'] == true ? null : runtime,
+              ),
+          ];
     final done = states.where((s) => !s.active).length;
     final failures = states.where((s) => s == SubagentStatus.failed).length;
     final problems = states
@@ -118,7 +126,13 @@ class _SubagentStepState extends State<_SubagentStep> {
     final approvals = context
         .select<ToolApprovalService, List<ToolApprovalRequest>>(
           (a) => a.pendingRequests
-              .where((r) => children.any((c) => c.id == r.conversationId))
+              .where(
+                (r) => children.any(
+                  (c) =>
+                      c.id == r.conversationId &&
+                      c.subagent?['previousRun'] != true,
+                ),
+              )
               .toList(),
         );
     final expanded = approvals.isNotEmpty || (_expanded ?? !success);
@@ -223,7 +237,7 @@ class _SubagentStepState extends State<_SubagentStep> {
               isLast: widget.last && i == children.length - 1,
               key: ValueKey(c.id),
               child: c,
-              runtime: runtime,
+              runtime: c.subagent?['previousRun'] == true ? null : runtime,
               approvals: approvals
                   .where((r) => r.conversationId == c.id)
                   .toList(),
@@ -418,7 +432,7 @@ class _SubagentRowState extends State<_SubagentRow> {
               style: meta.copyWith(color: color),
             ),
           ),
-          if (status == SubagentStatus.interrupted && widget.runtime != null)
+          if (status.canContinue && widget.runtime != null)
             IosIconButton(
               icon: LucideIcons.play,
               size: 14,
@@ -427,6 +441,7 @@ class _SubagentRowState extends State<_SubagentRow> {
               onTap: () => widget.runtime!.followUp(
                 c,
                 ChatInputData(text: l.subagentContinuePrompt),
+                reportBack: true,
               ),
             ),
         ],

@@ -1372,11 +1372,8 @@ class ChatService extends ChangeNotifier {
     final index = _subagentsByParent ??= _indexSubagents();
     return [
       for (final id in index[parentId] ?? const <String>[])
-        if (getConversation(id) case final child?
-            when child.subagent != null &&
-                (messageId == null ||
-                    child.subagent!['message'] == messageId) &&
-                (callId == null || child.subagent!['call'] == callId))
+        if (getConversation(id)?.forSubagentCall(messageId, callId)
+            case final child?)
           child,
     ];
   }

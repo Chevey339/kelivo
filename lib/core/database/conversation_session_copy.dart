@@ -165,12 +165,18 @@ final class ConversationSessionCopy {
       final extras = Conversation.decodeExtras(row.read<String>('extras_json'));
       if (extras case {'subagent': final Map data}) {
         var changed = false;
-        for (final key in ['brief', 'gist', 'conclusion']) {
-          if (data[key] case final String text) {
-            final rewritten = worker._text(text);
-            if (rewritten != text) {
-              changed = true;
-              data[key] = rewritten;
+        for (final record in [
+          data,
+          data['originalReport'],
+          data['resumeReport'],
+        ].whereType<Map>()) {
+          for (final key in ['brief', 'gist', 'conclusion']) {
+            if (record[key] case final String text) {
+              final rewritten = worker._text(text);
+              if (rewritten != text) {
+                changed = true;
+                record[key] = rewritten;
+              }
             }
           }
         }

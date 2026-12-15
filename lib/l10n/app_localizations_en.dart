@@ -20980,7 +20980,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subagentConcurrency => 'Concurrent subtasks';
 
   @override
-  String get subagentRounds => 'Model requests per subtask';
+  String get subagentRounds => 'Model requests per run';
+
+  @override
+  String get subagentRoundsHelp =>
+      'For multi-round tasks, the last request is reserved for reporting. At the limit, the main assistant can resume the task once with a fresh request budget.';
 
   @override
   String get subagentModelChoices => 'Model overrides';
@@ -21059,7 +21063,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subagentStop => 'Stop subtask';
 
   @override
-  String get subagentContinue => 'Continue subtask';
+  String get subagentContinue =>
+      'Continue and report back to the main assistant';
 
   @override
   String get subagentFollowUp => 'Ask a follow-up';

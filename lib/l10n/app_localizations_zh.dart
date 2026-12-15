@@ -19704,7 +19704,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subagentConcurrency => '同时运行';
 
   @override
-  String get subagentRounds => '单个任务的请求轮数上限';
+  String get subagentRounds => '每次运行的请求轮数上限';
+
+  @override
+  String get subagentRoundsHelp =>
+      '多轮任务会预留最后一轮汇报结果。达到上限后，主助手可以继续该任务一次，请求轮数重新计算。';
 
   @override
   String get subagentModelChoices => '可指定的模型';
@@ -19771,7 +19775,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subagentStop => '停止子任务';
 
   @override
-  String get subagentContinue => '继续子任务';
+  String get subagentContinue => '继续子任务并向主助手汇报';
 
   @override
   String get subagentFollowUp => '接着问子代理';
@@ -39520,7 +39524,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get subagentConcurrency => '同时运行';
 
   @override
-  String get subagentRounds => '单个任务的请求轮数上限';
+  String get subagentRounds => '每次运行的请求轮数上限';
+
+  @override
+  String get subagentRoundsHelp =>
+      '多轮任务会预留最后一轮汇报结果。达到上限后，主助手可以继续该任务一次，请求轮数重新计算。';
 
   @override
   String get subagentModelChoices => '可指定的模型';
@@ -39587,7 +39595,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get subagentStop => '停止子任务';
 
   @override
-  String get subagentContinue => '继续子任务';
+  String get subagentContinue => '继续子任务并向主助手汇报';
 
   @override
   String get subagentFollowUp => '接着问子代理';
@@ -59457,7 +59465,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentConcurrency => '同時執行';
 
   @override
-  String get subagentRounds => '每個子任務的模型請求次數';
+  String get subagentRounds => '每次執行的請求輪數上限';
+
+  @override
+  String get subagentRoundsHelp =>
+      '多輪任務會預留最後一輪用於回報結果。達到上限後，主助手可以繼續該任務一次，請求輪數重新計算。';
 
   @override
   String get subagentModelChoices => '可指定的模型';
@@ -59529,7 +59541,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentStop => '停止子任務';
 
   @override
-  String get subagentContinue => '繼續子任務';
+  String get subagentContinue => '繼續子任務並向主助手匯報';
 
   @override
   String get subagentFollowUp => '接著問子代理';
@@ -59564,7 +59576,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subagentGone => '這個子任務已移除。';
 
   @override
-  String get subagentContinuePrompt => '請從現有進度繼續完成子任務，並交回結論。';
+  String get subagentContinuePrompt => '請從已有進度繼續完成子任務，並交回結論。';
 
   @override
   String get subagentUsagePurpose => '子任務';

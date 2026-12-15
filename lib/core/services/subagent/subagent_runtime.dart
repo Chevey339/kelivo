@@ -20,6 +20,7 @@ import '../../../features/chat/utils/thinking_tag_parser.dart';
 import '../chat/chat_service.dart';
 import '../api/tool_call_cancellation.dart';
 import 'delegation.dart';
+import 'subagent_budget.dart';
 
 // Preserve recordings and pasted attachments when several follow-ups arrive
 // before the job can start its next model turn.
@@ -39,16 +40,25 @@ typedef SubagentToolActivity = ({
 });
 
 class SubagentJob extends ChangeNotifier {
-  SubagentJob(this.child, this.input, this.maxRequests);
+  SubagentJob(
+    this.child,
+    this.input,
+    int maxRequests, {
+    this.manual = false,
+    this.reportBack = false,
+  }) : budget = SubagentBudget(maxRequests);
+  final bool manual, reportBack;
+  // The child keeps its original owner for deletion. The latest call owns
+  // delivery (including an explicit Continue from the child transcript).
   final Conversation child;
+  late final assignment = child.latestAssignment;
   ChatInputData input;
-  final int maxRequests;
+  final SubagentBudget budget;
   final done = Completer<Map<String, dynamic>>();
   SubagentStatus status = SubagentStatus.queued;
   SubagentStatus? _stopReason;
   bool get stopped => _stopReason != null;
-  bool limited = false;
-  int requests = 0;
+  bool get limited => budget.limited;
   final _tools = <Object, SubagentToolActivity>{};
   SubagentToolActivity? _recentTool;
   SubagentToolActivity? get displayedTool =>
@@ -64,6 +74,7 @@ class SubagentJob extends ChangeNotifier {
 
   ChatInputData? steering;
   String? preparationError;
+  bool failedWithoutText = false;
   String? messageId;
   DateTime? started;
   Future<void>? cancelling;
@@ -108,6 +119,7 @@ class SubagentJob extends ChangeNotifier {
     Map<String, dynamic> arguments, {
     String? id,
   }) {
+    budget.hasToolActivity = true;
     // Retain only the display fields, never a file body, command output or image.
     final last = _recentTool;
     final activity = (
@@ -150,11 +162,7 @@ class SubagentJob extends ChangeNotifier {
 
   void beforeRequest() {
     if (stopped) throw StateError('Subtask stopped');
-    if (requests >= maxRequests) {
-      limited = true;
-      throw StateError('Subtask model request limit reached');
-    }
-    requests++;
+    budget.beforeRequest();
   }
 }
 
@@ -169,6 +177,8 @@ class _Batch {
   );
   final String signature;
   final String parent, message, group, call;
+  ({String message, String group})? originalOwner;
+  String? manualChildId;
   final id = const Uuid().v4();
   final bool background;
   SubagentStatus? stopReason;
@@ -191,6 +201,7 @@ class SubagentRuntime extends ChangeNotifier {
     required this.send,
     required this.cancel,
     required this.deliver,
+    this.canReportBack,
     this.onBackgroundCompleted,
   });
   final ChatService chat;
@@ -203,6 +214,7 @@ class SubagentRuntime extends ChangeNotifier {
   final Map<String, SubagentModel> Function()? modelChoices;
   final Future<ChatMessage> Function(SubagentJob job, ChatInputData input) send;
   final Future<void> Function(String child) cancel;
+  final Future<bool> Function(SubagentJob job)? canReportBack;
   final Future<void> Function(Conversation parent)? onBackgroundCompleted;
   final Future<bool> Function(
     String parent,
@@ -214,6 +226,7 @@ class SubagentRuntime extends ChangeNotifier {
 
   final _queue = Queue<SubagentJob>();
   final _active = <String, SubagentJob>{};
+  final _claiming = <String>{};
   final _batches = <(String, String), _Batch>{};
   final _reports = <String, List<(_Batch, String)>>{};
   final _delivering = <String>{};
@@ -229,11 +242,11 @@ class SubagentRuntime extends ChangeNotifier {
   SubagentJob? job(String id) => _active[id];
   bool isDelegationActive(String parent, String messageId, String callId) =>
       _batches.containsKey((messageId, callId)) ||
-      shouldDeliver(parent, messageId, callId);
+      pendingReport(parent, messageId, callId) != null;
   Iterable<SubagentJob> backgroundJobs(String parent) => _active.values.where(
     (j) =>
         j.child.subagent?['parent'] == parent &&
-        j.child.subagent?['background'] == true,
+        j.assignment['background'] == true,
   );
 
   SubagentStatus status(Conversation child) {
@@ -285,7 +298,13 @@ class SubagentRuntime extends ChangeNotifier {
             jsonEncode([
               arguments['background'] == true,
               for (final task in tasks)
-                [task.agent, task.title, task.prompt, ?task.model],
+                [
+                  task.agent,
+                  task.title,
+                  task.prompt,
+                  ?task.model,
+                  if (task.resume != null) {'resume': task.resume},
+                ],
             ]),
           ),
         )
@@ -325,10 +344,81 @@ class SubagentRuntime extends ChangeNotifier {
         return result;
       }
       final jobs = <SubagentJob>[];
+      final binding = {
+        'batch': batch.id,
+        'signature': signature,
+        'message': message,
+        'group': batch.group,
+        'call': call,
+        'background': batch.background,
+        'parentProvider': model.providerKey,
+        'parentModel': model.modelId,
+      };
       for (final (index, task) in tasks.indexed) {
         final general = task.agent == Delegation.general;
         final target = roster[task.agent]!;
         final defaultRoute = general ? model : modelFor(target);
+        if (task.resume case final handle?) {
+          final child = chat
+              .subtasksFor(parent.id)
+              .where((c) => c.subagent?['agentId'] == handle)
+              .singleOrNull;
+          final data = child?.subagent;
+          final selected = data?['selectedModel'];
+          final allowed = selected == null ? defaultRoute : current[selected];
+          if (child == null ||
+              data == null ||
+              data['parent'] != parent.id ||
+              data['caller'] != assistant.id ||
+              data['parentAssistant'] != parent.assistantId ||
+              data['agent'] != task.agent ||
+              child.assistantId != target.id ||
+              !matchesParentContext(child, parent, target) ||
+              (data['unattended'] == true) != unattended ||
+              data['status'] != SubagentStatus.limited.name ||
+              data['canResume'] != true ||
+              data['resume'] != null ||
+              allowed == null ||
+              child.chatModelProvider != allowed.providerKey ||
+              child.chatModelId != allowed.modelId ||
+              _active.containsKey(child.id) ||
+              !_claiming.add(child.id)) {
+            throw const FormatException(
+              'This subtask cannot be resumed. Use the available partial results.',
+            );
+          }
+          final id = child.id;
+          try {
+            batch.originalOwner = child.subagentOwner;
+            await chat.updateConversationExtras(id, (extras) {
+              final saved = extras['subagent'] as Map;
+              return {
+                ...extras,
+                'subagent': {
+                  ...saved,
+                  'originalReport': _snapshot(saved),
+                  'resume': binding,
+                  'canResume': false,
+                  'status': SubagentStatus.queued.name,
+                }..remove('conclusion'),
+              };
+            });
+            final resumed = chat.getConversation(id);
+            if (resumed?.subagent?['resume'] == null) {
+              throw StateError('Subagent unavailable');
+            }
+            jobs.add(
+              SubagentJob(
+                resumed!,
+                ChatInputData(text: task.prompt),
+                maxRequests(),
+              ),
+            );
+          } finally {
+            _claiming.remove(id);
+          }
+          continue;
+        }
         final route = task.model == null ? defaultRoute : models[task.model]!;
         final child = Conversation(
           title: task.title,
@@ -346,11 +436,10 @@ class SubagentRuntime extends ChangeNotifier {
             'subagent': {
               'parent': parent.id,
               'shareParentFiles': true,
-              'batch': batch.id,
-              'signature': signature,
-              'message': message,
-              'group': parentGroup ?? message,
-              'call': call,
+              ...binding,
+              // Local row IDs may change during a backup merge. This handle
+              // stays valid in the model's original tool messages and arguments.
+              'agentId': '${batch.id}.$index',
               'order': index,
               'agent': task.agent,
               'name': target.name,
@@ -363,10 +452,7 @@ class SubagentRuntime extends ChangeNotifier {
               },
               'parentAssistant': parent.assistantId,
               'caller': assistant.id,
-              'parentProvider': model.providerKey,
-              'parentModel': model.modelId,
               'brief': task.prompt,
-              'background': batch.background,
               if (unattended) 'unattended': true,
               'status': SubagentStatus.queued.name,
             },
@@ -376,9 +462,11 @@ class SubagentRuntime extends ChangeNotifier {
           SubagentJob(child, ChatInputData(text: task.prompt), maxRequests()),
         );
       }
-      await chat.createSubtasks(parent.id, message, [
-        for (final j in jobs) j.child,
-      ]);
+      if (tasks.first.resume == null) {
+        await chat.createSubtasks(parent.id, message, [
+          for (final j in jobs) j.child,
+        ]);
+      }
       for (final j in jobs) {
         j._stopReason = batch.stopReason;
         _active[j.child.id] = j;
@@ -412,26 +500,70 @@ class SubagentRuntime extends ChangeNotifier {
     return batch.ready.future;
   }
 
+  static bool matchesParentContext(
+    Conversation child,
+    Conversation parent,
+    Assistant target,
+  ) {
+    final workspace = WorkspaceBinding.fromExtras(child.extras);
+    final current = WorkspaceBinding.fromExtras(parent.extras);
+    if (workspace.workspaceId != current.workspaceId ||
+        workspace.cwd != current.cwd) {
+      return false;
+    }
+    if (child.subagent?['agent'] != Delegation.general) return true;
+    Set<String>? skills(Conversation c) =>
+        (SkillsBinding.fromExtras(c.extras).skillIds ?? target.skillIds)
+            ?.toSet();
+    return setEquals(skills(child), skills(parent)) &&
+        setEquals(
+          ConversationMcpSettings.effectiveServerIds(target, child).toSet(),
+          ConversationMcpSettings.effectiveServerIds(target, parent).toSet(),
+        );
+  }
+
+  // A follow-up must not replace the answer to an earlier tool call, or
+  // publish a private reply into the parent on history reconstruction.
+  static Map<String, dynamic> _snapshot(Map data) => {
+    for (final key in [
+      'batch',
+      'status',
+      'lastMessage',
+      'conclusion',
+      'gist',
+      'durationMs',
+      'tokens',
+      'canResume',
+    ])
+      key: data[key],
+  };
+
   Future<Map<String, dynamic>> _savedReport(Conversation c) async {
-    final data = c.subagent!;
+    final data = c.delegationReport;
+    final saved = SubagentStatus.values.asNameMap()[data['status']];
+    final state = saved == null || saved.active
+        ? SubagentStatus.interrupted
+        : saved;
     var text = data['conclusion'] as String?;
     final id = data['lastMessage'];
     if (text == null && id is String) {
       final message = chat.isTemporaryConversation(c.id)
           ? chat.getMessages(c.id).where((m) => m.id == id).firstOrNull
           : await chat.chatRepositoryOrNull?.getMessage(id);
-      text = message == null
+      text = message == null || message.conversationId != c.id
           ? null
           : Delegation.conclusion(
               message,
-              partial: status(c) != SubagentStatus.completed,
+              partial: state != SubagentStatus.completed,
             );
     }
     return {
       'id': c.id,
+      'agentId': data['agentId'],
       'title': c.title,
       'agent': data['agent'],
-      'status': status(c).name,
+      'status': state.name,
+      'canResume': data['canResume'] == true,
       'durationMs': data['durationMs'],
       'tokens': data['tokens'],
       'model': c.chatModelId,
@@ -444,14 +576,7 @@ class SubagentRuntime extends ChangeNotifier {
   ClientToolResult _result(List<Map<String, dynamic>> reports) =>
       ClientToolResult(
         jsonEncode([
-          for (final r in reports)
-            {
-              'title': r['title'],
-              'agent': r['agent'],
-              if (r['selectedModel'] != null) 'model': r['selectedModel'],
-              'status': r['status'],
-              'conclusion': r['conclusion'],
-            },
+          for (final r in reports) Delegation.result(r['title'] as String, r),
         ]),
         metadata: {
           'subagents': [
@@ -469,32 +594,44 @@ class SubagentRuntime extends ChangeNotifier {
     if (!batch.background) {
       batch.ready.complete(result);
     } else if (!batch.stopped) {
-      final parent = chat.getConversation(batch.parent);
-      if (parent != null) {
-        (_reports[batch.parent] ??= []).add((batch, result.content));
-        unawaited(drainReports(batch.parent));
-        final notify = onBackgroundCompleted;
-        if (notify != null) {
-          unawaited(
-            Future<void>.sync(() => notify(parent)).catchError((Object e) {
-              debugPrint('Subagent notification failed: ${e.runtimeType}');
-            }),
-          );
-        }
-      }
+      _queueReport(batch, result.content);
     }
     _batches.remove((batch.message, batch.call));
     batch.ended.complete();
   }
 
+  void _queueReport(_Batch batch, String content) {
+    final parent = chat.getConversation(batch.parent);
+    if (parent == null) return;
+    (_reports[batch.parent] ??= []).add((batch, content));
+    unawaited(drainReports(batch.parent));
+    final notify = onBackgroundCompleted;
+    if (notify != null) {
+      unawaited(
+        Future<void>.sync(() => notify(parent)).catchError((Object e) {
+          debugPrint('Subagent notification failed: ${e.runtimeType}');
+        }),
+      );
+    }
+  }
+
   bool hasPendingReport(String parent, String batchId) =>
       _reports[parent]?.any((r) => !r.$1.stopped && r.$1.id == batchId) == true;
 
-  bool shouldDeliver(String parent, String message, String call) =>
-      _reports[parent]?.any(
-        (r) => !r.$1.stopped && r.$1.message == message && r.$1.call == call,
-      ) ==
-      true;
+  ({String id, String? manualChildId})? pendingReport(
+    String parent,
+    String message,
+    String call,
+  ) {
+    final reports = _reports[parent];
+    if (reports == null) return null;
+    for (final (batch, _) in reports) {
+      if (!batch.stopped && batch.message == message && batch.call == call) {
+        return (id: batch.id, manualChildId: batch.manualChildId);
+      }
+    }
+    return null;
+  }
 
   Future<void> drainReports(String parent) async {
     final list = _reports[parent];
@@ -628,41 +765,55 @@ class SubagentRuntime extends ChangeNotifier {
 
   Future<void> _run(SubagentJob job) async {
     final id = job.child.id;
+    final assignment = job.assignment;
+    var saveOutcome = !job.manual;
     final started = DateTime.now();
     job.started = started;
     var conclusion = '';
     var tokens = job.child.subagent?['tokens'] as int? ?? 0;
     String? lastMessage;
     try {
-      if (job.child.subagent?['status'] != SubagentStatus.queued.name &&
-          !job.stopped) {
-        await chat.updateConversationExtras(
-          id,
-          (extras) => {
-            ...extras,
-            if (extras['subagent'] case final Map data)
-              'subagent': {...data, 'status': 'running'},
-          },
-        );
+      if (job.reportBack &&
+          !job.stopped &&
+          canReportBack != null &&
+          !await canReportBack!(job)) {
+        job._stopReason ??= SubagentStatus.stopped;
+      }
+      if (job.manual && !job.stopped) {
+        await chat.updateConversationExtras(id, (extras) {
+          final data = Map<String, dynamic>.from(extras['subagent'] as Map);
+          final key = data['resume'] == null
+              ? 'originalReport'
+              : 'resumeReport';
+          data.putIfAbsent(key, () => _snapshot(data));
+          data['status'] = 'running';
+          data['canResume'] = false;
+          return {...extras, 'subagent': data};
+        });
+        saveOutcome = true;
       }
       while (!job.stopped && !job.limited) {
         job.status = SubagentStatus.running;
         if (!job.ownsSlot) await _acquire(job);
         if (job.stopped) break;
         job.preparationError = null;
+        job.failedWithoutText = false;
         final response = await send(job, job.input);
         lastMessage = response.id;
         tokens += response.totalTokens ?? 0;
-        final answer = Delegation.conclusion(
-          response,
-          partial:
-              job.stopped ||
-              job.limited ||
-              response.generationState == GenerationRunState.failed,
-        );
+        final failed = response.generationState == GenerationRunState.failed;
+        final answer =
+            failed && job.failedWithoutText && job.budget.hasToolActivity
+            ? job.budget.progress('')
+            : Delegation.conclusion(
+                response,
+                partial: job.stopped || failed,
+                onMissing: job.limited || failed && job.budget.hasToolActivity
+                    ? job.budget.progress
+                    : null,
+              );
         if (answer.isNotEmpty) conclusion = answer;
-        if (response.generationState == GenerationRunState.failed &&
-            job.preparationError != null) {
+        if (failed && job.preparationError != null) {
           conclusion = job.preparationError!;
         }
         if (job.cancelling case final cancellation?) await cancellation;
@@ -682,13 +833,21 @@ class SubagentRuntime extends ChangeNotifier {
       }
     } catch (e) {
       job.status = SubagentStatus.failed;
-      conclusion = e.toString();
+      conclusion = job.limited ? job.budget.progress(conclusion) : e.toString();
     }
     if (job.limited) job.status = SubagentStatus.limited;
     if (job._stopReason case final reason?) job.status = reason;
     final report = Delegation.report(conclusion);
+    final canResume =
+        job.status == SubagentStatus.limited &&
+        !job.manual &&
+        assignment['resume'] == null;
+    final gist = truncateHeadUtf16Safe(
+      job.budget.progressPreview ?? conclusion,
+      220,
+    ).split('\n').first;
     try {
-      if (chat.getConversation(id)?.subagent != null) {
+      if (saveOutcome && chat.getConversation(id)?.subagent != null) {
         await chat.updateConversationExtras(
           id,
           (extras) => {
@@ -700,13 +859,14 @@ class SubagentRuntime extends ChangeNotifier {
                       k == 'conclusion' || k == 'brief' && lastMessage != null,
                 )),
                 'status': job.status.name,
-                if (data['background'] == true || lastMessage == null)
+                'canResume': canResume,
+                if (assignment['background'] == true ||
+                    lastMessage == null ||
+                    job.limited ||
+                    job.status == SubagentStatus.failed)
                   'conclusion': report,
                 if (lastMessage != null) 'lastMessage': lastMessage,
-                'gist': truncateHeadUtf16Safe(
-                  conclusion,
-                  220,
-                ).split('\n').first,
+                'gist': gist,
                 'tokens': tokens,
                 'assignmentMs':
                     data['assignmentMs'] ??
@@ -724,8 +884,9 @@ class SubagentRuntime extends ChangeNotifier {
     } finally {
       _active.remove(id);
       _withdrawResume(job);
-      job.done.complete({
+      final result = <String, dynamic>{
         'id': id,
+        'agentId': assignment['agentId'],
         'title': job.child.title,
         'agent': job.child.subagent?['agent'],
         'status': job.status.name,
@@ -734,11 +895,30 @@ class SubagentRuntime extends ChangeNotifier {
         'model': job.child.chatModelId,
         if (job.child.subagent?['selectedModel'] case final String selected)
           'selectedModel': selected,
-        'gist': truncateHeadUtf16Safe(conclusion, 220).split('\n').first,
+        'canResume': canResume,
+        'gist': gist,
         'conclusion': job.status == SubagentStatus.failed
             ? Delegation.report(conclusion)
             : report,
-      });
+      };
+      job.done.complete(result);
+      if (assignment case {
+        'parent': final String parent,
+        'message': final String message,
+        'call': final String call,
+      } when job.reportBack && !job.stopped && job.budget.requests > 0) {
+        final batch = _Batch(
+          parent,
+          message,
+          assignment['group'] as String? ?? message,
+          call,
+          true,
+          '',
+        );
+        batch.originalOwner = job.child.subagentOwner;
+        batch.manualChildId = id;
+        _queueReport(batch, _result([result]).content);
+      }
       notifyListeners();
       job.dispose();
     }
@@ -778,11 +958,14 @@ class SubagentRuntime extends ChangeNotifier {
         ? SubagentStatus.interrupted
         : SubagentStatus.stopped;
     final ended = <Future<void>>[];
+    bool anchors(Object? message, Object? ownerGroup) =>
+        (messages == null || messages.contains(message)) &&
+        (group == null || group == ownerGroup);
     bool matches(_Batch b) =>
         b.parent == parent &&
         (!backgroundOnly || b.background) &&
-        (messages == null || messages.contains(b.message)) &&
-        (group == null || b.group == group);
+        (anchors(b.message, b.group) ||
+            anchors(b.originalOwner?.message, b.originalOwner?.group));
     // The background bar lists running work only. Finished batches waiting
     // for the parent to become idle still own their reports.
     if (!backgroundOnly) {
@@ -800,11 +983,11 @@ class SubagentRuntime extends ChangeNotifier {
       ended.add(b.ended.future);
     }
     for (final j in _active.values.toList()) {
-      if (j.child.subagent?['parent'] == parent &&
-          (!backgroundOnly || j.child.subagent?['background'] == true) &&
-          (messages == null ||
-              messages.contains(j.child.subagent?['message'])) &&
-          (group == null || j.child.subagent?['group'] == group)) {
+      final owner = j.child.subagent!;
+      if (owner['parent'] == parent &&
+          (!backgroundOnly || j.assignment['background'] == true) &&
+          (anchors(j.assignment['message'], j.assignment['group']) ||
+              anchors(owner['message'], owner['group']))) {
         ended.add(j.done.future.then((_) {}));
         _stop(j.child.id, reason);
       }
@@ -837,12 +1020,22 @@ class SubagentRuntime extends ChangeNotifier {
       stopParent(parent, interrupted: true),
   ]);
 
-  bool followUp(Conversation child, ChatInputData input) {
-    if (input.isEmpty || chat.getConversation(child.id)?.subagent == null) {
+  bool followUp(
+    Conversation child,
+    ChatInputData input, {
+    bool reportBack = false,
+  }) {
+    final current = chat.getConversation(child.id);
+    if (input.isEmpty ||
+        current == null ||
+        current.subagent == null ||
+        _claiming.contains(child.id) ||
+        reportBack && !status(current).canContinue) {
       return false;
     }
     final j = job(child.id);
     if (j != null) {
+      if (reportBack) return false;
       if (j.stopped || j.limited || !j.status.active) return false;
       if (j.status == SubagentStatus.queued) {
         j.input = joinSubagentInputs(j.input, input);
@@ -855,7 +1048,13 @@ class SubagentRuntime extends ChangeNotifier {
       }
       return true;
     }
-    final next = SubagentJob(child, input, maxRequests());
+    final next = SubagentJob(
+      current,
+      input,
+      maxRequests(),
+      manual: true,
+      reportBack: reportBack,
+    );
     _active[child.id] = next;
     _queue.add(next);
     _pump();

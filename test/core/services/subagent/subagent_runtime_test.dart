@@ -50,14 +50,11 @@ class _Chat extends Fake implements ChatService {
     String parentId, {
     String? messageId,
     String? callId,
-  }) => conversations.values
-      .where(
-        (c) =>
-            c.subagent?['parent'] == parentId &&
-            (messageId == null || c.subagent?['message'] == messageId) &&
-            (callId == null || c.subagent?['call'] == callId),
-      )
-      .toList();
+  }) => [
+    for (final c in conversations.values)
+      if (c.subagent?['parent'] == parentId)
+        if (c.forSubagentCall(messageId, callId) case final child?) child,
+  ];
   @override
   Future<void> updateConversationExtras(
     String id,
@@ -84,6 +81,333 @@ void main() {
     ],
     'background': background,
   };
+
+  test(
+    'a limited task resumes once under its owner and replays either call without rerunning',
+    () async {
+      final chat = _Chat()..write.complete();
+      chat.conversations[parent.id] = parent;
+      final sent = <String>[];
+      final reports = <String>[];
+      final occupying = Completer<void>();
+      final release = Completer<void>();
+      final runtime = SubagentRuntime(
+        chat: chat,
+        concurrency: () => 1,
+        maxRequests: () => 1,
+        assistants: () => [parentAssistant],
+        modelFor: (_) => model,
+        send: (job, input) async {
+          if (input.text == 'occupy') {
+            occupying.complete();
+            await release.future;
+            return ChatMessage(
+              role: 'assistant',
+              conversationId: job.child.id,
+              content: 'done',
+            );
+          }
+          sent.add(job.child.id);
+          job.beforeRequest();
+          job.budget.recordResult('read_file', {
+            'path': 'src/${sent.length}.dart',
+          });
+          expect(job.beforeRequest, throwsStateError);
+          final reply = ChatMessage(
+            role: 'assistant',
+            conversationId: job.child.id,
+            totalTokens: 10,
+            parts: [
+              const ReasoningPart('private thoughts'),
+              TextPart(input.text),
+              const ToolCallPart(
+                '{"name":"read_file","content":"private file body"}',
+              ),
+              const AssistantRoundEndPart(),
+            ],
+          );
+          (chat.messages[job.child.id] ??= []).add(reply);
+          return reply;
+        },
+        cancel: (_) async {},
+        deliver: (_, message, call, report) async {
+          expect(message, 'm2');
+          expect(call, 'next');
+          reports.add(report);
+          return true;
+        },
+      );
+      Future<ClientToolResult> run(
+        String call, {
+        String? resume,
+        Conversation? owner,
+        bool scheduled = false,
+        SubagentModel? route,
+        String? prompt,
+      }) => runtime.delegate(
+        parent: owner ?? parent,
+        message: call == 'occupy'
+            ? 'separate'
+            : resume == null
+            ? 'm'
+            : 'm2',
+        call: call,
+        assistant: parentAssistant,
+        model: route ?? model,
+        unattended: scheduled,
+        arguments: {
+          'tasks': [
+            {
+              'agent': 'general',
+              'title': 'Review',
+              'prompt': prompt ?? call,
+              'resume': ?resume,
+            },
+          ],
+        },
+      );
+      final first = await run('first');
+      final result = (jsonDecode(first.content) as List).single;
+      final handle = result['agentId'] as String;
+      final id = sent.single;
+      expect(result['partial'], isTrue);
+      expect(result['canResume'], isTrue);
+      expect(result['conclusion'], contains('src/1.dart'));
+      expect(first.content, isNot(contains('private')));
+      await expectLater(
+        run(
+          'wrong-parent',
+          resume: handle,
+          owner: Conversation(title: 'Other', assistantId: 'a'),
+        ),
+        throwsFormatException,
+      );
+      await expectLater(
+        run('scheduled', resume: handle, scheduled: true),
+        throwsFormatException,
+      );
+      await expectLater(
+        run(
+          'other-route',
+          resume: handle,
+          route: (providerKey: 'other', modelId: 'm'),
+        ),
+        throwsFormatException,
+      );
+      final second = run('next', resume: handle);
+      final duplicate = run('next', resume: handle);
+      await expectLater(
+        run('concurrent', resume: handle),
+        throwsFormatException,
+      );
+      final continued = await second;
+      expect((await duplicate).content, continued.content);
+      expect(
+        (jsonDecode(continued.content) as List).single['canResume'],
+        isFalse,
+      );
+      expect(continued.content, contains('src/2.dart'));
+      await expectLater(run('third', resume: handle), throwsFormatException);
+      expect((await run('first')).content, first.content);
+      expect((await run('next', resume: handle)).content, continued.content);
+      await expectLater(
+        run('next', resume: handle, prompt: 'different'),
+        throwsFormatException,
+      );
+      expect(sent, [id, id]);
+      expect(chat.subtasksFor(parent.id), hasLength(1));
+      final child = chat.getConversation(id)!;
+      final occupied = run('occupy');
+      await occupying.future;
+      runtime.followUp(
+        child,
+        const ChatInputData(text: 'cancel before dispatch'),
+      );
+      final queued = runtime.job(id)!;
+      expect(queued.status, SubagentStatus.queued);
+      runtime.stop(id);
+      await queued.done.future;
+      expect((await run('next', resume: handle)).content, continued.content);
+      release.complete();
+      await occupied;
+      expect(child.subagent!['tokens'], 20);
+      for (final m in ['m', 'm2']) {
+        final view = chat.subtasksFor(parent.id, messageId: m).single;
+        expect(view.subagent!['tokens'], 10);
+        expect(chat.subtasksFor(parent.id, messageId: m).single, same(view));
+      }
+      expect(
+        runtime.followUp(
+          child,
+          const ChatInputData(text: 'Finish'),
+          reportBack: true,
+        ),
+        isTrue,
+      );
+      expect(
+        runtime.followUp(
+          child,
+          const ChatInputData(text: 'Finish'),
+          reportBack: true,
+        ),
+        isFalse,
+      );
+      await runtime.job(id)!.done.future;
+      expect(reports.single, contains('Finish'));
+      expect(
+        runtime.followUp(child, const ChatInputData(text: 'Private question')),
+        isTrue,
+      );
+      await runtime.job(id)!.done.future;
+      expect(reports, hasLength(1));
+      expect((await run('first')).content, first.content);
+      expect((await run('next', resume: handle)).content, continued.content);
+      expect(sent, [id, id, id, id]);
+    },
+  );
+
+  for (final duringClaim in [true, false]) {
+    test(
+      'removing the original delegation stops a later background continuation (claim=$duringClaim)',
+      () async {
+        final chat = _Chat()..write.complete();
+        chat.conversations[parent.id] = parent;
+        final started = Completer<void>();
+        final release = Completer<void>();
+        final delivered = <String>[];
+        final runtime = SubagentRuntime(
+          chat: chat,
+          concurrency: () => 1,
+          maxRequests: () => 1,
+          assistants: () => [parentAssistant],
+          modelFor: (_) => model,
+          send: (job, input) async {
+            if (input.text == 'original') {
+              job.beforeRequest();
+              expect(job.beforeRequest, throwsStateError);
+            } else {
+              job.messageId = 'active';
+              started.complete();
+              await release.future;
+            }
+            return ChatMessage(
+              role: 'assistant',
+              conversationId: job.child.id,
+              content: input.text,
+            );
+          },
+          cancel: (_) async => release.complete(),
+          deliver: (_, _, _, report) async {
+            delivered.add(report);
+            return true;
+          },
+        );
+        await runtime.delegate(
+          parent: parent,
+          message: 'm1',
+          parentGroup: 'g1',
+          call: 'c1',
+          assistant: parentAssistant,
+          model: model,
+          arguments: args(['original']),
+        );
+        final child = chat.subtasksFor(parent.id).single;
+        final resumed = runtime.delegate(
+          parent: parent,
+          message: 'm2',
+          parentGroup: 'g2',
+          call: 'c2',
+          assistant: parentAssistant,
+          model: model,
+          arguments: {
+            'background': true,
+            'tasks': [
+              {
+                'agent': 'general',
+                'title': 'Review',
+                'prompt': 'remaining',
+                'resume': child.subagent!['agentId'],
+              },
+            ],
+          },
+        );
+        if (!duringClaim) await started.future;
+        await runtime.removing(
+          parent.id,
+          messages: duringClaim ? {'m1'} : null,
+          group: duringClaim ? null : 'g1',
+        );
+        await resumed;
+        expect(started.isCompleted, !duringClaim);
+        expect(runtime.hasWork, isFalse);
+        expect(delivered, isEmpty);
+        expect(
+          runtime.status(chat.getConversation(child.id)!),
+          SubagentStatus.stopped,
+        );
+      },
+    );
+  }
+
+  test('resume rejects ambiguous tasks, invalid IDs and model changes', () {
+    final roster = Delegation.roster(parentAssistant, const []);
+    final task = {
+      'agent': 'general',
+      'title': 'Task',
+      'prompt': 'Continue',
+      'resume': 'id',
+    };
+    for (final tasks in [
+      [task, task],
+      [
+        {...task, 'resume': ' '},
+      ],
+      [
+        {...task, 'resume': null},
+      ],
+      [
+        {...task, 'model': 'Writer'},
+      ],
+    ]) {
+      expect(
+        () => Delegation.parse({'tasks': tasks}, roster, models: ['Writer']),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test(
+    'continuation cannot retain revoked parent tools or workspace access',
+    () {
+      final owner = parentAssistant.copyWith(
+        allowConversationMcp: true,
+        mcpServerIds: ['server'],
+      );
+      final child = parent.copyWith(
+        extras: {
+          'subagent': {'agent': 'general'},
+        },
+      );
+      expect(
+        SubagentRuntime.matchesParentContext(child, parent, owner),
+        isTrue,
+      );
+      for (final changed in [
+        parent.copyWith(extras: {'mcp.override': true}, mcpServerIds: []),
+        parent.copyWith(
+          extras: {
+            'skills.ids': ['other'],
+          },
+        ),
+        parent.copyWith(extras: {'workspace.id': 'other'}),
+      ]) {
+        expect(
+          SubagentRuntime.matchesParentContext(child, changed, owner),
+          isFalse,
+        );
+      }
+    },
+  );
 
   test('general defaults on and stays disabled after saving the assistant', () {
     final existing = Assistant.fromJson(

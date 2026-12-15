@@ -27137,9 +27137,13 @@
   "@subagentConcurrency": {
     "description": "Global limit on simultaneously executing subagent tasks in delegation settings."
   },
-  "subagentRounds": "Model requests per subtask",
+  "subagentRounds": "Model requests per run",
   "@subagentRounds": {
-    "description": "Global request budget per delegated task before returning partial results."
+    "description": "Global model request limit for each run of a delegated task, including a final text-only request on long tasks. A continuation starts a new run."
+  },
+  "subagentRoundsHelp": "For multi-round tasks, the last request is reserved for reporting. At the limit, the main assistant can resume the task once with a fresh request budget.",
+  "@subagentRoundsHelp": {
+    "description": "Footer below the shared run settings in Assistant settings > Delegation. Explain when a subagent wraps up, and that the parent assistant may continue a limited task once with a new allowance. Explicit user continuations remain available."
   },
   "subagentModelChoices": "Model overrides",
   "@subagentModelChoices": {
@@ -27216,9 +27220,9 @@
   "@subagentStop": {
     "description": "Tooltip for stopping one subagent while its siblings continue."
   },
-  "subagentContinue": "Continue subtask",
+  "subagentContinue": "Continue and report back to the main assistant",
   "@subagentContinue": {
-    "description": "Action to explicitly resume an interrupted subtask."
+    "description": "Tooltip on the play button in a delegation card and subtask details. Explicitly continue an interrupted or request-limited task and send the new result back to the parent assistant."
   },
   "subagentFollowUp": "Ask a follow-up",
   "@subagentFollowUp": {
@@ -27267,7 +27271,7 @@
   },
   "subagentContinuePrompt": "Continue the assigned task from the existing work and return your conclusion.",
   "@subagentContinuePrompt": {
-    "description": "Instruction sent when the user explicitly resumes an interrupted task."
+    "description": "Instruction sent to a subagent when the user resumes an interrupted or request-limited task with its existing conversation history."
   },
   "subagentUsagePurpose": "Subtask",
   "@subagentUsagePurpose": {

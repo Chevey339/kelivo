@@ -446,7 +446,7 @@ const settingFields = {
     max: 8,
   ),
   'max-requests': ControlOption(
-    'Limit model requests per new subtask to a positive integer.',
+    'Limit model requests per subtask run to a positive integer. The parent may resume a limited task once with a fresh budget.',
     kind: ValueKind.integer,
     min: 1,
   ),

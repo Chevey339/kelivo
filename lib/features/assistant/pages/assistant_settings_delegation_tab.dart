@@ -244,6 +244,7 @@ class _DelegationTabState extends State<_DelegationTab> {
               ],
             ],
           ),
+          IosSectionFooter(text: l.subagentRoundsHelp),
         ],
         IosSectionHeader(text: l.subagentRole),
         SectionCard(
