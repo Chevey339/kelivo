@@ -6714,6 +6714,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ttsServicesVolcengineApiKeyLabel => 'Doubao Speech API Key';
 
   @override
+  String get ttsServicesVolcengineApiKeyHint => 'X-Api-Key only';
+
+  @override
   String ttsServicesVolcengineVoice(String voice) {
     String _temp0 = intl.Intl.selectLogic(voice, {
       'tuanzi': 'Tuanzi',

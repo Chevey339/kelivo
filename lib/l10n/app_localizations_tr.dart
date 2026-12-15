@@ -6777,6 +6777,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get ttsServicesVolcengineApiKeyLabel => 'Doubao Konuşma API Anahtarı';
 
   @override
+  String get ttsServicesVolcengineApiKeyHint => 'Yalnızca X-Api-Key';
+
+  @override
   String ttsServicesVolcengineVoice(String voice) {
     String _temp0 = intl.Intl.selectLogic(voice, {
       'tuanzi': 'Tuanzi',

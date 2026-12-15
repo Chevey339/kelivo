@@ -1996,6 +1996,7 @@
   "ttsServicesFieldVoiceLabel": "Ses",
   "ttsServicesDeepSeekVoice": "{voiceId, select, stella{Stella (kadın)} tide{Tide (erkek)} other{{voiceId}}}",
   "ttsServicesVolcengineApiKeyLabel": "Doubao Konuşma API Anahtarı",
+  "ttsServicesVolcengineApiKeyHint": "Yalnızca X-Api-Key",
   "ttsServicesVolcengineVoice": "{voice, select, tuanzi{Tuanzi} xiaotian{Xiaotian} yunzhou{Yunzhou} marcus{Marcus} vivi{Vivi} xiaohe{Xiaohe} other{Özel}}",
   "ttsServicesBaseUrlInvalid": "Kimlik bilgileri veya parça içermeyen bir HTTP ya da HTTPS temel URL'si girin.",
   "ttsServicesVoiceIdInvalid": "Seçili model için geçerli bir ses kimliği girin.",

@@ -1996,6 +1996,7 @@
   "ttsServicesFieldVoiceLabel": "音色",
   "ttsServicesDeepSeekVoice": "{voiceId, select, stella{海星（女聲）} tide{暗潮（男聲）} other{{voiceId}}}",
   "ttsServicesVolcengineApiKeyLabel": "豆包語音 API Key",
+  "ttsServicesVolcengineApiKeyHint": "僅支援新版 X-Api-Key",
   "ttsServicesVolcengineVoice": "{voice, select, tuanzi{糰子} xiaotian{小天} yunzhou{雲舟} marcus{Marcus} vivi{Vivi} xiaohe{小何} other{自訂}}",
   "ttsServicesBaseUrlInvalid": "請輸入 HTTP 或 HTTPS 基礎位址，不能包含使用者名稱、密碼或 # 片段。",
   "ttsServicesVoiceIdInvalid": "請輸入適用於所選模型的有效音色 ID。",

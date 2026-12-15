@@ -1996,6 +1996,7 @@
   "ttsServicesFieldVoiceLabel": "Голос",
   "ttsServicesDeepSeekVoice": "{voiceId, select, stella{Stella (женский)} tide{Tide (мужской)} other{{voiceId}}}",
   "ttsServicesVolcengineApiKeyLabel": "API-ключ Doubao Speech",
+  "ttsServicesVolcengineApiKeyHint": "Только X-Api-Key",
   "ttsServicesVolcengineVoice": "{voice, select, tuanzi{Туаньцзы} xiaotian{Сяотянь} yunzhou{Юньчжоу} marcus{Marcus} vivi{Vivi} xiaohe{Сяохэ} other{Другой}}",
   "ttsServicesBaseUrlInvalid": "Введите базовый URL-адрес HTTP или HTTPS без учётных данных и фрагмента.",
   "ttsServicesVoiceIdInvalid": "Введите допустимый ID голоса для выбранной модели.",

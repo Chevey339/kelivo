@@ -123,31 +123,60 @@ void main() {
     expect(result.mime, 'audio/mpeg');
   });
 
+  test('2.0 routes saved S_ voices to the voice cloning resource', () async {
+    final profile = options(model: VolcengineTtsModel.v2, voiceId: ' S_demo ');
+    final client = MockClient((request) async {
+      expect(
+        request.url.toString(),
+        'https://openspeech.bytedance.com/api/v3/tts/unidirectional',
+      );
+      expect(request.headers['X-Api-Key'], 'speech-secret');
+      expect(request.headers['X-Api-Resource-Id'], 'seed-icl-2.0');
+      expect(jsonDecode(request.body)['req_params'], {
+        'speaker': 'S_demo',
+        'model': 'seed-tts-2.0-standard',
+        'text': text,
+        'audio_params': {'format': 'mp3', 'sample_rate': 24000},
+      });
+      return http.Response('$audio2\n$end2', 200);
+    });
+    final result = await NetworkTtsService.synthesize(
+      options: TtsServiceOptions.fromJson(profile.toJson()),
+      text: text,
+      client: client,
+    );
+    expect(result.bytes, [1, 2]);
+  });
+
   test(
     'gateway prefix and query survive, voice ID is one path segment',
     () async {
       for (final model in VolcengineTtsModel.values) {
+        final v3 = model == VolcengineTtsModel.v3;
+        final voiceId = v3 ? 'S_id/a ?#' : 'id/a ?#';
         final client = MockClient((request) async {
           expect(request.url.queryParameters, {'region': 'cn'});
-          if (model == VolcengineTtsModel.v3) {
+          if (v3) {
+            expect(request.headers['X-Api-Resource-Id'], isNull);
             expect(request.url.pathSegments, [
               'proxy',
               'api',
               'text-to-speech',
-              'id/a ?#',
+              voiceId,
               'streaming',
             ]);
             return http.Response('$audio3\n$end3', 200);
           }
           expect(request.url.path, '/proxy/api/tts/unidirectional');
-          expect(jsonDecode(request.body)['req_params']['speaker'], 'id/a ?#');
+          expect(request.headers['X-Api-Resource-Id'], 'seed-tts-2.0');
+          expect(jsonDecode(request.body)['req_params']['speaker'], voiceId);
           return http.Response('$audio2\n$end2', 200);
         });
         await NetworkTtsService.synthesize(
           options: options(
             model: model,
             baseUrl: 'https://gateway.example/proxy/api/?region=cn',
-            voiceId: 'id/a ?#',
+            voiceId: voiceId,
           ),
           text: text,
           client: client,

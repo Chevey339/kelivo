@@ -1996,6 +1996,7 @@
   "ttsServicesFieldVoiceLabel": "음성",
   "ttsServicesDeepSeekVoice": "{voiceId, select, stella{Stella (여성)} tide{Tide (남성)} other{{voiceId}}}",
   "ttsServicesVolcengineApiKeyLabel": "Doubao 음성 API 키",
+  "ttsServicesVolcengineApiKeyHint": "X-Api-Key만 지원",
   "ttsServicesVolcengineVoice": "{voice, select, tuanzi{투안쯔} xiaotian{샤오티안} yunzhou{윈저우} marcus{Marcus} vivi{Vivi} xiaohe{샤오허} other{사용자 지정}}",
   "ttsServicesBaseUrlInvalid": "사용자 인증 정보나 # 프래그먼트가 없는 HTTP 또는 HTTPS 기본 URL을 입력하세요.",
   "ttsServicesVoiceIdInvalid": "선택한 모델에 유효한 음성 ID를 입력하세요.",

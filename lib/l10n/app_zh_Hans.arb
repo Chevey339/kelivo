@@ -2371,6 +2371,7 @@
   "ttsServicesFieldVoiceLabel": "音色",
   "ttsServicesDeepSeekVoice": "{voiceId, select, stella{海星（女声）} tide{暗潮（男声）} other{{voiceId}}}",
   "ttsServicesVolcengineApiKeyLabel": "豆包语音 API Key",
+  "ttsServicesVolcengineApiKeyHint": "仅支持新版 X-Api-Key",
   "ttsServicesVolcengineVoice": "{voice, select, tuanzi{团子} xiaotian{小天} yunzhou{云舟} marcus{Marcus} vivi{Vivi} xiaohe{小何} other{自定义}}",
   "ttsServicesBaseUrlInvalid": "请输入 HTTP 或 HTTPS 基础地址，不能包含用户名、密码或 # 片段。",
   "ttsServicesVoiceIdInvalid": "请输入适用于所选模型的有效音色 ID。",

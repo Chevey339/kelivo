@@ -1279,6 +1279,9 @@ Future<TtsServiceOptions?> _showNetworkDialog(
                                   ? l10n.ttsServicesVolcengineApiKeyLabel
                                   : l10n.ttsServicesFieldApiKeyLabel,
                               controller: apiKeyCtl,
+                              hint: kind == NetworkTtsKind.volcengine
+                                  ? l10n.ttsServicesVolcengineApiKeyHint
+                                  : null,
                               obscure: true,
                             ),
                             const SizedBox(height: 6),

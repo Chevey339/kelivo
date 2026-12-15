@@ -3461,6 +3461,7 @@
   "ttsServicesFieldVoiceLabel": "Voice",
   "ttsServicesDeepSeekVoice": "{voiceId, select, stella{Stella (female)} tide{Tide (male)} other{{voiceId}}}",
   "ttsServicesVolcengineApiKeyLabel": "Doubao Speech API Key",
+  "ttsServicesVolcengineApiKeyHint": "X-Api-Key only",
   "ttsServicesVolcengineVoice": "{voice, select, tuanzi{Tuanzi} xiaotian{Xiaotian} yunzhou{Yunzhou} marcus{Marcus} vivi{Vivi} xiaohe{Xiaohe} other{Custom}}",
   "ttsServicesBaseUrlInvalid": "Enter an HTTP or HTTPS base URL without credentials or a fragment.",
   "ttsServicesVoiceIdInvalid": "Enter a valid voice ID for the selected model.",
@@ -15040,6 +15041,9 @@
   },
   "@ttsServicesVolcengineApiKeyLabel": {
     "description": "Label for the API key field in the mobile and desktop Volcengine text-to-speech editor. Doubao Speech is the specific speech service the key must authorize."
+  },
+  "@ttsServicesVolcengineApiKeyHint": {
+    "description": "Short placeholder in the empty Doubao Speech API key field in the mobile and desktop Volcengine text-to-speech editor. Only the new API key is supported. Legacy access tokens cannot be used. Keep the HTTP header name X-Api-Key unchanged."
   },
   "@ttsServicesVolcengineVoice": {
     "description": "Voice selector in the mobile and desktop Volcengine text-to-speech editor. The voice placeholder is the preset name key. Preserve all select keys, transliterate the Chinese voice names as appropriate, and use the other branch for entering a custom voice ID.",

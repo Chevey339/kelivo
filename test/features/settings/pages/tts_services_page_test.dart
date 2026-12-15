@@ -409,6 +409,7 @@ void main() {
         await tap(find.text('Volcengine'));
         expect(tester.widget<TextField>(apiKey).controller?.text, isEmpty);
         expect(find.text('Doubao Speech API Key'), findsOneWidget);
+        expect(find.text('X-Api-Key only'), findsOneWidget);
         expect(field(VolcengineTtsModel.v3.baseUrl), findsOneWidget);
         expect(find.text('Tuanzi'), findsOneWidget);
         await tester.enterText(apiKey, 'speech-key');
@@ -462,6 +463,7 @@ void main() {
         }
         await tap(find.text('DeepSeek'));
         expect(tester.widget<TextField>(apiKey).controller?.text, isEmpty);
+        expect(find.text('X-Api-Key only'), findsNothing);
       },
     );
 

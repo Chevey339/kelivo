@@ -91,6 +91,8 @@ Future<NetworkTtsResult> _volcengineSpeech(
     throw const FormatException('Invalid Volcengine TTS configuration.');
   }
   final v3 = opt.model == VolcengineTtsModel.v3;
+  final isV2Clone =
+      opt.model == VolcengineTtsModel.v2 && opt.voiceId.startsWith('S_');
   final base = Uri.parse(opt.baseUrl);
   final path = base.pathSegments.toList();
   if (path.isNotEmpty && path.last.isEmpty) path.removeLast();
@@ -118,7 +120,7 @@ Future<NetworkTtsResult> _volcengineSpeech(
         'X-Request-Id': const Uuid().v4()
       else ...{
         'X-Api-Request-Id': const Uuid().v4(),
-        'X-Api-Resource-Id': 'seed-tts-2.0',
+        'X-Api-Resource-Id': isV2Clone ? 'seed-icl-2.0' : 'seed-tts-2.0',
       },
     })
     ..body = jsonEncode({
@@ -129,6 +131,7 @@ Future<NetworkTtsResult> _volcengineSpeech(
       } else
         'req_params': {
           'speaker': opt.voiceId,
+          if (isV2Clone) 'model': 'seed-tts-2.0-standard',
           'text': text,
           'audio_params': output,
         },

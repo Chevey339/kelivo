@@ -1118,6 +1118,9 @@ class _NetworkTtsEditorPageState extends State<_NetworkTtsEditorPage> {
                               ? l10n.ttsServicesVolcengineApiKeyLabel
                               : l10n.ttsServicesFieldApiKeyLabel,
                           controller: _apiKeyCtl,
+                          hint: _kind == NetworkTtsKind.volcengine
+                              ? l10n.ttsServicesVolcengineApiKeyHint
+                              : null,
                           obscure: true,
                         ),
                         _TtsEditorTextField(
