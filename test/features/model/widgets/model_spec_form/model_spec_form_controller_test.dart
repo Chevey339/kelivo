@@ -967,4 +967,120 @@ void main() {
     controller.reset(ModelSpecField.remoteImageUrls);
     expect(controller.spec.remoteImageUrls, isFalse);
   });
+
+  test(
+    'custom dialect off patch is editable when disabling is allowed',
+    () async {
+      final cfg = _cfg(models: const ['plain-model']);
+      final settings = await _settings(cfg);
+      final controller = ModelSpecFormController(
+        config: settings.getProviderConfig(cfg.id),
+        modelKey: 'plain-model',
+        isNew: false,
+      );
+      addTearDown(controller.dispose);
+
+      controller.setDialect(ReasoningDialect.custom);
+      controller.setLevels(const [ReasoningLevel.high]);
+      controller.setCanDisable(true);
+
+      expect(
+        controller.customPatchControllers.containsKey(ReasoningLevel.off),
+        isTrue,
+      );
+      controller.setCustomPatchText(
+        ReasoningLevel.off,
+        '{"reasoning_effort": "off"}',
+      );
+      expect(controller.validate(l10n), isNull);
+      expect(await controller.save(settings), isTrue);
+
+      final saved = settings.getProviderConfig(cfg.id);
+      final ov = saved.modelOverrides['plain-model'] as Map;
+      expect(
+        (ov['reasoning'] as Map)['customPatches'],
+        containsPair('off', {'reasoning_effort': 'off'}),
+      );
+      expect(
+        ModelSpecResolver.instance
+            .spec(saved, 'plain-model')
+            .reasoning
+            .customPatches[ReasoningLevel.off],
+        {'reasoning_effort': 'off'},
+      );
+    },
+  );
+
+  test(
+    'custom dialect off patch is dropped when disabling is turned off',
+    () async {
+      final cfg = _cfg(models: const ['plain-model']);
+      final settings = await _settings(cfg);
+      final controller = ModelSpecFormController(
+        config: settings.getProviderConfig(cfg.id),
+        modelKey: 'plain-model',
+        isNew: false,
+      );
+      addTearDown(controller.dispose);
+
+      controller.setDialect(ReasoningDialect.custom);
+      controller.setLevels(const [ReasoningLevel.high]);
+      controller.setCanDisable(true);
+      controller.setCustomPatchText(
+        ReasoningLevel.off,
+        '{"reasoning_effort": "off"}',
+      );
+      expect(await controller.save(settings), isTrue);
+
+      controller.setCanDisable(false);
+      expect(
+        controller.customPatchControllers.containsKey(ReasoningLevel.off),
+        isFalse,
+      );
+      expect(await controller.save(settings), isTrue);
+
+      final saved = settings.getProviderConfig(cfg.id);
+      final patches =
+          (saved.modelOverrides['plain-model'] as Map)['reasoning'] as Map?;
+      expect(patches?['customPatches'], isNot(contains('off')));
+    },
+  );
+
+  test('custom dialect empty off patch saves without errors', () async {
+    final cfg = _cfg(models: const ['plain-model']);
+    final settings = await _settings(cfg);
+    final controller = ModelSpecFormController(
+      config: settings.getProviderConfig(cfg.id),
+      modelKey: 'plain-model',
+      isNew: false,
+    );
+    addTearDown(controller.dispose);
+
+    controller.setDialect(ReasoningDialect.custom);
+    controller.setLevels(const [ReasoningLevel.high]);
+    controller.setCanDisable(true);
+
+    expect(controller.customPatchText(ReasoningLevel.off), isEmpty);
+    expect(controller.validate(l10n), isNull);
+    expect(await controller.save(settings), isTrue);
+  });
+
+  test('custom dialect invalid off patch blocks save', () async {
+    final cfg = _cfg(models: const ['plain-model']);
+    final settings = await _settings(cfg);
+    final controller = ModelSpecFormController(
+      config: settings.getProviderConfig(cfg.id),
+      modelKey: 'plain-model',
+      isNew: false,
+    );
+    addTearDown(controller.dispose);
+
+    controller.setDialect(ReasoningDialect.custom);
+    controller.setLevels(const [ReasoningLevel.high]);
+    controller.setCanDisable(true);
+    controller.setCustomPatchText(ReasoningLevel.off, '{not-json');
+
+    expect(controller.validate(l10n), l10n.modelSpecFormInvalidJson);
+    expect(await controller.save(settings), isFalse);
+  });
 }

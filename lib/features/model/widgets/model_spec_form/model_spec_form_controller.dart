@@ -109,6 +109,7 @@ class ModelSpecFormController extends ChangeNotifier {
         ),
       );
     }
+    _syncOffPatchController();
   }
 
   final ProviderConfig _config;
@@ -528,7 +529,36 @@ class ModelSpecFormController extends ChangeNotifier {
 
   void setCanDisable(bool value) {
     _patchReasoning((current) => current.copyWith(canDisable: value));
+    _syncOffPatchController();
     _changed();
+  }
+
+  /// Keeps the `off` patch controller in step with `canDisable`.
+  ///
+  /// The `off` level never joins `levels`, so it needs its own bookkeeping:
+  /// create the controller when disabling becomes possible, drop the stored
+  /// patch when it is turned off. Text already typed is kept on the
+  /// controller, so toggling the switch back restores it.
+  void _syncOffPatchController() {
+    final enabled = draft.reasoning?.canDisable ?? base.reasoning.canDisable;
+    final existing = customPatchControllers[ReasoningLevel.off];
+    if (enabled) {
+      if (existing != null) return;
+      customPatchControllers[ReasoningLevel.off] = TextEditingController(
+        text: _encodePatch(
+          draft.reasoning?.customPatches?[ReasoningLevel.off] ??
+              base.reasoning.customPatches[ReasoningLevel.off],
+        ),
+      );
+      return;
+    }
+    if (existing == null) return;
+    if (existing.text.trim().isNotEmpty) {
+      setCustomPatch(ReasoningLevel.off, null);
+    }
+    existing.dispose();
+    customPatchControllers.remove(ReasoningLevel.off);
+    _customPatchErrors.remove(ReasoningLevel.off);
   }
 
   void setDefaultLevel(ReasoningLevel level) {
@@ -803,7 +833,7 @@ class ModelSpecFormController extends ChangeNotifier {
       }
     }
     if (spec.reasoning.dialect == ReasoningDialect.custom) {
-      for (final level in spec.reasoning.levels) {
+      for (final level in _customPatchLevels()) {
         final raw = customPatchControllers[level]?.text.trim() ?? '';
         if (raw.isEmpty) {
           _customPatchErrors.remove(level);
@@ -1088,7 +1118,7 @@ class ModelSpecFormController extends ChangeNotifier {
       if (_invalidNumber(controller.text)) return false;
     }
     if (spec.reasoning.dialect == ReasoningDialect.custom) {
-      for (final level in spec.reasoning.levels) {
+      for (final level in _customPatchLevels()) {
         final raw = customPatchControllers[level]?.text.trim() ?? '';
         if (raw.isEmpty) continue;
         if (_tryParseJsonObject(raw) == null) return false;
@@ -1227,6 +1257,17 @@ class ModelSpecFormController extends ChangeNotifier {
   static String _encodePatch(Map<String, dynamic>? patch) {
     if (patch == null || patch.isEmpty) return '';
     return const JsonEncoder.withIndent('  ').convert(patch);
+  }
+
+  /// Levels with a visible custom patch field: explicit levels plus the
+  /// `off` slot when disabling is allowed. `off` never joins `levels`.
+  List<ReasoningLevel> _customPatchLevels() {
+    return [
+      ...spec.reasoning.levels,
+      if (spec.reasoning.canDisable &&
+          customPatchControllers.containsKey(ReasoningLevel.off))
+        ReasoningLevel.off,
+    ];
   }
 
   static Map<String, dynamic>? _tryParseJsonObject(String raw) {
