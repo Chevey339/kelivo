@@ -53,11 +53,10 @@ final falInputFields = <String>{
   'generate_audio',
 };
 
-/// Curated models retain their hand-tested limits. Newly selected endpoints
-/// describe their own wire fields; an alias must never reuse another ID's schema.
-FalModel? resolveFalModel(String id, Object? override) {
-  final known = falModels[id];
-  if (known != null) return known;
+({Map raw, Map fields, String name})? _savedFalEndpoint(
+  String id,
+  Object? override,
+) {
   final raw = override is Map ? override['falEndpoint'] : null;
   if (raw is! Map ||
       raw['id'] != id ||
@@ -66,6 +65,26 @@ FalModel? resolveFalModel(String id, Object? override) {
   }
   final fields = raw['fields'];
   if (fields is! Map) return null;
+  final name = raw['name'];
+  return (
+    raw: raw,
+    fields: fields,
+    name: name is String && name.trim().isNotEmpty ? name : id,
+  );
+}
+
+/// Read the label without building the endpoint's generation capabilities.
+String? falModelName(String id, Object? override) =>
+    falModels[id]?.name ?? _savedFalEndpoint(id, override)?.name;
+
+/// Curated models retain their hand-tested limits. Newly selected endpoints
+/// describe their own wire fields; an alias must never reuse another ID's schema.
+FalModel? resolveFalModel(String id, Object? override) {
+  final known = falModels[id];
+  if (known != null) return known;
+  final endpoint = _savedFalEndpoint(id, override);
+  if (endpoint == null) return null;
+  final (:raw, :fields, :name) = endpoint;
   final category = raw['category'] as String;
   final video = category.endsWith('-to-video');
   final imageInput = category.startsWith('image-');
@@ -148,7 +167,7 @@ FalModel? resolveFalModel(String id, Object? override) {
       .map((value) => value.substring(5))
       .toList();
   return FalModel(
-    raw['name'] is String ? raw['name'] as String : id,
+    name,
     MediaCapabilities(
       aspectRatios: ratios,
       fixedAspectRatio: ratio == null,

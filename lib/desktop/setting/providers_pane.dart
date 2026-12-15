@@ -1360,12 +1360,12 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
       explicitType: cfg.providerType,
     );
 
-    final models = List<String>.from(cfg.models);
+    final models = cfg.models;
     final allSelected =
         _selectedModels.length == models.length && models.isNotEmpty;
     final hasFailedDetectedModels = _failedDetectedModels(models).isNotEmpty;
     final filter = _filterCtrl.text.trim();
-    final filtered = _applyFilter(models, filter);
+    final filtered = filterProviderModels(cfg, filter);
     final groups = _groupModels(filtered);
 
     if (cfg.isOAuth) return _buildOAuthDetails(context, cfg, groups);
@@ -1577,7 +1577,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                     if (_lastTest case final result?) ...[
                       Flexible(
                         flex: 4,
-                        child: _lastTestResult(context, result),
+                        child: _lastTestResult(context, cfg, result),
                       ),
                     ],
                     const SizedBox(width: 8),
@@ -2493,15 +2493,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     final entries = map.entries.toList()
       ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
     return {for (final e in entries) e.key: e.value};
-  }
-
-  List<String> _applyFilter(List<String> src, String q) {
-    if (q.isEmpty) return src;
-    final k = q.toLowerCase();
-    return [
-      for (final m in src)
-        if (m.toLowerCase().contains(k)) m,
-    ];
   }
 
   InputDecoration _inputDecoration(BuildContext context, {String? errorText}) {
@@ -4734,17 +4725,19 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
 
   Widget _lastTestResult(
     BuildContext context,
+    ProviderConfig cfg,
     ({String model, int ms, ProviderTestFailure? failure}) result,
   ) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
+    final name = ModelSpecResolver.instance.spec(cfg, result.model).displayName;
     final failure = result.failure;
     final status = failure == null
         ? l10n.providerDetailPageTestSuccessMessage
         : l10n.providerDetailTestFailed;
     final detail = failure?.summary ?? '${result.ms} ms';
     return Tooltip(
-      message: '$status · $detail\n${result.model}',
+      message: '$status · $detail\n$name',
       child: DefaultTextStyle.merge(
         style: TextStyle(
           fontSize: 13,
@@ -4793,7 +4786,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                   children: [
                     Flexible(
                       child: Text(
-                        result.model,
+                        name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -4922,12 +4915,19 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
         }
 
         final l10n = AppLocalizations.of(ctx)!;
-        final canTest = selectedModelId != null && state != _TestState.loading;
+        final modelId = selectedModelId;
+        final testConfig = ctx.select(
+          (SettingsProvider settings) => settings.getProviderConfig(provider),
+        );
+        final modelName = modelId == null
+            ? l10n.providerDetailPageSelectModelButton
+            : ModelSpecResolver.instance.spec(testConfig, modelId).displayName;
+        final canTest = modelId != null && state != _TestState.loading;
         String message;
         Color color;
         switch (state) {
           case _TestState.idle:
-            message = selectedModelId == null
+            message = modelId == null
                 ? l10n.modelSelectSheetSearchHint
                 : l10n.providerDetailPageTestingMessage;
             color = cs.onSurface.withValues(alpha: 0.8);
@@ -4995,19 +4995,17 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                           ),
                           child: Row(
                             children: [
-                              if (selectedModelId != null)
+                              if (modelId != null)
                                 CurrentModelIcon(
                                   providerKey: widget.providerKey,
-                                  modelId: selectedModelId,
+                                  modelId: modelId,
                                   size: 22,
                                   iconScale: .62,
                                 ),
-                              if (selectedModelId != null)
-                                const SizedBox(width: 8),
+                              if (modelId != null) const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  selectedModelId ??
-                                      l10n.providerDetailPageSelectModelButton,
+                                  modelName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
@@ -7232,12 +7230,7 @@ class _ModelRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final sp = context.watch<SettingsProvider>();
     final cfg = sp.getProviderConfig(providerKey);
-    final resolved = ModelSpecResolver.instance.resolve(cfg, modelId);
-    final info = resolved.spec;
-    final baseId = info.upstreamId;
-    final displayName = cfg.isFal
-        ? info.displayName
-        : resolved.override.displayName ?? baseId;
+    final info = ModelSpecResolver.instance.spec(cfg, modelId);
 
     return GestureDetector(
       onTap: isSelectionMode
@@ -7280,7 +7273,7 @@ class _ModelRow extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        displayName,
+                        info.displayName,
                         style: TextStyle(fontSize: 13.5),
                       ),
                     ),

@@ -122,7 +122,7 @@ void main() {
             modelOverrides: {
               'model-a': {'name': 'Seed', 'contextWindow': 1000000},
               longName: {
-                'name': 'Custom display name',
+                'name': '   ',
                 'input': ['text', 'image', 'audio', 'video', 'pdf'],
                 'abilities': ['tool', 'reasoning'],
                 'contextWindow': 128000,
@@ -155,7 +155,7 @@ void main() {
             (w) => w is Text && w.semanticsLabel == longName,
           ),
         );
-        expect(find.text('Custom display name'), findsNothing);
+        expect(inside('model-a', find.text('Seed')), findsOneWidget);
         final paragraph = tester.renderObject<RenderParagraph>(
           find.descendant(of: title, matching: find.byType(RichText)),
         );
@@ -186,10 +186,19 @@ void main() {
         expect(tester.getSize(row(longName)).height, greaterThanOrEqualTo(54));
         expect(tester.takeException(), isNull);
 
-        for (final target in [edit('model-a'), title]) {
+        for (final (target, id) in [
+          (edit('model-a'), 'model-a'),
+          (title, longName),
+        ]) {
           await tester.tap(target);
           await tester.pumpAndSettle();
           expect(find.byType(ModelSpecEditPage), findsOneWidget);
+          expect(
+            tester
+                .widget<ModelSpecEditPage>(find.byType(ModelSpecEditPage))
+                .modelKey,
+            id,
+          );
           Navigator.of(tester.element(find.byType(ModelSpecEditPage))).pop();
           await tester.pumpAndSettle();
         }

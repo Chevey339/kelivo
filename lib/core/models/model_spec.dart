@@ -984,6 +984,12 @@ class ModelSpecOverride {
     );
   }
 
+  // Search also reads these fields without parsing headers, pricing or tools.
+  static String? readApiModelId(Map? ov) =>
+      _asNonEmptyString(ov?['apiModelId'] ?? ov?['api_model_id']);
+
+  static String? readDisplayName(Map? ov) => _asNonEmptyString(ov?['name']);
+
   factory ModelSpecOverride.fromJson(Map ov) {
     final map = <String, dynamic>{
       for (final e in ov.entries) e.key.toString(): e.value,
@@ -994,8 +1000,8 @@ class ModelSpecOverride {
     };
 
     return ModelSpecOverride(
-      apiModelId: _asNonEmptyString(map['apiModelId'] ?? map['api_model_id']),
-      displayName: _asNonEmptyString(map['name']),
+      apiModelId: readApiModelId(map),
+      displayName: readDisplayName(map),
       type: _parseType(map['type'] ?? map['t']),
       input: _parseModalities(map['input']),
       output: _parseModalities(map['output']),

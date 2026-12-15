@@ -5,6 +5,7 @@ import '../features/home/widgets/model_icon.dart';
 import '../core/models/avatar_config.dart';
 import '../features/provider/widgets/avatar_input_dialog.dart';
 import '../core/utils/provider_url.dart';
+import '../features/provider/utils/provider_model_search.dart';
 import '../features/provider/utils/provider_test_failure.dart';
 import '../features/provider/widgets/provider_test_details.dart';
 import '../features/provider/utils/provider_url_editor.dart';

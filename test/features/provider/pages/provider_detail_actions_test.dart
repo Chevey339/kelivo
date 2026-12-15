@@ -172,11 +172,12 @@ void main() {
       config: true,
       modelOverrides: {
         _models.first: {'type': 'image'},
-        _models[1]: {'type': 'embedding'},
+        _models[1]: {'type': 'embedding', 'name': 'My Embedder'},
         _models.last: {'type': 'chat'},
       },
     );
-    expect(find.text(_models[1]), findsOneWidget);
+    expect(find.text('My Embedder'), findsOneWidget);
+    expect(find.text(_models[1]), findsNothing);
     await settings.setModelEnabled(_id, _models[1], false);
     await tester.pumpAndSettle();
     expect(find.text(_models.last), findsOneWidget);
@@ -388,9 +389,16 @@ void main() {
   testWidgets(
     'model search highlights case-insensitive matches and cancel restores the list',
     (tester) async {
-      final (settings, _) = await _mount(tester, width: 320);
+      const name = 'Writer (Fast)';
+      final (settings, _) = await _mount(
+        tester,
+        width: 320,
+        modelOverrides: {
+          _models[1]: {'name': name, 'apiModelId': 'gateway/route-2'},
+        },
+      );
       final field = find.byKey(const ValueKey('provider-model-search'));
-      await tester.enterText(field, 'BeTa');
+      await tester.enterText(field, '(fAsT)');
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
       expect(tester.getBottomRight(field).dy, lessThan(550));
@@ -399,16 +407,25 @@ void main() {
         find.descendant(
           of: _row(1),
           matching: find.byWidgetPredicate(
-            (w) => w is Text && w.semanticsLabel == _models[1],
+            (w) => w is Text && w.semanticsLabel == name,
           ),
         ),
       );
       final spans = (title.textSpan! as TextSpan).children!
           .whereType<TextSpan>();
       expect(
-        spans.singleWhere((s) => s.text == 'Beta').style!.backgroundColor,
+        spans.singleWhere((s) => s.text == '(Fast)').style!.backgroundColor,
         isNotNull,
       );
+      for (final query in ['BeTa', 'ROUTE-2']) {
+        await tester.enterText(field, query);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: _row(1), matching: find.text(name)),
+          findsOneWidget,
+        );
+        expect(_row(0), findsNothing);
+      }
       expect(find.byTooltip('Delete all models').hitTestable(), findsNothing);
       await tester.enterText(field, '[missing]');
       await tester.pumpAndSettle();
@@ -422,7 +439,60 @@ void main() {
       await _tap(tester, find.text('Cancel'));
       expect(settings.getProviderConfig(_id).models, _models);
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
+
+  testWidgets('desktop filters by display name, model key and upstream ID', (
+    tester,
+  ) async {
+    await _mount(
+      tester,
+      desktop: true,
+      modelOverrides: {
+        _models[1]: {'name': 'Writer', 'apiModelId': 'gateway/route-2'},
+      },
+    );
+    await _tap(tester, find.byKey(const ValueKey('search-icon')));
+    final field = find.byKey(const ValueKey('search-field'));
+    for (final query in ['wriTer', 'BeTa', 'ROUTE-2']) {
+      await tester.enterText(field, query);
+      await tester.pumpAndSettle();
+      expect(find.text('Writer'), findsOneWidget);
+      expect(find.text(_models.first), findsNothing);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('fal search matches curated names and saved endpoint names', (
+    tester,
+  ) async {
+    final (settings, _) = await _mount(tester);
+    final cfg = settings.getProviderConfig(_id);
+    await settings.setProviderConfig(
+      _id,
+      cfg.copyWith(
+        baseUrl: 'https://queue.fal.run',
+        models: const ['fal-ai/nano-banana', 'custom'],
+        modelOverrides: const {
+          'custom': {
+            'apiModelId': 'studio/paint',
+            'falEndpoint': {
+              'id': 'studio/paint',
+              'category': 'text-to-image',
+              'fields': {},
+              'name': 'Art Studio',
+            },
+          },
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('provider-model-search'));
+    for (final name in ['Nano Banana', 'Art Studio']) {
+      await tester.enterText(field, name.toLowerCase());
+      await tester.pumpAndSettle();
+      expect(find.text(name), findsOneWidget);
+    }
+  });
 
   testWidgets(
     'batch removal clears references and undo merges models, overrides and selection',
@@ -621,16 +691,40 @@ void main() {
   testWidgets(
     'desktop test result remains next to Test after closing the dialog',
     (tester) async {
-      await _mount(tester, desktop: true);
+      const name = 'My Writer';
+      final (settings, _) = await _mount(
+        tester,
+        desktop: true,
+        modelOverrides: {
+          _models.first: {'name': name},
+        },
+      );
       await _tap(tester, find.byTooltip('Test'));
       await _tap(tester, find.text('Select Model'));
-      await _tap(tester, find.text(_models.first).hitTestable().last);
+      await _tap(tester, find.text(name).hitTestable().last);
+      expect(
+        find.descendant(of: find.byType(Dialog), matching: find.text(name)),
+        findsOneWidget,
+      );
       await _tapFailingRequest(
         tester,
         find.descendant(of: find.byType(Dialog), matching: find.text('Test')),
       );
       await _tap(tester, find.text('Cancel'));
       expect(find.byType(Dialog), findsNothing);
+      expect(find.text(name), findsNWidgets(2)); // Model list and test result.
+      await settings.setProviderConfig(
+        _id,
+        settings
+            .getProviderConfig(_id)
+            .copyWith(
+              modelOverrides: {
+                _models.first: {'name': 'Renamed'},
+              },
+            ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Renamed'), findsNWidgets(2));
       expect(find.text('Test failed'), findsOneWidget);
       expect(
         tester.getCenter(find.text('Test failed')).dy,

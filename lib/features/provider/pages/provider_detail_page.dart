@@ -37,6 +37,7 @@ import '../../../theme/app_semantic_colors.dart';
 import '../../home/widgets/model_icon.dart';
 import '../../model/pages/model_spec_edit_page.dart';
 import '../../model/widgets/model_select_sheet.dart';
+import '../utils/provider_model_search.dart';
 import '../utils/provider_test_failure.dart';
 import '../utils/provider_url_editor.dart';
 import '../utils/removed_provider_models.dart';
@@ -1520,6 +1521,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   Widget _testCard() {
     final busy = _test == _TestState.loading;
     final stale = _test == _TestState.stale;
+    final modelId = _testModel;
     final (icon, title, subtitle) = switch (_test) {
       _TestState.idle => (
         Icon(Lucide.HeartPulse, color: _cs.onSurfaceVariant, size: 20),
@@ -1684,7 +1686,11 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       ),
       _ValueRow(
         _l.providerDetailTestModel,
-        value: Text(_testModel ?? _l.providerDetailPageSelectModelButton),
+        value: Text(
+          modelId == null
+              ? _l.providerDetailPageSelectModelButton
+              : ModelSpecResolver.instance.spec(_cfg, modelId).displayName,
+        ),
         onTap: busy ? null : _pickTestModel,
       ),
       _OptionRow(
@@ -1715,10 +1721,10 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     final cfg = _beforeRemoval ?? _cfg;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final empty = cfg.models.isEmpty;
-    final query = _query.toLowerCase();
-    final models = query.isEmpty
-        ? cfg.models
-        : cfg.models.where((id) => id.toLowerCase().contains(query)).toList();
+    final models = filterProviderModels(cfg, _query);
+    final pattern = _query.isEmpty
+        ? null
+        : RegExp(RegExp.escape(_query), caseSensitive: false);
     final failed = _failedDetectedModels(_cfg.models);
     // The scaffold already follows the keyboard. Keep the dock above the
     // home indicator throughout the last frames of an interactive dismissal.
@@ -1842,7 +1848,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                     child: _ModelCard(
                       config: cfg,
                       modelId: id,
-                      query: _query,
+                      pattern: pattern,
                       selecting: _isSelectionMode,
                       selected: _selectedModels.contains(id),
                       onSelectionChanged: (value) {
