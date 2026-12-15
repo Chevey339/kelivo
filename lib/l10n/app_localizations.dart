@@ -6502,6 +6502,12 @@ abstract class AppLocalizations {
   /// **'MCP tools'**
   String get contextUsageBucketMcpTools;
 
+  /// Label for prompts contributed by enabled plugins in the context usage breakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get contextUsageBucketPlugins;
+
   /// Label for the attachments segment in the context usage breakdown.
   ///
   /// In en, this message translates to:
@@ -14502,6 +14508,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'World book'**
   String get contextLogSourceWorldBook;
+
+  /// Label for text contributed by enabled plugins in the context log viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get contextLogSourcePlugins;
 
   /// Label for the memory-snapshot source category in the context log viewer.
   ///
@@ -36352,6 +36364,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send instructions'**
   String get subagentSend;
+
+  /// Title of the plugin library page, pane, and desktop dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get pluginsTitle;
+
+  /// Tooltip and accessibility label for the plugin import button.
+  ///
+  /// In en, this message translates to:
+  /// **'Import plugin'**
+  String get pluginsImportTooltip;
+
+  /// Button in the empty plugin library that opens the ZIP file picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose ZIP file'**
+  String get pluginsImportFile;
+
+  /// Title of the plugin archive preview dialog and mobile bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Import plugin'**
+  String get pluginsImportTitle;
+
+  /// Confirmation button that installs the plugin shown in the archive preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Install plugin'**
+  String get pluginsImportConfirm;
+
+  /// Error shown when the file picker returns no readable bytes for the selected plugin archive.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected ZIP file could not be read.'**
+  String get pluginsImportReadError;
+
+  /// Success notification after the previewed plugin archive is installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin installed.'**
+  String get pluginsImportSuccess;
+
+  /// Heading in the plugin library when no plugins are installed.
+  ///
+  /// In en, this message translates to:
+  /// **'No plugins installed'**
+  String get pluginsEmptyTitle;
+
+  /// Explanation in the empty plugin library describing how to add a plugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a ZIP archive containing a plugin manifest and entry point.'**
+  String get pluginsEmptyHint;
+
+  /// Archive format reminder displayed in the empty plugin library.
+  ///
+  /// In en, this message translates to:
+  /// **'Include manifest.json and the entry file declared by the manifest.'**
+  String get pluginsEmptyFormat;
+
+  /// Empty result message when the plugin search query matches no installed plugin.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching plugins'**
+  String get pluginsNoneFound;
+
+  /// Placeholder in the installed plugin search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search plugins'**
+  String get pluginsSearchHint;
+
+  /// Tooltip and accessibility label for clearing the plugin search query.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear plugin search'**
+  String get pluginsSearchClear;
+
+  /// Version caption in plugin list rows, import preview, and details; version is the manifest SemVer string.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String pluginsVersion(String version);
+
+  /// Accessibility label for the switch that enables or disables an installed plugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin enabled'**
+  String get pluginsEnabled;
+
+  /// Label preceding a plugin runtime validation or loading error.
+  ///
+  /// In en, this message translates to:
+  /// **'Load error'**
+  String get pluginsLoadError;
+
+  /// Title of the mobile plugin detail page and fallback detail dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin details'**
+  String get pluginsDetails;
+
+  /// Message in an open plugin detail view after that plugin is removed.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin is no longer installed.'**
+  String get pluginsNotFound;
+
+  /// Label for the reverse-DNS plugin identifier in plugin details.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin ID'**
+  String get pluginsId;
+
+  /// Heading above declared HTTPS origins and paths in the plugin preview and details.
+  ///
+  /// In en, this message translates to:
+  /// **'Network permissions'**
+  String get pluginsPermissions;
+
+  /// Message shown when a plugin declares no HTTP permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'No network permissions'**
+  String get pluginsNoPermissions;
+
+  /// Heading above tools declared by a plugin in the import preview and details.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get pluginsTools;
+
+  /// Message shown when a plugin manifest contains no tool declarations.
+  ///
+  /// In en, this message translates to:
+  /// **'No tools declared'**
+  String get pluginsNoTools;
+
+  /// Heading above editable JSON configuration fields in plugin details.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration'**
+  String get pluginsConfiguration;
+
+  /// Message in plugin details when the manifest declares no configuration properties or defaults.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin has no configurable fields.'**
+  String get pluginsConfigEmpty;
+
+  /// Hint below a plugin configuration field; value is the JSON-encoded manifest default.
+  ///
+  /// In en, this message translates to:
+  /// **'Default: {value}'**
+  String pluginsConfigDefault(String value);
+
+  /// Hint for a plugin configuration field that has no manifest default.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a JSON value'**
+  String get pluginsConfigJsonHint;
+
+  /// Validation error for a malformed plugin configuration field; field is the configuration property name.
+  ///
+  /// In en, this message translates to:
+  /// **'{field} must be valid JSON.'**
+  String pluginsConfigInvalid(String field);
+
+  /// Button that validates and saves editable plugin configuration fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Save configuration'**
+  String get pluginsConfigSave;
+
+  /// Success notification after plugin configuration passes schema validation and is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin configuration saved.'**
+  String get pluginsConfigSaved;
+
+  /// Destructive button in plugin details that begins plugin uninstallation.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall plugin'**
+  String get pluginsDelete;
+
+  /// Title of the plugin uninstall confirmation dialog; name is the manifest display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall {name}?'**
+  String pluginsDeleteTitle(String name);
+
+  /// Explanation in the confirmation dialog before uninstalling a plugin.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the plugin, its configuration, and its stored data.'**
+  String get pluginsDeleteMessage;
+
+  /// Destructive confirmation button that uninstalls the selected plugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall'**
+  String get pluginsDeleteConfirm;
+
+  /// Button that closes the plugin import or uninstall confirmation without making changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get pluginsCancel;
 }
 
 class _AppLocalizationsDelegate

@@ -19,6 +19,7 @@ import 'desktop_window_controller.dart';
 import '../features/provider/widgets/oauth_connection_info.dart';
 import '../features/provider/widgets/oauth_model_switch.dart';
 import '../features/provider/pages/oauth_provider_detail_page.dart';
+
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -58,7 +60,9 @@ import '../features/assistant/widgets/assistant_copy_dialog.dart';
 import '../features/home/controllers/chat_actions.dart' show ChatActions;
 import '../core/models/assistant.dart';
 import '../shared/widgets/avatar_image.dart';
+
 import 'dart:io' show Directory, File, Platform;
+
 import '../utils/app_directories.dart';
 import 'add_provider_dialog.dart' show showDesktopAddProviderDialog;
 import 'import_provider_dialog.dart' show showDesktopImportProviderDialog;
@@ -68,11 +72,15 @@ import 'model_spec_edit_dialog.dart'
 // Use the unified model selector (desktop dialog on desktop platforms)
 import '../features/model/widgets/model_select_sheet.dart'
     show showModelSelector;
+
 import 'dart:async';
+
 import '../shared/widgets/model_tag_wrap.dart';
 import '../core/models/api_keys.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
+
 import 'desktop_context_menu.dart';
 import 'desktop_settings_navigation_bus.dart';
 import '../features/settings/pages/settings_search_page.dart';
@@ -87,6 +95,7 @@ import 'setting/tool_schemas_pane.dart';
 import 'setting/mcp_pane.dart';
 import 'setting/workspace_pane.dart';
 import 'setting/skills_settings_pane.dart';
+import '../features/plugins/widgets/desktop_plugins_settings_pane.dart';
 import 'setting/tts_services_pane.dart';
 import 'setting/memory_settings_pane.dart';
 import 'setting/quick_phrases_pane.dart';
@@ -94,18 +103,22 @@ import 'setting/instruction_injection_pane.dart';
 import 'setting/world_book_pane.dart';
 import 'setting/backup_pane.dart';
 import 'setting/scheduled_tasks_pane.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
+
 import 'setting/hotkeys_pane.dart';
 import 'setting/network_proxy_pane.dart';
 import 'setting/auto_retry_pane.dart';
 import 'setting/about_pane.dart';
 import 'setting/stats_pane.dart';
 import 'setting/token_usage_settings.dart';
+
 import 'package:system_fonts/system_fonts.dart';
 import 'package:flutter/gestures.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:super_clipboard/super_clipboard.dart';
+
 import '../features/provider/widgets/provider_avatar.dart';
 import '../features/provider/widgets/provider_balance_badge.dart';
 import '../features/provider/widgets/provider_balance_refresh_settings.dart';
@@ -116,7 +129,9 @@ import '../features/provider/widgets/share_provider_sheet.dart'
     show encodeProviderConfig;
 import '../utils/clipboard_images.dart';
 import '../utils/provider_grouping_logic.dart';
+
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+
 import '../theme/custom_theme.dart';
 import '../features/settings/widgets/custom_theme_widgets.dart';
 import '../features/settings/pages/message_style_settings_page.dart';
@@ -145,6 +160,7 @@ enum _SettingsMenuItem {
   mcp,
   workspace,
   skills,
+  plugins,
   quickPhrases,
   instructionInjection,
   worldBook,
@@ -204,6 +220,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       SettingsSearchDestination.mcp => _SettingsMenuItem.mcp,
       SettingsSearchDestination.workspace => _SettingsMenuItem.workspace,
       SettingsSearchDestination.skills => _SettingsMenuItem.skills,
+      SettingsSearchDestination.plugins => _SettingsMenuItem.plugins,
       SettingsSearchDestination.quickPhrases => _SettingsMenuItem.quickPhrases,
       SettingsSearchDestination.instructionInjection =>
         _SettingsMenuItem.instructionInjection,
@@ -374,6 +391,10 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       return const DesktopSkillsSettingsPane(
                         key: ValueKey('skills'),
                       );
+                    case _SettingsMenuItem.plugins:
+                      return const DesktopPluginsSettingsPane(
+                        key: ValueKey('plugins'),
+                      );
                     case _SettingsMenuItem.networkProxy:
                       return const DesktopNetworkProxyPane(
                         key: ValueKey('networkProxy'),
@@ -468,6 +489,7 @@ class _SettingsMenu extends StatelessWidget {
         lucide.Lucide.WandSparkles,
         l10n.workspaceDeskMenuSkills,
       ),
+      (_SettingsMenuItem.plugins, lucide.Lucide.Boxes, l10n.pluginsTitle),
       (
         _SettingsMenuItem.quickPhrases,
         lucide.Lucide.Zap,

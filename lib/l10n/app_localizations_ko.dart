@@ -3481,6 +3481,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get contextUsageBucketMcpTools => 'MCP 도구';
 
   @override
+  String get contextUsageBucketPlugins => 'Plugins';
+
+  @override
   String get contextUsageBucketAttachments => '첨부 파일';
 
   @override
@@ -7846,6 +7849,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get contextLogSourceWorldBook => '월드 북';
+
+  @override
+  String get contextLogSourcePlugins => 'Plugins';
 
   @override
   String get contextLogSourceMemorySnapshot => '메모리 스냅샷';
@@ -20429,4 +20435,121 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get subagentSend => '지시 보내기';
+
+  @override
+  String get pluginsTitle => 'Plugins';
+
+  @override
+  String get pluginsImportTooltip => 'Import plugin';
+
+  @override
+  String get pluginsImportFile => 'Choose ZIP file';
+
+  @override
+  String get pluginsImportTitle => 'Import plugin';
+
+  @override
+  String get pluginsImportConfirm => 'Install plugin';
+
+  @override
+  String get pluginsImportReadError =>
+      'The selected ZIP file could not be read.';
+
+  @override
+  String get pluginsImportSuccess => 'Plugin installed.';
+
+  @override
+  String get pluginsEmptyTitle => 'No plugins installed';
+
+  @override
+  String get pluginsEmptyHint =>
+      'Import a ZIP archive containing a plugin manifest and entry point.';
+
+  @override
+  String get pluginsEmptyFormat =>
+      'Include manifest.json and the entry file declared by the manifest.';
+
+  @override
+  String get pluginsNoneFound => 'No matching plugins';
+
+  @override
+  String get pluginsSearchHint => 'Search plugins';
+
+  @override
+  String get pluginsSearchClear => 'Clear plugin search';
+
+  @override
+  String pluginsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get pluginsEnabled => 'Plugin enabled';
+
+  @override
+  String get pluginsLoadError => 'Load error';
+
+  @override
+  String get pluginsDetails => 'Plugin details';
+
+  @override
+  String get pluginsNotFound => 'This plugin is no longer installed.';
+
+  @override
+  String get pluginsId => 'Plugin ID';
+
+  @override
+  String get pluginsPermissions => 'Network permissions';
+
+  @override
+  String get pluginsNoPermissions => 'No network permissions';
+
+  @override
+  String get pluginsTools => 'Tools';
+
+  @override
+  String get pluginsNoTools => 'No tools declared';
+
+  @override
+  String get pluginsConfiguration => 'Configuration';
+
+  @override
+  String get pluginsConfigEmpty => 'This plugin has no configurable fields.';
+
+  @override
+  String pluginsConfigDefault(String value) {
+    return 'Default: $value';
+  }
+
+  @override
+  String get pluginsConfigJsonHint => 'Enter a JSON value';
+
+  @override
+  String pluginsConfigInvalid(String field) {
+    return '$field must be valid JSON.';
+  }
+
+  @override
+  String get pluginsConfigSave => 'Save configuration';
+
+  @override
+  String get pluginsConfigSaved => 'Plugin configuration saved.';
+
+  @override
+  String get pluginsDelete => 'Uninstall plugin';
+
+  @override
+  String pluginsDeleteTitle(String name) {
+    return 'Uninstall $name?';
+  }
+
+  @override
+  String get pluginsDeleteMessage =>
+      'This removes the plugin, its configuration, and its stored data.';
+
+  @override
+  String get pluginsDeleteConfirm => 'Uninstall';
+
+  @override
+  String get pluginsCancel => 'Cancel';
 }

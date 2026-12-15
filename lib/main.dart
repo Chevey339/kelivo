@@ -7,25 +7,31 @@ import 'features/side_panel/desktop_side_panel_controller.dart';
 import 'core/services/scheduled_tasks_service.dart';
 import 'core/services/usage/usage_recorder.dart';
 import 'core/services/auth/provider_oauth_service.dart';
+
 import 'package:Kelivo/core/services/sandbox/workspace_channel.dart';
 import 'package:Kelivo/core/providers/external_mounts_provider.dart';
 import 'package:Kelivo/core/services/sandbox/environment_dependencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, defaultTargetPlatform, TargetPlatform;
+
 import 'dart:async';
 
 import 'features/safe_launch/safe_launch.dart';
 import 'features/safe_launch/safe_launch_page.dart';
+
 import 'dart:ui' show AppExitResponse;
+
 import 'l10n/app_localizations.dart';
 import 'features/home/pages/home_page.dart';
 import 'features/migration/hive_to_sqlite_migration_page.dart';
 import 'features/migration/hive_to_sqlite_migration_service.dart';
 import 'desktop/desktop_home_page.dart';
+
 import 'package:flutter/services.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:window_manager/window_manager.dart';
+
 import 'desktop/desktop_window_controller.dart';
 import 'desktop/desktop_startup_service.dart';
 import 'core/services/linux_window_service.dart';
@@ -38,8 +44,10 @@ import 'shared/text_input/desktop_ime_connection.dart';
 import 'theme/theme_factory.dart';
 import 'theme/palettes.dart';
 import 'theme/custom_theme.dart';
+
 import 'package:provider/provider.dart';
 import 'package:dynamic_color/dynamic_color.dart';
+
 import 'core/providers/user_provider.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/providers/mcp_provider.dart';
@@ -79,6 +87,7 @@ import 'features/workspace/workspace_navigation.dart';
 import 'core/services/sandbox/environment_manager.dart';
 import 'core/services/sandbox/mirror_service.dart';
 import 'core/services/skills/skills_service.dart';
+import 'core/services/plugins/plugin_host_service.dart';
 import 'core/services/workspace/tool_run_registry.dart';
 import 'core/services/workspace/workspace_runtime.dart';
 import 'core/services/workspace/workspace_runtime_bootstrap.dart';
@@ -121,7 +130,9 @@ import 'shared/widgets/windows_data_directory_startup.dart';
 import 'core/services/storage/windows_data_directory.dart';
 import 'shared/widgets/restore_outcome_notice.dart';
 import 'shared/widgets/update_required_screen.dart';
+
 import 'package:system_fonts/system_fonts.dart';
+
 import 'dart:io'
     show
         Directory,
@@ -129,10 +140,13 @@ import 'dart:io'
         FileSystemException,
         Platform,
         stderr; // kept for global override usage inside provider
+
 import 'core/services/mobile_background.dart';
 import 'core/services/notification_service.dart';
 import 'features/home/controllers/chat_actions.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'core/models/workspace_binding.dart';
 import 'core/services/browser/browser_workspace_resources.dart';
 import 'core/services/workspace/workspace_file_access.dart';
@@ -985,6 +999,12 @@ class MyApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (_) => chatService),
         ChangeNotifierProvider(create: (_) => McpToolService()),
+        ChangeNotifierProvider(
+          create: (ctx) => PluginHostService(
+            store: ctx.read<ExtensionEntityStore>(),
+            rootDirectory: appDataDirectory,
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => ToolApprovalService()),
         ChangeNotifierProvider(create: (_) => AskUserInteractionService()),
         ChangeNotifierProvider(

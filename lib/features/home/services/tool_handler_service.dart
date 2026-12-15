@@ -3,15 +3,19 @@ import '../../../core/models/usage_event.dart';
 import '../../../utils/kelivo_file_uri.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
+
 import 'package:Kelivo/core/services/conversation_tool_permissions.dart';
 import 'package:Kelivo/core/models/tool_permission_mode.dart';
 import 'package:Kelivo/utils/mcp_structured_image.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart' show sha256;
 
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
+
 import '../../../core/models/assistant.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/providers/assistant_provider.dart';
@@ -39,6 +43,8 @@ import '../../../core/services/search/web_fetch_tool_service.dart';
 import '../../../core/services/tools/tool_schema_overrides.dart';
 import '../../../core/services/tools/view_image_tool.dart';
 import '../../../core/services/skills/skills_service.dart';
+import '../../../core/services/plugins/plugin_host_service.dart';
+import '../../../core/services/plugins/plugin_snapshot.dart';
 import '../../../core/services/workspace/tool_run_registry.dart';
 import '../../../core/services/workspace/workspace_runtime.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
@@ -274,6 +280,7 @@ class ToolHandlerService {
     Assistant? assistant, {
     String? conversationId,
     bool discoverWorkspaceTools = false,
+    Set<String>? reservedNames,
   }) async {
     final service = contextProvider.read<McpToolService>();
     final provider = contextProvider.read<McpProvider>();
@@ -287,7 +294,7 @@ class ToolHandlerService {
         assistants,
         assistantId: assistant?.id,
         conversation: conversation,
-        reservedNames: BuiltInToolNames.all,
+        reservedNames: reservedNames ?? BuiltInToolNames.all,
       );
     }
     return service.captureRoutesForAssistant(
@@ -295,7 +302,7 @@ class ToolHandlerService {
       assistants,
       assistantId: assistant?.id,
       conversation: conversation,
-      reservedNames: BuiltInToolNames.all,
+      reservedNames: reservedNames ?? BuiltInToolNames.all,
     );
   }
 
@@ -337,6 +344,7 @@ class ToolHandlerService {
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
+    PluginGenerationSnapshot? pluginSnapshot,
   }) {
     final List<Map<String, dynamic>> toolDefs = <Map<String, dynamic>>[];
     final supportsTools = isToolModel(providerKey, modelId);
@@ -412,8 +420,27 @@ class ToolHandlerService {
       supportsTools: supportsTools,
       mcpRouteSnapshot: mcpRouteSnapshot,
       conversationId: conversationId,
+      pluginReservedNames: pluginSnapshot?.reservedNames,
     );
     toolDefs.addAll(mcpTools);
+
+    if (supportsTools && pluginSnapshot != null) {
+      toolDefs.addAll(
+        pluginSnapshot.buildToolDefinitions(
+          (schema) => sanitizeToolParametersForProvider(
+            schema,
+            ProviderConfig.classify(
+              settings.getProviderConfig(providerKey).id,
+              explicitType: settings
+                  .getProviderConfig(providerKey)
+                  .providerType,
+            ),
+            upstreamModelId: model.spec.upstreamId,
+            upstreamModelFamily: model.catalog?.model.family,
+          ),
+        ),
+      );
+    }
 
     if (supportsTools && workspaceContext != null) {
       toolDefs.addAll(
@@ -474,6 +501,7 @@ class ToolHandlerService {
     required bool supportsTools,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     String? conversationId,
+    Set<String>? pluginReservedNames,
   }) {
     if (!supportsTools) return [];
 
@@ -487,7 +515,7 @@ class ToolHandlerService {
           ? null
           : contextProvider.read<ChatService>().getConversation(conversationId),
       routeSnapshot: mcpRouteSnapshot,
-      reservedNames: BuiltInToolNames.all,
+      reservedNames: {...BuiltInToolNames.all, ...?pluginReservedNames},
     );
 
     if (tools.isEmpty) return [];
@@ -561,12 +589,14 @@ class ToolHandlerService {
     String? conversationId,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
+    PluginGenerationSnapshot? pluginSnapshot,
     String? requestProvider,
     String? requestModel,
     bool unattended = false,
   }) {
     final mcp = contextProvider.read<McpProvider>();
     final toolSvc = contextProvider.read<McpToolService>();
+    final pluginHost = contextProvider.read<PluginHostService?>();
     // Capture AssistantProvider reference before async gap to avoid
     // use_build_context_synchronously warning
     final assistantProvider = contextProvider.read<AssistantProvider>();
@@ -595,7 +625,10 @@ class ToolHandlerService {
           conversation: conversationId == null
               ? null
               : permissionChat?.getConversation(conversationId),
-          reservedNames: BuiltInToolNames.all,
+          reservedNames: {
+            ...BuiltInToolNames.all,
+            ...?pluginSnapshot?.reservedNames,
+          },
         );
 
     String approvalIdFor(String name, String? toolCallId) {
@@ -922,6 +955,18 @@ class ToolHandlerService {
               temporary: _isTemporaryConversation(conversationId),
             );
           }
+          final pluginRoute = pluginSnapshot?.route(name);
+          if (pluginRoute != null) {
+            if (pluginHost == null) {
+              throw const ToolPermissionException(
+                'tool_disabled',
+                'The plugin host is unavailable.',
+              );
+            }
+            await permission.authorize(needed: true, arguments: args);
+            return await pluginHost.invokeRoute(pluginRoute, args);
+          }
+
           if (workspaceContext != null &&
               workspaceTools != null &&
               WorkspaceToolsService.toolNames.contains(name)) {

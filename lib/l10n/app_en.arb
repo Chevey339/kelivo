@@ -1790,6 +1790,7 @@
   "contextUsageBucketWorkspace": "Workspace",
   "contextUsageBucketSearch": "Search prompt",
   "contextUsageBucketMcpTools": "MCP tools",
+  "contextUsageBucketPlugins": "Plugins",
   "contextUsageBucketAttachments": "Attachments",
   "contextUsageBucketDraft": "Draft",
   "contextUsageBucketUsed": "Used",
@@ -4035,6 +4036,7 @@
   "contextLogSourceSearchPrompt": "Search prompt",
   "contextLogSourceInstructionInjection": "Instruction",
   "contextLogSourceWorldBook": "World book",
+  "contextLogSourcePlugins": "Plugins",
   "contextLogSourceMemorySnapshot": "Memory snapshot",
   "contextLogSourceChatHistory": "Chat history",
   "contextLogSourceToolCall": "Tool call",
@@ -12646,6 +12648,9 @@
   "@contextUsageBucketMcpTools": {
     "description": "Label for the MCP tools segment in the context usage breakdown."
   },
+  "@contextUsageBucketPlugins": {
+    "description": "Label for prompts contributed by enabled plugins in the context usage breakdown."
+  },
   "@contextUsageBucketAttachments": {
     "description": "Label for the attachments segment in the context usage breakdown."
   },
@@ -16191,6 +16196,9 @@
   },
   "@contextLogSourceWorldBook": {
     "description": "Label for the world-book source category in the context log viewer."
+  },
+  "@contextLogSourcePlugins": {
+    "description": "Label for text contributed by enabled plugins in the context log viewer."
   },
   "@contextLogSourceMemorySnapshot": {
     "description": "Label for the memory-snapshot source category in the context log viewer."
@@ -27249,5 +27257,165 @@
   "subagentSend": "Send instructions",
   "@subagentSend": {
     "description": "Send button in the subtask transcript for steering or following up."
+  },
+  "pluginsTitle": "Plugins",
+  "@pluginsTitle": {
+    "description": "Title of the plugin library page, pane, and desktop dialog."
+  },
+  "pluginsImportTooltip": "Import plugin",
+  "@pluginsImportTooltip": {
+    "description": "Tooltip and accessibility label for the plugin import button."
+  },
+  "pluginsImportFile": "Choose ZIP file",
+  "@pluginsImportFile": {
+    "description": "Button in the empty plugin library that opens the ZIP file picker."
+  },
+  "pluginsImportTitle": "Import plugin",
+  "@pluginsImportTitle": {
+    "description": "Title of the plugin archive preview dialog and mobile bottom sheet."
+  },
+  "pluginsImportConfirm": "Install plugin",
+  "@pluginsImportConfirm": {
+    "description": "Confirmation button that installs the plugin shown in the archive preview."
+  },
+  "pluginsImportReadError": "The selected ZIP file could not be read.",
+  "@pluginsImportReadError": {
+    "description": "Error shown when the file picker returns no readable bytes for the selected plugin archive."
+  },
+  "pluginsImportSuccess": "Plugin installed.",
+  "@pluginsImportSuccess": {
+    "description": "Success notification after the previewed plugin archive is installed."
+  },
+  "pluginsEmptyTitle": "No plugins installed",
+  "@pluginsEmptyTitle": {
+    "description": "Heading in the plugin library when no plugins are installed."
+  },
+  "pluginsEmptyHint": "Import a ZIP archive containing a plugin manifest and entry point.",
+  "@pluginsEmptyHint": {
+    "description": "Explanation in the empty plugin library describing how to add a plugin."
+  },
+  "pluginsEmptyFormat": "Include manifest.json and the entry file declared by the manifest.",
+  "@pluginsEmptyFormat": {
+    "description": "Archive format reminder displayed in the empty plugin library."
+  },
+  "pluginsNoneFound": "No matching plugins",
+  "@pluginsNoneFound": {
+    "description": "Empty result message when the plugin search query matches no installed plugin."
+  },
+  "pluginsSearchHint": "Search plugins",
+  "@pluginsSearchHint": {
+    "description": "Placeholder in the installed plugin search field."
+  },
+  "pluginsSearchClear": "Clear plugin search",
+  "@pluginsSearchClear": {
+    "description": "Tooltip and accessibility label for clearing the plugin search query."
+  },
+  "pluginsVersion": "Version {version}",
+  "@pluginsVersion": {
+    "description": "Version caption in plugin list rows, import preview, and details; version is the manifest SemVer string.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsEnabled": "Plugin enabled",
+  "@pluginsEnabled": {
+    "description": "Accessibility label for the switch that enables or disables an installed plugin."
+  },
+  "pluginsLoadError": "Load error",
+  "@pluginsLoadError": {
+    "description": "Label preceding a plugin runtime validation or loading error."
+  },
+  "pluginsDetails": "Plugin details",
+  "@pluginsDetails": {
+    "description": "Title of the mobile plugin detail page and fallback detail dialog title."
+  },
+  "pluginsNotFound": "This plugin is no longer installed.",
+  "@pluginsNotFound": {
+    "description": "Message in an open plugin detail view after that plugin is removed."
+  },
+  "pluginsId": "Plugin ID",
+  "@pluginsId": {
+    "description": "Label for the reverse-DNS plugin identifier in plugin details."
+  },
+  "pluginsPermissions": "Network permissions",
+  "@pluginsPermissions": {
+    "description": "Heading above declared HTTPS origins and paths in the plugin preview and details."
+  },
+  "pluginsNoPermissions": "No network permissions",
+  "@pluginsNoPermissions": {
+    "description": "Message shown when a plugin declares no HTTP permissions."
+  },
+  "pluginsTools": "Tools",
+  "@pluginsTools": {
+    "description": "Heading above tools declared by a plugin in the import preview and details."
+  },
+  "pluginsNoTools": "No tools declared",
+  "@pluginsNoTools": {
+    "description": "Message shown when a plugin manifest contains no tool declarations."
+  },
+  "pluginsConfiguration": "Configuration",
+  "@pluginsConfiguration": {
+    "description": "Heading above editable JSON configuration fields in plugin details."
+  },
+  "pluginsConfigEmpty": "This plugin has no configurable fields.",
+  "@pluginsConfigEmpty": {
+    "description": "Message in plugin details when the manifest declares no configuration properties or defaults."
+  },
+  "pluginsConfigDefault": "Default: {value}",
+  "@pluginsConfigDefault": {
+    "description": "Hint below a plugin configuration field; value is the JSON-encoded manifest default.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsConfigJsonHint": "Enter a JSON value",
+  "@pluginsConfigJsonHint": {
+    "description": "Hint for a plugin configuration field that has no manifest default."
+  },
+  "pluginsConfigInvalid": "{field} must be valid JSON.",
+  "@pluginsConfigInvalid": {
+    "description": "Validation error for a malformed plugin configuration field; field is the configuration property name.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsConfigSave": "Save configuration",
+  "@pluginsConfigSave": {
+    "description": "Button that validates and saves editable plugin configuration fields."
+  },
+  "pluginsConfigSaved": "Plugin configuration saved.",
+  "@pluginsConfigSaved": {
+    "description": "Success notification after plugin configuration passes schema validation and is saved."
+  },
+  "pluginsDelete": "Uninstall plugin",
+  "@pluginsDelete": {
+    "description": "Destructive button in plugin details that begins plugin uninstallation."
+  },
+  "pluginsDeleteTitle": "Uninstall {name}?",
+  "@pluginsDeleteTitle": {
+    "description": "Title of the plugin uninstall confirmation dialog; name is the manifest display name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsDeleteMessage": "This removes the plugin, its configuration, and its stored data.",
+  "@pluginsDeleteMessage": {
+    "description": "Explanation in the confirmation dialog before uninstalling a plugin."
+  },
+  "pluginsDeleteConfirm": "Uninstall",
+  "@pluginsDeleteConfirm": {
+    "description": "Destructive confirmation button that uninstalls the selected plugin."
+  },
+  "pluginsCancel": "Cancel",
+  "@pluginsCancel": {
+    "description": "Button that closes the plugin import or uninstall confirmation without making changes."
   }
 }

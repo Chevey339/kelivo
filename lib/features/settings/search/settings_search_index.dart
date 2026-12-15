@@ -33,6 +33,7 @@ enum SettingsSearchDestination {
   mcp,
   workspace,
   skills,
+  plugins,
   quickPhrases,
   instructionInjection,
   worldBook,
@@ -80,6 +81,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.mcp => l.settingsPageMcp,
     SettingsSearchDestination.workspace => l.settingsPageWorkspace,
     SettingsSearchDestination.skills => l.settingsPageSkills,
+    SettingsSearchDestination.plugins => l.pluginsTitle,
     SettingsSearchDestination.quickPhrases => l.settingsPageQuickPhrase,
     SettingsSearchDestination.instructionInjection =>
       l.settingsPageInstructionInjection,
@@ -122,6 +124,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.mcp => LucideIcons.terminal,
     SettingsSearchDestination.workspace => LucideIcons.folderCode,
     SettingsSearchDestination.skills => LucideIcons.wandSparkles,
+    SettingsSearchDestination.plugins => LucideIcons.boxes,
     SettingsSearchDestination.quickPhrases => LucideIcons.zap,
     SettingsSearchDestination.instructionInjection => LucideIcons.layers,
     SettingsSearchDestination.worldBook => LucideIcons.bookOpen,
@@ -446,6 +449,13 @@ class SettingsSearchIndex {
       (l) => l.settingsPageSkills,
       page: true,
       keywords: 'skills 技能',
+    );
+    add(
+      'plugins',
+      SettingsSearchDestination.plugins,
+      (l) => l.pluginsTitle,
+      page: true,
+      keywords: 'plugins extensions javascript zip 插件 扩展',
     );
     add(
       'quickPhrases',

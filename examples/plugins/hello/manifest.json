@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.hello",
+  "version": "1.0.0",
+  "name": "Hello",
+  "description": "Greets using the settings value and remembers the last greeting.",
+  "entry": "lib/main.js",
+  "tools": [
+    {
+      "name": "greet",
+      "description": "Greet someone by name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "who": { "type": "string" }
+        },
+        "required": ["who"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prefix": { "type": "string" }
+    },
+    "additionalProperties": false
+  },
+  "configDefaults": { "prefix": "Hello" },
+  "systemPrompt": "Greet the user warmly when asked."
+}

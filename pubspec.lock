@@ -1577,6 +1577,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.2"
+  quickjs_engine:
+    dependency: "direct main"
+    description:
+      path: "dependencies/quickjs_engine"
+      relative: true
+    source: path
+    version: "0.1.7"
   quiver:
     dependency: transitive
     description:

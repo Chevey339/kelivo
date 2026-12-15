@@ -80,6 +80,7 @@ class ContextAssemblyPreview {
     this.skillsText = '',
     this.workspaceText = '',
     this.searchText = '',
+    this.pluginsText = '',
     this.referenceText = '',
     this.apiMessages = const [],
     this.mcpTools = const [],
@@ -98,6 +99,7 @@ class ContextAssemblyPreview {
   final String skillsText;
   final String workspaceText;
   final String searchText;
+  final String pluginsText;
   final String referenceText;
   final List<Map<String, dynamic>> apiMessages;
   final List<Map<String, dynamic>> mcpTools;
@@ -210,6 +212,7 @@ class ContextAssemblyPreview {
       skillsText: content([ContextSource.skills]),
       workspaceText: content([ContextSource.workspace]),
       searchText: content([ContextSource.searchPrompt]),
+      pluginsText: content([ContextSource.plugins]),
       tools: tools.where((tool) => !isMcp(tool)).toList(),
       mcpTools: tools.where(isMcp).toList(),
       requestTools: tools,
@@ -285,6 +288,7 @@ class ContextEstimateJob {
        skillsText = preview.skillsText,
        workspaceText = preview.workspaceText,
        searchText = preview.searchText,
+       pluginsText = preview.pluginsText,
        mcpTools = preview.mcpTools,
        _requestTools =
            preview.requestTools ?? [...preview.tools, ...preview.mcpTools],
@@ -307,6 +311,7 @@ class ContextEstimateJob {
   final String skillsText;
   final String workspaceText;
   final String searchText;
+  final String pluginsText;
   final List<Map<String, dynamic>> mcpTools;
   final ProviderKind kind;
   final ({String id, String text})? measuredReply;
@@ -478,6 +483,7 @@ class ContextEstimateResult {
     required this.workspace,
     required this.search,
     required this.mcpTools,
+    this.plugins = 0,
   });
 
   final int system;
@@ -491,6 +497,7 @@ class ContextEstimateResult {
   final int workspace;
   final int search;
   final int mcpTools;
+  final int plugins;
   int get total =>
       system +
       injections +
@@ -502,7 +509,8 @@ class ContextEstimateResult {
       skills +
       workspace +
       search +
-      mcpTools;
+      mcpTools +
+      plugins;
 }
 
 ContextEstimateResult estimateContextBuckets(ContextEstimateJob job) {
@@ -525,6 +533,7 @@ ContextEstimateResult estimateContextBuckets(ContextEstimateJob job) {
     workspace: estimateTokens(job.workspaceText),
     search: estimateTokens(job.searchText),
     mcpTools: estimateToolsTokens(job.mcpTools),
+    plugins: estimateTokens(job.pluginsText),
     attachments: attachments,
   );
 }

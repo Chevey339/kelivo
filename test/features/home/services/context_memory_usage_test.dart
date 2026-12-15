@@ -2,6 +2,7 @@ import 'package:Kelivo/core/models/compression_config.dart';
 import 'package:Kelivo/core/models/assistant_regex.dart';
 import 'package:Kelivo/core/database/generation_run.dart';
 import 'package:image/image.dart' as img;
+import 'package:Kelivo/core/services/plugins/plugin_snapshot.dart';
 import 'package:Kelivo/features/home/controllers/home_view_model.dart';
 import 'package:Kelivo/features/home/controllers/chat_controller.dart';
 import 'dart:async';
@@ -146,6 +147,7 @@ class _Generation extends Fake implements GenerationController {
     String? conversationId,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
+    PluginGenerationSnapshot? pluginSnapshot,
     String? requestProvider,
     String? requestModel,
     bool unattended = false,
@@ -159,6 +161,7 @@ class _Generation extends Fake implements GenerationController {
     Assistant? assistant, {
     String? conversationId,
     bool discoverWorkspaceTools = false,
+    Set<String>? reservedNames,
   }) async => _Routes();
   @override
   List<Map<String, dynamic>> buildToolDefinitions(
@@ -171,6 +174,7 @@ class _Generation extends Fake implements GenerationController {
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
+    PluginGenerationSnapshot? pluginSnapshot,
   }) => tools;
 }
 

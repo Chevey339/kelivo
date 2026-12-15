@@ -1,9 +1,14 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../scheduled_tasks/pages/scheduled_tasks_page.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../../l10n/app_localizations.dart';
+
 import 'package:provider/provider.dart';
+
 import '../../../icons/lucide_adapter.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../model/pages/default_model_page.dart';
@@ -13,6 +18,7 @@ import 'settings_search_page.dart';
 import '../widgets/settings_search_entry.dart';
 import '../../mcp/pages/mcp_page.dart';
 import '../../workspace/pages/skills_page.dart';
+import '../../plugins/pages/plugins_page.dart';
 import '../../workspace/pages/workspace_settings_page.dart';
 import '../../assistant/pages/assistant_settings_page.dart';
 import 'about_page.dart';
@@ -33,8 +39,11 @@ import '../../home/services/local_tools_service.dart';
 import 'storage_space_page.dart';
 import '../../stats/pages/stats_page.dart';
 import '../../../core/services/storage/storage_usage_service.dart';
+
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/services/haptics.dart';
+
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 
@@ -302,6 +311,17 @@ class SettingsPage extends StatelessWidget {
                   Navigator.of(
                     context,
                   ).push(MaterialPageRoute(builder: (_) => const SkillsPage()));
+                },
+              ),
+              _iosDivider(context),
+              _iosNavRow(
+                context,
+                icon: Lucide.Boxes,
+                label: l10n.pluginsTitle,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const PluginsPage()),
+                  );
                 },
               ),
               _iosDivider(context),

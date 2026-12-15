@@ -14,6 +14,7 @@
 #include <flutter_secure_storage_linux/flutter_secure_storage_linux_plugin.h>
 #include <hotkey_manager_linux/hotkey_manager_linux_plugin.h>
 #include <irondash_engine_context/irondash_engine_context_plugin.h>
+#include <quickjs_engine/quickjs_engine_plugin.h>
 #include <record_linux/record_linux_plugin.h>
 #include <restart_app/restart_app_plugin.h>
 #include <screen_retriever_linux/screen_retriever_linux_plugin.h>
@@ -47,6 +48,9 @@ void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) irondash_engine_context_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "IrondashEngineContextPlugin");
   irondash_engine_context_plugin_register_with_registrar(irondash_engine_context_registrar);
+  g_autoptr(FlPluginRegistrar) quickjs_engine_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry, "QuickjsEnginePlugin");
+  quickjs_engine_plugin_register_with_registrar(quickjs_engine_registrar);
   g_autoptr(FlPluginRegistrar) record_linux_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "RecordLinuxPlugin");
   record_linux_plugin_register_with_registrar(record_linux_registrar);

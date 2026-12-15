@@ -113,6 +113,7 @@ String contextUsageSegmentLabel(AppLocalizations l10n, String key) {
     'workspace' => l10n.contextUsageBucketWorkspace,
     'search' => l10n.contextUsageBucketSearch,
     'mcpTools' => l10n.contextUsageBucketMcpTools,
+    'plugins' => l10n.contextUsageBucketPlugins,
     'attachments' => l10n.contextUsageBucketAttachments,
     'draft' => l10n.contextUsageBucketDraft,
     'used' => l10n.contextUsageBucketUsed,
@@ -160,6 +161,7 @@ List<ContextUsageSegment> buildContextUsageSegments(
       (key: 'injections', tokens: buckets.injections),
       (key: 'workspace', tokens: buckets.workspace),
       (key: 'search', tokens: buckets.search),
+      (key: 'plugins', tokens: buckets.plugins),
       (key: 'attachments', tokens: buckets.attachments),
       (key: 'draft', tokens: buckets.draft),
     ]) {

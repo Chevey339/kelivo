@@ -187,6 +187,7 @@ class ContextUsageBuckets {
     this.workspace = 0,
     this.search = 0,
     this.mcpTools = 0,
+    this.plugins = 0,
   });
 
   factory ContextUsageBuckets.fromEstimate(
@@ -205,6 +206,7 @@ class ContextUsageBuckets {
     workspace: base.workspace + counts.workspace,
     search: base.search + counts.search,
     mcpTools: base.mcpTools + counts.mcpTools,
+    plugins: base.plugins + counts.plugins,
     draft: draft,
   );
 
@@ -220,6 +222,7 @@ class ContextUsageBuckets {
   final int workspace;
   final int search;
   final int mcpTools;
+  final int plugins;
 
   // Stable order for proportional calibration and compact on-disk receipts.
   List<int> get _values => [
@@ -234,23 +237,27 @@ class ContextUsageBuckets {
     workspace,
     search,
     mcpTools,
+    plugins,
   ];
 
-  factory ContextUsageBuckets._fromValues(List<int> values, {int draft = 0}) =>
-      ContextUsageBuckets(
-        system: values[0],
-        injections: values[1],
-        history: values[2],
-        tools: values[3],
-        attachments: values[4],
-        draft: draft,
-        memory: values[5],
-        worldBook: values[6],
-        skills: values[7],
-        workspace: values[8],
-        search: values[9],
-        mcpTools: values[10],
-      );
+  factory ContextUsageBuckets._fromValues(List<int> values, {int draft = 0}) {
+    assert(values.length == 11 || values.length == 12);
+    return ContextUsageBuckets(
+      system: values[0],
+      injections: values[1],
+      history: values[2],
+      tools: values[3],
+      attachments: values[4],
+      draft: draft,
+      memory: values[5],
+      worldBook: values[6],
+      skills: values[7],
+      workspace: values[8],
+      search: values[9],
+      mcpTools: values[10],
+      plugins: values.length > 11 ? values[11] : 0,
+    );
+  }
 
   int get nonDraftTotal =>
       system +
@@ -263,7 +270,8 @@ class ContextUsageBuckets {
       skills +
       workspace +
       search +
-      mcpTools;
+      mcpTools +
+      plugins;
 
   int get total => nonDraftTotal + draft;
 
@@ -280,6 +288,7 @@ class ContextUsageBuckets {
     int? workspace,
     int? search,
     int? mcpTools,
+    int? plugins,
   }) {
     return ContextUsageBuckets(
       system: system ?? this.system,
@@ -294,6 +303,7 @@ class ContextUsageBuckets {
       workspace: workspace ?? this.workspace,
       search: search ?? this.search,
       mcpTools: mcpTools ?? this.mcpTools,
+      plugins: plugins ?? this.plugins,
     );
   }
 }
@@ -1385,7 +1395,10 @@ class _UsageAnchor {
     } when length > 0 && digest.length == 64 && input > 0 && total >= 0) {
       ContextUsageBuckets? buckets;
       if (rawBuckets != null) {
-        if (rawBuckets is! List || rawBuckets.length != 11) return null;
+        if (rawBuckets is! List ||
+            (rawBuckets.length != 11 && rawBuckets.length != 12)) {
+          return null;
+        }
         var remaining = total;
         for (final value in rawBuckets) {
           if (value is! int || value < 0 || value > remaining) return null;

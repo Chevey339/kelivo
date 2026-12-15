@@ -19,6 +19,7 @@ enum ContextSource {
   chatHistory,
   toolCall,
   toolResult,
+  plugins,
 }
 
 extension ContextSourceWire on ContextSource {

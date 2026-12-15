@@ -23,6 +23,7 @@ import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/mcp/mcp_tool_service.dart';
 import 'package:Kelivo/core/services/world_book_activation.dart';
 import 'package:Kelivo/core/services/workspace/workspace_tools_service.dart';
+import 'package:Kelivo/core/services/plugins/plugin_snapshot.dart';
 import 'package:Kelivo/features/home/controllers/generation_controller.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart'
     as stream_ctrl;
@@ -88,6 +89,7 @@ class _Generation extends Fake implements GenerationController {
     Assistant? assistant, {
     String? conversationId,
     bool discoverWorkspaceTools = false,
+    Set<String>? reservedNames,
   }) async => _Routes();
   @override
   List<Map<String, dynamic>> buildToolDefinitions(
@@ -100,6 +102,7 @@ class _Generation extends Fake implements GenerationController {
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
+    PluginGenerationSnapshot? pluginSnapshot,
   }) => [];
 }
 

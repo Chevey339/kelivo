@@ -11,6 +11,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_secure_storage_linux
   hotkey_manager_linux
   irondash_engine_context
+  quickjs_engine
   record_linux
   restart_app
   screen_retriever_linux

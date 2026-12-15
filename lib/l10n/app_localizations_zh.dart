@@ -3415,6 +3415,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contextUsageBucketMcpTools => 'MCP 工具';
 
   @override
+  String get contextUsageBucketPlugins => '插件';
+
+  @override
   String get contextUsageBucketAttachments => '附件';
 
   @override
@@ -7714,6 +7717,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get contextLogSourceWorldBook => '世界书';
+
+  @override
+  String get contextLogSourcePlugins => '插件';
 
   @override
   String get contextLogSourceMemorySnapshot => '记忆快照';
@@ -19790,6 +19796,119 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subagentSend => '发送要求';
+
+  @override
+  String get pluginsTitle => '插件';
+
+  @override
+  String get pluginsImportTooltip => '导入插件';
+
+  @override
+  String get pluginsImportFile => '选择 ZIP 文件';
+
+  @override
+  String get pluginsImportTitle => '导入插件';
+
+  @override
+  String get pluginsImportConfirm => '安装插件';
+
+  @override
+  String get pluginsImportReadError => '无法读取所选 ZIP 文件。';
+
+  @override
+  String get pluginsImportSuccess => '插件已安装。';
+
+  @override
+  String get pluginsEmptyTitle => '尚未安装插件';
+
+  @override
+  String get pluginsEmptyHint => '导入包含插件清单和入口文件的 ZIP 压缩包。';
+
+  @override
+  String get pluginsEmptyFormat => '压缩包需包含 manifest.json 以及清单中声明的入口文件。';
+
+  @override
+  String get pluginsNoneFound => '没有匹配的插件';
+
+  @override
+  String get pluginsSearchHint => '搜索插件';
+
+  @override
+  String get pluginsSearchClear => '清除插件搜索';
+
+  @override
+  String pluginsVersion(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String get pluginsEnabled => '启用插件';
+
+  @override
+  String get pluginsLoadError => '加载错误';
+
+  @override
+  String get pluginsDetails => '插件详情';
+
+  @override
+  String get pluginsNotFound => '此插件已卸载。';
+
+  @override
+  String get pluginsId => '插件 ID';
+
+  @override
+  String get pluginsPermissions => '网络权限';
+
+  @override
+  String get pluginsNoPermissions => '无网络权限';
+
+  @override
+  String get pluginsTools => '工具';
+
+  @override
+  String get pluginsNoTools => '未声明工具';
+
+  @override
+  String get pluginsConfiguration => '配置';
+
+  @override
+  String get pluginsConfigEmpty => '此插件没有可配置的字段。';
+
+  @override
+  String pluginsConfigDefault(String value) {
+    return '默认值：$value';
+  }
+
+  @override
+  String get pluginsConfigJsonHint => '输入 JSON 值';
+
+  @override
+  String pluginsConfigInvalid(String field) {
+    return '$field 必须是有效的 JSON。';
+  }
+
+  @override
+  String get pluginsConfigSave => '保存配置';
+
+  @override
+  String get pluginsConfigSaved => '插件配置已保存。';
+
+  @override
+  String get pluginsDelete => '卸载插件';
+
+  @override
+  String pluginsDeleteTitle(String name) {
+    return '卸载$name？';
+  }
+
+  @override
+  String get pluginsDeleteMessage => '这将移除插件及其配置和存储的数据。';
+
+  @override
+  String get pluginsDeleteConfirm => '卸载';
+
+  @override
+  String get pluginsCancel => '取消';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -23203,6 +23322,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get contextUsageBucketMcpTools => 'MCP 工具';
 
   @override
+  String get contextUsageBucketPlugins => '插件';
+
+  @override
   String get contextUsageBucketAttachments => '附件';
 
   @override
@@ -27502,6 +27624,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get contextLogSourceWorldBook => '世界书';
+
+  @override
+  String get contextLogSourcePlugins => '插件';
 
   @override
   String get contextLogSourceMemorySnapshot => '记忆快照';
@@ -39578,6 +39703,119 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get subagentSend => '发送要求';
+
+  @override
+  String get pluginsTitle => '插件';
+
+  @override
+  String get pluginsImportTooltip => '导入插件';
+
+  @override
+  String get pluginsImportFile => '选择 ZIP 文件';
+
+  @override
+  String get pluginsImportTitle => '导入插件';
+
+  @override
+  String get pluginsImportConfirm => '安装插件';
+
+  @override
+  String get pluginsImportReadError => '无法读取所选 ZIP 文件。';
+
+  @override
+  String get pluginsImportSuccess => '插件已安装。';
+
+  @override
+  String get pluginsEmptyTitle => '尚未安装插件';
+
+  @override
+  String get pluginsEmptyHint => '导入包含插件清单和入口文件的 ZIP 压缩包。';
+
+  @override
+  String get pluginsEmptyFormat => '压缩包需包含 manifest.json 以及清单中声明的入口文件。';
+
+  @override
+  String get pluginsNoneFound => '没有匹配的插件';
+
+  @override
+  String get pluginsSearchHint => '搜索插件';
+
+  @override
+  String get pluginsSearchClear => '清除插件搜索';
+
+  @override
+  String pluginsVersion(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String get pluginsEnabled => '启用插件';
+
+  @override
+  String get pluginsLoadError => '加载错误';
+
+  @override
+  String get pluginsDetails => '插件详情';
+
+  @override
+  String get pluginsNotFound => '此插件已卸载。';
+
+  @override
+  String get pluginsId => '插件 ID';
+
+  @override
+  String get pluginsPermissions => '网络权限';
+
+  @override
+  String get pluginsNoPermissions => '无网络权限';
+
+  @override
+  String get pluginsTools => '工具';
+
+  @override
+  String get pluginsNoTools => '未声明工具';
+
+  @override
+  String get pluginsConfiguration => '配置';
+
+  @override
+  String get pluginsConfigEmpty => '此插件没有可配置的字段。';
+
+  @override
+  String pluginsConfigDefault(String value) {
+    return '默认值：$value';
+  }
+
+  @override
+  String get pluginsConfigJsonHint => '输入 JSON 值';
+
+  @override
+  String pluginsConfigInvalid(String field) {
+    return '$field 必须是有效的 JSON。';
+  }
+
+  @override
+  String get pluginsConfigSave => '保存配置';
+
+  @override
+  String get pluginsConfigSaved => '插件配置已保存。';
+
+  @override
+  String get pluginsDelete => '卸载插件';
+
+  @override
+  String pluginsDeleteTitle(String name) {
+    return '卸载$name？';
+  }
+
+  @override
+  String get pluginsDeleteMessage => '这将移除插件及其配置和存储的数据。';
+
+  @override
+  String get pluginsDeleteConfirm => '卸载';
+
+  @override
+  String get pluginsCancel => '取消';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).

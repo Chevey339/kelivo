@@ -10,11 +10,16 @@ import '../../../core/models/context_operation.dart';
 import '../../../core/models/image_context.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../intelligent_ui/host/ui_context_submission.dart';
+
 import 'package:Kelivo/core/providers/external_mounts_provider.dart';
+
 import 'dart:async';
+
 import '../../../core/models/quote_ref.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
+
 import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_input_data.dart';
 import '../../../core/models/chat_message.dart';
@@ -27,7 +32,7 @@ import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/instruction_injection_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/world_book_provider.dart';
-import '../../../core/services/api/builtin_tools.dart';
+import '../../../core/services/api/builtin_tools.dart' hide BuiltInToolNames;
 import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/api/response_speed.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
@@ -42,6 +47,8 @@ import '../../../core/services/logging/context_log_models.dart';
 import '../../../core/services/memory/memory_block_builder.dart';
 import '../../../core/services/memory/memory_profile_history.dart';
 import '../../../core/services/skills/skills_service.dart';
+import '../../../core/services/plugins/plugin_host_service.dart';
+import '../../../core/services/plugins/plugin_snapshot.dart';
 import '../../../core/services/workspace/workspace_runtime.dart';
 import '../../../core/services/mcp/mcp_tool_service.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
@@ -57,6 +64,7 @@ import 'context_assembly.dart';
 import 'context_usage_service.dart';
 import 'message_builder_service.dart';
 import 'tool_approval_service.dart';
+import 'built_in_tool_names.dart';
 import '../utils/model_display_helper.dart';
 
 /// Callback types for UI updates from MessageGenerationService
@@ -99,6 +107,7 @@ class UnprocessedRequestContext {
     required this.mcpRouteSnapshot,
     required this.workspaceAttachments,
     required this.cfg,
+    this.pluginSnapshot,
   });
 
   final List<ChatMessage> selectedMessages;
@@ -110,6 +119,7 @@ class UnprocessedRequestContext {
   final McpToolRouteSnapshot? mcpRouteSnapshot;
   final List<AttachmentInfo> workspaceAttachments;
   final ProviderConfig cfg;
+  final PluginGenerationSnapshot? pluginSnapshot;
 }
 
 class PreparedGeneration {
@@ -205,10 +215,12 @@ class MessageGenerationService {
     WorkspaceProvider? workspaceProvider;
     WorkspaceRuntimeProvider? runtimeProvider;
     ExternalMountsProvider? externalMounts;
+    PluginHostService? pluginHostRef;
     try {
       workspaceProvider = contextProvider.read<WorkspaceProvider>();
       runtimeProvider = contextProvider.read<WorkspaceRuntimeProvider>();
       externalMounts = contextProvider.read<ExternalMountsProvider?>();
+      pluginHostRef = contextProvider.read<PluginHostService?>();
     } catch (_) {}
     messages = await profileAwareHistory(
       messages,
@@ -396,10 +408,34 @@ class MessageGenerationService {
       workspaceContext: workspaceContext,
     );
 
+    var pluginSnapshot = PluginGenerationSnapshot.empty;
+    if (!builtInToolsOnly) {
+      final pluginHost = pluginHostRef;
+      if (pluginHost != null) {
+        await pluginHost.loaded;
+        if (!contextProvider.mounted) throw StateError('context_changed');
+        pluginSnapshot = pluginHost.snapshot(
+          reservedNames: BuiltInToolNames.all,
+        );
+      }
+    }
+    final pluginPrompt = pluginSnapshot.buildSystemPrompt(
+      toolsSupported: ModelSpecResolver.instance
+          .spec(cfg, modelId)
+          .supportsTool,
+    );
+    if (pluginPrompt.isNotEmpty) {
+      messageBuilderService.appendToSystemMessage(
+        apiMessages,
+        pluginPrompt,
+        source: ContextSource.plugins,
+      );
+    }
+
     messageBuilderService.appendWorldBookAfterPrompt(
       apiMessages,
       afterWorldBook,
-      afterNewSection: addedWorkspace || addedSkills,
+      afterNewSection: addedWorkspace || addedSkills || pluginPrompt.isNotEmpty,
     );
 
     final mcpRouteSnapshot = await generationController.captureMcpToolRoutes(
@@ -408,6 +444,7 @@ class MessageGenerationService {
       discoverWorkspaceTools:
           discoverWorkspaceTools &&
           ModelSpecResolver.instance.spec(cfg, modelId).supportsTool,
+      reservedNames: {...BuiltInToolNames.all, ...pluginSnapshot.reservedNames},
     );
     final delegationModels =
         !builtInToolsOnly &&
@@ -427,6 +464,7 @@ class MessageGenerationService {
             mcpRouteSnapshot: mcpRouteSnapshot,
             workspaceContext: workspaceContext,
             conversationId: currentConversation?.id,
+            pluginSnapshot: pluginSnapshot,
           );
     if (currentConversation?.subagent != null) {
       messageBuilderService.appendToSystemMessage(
@@ -464,6 +502,7 @@ class MessageGenerationService {
       mcpRouteSnapshot: mcpRouteSnapshot,
       workspaceAttachments: workspaceAttachments,
       cfg: cfg,
+      pluginSnapshot: pluginSnapshot,
     );
   }
 
@@ -1004,6 +1043,7 @@ class MessageGenerationService {
             conversationId: currentConversation?.id,
             mcpRouteSnapshot: mcpRouteSnapshot,
             workspaceContext: workspaceContext,
+            pluginSnapshot: packed.pluginSnapshot,
           )
         : null;
 

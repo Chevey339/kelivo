@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
+
 import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/model_spec.dart';
@@ -11,6 +12,7 @@ import '../../../core/services/api/reasoning/reasoning_dialects.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/mcp/mcp_tool_service.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
+import '../../../core/services/plugins/plugin_snapshot.dart';
 import '../../../utils/assistant_regex.dart';
 import '../../../core/models/assistant_regex.dart';
 import '../services/message_builder_service.dart';
@@ -99,11 +101,13 @@ class GenerationController {
     Assistant? assistant, {
     String? conversationId,
     bool discoverWorkspaceTools = false,
+    Set<String>? reservedNames,
   }) {
     return toolHandlerService.captureMcpToolRoutes(
       assistant,
       conversationId: conversationId,
       discoverWorkspaceTools: discoverWorkspaceTools,
+      reservedNames: reservedNames,
     );
   }
 
@@ -119,6 +123,7 @@ class GenerationController {
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
+    PluginGenerationSnapshot? pluginSnapshot,
   }) {
     return toolHandlerService.buildToolDefinitions(
       settings,
@@ -131,6 +136,7 @@ class GenerationController {
       mcpRouteSnapshot: mcpRouteSnapshot,
       workspaceContext: workspaceContext,
       conversationId: conversationId,
+      pluginSnapshot: pluginSnapshot,
     );
   }
 
@@ -144,6 +150,7 @@ class GenerationController {
     String? conversationId,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
+    PluginGenerationSnapshot? pluginSnapshot,
     String? requestProvider,
     String? requestModel,
     bool unattended = false,
@@ -156,6 +163,7 @@ class GenerationController {
       conversationId: conversationId,
       mcpRouteSnapshot: mcpRouteSnapshot,
       workspaceContext: workspaceContext,
+      pluginSnapshot: pluginSnapshot,
       requestProvider: requestProvider,
       requestModel: requestModel,
       unattended: unattended,

@@ -15,6 +15,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   hotkey_manager_windows
   irondash_engine_context
   permission_handler_windows
+  quickjs_engine
   record_windows
   restart_app
   screen_retriever_windows

@@ -12,6 +12,7 @@ import '../../scheduled_tasks/pages/scheduled_tasks_page.dart';
 import '../../search/pages/search_services_page.dart';
 import '../../stats/pages/stats_page.dart';
 import '../../workspace/pages/skills_page.dart';
+import '../../plugins/pages/plugins_page.dart';
 import '../../workspace/pages/workspace_settings_page.dart';
 import '../../world_book/pages/world_book_page.dart';
 import '../pages/about_page.dart';
@@ -66,6 +67,7 @@ Future<void> openMobileSettingsSearchResult(
     SettingsSearchDestination.mcp => const McpPage(),
     SettingsSearchDestination.workspace => const WorkspaceSettingsPage(),
     SettingsSearchDestination.skills => const SkillsPage(),
+    SettingsSearchDestination.plugins => const PluginsPage(),
     SettingsSearchDestination.quickPhrases => const QuickPhrasesPage(),
     SettingsSearchDestination.instructionInjection =>
       const InstructionInjectionPage(),
