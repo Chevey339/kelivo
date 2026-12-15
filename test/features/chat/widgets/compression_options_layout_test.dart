@@ -220,10 +220,20 @@ void main() {
         await tester.ensureVisible(modelRow);
         await settleCompressionOptions(tester);
         await tester.tap(modelRow);
-        await waitFor(find.text('Claude Haiku 4.5'));
-        await tester.tap(find.text('Claude Haiku 4.5'));
+        final modelName = find.text('Claude Haiku 4.5');
+        await waitFor(modelName);
+        await tester.tap(modelName);
         await settleCompressionOptions(tester);
-        expect(find.text('Claude Haiku 4.5'), findsOneWidget);
+        expect(modelName, findsOneWidget);
+        final name = tester.renderObject<RenderParagraph>(modelName);
+        expect(name.didExceedMaxLines, isFalse);
+        if (!mobile) {
+          expect(tester.getCenter(modelName).dy, tester.getCenter(modelRow).dy);
+          expect(
+            name.size.width,
+            greaterThanOrEqualTo(name.getMaxIntrinsicWidth(double.infinity)),
+          );
+        }
         expect(tester.takeException(), isNull);
         await tester.ensureVisible(find.text(l10n.compressionTemplate));
         await tester.tap(find.text(l10n.compressionTemplate));

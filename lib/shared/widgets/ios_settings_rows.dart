@@ -6,6 +6,27 @@ import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/utils/platform_utils.dart';
 
+/// Keeps the detail at the end of the row when it fits, or below the label.
+class IosRowLabelAndDetail extends StatelessWidget {
+  const IosRowLabelAndDetail({
+    super.key,
+    required this.label,
+    required this.detail,
+  });
+
+  final Widget label;
+  final Widget detail;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 8,
+    runSpacing: 2,
+    children: [label, detail],
+  );
+}
+
 /// Settings-style rows matching Backup (`_iosNavRow` / `_iosSwitchRow` /
 /// `_iosDivider` / `header()` / snapshot footer) and World Book
 /// (`_IosEntryRow`). Leading icon is a plain 20px [Icon] in a 36-wide slot —
@@ -156,13 +177,7 @@ class IosNavRow extends StatelessWidget {
             ],
             if (detail != null && wrapDetail)
               Expanded(
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 2,
-                  children: [content, detail],
-                ),
+                child: IosRowLabelAndDetail(label: content, detail: detail),
               )
             else ...[
               Expanded(child: content),

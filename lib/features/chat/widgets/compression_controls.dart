@@ -1,6 +1,7 @@
 import '../../model/widgets/model_select_sheet.dart';
 import '../../../desktop/widgets/desktop_select_dropdown.dart';
 import '../../../shared/widgets/action_sheet.dart';
+import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../utils/utf16_safe_cut.dart';
@@ -642,6 +643,31 @@ class CompressionSettingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final title = Text(
+      label,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: AppFontWeights.medium,
+        color: cs.onSurface,
+      ),
+    );
+    final content = subtitle == null
+        ? title
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              const SizedBox(height: 4),
+              Text(
+                subtitle!,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: cs.onSurface.withValues(alpha: .58),
+                ),
+              ),
+            ],
+          );
     return IosCardPress(
       baseColor: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
@@ -655,43 +681,19 @@ class CompressionSettingRow extends StatelessWidget {
           children: [
             if (leading != null) ...[leading!, const SizedBox(width: 12)],
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: AppFontWeights.medium,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: cs.onSurface.withValues(alpha: .58),
+              child: value == null
+                  ? content
+                  : IosRowLabelAndDetail(
+                      label: content,
+                      detail: Text(
+                        value!,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ],
-                ],
-              ),
             ),
-            if (value case final text?) ...[
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  text,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
-                ),
-              ),
-            ],
             if (trailing != null) ...[
               const SizedBox(width: 12),
               trailing!,

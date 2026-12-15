@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -127,6 +128,12 @@ void main() {
         expect(settings.compressionDefaults.mode, AutoCompressionMode.notify);
         expect(find.text(l.compressContextModelLabel), findsOneWidget);
         expect(onPage(modelName), findsOneWidget);
+        expect(
+          tester
+              .renderObject<RenderParagraph>(onPage(modelName))
+              .didExceedMaxLines,
+          isFalse,
+        );
         expect(onPage(modelId), findsNothing);
         await tester.runAsync(
           () => settings.setCompressModel('preview', 'unnamed-model'),
