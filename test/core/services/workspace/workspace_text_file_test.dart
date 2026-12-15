@@ -330,6 +330,29 @@ void main() {
   }, skip: Platform.isWindows);
 
   test(
+    'iOS staging, copies and replacements work when ACL writes are denied',
+    () async {
+      final binary = p.join(root.path, 'permissions_test');
+      final compile = await Process.run('xcrun', [
+        '--sdk',
+        'macosx',
+        'clang',
+        '-Wall',
+        '-Wextra',
+        '-Werror',
+        '-Inative',
+        'test/native/ios_workspace_permissions_test.c',
+        '-o',
+        binary,
+      ]);
+      expect(compile.exitCode, 0, reason: compile.stderr.toString());
+      final run = await Process.run(binary, [root.path]);
+      expect(run.exitCode, 0, reason: run.stderr.toString());
+    },
+    skip: !Platform.isMacOS,
+  );
+
+  test(
     'a replacement retains the macOS file ACL and Finder metadata',
     () async {
       file.writeAsStringSync('before');
