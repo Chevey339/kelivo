@@ -5995,6 +5995,7 @@
   "subagentEligibleHelp": "다른 어시스턴트가 작업을 맡기거나 @로 호출할 수 있도록 허용합니다.",
   "subagentDescriptionHelp": "다른 어시스턴트가 위임 시점을 결정하는 데 도움을 줍니다.",
   "subagentRoster": "사용 가능한 하위 에이전트",
+  "subagentRosterEmpty": "작업을 위임하려면 하위 에이전트를 하나 이상 선택하세요.",
   "subagentGeneral": "범용 하위 에이전트",
   "subagentGeneralHelp": "현재 모델과 도구를 사용합니다",
   "subagentDescription": "설명",

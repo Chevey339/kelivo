@@ -64,20 +64,23 @@ List<SubagentMention> subagentMentions(
     return [];
   }
   final l = AppLocalizations.of(context)!;
+  final roster = Delegation.roster(parent, provider.assistants);
   return [
-        for (final e in Delegation.roster(parent, provider.assistants).entries)
+        for (final e in roster.entries)
+          if (e.key != Delegation.general)
+            (
+              key: e.key,
+              name: e.value.name,
+              detail: e.value.subagentDescription,
+              assistant: e.value,
+            ),
+        if (roster.containsKey(Delegation.general))
           (
-            key: e.key,
-            name: e.value.name,
-            detail: e.value.subagentDescription,
-            assistant: e.value,
+            key: Delegation.general,
+            name: l.subagentGeneral,
+            detail: l.subagentGeneralHelp,
+            assistant: null,
           ),
-        (
-          key: Delegation.general,
-          name: l.subagentGeneral,
-          detail: l.subagentGeneralHelp,
-          assistant: null,
-        ),
       ]
       .where(
         (e) =>

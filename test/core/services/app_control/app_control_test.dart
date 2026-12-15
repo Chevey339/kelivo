@@ -534,7 +534,14 @@ void main() {
       );
       final info = await run('assistant show $aid');
       expect(info.content, contains('"delegationEnabled":true'));
+      expect(info.content, contains('"general":'));
       expect(info.content, contains('"Reviewer":"Check facts"'));
+      await assistants.updateAssistant(
+        assistants.getById(aid)!.copyWith(generalSubagentEnabled: false),
+      );
+      final specialists = await run('assistant show $aid');
+      expect(specialists.content, isNot(contains('"general":')));
+      expect(specialists.content, contains('"Reviewer":"Check facts"'));
       Set<String> resolve(String domain, String name, String? parent) => {name};
       final reads = AppCommand.access(
         'kelivo assistant show $aid',
@@ -551,6 +558,7 @@ void main() {
       );
       for (final flag in [
         'delegation-enabled',
+        'general-subagent-enabled',
         'available-as-subagent',
         'delegate-assistant-ids',
       ]) {
@@ -565,7 +573,7 @@ void main() {
       );
       expect(
         (await run('assistant show $aid')).content,
-        isNot(contains('Check facts')),
+        contains('"subagents":{}'),
       );
     },
   );

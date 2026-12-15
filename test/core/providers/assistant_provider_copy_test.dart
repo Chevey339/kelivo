@@ -40,6 +40,7 @@ final _source = Assistant(
   allowConversationMcp: true,
   localToolIds: ['fetch'],
   delegationEnabled: true,
+  generalSubagentEnabled: false,
   delegateAssistantIds: ['helper'],
   defaultWorkspaceId: 'workspace',
   defaultWorkspaceSetup: DefaultWorkspaceSetup.completed,
@@ -360,6 +361,7 @@ void main() {
       expect(copy.allowConversationMcp, isFalse);
       expect(copy.localToolIds, isEmpty);
       expect(copy.delegationEnabled, isFalse);
+      expect(copy.generalSubagentEnabled, isTrue);
       expect(copy.delegateAssistantIds, isEmpty);
       expect(copy.searchEnabled, isFalse);
       expect(copy.healthDataTypeIds, isEmpty);

@@ -65,20 +65,24 @@ abstract final class Delegation {
       conversation != null &&
       conversation.subagent == null;
 
+  static Iterable<Assistant> eligibleAssistants(
+    Assistant parent,
+    Iterable<Assistant> assistants,
+  ) => assistants.where((a) => a.id != parent.id && a.availableAsSubagent);
+
   /// Names are the model-facing selectors. Disambiguate duplicate display names
-  /// (including an assistant actually named "general") with their stable IDs.
+  /// with stable IDs. Reserve "general" for the caller even when deselected.
   static Map<String, Assistant> roster(
     Assistant parent,
     Iterable<Assistant> assistants,
   ) {
-    if (parent.delegateAssistantIds.isEmpty) return const {};
+    final result = <String, Assistant>{
+      if (parent.generalSubagentEnabled) general: parent,
+    };
+    if (parent.delegateAssistantIds.isEmpty) return result;
     final allowed = parent.delegateAssistantIds.toSet();
-    final eligible = assistants.where(
-      (a) =>
-          a.id != parent.id && a.availableAsSubagent && allowed.contains(a.id),
-    );
-    final result = <String, Assistant>{};
-    for (final a in eligible) {
+    for (final a in eligibleAssistants(parent, assistants)) {
+      if (!allowed.contains(a.id)) continue;
       final name = a.name.trim();
       var key = name.isEmpty || name == general || result.containsKey(name)
           ? a.id
@@ -162,7 +166,7 @@ abstract final class Delegation {
               'properties': {
                 'agent': {
                   'type': 'string',
-                  if (!forCatalog) 'enum': [general, ...agents],
+                  if (!forCatalog) 'enum': agents.toList(),
                 },
                 'title': {
                   'type': 'string',
@@ -221,7 +225,7 @@ abstract final class Delegation {
                 'title': String title,
                 'prompt': String prompt,
               }
-              when (agent == general || roster.containsKey(agent)) &&
+              when roster.containsKey(agent) &&
                   title.trim().isNotEmpty &&
                   prompt.trim().isNotEmpty) {
             final model = item['model'];

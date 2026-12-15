@@ -7,9 +7,10 @@ extension _AssistantCommands on AppControlService {
     'subagentDescription': a.subagentDescription,
     if (a.delegationEnabled)
       'subagents': {
-        Delegation.general: 'Uses the current model and tools by default.',
         for (final entry in Delegation.roster(a, assistants.assistants).entries)
-          entry.key: entry.value.subagentDescription,
+          entry.key: entry.key == Delegation.general
+              ? 'Uses the current model and tools by default.'
+              : entry.value.subagentDescription,
       },
   };
 

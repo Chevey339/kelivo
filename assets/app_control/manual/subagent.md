@@ -1,6 +1,8 @@
 Use `kelivo assistant show <id>` to check if an assistant can delegate, which assistants it can use, and whether others can delegate to it. Use the calling assistant ID above for the current roster.
 
-In Assistant settings → Delegation, the user enables delegation and chooses assistants. Each specialist must also opt in as a subagent. The general subagent uses the caller's tools and model by default. A specialist uses its own enabled tools, including app control. Subtasks cannot delegate again. Full access applies to the parent chat and its subtasks.
+In Assistant settings → Delegation, the user enables delegation and chooses which subagents each assistant can use. The general subagent (`general`) is selected by default. It inherits the caller's tools and defaults to the current chat model. Deselect it to delegate only to selected specialists. If no selected subagent is available, the assistant cannot delegate.
+
+Each specialist must also opt in as a subagent and uses its own enabled tools, including app control. Subtasks cannot delegate again. Full access applies to the parent chat and its subtasks.
 
 Under Delegation → Model overrides, the user can choose up to 12 chat models for all assistants, independently of favorites. Leave the list empty to keep each subagent's default. Only specify a task model when the user names one or requests a comparison.
 

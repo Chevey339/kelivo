@@ -255,10 +255,9 @@ void main() {
               injectionsText: '',
               historyText: '',
               tools: ToolSchemaOverrides.apply([
-                Delegation.definition(
-                  [],
-                  models: Delegation.modelChoices(settings).keys,
-                ),
+                Delegation.definition(const [
+                  Delegation.general,
+                ], models: Delegation.modelChoices(settings).keys),
               ], settings.toolSchemaOverrides),
               images: [],
             ),

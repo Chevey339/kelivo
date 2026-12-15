@@ -452,12 +452,14 @@ class ToolHandlerService {
         assistant!,
         contextProvider.read<AssistantProvider>().assistants,
       );
-      toolDefs.add(
-        Delegation.definition(
-          roster.keys,
-          models: delegationModels ?? Delegation.modelChoices(settings).keys,
-        ),
-      );
+      if (roster.isNotEmpty) {
+        toolDefs.add(
+          Delegation.definition(
+            roster.keys,
+            models: delegationModels ?? Delegation.modelChoices(settings).keys,
+          ),
+        );
+      }
     }
 
     final overrides = settings.toolSchemaOverrides;

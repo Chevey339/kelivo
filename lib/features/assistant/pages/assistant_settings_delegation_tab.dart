@@ -74,9 +74,8 @@ class _DelegationTabState extends State<_DelegationTab> {
     final choices = a.delegationEnabled
         ? Delegation.modelChoices(settings).values
         : const <SubagentModel>[];
-    final eligible = provider.assistants.where(
-      (s) => s.id != a.id && s.availableAsSubagent,
-    );
+    final assistants = provider.assistants;
+    final eligible = Delegation.eligibleAssistants(a, assistants);
     final cs = Theme.of(context).colorScheme;
     final side = PlatformUtils.isDesktopTarget ? 20.0 : 16.0;
     const inset = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
@@ -105,45 +104,27 @@ class _DelegationTabState extends State<_DelegationTab> {
           SectionCard(
             padding: EdgeInsets.zero,
             children: [
-              IosNavRow(
+              _rosterRow(
                 leading: const GeneralSubagentAvatar(),
                 label: l.subagentGeneral,
                 subtitle: l.subagentGeneralHelp,
-                labelWeight: AppFontWeights.medium,
-                padding: const EdgeInsets.fromLTRB(12, 7, 16, 7),
-                trailing: SizedBox.square(
-                  dimension: 28,
-                  child: Icon(
-                    LucideIcons.lockKeyhole,
-                    size: 14,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
+                selected: a.generalSubagentEnabled,
+                onTap: () => _toggle(a, null, provider),
               ),
               for (final target in eligible) ...[
                 const IosRowDivider(indent: 60),
-                IosNavRow(
+                _rosterRow(
                   leading: AssistantAvatar(assistant: target),
                   label: target.name,
-                  subtitleMaxLines: 2,
-                  subtitle: target.subagentDescription.isEmpty
-                      ? null
-                      : target.subagentDescription,
-                  labelWeight: AppFontWeights.medium,
-                  focusable: true,
-                  padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
+                  subtitle: target.subagentDescription,
+                  selected: a.delegateAssistantIds.contains(target.id),
                   onTap: () => _toggle(a, target.id, provider),
-                  trailing: IosCheckbox(
-                    value: a.delegateAssistantIds.contains(target.id),
-                    size: 19,
-                    hitTestSize: 28,
-                    semanticLabel: target.name,
-                    onChanged: (_) => _toggle(a, target.id, provider),
-                  ),
                 ),
               ],
             ],
           ),
+          if (Delegation.roster(a, assistants).isEmpty)
+            IosSectionFooter(text: l.subagentRosterEmpty),
           IosSectionHeader(text: l.subagentRunSettings),
           SectionCard(
             padding: EdgeInsets.zero,
@@ -363,9 +344,41 @@ class _DelegationTabState extends State<_DelegationTab> {
     );
   }
 
-  void _toggle(Assistant a, String id, AssistantProvider provider) {
+  Widget _rosterRow({
+    required Widget leading,
+    required String label,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onTap,
+  }) => IosNavRow(
+    leading: leading,
+    label: label,
+    subtitleMaxLines: 2,
+    subtitle: subtitle.isEmpty ? null : subtitle,
+    labelWeight: AppFontWeights.medium,
+    focusable: true,
+    padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
+    onTap: onTap,
+    trailing: IosCheckbox(
+      value: selected,
+      size: 19,
+      hitTestSize: 28,
+      semanticLabel: label,
+      onChanged: (_) => onTap(),
+    ),
+  );
+
+  void _toggle(Assistant a, String? id, AssistantProvider provider) {
     final current = provider.getById(a.id);
     if (current == null) return;
+    if (id == null) {
+      provider.updateAssistant(
+        current.copyWith(
+          generalSubagentEnabled: !current.generalSubagentEnabled,
+        ),
+      );
+      return;
+    }
     final ids = current.delegateAssistantIds.toSet();
     if (!ids.remove(id)) ids.add(id);
     provider.updateAssistant(

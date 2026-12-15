@@ -401,6 +401,8 @@ class AssistantProvider extends ChangeNotifier {
               : const [],
           allowConversationMcp: options.mcp && source.allowConversationMcp,
           delegationEnabled: options.tools && source.delegationEnabled,
+          generalSubagentEnabled:
+              !options.tools || source.generalSubagentEnabled,
           delegateAssistantIds: options.tools
               ? List.of(source.delegateAssistantIds)
               : const [],

@@ -432,6 +432,14 @@ void main() {
       expect(text.text, '@general ');
       expect(submissions, isEmpty);
       await mouse.removePointer();
+      final parent = assistants.getById('main')!;
+      await assistants.updateAssistant(
+        parent.copyWith(generalSubagentEnabled: false),
+      );
+      await tester.enterText(find.byType(TextField), '@');
+      await tester.pumpAndSettle();
+      expect(general, findsNothing);
+      expect(find.text('Reviewer'), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );

@@ -20916,6 +20916,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subagentRoster => 'Available subagents';
 
   @override
+  String get subagentRosterEmpty =>
+      'Select at least one subagent to delegate tasks.';
+
+  @override
   String get subagentGeneral => 'General subagent';
 
   @override

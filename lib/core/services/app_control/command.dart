@@ -661,7 +661,7 @@ final commandSpecs = [
     assistantFields,
     actions: 'list show set',
     help:
-        'Show includes delegation status, available subagents and their descriptions. Tool grants, bindings, and assistant deletion are unavailable.',
+        'Show includes delegation status and the available subagents. An empty roster prevents delegation. Only users can change the roster in Assistant settings. Tool grants, bindings, and assistant deletion are unavailable.',
   ),
   ..._resource(
     'assistant regex',

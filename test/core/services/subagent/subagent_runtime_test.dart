@@ -85,6 +85,30 @@ void main() {
     'background': background,
   };
 
+  test('general defaults on and stays disabled after saving the assistant', () {
+    final existing = Assistant.fromJson(
+      parentAssistant.toJson()..remove('generalSubagentEnabled'),
+    );
+    expect(existing.generalSubagentEnabled, isTrue);
+    final disabled = existing.copyWith(
+      generalSubagentEnabled: false,
+      delegateAssistantIds: ['s'],
+    );
+    final restored = Assistant.fromJson(disabled.toJson());
+    expect(restored.generalSubagentEnabled, isFalse);
+    const specialist = Assistant(
+      id: 's',
+      name: 'general',
+      availableAsSubagent: true,
+    );
+    final roster = Delegation.roster(restored, [restored, specialist]);
+    expect(roster.keys, ['s']);
+    expect(
+      () => Delegation.parse(args(['Hidden']), roster),
+      throwsFormatException,
+    );
+  });
+
   test(
     'only selected chat models are offered, independently of favorites',
     () async {
@@ -186,8 +210,9 @@ void main() {
   test(
     'the model enum is optional, absent without candidates, and checked before dispatch',
     () {
+      final roster = Delegation.roster(parentAssistant, const []);
       Map taskSchema(List<String> names) {
-        final tool = Delegation.definition(const [], models: names);
+        final tool = Delegation.definition(roster.keys, models: names);
         final wire = toResponsesToolsFormat([tool]).single;
         if (names.isNotEmpty) expect(wire['strict'], isFalse);
         final parameters = wire['parameters'];
@@ -206,7 +231,7 @@ void main() {
               'model': 'A',
             },
           ],
-        }, const {}),
+        }, roster),
         throwsA(
           isA<FormatException>().having(
             (e) => e.message,
@@ -230,7 +255,7 @@ void main() {
           ],
         };
         expect(
-          () => Delegation.parse(input, const {}, models: const ['A', 'B']),
+          () => Delegation.parse(input, roster, models: const ['A', 'B']),
           throwsA(
             isA<FormatException>().having(
               (e) => e.message,

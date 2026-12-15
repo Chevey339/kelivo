@@ -21029,6 +21029,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subagentRoster => 'Kullanılabilir alt asistanlar';
 
   @override
+  String get subagentRosterEmpty =>
+      'Görev devretmek için en az bir alt asistan seçin.';
+
+  @override
   String get subagentGeneral => 'Genel alt asistan';
 
   @override

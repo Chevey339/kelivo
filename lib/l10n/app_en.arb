@@ -27068,6 +27068,10 @@
   "@subagentRoster": {
     "description": "Settings heading above one list containing the built-in subagent and eligible user-created assistants."
   },
+  "subagentRosterEmpty": "Select at least one subagent to delegate tasks.",
+  "@subagentRosterEmpty": {
+    "description": "Hint below the list in Assistant settings > Delegation when delegation is enabled but no selected subagent is available. The assistant cannot delegate until the user selects an available subagent."
+  },
   "subagentGeneral": "General subagent",
   "@subagentGeneral": {
     "description": "Built-in subagent name. It inherits the current chat model and tools."

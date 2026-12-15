@@ -327,7 +327,7 @@ class SubagentRuntime extends ChangeNotifier {
       final jobs = <SubagentJob>[];
       for (final (index, task) in tasks.indexed) {
         final general = task.agent == Delegation.general;
-        final target = general ? assistant : roster[task.agent]!;
+        final target = roster[task.agent]!;
         final defaultRoute = general ? model : modelFor(target);
         final route = task.model == null ? defaultRoute : models[task.model]!;
         final child = Conversation(

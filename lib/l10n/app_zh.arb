@@ -7391,6 +7391,7 @@
   "subagentEligibleHelp": "允许其他助手把任务交给它，也可以用 @ 点名。",
   "subagentDescriptionHelp": "主助手根据简介选择子代理。",
   "subagentRoster": "可以交给谁",
+  "subagentRosterEmpty": "请至少选择一个子代理以使用委派功能。",
   "subagentGeneral": "通用子代理",
   "subagentGeneralHelp": "沿用当前模型和工具",
   "subagentDescription": "简介",

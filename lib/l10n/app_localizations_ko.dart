@@ -20266,6 +20266,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subagentRoster => '사용 가능한 하위 에이전트';
 
   @override
+  String get subagentRosterEmpty => '작업을 위임하려면 하위 에이전트를 하나 이상 선택하세요.';
+
+  @override
   String get subagentGeneral => '범용 하위 에이전트';
 
   @override

@@ -36107,6 +36107,12 @@ abstract class AppLocalizations {
   /// **'Available subagents'**
   String get subagentRoster;
 
+  /// Hint below the list in Assistant settings > Delegation when delegation is enabled but no selected subagent is available. The assistant cannot delegate until the user selects an available subagent.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one subagent to delegate tasks.'**
+  String get subagentRosterEmpty;
+
   /// Built-in subagent name. It inherits the current chat model and tools.
   ///
   /// In en, this message translates to:

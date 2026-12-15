@@ -21325,6 +21325,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subagentRoster => 'Доступные субагенты';
 
   @override
+  String get subagentRosterEmpty =>
+      'Выберите хотя бы одного субагента для делегирования задач.';
+
+  @override
   String get subagentGeneral => 'Универсальный субагент';
 
   @override

@@ -5995,6 +5995,7 @@
   "subagentEligibleHelp": "允許其他助手將任務交給它，也可以用 @ 點名。",
   "subagentDescriptionHelp": "協助其他助理判斷何時委派。",
   "subagentRoster": "可用的子代理",
+  "subagentRosterEmpty": "請至少選擇一個子代理以使用委派功能。",
   "subagentGeneral": "通用子代理",
   "subagentGeneralHelp": "沿用目前模型和工具",
   "subagentDescription": "簡介",

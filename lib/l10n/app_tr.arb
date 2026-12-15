@@ -5995,6 +5995,7 @@
   "subagentEligibleHelp": "Diğer asistanların ona görev vermesine izin verin veya @ ile ondan bahsedin.",
   "subagentDescriptionHelp": "Diğer asistanların ne zaman devredeceğine karar vermesine yardımcı olur.",
   "subagentRoster": "Kullanılabilir alt asistanlar",
+  "subagentRosterEmpty": "Görev devretmek için en az bir alt asistan seçin.",
   "subagentGeneral": "Genel alt asistan",
   "subagentGeneralHelp": "Mevcut modeli ve araçları kullanır",
   "subagentDescription": "Açıklama",

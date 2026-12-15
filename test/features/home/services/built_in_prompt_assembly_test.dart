@@ -249,6 +249,61 @@ void main() {
     syncWorkspaceAttachments: false,
   );
 
+  testWidgets('delegation advertises only available, selected subagents', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.runAsync(() async {
+      final assistants = generation.contextProvider.read<AssistantProvider>();
+      final parent = full.copyWith(
+        delegationEnabled: true,
+        generalSubagentEnabled: false,
+        delegateAssistantIds: [plain.id, full.id, 'removed'],
+        availableAsSubagent: true,
+      );
+      await assistants.updateAssistant(parent);
+      await settings.setProviderConfig(
+        'openai',
+        settings
+            .getProviderConfig('openai')
+            .copyWith(enabled: true, models: ['gpt-4.1']),
+      );
+      await settings.setSubagentModels([
+        (providerKey: 'openai', modelId: 'gpt-4.1'),
+      ]);
+      Future<UnprocessedRequestContext> request(Assistant owner) =>
+          assemble(owner, ['Review.'], workspace: true);
+      final empty = await request(parent);
+      expect(descriptions(empty.toolDefs), isNot(contains('delegate')));
+      expect(systemText(empty), isNot(contains('Available subagents')));
+
+      await assistants.updateAssistant(
+        plain.copyWith(
+          availableAsSubagent: true,
+          subagentDescription: 'Check facts',
+        ),
+      );
+      Map taskProperties(UnprocessedRequestContext request) {
+        final tool = request.toolDefs.singleWhere(
+          (tool) => tool['function']['name'] == 'delegate',
+        );
+        return tool['function']['parameters']['properties']['tasks']['items']['properties']
+            as Map;
+      }
+
+      final specialist = await request(parent);
+      expect(taskProperties(specialist)['agent']['enum'], ['Plain']);
+      expect(taskProperties(specialist)['model']['enum'], hasLength(1));
+      expect(systemText(specialist), contains('Plain: Check facts'));
+      expect(systemText(specialist), isNot(contains('general:')));
+      expect(systemText(specialist), contains('Set a task model only'));
+
+      final both = await request(parent.copyWith(generalSubagentEnabled: true));
+      expect(taskProperties(both)['agent']['enum'], ['general', 'Plain']);
+      expect(systemText(both), contains('general: inherits'));
+    });
+  });
+
   for (final lang in ['zh', 'en']) {
     testWidgets('$lang system and tool descriptions match the request golden', (
       tester,

@@ -85,18 +85,18 @@ ContextUsageConfiguration contextUsageConfiguration({
     providerKey,
     explicitType: config.providerType,
   );
-  final canDelegate =
+  final delegationEnabled =
       spec.supportsTool &&
       Delegation.canDelegate(assistant, conversation) &&
       !contextToolPolicy(kind, config, modelId, assistant).builtInToolsOnly;
+  // The delegate schema and system prompt depend on the effective roster.
+  final roster = delegationEnabled
+      ? Delegation.roster(assistant!, assistants?.assistants ?? const [])
+      : const <String, Assistant>{};
+  final canDelegate = roster.isNotEmpty;
   final delegationModels = canDelegate
       ? Delegation.modelChoices(settings).keys.toList()
       : const <String>[];
-  // The delegate schema and system prompt also depend on other assistants.
-  // Only include the labels and descriptions actually exposed to this model.
-  final roster = canDelegate && assistant!.delegateAssistantIds.isNotEmpty
-      ? Delegation.roster(assistant, assistants?.assistants ?? const [])
-      : const <String, Assistant>{};
   final edits = canDelegate
       ? settings.toolSchemaOverrides[Delegation.name]
       : null;
@@ -136,7 +136,11 @@ ContextUsageConfiguration contextUsageConfiguration({
         settings.textAttachmentLimitBytes,
         assistant?.toJson(),
         if (roster.isNotEmpty)
-          {for (final e in roster.entries) e.key: e.value.subagentDescription},
+          {
+            for (final e in roster.entries)
+              if (e.key != Delegation.general)
+                e.key: e.value.subagentDescription,
+          },
         if (delegationModels.isNotEmpty) delegationModels,
         if (delegationDescriptions.isNotEmpty) delegationDescriptions,
         settings.legacyMemoryMode,

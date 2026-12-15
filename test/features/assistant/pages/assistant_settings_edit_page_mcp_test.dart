@@ -450,6 +450,22 @@ void main() {
         await tester.pumpAndSettle();
         expect(assistants.getById(_assistantId)!.delegationEnabled, isTrue);
         expect(find.text(l.subagentGeneral), findsOneWidget);
+        final general = find.byWidgetPredicate(
+          (w) => w is IosCheckbox && w.semanticLabel == l.subagentGeneral,
+        );
+        expect(tester.widget<IosCheckbox>(general).value, isTrue);
+        await tester.tap(find.text(l.subagentGeneral));
+        await tester.pumpAndSettle();
+        expect(tester.widget<IosCheckbox>(general).value, isFalse);
+        expect(find.text(l.subagentRosterEmpty), findsOneWidget);
+        expect(assistants.getById(_assistantId)!.delegationEnabled, isTrue);
+        await tester.tap(general);
+        await tester.pumpAndSettle();
+        expect(
+          assistants.getById(_assistantId)!.generalSubagentEnabled,
+          isTrue,
+        );
+        expect(find.text(l.subagentRosterEmpty), findsNothing);
         final inc = find.byTooltip(l.genuiIncrease(l.subagentConcurrency));
         await tester.ensureVisible(inc);
         await tester.tap(inc);
