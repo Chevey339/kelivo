@@ -1,0 +1,96 @@
+name: Build Debug APK
+
+env:
+  FLUTTER_VERSION: '3.47.6'
+
+# Manual-only: builds Android debug APKs that install side-by-side with
+# production Kelivo (com.psyche.kelivo.dev via applicationIdSuffix in
+# android/app/build.gradle.kts). Download from the run Artifacts section.
+on:
+  workflow_dispatch:
+
+jobs:
+  android-debug:
+    name: Android Debug APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Inject fallback
+        shell: bash
+        run: |
+          mkdir -p lib/secrets
+          cat > lib/secrets/fallback.dart <<'EOF'
+          const String siliconflowFallbackKey = '${{ secrets.SILICONFLOW_KEY }}';
+          EOF
+
+      - name: Get version
+        run: |
+          VERSION=$(grep 'version:' pubspec.yaml | sed 's/version: //' | tr -d ' ')
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          VERSION="${VERSION}_${SHORT_SHA}"
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Version: $VERSION"
+
+      - name: Build debug APK
+        run: flutter build apk --debug --split-per-abi
+
+      - name: Rename APKs
+        run: |
+          cd build/app/outputs/flutter-apk
+          ls -la
+          shopt -s nullglob
+          files=(app-*-debug.apk)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No debug APKs found" >&2
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            abi=$(echo "$file" | sed -E 's/app-(.*)-debug\.apk/\1/')
+            mv "$file" "Kelivo-dev_android_${VERSION}_${abi}.apk"
+          done
+          ls -la
+
+      - name: Upload arm64-v8a artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-debug-arm64-v8a
+          path: build/app/outputs/flutter-apk/Kelivo-dev_android_*_arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload armeabi-v7a artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-debug-armeabi-v7a
+          path: build/app/outputs/flutter-apk/Kelivo-dev_android_*_armeabi-v7a.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload x86_64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-debug-x86_64
+          path: build/app/outputs/flutter-apk/Kelivo-dev_android_*_x86_64.apk
+          if-no-files-found: error
+          retention-days: 14

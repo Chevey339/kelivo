@@ -68,6 +68,14 @@ android {
     }
 
     buildTypes {
+        // Debug dev build (com.psyche.kelivo.dev) installs side-by-side
+        // with the production app (com.psyche.kelivo): separate data,
+        // providers, and process. Release identity is unchanged.
+        // Used by .github/workflows/build-debug-apk.yml.
+        getByName("debug") {
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
         getByName("release") {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")

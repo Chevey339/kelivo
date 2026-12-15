@@ -204,3 +204,17 @@ host lifecycle/restart. `test/features/home/services/plugin_tool_dispatch_test.d
 covers real dispatch through approvals;
 `test/features/plugins/plugins_pane_test.dart` covers the responsive
 UI at mobile and desktop widths.
+
+## Debug build (side-by-side with production Kelivo)
+
+`.github/workflows/build-debug-apk.yml` builds Android **debug** APKs
+on manual trigger only (Actions tab → Build Debug APK → Run workflow).
+The debug build type sets `applicationIdSuffix = ".dev"` in
+`android/app/build.gradle.kts`, so the installed package is
+`com.psyche.kelivo.dev` with launcher label `Kelivo Dev` — it installs
+alongside production `com.psyche.kelivo` with no uninstall and fully
+separate data. Download the per-ABI APK from the run's Artifacts
+section. Caveats: the `psyche.kelivo://` OAuth callback scheme is
+shared with production (the system chooser may appear), and debug
+builds are slower/larger — they exist for testing, e.g. the plugin
+host on a real device, not for daily use.
