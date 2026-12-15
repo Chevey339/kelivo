@@ -2241,6 +2241,74 @@ void main() {
   });
 
   testWidgets(
+    'a long-pressed provider can pick a test model independently of the chat picker',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final settings = await _settingsForRail(2);
+      addTearDown(settings.dispose);
+      final selections = <ModelSelection?>[];
+      await _pumpModelSelector(
+        tester,
+        settings: settings,
+        onSelected: selections.add,
+      );
+      await tester.pumpAndSettle();
+      await tester.longPress(
+        find.byKey(const ValueKey('model-selector-rail-stop-p-1')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Config'));
+      await tester.pumpAndSettle();
+      final row = find.text('Test model');
+      await Scrollable.ensureVisible(tester.element(row), alignment: .5);
+      await tester.pumpAndSettle();
+      expect(find.text('p-1-m0').hitTestable(), findsOneWidget);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(_modelList, findsOneWidget);
+      expect(find.text('p-0-m0'), findsNothing);
+      await tester.tap(find.text('p-1-m1'));
+      await tester.pumpAndSettle();
+      expect(find.text('p-1-m1').hitTestable(), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(selections, isEmpty);
+      await tester.tap(find.text('p-0-m1'));
+      await tester.pumpAndSettle();
+      expect(selections.single?.modelId, 'p-0-m1');
+    },
+  );
+
+  testWidgets(
+    'repeated requests from the same page open only one picker',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 850);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final settings = await _settingsForRail(2);
+      addTearDown(settings.dispose);
+      await _pumpModelSelector(tester, settings: settings);
+      final opener = find.byKey(const ValueKey('open-model-selector'));
+      final duplicate = showModelSelector(tester.element(opener));
+      await tester.pumpAndSettle();
+      expect(_modelList, findsOneWidget);
+      expect(await duplicate, isNull);
+      await _reopenModelSelector(tester);
+      expect(_modelList, findsOneWidget);
+      Navigator.of(tester.element(_modelList)).pop();
+      await tester.pumpAndSettle();
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
     'long-pressing a mobile provider header opens ProviderDetailPage on the Models tab',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);

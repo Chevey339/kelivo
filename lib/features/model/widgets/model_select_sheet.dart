@@ -70,7 +70,7 @@ class ModelSelection {
   bool get isInherit => providerKey.isEmpty || modelId.isEmpty;
 }
 
-bool _modelSelectorOpen = false;
+final _modelSelectorOpen = Expando<bool>();
 
 /// Returns the chosen model, or an explicit inherit action when offered.
 Future<ModelSelection?> showModelSelector(
@@ -117,8 +117,14 @@ Future<T?> _showModelPicker<T>(
   BuildContext context,
   _ModelPicker picker,
 ) async {
-  if (_modelSelectorOpen) return null;
-  _modelSelectorOpen = true;
+  // Desktop shortcuts target the root dialog. On mobile, a provider page
+  // pushed over a picker needs its own picker. Use the route's storage bucket
+  // without subscribing the calling page to route changes.
+  final scope = picker.desktop
+      ? Navigator.of(context, rootNavigator: true)
+      : PageStorage.maybeOf(context) ?? Navigator.of(context);
+  if (_modelSelectorOpen[scope] == true) return null;
+  _modelSelectorOpen[scope] = true;
   try {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final barrier = Colors.black.withValues(alpha: dark ? .54 : .30);
@@ -183,7 +189,7 @@ Future<T?> _showModelPicker<T>(
       },
     );
   } finally {
-    _modelSelectorOpen = false;
+    _modelSelectorOpen[scope] = null;
   }
 }
 
