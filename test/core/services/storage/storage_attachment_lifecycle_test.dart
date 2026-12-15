@@ -583,6 +583,48 @@ void main() {
   }
 
   test(
+    'manual cleanup unlinks nested orphan links without counting their targets',
+    () async {
+      final source = await fixture.file('upload/draft-0.png');
+      final index = await fixture.file('sessions/gone/.attachment-index.json');
+      final copy = await fixture.file('sessions/gone/attachments/draft-0.png');
+      final tmp = Directory('${index.parent.path}/tmp/nested')
+        ..createSync(recursive: true);
+      Link('${tmp.path}/source').createSync(source.path);
+      Link('${tmp.path}/missing').createSync('missing-target');
+      Link('${tmp.path}/loop').createSync('..');
+
+      final result = await StorageUsageService.clearOrphanSessionFiles();
+
+      expect(result.directories, 1);
+      expect(result.failedDirectories, 0);
+      expect(result.fileCount, 2);
+      expect(result.bytes, 6);
+      expect(copy.existsSync(), isFalse);
+      expect(index.parent.existsSync(), isFalse);
+      expect(source.readAsBytesSync(), [1, 2, 3]);
+    },
+    skip: Platform.isWindows,
+  );
+
+  test('link-only sessions are nonempty and require orphan approval', () async {
+    final session = await chat.createConversation(title: 'Keep');
+    final root = '${fixture.root.path}/sessions';
+    final kept = Link('$root/${session.id}/link')
+      ..createSync('missing', recursive: true);
+    final orphan = Link('$root/gone/link')
+      ..createSync('missing', recursive: true);
+
+    expect((await StorageAttachmentUsage.cleanSessions()).directories, 0);
+    expect(orphan.existsSync(), isTrue);
+    final result = await StorageUsageService.clearOrphanSessionFiles();
+    expect(result.directories, 1);
+    expect(result.failedDirectories, 0);
+    expect(orphan.parent.existsSync(), isFalse);
+    expect(kept.existsSync(), isTrue);
+  }, skip: Platform.isWindows);
+
+  test(
     'manual cleanup repairs orphan directories only, preserving live and shared scratch',
     () async {
       final conversation = Conversation(title: 'Keep');

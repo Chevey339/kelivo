@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/features/settings/pages/storage_space_page.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -70,49 +71,57 @@ void main() {
     ),
   );
 
+  final labels = lookupAppLocalizations(const Locale('en'));
+  final orphan = find.byKey(const ValueKey('storage-content-gone'));
+
+  Future<void> confirmSessionCleanup(WidgetTester tester) async {
+    tester.view.physicalSize = defaultTargetPlatform == TargetPlatform.android
+        ? const Size(420, 1100)
+        : const Size(1100, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(storagePage());
+    final category = find.text(labels.storageSpaceCategorySessionFiles);
+    await _pumpUntil(tester, category);
+    await tester.ensureVisible(category.last);
+    await tester.tap(category.last);
+    await tester.pumpAndSettle();
+    expect(orphan, findsOneWidget);
+    await tester.tap(find.text(labels.storageSessionFilesCleanOrphans));
+    final clear = find.widgetWithText(
+      TextButton,
+      labels.storageSpaceClearButton,
+    );
+    await _pumpUntil(tester, clear);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
+  }
+
   testWidgets(
-    'session cleanup reports retained folders and refreshes the list',
+    'session cleanup removes an orphan with a link and keeps the referenced target',
     (tester) async {
-      tester.view.physicalSize = defaultTargetPlatform == TargetPlatform.android
-          ? const Size(420, 1100)
-          : const Size(1100, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final root = fixture.root;
       await tester.runAsync(() async {
-        await fixture.file('sessions/gone/out.txt');
-        await fixture.file('sessions/keep/out.txt');
-        await Link(
-          p.join(root.path, 'sessions/keep/link'),
-        ).create(p.join(root.path, 'fonts'));
+        final file = await fixture.file('sessions/gone/out.txt');
+        final kept = await fixture.file('sessions/keep/out.txt');
+        await fixture.message([FilePart(uri: kept.path, name: 'out.txt')]);
+        await Link(p.join(file.parent.path, 'link')).create(kept.parent.path);
       });
-      await tester.pumpWidget(storagePage());
-      final labels = lookupAppLocalizations(const Locale('en'));
-      final category = find.text(labels.storageSpaceCategorySessionFiles);
-      await _pumpUntil(tester, category);
-      await tester.ensureVisible(category.last);
-      await tester.tap(category.last);
-      await tester.pumpAndSettle();
-      final removed = find.byKey(const ValueKey('storage-content-gone'));
-      expect(removed, findsOneWidget);
-      await tester.tap(find.text(labels.storageSessionFilesCleanOrphans));
-      final clear = find.widgetWithText(
-        TextButton,
-        labels.storageSpaceClearButton,
-      );
-      await _pumpUntil(tester, clear);
-      await tester.pumpAndSettle();
-      await tester.tap(clear);
+      await confirmSessionCleanup(tester);
       await _pumpUntil(
         tester,
-        find.text(labels.storageSpaceDeletedUploadsPartial(1, 1)),
+        find.text(
+          labels.storageSpaceClearDone(labels.storageSpaceCategorySessionFiles),
+        ),
       );
-      await _pumpUntil(tester, removed, present: false);
+      await _pumpUntil(tester, orphan, present: false);
       expect(
         find.byKey(const ValueKey('storage-content-keep')),
         findsOneWidget,
       );
-      expect(File(p.join(root.path, 'fonts/Custom.ttf')).existsSync(), isTrue);
+      expect(
+        File(p.join(fixture.root.path, 'sessions/keep/out.txt')).existsSync(),
+        isTrue,
+      );
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
     },
@@ -121,6 +130,28 @@ void main() {
       TargetPlatform.macOS,
     }),
     skip: Platform.isWindows,
+  );
+
+  testWidgets(
+    'session cleanup reports a directory it cannot remove',
+    (tester) async {
+      final sessions = p.join(fixture.root.path, 'sessions');
+      await tester.runAsync(() => fixture.file('sessions/gone/out.txt'));
+      // Cleanup can repair an orphan's own permissions, but not its parent.
+      addTearDown(() => Process.run('chmod', ['700', sessions]));
+      expect(Process.runSync('chmod', ['500', sessions]).exitCode, 0);
+      await confirmSessionCleanup(tester);
+      await _pumpUntil(
+        tester,
+        find.text(labels.storageSpaceDeletedUploadsPartial(0, 1)),
+      );
+      expect(Directory(p.join(sessions, 'gone')).existsSync(), isTrue);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    },
+    skip:
+        Platform.isWindows ||
+        Process.runSync('id', ['-u']).stdout.toString().trim() == '0',
   );
 
   testWidgets('other fonts and local models expose confirmed clear actions', (
