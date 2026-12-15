@@ -75,6 +75,9 @@ class Assistant {
   final bool availableAsSubagent;
   final String subagentDescription;
   final List<String> localToolIds; // enabled local tool IDs
+  /// Generation defaults keyed by provider and image model, separate from Creation drafts.
+  final Map<String, Map<String, String>> imageToolDefaults;
+
   /// Default workspace for new conversations started with this assistant.
   final String? defaultWorkspaceId;
 
@@ -150,6 +153,7 @@ class Assistant {
     this.availableAsSubagent = false,
     this.subagentDescription = '',
     this.localToolIds = const <String>[],
+    this.imageToolDefaults = const {},
     this.defaultWorkspaceId,
     this.defaultWorkspaceSetup = DefaultWorkspaceSetup.automatic,
     this.defaultWorkspaceChangeToken,
@@ -208,6 +212,7 @@ class Assistant {
     bool? availableAsSubagent,
     String? subagentDescription,
     List<String>? localToolIds,
+    Map<String, Map<String, String>>? imageToolDefaults,
     String? defaultWorkspaceId,
     DefaultWorkspaceSetup? defaultWorkspaceSetup,
     List<String>? skillIds,
@@ -279,6 +284,7 @@ class Assistant {
       availableAsSubagent: availableAsSubagent ?? this.availableAsSubagent,
       subagentDescription: subagentDescription ?? this.subagentDescription,
       localToolIds: localToolIds ?? this.localToolIds,
+      imageToolDefaults: imageToolDefaults ?? this.imageToolDefaults,
       defaultWorkspaceId: clearDefaultWorkspaceId
           ? null
           : (defaultWorkspaceId ?? this.defaultWorkspaceId),
@@ -360,6 +366,7 @@ class Assistant {
     'availableAsSubagent': availableAsSubagent,
     'subagentDescription': subagentDescription,
     'localToolIds': localToolIds,
+    'imageToolDefaults': imageToolDefaults,
     'defaultWorkspaceId': defaultWorkspaceId,
     'defaultWorkspaceSetup': defaultWorkspaceSetup.name,
     'skillIds': skillIds,
@@ -438,6 +445,16 @@ class Assistant {
         .toString(),
     localToolIds:
         (json['localToolIds'] as List?)?.cast<String>() ?? const <String>[],
+    imageToolDefaults: {
+      if (json['imageToolDefaults'] case final Map models)
+        for (final entry in models.entries)
+          if (entry.key is String && entry.value is Map)
+            entry.key as String: {
+              for (final option in (entry.value as Map).entries)
+                if (option.key is String && option.value is String)
+                  option.key as String: option.value as String,
+            },
+    },
     defaultWorkspaceId: json['defaultWorkspaceId'] as String?,
     defaultWorkspaceSetup:
         DefaultWorkspaceSetup.values

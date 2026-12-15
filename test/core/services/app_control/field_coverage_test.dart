@@ -103,6 +103,7 @@ void main() {
         'availableAsSubagent',
         'subagentDescription',
         'localToolIds',
+        'imageToolDefaults',
         'skillIds',
         'healthDataTypeIds',
         'defaultWorkspaceId',

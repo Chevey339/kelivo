@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/models/assistant.dart';
+import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/models/reasoning_request.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/memory_provider.dart';
@@ -264,6 +265,112 @@ void main() {
     await tester.pumpAndSettle();
     expect(assistants.getById(_assistantId)!.allowConversationMcp, isFalse);
   });
+
+  testWidgets(
+    'image tool saves per-model defaults and resets them',
+    (tester) async {
+      final bundle = await _createAssistantProvider(tester);
+      final assistants = bundle.assistantProvider;
+      await tester.pumpWidget(
+        _buildHarness(
+          assistantProvider: assistants,
+          chatService: bundle.chatService,
+          memoryV2: bundle.memoryV2,
+          pipeline: bundle.pipeline,
+          child: const AssistantSettingsEditPage(assistantId: _assistantId),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(AssistantSettingsEditPage));
+      final settings = context.read<SettingsProvider>();
+      final l10n = AppLocalizations.of(context)!;
+      const id = 'gemini-nano-banana-3';
+      final google = ProviderConfig.defaultsFor(
+        'Gemini',
+      ).copyWith(enabled: true, apiKey: 'fixture', models: [id]);
+      await settings.loaded;
+      await settings.setProviderConfig(google.id, google);
+      await settings.setCreationModel(CreationModelSlot.image, (
+        providerKey: google.id,
+        modelId: id,
+      ));
+      if (Theme.of(context).platform == TargetPlatform.android) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 780);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+      }
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Local Tools'));
+      final gear = find.byTooltip(l10n.creationParameters);
+      await tap(gear);
+      expect(find.text(l10n.creationToolDefaultsHelp), findsOneWidget);
+      expect(find.text(l10n.creationQuality), findsNothing);
+      await tap(find.text('16:9'));
+      await tap(find.text('4K'));
+      await tap(find.text('JPEG'));
+      await tap(find.text(l10n.defaultModelPageSave));
+      final restored = Assistant.decodeList(
+        assistants.preferences.getString('assistants_v1')!,
+      ).single;
+      expect(restored.imageToolDefaults, {
+        '${google.id}::$id': {
+          'aspect_ratio': '16:9',
+          'size': '4K',
+          'format': 'jpeg',
+        },
+      });
+
+      await tap(gear);
+      await tap(find.text(l10n.creationTransparentOption));
+      expect(find.text('JPEG'), findsNothing);
+      await tap(find.text(l10n.defaultModelPageSave));
+      expect(
+        assistants.getById(_assistantId)!.imageToolDefaults.values.single,
+        isNot(contains('format')),
+      );
+      await tap(gear);
+      await tap(find.text(l10n.defaultModelPageResetDefault));
+      expect(find.text('JPEG'), findsOneWidget);
+      await tap(find.text(l10n.defaultModelPageSave));
+      expect(assistants.getById(_assistantId)!.imageToolDefaults, isEmpty);
+
+      await tap(gear);
+      await tap(find.text('2K'));
+      // Changing the default model does not discard pending edits when the
+      // new protocol has no generation controls.
+      final relay = google.copyWith(
+        id: 'relay',
+        modelOverrides: {
+          id: {
+            'media': {'protocol': 'chatImage'},
+          },
+        },
+      );
+      await settings.setProviderConfig(relay.id, relay);
+      await settings.setCreationModel(CreationModelSlot.image, (
+        providerKey: relay.id,
+        modelId: id,
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.creationNoCommonOptions), findsOneWidget);
+      await tap(find.text(l10n.defaultModelPageSave));
+      expect(assistants.getById(_assistantId)!.imageToolDefaults, {
+        '${google.id}::$id': {'size': '2K'},
+      });
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
 
   testWidgets('assistant local tools page uses clock icon for time info', (
     tester,

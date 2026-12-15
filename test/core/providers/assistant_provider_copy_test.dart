@@ -39,6 +39,9 @@ final _source = Assistant(
   mcpServerIds: ['mcp'],
   allowConversationMcp: true,
   localToolIds: ['fetch'],
+  imageToolDefaults: {
+    'google::nano-banana-3': {'size': '4K'},
+  },
   delegationEnabled: true,
   generalSubagentEnabled: false,
   delegateAssistantIds: ['helper'],
@@ -206,6 +209,13 @@ void main() {
       );
       expect(identical(copy.mcpServerIds, _source.mcpServerIds), isFalse);
       expect(
+        identical(
+          copy.imageToolDefaults.values.single,
+          _source.imageToolDefaults.values.single,
+        ),
+        isFalse,
+      );
+      expect(
         identical(copy.customHeaders.single, _source.customHeaders.single),
         isFalse,
       );
@@ -360,6 +370,7 @@ void main() {
       expect(copy.mcpServerIds, isEmpty);
       expect(copy.allowConversationMcp, isFalse);
       expect(copy.localToolIds, isEmpty);
+      expect(copy.imageToolDefaults, isEmpty);
       expect(copy.delegationEnabled, isFalse);
       expect(copy.generalSubagentEnabled, isTrue);
       expect(copy.delegateAssistantIds, isEmpty);

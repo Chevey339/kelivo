@@ -33359,6 +33359,18 @@ abstract class AppLocalizations {
   /// **'Quality'**
   String get creationQuality;
 
+  /// Standard output quality option in image generation controls for models with standard and HD tiers.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get creationStandardQuality;
+
+  /// High-definition output quality option in image generation controls. This is the provider's HD tier.
+  ///
+  /// In en, this message translates to:
+  /// **'HD'**
+  String get creationHdQuality;
+
   /// Choice for a low rendering quality in the creation composer.
   ///
   /// In en, this message translates to:
@@ -33436,6 +33448,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Larger batches are split into multiple requests and kept in one group.'**
   String get creationMaxPerRequestHelp;
+
+  /// Image creation mode and active mode label. Split a single reference image into aligned raster layers in one request.
+  ///
+  /// In en, this message translates to:
+  /// **'Split into layers'**
+  String get creationSplitLayers;
+
+  /// Label above the suggested number of output layers including the background, or Auto for a model-selected count.
+  ///
+  /// In en, this message translates to:
+  /// **'Target layers'**
+  String get creationLayerCount;
+
+  /// Help below the layer count picker in Creation. Explain the one-image input, possible variation in count, and billing per output.
+  ///
+  /// In en, this message translates to:
+  /// **'Add one reference image. The model returns a background and transparent PNG layers in one request. The actual count may vary and each layer may be billed separately.'**
+  String get creationLayerHelp;
+
+  /// Placeholder in the Creation prompt field when splitting an image into layers. An empty prompt lets the model choose the elements.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional: describe which elements to separate'**
+  String get creationLayerPrompt;
 
   /// Help in the Gemini generateContent model editor and the image count picker in Creation. The chosen count is a target for the batch. All images in the last response are kept even if they exceed that target.
   ///
@@ -34288,6 +34324,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Image generation'**
   String get creationLocalToolTitle;
+
+  /// Help above image options in the assistant local tool settings. Only these generation parameters are saved per assistant and model. The model selection is shared.
+  ///
+  /// In en, this message translates to:
+  /// **'These defaults apply to this assistant and image model. Ask for different settings in chat to override them for one request.'**
+  String get creationToolDefaultsHelp;
 
   /// Help below the image generation toggle in the assistant local tools tab.
   ///

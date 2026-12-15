@@ -6,6 +6,8 @@ import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/database/media_repository.dart';
 import 'package:Kelivo/core/models/image_context.dart';
+import 'package:Kelivo/core/models/assistant.dart';
+import 'package:Kelivo/features/home/services/local_tools_service.dart';
 import 'package:Kelivo/core/models/chat_input_data.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/features/home/services/message_generation_service.dart';
@@ -13,6 +15,8 @@ import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
+import 'package:Kelivo/core/services/api/providers/openai/responses_api.dart';
+import 'package:Kelivo/core/services/media/chat_image_options.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_handler.dart';
 import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
@@ -939,7 +943,8 @@ void main() {
     () async {
       var calls = 0;
       final backend = runner(
-        (_, _) => MockClient((_) async {
+        (_, _) => MockClient((req) async {
+          expect(jsonDecode(req.body)['size'], '3840x2160');
           return ++calls == 1
               ? http.Response('{"error":"failed"}', 400)
               : result();
@@ -947,7 +952,7 @@ void main() {
       );
       final api = service(backend);
       final failure = await api.run(
-        {'prompt': 'Draw a cat'},
+        {'prompt': 'Draw a cat', 'size': '4K'},
         conversationId: conversationId,
         context: context,
         enabled: () => true,
@@ -980,6 +985,23 @@ void main() {
 
       final batch = (await media.batch(batchId))!;
       expect(batch.status, GenerationStatus.failed);
+      await settings.setProviderConfig(
+        provider.id,
+        provider.copyWith(
+          modelOverrides: {
+            batch.modelId: {
+              'media': {
+                'protocol': 'chatImage',
+                'sizes': ['2K', '4K'],
+              },
+            },
+          },
+        ),
+      );
+      expect(resolveDefaultImageModel(settings)!.capabilities.sizes, isEmpty);
+      await expectLater(api.retry(batch), throwsA(isA<MediaFailure>()));
+      expect(calls, 1);
+      await settings.setProviderConfig(provider.id, provider);
       expect(await api.retry(batch), isTrue);
       expect(calls, 2);
       final updated = (await repository.getMessage(messageId))!;
@@ -1113,6 +1135,204 @@ void main() {
       expect(outbound, 0);
     },
   );
+
+  test('image tool advertises only the active model options', () async {
+    Map properties() {
+      final definition = LocalToolsService.buildToolDefinitions(
+        assistant: const Assistant(
+          id: 'a',
+          name: 'Assistant',
+          localToolIds: ['generate_image'],
+        ),
+        supportsTools: true,
+        imageCapabilities: resolveDefaultImageModel(settings)!.capabilities,
+      ).single;
+      expect(toResponsesToolsFormat([definition]).single['strict'], isFalse);
+      return definition['function']['parameters']['properties'] as Map;
+    }
+
+    final gpt = properties();
+    expect(gpt['quality']['enum'], contains('high'));
+    expect(gpt['size']['enum'], containsAll(['1K', '2K', '4K']));
+    expect(gpt['size']['enum'], isNot(contains('custom')));
+    expect(gpt, isNot(contains('layers')));
+    await settings.setCreationModel(CreationModelSlot.image, (
+      providerKey: provider.id,
+      modelId: 'dall-e-3',
+    ));
+    final legacy = properties();
+    expect(legacy, isNot(contains('image_ids')));
+    expect(legacy, isNot(contains('quality')));
+    expect(legacy['size']['enum'], contains('1792x1024'));
+    final wide = resolveImageToolOptions(
+      resolveDefaultImageModel(settings)!,
+      {'size': '1024x1024'},
+      {'aspect_ratio': '3:2'},
+      references: 0,
+    );
+    expect(wide.parameters, isNot(contains('size')));
+    expect(wide.aspectRatio, '3:2');
+  });
+
+  test(
+    'chat defaults, per-call overrides and invalid parameter combinations',
+    () async {
+      final bodies = <Map>[];
+      final api = service(
+        runner(
+          (_, _) => MockClient((req) async {
+            bodies.add(jsonDecode(req.body) as Map);
+            return result();
+          }),
+        ),
+      );
+      final defaults = {
+        resolveDefaultImageModel(settings)!.key: {
+          'size': '4K',
+          'aspect_ratio': '16:9',
+          'quality': 'high',
+          'format': 'jpeg',
+        },
+      };
+      Future<Map> generate(Map<String, dynamic> args) async {
+        final reply = await api.run(
+          {'prompt': 'A mountain', ...args},
+          conversationId: conversationId,
+          context: context,
+          defaults: defaults,
+          enabled: () => true,
+        );
+        return jsonDecode(reply.content) as Map;
+      }
+
+      for (final invalid in [
+        {'count': 10},
+        {
+          'extra': {'n': 8},
+        },
+        {'layers': 'auto'},
+        {'quality': 'best'},
+        {'format': 'jpeg', 'background': 'transparent'},
+        {'size': '4K', 'aspect_ratio': '1:1'},
+        {'size': '8K'},
+      ]) {
+        expect(await generate(invalid), contains('error'));
+      }
+      expect(bodies, isEmpty);
+      expect(
+        await generate({'size': '2K', 'quality': 'low', 'format': 'webp'}),
+        contains('images'),
+      );
+      expect(bodies.single, containsPair('size', '2048x1152'));
+      expect(bodies.single, containsPair('quality', 'low'));
+      expect(bodies.single, containsPair('output_format', 'webp'));
+      expect(
+        await generate({
+          'aspect_ratio': '1:1',
+          'background': 'transparent',
+          'quality': 'auto',
+        }),
+        contains('images'),
+      );
+      expect(bodies.last['size'], '1024x1024');
+      expect(bodies.last['background'], 'transparent');
+      expect(bodies.last['output_format'], isNot('jpeg'));
+      expect(bodies.last, isNot(contains('quality')));
+      expect(await generate({}), contains('images'));
+      expect(bodies.last, containsPair('size', '3840x2160'));
+      expect(bodies.last, containsPair('quality', 'high'));
+      expect(bodies.last, containsPair('output_format', 'jpeg'));
+    },
+  );
+
+  test('chat splits a reference once and keeps every returned layer', () async {
+    const model = 'nano-banana-3';
+    final google = ProviderConfig.defaultsFor(
+      'Gemini',
+    ).copyWith(models: [model], enabled: true, apiKey: 'fixture');
+    await settings.setProviderConfig(google.id, google);
+    await settings.setCreationModel(CreationModelSlot.image, (
+      providerKey: google.id,
+      modelId: model,
+    ));
+    final choice = resolveDefaultImageModel(settings)!;
+    final tool = LocalToolsService.buildToolDefinitions(
+      assistant: const Assistant(
+        id: 'a',
+        name: 'A',
+        localToolIds: ['generate_image'],
+      ),
+      supportsTools: true,
+      imageCapabilities: choice.capabilities,
+    ).single;
+    final props = tool['function']['parameters']['properties'] as Map;
+    expect(props['layers']['enum'], ['auto', '3', '4', '5', '6']);
+    expect(props['size']['enum'], contains('8K'));
+    expect(props, isNot(contains('quality')));
+    final bodies = <Map>[];
+    final api = service(
+      runner(
+        (_, _) => MockClient((req) async {
+          bodies.add(jsonDecode(req.body) as Map);
+          return http.Response(
+            jsonEncode({
+              'candidates': [
+                {
+                  'content': {
+                    'parts': [
+                      for (var i = 0; i < (bodies.length == 1 ? 1 : 4); i++)
+                        {
+                          'inlineData': {
+                            'mimeType': 'image/png',
+                            'data': savedPng,
+                          },
+                        },
+                    ],
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      ),
+    );
+    Future<Map> run(Map<String, dynamic> options) async {
+      final reply = await api.run(
+        {'prompt': 'A cat and a tree', ...options},
+        conversationId: conversationId,
+        context: context,
+        enabled: () => true,
+        defaults: {
+          choice.key: {'size': '2K', 'background': 'transparent'},
+        },
+      );
+      return jsonDecode(reply.content) as Map;
+    }
+
+    expect(await run({'layers': 'auto'}), contains('error'));
+    final first = await run({'size': '4K', 'format': 'jpeg'});
+    final original = first['images'].single['image_id'];
+    final config = bodies.single['generationConfig'];
+    expect(config['imageConfig'], {'imageSize': '4K'});
+    expect(config['responseFormat']['image']['mimeType'], 'IMAGE_JPEG');
+    final split = await run({
+      'image_ids': [original],
+      'layers': '6',
+    });
+    expect(split['images'], hasLength(4));
+    expect(bodies, hasLength(2));
+    final last = bodies.last;
+    expect(last['generationConfig']['imageConfig'], {'imageSize': '2K'});
+    expect(
+      last['generationConfig']['responseFormat']['image']['mimeType'],
+      'IMAGE_PNG',
+    );
+    final parts = last['contents'].single['parts'] as List;
+    expect(parts.first['text'], contains('6 aligned'));
+    expect(parts.first['text'], contains('A cat and a tree'));
+    expect(parts.last, contains('inlineData'));
+  });
 
   test(
     'schema follows the configured image model reference capabilities',

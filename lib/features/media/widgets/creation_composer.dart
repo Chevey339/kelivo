@@ -143,8 +143,7 @@ class _CreationComposerState extends State<CreationComposer> {
     final model = media.model;
     if (model == null) return;
     final maximum = role == null
-        ? model.capabilities.referenceLimits(media.parameters).max -
-              media.imageReferences(id).length
+        ? media.referenceLimitFor(id) - media.imageReferences(id).length
         : 1;
     if (maximum <= 0) return;
     await showCreationReferenceSources(
@@ -394,11 +393,17 @@ class _CreationComposerState extends State<CreationComposer> {
     final references = state.imageReferences(widget.topicId);
     final frames = state.showsFrames(widget.topicId);
     final caps = model?.capabilities;
+    final layers = state.layersFor(widget.topicId);
+    final countLabel = layers == null
+        ? l10n.creationImagesCount(state.count)
+        : l10n.creationSplitLayers;
     final videoFrames = state.addsImagesAsFrames(widget.topicId);
     final aspectRatio = state.ratioFor(widget.topicId);
     final selectedDuration = state.durationFor(widget.topicId);
     final hint = model == null
         ? l10n.creationNoModelPlaceholder
+        : layers != null
+        ? l10n.creationLayerPrompt
         : caps?.acceptsPrompt == false
         ? l10n.creationOptionalTitle
         : caps?.requiresPrompt == false
@@ -414,7 +419,7 @@ class _CreationComposerState extends State<CreationComposer> {
       _discardEnhancement();
     }
     final enhancement = _enhancement;
-    final limit = caps?.referenceLimits(state.parameters).max ?? 0;
+    final limit = state.referenceLimitFor(widget.topicId);
     final radius = BorderRadius.circular(widget.desktop ? 28 : 26);
     final unavailable =
         model == null &&
@@ -586,6 +591,7 @@ class _CreationComposerState extends State<CreationComposer> {
                                           builder: (context, value, _) {
                                             final enabled =
                                                 (value.text.trim().isNotEmpty ||
+                                                    layers != null ||
                                                     caps?.requiresPrompt ==
                                                         false) &&
                                                 state.canSubmit(widget.topicId);
@@ -730,10 +736,7 @@ class _CreationComposerState extends State<CreationComposer> {
                                           aspectRatio == 'auto'
                                               ? l10n.creationAuto
                                               : aspectRatio,
-                                          if (!video)
-                                            l10n.creationImagesCount(
-                                              state.count,
-                                            ),
+                                          if (!video) countLabel,
                                           if (selectedDuration
                                               case final int duration
                                               when video)
@@ -860,9 +863,7 @@ class _CreationComposerState extends State<CreationComposer> {
                                       if (!video)
                                         _ComposerChip(
                                           maxWidth: 100,
-                                          label: l10n.creationImagesCount(
-                                            state.count,
-                                          ),
+                                          label: countLabel,
                                           leading: const Icon(
                                             LucideIcons.images,
                                             size: 15,
@@ -1426,6 +1427,8 @@ class _ImageCountOptionsState extends State<_ImageCountOptions> {
     final count = state.count;
     final custom = _custom || count > 4;
     final model = state.model;
+    final layers = state.layersFor(widget.topicId);
+    final counts = model?.capabilities.layerCounts ?? const <String>[];
     final max = state.requestLimitFor(widget.topicId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1434,114 +1437,150 @@ class _ImageCountOptionsState extends State<_ImageCountOptions> {
           Text(l10n.creationCountLabel),
           const SizedBox(height: 6),
         ],
-        SlidingSegmentedTabs(
-          fitLabels: true,
-          height: 36,
+        if (model?.capabilities.supportsLayers == true) ...[
+          SlidingSegmentedTabs(
+            height: 36,
+            fitLabels: true,
+            tabs: [
+              SegmentedTab(label: l10n.creationGenerate),
+              SegmentedTab(label: l10n.creationSplitLayers),
+            ],
+            index: layers == null ? 0 : 1,
+            onChanged: (i) =>
+                state.selectLayers(widget.topicId, i == 0 ? null : 'auto'),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (layers != null) ...[
+          Text(l10n.creationLayerCount),
+          const SizedBox(height: 6),
+          SlidingSegmentedTabs(
+            height: 36,
+            fitLabels: true,
+            tabs: [
+              for (final value in counts)
+                SegmentedTab(
+                  label: value == 'auto' ? l10n.creationAuto : value,
+                ),
+            ],
+            index: counts.indexOf(layers),
+            onChanged: (i) => state.selectLayers(widget.topicId, counts[i]),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.creationLayerHelp,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ] else ...[
+          SlidingSegmentedTabs(
+            fitLabels: true,
+            height: 36,
 
-          tabs: [
-            for (var i = 1; i <= 4; i++) SegmentedTab(label: '$i'),
-            SegmentedTab(label: l10n.creationCustomCount),
-          ],
-          index: custom ? 4 : count - 1,
-          onChanged: (index) {
-            setState(() => _custom = index == 4);
-            if (index != 4) state.selectCount(index + 1);
-          },
-        ),
-        if (custom)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: context.appColors.surfaceFill,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: CreationLabeledActions(
-                label: Text(
-                  l10n.creationCustomCountLabel,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+            tabs: [
+              for (var i = 1; i <= 4; i++) SegmentedTab(label: '$i'),
+              SegmentedTab(label: l10n.creationCustomCount),
+            ],
+            index: custom ? 4 : count - 1,
+            onChanged: (index) {
+              setState(() => _custom = index == 4);
+              if (index != 4) state.selectCount(index + 1);
+            },
+          ),
+          if (custom)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: context.appColors.surfaceFill,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: CreationLabeledActions(
+                  label: Text(
+                    l10n.creationCustomCountLabel,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  actions: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: context.appColors.surfaceCard,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IosIconButton(
+                              icon: Lucide.Minus,
+                              size: 14,
+                              minSize: 32,
+                              enabled: count > 1,
+                              tooltip: l10n.genuiDecrease(
+                                l10n.creationCountLabel,
+                              ),
+                              onTap: count > 1
+                                  ? () => state.selectCount(count - 1)
+                                  : null,
+                            ),
+                            _CountInput(
+                              value: count,
+                              onChanged: state.selectCount,
+                              label: l10n.creationCountLabel,
+                            ),
+                            IosIconButton(
+                              icon: Lucide.Plus,
+                              size: 14,
+                              minSize: 32,
+                              enabled: count < 16,
+                              tooltip: l10n.genuiIncrease(
+                                l10n.creationCountLabel,
+                              ),
+                              onTap: count < 16
+                                  ? () => state.selectCount(count + 1)
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        l10n.creationCustomCountMaximum,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                actions: Wrap(
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: context.appColors.surfaceCard,
-                        borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          if (model != null && max > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                model.capabilities.variableImageCount
+                    ? l10n.creationGeminiCountHelp
+                    : count <= max
+                    ? '${model.spec.displayName} · ${l10n.creationMaxPerRequest} ${l10n.creationImagesCount(max)}'
+                    : l10n.creationRequestSplit(
+                        model.spec.displayName,
+                        max,
+                        (count / max).ceil(),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IosIconButton(
-                            icon: Lucide.Minus,
-                            size: 14,
-                            minSize: 32,
-                            enabled: count > 1,
-                            tooltip: l10n.genuiDecrease(
-                              l10n.creationCountLabel,
-                            ),
-                            onTap: count > 1
-                                ? () => state.selectCount(count - 1)
-                                : null,
-                          ),
-                          _CountInput(
-                            value: count,
-                            onChanged: state.selectCount,
-                            label: l10n.creationCountLabel,
-                          ),
-                          IosIconButton(
-                            icon: Lucide.Plus,
-                            size: 14,
-                            minSize: 32,
-                            enabled: count < 16,
-                            tooltip: l10n.genuiIncrease(
-                              l10n.creationCountLabel,
-                            ),
-                            onTap: count < 16
-                                ? () => state.selectCount(count + 1)
-                                : null,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      l10n.creationCustomCountMaximum,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  height: 1.4,
                 ),
               ),
             ),
-          ),
-        if (model != null && max > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              model.capabilities.variableImageCount
-                  ? l10n.creationGeminiCountHelp
-                  : count <= max
-                  ? '${model.spec.displayName} · ${l10n.creationMaxPerRequest} ${l10n.creationImagesCount(max)}'
-                  : l10n.creationRequestSplit(
-                      model.spec.displayName,
-                      max,
-                      (count / max).ceil(),
-                    ),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ),
+        ],
       ],
     );
   }

@@ -37,6 +37,7 @@ import '../../home/widgets/assistant_avatar.dart';
 import '../../model/widgets/model_select_sheet.dart';
 import '../../../core/models/assistant.dart';
 import '../widgets/assistant_reasoning_picker.dart';
+import '../widgets/image_tool_settings.dart';
 import '../../chat/widgets/reasoning_level_sheet.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/conversation.dart';

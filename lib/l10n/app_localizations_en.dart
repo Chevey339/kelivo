@@ -19168,6 +19168,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationQuality => 'Quality';
 
   @override
+  String get creationStandardQuality => 'Standard';
+
+  @override
+  String get creationHdQuality => 'HD';
+
+  @override
   String get creationLowQuality => 'Low';
 
   @override
@@ -19209,6 +19215,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get creationMaxPerRequestHelp =>
       'Larger batches are split into multiple requests and kept in one group.';
+
+  @override
+  String get creationSplitLayers => 'Split into layers';
+
+  @override
+  String get creationLayerCount => 'Target layers';
+
+  @override
+  String get creationLayerHelp =>
+      'Add one reference image. The model returns a background and transparent PNG layers in one request. The actual count may vary and each layer may be billed separately.';
+
+  @override
+  String get creationLayerPrompt =>
+      'Optional: describe which elements to separate';
 
   @override
   String get creationGeminiCountHelp =>
@@ -19689,6 +19709,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creationLocalToolTitle => 'Image generation';
+
+  @override
+  String get creationToolDefaultsHelp =>
+      'These defaults apply to this assistant and image model. Ask for different settings in chat to override them for one request.';
 
   @override
   String get creationLocalToolHelp =>

@@ -36,6 +36,7 @@ import 'adapters/fal_media.dart';
 import 'adapters/openai_images.dart';
 import 'media_adapter_resolver.dart';
 import 'media_file_store.dart';
+import 'chat_image_options.dart';
 import 'media_request.dart';
 import 'tokendance_media_protocol.dart';
 
@@ -165,6 +166,7 @@ class MediaGenerationRunner extends ChangeNotifier {
     final caps = capabilities(provider, request.mode, request.modelId);
     final referenceLimits = caps?.referenceLimits(request.parameters);
     final images = request.inputImages;
+    final layers = request.parameters['layers'];
     final hasFrames =
         request.mode == MediaMode.video &&
         images.any((ref) => ref.role != MediaReferenceRole.image);
@@ -173,7 +175,14 @@ class MediaGenerationRunner extends ChangeNotifier {
         !provider.enabledModels.contains(request.modelId) ||
         request.count < 1 ||
         request.count > maxCount ||
-        (caps.requiresPrompt && request.prompt.trim().isEmpty) ||
+        (layers != null &&
+            (!caps.supportsLayers ||
+                !caps.layerCounts.contains(layers) ||
+                images.length != 1 ||
+                request.count != 1)) ||
+        (layers == null &&
+            caps.requiresPrompt &&
+            request.prompt.trim().isEmpty) ||
         !_validAspectRatio(request, caps) ||
         (!hasFrames &&
             (images.length > referenceLimits!.max ||
@@ -438,6 +447,14 @@ class MediaGenerationRunner extends ChangeNotifier {
           throw const MediaFailure(
             MediaFailureKind.parameters,
             'Restore the original provider to retry.',
+          );
+        }
+        if (batch.source == GenerationSource.chat &&
+            falState?.pending == null &&
+            !canReplayImageToolRequest(request, caps)) {
+          throw const MediaFailure(
+            MediaFailureKind.parameters,
+            'Restore the original image model settings to retry.',
           );
         }
         final firstOrdinal = existing.isEmpty ? 0 : existing.last.ordinal + 1;

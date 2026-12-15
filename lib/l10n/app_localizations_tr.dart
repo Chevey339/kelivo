@@ -19276,6 +19276,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get creationQuality => 'Kalite';
 
   @override
+  String get creationStandardQuality => 'Standart';
+
+  @override
+  String get creationHdQuality => 'HD';
+
+  @override
   String get creationLowQuality => 'Düşük';
 
   @override
@@ -19317,6 +19323,20 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get creationMaxPerRequestHelp =>
       'Daha büyük gruplar birden çok isteğe bölünür ve tek bir grupta tutulur.';
+
+  @override
+  String get creationSplitLayers => 'Katmanlara ayır';
+
+  @override
+  String get creationLayerCount => 'Hedef katman sayısı';
+
+  @override
+  String get creationLayerHelp =>
+      'Bir referans görseli ekleyin. Model tek bir istekte arka plan ve saydam PNG katmanları döndürür. Gerçek katman sayısı farklılık gösterebilir ve her katman ayrı ayrı ücretlendirilebilir.';
+
+  @override
+  String get creationLayerPrompt =>
+      'İsteğe bağlı: hangi öğelerin ayrılacağını açıklayın';
 
   @override
   String get creationGeminiCountHelp =>
@@ -19800,6 +19820,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationLocalToolTitle => 'Görsel oluşturma';
+
+  @override
+  String get creationToolDefaultsHelp =>
+      'Bu varsayılanlar bu asistan ve görsel modeli için geçerlidir. Tek bir istek için farklı ayarlar istemek üzere sohbette belirtin.';
 
   @override
   String get creationLocalToolHelp =>

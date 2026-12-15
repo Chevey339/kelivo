@@ -19529,6 +19529,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationQuality => 'Качество';
 
   @override
+  String get creationStandardQuality => 'Стандартное';
+
+  @override
+  String get creationHdQuality => 'HD';
+
+  @override
   String get creationLowQuality => 'Низкое';
 
   @override
@@ -19570,6 +19576,20 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get creationMaxPerRequestHelp =>
       'Большие пакеты разбиваются на несколько запросов и объединяются в одну группу.';
+
+  @override
+  String get creationSplitLayers => 'Разделить на слои';
+
+  @override
+  String get creationLayerCount => 'Целевое число слоёв';
+
+  @override
+  String get creationLayerHelp =>
+      'Добавьте одно референсное изображение. Модель вернёт фон и прозрачные PNG-слои за один запрос. Фактическое число слоёв может отличаться, и каждый слой может тарифицироваться отдельно.';
+
+  @override
+  String get creationLayerPrompt =>
+      'Необязательно: опишите, какие элементы нужно разделить';
 
   @override
   String get creationGeminiCountHelp =>
@@ -20061,6 +20081,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creationLocalToolTitle => 'Генерация изображений';
+
+  @override
+  String get creationToolDefaultsHelp =>
+      'Эти значения по умолчанию применяются к этому ассистенту и модели изображений. Чтобы переопределить их для одного запроса, укажите другие настройки в чате.';
 
   @override
   String get creationLocalToolHelp =>

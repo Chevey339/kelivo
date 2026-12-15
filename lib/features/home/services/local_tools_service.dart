@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import '../../../core/models/assistant.dart';
 import '../../../core/models/health_data_type.dart';
 import '../../../core/services/browser/browser_tools_service.dart';
+import '../../../core/services/media/chat_image_options.dart';
+import '../../../core/services/media/media_request.dart';
 import '../../../core/services/tools/generate_image_tool.dart';
 import 'calculator_service.dart';
 import '../../../core/services/app_control/command.dart';
@@ -496,8 +498,7 @@ class LocalToolsService {
   static List<Map<String, dynamic>> buildToolDefinitions({
     required Assistant? assistant,
     required bool supportsTools,
-    int? imageReferenceLimit,
-    int minimumImageReferences = 0,
+    MediaCapabilities? imageCapabilities,
   }) {
     if (!supportsTools || assistant == null) {
       return const <Map<String, dynamic>>[];
@@ -512,12 +513,14 @@ class LocalToolsService {
       if (!assistant.localToolIds.contains(id)) continue;
       if (!isAvailableOnThisPlatform(id)) continue;
       if (id == LocalToolNames.generateImage) {
-        if (imageReferenceLimit != null) {
+        if (imageCapabilities != null) {
+          final limits = imageCapabilities.referenceLimits(const {});
           tools.add(
             GenerateImageTool.definition(
-              allowReferences: imageReferenceLimit > 0,
-              minReferences: minimumImageReferences,
-              maxReferences: imageReferenceLimit,
+              allowReferences: limits.max > 0,
+              minReferences: limits.min,
+              maxReferences: limits.max,
+              options: imageToolChoices(imageCapabilities),
             ),
           );
         }

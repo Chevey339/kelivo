@@ -642,7 +642,7 @@ final class BusinessSettingsRouter {
             'recentChatsSummaryMessageCount',
             'memoryOrganizeEveryNTurns',
           },
-          maps: const {'reasoning'},
+          maps: const {'reasoning', 'imageToolDefaults'},
           lists: const {
             'customHeaders',
             'customBody',

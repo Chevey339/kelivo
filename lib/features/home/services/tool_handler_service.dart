@@ -390,11 +390,7 @@ class ToolHandlerService {
       LocalToolsService.buildToolDefinitions(
         assistant: assistant,
         supportsTools: supportsTools,
-        imageReferenceLimit: imageModel?.capabilities
-            .referenceLimits(const {})
-            .max,
-        minimumImageReferences:
-            imageModel?.capabilities.referenceLimits(const {}).min ?? 0,
+        imageCapabilities: imageModel?.capabilities,
       ).where(
         (definition) =>
             (definition['function'] as Map)['name'] !=
@@ -820,6 +816,7 @@ class ToolHandlerService {
             }
             Future<ClientToolResult> run() => imageGeneration.run(
               args,
+              defaults: assistant?.imageToolDefaults ?? const {},
               conversationId: conversationId,
               context: imageContext,
               enabled: enabled,

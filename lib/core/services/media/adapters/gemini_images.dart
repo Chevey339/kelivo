@@ -67,6 +67,7 @@ class GeminiImagesAdapter implements MediaAdapter {
       requestTimeout: banana3 ? const Duration(minutes: 5) : null,
       maxPerRequest: imagen ? 4 : 1,
       variableImageCount: !imagen,
+      layerCounts: banana3 ? const ['auto', '3', '4', '5', '6'] : const [],
       maxReferenceImages: imagen
           ? 0
           : id.startsWith('gemini-2.5')
@@ -169,8 +170,13 @@ class GeminiImagesAdapter implements MediaAdapter {
       return;
     }
 
+    final layers = request.parameters['layers'];
     final parts = <Map<String, dynamic>>[
-      {'text': request.prompt},
+      {
+        'text': layers == null
+            ? request.prompt
+            : _layerPrompt(layers, request.prompt),
+      },
     ];
     for (final reference in request.inputImages) {
       final image = await googleImageInput(reference);
@@ -219,7 +225,15 @@ class GeminiImagesAdapter implements MediaAdapter {
     });
     final config = body['generationConfig'];
     if (banana3 && config is Map<String, dynamic>) {
-      _applyImageFormat(config, format, vertex: vertex);
+      if (layers != null) {
+        // A transparent background would erase the opaque base layer.
+        final image = config['imageConfig'];
+        if (image is Map && image.containsKey('background')) {
+          config['imageConfig'] = Map<String, dynamic>.from(image)
+            ..remove('background');
+        }
+      }
+      _applyImageFormat(config, format, vertex: vertex, layers: layers != null);
     }
     output = await context.jsonRequest(
       'POST',
@@ -295,6 +309,14 @@ class GeminiImagesAdapter implements MediaAdapter {
     yield MediaOutput(images, note: note.isEmpty ? null : note);
   }
 
+  // Nano Banana 3 takes the desired layer count in the prompt, not a batch
+  // count. Keep the user's original prompt in storage for reuse and retries.
+  static String _layerPrompt(String count, String prompt) => [
+    'Split the reference image into ${count == 'auto' ? '3 to 6' : count} aligned full-canvas PNG layers, including the background.',
+    'Return the opaque background first, filling in the areas behind the foreground. Then return each foreground element on transparency, from back to front. Preserve the original canvas, position and scale so the layers stack to recreate the image.',
+    if (prompt.isNotEmpty) prompt,
+  ].join('\n');
+
   static String? imageBackground(Object? config) => switch (config) {
     {'imageConfig': {'background': final String value}} => value.toLowerCase(),
     _ => null,
@@ -306,15 +328,21 @@ class GeminiImagesAdapter implements MediaAdapter {
     Map<String, dynamic> config,
     Object? format, {
     required bool vertex,
+    required bool layers,
   }) {
     final transparent = imageBackground(config) == 'transparent';
-    final selected = transparent ? 'png' : format;
+    final selected = layers || transparent ? 'png' : format;
     if (selected != 'png' && selected != 'jpeg') return;
     final section = vertex ? 'imageConfig' : 'responseFormat';
     final key = vertex ? 'imageOutputOptions' : 'image';
     final options = config[section];
     final image = options is Map ? options[key] : null;
-    if (!transparent && image is Map && image.containsKey('mimeType')) return;
+    if (!layers &&
+        !transparent &&
+        image is Map &&
+        image.containsKey('mimeType')) {
+      return;
+    }
     final mime = vertex
         ? 'image/$selected'
         : selected == 'png'

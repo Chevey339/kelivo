@@ -19,7 +19,7 @@ CreationReferenceResult addCreationReferences(
     CreationReferenceResult.added => l10n.creationReferenceAdded,
     CreationReferenceResult.alreadyAdded => l10n.creationReferenceAlreadyAdded,
     CreationReferenceResult.limitReached => l10n.creationReferenceLimitReached(
-      model!.capabilities.referenceLimits(media.parameters).max,
+      media.referenceLimitFor(topicId),
     ),
     CreationReferenceResult.unsupported =>
       model == null

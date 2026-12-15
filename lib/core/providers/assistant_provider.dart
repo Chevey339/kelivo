@@ -409,6 +409,12 @@ class AssistantProvider extends ChangeNotifier {
           localToolIds: options.tools
               ? List<String>.of(source.localToolIds)
               : const [],
+          imageToolDefaults: options.tools
+              ? {
+                  for (final e in source.imageToolDefaults.entries)
+                    e.key: Map.of(e.value),
+                }
+              : const {},
           searchEnabled: options.tools && source.searchEnabled,
           defaultWorkspaceId: options.workspace
               ? source.defaultWorkspaceId

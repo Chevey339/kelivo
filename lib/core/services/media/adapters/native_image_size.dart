@@ -12,6 +12,20 @@ const standardImageRatios = [
   '21:9',
 ];
 
+const standardImagePixels = {
+  '1:1': '1024x1024',
+  '3:2': '1536x1024',
+  '2:3': '1024x1536',
+};
+
+final standardPixelPresets = pixelPresets(standardImagePixels);
+
+/// Exact pixel choices determine the shape, independently of the prompt.
+Map<String, Map<String, String>> pixelPresets(Map<String, String> sizes) => {
+  for (final entry in sizes.entries)
+    entry.value: {'auto': entry.value, entry.key: entry.value},
+};
+
 ({int width, int height}) imageDimensions(
   String ratio,
   int squareSide, {

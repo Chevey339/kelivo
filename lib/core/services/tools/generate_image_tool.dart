@@ -50,6 +50,7 @@ abstract final class GenerateImageTool {
     required bool allowReferences,
     int minReferences = 0,
     int? maxReferences,
+    Map<String, List<String>> options = const {},
   }) {
     final purpose = minReferences > 0
         ? 'Edit an image from this conversation. The selected model needs a reference image.'
@@ -60,6 +61,8 @@ abstract final class GenerateImageTool {
       'type': 'function',
       'function': {
         'name': name,
+        // Responses must allow optional output controls to be omitted.
+        'strict': false,
         'description':
             '''
 $purpose
@@ -90,6 +93,14 @@ The image is saved in Creation and appears in the conversation automatically. Do
                 'description':
                     'Use exact img_ identifiers from the messages or a view_image listing. With history recall off, use attachments from the current user message or generated images still in context.'
                     '${minReferences > 0 ? ' A reference image is required.' : ' Omit to create a new image.'}',
+              },
+            for (final option in options.entries)
+              option.key: {
+                'type': 'string',
+                'enum': option.value,
+                'description': option.key == 'layers'
+                    ? 'Only for splitting one reference image into aligned PNG layers. Use auto or a target count including the background. Omit format and background. Each layer may be billed separately.'
+                    : 'Output ${option.key == 'size' ? 'size or resolution' : option.key}. Set only when requested. Omit to keep the user’s default.',
               },
           },
           'required': ['prompt', if (minReferences > 0) 'image_ids'],

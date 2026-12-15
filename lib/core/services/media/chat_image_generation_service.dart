@@ -20,6 +20,7 @@ import '../storage/attachment_file_lock.dart';
 import '../tools/generate_image_tool.dart';
 import '../tool_image.dart';
 import '../workspace/workspace_image_download.dart';
+import 'chat_image_options.dart';
 import 'media_generation_runner.dart';
 import 'media_models.dart';
 import 'media_request.dart';
@@ -48,6 +49,7 @@ class ChatImageGenerationService {
     required String conversationId,
     required RequestImageContext context,
     required bool Function() enabled,
+    Map<String, Map<String, String>> defaults = const {},
     String? toolCallId,
   }) async {
     final model = resolveDefaultImageModel(settings);
@@ -69,11 +71,21 @@ class ChatImageGenerationService {
         ids.length > limits.max ||
         ids.length < limits.min ||
         ids.any((id) => id is! String || !_imageId.hasMatch(id)) ||
-        args.keys.any((key) => key != 'prompt' && key != 'image_ids') ||
         args.containsKey('image_ids') && limits.max == 0) {
       return error(
         'Supply a prompt and supported conversation image identifiers.',
       );
+    }
+    final ({String aspectRatio, Map<String, String> parameters}) options;
+    try {
+      options = resolveImageToolOptions(
+        model,
+        defaults[model.key] ?? const {},
+        args,
+        references: ids.length,
+      );
+    } on FormatException catch (error) {
+      return ChatImageGenerationService.error(error.message);
     }
     final cancellation = ToolCallCancellation.current;
     final version = runner.repository.replacementVersion;
@@ -145,16 +157,16 @@ class ChatImageGenerationService {
           runner.repository.replacementVersion == version &&
           chat.getConversation(conversationId) != null &&
           resolveDefaultImageModel(settings)?.key == model.key;
-      final ratios = model.capabilities.aspectRatios;
       final ticket = await runner.enqueue(
         provider: model.provider,
         request: MediaRequest(
           modelId: model.spec.id,
           mode: MediaMode.image,
           prompt: prompt.trim(),
-          aspectRatio: ratios.contains('auto') ? 'auto' : ratios.first,
+          aspectRatio: options.aspectRatio,
           references: references,
           parameters: {
+            ...options.parameters,
             if (toolCallId != null && toolCallId.isNotEmpty)
               GenerateImageTool.callIdParameter: toolCallId,
           },

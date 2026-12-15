@@ -80,8 +80,10 @@ class _LocalToolsTab extends StatelessWidget {
                   ? l10n.creationLocalToolNeedsModel
                   : null,
               enabled: imageEnabled && imageModel != null,
-              onOpenSettings: () => configureChatImageModel(context),
-              settingsLabel: l10n.creationSelectDefaultImage,
+              onOpenSettings: () => showImageToolSettings(context, assistantId),
+              settingsLabel: imageModel == null
+                  ? l10n.creationSelectDefaultImage
+                  : l10n.creationParameters,
               onChanged: (value) =>
                   toggleTool(LocalToolNames.generateImage, value),
             ),

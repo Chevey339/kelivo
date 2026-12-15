@@ -9,7 +9,6 @@ class DashScopeImagesAdapter implements MediaAdapter {
   const DashScopeImagesAdapter({this.apiPath});
 
   final String? apiPath;
-  static const _pixelSizes = ['1024x1024', '1536x1024', '1024x1536'];
 
   static bool _wan26Edit(String model) => model.startsWith('wan2.6-image');
   static bool _wan26Text(String model) => model.startsWith('wan2.6-t2i');
@@ -64,8 +63,9 @@ class DashScopeImagesAdapter implements MediaAdapter {
       sizes: wanEdit || wanModern
           ? const ['1K', '2K']
           : qwen
-          ? _pixelSizes
+          ? standardImagePixels.values.toList()
           : const [],
+      imageSizePresets: qwen ? standardPixelPresets : const {},
       supportsNegativePrompt: _negative(model),
       supportsSeed: true,
       platformOptions: [

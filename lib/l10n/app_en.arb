@@ -24836,6 +24836,14 @@
   "@creationQuality": {
     "description": "Image rendering quality control in the creation generation options."
   },
+  "creationStandardQuality": "Standard",
+  "@creationStandardQuality": {
+    "description": "Standard output quality option in image generation controls for models with standard and HD tiers."
+  },
+  "creationHdQuality": "HD",
+  "@creationHdQuality": {
+    "description": "High-definition output quality option in image generation controls. This is the provider's HD tier."
+  },
   "creationLowQuality": "Low",
   "@creationLowQuality": {
     "description": "Choice for a low rendering quality in the creation composer."
@@ -24887,6 +24895,22 @@
   "creationMaxPerRequestHelp": "Larger batches are split into multiple requests and kept in one group.",
   "@creationMaxPerRequestHelp": {
     "description": "Explains automatic batching in the media model options editor."
+  },
+  "creationSplitLayers": "Split into layers",
+  "@creationSplitLayers": {
+    "description": "Image creation mode and active mode label. Split a single reference image into aligned raster layers in one request."
+  },
+  "creationLayerCount": "Target layers",
+  "@creationLayerCount": {
+    "description": "Label above the suggested number of output layers including the background, or Auto for a model-selected count."
+  },
+  "creationLayerHelp": "Add one reference image. The model returns a background and transparent PNG layers in one request. The actual count may vary and each layer may be billed separately.",
+  "@creationLayerHelp": {
+    "description": "Help below the layer count picker in Creation. Explain the one-image input, possible variation in count, and billing per output."
+  },
+  "creationLayerPrompt": "Optional: describe which elements to separate",
+  "@creationLayerPrompt": {
+    "description": "Placeholder in the Creation prompt field when splitting an image into layers. An empty prompt lets the model choose the elements."
   },
   "creationGeminiCountHelp": "Gemini may return several images at once. Kelivo keeps them all and stops sending requests once it reaches the selected total.",
   "@creationGeminiCountHelp": {
@@ -25525,6 +25549,10 @@
   "creationLocalToolTitle": "Image generation",
   "@creationLocalToolTitle": {
     "description": "Assistant local tool name and chat tools menu label for generate_image."
+  },
+  "creationToolDefaultsHelp": "These defaults apply to this assistant and image model. Ask for different settings in chat to override them for one request.",
+  "@creationToolDefaultsHelp": {
+    "description": "Help above image options in the assistant local tool settings. Only these generation parameters are saved per assistant and model. The model selection is shared."
   },
   "creationLocalToolHelp": "Let this assistant draw or edit images in chat using the default image generation model.",
   "@creationLocalToolHelp": {

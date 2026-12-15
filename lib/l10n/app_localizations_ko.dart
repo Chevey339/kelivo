@@ -18582,6 +18582,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationQuality => '품질';
 
   @override
+  String get creationStandardQuality => '표준';
+
+  @override
+  String get creationHdQuality => 'HD';
+
+  @override
   String get creationLowQuality => '낮음';
 
   @override
@@ -18623,6 +18629,19 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get creationMaxPerRequestHelp =>
       '이 수를 초과하면 여러 요청으로 나뉘며 결과는 같은 그룹에 표시됩니다.';
+
+  @override
+  String get creationSplitLayers => '레이어로 분할';
+
+  @override
+  String get creationLayerCount => '대상 레이어 수';
+
+  @override
+  String get creationLayerHelp =>
+      '참조 이미지를 한 장 추가하세요. 모델이 한 번의 요청으로 배경과 투명 PNG 레이어를 반환합니다. 실제 레이어 수는 달라질 수 있으며 각 레이어는 별도로 과금될 수 있습니다.';
+
+  @override
+  String get creationLayerPrompt => '선택 사항: 분리할 요소를 설명하세요';
 
   @override
   String get creationGeminiCountHelp =>
@@ -19086,6 +19105,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creationLocalToolTitle => '이미지 생성';
+
+  @override
+  String get creationToolDefaultsHelp =>
+      '이 기본값은 이 어시스턴트와 이미지 모델에 적용됩니다. 채팅에서 다른 설정을 요청하면 해당 요청에 한해 재정의됩니다.';
 
   @override
   String get creationLocalToolHelp =>

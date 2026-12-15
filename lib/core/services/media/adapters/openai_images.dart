@@ -13,6 +13,7 @@ import '../../api/stream/sse_framing.dart';
 import '../../tool_image.dart';
 import '../media_adapter.dart';
 import '../media_request.dart';
+import 'native_image_size.dart';
 
 class OpenAiImagesAdapter implements MediaAdapter {
   const OpenAiImagesAdapter({this.generationOnly = false});
@@ -24,13 +25,13 @@ class OpenAiImagesAdapter implements MediaAdapter {
     caseSensitive: false,
   );
 
-  static const _standardSizes = {
+  static const _dallE3Sizes = {
     '1:1': '1024x1024',
-    '3:2': '1536x1024',
-    '2:3': '1024x1536',
+    '3:2': '1792x1024',
+    '2:3': '1024x1792',
   };
   static const _ratioSizes = {
-    ..._standardSizes,
+    ...standardImagePixels,
     '16:9': '1536x864',
     '9:16': '864x1536',
     '4:3': '1280x960',
@@ -62,11 +63,11 @@ class OpenAiImagesAdapter implements MediaAdapter {
     },
   };
 
-  static final _pixelChoices = {
-    for (final entry in _standardSizes.entries)
-      entry.value: {'auto': entry.value, entry.key: entry.value},
+  static final _dallE3Presets = pixelPresets(_dallE3Sizes);
+  static final _highResolutionChoices = {
+    ...standardPixelPresets,
+    ..._sizePresets,
   };
-  static final _highResolutionChoices = {..._pixelChoices, ..._sizePresets};
 
   static bool _isGpt(String id) =>
       id.startsWith('gpt-image-') || id.startsWith('chatgpt-image-');
@@ -180,7 +181,7 @@ class OpenAiImagesAdapter implements MediaAdapter {
     final gpt = _isGpt(id) || highResolution;
     final ratioSizes = highResolution || customEndpoint
         ? _ratioSizes
-        : _standardSizes;
+        : standardImagePixels;
     return MediaCapabilities(
       aspectRatios: legacySquare ? const ['1:1'] : ['auto', ...ratioSizes.keys],
       customImageEndpoint: customEndpoint,
@@ -195,15 +196,16 @@ class OpenAiImagesAdapter implements MediaAdapter {
           : 16,
       sizes: switch (id) {
         'dall-e-2' => const ['256x256', '512x512', '1024x1024'],
-        'dall-e-3' => const ['1024x1024', '1792x1024', '1024x1792'],
+        'dall-e-3' => _dallE3Sizes.values.toList(),
         _ when highResolution => [..._sizePresets.keys, 'custom'],
-        _ => [..._standardSizes.values, if (customEndpoint) 'custom'],
+        _ => [...standardImagePixels.values, if (customEndpoint) 'custom'],
       },
-      imageSizePresets: highResolution
-          ? _highResolutionChoices
-          : customEndpoint
-          ? _pixelChoices
-          : const {},
+      imageSizePresets: switch (id) {
+        'dall-e-2' => const {},
+        'dall-e-3' => _dallE3Presets,
+        _ when highResolution => _highResolutionChoices,
+        _ => standardPixelPresets,
+      },
       qualities: gpt
           ? [
               'auto',
@@ -257,8 +259,7 @@ class OpenAiImagesAdapter implements MediaAdapter {
         presetSize ??
         explicitSize ??
         switch (request.aspectRatio) {
-          '3:2' when legacyWide => '1792x1024',
-          '2:3' when legacyWide => '1024x1792',
+          final ratio when legacyWide => _dallE3Sizes[ratio],
           final ratio when caps.aspectRatios.contains(ratio) =>
             _ratioSizes[ratio],
           _ => null,
