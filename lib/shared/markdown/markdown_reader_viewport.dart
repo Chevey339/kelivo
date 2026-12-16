@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,12 +13,34 @@ class MarkdownReaderTransform extends TransformationController {
   Size _content = Size.zero;
   bool _scrollsInternally = false;
   bool _rotated = false;
+  bool _wrapped = false;
+  bool _followFit = true;
+  late final _layoutZoom = ValueNotifier<double>(zoom);
+  Timer? _reflow;
 
   double get zoom => value.getMaxScaleOnAxis();
   bool get fitted => (zoom - _fit).abs() < .001;
 
   @override
   set value(Matrix4 next) {
+    // InteractiveViewer writes the live pinch and its inertia here. Transform
+    // immediately, but avoid laying out the entire wrapped paragraph per frame.
+    final scale = next.getMaxScaleOnAxis();
+    if (scale != zoom) {
+      _followFit = false;
+      _reflow?.cancel();
+      if (_wrapped && !_scrollsInternally) {
+        _reflow = Timer(const Duration(milliseconds: 100), () {
+          _layoutZoom.value = zoom;
+        });
+      } else {
+        _layoutZoom.value = scale;
+      }
+    }
+    _apply(next);
+  }
+
+  void _apply(Matrix4 next) {
     final scale = next.getMaxScaleOnAxis();
     double offset(double available, double extent, double proposed) {
       if (_scrollsInternally) return 0;
@@ -39,17 +62,22 @@ class MarkdownReaderTransform extends TransformationController {
     Size content,
     bool scrollsInternally, {
     required bool rotated,
+    required bool wrap,
     required bool reset,
   }) {
-    final wasFitted = fitted;
+    // Keep the chosen zoom even when a lazy chunk reports its width later.
+    if (wrap != _wrapped) _followFit = false;
     final oldWidth = _content.width;
+    _wrapped = wrap;
     _rotated = rotated;
     _viewport = rotated ? viewport.flipped : viewport;
     _content = rotated ? content.flipped : content;
     _scrollsInternally = scrollsInternally;
     final byWidth = viewport.width / content.width;
     final byHeight = viewport.height / content.height;
-    _fit = math.min(byWidth, math.max(1.0, byHeight)).clamp(minZoom, 1.5);
+    _fit = wrap
+        ? 1
+        : math.min(byWidth, math.max(1.0, byHeight)).clamp(minZoom, 1.5);
     if (reset) {
       fitWidth();
       return;
@@ -58,14 +86,14 @@ class MarkdownReaderTransform extends TransformationController {
     // paging adds rows, then clamp to the new bounds in either orientation.
     final dx = rotated && !scrollsInternally ? oldWidth - _content.width : 0.0;
     value = value.clone()..translateByDouble(dx, 0, 0, 1);
-    if (wasFitted && !fitted) zoomTo(_fit);
+    if (_followFit && !fitted) zoomTo(_fit, followFit: true);
   }
 
   void fitWidth() {
+    _followFit = true;
     // In a clockwise quarter turn the first line starts at the right edge.
     final x = _rotated ? _viewport.width - _content.width * _fit : 0.0;
-    value = Matrix4.diagonal3Values(_fit, _fit, _fit)
-      ..setTranslationRaw(x, 0, 0);
+    _setZoom(_fit, Offset(x, 0));
   }
 
   void step(double delta) {
@@ -73,18 +101,33 @@ class MarkdownReaderTransform extends TransformationController {
     zoomTo((zoom - 1) * (next - 1) < 0 ? 1 : (next * 100).round() / 100);
   }
 
-  void zoomTo(double target) {
+  void zoomTo(double target, {bool followFit = false}) {
+    _followFit = followFit;
     final scale = target.clamp(minZoom, maxZoom);
     final center = _viewport.center(Offset.zero);
-    final translation = center - toScene(center) * scale;
-    value = Matrix4.diagonal3Values(scale, scale, scale)
-      ..setTranslationRaw(translation.dx, translation.dy, 0);
+    _setZoom(scale, center - toScene(center) * scale);
+  }
+
+  void _setZoom(double scale, Offset translation) {
+    _reflow?.cancel();
+    _layoutZoom.value = scale;
+    _apply(
+      Matrix4.diagonal3Values(scale, scale, scale)
+        ..setTranslationRaw(translation.dx, translation.dy, 0),
+    );
+  }
+
+  @override
+  void dispose() {
+    _reflow?.cancel();
+    _layoutZoom.dispose();
+    super.dispose();
   }
 }
 
 /// Measure the laid-out block instead of painting another copy of the source.
-/// On a pinch only the transform changes. A virtual list needs a finite window
-/// at every scale and continues to handle its own scrolling.
+/// Unwrapped blocks only transform on a pinch. Wrapped code and virtual
+/// lists need a finite line width in the unscaled coordinate system.
 class MarkdownReaderViewport extends StatefulWidget {
   const MarkdownReaderViewport({
     super.key,
@@ -123,11 +166,12 @@ class _MarkdownReaderViewportState extends State<MarkdownReaderViewport> {
   void didUpdateWidget(MarkdownReaderViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.fontSize != oldWidget.fontSize) _widestChunk = 0;
-    if (widget.size != oldWidget.size ||
+    final reset =
+        widget.size != oldWidget.size ||
         widget.rotated != oldWidget.rotated ||
-        widget.wrap != oldWidget.wrap ||
-        widget.fontSize != oldWidget.fontSize) {
-      _measure(reset: true);
+        widget.fontSize != oldWidget.fontSize;
+    if (reset || widget.wrap != oldWidget.wrap) {
+      _measure(reset: reset);
     }
   }
 
@@ -148,6 +192,7 @@ class _MarkdownReaderViewportState extends State<MarkdownReaderViewport> {
         content,
         widget.virtualized,
         rotated: widget.rotated,
+        wrap: widget.wrap,
         reset: reset,
       );
     });
@@ -166,6 +211,37 @@ class _MarkdownReaderViewportState extends State<MarkdownReaderViewport> {
       }
     }
     return false;
+  }
+
+  Widget _content() {
+    final body = widget.virtualized
+        ? NotificationListener<ScrollMetricsNotification>(
+            onNotification: _measureChunk,
+            child: widget.child,
+          )
+        : NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              _measure();
+              return true;
+            },
+            child: SizeChangedLayoutNotifier(
+              key: _body,
+              child: RepaintBoundary(child: widget.child),
+            ),
+          );
+    if (!widget.virtualized && !widget.wrap) return body;
+    return ValueListenableBuilder<double>(
+      valueListenable: widget.controller._layoutZoom,
+      builder: (_, scale, child) {
+        final window = widget.size / scale;
+        return SizedBox(
+          width: window.width,
+          height: widget.virtualized ? window.height : null,
+          child: child,
+        );
+      },
+      child: body,
+    );
   }
 
   @override
@@ -188,31 +264,7 @@ class _MarkdownReaderViewportState extends State<MarkdownReaderViewport> {
           boundaryMargin: const EdgeInsets.all(double.infinity),
           minScale: controller.minZoom,
           maxScale: MarkdownReaderTransform.maxZoom,
-          child: RotatedBox(
-            quarterTurns: turns,
-            child: widget.virtualized
-                ? ValueListenableBuilder<Matrix4>(
-                    valueListenable: controller,
-                    builder: (_, transform, child) => SizedBox.fromSize(
-                      size: widget.size / transform.getMaxScaleOnAxis(),
-                      child: child,
-                    ),
-                    child: NotificationListener<ScrollMetricsNotification>(
-                      onNotification: _measureChunk,
-                      child: widget.child,
-                    ),
-                  )
-                : NotificationListener<SizeChangedLayoutNotification>(
-                    onNotification: (_) {
-                      _measure();
-                      return true;
-                    },
-                    child: SizeChangedLayoutNotifier(
-                      key: _body,
-                      child: RepaintBoundary(child: widget.child),
-                    ),
-                  ),
-          ),
+          child: RotatedBox(quarterTurns: turns, child: _content()),
         ),
       ),
     );

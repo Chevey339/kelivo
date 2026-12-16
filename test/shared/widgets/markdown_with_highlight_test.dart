@@ -939,7 +939,8 @@ Inline ***strong emphasis*** text.
         final transform = tester
             .widget<InteractiveViewer>(viewer)
             .transformationController!;
-        expect(transform.value.getMaxScaleOnAxis(), lessThan(1));
+        final fit = transform.value.getMaxScaleOnAxis();
+        expect(fit, lessThan(1));
         expect(
           tester.getSize(code).width,
           greaterThan(tester.getSize(viewer).width),
@@ -949,8 +950,12 @@ Inline ***strong emphasis*** text.
         expect(transform.value.getTranslation().x, lessThan(0));
 
         await tap(tester, find.byIcon(Lucide.WrapText));
-        expect(tester.getSize(code).width, tester.getSize(viewer).width);
-        expect(transform.value.getMaxScaleOnAxis(), 1);
+        expect(transform.value.getMaxScaleOnAxis(), closeTo(fit, .001));
+        expect(
+          tester.getSize(code).width * fit,
+          closeTo(tester.getSize(viewer).width, .1),
+        );
+        expect(transform.value.getTranslation().x, closeTo(0, .1));
         await tap(tester, find.byIcon(LucideIcons.rotateCwSquare));
         expect(tester.getSize(code).width, greaterThan(600));
         await tap(tester, more);
@@ -978,6 +983,51 @@ Inline ***strong emphasis*** text.
         TargetPlatform.android,
         TargetPlatform.iOS,
       }),
+    );
+
+    testWidgets(
+      'wrapping preserves manual zoom and reflows across the visible width',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 760);
+        addTearDown(tester.view.reset);
+        const line =
+            'print("this is a line of Python that is wider than the screen")';
+        await tester.pumpWidget(
+          _markdownHarness('~~~python\nimport sys\n$line\n~~~', width: 320),
+        );
+        await tester.pumpAndSettle();
+        await tap(tester, open);
+        final code = find.byType(MarkstreamCodeContent);
+        final transform = tester
+            .widget<InteractiveViewer>(viewer)
+            .transformationController!;
+        final wrap = find.byIcon(Lucide.WrapText);
+        final originalHeight = tester.getSize(code).height;
+        await tap(tester, wrap);
+        await tap(tester, more);
+        await tap(tester, find.byType(IosTextButton));
+        await tap(tester, find.byIcon(Lucide.Plus));
+        final zoom = transform.value.getMaxScaleOnAxis();
+        expect(zoom, greaterThan(1));
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(code).width * zoom,
+          closeTo(tester.getSize(viewer).width, .1),
+        );
+        expect(tester.getSize(code).height, greaterThan(originalHeight));
+        await tap(tester, wrap);
+        expect(transform.value.getMaxScaleOnAxis(), closeTo(zoom, .001));
+        expect(tester.getSize(code).height, closeTo(originalHeight, .1));
+        await tap(tester, wrap);
+        expect(transform.value.getMaxScaleOnAxis(), closeTo(zoom, .001));
+        expect(
+          tester.getSize(code).width * zoom,
+          closeTo(tester.getSize(viewer).width, .1),
+        );
+        expect(tester.takeException(), isNull);
+      },
     );
 
     testWidgets('pinch and copy use the code snapshot while the reply grows', (
@@ -1213,6 +1263,71 @@ Inline ***strong emphasis*** text.
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a late chunk width after rotation cannot undo a wrap toggle', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(760, 360);
+      addTearDown(tester.view.reset);
+      final lines = List.filled(1200, 'x' * 27).join('\n');
+      await tester.pumpWidget(
+        _markdownHarness('~~~text\n$lines\n~~~', width: 320),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final wrap = find.byIcon(Lucide.WrapText);
+      await tap(tester, wrap);
+      tester.view.physicalSize = const Size(360, 760);
+      await tester.pumpAndSettle();
+      final before = transform.value.getMaxScaleOnAxis();
+      await tap(tester, wrap);
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(before, .001));
+      await tap(tester, more);
+      await tap(tester, find.byIcon(LucideIcons.moveHorizontal));
+      expect(transform.value.getMaxScaleOnAxis(), lessThan(before));
+    });
+
+    testWidgets('wrapped code only reflows when the pinch settles', (
+      tester,
+    ) async {
+      final lines = List.filled(320, 'x' * 100).join('\n');
+      await tester.pumpWidget(
+        _markdownHarness('~~~text\n$lines\n~~~', width: 320),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      await tap(tester, find.byIcon(Lucide.WrapText));
+      final code = find.byType(MarkstreamCodeContent);
+      final width = tester.getSize(code).width;
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final start = transform.value.getMaxScaleOnAxis();
+      final center = tester.getCenter(viewer);
+      final left = await tester.startGesture(center - const Offset(50, 0));
+      final right = await tester.startGesture(center + const Offset(50, 0));
+      for (var i = 0; i < 4; i++) {
+        await left.moveBy(const Offset(-12, 0));
+        await right.moveBy(const Offset(12, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final during = tester.getSize(code).width;
+      expect(transform.value.getMaxScaleOnAxis(), greaterThan(start));
+      await left.up();
+      await right.up();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(during, width);
+      expect(
+        tester.getSize(code).width * transform.value.getMaxScaleOnAxis(),
+        closeTo(tester.getSize(viewer).width, .1),
+      );
+    });
+
     testWidgets('keeps very long code in a bounded lazy viewport when zoomed', (
       tester,
     ) async {
@@ -1240,7 +1355,17 @@ Inline ***strong emphasis*** text.
       await tap(tester, find.byIcon(LucideIcons.moveHorizontal));
       expect(transform.value.getMaxScaleOnAxis(), closeTo(fit, .001));
       await tap(tester, find.byIcon(Lucide.WrapText));
-      expect(tester.getSize(list), tester.getSize(viewer));
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(fit, .001));
+      expect(
+        tester.getSize(list).width * fit,
+        closeTo(tester.getSize(viewer).width, .1),
+      );
+      expect(
+        tester.getSize(list).height * fit,
+        closeTo(tester.getSize(viewer).height, .1),
+      );
+      await tap(tester, find.byIcon(Lucide.WrapText));
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(fit, .001));
       await tester.drag(list, const Offset(0, -250));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

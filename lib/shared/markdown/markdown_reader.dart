@@ -187,23 +187,20 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
     final double fontSize;
     if (node is CodeBlockNode) {
       fontSize = ChatTextScale.codeFontSizeOf(context) ?? 15;
-      body = SizedBox(
-        width: _wrap && !_virtualized ? size.width : null,
-        child: MarkstreamCodeContent(
-          node: node,
-          theme: theme.copyWith(
-            code: theme.code.copyWith(
-              text: theme.code.text.copyWith(fontSize: fontSize, height: 1.72),
-            ),
+      body = MarkstreamCodeContent(
+        node: node,
+        theme: theme.copyWith(
+          code: theme.code.copyWith(
+            text: theme.code.text.copyWith(fontSize: fontSize, height: 1.72),
           ),
-          highlighter: KelivoCodeHighlighter.forTheme(theme),
-          literalSpanBuilder: QuoteRenderScope.of(context) == null
-              ? null
-              : buildQuoteLiteralSpan,
-          // With unbounded width the viewer owns horizontal scrolling. A
-          // virtual list needs its own scrollables inside the finite window.
-          wrap: !_virtualized || _wrap,
         ),
+        highlighter: KelivoCodeHighlighter.forTheme(theme),
+        literalSpanBuilder: QuoteRenderScope.of(context) == null
+            ? null
+            : buildQuoteLiteralSpan,
+        // The viewer supplies the line width. Only a virtual list needs
+        // horizontal scrolling inside its bounded window.
+        wrap: !_virtualized || _wrap,
       );
     } else {
       fontSize = 15;
