@@ -19211,10 +19211,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => '当前话题累计';
+
+  @override
   String get tokenUsageConversationCost => '当前话题累计费用';
 
   @override
   String get tokenUsagePricedConversationCost => '话题累计费用（仅已计价）';
+
+  @override
+  String get tokenUsagePricedCost => '费用（仅已计价）';
+
+  @override
+  String get tokenUsageShowConversationTokens => '在用量详情中显示话题累计 Token';
 
   @override
   String get tokenUsageShowConversationCost => '在用量详情中显示话题累计费用';
@@ -39031,10 +39040,19 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
+  String get tokenUsageConversationTotals => '当前话题累计';
+
+  @override
   String get tokenUsageConversationCost => '当前话题累计费用';
 
   @override
   String get tokenUsagePricedConversationCost => '话题累计费用（仅已计价）';
+
+  @override
+  String get tokenUsagePricedCost => '费用（仅已计价）';
+
+  @override
+  String get tokenUsageShowConversationTokens => '在用量详情中显示话题累计 Token';
 
   @override
   String get tokenUsageShowConversationCost => '在用量详情中显示话题累计费用';
@@ -58947,10 +58965,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get tokenUsageConversationTotals => '目前話題累計';
+
+  @override
   String get tokenUsageConversationCost => '對話累計費用';
 
   @override
   String get tokenUsagePricedConversationCost => '對話累計費用（僅已計價）';
+
+  @override
+  String get tokenUsagePricedCost => '費用（僅已計價）';
+
+  @override
+  String get tokenUsageShowConversationTokens => '在用量詳情中顯示話題累計 Token';
 
   @override
   String get tokenUsageShowConversationCost => '在使用量詳情中顯示對話累計費用';

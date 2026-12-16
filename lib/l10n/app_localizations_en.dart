@@ -20403,11 +20403,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => 'Conversation totals';
+
+  @override
   String get tokenUsageConversationCost => 'Conversation total';
 
   @override
   String get tokenUsagePricedConversationCost =>
       'Conversation total (priced only)';
+
+  @override
+  String get tokenUsagePricedCost => 'Cost (priced only)';
+
+  @override
+  String get tokenUsageShowConversationTokens =>
+      'Show conversation tokens in usage details';
 
   @override
   String get tokenUsageShowConversationCost =>

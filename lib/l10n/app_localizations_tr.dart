@@ -20516,11 +20516,21 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => 'Sohbet toplamları';
+
+  @override
   String get tokenUsageConversationCost => 'Sohbet toplamı';
 
   @override
   String get tokenUsagePricedConversationCost =>
       'Sohbet toplamı (yalnızca fiyatlandırılmış)';
+
+  @override
+  String get tokenUsagePricedCost => 'Maliyet (yalnızca fiyatlandırılmış)';
+
+  @override
+  String get tokenUsageShowConversationTokens =>
+      'Kullanım ayrıntılarında sohbet token\'larını göster';
 
   @override
   String get tokenUsageShowConversationCost =>

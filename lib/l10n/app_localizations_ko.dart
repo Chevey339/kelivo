@@ -19783,10 +19783,19 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => '대화 누적';
+
+  @override
   String get tokenUsageConversationCost => '대화 누적 비용';
 
   @override
   String get tokenUsagePricedConversationCost => '대화 누적 비용(가격 산정된 항목만)';
+
+  @override
+  String get tokenUsagePricedCost => '비용(가격 책정된 항목만)';
+
+  @override
+  String get tokenUsageShowConversationTokens => '사용량 세부 정보에 대화 토큰 표시';
 
   @override
   String get tokenUsageShowConversationCost => '사용량 세부 정보에 대화 누적 비용 표시';

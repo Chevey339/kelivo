@@ -136,6 +136,17 @@ void main() {
         await tester.tap(conversationCost);
         await tester.pumpAndSettle();
         expect(settings.showConversationCost, isTrue);
+        final conversationTokens = find.byWidgetPredicate(
+          (w) =>
+              w is IosSwitch &&
+              w.semanticLabel == 'Show conversation tokens in usage details',
+        );
+        await tester.ensureVisible(conversationTokens);
+        expect(settings.showConversationTokens, isFalse);
+        await tester.tap(conversationTokens);
+        await tester.pumpAndSettle();
+        expect(settings.showConversationTokens, isTrue);
+        expect(settings.showConversationCost, isTrue);
 
         tester.platformDispatcher.localesTestValue = const [Locale('zh')];
         addTearDown(tester.platformDispatcher.clearLocalesTestValue);
@@ -164,6 +175,7 @@ void main() {
         });
         expect(loaded.tokenFooterPlacement, TokenFooterPlacement.below);
         expect(loaded.showTotalTokens, isTrue);
+        expect(loaded.showConversationTokens, isTrue);
         expect(loaded.showConversationCost, isTrue);
         expect(loaded.useEnglishTokenFooter, isTrue);
         expect(tester.takeException(), isNull);

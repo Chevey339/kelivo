@@ -251,6 +251,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _displayShowTokenStatsKey = 'display_show_token_stats_v1';
   static const String _displayShowTotalTokensKey =
       'display_show_total_tokens_v1';
+  static const _showConversationTokensKey =
+      'display_show_conversation_tokens_v1';
   static const _showConversationCostKey = 'display_show_conversation_cost_v1';
   static const _tokenFooterPlacementKey = 'display_token_footer_placement_v1';
   static const _tokenFooterItemsKey = 'display_token_footer_items_v1';
@@ -1219,6 +1221,8 @@ class SettingsProvider extends ChangeNotifier {
         prefs.getBool(_displayShowModelNameTimestampKey) ?? true;
     _showTokenStats = prefs.getBool(_displayShowTokenStatsKey) ?? true;
     _showTotalTokens = prefs.getBool(_displayShowTotalTokensKey) ?? false;
+    _showConversationTokens =
+        prefs.getBool(_showConversationTokensKey) ?? false;
     _showConversationCost = prefs.getBool(_showConversationCostKey) ?? false;
     _useEnglishTokenFooter = prefs.getBool(_useEnglishTokenFooterKey) ?? false;
     _tokenFooterPlacement =
@@ -5909,6 +5913,15 @@ Requirements:
     await _preferences.setBool(_displayShowTotalTokensKey, v);
   }
 
+  bool _showConversationTokens = false;
+  bool get showConversationTokens => _showConversationTokens;
+  Future<void> setShowConversationTokens(bool value) async {
+    if (_showConversationTokens == value) return;
+    _showConversationTokens = value;
+    notifyListeners();
+    await _preferences.setBool(_showConversationTokensKey, value);
+  }
+
   bool _showConversationCost = false;
   bool get showConversationCost => _showConversationCost;
   Future<void> setShowConversationCost(bool value) async {
@@ -7584,6 +7597,7 @@ Requirements:
     copy._showModelNameTimestamp = _showModelNameTimestamp;
     copy._showTokenStats = _showTokenStats;
     copy._showTotalTokens = _showTotalTokens;
+    copy._showConversationTokens = _showConversationTokens;
     copy._showConversationCost = _showConversationCost;
     copy._tokenFooterPlacement = _tokenFooterPlacement;
     copy._tokenFooterItems = _tokenFooterItems;

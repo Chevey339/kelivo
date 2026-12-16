@@ -88,6 +88,15 @@ void main() {
     currency: currency,
   );
 
+  Future<({int? micros, bool partial})> costOnly(
+    String id,
+    UsageCurrency currency,
+  ) async => (await ledger.conversationUsage(
+    id,
+    includeTokens: false,
+    currency: currency,
+  )).cost;
+
   test(
     'day totals equal the requests, including ones without a chat',
     () async {
@@ -163,6 +172,48 @@ void main() {
   });
 
   test(
+    'conversation tokens cover all purposes and dates, independent of prices',
+    () async {
+      await ledger.insertAll([
+        event(at: day.subtract(const Duration(days: 365)), cached: 400),
+        event(
+          purpose: UsagePurpose.toolRound,
+          input: 100,
+          output: 10,
+          written: 30,
+        ),
+        event(input: 200, output: 20, cached: 100, cost: null),
+        event(conversationId: 'other'),
+        event(conversationId: null),
+        event(conversationId: 'zero', input: 0, output: 0, cost: null),
+      ]);
+      final tokensOnly = await ledger.conversationUsage('c1');
+      expect(tokensOnly.cost.micros, isNull);
+      final both = await ledger.conversationUsage(
+        'c1',
+        currency: const UsageCurrency(),
+      );
+      expect(both.cost, (micros: 1000, partial: true));
+      for (final usage in [tokensOnly, both]) {
+        final tokens = usage.tokens!;
+        expect(tokens.promptTokens, 1300);
+        expect(tokens.completionTokens, 130);
+        expect(tokens.totalTokens, 1430);
+        expect(tokens.cachedTokens, 500);
+      }
+      expect((await ledger.conversationUsage('zero')).tokens!.totalTokens, 0);
+      expect((await ledger.conversationUsage('empty')).tokens, isNull);
+      expect(
+        (await ledger.conversationUsage(
+          'empty',
+          currency: const UsageCurrency(),
+        )).tokens,
+        isNull,
+      );
+    },
+  );
+
+  test(
     'conversation cost uses all dates and purposes and distinguishes missing prices',
     () async {
       await ledger.insertAll([
@@ -173,25 +224,13 @@ void main() {
         event(conversationId: 'free', cost: 0),
       ]);
       const usd = UsageCurrency();
-      expect(await ledger.conversationCost('c1', usd), (
-        micros: 700,
-        partial: false,
-      ));
-      expect(await ledger.conversationCost('free', usd), (
-        micros: 0,
-        partial: false,
-      ));
-      expect((await ledger.conversationCost('empty', usd)).micros, isNull);
+      expect(await costOnly('c1', usd), (micros: 700, partial: false));
+      expect(await costOnly('free', usd), (micros: 0, partial: false));
+      expect((await costOnly('empty', usd)).micros, isNull);
       await ledger.insertAll([event(cost: null)]);
-      expect(await ledger.conversationCost('c1', usd), (
-        micros: 700,
-        partial: true,
-      ));
+      expect(await costOnly('c1', usd), (micros: 700, partial: true));
       expect(
-        (await ledger.conversationCost(
-          'c1',
-          const UsageCurrency(display: 'CNY'),
-        )).micros,
+        (await costOnly('c1', const UsageCurrency(display: 'CNY'))).micros,
         isNull,
       );
     },
@@ -214,7 +253,7 @@ void main() {
 
     final unconverted = await stats();
     expect(unconverted.conversations.single.costMicros, 500);
-    expect(await ledger.conversationCost('c1', const UsageCurrency()), (
+    expect(await costOnly('c1', const UsageCurrency()), (
       micros: 500,
       partial: true,
     ));
@@ -232,10 +271,7 @@ void main() {
     );
     expect(cny.conversations.single.costMicros, 4200);
     expect(
-      await ledger.conversationCost(
-        'c1',
-        const UsageCurrency(display: 'CNY', cnyPerUsd: 7),
-      ),
+      await costOnly('c1', const UsageCurrency(display: 'CNY', cnyPerUsd: 7)),
       (micros: 4200, partial: false),
     );
     // Day rows stay as charged; the page converts them.
@@ -372,10 +408,10 @@ void main() {
       days.map((d) => d.costMicros),
       unorderedEquals([1000000, 500, 900000]),
     );
-    expect(
-      await ledger.conversationCost('c1', const UsageCurrency(display: 'CNY')),
-      (micros: 1000000, partial: false),
-    );
+    expect(await costOnly('c1', const UsageCurrency(display: 'CNY')), (
+      micros: 1000000,
+      partial: false,
+    ));
   });
 
   test(
@@ -645,7 +681,7 @@ void main() {
       dayEnd: null,
       priceOf: (_, _) => fixed,
     );
-    expect(await ledger.conversationCost('c1', const UsageCurrency()), (
+    expect(await costOnly('c1', const UsageCurrency()), (
       micros: 1500000,
       partial: false,
     ));

@@ -20792,11 +20792,21 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => 'Итого по чату';
+
+  @override
   String get tokenUsageConversationCost => 'Итого по чату';
 
   @override
   String get tokenUsagePricedConversationCost =>
       'Итого по чату (только с ценой)';
+
+  @override
+  String get tokenUsagePricedCost => 'Стоимость (только с ценой)';
+
+  @override
+  String get tokenUsageShowConversationTokens =>
+      'Показывать токены чата в деталях использования';
 
   @override
   String get tokenUsageShowConversationCost =>

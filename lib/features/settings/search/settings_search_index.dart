@@ -704,6 +704,12 @@ class SettingsSearchIndex {
       keywords: 'token usage footer language 页脚 語言 语言 英语 英語',
     );
     add(
+      'tokenUsageShowConversationTokens',
+      SettingsSearchDestination.tokenUsage,
+      (l) => l.tokenUsageShowConversationTokens,
+      keywords: 'topic conversation total tokens 话题 对话 累计 用量',
+    );
+    add(
       'tokenUsageShowConversationCost',
       SettingsSearchDestination.tokenUsage,
       (l) => l.tokenUsageShowConversationCost,

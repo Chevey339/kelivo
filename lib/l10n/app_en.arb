@@ -26477,6 +26477,10 @@
       }
     }
   },
+  "tokenUsageConversationTotals": "Conversation totals",
+  "@tokenUsageConversationTotals": {
+    "description": "Section heading in the token usage details popup for all recorded requests in the current conversation, across all turns. Includes token counts and optionally cost."
+  },
   "tokenUsageConversationCost": "Conversation total",
   "@tokenUsageConversationCost": {
     "description": "Row in the token usage details popup for a chat reply. Shows the cumulative estimated cost of all recorded requests for this conversation, including requests after this reply."
@@ -26484,6 +26488,14 @@
   "tokenUsagePricedConversationCost": "Conversation total (priced only)",
   "@tokenUsagePricedConversationCost": {
     "description": "Alternative row label in token usage details when the conversation cost is a subtotal. Some requests have no price or cannot be converted to the selected display currency."
+  },
+  "tokenUsagePricedCost": "Cost (priced only)",
+  "@tokenUsagePricedCost": {
+    "description": "Cost row under Conversation totals in the token usage popup when only some requests have a price convertible to the display currency. The token counts above still include all requests."
+  },
+  "tokenUsageShowConversationTokens": "Show conversation tokens in usage details",
+  "@tokenUsageShowConversationTokens": {
+    "description": "Independent opt-in switch in Token usage display settings on mobile and desktop. Shows cumulative token counts and cache hit rate for the entire conversation in the reply usage popup."
   },
   "tokenUsageShowConversationCost": "Show conversation cost in usage details",
   "@tokenUsageShowConversationCost": {
