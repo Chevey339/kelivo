@@ -684,7 +684,7 @@ class _CreationLightboxState extends State<_CreationLightbox> {
       ratio != 'auto' ? ratio : _artworkRatio(item, l10n),
       if (batch != null) material.formatCompactDate(batch.createdAt),
       if (batch != null)
-        material.formatTimeOfDay(TimeOfDay.fromDateTime(batch.createdAt)),
+        TimeOfDay.fromDateTime(batch.createdAt).format(context),
       if (batch?.source == GenerationSource.edit) l10n.creationEditedResult,
     ];
     return ConstrainedBox(

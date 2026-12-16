@@ -692,9 +692,9 @@ class _BatchGroupState extends State<_BatchGroup> {
                         runSpacing: 5,
                         children: [
                           Text(
-                            MaterialLocalizations.of(context).formatTimeOfDay(
-                              TimeOfDay.fromDateTime(batch.createdAt),
-                            ),
+                            TimeOfDay.fromDateTime(
+                              batch.createdAt,
+                            ).format(context),
                             style: TextStyle(
                               color: cs.onSurfaceVariant,
                               fontSize: 12,
@@ -993,9 +993,7 @@ class _EditedFromTag extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final time = source == null
         ? null
-        : MaterialLocalizations.of(
-            context,
-          ).formatTimeOfDay(TimeOfDay.fromDateTime(source.createdAt));
+        : TimeOfDay.fromDateTime(source.createdAt).format(context);
     final tag = _Tag(
       time == null
           ? l10n.creationEditedFrom

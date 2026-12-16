@@ -1930,6 +1930,55 @@ void main() {
   );
 
   for (final desktop in [false, true]) {
+    testWidgets('creation times follow the system clock (desktop=$desktop)', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = desktop
+          ? const Size(1280, 820)
+          : const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final dispatcher = tester.platformDispatcher;
+      dispatcher.alwaysUse24HourFormatTestValue = false;
+      addTearDown(dispatcher.clearAlwaysUse24HourTestValue);
+      final media = await _pumpCreationGallery(
+        tester,
+        desktop: desktop,
+        count: 1,
+        laterBatches: 1,
+      );
+      final repository = media.runner.repository;
+      await tester.runAsync(() async {
+        await repository.updateBatch(
+          'later-1',
+          const GenerationBatchRowsCompanion(
+            source: Value(GenerationSource.edit),
+            parentItemId: Value('image-0'),
+          ),
+        );
+        await repository.watchBatches().firstWhere(
+          (rows) => rows.any((row) => row.parentItemId == 'image-0'),
+        );
+      });
+      await tester.tap(find.text('Mountain trip').first);
+      await tester.pumpAndSettle();
+      expect(find.text('12:01 AM'), findsOneWidget);
+      expect(find.text('Edited from 12:00 AM'), findsOneWidget);
+
+      dispatcher.alwaysUse24HourFormatTestValue = true;
+      tester.binding.handleMetricsChanged();
+      await tester.pumpAndSettle();
+      expect(find.text('00:01'), findsOneWidget);
+      expect(find.text('Edited from 00:00'), findsOneWidget);
+      if (desktop) {
+        await tester.tap(find.byType(CreationArtworkTile).first);
+        await tester.pumpAndSettle();
+        expect(find.textContaining(' · 00:00'), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('creation history follows model renames (desktop=$desktop)', (
       tester,
     ) async {
