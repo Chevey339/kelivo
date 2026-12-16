@@ -30,6 +30,8 @@ import 'package:Kelivo/shared/markdown/highlight_adapter.dart';
 import 'package:Kelivo/shared/markdown/diagram_code_blocks.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:Kelivo/shared/widgets/ios_settings_rows.dart';
+import 'package:Kelivo/shared/widgets/ios_text_button.dart';
 
 import 'package:provider/provider.dart';
 
@@ -921,6 +923,17 @@ Inline ***strong emphasis*** text.
         await tap(tester, _codeHeader(true));
         await tap(tester, open);
         expect(header, findsNothing);
+        final toolbar = find.byType(AppBar);
+        expect(toolbar, findsOneWidget);
+        final buttons = find.descendant(
+          of: toolbar,
+          matching: find.byType(IosIconButton),
+        );
+        expect(buttons, findsNWidgets(5));
+        for (final button in tester.widgetList<IosIconButton>(buttons)) {
+          expect(button.shape, BoxShape.rectangle);
+          expect(button.minSize, greaterThanOrEqualTo(44));
+        }
         expect(tester.widget<MarkstreamCodeContent>(code).node, same(node));
         expect(tester.widget<MarkstreamCodeContent>(code).maxLines, isNull);
         final transform = tester
@@ -941,8 +954,11 @@ Inline ***strong emphasis*** text.
         await tap(tester, find.byIcon(LucideIcons.rotateCwSquare));
         expect(tester.getSize(code).width, greaterThan(600));
         await tap(tester, more);
+        expect(find.byType(IosNavRow), findsNWidgets(2));
+        expect(find.bySubtype<InkResponse>(), findsNothing);
         await tap(tester, find.byIcon(Lucide.Plus));
         expect(transform.value.getMaxScaleOnAxis(), closeTo(1.2, .001));
+        expect(find.widgetWithText(IosTextButton, '120%'), findsOneWidget);
         await tap(tester, find.text('120%'));
         expect(transform.value.getMaxScaleOnAxis(), 1);
         await tester.binding.handlePopRoute();
@@ -1173,6 +1189,15 @@ Inline ***strong emphasis*** text.
         greaterThan(tester.getSize(viewer).width),
       );
       await tap(tester, more);
+      expect(find.byType(IosNavRow), findsNWidgets(3));
+      expect(find.bySubtype<InkResponse>(), findsNothing);
+      expect(
+        find.descendant(
+          of: _action(MarkstreamActionKind.showMore),
+          matching: find.byType(IosTextButton),
+        ),
+        findsOneWidget,
+      );
       expect(find.byIcon(Lucide.ImageDown), findsOneWidget);
       expect(find.byIcon(Lucide.Download), findsOneWidget);
       await tap(tester, find.byIcon(LucideIcons.moveHorizontal));

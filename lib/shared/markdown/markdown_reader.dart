@@ -76,7 +76,15 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
   late final _extensions = MarkstreamExtensions(
     proseDirection: kelivoMarkdownExtensions.proseDirection,
     namedInlineBuilders: kelivoMarkdownExtensions.namedInlineBuilders,
-    actionButtonBuilder: markdownActionButton,
+    actionButtonBuilder: (context, action) {
+      if (action.kind != MarkstreamActionKind.showMore) {
+        return markdownActionButton(context, action);
+      }
+      return IosTextButton(
+        label: action.label,
+        onPressed: () => unawaited(Future<void>.sync(action.onInvoke)),
+      );
+    },
     tableBodyBuilder: (_, action, child) {
       _table = action;
       return child;
@@ -143,7 +151,7 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
                     ).modalBarrierDismissLabel,
                   ),
                   Positioned.fill(
-                    top: 50,
+                    top: kToolbarHeight,
                     right: 14,
                     left: 14,
                     bottom: 8,
@@ -152,12 +160,10 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
                       child: SizedBox(
                         width: 232,
                         child: SectionCard(
-                          radius: 20,
                           shadow: AppShadows.soft,
-                          backgroundColor: context.overlaySurface,
                           child: SingleChildScrollView(
                             primary: false,
-                            padding: const EdgeInsets.all(6),
+                            padding: const EdgeInsets.symmetric(vertical: 4),
                             child: _options(context),
                           ),
                         ),
@@ -237,99 +243,63 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
     );
   }
 
-  Widget _button(
-    IconData icon,
-    String label,
-    VoidCallback? tap, {
-    bool active = false,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-    final button = IosIconButton(
-      icon: icon,
-      size: 20,
-      minSize: 44,
-      visualSize: 34,
-      shape: BoxShape.circle,
-      color: active ? colors.primary : colors.onSurface,
-      semanticLabel: label,
-      tooltip: label,
-      enabled: tap != null,
-      onTap: tap,
-    );
-    if (!active) return button;
-    return Semantics(
-      selected: true,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.primary.withValues(alpha: .10),
-            ),
-            child: const SizedBox.square(dimension: 34),
-          ),
-          button,
-        ],
-      ),
-    );
-  }
-
   Widget _toolbar(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final table = widget.node is TableNode;
-    return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: context.appColors.hairline, width: .5),
+    return AppBar(
+      primary: false,
+      leading: Center(
+        child: IosIconButton(
+          icon: Lucide.X,
+          tooltip: l10n.commonClose,
+          minSize: 44,
+          onTap: () => Navigator.pop(context),
         ),
       ),
-      child: Row(
-        children: [
-          _button(Lucide.X, l10n.commonClose, () => Navigator.pop(context)),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Text(
-                table
-                    ? l10n.markdownTableLabel
-                    : widget.language.isEmpty
-                    ? l10n.markdownCodeLabel
-                    : widget.language,
-                style: Theme.of(context).textTheme.titleMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-          _button(
-            LucideIcons.rotateCwSquare,
-            l10n.markdownReaderRotate,
-            () => setState(() => _rotated = !_rotated),
-          ),
-          if (!table)
-            _button(
-              Lucide.WrapText,
-              l10n.workspacePreviewWrap,
-              () => setState(() => _wrap = !_wrap),
-              active: _wrap,
-            ),
-          _button(
-            Lucide.Copy,
-            table
-                ? l10n.markdownCopyMarkdownAction
-                : l10n.shareProviderSheetCopyButton,
-            () => unawaited(_copyBlock(context, widget.node)),
-          ),
-          _button(
-            Lucide.Ellipsis,
-            l10n.chatMessageWidgetMoreTooltip,
-            () => setState(() => _menu = true),
-          ),
-        ],
+      titleSpacing: 0,
+      title: Text(
+        table
+            ? l10n.markdownTableLabel
+            : widget.language.isEmpty
+            ? l10n.markdownCodeLabel
+            : widget.language,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
+      actions: [
+        IosIconButton(
+          icon: LucideIcons.rotateCwSquare,
+          tooltip: l10n.markdownReaderRotate,
+          minSize: 44,
+          onTap: () => setState(() => _rotated = !_rotated),
+        ),
+        if (!table)
+          Semantics(
+            selected: _wrap,
+            child: IosIconButton(
+              icon: Lucide.WrapText,
+              tooltip: l10n.workspacePreviewWrap,
+              minSize: 44,
+              color: _wrap ? Theme.of(context).colorScheme.primary : null,
+              onTap: () => setState(() => _wrap = !_wrap),
+            ),
+          ),
+        IosIconButton(
+          icon: Lucide.Copy,
+          tooltip: table
+              ? l10n.markdownCopyMarkdownAction
+              : l10n.shareProviderSheetCopyButton,
+          minSize: 44,
+          onTap: () => unawaited(_copyBlock(context, widget.node)),
+        ),
+        IosIconButton(
+          icon: Lucide.Ellipsis,
+          tooltip: l10n.chatMessageWidgetMoreTooltip,
+          minSize: 44,
+          onTap: () => setState(() => _menu = true),
+        ),
+        const SizedBox(width: 8),
+      ],
     );
   }
 
@@ -338,32 +308,24 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
   Widget _options(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final node = widget.node;
+    final colors = Theme.of(context).colorScheme;
     Widget item(
       IconData icon,
       String label,
       VoidCallback tap, {
       bool checked = false,
-    }) => IosCardPress(
+    }) => IosNavRow(
+      icon: icon,
+      label: label,
+      labelMaxLines: null,
+      padding: const EdgeInsets.fromLTRB(6, 12, 16, 12),
+      trailing: checked
+          ? Icon(Lucide.Check, size: 18, color: colors.primary)
+          : const SizedBox.shrink(),
       onTap: () {
         _closeMenu();
         tap();
       },
-      baseColor: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Row(
-        spacing: 12,
-        children: [
-          Icon(icon, size: 18),
-          Expanded(child: Text(label)),
-          if (checked)
-            Icon(
-              Lucide.Check,
-              size: 17,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-        ],
-      ),
     );
 
     return Column(
@@ -375,33 +337,37 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
             final scale = _transform.zoom;
             return Column(
               children: [
-                Row(
-                  children: [
-                    _button(
-                      Lucide.Minus,
-                      l10n.markdownReaderZoomOut,
-                      scale <= _transform.minZoom
-                          ? null
-                          : () => _transform.step(-.2),
-                    ),
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => _transform.zoomTo(1),
-                        child: Text(
-                          '${(scale * 100).round()}%',
-                          semanticsLabel:
-                              '${(scale * 100).round()}% ${l10n.markdownReaderActualSize}',
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      IosIconButton(
+                        icon: Lucide.Minus,
+                        tooltip: l10n.markdownReaderZoomOut,
+                        minSize: 44,
+                        enabled: scale > _transform.minZoom,
+                        onTap: () => _transform.step(-.2),
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          hint: l10n.markdownReaderActualSize,
+                          child: IosTextButton(
+                            label: '${(scale * 100).round()}%',
+                            color: colors.onSurface,
+                            fontSize: 15,
+                            onPressed: () => _transform.zoomTo(1),
+                          ),
                         ),
                       ),
-                    ),
-                    _button(
-                      Lucide.Plus,
-                      l10n.markdownReaderZoomIn,
-                      scale >= MarkdownReaderTransform.maxZoom
-                          ? null
-                          : () => _transform.step(.2),
-                    ),
-                  ],
+                      IosIconButton(
+                        icon: Lucide.Plus,
+                        tooltip: l10n.markdownReaderZoomIn,
+                        minSize: 44,
+                        enabled: scale < MarkdownReaderTransform.maxZoom,
+                        onTap: () => _transform.step(.2),
+                      ),
+                    ],
+                  ),
                 ),
                 item(
                   LucideIcons.moveHorizontal,
@@ -413,7 +379,7 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
             );
           },
         ),
-        Divider(height: 8, thickness: .5, color: context.appColors.hairline),
+        const IosRowDivider(indent: 12),
         if (node is CodeBlockNode)
           item(
             Lucide.Download,
