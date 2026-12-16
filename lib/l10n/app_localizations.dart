@@ -11245,7 +11245,7 @@ abstract class AppLocalizations {
   /// **'System Default'**
   String get desktopFontFamilySystemDefault;
 
-  /// Shown as the current value when no code font is selected, indicating the system default monospace font is in use.
+  /// Current value in Display settings when the code or built-in terminal font uses its default monospace typeface.
   ///
   /// In en, this message translates to:
   /// **'Monospace'**
@@ -11269,11 +11269,23 @@ abstract class AppLocalizations {
   /// **'Code Font'**
   String get displaySettingsPageCodeFontTitle;
 
+  /// Display settings row and search result on Android and iOS for the font used in the built-in command-line terminal. It is independent of the app and code fonts.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Font'**
+  String get displaySettingsPageTerminalFontTitle;
+
   /// Option in the font picker sheet that lets the user pick a font file from local storage.
   ///
   /// In en, this message translates to:
   /// **'Choose Local File'**
   String get fontPickerChooseLocalFile;
+
+  /// Error shown in mobile Display settings when a selected local file cannot be imported as the app, code or terminal font. Keep the TTF and OTF file formats unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t apply this font. Choose a valid TTF or OTF file.'**
+  String get fontPickerImportFailed;
 
   /// Status text shown while the desktop font list is still loading.
   ///
@@ -11281,7 +11293,7 @@ abstract class AppLocalizations {
   /// **'Loading fonts…'**
   String get desktopFontLoading;
 
-  /// Displayed as the current font value when a custom local font file has been chosen for app or code font.
+  /// Current value in Display settings when the app, code or terminal font comes from a local font file.
   ///
   /// In en, this message translates to:
   /// **'Local file'**

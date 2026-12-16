@@ -2015,7 +2015,10 @@ class _DesktopAppFontRow extends StatelessWidget {
             message: l10n.googleFontsTitle,
             child: _IconBtn(
               icon: lucide.Lucide.Download,
-              onTap: () => showGoogleFontsPicker(context, forCode: false),
+              onTap: () => showGoogleFontsPicker(
+                context,
+                applyFont: settingsProvider.setAppFontFromLocal,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -2072,7 +2075,10 @@ class _DesktopCodeFontRow extends StatelessWidget {
             message: l10n.googleFontsTitle,
             child: _IconBtn(
               icon: lucide.Lucide.Download,
-              onTap: () => showGoogleFontsPicker(context, forCode: true),
+              onTap: () => showGoogleFontsPicker(
+                context,
+                applyFont: settingsProvider.setCodeFontFromLocal,
+              ),
             ),
           ),
           const SizedBox(width: 8),

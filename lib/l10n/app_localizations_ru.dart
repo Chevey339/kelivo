@@ -6354,7 +6354,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => 'Шрифт кода';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => 'Шрифт терминала';
+
+  @override
   String get fontPickerChooseLocalFile => 'Выбрать локальный файл';
+
+  @override
+  String get fontPickerImportFailed =>
+      'Не удалось применить этот шрифт. Выберите допустимый файл TTF или OTF.';
 
   @override
   String get desktopFontLoading => 'Загрузка шрифтов…';

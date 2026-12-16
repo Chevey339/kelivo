@@ -6324,7 +6324,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => 'Kod Yazı Tipi';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => 'Terminal Yazı Tipi';
+
+  @override
   String get fontPickerChooseLocalFile => 'Yerel Dosya Seç';
+
+  @override
+  String get fontPickerImportFailed =>
+      'Bu yazı tipi uygulanamadı. Geçerli bir TTF veya OTF dosyası seçin.';
 
   @override
   String get desktopFontLoading => 'Yazı tipleri yükleniyor…';

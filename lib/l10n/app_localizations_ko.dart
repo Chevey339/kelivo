@@ -6092,7 +6092,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => '코드 글꼴';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => '터미널 글꼴';
+
+  @override
   String get fontPickerChooseLocalFile => '로컬 파일 선택';
+
+  @override
+  String get fontPickerImportFailed =>
+      '이 글꼴을 적용할 수 없습니다. 유효한 TTF 또는 OTF 파일을 선택하세요.';
 
   @override
   String get desktopFontLoading => '글꼴 불러오는 중...';

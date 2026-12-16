@@ -110,6 +110,10 @@ void main() {
     final desktop = ids(TargetPlatform.macOS);
     for (final platform in TargetPlatform.values) {
       expect(
+        ids(platform).contains('displaySettingsPageTerminalFontTitle'),
+        platform == TargetPlatform.android || platform == TargetPlatform.iOS,
+      );
+      expect(
         ids(platform).contains('desktopShowWindowPinButton'),
         platform == TargetPlatform.windows || platform == TargetPlatform.macOS,
       );

@@ -614,6 +614,16 @@ class SettingsSearchIndex {
       keywords: 'monospace font 等宽 等寬 代码字体',
       targetLabel: desktop ? l.desktopFontCodeLabel : null,
     );
+    if (!kIsWeb &&
+        (platform == TargetPlatform.android ||
+            platform == TargetPlatform.iOS)) {
+      add(
+        'displaySettingsPageTerminalFontTitle',
+        SettingsSearchDestination.display,
+        (l) => l.displaySettingsPageTerminalFontTitle,
+        keywords: 'terminal shell monospace font 终端 終端 等宽 等寬',
+      );
+    }
     add(
       'displaySettingsPageChatFontSizeTitle',
       SettingsSearchDestination.display,

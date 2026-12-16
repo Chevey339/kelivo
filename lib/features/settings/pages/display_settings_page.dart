@@ -27,14 +27,13 @@ import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/text_input_dialog.dart';
 import '../../../shared/widgets/option_sheet.dart';
+import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/tip_icon.dart';
 import '../../../core/services/haptics.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import 'package:Kelivo/shared/widgets/section_card.dart';
-
-enum _FontTarget { app, code }
 
 class DisplaySettingsPage extends StatefulWidget {
   const DisplaySettingsPage({super.key});
@@ -220,29 +219,14 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                 context,
                 icon: Lucide.Type,
                 label: l10n.displaySettingsPageAppFontTitle,
-                detailBuilder: (ctx) {
-                  final sp = ctx.watch<SettingsProvider>();
-                  final fam = sp.appFontFamily;
-                  final useLocal = (sp.appFontLocalAlias ?? '').isNotEmpty;
-                  final text = useLocal
-                      ? l10n.displaySettingsPageFontLocalFileLabel
-                      : (fam == null || fam.isEmpty)
-                      ? l10n.desktopFontFamilySystemDefault
-                      : fam;
-                  return Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.6),
-                      fontSize: 13,
-                    ),
-                  );
-                },
+                detailText: settings.appFontLocalAlias != null
+                    ? l10n.displaySettingsPageFontLocalFileLabel
+                    : settings.appFontFamily ??
+                          l10n.desktopFontFamilySystemDefault,
                 onTap: () => _showMobileFontSourceSheet(
                   context,
-                  target: _FontTarget.app,
+                  applyFont: settings.setAppFontFromLocal,
+                  reset: settings.clearAppFont,
                 ),
               ),
               _iosDivider(context),
@@ -250,32 +234,35 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                 context,
                 icon: Lucide.Code,
                 label: l10n.displaySettingsPageCodeFontTitle,
-                detailBuilder: (ctx) {
-                  final sp = ctx.watch<SettingsProvider>();
-                  final fam = sp.codeFontFamily;
-                  final useLocal = (sp.codeFontLocalAlias ?? '').isNotEmpty;
-                  final text = useLocal
-                      ? l10n.displaySettingsPageFontLocalFileLabel
-                      : (fam == null || fam.isEmpty)
-                      ? l10n.desktopFontFamilyMonospaceDefault
-                      : fam;
-                  return Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.6),
-                      fontSize: 13,
-                    ),
-                  );
-                },
+                detailText: settings.codeFontLocalAlias != null
+                    ? l10n.displaySettingsPageFontLocalFileLabel
+                    : settings.codeFontFamily ??
+                          l10n.desktopFontFamilyMonospaceDefault,
                 onTap: () => _showMobileFontSourceSheet(
                   context,
-                  target: _FontTarget.code,
+                  applyFont: settings.setCodeFontFromLocal,
+                  reset: settings.clearCodeFont,
                 ),
               ),
               _iosDivider(context),
+              if (!kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.android ||
+                      defaultTargetPlatform == TargetPlatform.iOS)) ...[
+                _iosNavRow(
+                  context,
+                  icon: Lucide.SquareTerminal,
+                  label: l10n.displaySettingsPageTerminalFontTitle,
+                  detailText: settings.terminalFontFamily == null
+                      ? l10n.desktopFontFamilyMonospaceDefault
+                      : l10n.displaySettingsPageFontLocalFileLabel,
+                  onTap: () => _showMobileFontSourceSheet(
+                    context,
+                    applyFont: settings.setTerminalFontFromLocal,
+                    reset: settings.clearTerminalFont,
+                  ),
+                ),
+                _iosDivider(context),
+              ],
               _iosNavRow(
                 context,
                 icon: Lucide.CaseSensitive,
@@ -363,7 +350,8 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
 
   Future<void> _showMobileFontSourceSheet(
     BuildContext context, {
-    required _FontTarget target,
+    required LocalFontSetter applyFont,
+    required Future<void> Function() reset,
   }) async {
     final l10n = AppLocalizations.of(context)!;
     final choice = await showModalBottomSheet<String>(
@@ -403,9 +391,8 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
     if (choice == null) return;
     if (!context.mounted) return;
 
-    final settings = context.read<SettingsProvider>();
     if (choice == 'google') {
-      await showGoogleFontsPicker(context, forCode: target == _FontTarget.code);
+      await showGoogleFontsPicker(context, applyFont: applyFont);
       return;
     }
     if (choice == 'local') {
@@ -416,20 +403,17 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
       final path = res?.files.singleOrNull?.path;
       if (path == null) return;
       if (!context.mounted) return;
-      if (target == _FontTarget.app) {
-        await settings.setAppFontFromLocal(path: path);
-      } else {
-        await settings.setCodeFontFromLocal(path: path);
+      final applied = await applyFont(path: path);
+      if (!applied && context.mounted) {
+        showAppSnackBar(
+          context,
+          message: l10n.fontPickerImportFailed,
+          type: NotificationType.error,
+        );
       }
       return;
     }
-    if (choice == 'reset') {
-      if (target == _FontTarget.app) {
-        await settings.clearAppFont();
-      } else {
-        await settings.clearCodeFont();
-      }
-    }
+    if (choice == 'reset') await reset();
   }
 
   Future<void> _showLanguageSheet(BuildContext context) async {

@@ -5985,7 +5985,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => '代码字体';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => '终端字体';
+
+  @override
   String get fontPickerChooseLocalFile => '选择本地文件';
+
+  @override
+  String get fontPickerImportFailed => '无法应用此字体，请选择有效的 TTF 或 OTF 文件。';
 
   @override
   String get desktopFontLoading => '正在加载字体…';
@@ -25820,7 +25826,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get displaySettingsPageCodeFontTitle => '代码字体';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => '终端字体';
+
+  @override
   String get fontPickerChooseLocalFile => '选择本地文件';
+
+  @override
+  String get fontPickerImportFailed => '无法应用此字体，请选择有效的 TTF 或 OTF 文件。';
 
   @override
   String get desktopFontLoading => '正在加载字体…';
@@ -45670,7 +45682,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get displaySettingsPageCodeFontTitle => '程式碼字體';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => '終端機字型';
+
+  @override
   String get fontPickerChooseLocalFile => '選擇本機檔案';
+
+  @override
+  String get fontPickerImportFailed => '無法套用此字型，請選擇有效的 TTF 或 OTF 檔案。';
 
   @override
   String get desktopFontLoading => '正在載入字體…';

@@ -6265,7 +6265,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => 'Code Font';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => 'Terminal Font';
+
+  @override
   String get fontPickerChooseLocalFile => 'Choose Local File';
+
+  @override
+  String get fontPickerImportFailed =>
+      'Couldn’t apply this font. Choose a valid TTF or OTF file.';
 
   @override
   String get desktopFontLoading => 'Loading fonts…';

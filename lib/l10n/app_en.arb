@@ -3305,7 +3305,15 @@
   "desktopFontFilterHint": "Filter fonts...",
   "displaySettingsPageAppFontTitle": "App Font",
   "displaySettingsPageCodeFontTitle": "Code Font",
+  "displaySettingsPageTerminalFontTitle": "Terminal Font",
+  "@displaySettingsPageTerminalFontTitle": {
+    "description": "Display settings row and search result on Android and iOS for the font used in the built-in command-line terminal. It is independent of the app and code fonts."
+  },
   "fontPickerChooseLocalFile": "Choose Local File",
+  "fontPickerImportFailed": "Couldn’t apply this font. Choose a valid TTF or OTF file.",
+  "@fontPickerImportFailed": {
+    "description": "Error shown in mobile Display settings when a selected local file cannot be imported as the app, code or terminal font. Keep the TTF and OTF file formats unchanged."
+  },
   "desktopFontLoading": "Loading fonts…",
   "displaySettingsPageFontLocalFileLabel": "Local file",
   "displaySettingsPageFontResetLabel": "Reset font settings",
@@ -14623,7 +14631,7 @@
     "description": "Value shown when no custom font is set, meaning the system default font is used."
   },
   "@desktopFontFamilyMonospaceDefault": {
-    "description": "Shown as the current value when no code font is selected, indicating the system default monospace font is in use."
+    "description": "Current value in Display settings when the code or built-in terminal font uses its default monospace typeface."
   },
   "@desktopFontFilterHint": {
     "description": "Placeholder text in the font picker's search field, prompting the user to type to filter the font list."
@@ -14641,7 +14649,7 @@
     "description": "Status text shown while the desktop font list is still loading."
   },
   "@displaySettingsPageFontLocalFileLabel": {
-    "description": "Displayed as the current font value when a custom local font file has been chosen for app or code font."
+    "description": "Current value in Display settings when the app, code or terminal font comes from a local font file."
   },
   "@displaySettingsPageFontResetLabel": {
     "description": "Tooltip on the reset icon button that restores default font settings."

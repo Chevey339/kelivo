@@ -226,6 +226,7 @@ final class BusinessKeyRegistry {
     'display_code_font_is_google_v1',
     'display_app_font_local_path_v1',
     'display_code_font_local_path_v1',
+    'display_terminal_font_local_path_v1',
     'display_app_font_local_alias_v1',
     'display_code_font_local_alias_v1',
     'global_proxy_enabled_v1',

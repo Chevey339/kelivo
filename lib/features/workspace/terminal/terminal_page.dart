@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:terminal_view/terminal_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/haptics.dart';
 import 'package:Kelivo/core/services/workspace/file_link_resolver.dart';
 import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
@@ -506,6 +507,9 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   Widget _buildEmulator(TerminalSession session) {
+    final family = context.select<SettingsProvider, String?>(
+      (settings) => settings.terminalFontFamily,
+    );
     final controller = _controllers[session.id];
     return KeyedSubtree(
       key: TerminalPage.pinchAreaKey,
@@ -530,7 +534,10 @@ class _TerminalPageState extends State<TerminalPage> {
               deleteDetection: true,
               backgroundOpacity: 0,
               theme: buildTerminalViewTheme(Theme.of(context).colorScheme),
-              textStyle: TerminalStyle(fontSize: session.fontSize),
+              textStyle: const TerminalStyle().copyWith(
+                fontSize: session.fontSize,
+                fontFamily: family,
+              ),
               keyboardAppearance: Theme.of(context).brightness,
             ),
           ),
