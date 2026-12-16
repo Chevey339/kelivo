@@ -1310,13 +1310,23 @@ class YouSearchOptions extends SearchServiceOptions {
 class KeenableOptions extends SearchServiceOptions {
   final String apiKey;
 
-  KeenableOptions({required super.id, this.apiKey = '', super.extraApiKeys});
+  /// Whether the search objective, a per-conversation id and the model id are
+  /// sent to Keenable. Stored only when turned off.
+  final bool sendContext;
+
+  KeenableOptions({
+    required super.id,
+    this.apiKey = '',
+    this.sendContext = true,
+    super.extraApiKeys,
+  });
 
   @override
   Map<String, dynamic> toJson() => {
     'type': 'keenable',
     'id': id,
     'apiKey': apiKey,
+    if (!sendContext) 'sendContext': false,
     if (extraApiKeys.isNotEmpty) 'apiKeys': extraApiKeys,
   };
 
@@ -1324,6 +1334,7 @@ class KeenableOptions extends SearchServiceOptions {
       KeenableOptions(
         id: json['id'],
         apiKey: json['apiKey'] ?? '',
+        sendContext: json['sendContext'] != false,
         extraApiKeys: SearchServiceOptions.parseExtraApiKeys(json),
       );
 }

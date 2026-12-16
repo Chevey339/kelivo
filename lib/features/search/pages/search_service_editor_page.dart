@@ -1805,6 +1805,10 @@ class _SearchServiceEditorPageState extends State<SearchServiceEditorPage> {
         return KeenableOptions(
           id: _serviceId,
           apiKey: _text('apiKey'),
+          sendContext: switch (widget.initialService) {
+            KeenableOptions(:final sendContext) => sendContext,
+            _ => true,
+          },
           extraApiKeys: _extraApiKeys,
         );
       case 'kelivo':
