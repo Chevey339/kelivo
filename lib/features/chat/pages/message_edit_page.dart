@@ -68,6 +68,7 @@ class _MessageEditPageState extends State<MessageEditPage> {
           padding: const EdgeInsets.all(16),
           child: LongMessageEditor(
             controller: _controller,
+            textCapitalization: TextCapitalization.sentences,
             autofocus: true,
             decoration: InputDecoration(
               hintText: l10n.messageEditPageHint,

@@ -621,6 +621,7 @@ class _InstructionInjectionEditSheetState
             const SizedBox(height: 16),
             TextField(
               controller: _titleController,
+              textCapitalization: TextCapitalization.sentences,
               autofocus: true,
               decoration: InputDecoration(
                 labelText: l10n.instructionInjectionNameLabel,
@@ -677,6 +678,7 @@ class _InstructionInjectionEditSheetState
             const SizedBox(height: 12),
             TextField(
               controller: _promptController,
+              textCapitalization: TextCapitalization.sentences,
               maxLines: 8,
               decoration: InputDecoration(
                 labelText: l10n.instructionInjectionPromptLabel,

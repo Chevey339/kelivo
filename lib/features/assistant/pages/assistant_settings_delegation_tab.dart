@@ -273,6 +273,7 @@ class _DelegationTabState extends State<_DelegationTab> {
                 label: l.subagentDescription,
                 child: PlainTextInput(
                   controller: _description,
+                  textCapitalization: TextCapitalization.sentences,
                   minLines: 2,
                   maxLines: 4,
                   placeholder: l.subagentDescriptionHint,

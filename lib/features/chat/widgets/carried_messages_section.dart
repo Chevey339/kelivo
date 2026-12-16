@@ -353,6 +353,7 @@ class _CarriedMessageRowState extends State<_CarriedMessageRow> {
               height: 200,
               child: LongMessageEditor(
                 controller: _editor,
+                textCapitalization: TextCapitalization.sentences,
                 minLines: null,
                 maxLines: null,
                 expands: true,

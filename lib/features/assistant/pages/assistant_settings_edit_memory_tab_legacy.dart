@@ -203,6 +203,7 @@ class _LegacyMemoryTabBody extends StatelessWidget {
                     fit: FlexFit.loose,
                     child: TextField(
                       controller: controller,
+                      textCapitalization: TextCapitalization.sentences,
                       minLines: 1,
                       maxLines: 16,
                       decoration: InputDecoration(
@@ -782,6 +783,7 @@ class _LegacyMemoryTabBody extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: controller,
+                  textCapitalization: TextCapitalization.sentences,
                   minLines: 1,
                   maxLines: 16,
                   decoration: InputDecoration(

@@ -45,6 +45,7 @@ class LongMessageEditor extends StatefulWidget {
     this.onSubmitted,
     this.onKeyEvent,
     this.textInputAction = TextInputAction.newline,
+    this.textCapitalization = TextCapitalization.none,
     this.contentInsertionConfiguration,
     this.contextMenuBuilder,
   });
@@ -77,6 +78,7 @@ class LongMessageEditor extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final FocusOnKeyEventCallback? onKeyEvent;
   final TextInputAction textInputAction;
+  final TextCapitalization textCapitalization;
   final ContentInsertionConfiguration? contentInsertionConfiguration;
   final LongMessageContextMenuBuilder? contextMenuBuilder;
 
@@ -890,6 +892,7 @@ class LongMessageEditorState extends State<LongMessageEditor>
           cursorColor: widget.cursorColor,
           selectionWidthStyle: widget.selectionWidthStyle,
           textInputAction: widget.textInputAction,
+          textCapitalization: widget.textCapitalization,
           contentInsertionConfiguration: widget.contentInsertionConfiguration,
           contextMenuBuilder: (context, state) {
             final items = state.contextMenuButtonItems.map((item) {
@@ -954,6 +957,7 @@ class LongMessageEditorState extends State<LongMessageEditor>
                 : widget.onKeyEvent?.call(node, event) ??
                       KeyEventResult.ignored,
             textInputAction: widget.textInputAction,
+            textCapitalization: widget.textCapitalization,
             contentInsertionConfiguration: widget.contentInsertionConfiguration,
             scrollController: _scroll,
             wordWrap: true,

@@ -601,6 +601,7 @@ class _MemoryTabState extends State<_MemoryTab> {
       label: l10n.assistantEditSummaryDialogTitle,
       hintText: l10n.assistantEditSummaryDialogHint,
       initialValue: conversation.summary ?? '',
+      textCapitalization: TextCapitalization.sentences,
       allowEmpty: true,
     );
     if (text == null) return;
@@ -659,6 +660,7 @@ Future<String?> _showMemoryTextSheet(
   int minLines = 3,
   int maxLines = 10,
   TextInputType? keyboardType,
+  TextCapitalization textCapitalization = TextCapitalization.none,
   bool allowEmpty = false,
 }) {
   if (PlatformUtils.isDesktopTarget) {
@@ -691,6 +693,7 @@ Future<String?> _showMemoryTextSheet(
       minLines: minLines,
       maxLines: maxLines,
       keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
       allowEmpty: allowEmpty,
     ),
   );
@@ -704,6 +707,7 @@ class _MemoryTextInputForm extends StatefulWidget {
     required this.minLines,
     required this.maxLines,
     required this.allowEmpty,
+    required this.textCapitalization,
     this.hintText,
     this.description,
     this.keyboardType,
@@ -717,6 +721,7 @@ class _MemoryTextInputForm extends StatefulWidget {
   final int minLines;
   final int maxLines;
   final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
   final bool allowEmpty;
 
   @override
@@ -800,6 +805,7 @@ class _MemoryTextInputFormState extends State<_MemoryTextInputForm> {
                           autofocus: true,
                           textAlign: TextAlign.start,
                           keyboardType: widget.keyboardType,
+                          textCapitalization: widget.textCapitalization,
                         ),
                       ],
                     ),

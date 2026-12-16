@@ -882,6 +882,7 @@ class _PromptField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       child: TextField(
         controller: controller,
+        textCapitalization: TextCapitalization.sentences,
         maxLines: null,
         minLines: 12,
         textAlignVertical: TextAlignVertical.top,

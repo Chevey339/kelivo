@@ -589,6 +589,7 @@ class _QuickPhraseEditSheetState extends State<_QuickPhraseEditSheet> {
             const SizedBox(height: 16),
             TextField(
               controller: _titleController,
+              textCapitalization: TextCapitalization.sentences,
               autofocus: true,
               decoration: InputDecoration(
                 labelText: l10n.quickPhraseTitleLabel,
@@ -617,6 +618,7 @@ class _QuickPhraseEditSheetState extends State<_QuickPhraseEditSheet> {
             const SizedBox(height: 12),
             TextField(
               controller: _contentController,
+              textCapitalization: TextCapitalization.sentences,
               maxLines: 5,
               decoration: InputDecoration(
                 labelText: l10n.quickPhraseContentLabel,

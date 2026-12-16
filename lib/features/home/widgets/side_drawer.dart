@@ -900,6 +900,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
           title: Text(l10n.sideDrawerMenuRename),
           content: TextField(
             controller: controller,
+            textCapitalization: TextCapitalization.sentences,
             autofocus: true,
             decoration: InputDecoration(hintText: l10n.sideDrawerRenameHint),
             onSubmitted: (_) => Navigator.of(ctx).pop(true),

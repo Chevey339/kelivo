@@ -1140,6 +1140,7 @@ class _InputRow extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
+                  textCapitalization: TextCapitalization.sentences,
                   onChanged: onChanged,
                   decoration: InputDecoration(
                     border: InputBorder.none,
@@ -1939,6 +1940,7 @@ class _DesktopAssistantBasicPaneState
                 },
                 child: TextField(
                   controller: _nameCtrl,
+                  textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.done,
                   decoration: InputDecoration(
                     labelText: l10n.assistantEditAssistantNameLabel,

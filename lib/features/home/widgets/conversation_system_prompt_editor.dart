@@ -114,6 +114,7 @@ class _ConversationSystemPromptEditorState
         label: '',
         hintText: l10n.conversationSystemPromptPlaceholder,
         controller: _controller,
+        textCapitalization: TextCapitalization.sentences,
         minLines: 6,
         maxLines: 14,
         keyboardType: TextInputType.multiline,

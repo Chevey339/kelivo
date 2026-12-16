@@ -129,6 +129,7 @@ class _ContextSummaryEditorPageState extends State<ContextSummaryEditorPage> {
                 flex: 3,
                 child: LongMessageEditor(
                   controller: _editor,
+                  textCapitalization: TextCapitalization.sentences,
                   autofocus: true,
                   minLines: null,
                   maxLines: null,

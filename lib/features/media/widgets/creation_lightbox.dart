@@ -1325,6 +1325,7 @@ class _CreationEditFormState extends State<_CreationEditForm> {
           const SizedBox(height: 6),
           PlainTextInput(
             controller: _prompt,
+            textCapitalization: TextCapitalization.sentences,
             focusNode: widget.focus,
             minLines: 4,
             maxLines: 5,

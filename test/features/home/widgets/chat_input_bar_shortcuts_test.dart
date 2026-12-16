@@ -358,7 +358,50 @@ void main() {
   }
 
   testWidgets(
-    'Android native long editor updates the IME action across the tablet breakpoint',
+    'mobile chat keeps sentence capitalization when switching editors',
+    (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpBar(tester, controller, []);
+
+      void expectSentenceKeyboard() {
+        expect(tester.testTextInput.hasAnyClients, isTrue);
+        expect(
+          tester.testTextInput.setClientArgs?['textCapitalization'],
+          TextCapitalization.sentences.toString(),
+        );
+      }
+
+      expectSentenceKeyboard();
+      tester.testTextInput.enterText('lowercase. still lowercase');
+      await tester.pumpAndSettle();
+      expect(controller.text, 'lowercase. still lowercase');
+
+      final draft = 'draft line\n' * 300;
+      controller.value = TextEditingValue(
+        text: draft,
+        selection: TextSelection.collapsed(offset: draft.length),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CodeEditor), findsOneWidget);
+      expectSentenceKeyboard();
+
+      controller.clear();
+      await tester.pumpAndSettle();
+      // Check the keyboard requested by the new field on the next tap.
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expectSentenceKeyboard();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    'Android native long editor keeps capitalization when updating the IME action',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(899, 800);
@@ -367,13 +410,12 @@ void main() {
         text: 'draft line\n' * 300,
         nativeInputEnabled: true,
       );
-      String? nativeAction;
+      Map<Object?, Object?>? nativeConfig;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         document.inputChannel,
         (call) async {
           if (call.method == 'open' || call.method == 'configure') {
-            nativeAction =
-                call.arguments['configuration']['inputAction'] as String;
+            nativeConfig = call.arguments['configuration'] as Map;
           }
           if (call.method == 'close' || call.method == 'flush') {
             return {'revision': 0};
@@ -382,6 +424,10 @@ void main() {
         },
       );
       final settings = await pumpBar(tester, document, []);
+      expect(
+        nativeConfig?['textCapitalization'],
+        TextCapitalization.sentences.toString(),
+      );
       for (final width in [899.0, 900.0, 1200.0, 899.0]) {
         tester.view.physicalSize = Size(width, 800);
         await tester.pumpAndSettle();
@@ -390,9 +436,13 @@ void main() {
           await tester.pumpAndSettle();
           expect(document.hasNativeInput, isTrue);
           expect(
-            nativeAction,
+            nativeConfig?['inputAction'],
             (enabled ? TextInputAction.send : TextInputAction.newline)
                 .toString(),
+          );
+          expect(
+            nativeConfig?['textCapitalization'],
+            TextCapitalization.sentences.toString(),
           );
         }
       }

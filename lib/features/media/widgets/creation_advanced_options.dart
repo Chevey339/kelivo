@@ -120,6 +120,7 @@ class CreationAdvancedOptions extends StatelessWidget {
             child: _OptionText(
               key: const ValueKey('negativePrompt'),
               value: options['negativePrompt']?.toString() ?? '',
+              textCapitalization: TextCapitalization.sentences,
               lines: 2,
               onChanged: (value) => state.setParameter('negativePrompt', value),
             ),
@@ -781,6 +782,7 @@ class _OptionText extends StatefulWidget {
     this.lines = 1,
     this.mono = false,
     this.keyboardType,
+    this.textCapitalization = TextCapitalization.none,
     this.inputFormatters,
   });
   final String value;
@@ -789,6 +791,7 @@ class _OptionText extends StatefulWidget {
   final int lines;
   final bool mono;
   final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
   final List<TextInputFormatter>? inputFormatters;
 
   @override
@@ -819,6 +822,7 @@ class _OptionTextState extends State<_OptionText> {
     minLines: widget.lines,
     maxLines: widget.lines + (widget.lines > 1 ? 2 : 0),
     keyboardType: widget.keyboardType,
+    textCapitalization: widget.textCapitalization,
     inputFormatters: widget.inputFormatters,
     onChanged: widget.onChanged,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
