@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ARB = ROOT / 'lib/l10n'
 STATE = Path(__file__).resolve().parent / 'state'
 LANGUAGES = {'ru': 'Russian', 'ko': 'Korean', 'tr': 'Turkish',
-             'zh_Hant': 'Traditional Chinese'}
+             'zh_Hant': 'Traditional Chinese', 'ar': 'Arabic'}
 PROMPT_VERSION = 1
 GLOSSARY = {
     'ru': 'assistant=ассистент; provider=провайдер; model=модель; conversation=чат; '
@@ -40,6 +40,10 @@ GLOSSARY = {
           'reasoning=akıl yürütme; token=token',
     'zh_Hant': 'Use natural Traditional Chinese UI terminology. Keep API, MCP, '
                'WebDAV, TTS, ASR and product names unchanged.',
+    'ar': 'assistant=مساعد; provider=مزوّد; model=نموذج; conversation=محادثة; '
+          'workspace=مساحة العمل; backup=نسخة احتياطية; tool=أداة; context=السياق; '
+          'reasoning=استدلال; token=رمز; prompt=موجّه; Creation=الإنشاء. '
+          'Use Modern Standard Arabic and the quotation marks «».',
 }
 TRANSLATE_PROMPT = """Translate Kelivo UI messages into the requested language.
 English defines the message contract; Simplified Chinese clarifies its meaning.
@@ -148,7 +152,7 @@ def validate(en, translated, locale=None):
         raise RuntimeError('Flutter message validation failed: ' + result.stderr[-1500:])
     errors = loads(result.stdout)
     for key, value in translated.items():
-        if locale in ('ru', 'ko', 'tr'):
+        if locale in ('ru', 'ko', 'tr', 'ar'):
             unexpected = set(re.findall(r'[\u3400-\u9fff]', value)) - set(
                 re.findall(r'[\u3400-\u9fff]', en[key]))
             if unexpected:

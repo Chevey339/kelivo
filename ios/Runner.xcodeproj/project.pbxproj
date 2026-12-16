@@ -195,6 +195,8 @@
 		950FAB3A211F06FD00001200 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		950FAB3A211F06FD00001201 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		950FAB3A211F06FD00001202 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		1E573B82451E2C50D8501281 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		738DF35F69899D600AAE242A /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/Localizable.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -543,6 +545,7 @@
 				ru,
 				ko,
 				tr,
+				ar,
 			);
 			mainGroup = 97C146E51CF9000F007C117D;
 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
@@ -840,6 +843,7 @@
 				D38BF89BD66F5291B6027BB7 /* ru */,
 				62693DCCFA645A69A327F8C5 /* ko */,
 				3F1F124EB9CD5FA5B176FCC3 /* tr */,
+				738DF35F69899D600AAE242A /* ar */,
 			);
 			name = Localizable.strings;
 			sourceTree = "<group>";
@@ -875,6 +879,7 @@
 				950FAB3A211F06FD00001200 /* en */,
 				950FAB3A211F06FD00001201 /* zh-Hans */,
 				950FAB3A211F06FD00001202 /* zh-Hant */,
+				1E573B82451E2C50D8501281 /* ar */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";

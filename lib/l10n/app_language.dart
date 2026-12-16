@@ -12,7 +12,8 @@ enum AppLanguage {
   english('en_US', 'English', '🇺🇸', Locale('en', 'US')),
   russian('ru_RU', 'Русский', '🇷🇺', Locale('ru', 'RU')),
   korean('ko_KR', '한국어', '🇰🇷', Locale('ko', 'KR')),
-  turkish('tr_TR', 'Türkçe', '🇹🇷', Locale('tr', 'TR'));
+  turkish('tr_TR', 'Türkçe', '🇹🇷', Locale('tr', 'TR')),
+  arabic('ar_SA', 'العربية', '🇸🇦', Locale('ar', 'SA'));
 
   const AppLanguage(this.tag, this.nativeName, this.flag, this.locale);
 
