@@ -2203,6 +2203,8 @@
   "desktopDisplaySettingsTopicPositionRight": "右侧",
   "displaySettingsPageNewChatOnLaunchSubtitle": "应用启动时自动创建新对话",
   "displaySettingsPageChatFontSizeTitle": "聊天字体大小",
+  "displaySettingsPageCodeFontSizeTitle": "代码字体大小",
+  "displaySettingsPageCodeFontSizeFollow": "跟随聊天字号",
   "displaySettingsPageAutoScrollEnableTitle": "自动跟随底部",
   "displaySettingsPageAutoScrollDisabledLabel": "关闭",
   "displaySettingsPageChatFontSampleText": "这是一个示例的聊天文本",

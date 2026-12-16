@@ -1409,7 +1409,13 @@ class SettingsProvider extends ChangeNotifier {
         _desktopSendShortcut = DesktopSendShortcut.enter;
     }
     _chatFontScale =
-        localPreferences.getDouble(_displayChatFontScaleKey) ?? 1.0;
+        (localPreferences.getDouble(_displayChatFontScaleKey) ?? 1.0).clamp(
+          0.5,
+          1.5,
+        );
+    _codeFontSize = localPreferences
+        .getDouble(BusinessKeyRegistry.codeFontSizeKey)
+        ?.clamp(minCodeFontSize, maxCodeFontSize);
     _autoScrollEnabled = prefs.getBool(_displayAutoScrollEnabledKey) ?? true;
     _chatBackgroundMaskStrength =
         prefs.getDouble(_displayChatBackgroundMaskStrengthKey) ?? 1.0;
@@ -6465,6 +6471,24 @@ Requirements:
     await prefs.setDouble(_displayChatFontScaleKey, _chatFontScale);
   }
 
+  // A null override keeps each Markdown style's own size and chat scaling.
+  static const double minCodeFontSize = 6;
+  static const double maxCodeFontSize = 24;
+  double? _codeFontSize;
+  double? get codeFontSize => _codeFontSize;
+  Future<void> setCodeFontSize(double? size) async {
+    final next = size?.clamp(minCodeFontSize, maxCodeFontSize);
+    if (_codeFontSize == next) return;
+    _codeFontSize = next;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    if (next == null) {
+      await prefs.remove(BusinessKeyRegistry.codeFontSizeKey);
+    } else {
+      await prefs.setDouble(BusinessKeyRegistry.codeFontSizeKey, next);
+    }
+  }
+
   // Display: follow the bottom during streaming until the user scrolls up
   bool _autoScrollEnabled = true;
   bool get autoScrollEnabled => _autoScrollEnabled;
@@ -7673,6 +7697,7 @@ Requirements:
     copy._desktopSendShortcut = _desktopSendShortcut;
     copy._desktopMessageNavButtonsMode = _desktopMessageNavButtonsMode;
     copy._chatFontScale = _chatFontScale;
+    copy._codeFontSize = _codeFontSize;
     copy._autoScrollEnabled = _autoScrollEnabled;
     copy._enableDollarLatex = _enableDollarLatex;
     copy._enableMathRendering = _enableMathRendering;

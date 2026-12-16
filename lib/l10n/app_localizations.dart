@@ -11089,6 +11089,18 @@ abstract class AppLocalizations {
   /// **'Chat Font Size'**
   String get displaySettingsPageChatFontSizeTitle;
 
+  /// Display settings row and size editor for inline code and code blocks in chat messages. Users can set a size in logical pixels independently of the chat text scale.
+  ///
+  /// In en, this message translates to:
+  /// **'Code Font Size'**
+  String get displaySettingsPageCodeFontSizeTitle;
+
+  /// Default value, reset action and switch in the code font size setting. Code scales with the chat text while retaining its own style's proportions.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow chat size'**
+  String get displaySettingsPageCodeFontSizeFollow;
+
   /// Label for the auto-follow-bottom setting controlling automatic scrolling to new messages.
   ///
   /// In en, this message translates to:

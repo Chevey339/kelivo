@@ -1828,6 +1828,8 @@
   "desktopDisplaySettingsTopicPositionRight": "오른쪽",
   "displaySettingsPageNewChatOnLaunchSubtitle": "실행 시 자동으로 새 대화 생성",
   "displaySettingsPageChatFontSizeTitle": "채팅 글꼴 크기",
+  "displaySettingsPageCodeFontSizeTitle": "코드 글꼴 크기",
+  "displaySettingsPageCodeFontSizeFollow": "채팅 크기 따르기",
   "displaySettingsPageAutoScrollEnableTitle": "하단 자동 따라가기",
   "displaySettingsPageAutoScrollDisabledLabel": "끔",
   "displaySettingsPageChatFontSampleText": "이것은 채팅 텍스트 예시입니다",

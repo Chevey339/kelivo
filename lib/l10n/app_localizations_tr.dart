@@ -6222,6 +6222,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => 'Sohbet Yazı Boyutu';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => 'Kod Yazı Tipi Boyutu';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow =>
+      'Sohbet boyutunu takip et';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle =>
       'Otomatik olarak alta takip et';
 

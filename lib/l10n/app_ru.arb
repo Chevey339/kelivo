@@ -1828,6 +1828,8 @@
   "desktopDisplaySettingsTopicPositionRight": "Справа",
   "displaySettingsPageNewChatOnLaunchSubtitle": "Автоматически создавать новый чат при запуске",
   "displaySettingsPageChatFontSizeTitle": "Размер шрифта чата",
+  "displaySettingsPageCodeFontSizeTitle": "Размер шрифта кода",
+  "displaySettingsPageCodeFontSizeFollow": "Как в чате",
   "displaySettingsPageAutoScrollEnableTitle": "Автопрокрутка вниз",
   "displaySettingsPageAutoScrollDisabledLabel": "Выкл.",
   "displaySettingsPageChatFontSampleText": "Это пример текста чата",

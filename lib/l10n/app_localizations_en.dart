@@ -6165,6 +6165,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => 'Chat Font Size';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => 'Code Font Size';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => 'Follow chat size';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => 'Auto-follow bottom';
 
   @override

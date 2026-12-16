@@ -5998,6 +5998,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => '채팅 글꼴 크기';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => '코드 글꼴 크기';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => '채팅 크기 따르기';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => '하단 자동 따라가기';
 
   @override

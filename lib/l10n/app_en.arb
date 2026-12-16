@@ -3248,6 +3248,14 @@
   "desktopDisplaySettingsTopicPositionRight": "Right",
   "displaySettingsPageNewChatOnLaunchSubtitle": "Automatically create a new chat on launch",
   "displaySettingsPageChatFontSizeTitle": "Chat Font Size",
+  "displaySettingsPageCodeFontSizeTitle": "Code Font Size",
+  "@displaySettingsPageCodeFontSizeTitle": {
+    "description": "Display settings row and size editor for inline code and code blocks in chat messages. Users can set a size in logical pixels independently of the chat text scale."
+  },
+  "displaySettingsPageCodeFontSizeFollow": "Follow chat size",
+  "@displaySettingsPageCodeFontSizeFollow": {
+    "description": "Default value, reset action and switch in the code font size setting. Code scales with the chat text while retaining its own style's proportions."
+  },
   "displaySettingsPageAutoScrollEnableTitle": "Auto-follow bottom",
   "displaySettingsPageAutoScrollDisabledLabel": "Off",
   "displaySettingsPageChatFontSampleText": "This is a sample chat text",

@@ -28,6 +28,7 @@ import '../../../core/models/message_part.dart';
 import '../../../core/models/assistant.dart';
 import '../../../core/models/assistant_regex.dart';
 import '../../../utils/assistant_regex.dart';
+import '../../../shared/markdown/chat_text_scale.dart';
 import '../../../shared/widgets/ios_checkbox.dart';
 import '../../../shared/widgets/selection_scroll_container.dart';
 import '../../chat/widgets/chat_message_widget.dart';
@@ -104,6 +105,7 @@ class MessageListReadingPosition {
     double fraction,
     double? width,
     double? fontScale,
+    double? codeFontSize,
   })?
   _slot;
 
@@ -136,6 +138,7 @@ class MessageListReadingPosition {
       fraction: height > 0 ? (offset / height).clamp(0.0, 1.0) : 0.0,
       width: list.context.size?.width,
       fontScale: list._estimatedFontScale,
+      codeFontSize: list.widget.codeFontSize,
     ));
   }
 
@@ -168,6 +171,7 @@ class MessageListReadingPosition {
         slot.offset > 0 &&
         (list.context.size?.width != slot.width ||
             list._estimatedFontScale != slot.fontScale ||
+            list.widget.codeFontSize != slot.codeFontSize ||
             slot.offset >= height);
     final offset = useFraction ? slot.fraction * height : slot.offset;
     final target = (leading + offset).clamp(
@@ -251,6 +255,7 @@ class MessageListView extends StatefulWidget {
     this.onLoadMoreAfter,
     this.onUserScrollIntent,
     this.chatFontScale = 1,
+    this.codeFontSize,
     this.collapseThinking = true,
     this.collapseThinkingSteps = false,
     this.showThinkingCards = true,
@@ -369,6 +374,7 @@ class MessageListView extends StatefulWidget {
   final Future<bool> Function()? onLoadMoreAfter;
   final VoidCallback? onUserScrollIntent;
   final double chatFontScale;
+  final double? codeFontSize;
 
   /// Whether finished thinking blocks render collapsed (display setting).
   final bool collapseThinking;
@@ -706,9 +712,6 @@ class _MessageListViewState extends State<MessageListView> {
   /// Characters scanned before a message's line density is extrapolated.
   static const int _estimateScanLimit = 8000;
 
-  /// Font size fenced code renders at, before scaling.
-  static const double _estimateCodeFontSize = 13.0;
-
   /// Longest message the thinking parser is run over.
   static const int _estimateParseLimit = 64000;
 
@@ -947,9 +950,8 @@ class _MessageListViewState extends State<MessageListView> {
     // decides how many characters fit on a line.
     final charWidth = fontSize * (0.5 + 0.55 * _wideCharRatio(body));
     final charsPerLine = math.max(1.0, textWidth / charWidth);
-    // Code renders in a fixed 13px monospace face, so it wraps at a different
-    // column and stacks at a different row height than the body text.
-    final codeFontSize = _estimateCodeFontSize * fontScale;
+    // Monospace code wraps at a different column and row height.
+    final codeFontSize = settings.codeFontSize;
     final codeCharsPerLine = math.max(1.0, textWidth / (codeFontSize * 0.6));
     // An empty body still reports one wrapped line; skip it so a tools-only
     // assistant turn is chrome + cards, not chrome + a phantom text row.
@@ -1120,7 +1122,7 @@ class _MessageListViewState extends State<MessageListView> {
 
     final fontSize = 15.6 * fontScale;
     final lineHeight = fontSize * 1.5;
-    final codeFontSize = _estimateCodeFontSize * fontScale;
+    final codeFontSize = settings.codeFontSize;
     final codeCharsPerLine = math.max(1.0, textWidth / (codeFontSize * 0.6));
     final generated = parts.whereType<ImagePart>().where(
       (part) => part.generationItemId != null,
@@ -1536,6 +1538,7 @@ class _MessageListViewState extends State<MessageListView> {
               .toList(),
         ) ||
         oldWidget.chatFontScale != widget.chatFontScale ||
+        oldWidget.codeFontSize != widget.codeFontSize ||
         oldWidget.selecting != widget.selecting ||
         oldWidget.showModelIcon != widget.showModelIcon ||
         oldWidget.showUserAvatar != widget.showUserAvatar ||
@@ -1958,6 +1961,8 @@ class _MessageListViewState extends State<MessageListView> {
       showBrowserPageCards: widget.showBrowserPageCards,
       collapsedCodeLines: widget.collapsedCodeLines,
       wrapCodeBlocks: widget.wrapCodeBlocks,
+      codeFontSize:
+          (widget.codeFontSize ?? 13 * widget.chatFontScale) * _systemTextScale,
       visualRegexSignature: _visualRegexEstimateSignature(widget.assistant),
       pendingApprovals: pendingApprovals,
     );
@@ -1970,6 +1975,7 @@ class _MessageListViewState extends State<MessageListView> {
     }
     final presentation = _MessagePresentation(
       chatFontScale: widget.chatFontScale,
+      codeFontSize: widget.codeFontSize,
       showModelIcon: widget.showModelIcon,
       showUserAvatar: widget.showUserAvatar,
       showTokenStats: widget.showTokenStats,
@@ -2468,14 +2474,10 @@ class _MessageListViewState extends State<MessageListView> {
                           .getInheritedWidgetOfExactType<MediaQuery>();
                       final baseData = baseMediaQuery?.data;
                       final data = baseData ?? MediaQuery.of(context);
-                      final textScale = data.textScaler.scale(1);
-                      return MediaQuery(
-                        // Keep chat font scaling without rebuilding on keyboard insets.
-                        data: data.copyWith(
-                          textScaler: TextScaler.linear(
-                            textScale * presentation.chatFontScale,
-                          ),
-                        ),
+                      return ChatTextScale(
+                        media: data,
+                        chatFontScale: presentation.chatFontScale,
+                        codeFontSize: presentation.codeFontSize,
                         child: message.role == 'assistant'
                             ? _buildStreamingMessageWidget(
                                 context,
@@ -3023,6 +3025,7 @@ final class _EstimateSettings {
     required this.showBrowserPageCards,
     required this.collapsedCodeLines,
     required this.wrapCodeBlocks,
+    this.codeFontSize = 13,
     required this.visualRegexSignature,
     required this.pendingApprovals,
   });
@@ -3052,6 +3055,7 @@ final class _EstimateSettings {
 
   /// Whether code blocks wrap instead of scrolling horizontally.
   final bool wrapCodeBlocks;
+  final double codeFontSize;
 
   /// Identity of assistant visual-regex rules used by the estimate transform.
   final int visualRegexSignature;
@@ -3075,6 +3079,7 @@ final class _EstimateSettings {
       other.showBrowserPageCards == showBrowserPageCards &&
       other.collapsedCodeLines == collapsedCodeLines &&
       other.wrapCodeBlocks == wrapCodeBlocks &&
+      other.codeFontSize == codeFontSize &&
       other.visualRegexSignature == visualRegexSignature &&
       listEquals(other.pendingApprovals, pendingApprovals);
 
@@ -3090,6 +3095,7 @@ final class _EstimateSettings {
     showBrowserPageCards,
     collapsedCodeLines,
     wrapCodeBlocks,
+    codeFontSize,
     visualRegexSignature,
     Object.hashAll(pendingApprovals),
   );
@@ -3123,6 +3129,7 @@ final class _ExtentEstimate {
 final class _MessagePresentation {
   const _MessagePresentation({
     required this.chatFontScale,
+    required this.codeFontSize,
     required this.showModelIcon,
     required this.showUserAvatar,
     required this.showTokenStats,
@@ -3130,6 +3137,7 @@ final class _MessagePresentation {
   });
 
   final double chatFontScale;
+  final double? codeFontSize;
   final bool showModelIcon;
   final bool showUserAvatar;
   final bool showTokenStats;

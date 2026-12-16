@@ -226,6 +226,18 @@ void main() {
     },
   );
 
+  test('code size has its own Display search entry', () {
+    for (final platform in TargetPlatform.values) {
+      final candidate = SettingsSearchIndex(en, platform: platform);
+      for (final query in ['code font size', '代码字号']) {
+        final item = candidate.search(query).first;
+        expect(item.id, 'displaySettingsPageCodeFontSizeTitle');
+        expect(item.destination, SettingsSearchDestination.display);
+        expect(item.targetLabel, en.displaySettingsPageCodeFontSizeTitle);
+      }
+    }
+  });
+
   test('legacy inline code style is searchable on every settings surface', () {
     for (final platform in TargetPlatform.values) {
       final candidate = SettingsSearchIndex(en, platform: platform);

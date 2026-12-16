@@ -5893,6 +5893,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => '聊天字体大小';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => '代码字体大小';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => '跟随聊天字号';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => '自动跟随底部';
 
   @override
@@ -25720,6 +25726,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get displaySettingsPageChatFontSizeTitle => '聊天字体大小';
+
+  @override
+  String get displaySettingsPageCodeFontSizeTitle => '代码字体大小';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => '跟随聊天字号';
 
   @override
   String get displaySettingsPageAutoScrollEnableTitle => '自动跟随底部';
@@ -45564,6 +45576,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get displaySettingsPageChatFontSizeTitle => '聊天字體大小';
+
+  @override
+  String get displaySettingsPageCodeFontSizeTitle => '程式碼字型大小';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => '跟隨聊天字型大小';
 
   @override
   String get displaySettingsPageAutoScrollEnableTitle => '自動跟隨底部';

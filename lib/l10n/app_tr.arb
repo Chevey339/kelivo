@@ -1828,6 +1828,8 @@
   "desktopDisplaySettingsTopicPositionRight": "Sağ",
   "displaySettingsPageNewChatOnLaunchSubtitle": "Başlatmada otomatik olarak yeni sohbet oluştur",
   "displaySettingsPageChatFontSizeTitle": "Sohbet Yazı Boyutu",
+  "displaySettingsPageCodeFontSizeTitle": "Kod Yazı Tipi Boyutu",
+  "displaySettingsPageCodeFontSizeFollow": "Sohbet boyutunu takip et",
   "displaySettingsPageAutoScrollEnableTitle": "Otomatik olarak alta takip et",
   "displaySettingsPageAutoScrollDisabledLabel": "Kapalı",
   "displaySettingsPageChatFontSampleText": "Bu bir örnek sohbet metnidir",

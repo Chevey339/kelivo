@@ -621,6 +621,12 @@ class SettingsSearchIndex {
       keywords: 'font size text scale 字号 字號 文字大小 字体大小',
     );
     add(
+      'displaySettingsPageCodeFontSizeTitle',
+      SettingsSearchDestination.display,
+      (l) => l.displaySettingsPageCodeFontSizeTitle,
+      keywords: 'code font size inline monospace 代码字号 代碼字號 代码块 代碼區塊',
+    );
+    add(
       'displaySettingsPageAutoScrollEnableTitle',
       SettingsSearchDestination.display,
       (l) => l.displaySettingsPageAutoScrollEnableTitle,
