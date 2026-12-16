@@ -57,7 +57,7 @@ MarkstreamExtensions _extensions({LiteralSpanBuilder? literalSpanBuilder}) =>
         'plantuml': _plantUml,
       },
       actionButtonBuilder: markdownActionButton,
-      codeExtraActions: markdownCodeActions,
+      codeActionsBuilder: markdownCodeActions,
       tableExtraActions: markdownTableActions,
       mobileTableToolbarBuilder: markdownMobileTableToolbar,
       literalSpanBuilder: literalSpanBuilder,

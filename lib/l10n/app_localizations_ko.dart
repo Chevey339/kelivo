@@ -13763,6 +13763,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get markdownCodeLabel => '코드';
 
   @override
+  String get markdownFullScreen => '전체 화면';
+
+  @override
+  String get markdownReaderRotate => '보기 회전';
+
+  @override
+  String get markdownReaderFitWidth => '너비에 맞추기';
+
+  @override
+  String get markdownReaderZoomIn => '확대';
+
+  @override
+  String get markdownReaderZoomOut => '축소';
+
+  @override
+  String get markdownReaderActualSize => '원래 크기';
+
+  @override
   String get markdownDetailsLabel => '세부 정보';
 
   @override

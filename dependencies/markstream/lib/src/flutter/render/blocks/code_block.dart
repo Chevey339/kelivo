@@ -66,6 +66,29 @@ class _MarkstreamCodeBlockState extends State<MarkstreamCodeBlock> {
     }
   }
 
+  List<Widget> _actions(BuildContext context) {
+    final copy = MarkstreamActionButton(
+      action: MarkstreamAction(
+        chrome: widget.theme.code.chrome,
+        kind: MarkstreamActionKind.copyCode,
+        label: widget.labels.copyCode,
+        onInvoke: () =>
+            Clipboard.setData(ClipboardData(text: widget.node.code)),
+      ),
+      builder: widget.extensions.actionButtonBuilder,
+    );
+    return widget.extensions.codeActionsBuilder?.call(
+          context,
+          CodeActionContext(
+            code: widget.node,
+            theme: widget.theme,
+            streaming: widget.streaming,
+          ),
+          copy,
+        ) ??
+        [copy];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme.code;
@@ -239,28 +262,7 @@ class _MarkstreamCodeBlockState extends State<MarkstreamCodeBlock> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               spacing: theme.actionSpacing,
-                              children: [
-                                ...?widget.extensions.codeExtraActions?.call(
-                                  context,
-                                  CodeActionContext(
-                                    code: widget.node,
-                                    theme: widget.theme,
-                                    streaming: widget.streaming,
-                                  ),
-                                ),
-                                MarkstreamActionButton(
-                                  action: MarkstreamAction(
-                                    chrome: chrome,
-                                    kind: MarkstreamActionKind.copyCode,
-                                    label: widget.labels.copyCode,
-                                    onInvoke: () => Clipboard.setData(
-                                      ClipboardData(text: widget.node.code),
-                                    ),
-                                  ),
-                                  builder:
-                                      widget.extensions.actionButtonBuilder,
-                                ),
-                              ],
+                              children: _actions(context),
                             ),
                           ),
                         ),

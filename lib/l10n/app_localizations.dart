@@ -25122,6 +25122,42 @@ abstract class AppLocalizations {
   /// **'Code'**
   String get markdownCodeLabel;
 
+  /// Tooltip on the rightmost button of a mobile Markdown code block or table. Opens just this block for full-screen reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get markdownFullScreen;
+
+  /// Tooltip in the full-screen Markdown reader. Toggles the orientation of the reading area without changing the device orientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate view'**
+  String get markdownReaderRotate;
+
+  /// Menu action in the full-screen code and table reader. Adjusts zoom to show the width of the content as far as legibility permits.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to width'**
+  String get markdownReaderFitWidth;
+
+  /// Accessibility label for the plus button in the full-screen code and table reader's zoom controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get markdownReaderZoomIn;
+
+  /// Accessibility label for the minus button in the full-screen code and table reader's zoom controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get markdownReaderZoomOut;
+
+  /// Tooltip on the zoom percentage in the full-screen code and table reader. Restores the original text size at 100% zoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual size'**
+  String get markdownReaderActualSize;
+
   /// Label for a collapsible details block in Markdown rendering.
   ///
   /// In en, this message translates to:

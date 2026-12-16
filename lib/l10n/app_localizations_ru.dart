@@ -14401,6 +14401,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get markdownCodeLabel => 'Код';
 
   @override
+  String get markdownFullScreen => 'На весь экран';
+
+  @override
+  String get markdownReaderRotate => 'Повернуть вид';
+
+  @override
+  String get markdownReaderFitWidth => 'По ширине';
+
+  @override
+  String get markdownReaderZoomIn => 'Увеличить';
+
+  @override
+  String get markdownReaderZoomOut => 'Уменьшить';
+
+  @override
+  String get markdownReaderActualSize => 'Фактический размер';
+
+  @override
   String get markdownDetailsLabel => 'Подробности';
 
   @override

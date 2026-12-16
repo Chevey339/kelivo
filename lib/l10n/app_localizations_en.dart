@@ -14195,6 +14195,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get markdownCodeLabel => 'Code';
 
   @override
+  String get markdownFullScreen => 'Full screen';
+
+  @override
+  String get markdownReaderRotate => 'Rotate view';
+
+  @override
+  String get markdownReaderFitWidth => 'Fit to width';
+
+  @override
+  String get markdownReaderZoomIn => 'Zoom in';
+
+  @override
+  String get markdownReaderZoomOut => 'Zoom out';
+
+  @override
+  String get markdownReaderActualSize => 'Actual size';
+
+  @override
   String get markdownDetailsLabel => 'Details';
 
   @override

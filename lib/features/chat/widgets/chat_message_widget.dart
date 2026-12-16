@@ -4583,6 +4583,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
   }
 
   void _showMissingCitation(String _) {
+    if (!mounted) return;
     showAppSnackBar(
       context,
       message: AppLocalizations.of(context)!.chatMessageWidgetCitationNotFound,

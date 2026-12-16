@@ -13511,6 +13511,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get markdownCodeLabel => '代码';
 
   @override
+  String get markdownFullScreen => '全屏';
+
+  @override
+  String get markdownReaderRotate => '旋转视图';
+
+  @override
+  String get markdownReaderFitWidth => '适合宽度';
+
+  @override
+  String get markdownReaderZoomIn => '放大';
+
+  @override
+  String get markdownReaderZoomOut => '缩小';
+
+  @override
+  String get markdownReaderActualSize => '原始大小';
+
+  @override
   String get markdownDetailsLabel => '详情';
 
   @override
@@ -33350,6 +33368,24 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get markdownCodeLabel => '代码';
+
+  @override
+  String get markdownFullScreen => '全屏';
+
+  @override
+  String get markdownReaderRotate => '旋转视图';
+
+  @override
+  String get markdownReaderFitWidth => '适合宽度';
+
+  @override
+  String get markdownReaderZoomIn => '放大';
+
+  @override
+  String get markdownReaderZoomOut => '缩小';
+
+  @override
+  String get markdownReaderActualSize => '原始大小';
 
   @override
   String get markdownDetailsLabel => '详情';
@@ -53216,6 +53252,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get markdownCodeLabel => '程式碼';
+
+  @override
+  String get markdownFullScreen => '全螢幕';
+
+  @override
+  String get markdownReaderRotate => '旋轉檢視';
+
+  @override
+  String get markdownReaderFitWidth => '符合寬度';
+
+  @override
+  String get markdownReaderZoomIn => '放大';
+
+  @override
+  String get markdownReaderZoomOut => '縮小';
+
+  @override
+  String get markdownReaderActualSize => '實際大小';
 
   @override
   String get markdownDetailsLabel => '詳情';

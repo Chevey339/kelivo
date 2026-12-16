@@ -14286,6 +14286,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get markdownCodeLabel => 'Kod';
 
   @override
+  String get markdownFullScreen => 'Tam ekran';
+
+  @override
+  String get markdownReaderRotate => 'Görünümü döndür';
+
+  @override
+  String get markdownReaderFitWidth => 'Genişliğe sığdır';
+
+  @override
+  String get markdownReaderZoomIn => 'Yakınlaştır';
+
+  @override
+  String get markdownReaderZoomOut => 'Uzaklaştır';
+
+  @override
+  String get markdownReaderActualSize => 'Gerçek boyut';
+
+  @override
   String get markdownDetailsLabel => 'Ayrıntılar';
 
   @override

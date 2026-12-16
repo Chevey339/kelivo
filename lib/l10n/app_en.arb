@@ -7227,6 +7227,30 @@
   "markdownCopyCsvAction": "Copy CSV",
   "markdownCopyImageAction": "Copy image",
   "markdownCodeLabel": "Code",
+  "markdownFullScreen": "Full screen",
+  "@markdownFullScreen": {
+    "description": "Tooltip on the rightmost button of a mobile Markdown code block or table. Opens just this block for full-screen reading."
+  },
+  "markdownReaderRotate": "Rotate view",
+  "@markdownReaderRotate": {
+    "description": "Tooltip in the full-screen Markdown reader. Toggles the orientation of the reading area without changing the device orientation."
+  },
+  "markdownReaderFitWidth": "Fit to width",
+  "@markdownReaderFitWidth": {
+    "description": "Menu action in the full-screen code and table reader. Adjusts zoom to show the width of the content as far as legibility permits."
+  },
+  "markdownReaderZoomIn": "Zoom in",
+  "@markdownReaderZoomIn": {
+    "description": "Accessibility label for the plus button in the full-screen code and table reader's zoom controls."
+  },
+  "markdownReaderZoomOut": "Zoom out",
+  "@markdownReaderZoomOut": {
+    "description": "Accessibility label for the minus button in the full-screen code and table reader's zoom controls."
+  },
+  "markdownReaderActualSize": "Actual size",
+  "@markdownReaderActualSize": {
+    "description": "Tooltip on the zoom percentage in the full-screen code and table reader. Restores the original text size at 100% zoom."
+  },
   "markdownDetailsLabel": "Details",
   "markdownMoreRows": "Show {count} more rows",
   "@markdownMoreRows": {
