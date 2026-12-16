@@ -5,16 +5,30 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
+import 'package:Kelivo/core/database/usage_ledger_repository.dart';
 import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/core/models/usage_event.dart';
 import 'package:Kelivo/core/services/api/builtin_tools.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'package:Kelivo/core/services/api/providers/claude/claude_container.dart';
 import 'package:Kelivo/core/services/api/providers/claude/claude_history.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
+import 'package:Kelivo/core/services/usage/usage_recorder.dart';
 import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
 import '../../../../../support/claude_test_api.dart';
 import '../../../../../support/collect_generation.dart';
+
+class _UsageLedger implements UsageLedgerRepository {
+  final events = <UsageEvent>[];
+
+  @override
+  Future<void> insertAll(List<UsageEvent> events) async =>
+      this.events.addAll(events);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// One streamed response whose code run hands back a file, with text on
 /// either side of it.
@@ -147,6 +161,9 @@ void main() {
       'a non-streaming container run resumes in the same container and fetches its files',
       () async {
         final bodies = <Map<String, dynamic>>[];
+        final ledger = _UsageLedger();
+        final recorder = UsageRecorder.instance..attach(ledger);
+        addTearDown(recorder.detach);
         final paths = <String>[];
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() async {
@@ -224,8 +241,10 @@ void main() {
                 {'role': 'user', 'content': 'hello'},
               ],
               stream: false,
+              attribution: const UsageAttribution(UsagePurpose.chat),
             ).toList();
             expect(chunks.joinedContent, 'ok');
+            expect(chunks.whereType<AssistantRoundEnd>(), isEmpty);
             // The container is stored as soon as a response names it, so a
             // turn stopped before its end still resumes in it next time.
             final containerAt = chunks.indexWhere(
@@ -242,6 +261,11 @@ void main() {
           createHttpClient: (context) =>
               ProxyHttpOverrides(server.port).createHttpClient(context),
         );
+        await recorder.flush();
+        expect(ledger.events.map((event) => event.purpose), [
+          UsagePurpose.chat,
+          UsagePurpose.toolRound,
+        ]);
 
         expect(bodies, hasLength(2));
         // The first round cannot know a container; every later one must name

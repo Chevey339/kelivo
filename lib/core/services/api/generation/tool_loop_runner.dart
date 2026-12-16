@@ -461,14 +461,14 @@ Stream<StreamChunk> runClientToolFollowUps({
 }
 
 /// In-round loop used by Claude / Gemini: send (and maybe execute mid-stream),
-/// then append and repeat until [takeCalls] and [continueWithoutCalls] are both
-/// empty/false.
+/// then append and repeat for client calls, [resumeServerTools] or a retry.
 Stream<StreamChunk> runProviderToolRounds({
   required Stream<StreamChunk> Function() sendRound,
   required List<EmitToolCall> Function() takeCalls,
   required FutureOr<void> Function(List<ExecutedClientTool> executed) append,
-  required bool Function() continueWithoutCalls,
   required Stream<StreamChunk> Function() finish,
+  bool Function()? continueWithoutCalls,
+  bool Function()? resumeServerTools,
   ToolCallHandler? onToolCall,
   bool emitCalls = false,
   bool executeAfterRound = true,
@@ -482,7 +482,8 @@ Stream<StreamChunk> runProviderToolRounds({
     );
     RequestHistoryContext.current?.roundCompleted();
     final calls = takeCalls();
-    if (calls.isEmpty && !continueWithoutCalls()) {
+    final resume = calls.isEmpty && (resumeServerTools?.call() ?? false);
+    if (calls.isEmpty && !resume && !(continueWithoutCalls?.call() ?? false)) {
       yield* finish();
       return;
     }
@@ -494,6 +495,7 @@ Stream<StreamChunk> runProviderToolRounds({
       yield* emitToolCalls(calls, usage: usage, totalTokens: totalTokens);
     }
     if (calls.isNotEmpty) yield const AssistantRoundEnd();
+    if (resume) yield const AssistantRoundEnd.serverTools();
     if (execute != null) {
       yield* _executeWithResults(
         calls,

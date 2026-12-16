@@ -264,11 +264,17 @@ final class Finish extends StreamChunk {
   final String? model;
 }
 
-/// One response is complete; its client tool results precede the next response.
+/// One response is complete and a tool round follows.
 final class AssistantRoundEnd extends StreamChunk {
-  const AssistantRoundEnd({this.reasoningDetails});
+  const AssistantRoundEnd({this.reasoningDetails}) : hasClientTools = true;
+
+  /// Marks a hosted tool continuation for usage accounting.
+  const AssistantRoundEnd.serverTools()
+    : reasoningDetails = null,
+      hasClientTools = false;
 
   final List<dynamic>? reasoningDetails;
+  final bool hasClientTools;
 }
 
 /// Emitted between attempts while auto-retry is waiting to try again.
