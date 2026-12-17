@@ -229,6 +229,11 @@ class MediaContext {
   String nativeBase(String apiPath) {
     final uri = Uri.parse(provider.baseUrl);
     final root = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    // Ark Agent Plan mounts the same v3 API under /api/plan/v3; keep that
+    // prefix instead of appending /api/v3 a second time.
+    if (apiPath == 'api/v3' && root.endsWith('/api/plan/v3')) {
+      return uri.replace(path: root).toString();
+    }
     final prefix = root.replaceFirst(
       RegExp(
         r'/(?:api/v2/apps/protocols/compatible-mode/v1|compatible-mode/v1|v1beta/openai|api/v[13]|v1beta|v1)$',
