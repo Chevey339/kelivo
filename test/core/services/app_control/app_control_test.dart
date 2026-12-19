@@ -9,7 +9,9 @@ import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/features/home/controllers/chat_actions.dart';
+
 import 'dart:io';
+
 import 'package:Kelivo/core/models/model_spec.dart';
 import 'package:flutter/foundation.dart';
 import 'package:Kelivo/core/models/workspace.dart';
@@ -19,6 +21,7 @@ import 'package:Kelivo/core/services/workspace/workspace_tool_context.dart';
 import 'package:Kelivo/core/services/scheduled_tasks_service.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -910,16 +913,17 @@ void main() {
     expect(await File('${temp.path}/leak.json').exists(), false);
   });
 
-  test(
-    'scheduled changes use approval and are persisted by the scheduler',
-    () async {
+  group('scheduled tasks', () {
+    setUp(() {
       final previous = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       ScheduledTasksService.configureDevice(harness.preferences);
-      addTearDown(() {
-        ScheduledTasksService.instance.dispose();
-        debugDefaultTargetPlatformOverride = previous;
-      });
+      addTearDown(() => debugDefaultTargetPlatformOverride = previous);
+    });
+    // configureDevice disposes the previous instance between tests.
+    tearDownAll(() => ScheduledTasksService.instance.dispose());
+
+    test('changes use approval and are persisted by the scheduler', () async {
       final pending = run(
         'task add --name Brief --time 09:15 --prompt Hello --enabled false',
       );
@@ -932,14 +936,89 @@ void main() {
       }
       final request = approvals.pendingRequests.single;
       expect(request.arguments['effects'], contains('schedule'));
+      expect(request.arguments['schedule'], contains('new'));
       approvals.approve(request.toolCallId, conversationId: 'chat');
       final added = await pending;
       expect(data(added)['status'], 'done', reason: added.content);
       expect(ScheduledTasksService.instance.tasks.single.timeLabel, '09:15');
       await undo(added);
       expect(ScheduledTasksService.instance.tasks, isEmpty);
-    },
-  );
+    });
+
+    test('commands resolve, validate and undo chat targets', () async {
+      final root = await Directory.systemTemp.createTemp('kelivo-task-targets');
+      final paths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Paths(root.path);
+      final chat = ChatService(
+        existingRepository: ChatDatabaseRepository(harness.database),
+      );
+      addTearDown(() async {
+        await chat.close();
+        PathProviderPlatform.instance = paths;
+        await root.delete(recursive: true);
+      });
+      await chat.init();
+      final current = await chat.createConversation(assistantId: aid);
+      final other = await chat.createConversation(assistantId: aid);
+      final foreign = await chat.createConversation(assistantId: 'another');
+      final message = await chat.addMessage(
+        conversationId: other.id,
+        role: 'user',
+        content: 'Retry',
+      );
+      final read = service.read;
+      service = AppControlService(
+        read: <T>() => T == ChatService ? chat as T : read<T>(),
+        assistantId: aid,
+        conversationId: current.id,
+      );
+      final scheduler = ScheduledTasksService.instance;
+      final added = await run(
+        'task add --name Brief --time 09:15 --prompt Hello --enabled false --run-mode followup',
+        full: true,
+      );
+      expect(data(added)['status'], 'done', reason: added.content);
+      expect(scheduler.tasks.single.conversationId, current.id);
+      expect((await run('task list')).content, contains('runMode=followup'));
+      expect((await run('task show Brief')).content, contains(current.id));
+      for (final options in [
+        '--target-chat ${foreign.id}',
+        '--run-mode rerun',
+        '--run-mode rerun --target-message ${message.id}',
+        '--run-mode new --target-chat ${other.id}',
+      ]) {
+        final result = await run('task set Brief $options', full: true);
+        expect(data(result)['status'], 'error', reason: options);
+        expect(scheduler.tasks.single.conversationId, current.id);
+      }
+      final rerun = await run(
+        'task set Brief --run-mode rerun --target-chat ${other.id} --target-message ${message.id}',
+        full: true,
+      );
+      expect(data(rerun)['status'], 'done', reason: rerun.content);
+      await run('task set Brief --time 10:00', full: true);
+      expect(scheduler.tasks.single.timeLabel, '10:00');
+      expect(scheduler.tasks.single.mode.name, 'regenerate');
+      expect(scheduler.tasks.single.conversationId, other.id);
+      expect(scheduler.tasks.single.messageId, message.id);
+      final reset = await run('task set Brief --run-mode new', full: true);
+      expect(scheduler.tasks.single.conversationId, isNull);
+      expect(scheduler.tasks.single.messageId, isNull);
+      await undo(reset);
+      expect(scheduler.tasks.single.conversationId, other.id);
+      expect(scheduler.tasks.single.messageId, message.id);
+
+      final retry = await run(
+        'task add --name Retry --time 09:00 --enabled false '
+        '--run-mode rerun --target-chat ${other.id} --target-message ${message.id}',
+        full: true,
+      );
+      expect(data(retry)['status'], 'done', reason: retry.content);
+      expect((await run('task show Retry')).content, contains(message.id));
+      await undo(retry);
+      expect(scheduler.tasks.single.name, 'Brief');
+    });
+  });
 
   test(
     'current conversation context pages, failed requests and body redaction',

@@ -207,10 +207,11 @@ void main() {
           'weekdays',
           'onceDate',
           'enabled',
-          // Conversation targeting, preparation and notifications stay in the task editor.
+          // Execution mode and targets are editable through task add/set.
           'mode',
           'conversationId',
           'messageId',
+          // Model, preparation and notifications stay in the task editor.
           'modelProvider',
           'modelId',
           'startDate',

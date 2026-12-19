@@ -277,6 +277,65 @@ extension _AssistantCommands on AppControlService {
     );
   }
 
+  static const _targetKeys = {'runMode', 'targetChat', 'targetMessage'};
+  static const _taskModes = {
+    'new': ScheduledTaskMode.newChat,
+    'followup': ScheduledTaskMode.followUp,
+    'rerun': ScheduledTaskMode.regenerate,
+  };
+
+  // Resolve defaults before approval so the preview and undo receipt include
+  // implicit target changes as well as the explicit command options.
+  void _resolveTaskTarget(Fields changes, Fields? old) {
+    if (old != null && !changes.keys.any(_targetKeys.contains)) {
+      return;
+    }
+    final mode = changes['runMode'] ?? old?['runMode'] ?? 'new';
+    final chat = changes['targetChat'] ?? old?['targetChat'] ?? conversationId;
+    if (mode == 'new' && changes.containsKey('targetChat')) {
+      throw const ControlError('--target-chat requires followup or rerun.');
+    }
+    if (mode != 'rerun' && changes.containsKey('targetMessage')) {
+      throw const ControlError('--target-message requires rerun.');
+    }
+    final message =
+        changes['targetMessage'] ??
+        (old != null && chat == old['targetChat']
+            ? old['targetMessage']
+            : null);
+    if (mode == 'rerun' && !AppControlService._hasValue(message)) {
+      throw const ControlError('Supply --target-message for rerun.');
+    }
+    changes['runMode'] = mode;
+    changes['targetChat'] = mode == 'new' ? null : chat;
+    changes['targetMessage'] = mode == 'rerun' ? message : null;
+  }
+
+  Future<void> _checkTaskTarget(ScheduledTask task) async {
+    if (task.mode == ScheduledTaskMode.newChat) return;
+    final chat = read<ChatService>();
+    final target = chat.getConversation(task.conversationId ?? '');
+    if (target == null ||
+        chat.isTemporaryConversation(target.id) ||
+        target.assistantId != task.assistantId) {
+      throw const ControlError(
+        'Choose a saved --target-chat belonging to this assistant.',
+      );
+    }
+    if (task.mode == ScheduledTaskMode.regenerate) {
+      final message = await chat.chatRepositoryOrNull?.getMessage(
+        task.messageId ?? '',
+      );
+      if (message == null ||
+          message.conversationId != target.id ||
+          message.role != 'user') {
+        throw const ControlError(
+          'Choose a user --target-message in the target chat.',
+        );
+      }
+    }
+  }
+
   ControlResource _tasks(String? owner) {
     final svc = ScheduledTasksService.instance;
     final aid = _assistantId(owner);
@@ -285,6 +344,9 @@ extension _AssistantCommands on AppControlService {
       t.name,
       {
         'name': t.name,
+        'runMode': _taskModes.keys.firstWhere((k) => _taskModes[k] == t.mode),
+        'targetChat': t.conversationId,
+        'targetMessage': t.messageId,
         'prompt': t.prompt,
         'time': t.timeLabel,
         'weekdays': t.weekdays.map((d) => '$d').toList(),
@@ -329,12 +391,19 @@ extension _AssistantCommands on AppControlService {
           throw const ControlError('Use YYYY-MM-DD.');
         }
         final prompt = v['prompt'] ?? old?.prompt ?? '';
-        if (prompt.trim().isEmpty) throw const ControlError('Supply --prompt.');
+        final mode =
+            _taskModes[v['runMode']] ?? old?.mode ?? ScheduledTaskMode.newChat;
+        if (mode != ScheduledTaskMode.regenerate && prompt.trim().isEmpty) {
+          throw const ControlError('Supply --prompt.');
+        }
         final next = ScheduledTask.fromJson({
           ...?old?.toStoredJson(),
           'id': id,
           'name': v['name'] ?? old?.name,
           'prompt': prompt,
+          'mode': mode.name,
+          if (v.containsKey('targetChat')) 'conversationId': v['targetChat'],
+          if (v.containsKey('targetMessage')) 'messageId': v['targetMessage'],
           'assistantId': aid,
           'hour': int.parse(t[0]),
           'minute': int.parse(t[1]),
@@ -342,6 +411,10 @@ extension _AssistantCommands on AppControlService {
           'onceDate': date == '' ? null : date,
           'enabled': v['enabled'] ?? old?.enabled ?? true,
         });
+        if (adding || v.keys.any(_targetKeys.contains)) {
+          await _checkTaskTarget(next);
+          check();
+        }
         await svc.save(next, enabled: next.enabled);
         return record(next);
       },
