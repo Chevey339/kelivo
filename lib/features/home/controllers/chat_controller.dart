@@ -178,12 +178,22 @@ class ChatController extends ChangeNotifier {
   /// [conversation] without mutating any current state. Install the result
   /// with [commitConversationWindow].
   Future<FetchedConversationWindow> fetchConversationWindow(
-    Conversation conversation,
-  ) => _chatService.readForNavigation(() async {
-    final page = await _chatService.loadTimelinePage(
+    Conversation conversation, {
+    String? aroundRevisionId,
+  }) => _chatService.readForNavigation(() async {
+    var page = await _chatService.loadTimelinePage(
       conversation.id,
+      aroundRevisionId: aroundRevisionId,
       limit: ChatService.defaultTimelineInitialSlots,
     );
+    if (aroundRevisionId != null &&
+        !(page?.slots.any((s) => s.message.id == aroundRevisionId) ?? false)) {
+      // The bookmarked message may have been removed or superseded.
+      page = await _chatService.loadTimelinePage(
+        conversation.id,
+        limit: ChatService.defaultTimelineInitialSlots,
+      );
+    }
     Map<String, int> versionSelections;
     try {
       versionSelections = _chatService.getVersionSelections(conversation.id);

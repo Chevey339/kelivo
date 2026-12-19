@@ -865,12 +865,18 @@ class _HomePageState extends State<HomePage>
       _quoteInteractions.refreshSources();
     }
     if (conversationId != null && conversationId != _scrollConversationId) {
+      final previousId = _scrollConversationId;
+      final previousBookmark = _creationReadingPosition;
       _creationReadingPosition = null;
       _scrollConversationId = conversationId;
       final previous = _scrollController;
       final replacement = scroll_ctrl.ChatAutoFollowScrollController();
       _scrollController = replacement;
-      _controller.replaceScrollController(replacement);
+      _controller.replaceScrollController(
+        replacement,
+        previousId: previousId,
+        previousBookmark: previousBookmark,
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
     }
     if (mounted) setState(() {});
