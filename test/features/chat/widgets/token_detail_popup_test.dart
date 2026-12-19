@@ -63,12 +63,15 @@ class _CostLedger extends Fake implements UsageLedgerRepository {
   Future<void> priceBackfillOnce(UsagePriceLookup priceOf) async {}
 
   @override
-  Future<ConversationUsageCost> conversationCost(
+  Future<ConversationUsage> conversationUsage(
     String id,
     UsageCurrency currency,
   ) async {
     reads.add(id);
-    return (micros: reads.length * 250000, partial: false);
+    return (
+      cost: (micros: reads.length * 250000, partial: false),
+      tokens: 12345,
+    );
   }
 }
 
@@ -207,6 +210,7 @@ void main() {
       expect(find.text('Conversation total'), findsOneWidget);
       expect(chat.ledger.reads, ['displayed-topic']);
       expect(find.text(r'$0.25'), findsOneWidget);
+      expect(find.text('12,345 tokens'), findsOneWidget);
       await close();
       await open();
       expect(find.text(r'$0.5'), findsOneWidget);

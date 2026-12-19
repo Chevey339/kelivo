@@ -295,7 +295,7 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
                       conversationId,
                     )) ...[
                   if (cost == null) divider,
-                  _ConversationCostRow(
+                  _ConversationUsageRows(
                     key: ValueKey((conversationId, currency)),
                     conversationId: conversationId,
                     currency: currency,
@@ -310,8 +310,8 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
   }
 }
 
-class _ConversationCostRow extends StatefulWidget {
-  const _ConversationCostRow({
+class _ConversationUsageRows extends StatefulWidget {
+  const _ConversationUsageRows({
     required super.key,
     required this.conversationId,
     required this.currency,
@@ -321,13 +321,13 @@ class _ConversationCostRow extends StatefulWidget {
   final UsageCurrency currency;
 
   @override
-  State<_ConversationCostRow> createState() => _ConversationCostRowState();
+  State<_ConversationUsageRows> createState() => _ConversationUsageRowsState();
 }
 
-class _ConversationCostRowState extends State<_ConversationCostRow> {
-  late final _cost = _loadCost();
+class _ConversationUsageRowsState extends State<_ConversationUsageRows> {
+  late final _usage = _loadUsage();
 
-  Future<ConversationUsageCost> _loadCost() async {
+  Future<ConversationUsage> _loadUsage() async {
     final chat = context.read<ChatService>();
     final settings = context.read<SettingsProvider>();
     final id = widget.conversationId;
@@ -337,29 +337,42 @@ class _ConversationCostRowState extends State<_ConversationCostRow> {
     if (recorder.isAttached) await recorder.flush();
     final ledger = await chat.usageLedger();
     await ledger.priceBackfillOnce(settings.usagePriceFor);
-    return ledger.conversationCost(id, currency);
+    return ledger.conversationUsage(id, currency);
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    return FutureBuilder<ConversationUsageCost>(
-      future: _cost,
+    return FutureBuilder<ConversationUsage>(
+      future: _usage,
       builder: (context, snapshot) {
-        final result = snapshot.data;
+        final result = snapshot.data?.cost;
         final micros = result?.micros;
-        return _UsageRow(
-          label: micros != null && result!.partial
-              ? l.tokenUsagePricedConversationCost
-              : l.tokenUsageConversationCost,
-          value: micros == null
-              ? '—'
-              : formatModelCost(
-                  ModelCost(
-                    amount: micros / 1000000,
-                    currency: widget.currency.display,
-                  ),
-                ),
+        final tokens = snapshot.data?.tokens;
+        return Column(
+          children: [
+            _UsageRow(
+              label: l.browserTabsCurrentConversation,
+              value: tokens == null
+                  ? '—'
+                  : l.tokenDetailTotalTokens(
+                      NumberFormat.decimalPattern(l.localeName).format(tokens),
+                    ),
+            ),
+            _UsageRow(
+              label: micros != null && result!.partial
+                  ? l.tokenUsagePricedConversationCost
+                  : l.tokenUsageConversationCost,
+              value: micros == null
+                  ? '—'
+                  : formatModelCost(
+                      ModelCost(
+                        amount: micros / 1000000,
+                        currency: widget.currency.display,
+                      ),
+                    ),
+            ),
+          ],
         );
       },
     );
