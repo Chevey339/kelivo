@@ -339,8 +339,24 @@ const regexFields = {
   'enabled': enabledOption,
 };
 const taskFields = {
+  'run-mode': ControlOption(
+    'new (default), followup in a chat, or rerun a user message.',
+    kind: ValueKind.choice,
+    values: ['new', 'followup', 'rerun'],
+    key: 'runMode',
+  ),
+  'target-chat': ControlOption(
+    'Chat ID for followup or rerun. Defaults to the existing target or current chat.',
+    key: 'targetChat',
+  ),
+  'target-message': ControlOption(
+    'User message ID to regenerate. Required for a new rerun target.',
+    key: 'targetMessage',
+  ),
   'name': nameOption,
-  'prompt': ControlOption('Message sent at the scheduled time.'),
+  'prompt': ControlOption(
+    'Message sent at the scheduled time. Optional for rerun.',
+  ),
   'time': ControlOption('Local time in HH:mm (24-hour).'),
   'weekdays': ControlOption(
     'Comma-separated ISO weekdays 1–7. Default daily.',

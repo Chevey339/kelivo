@@ -5,7 +5,9 @@ import 'dart:isolate';
 
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart' show CancelToken;
+
 import '../api/tool_call_cancellation.dart';
+
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -39,6 +41,7 @@ import '../logging/context_log_tail_reader.dart';
 import '../logging/log_redactor.dart';
 import '../logging/reverse_log_reader.dart';
 import '../model_spec/model_spec_resolver.dart';
+import '../chat/chat_service.dart';
 import '../scheduled_tasks_service.dart';
 import '../search/search_service.dart';
 import '../skills/skills_service.dart';
@@ -332,9 +335,21 @@ class AppControlService {
     final String? target = isModels ? c.options['model'] : c.target;
     if (action == 'list') {
       final rows = res.records().toList();
+      String describe(ControlRecord r) {
+        final label = '${r.name} [${r.id}]';
+        if (object != 'task') return label;
+        final f = r.fields;
+        return [
+          label,
+          'runMode=${f['runMode']}',
+          if (f['targetChat'] != null) 'targetChat=${f['targetChat']}',
+          if (f['targetMessage'] != null) 'targetMessage=${f['targetMessage']}',
+        ].join(' ');
+      }
+
       return _result(
         c,
-        '${rows.length} $object\n${rows.map((r) => "${r.name} [${r.id}]").join("\n")}',
+        '${rows.length} $object\n${rows.map(describe).join("\n")}',
         facts: ['${rows.length}'],
       );
     }
@@ -363,6 +378,9 @@ class AppControlService {
         'enabled': action == 'enable',
       if (adding && isModels) 'name': target,
     };
+    if (object == 'task' && (adding || action == 'set')) {
+      _resolveTaskTarget(changes, old?.fields);
+    }
     if (object == 'voice' &&
         (adding || action == 'set') &&
         (old?.fields['type'] ?? changes['type']) == 'volcengine') {
@@ -483,7 +501,12 @@ class AppControlService {
           ),
         ),
       if (object == 'task')
-        'schedule': _clip({...?old?.fields, ...changes}, 800),
+        'schedule': _clip({
+          for (final key in _AssistantCommands._targetKeys)
+            if (changes.containsKey(key)) key: changes[key],
+          ...?old?.fields,
+          ...changes,
+        }, 800),
     };
     if (risk) await perm.authorize(needed: true, arguments: args);
     final unsafePreviousEndpoint =
