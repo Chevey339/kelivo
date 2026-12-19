@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import '../../../../../utils/inline_image_file.dart';
 import 'dart:convert';
 
@@ -103,6 +104,9 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
   List<Map<String, dynamic>>? _reasoningBlocks;
   final Map<String, Map<String, dynamic>> _citationItems = {};
   final Map<int, String> _toolIdsByIndex = <int, String>{};
+  // Vendor id that opened each slot, and the slot a wire index currently maps to.
+  final Map<int, String> _vendorIdBySlot = <int, String>{};
+  final Map<int, int> _slotByWireIndex = <int, int>{};
   final Set<String> _openToolIds = <String>{};
   final Set<String> _endedToolIds = <String>{};
   bool _snapshotMode = false;
@@ -338,14 +342,33 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
     ];
   }
 
+  /// Some compatible streams (Gemini) send every parallel call with the same
+  /// index (or none) and a distinct id. A new id on an occupied slot starts a
+  /// new call; id-less fragments keep following the latest slot of that index.
+  int _slotForWireIndex(int wireIdx, String vendorId) {
+    var slot = _slotByWireIndex[wireIdx] ?? wireIdx;
+    final opened = _vendorIdBySlot[slot];
+    if (vendorId.isNotEmpty) {
+      if (opened != null && opened != vendorId) {
+        slot =
+            toolCalls.keys.followedBy(_vendorIdBySlot.keys).fold<int>(0, max) +
+            1;
+      }
+      _vendorIdBySlot[slot] = vendorId;
+    }
+    _slotByWireIndex[wireIdx] = slot;
+    return slot;
+  }
+
   void _accumulateToolCalls(dynamic raw, List<StreamChunk> chunks) {
     if (raw is! List) return;
     for (final t in raw) {
       if (t is! Map) continue;
-      final idx = _resolveToolCallIndex(t, fallback: 0);
-      if (idx == null) continue;
+      final wireIdx = _resolveToolCallIndex(t, fallback: 0);
+      if (wireIdx == null) continue;
       final rawVendorId = t['id'];
       final vendorId = rawVendorId is String ? rawVendorId.trim() : '';
+      final idx = _slotForWireIndex(wireIdx, vendorId);
       final func = t['function'];
       final rawName = func is Map ? func['name'] : null;
       final name = rawName is String ? rawName : null;
