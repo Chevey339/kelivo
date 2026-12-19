@@ -182,6 +182,14 @@ void main() {
         partial: false,
       ));
       expect((await ledger.conversationCost('empty', usd)).micros, isNull);
+      expect((await ledger.conversationUsage('empty', usd)).tokens, isNull);
+      expect((await ledger.conversationUsage('c1', usd)).tokens, 2200);
+      await ledger.insertAll([
+        event(conversationId: 'unpriced', cost: null, cached: 300, written: 40),
+      ]);
+      final usage = await ledger.conversationUsage('unpriced', usd);
+      expect(usage.tokens, 1100);
+      expect(usage.cost.micros, isNull);
       await ledger.insertAll([event(cost: null)]);
       expect(await ledger.conversationCost('c1', usd), (
         micros: 700,

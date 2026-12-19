@@ -235,6 +235,7 @@ typedef UsagePriceLookup =
     UsagePrice? Function(String providerId, String modelId);
 
 typedef ConversationUsageCost = ({int? micros, bool partial});
+typedef ConversationUsage = ({ConversationUsageCost cost, int? tokens});
 
 /// Reads and writes the usage ledger.
 ///
@@ -430,14 +431,21 @@ class UsageLedgerRepository {
   Future<ConversationUsageCost> conversationCost(
     String conversationId,
     UsageCurrency currency,
+  ) async => (await conversationUsage(conversationId, currency)).cost;
+
+  Future<ConversationUsage> conversationUsage(
+    String conversationId,
+    UsageCurrency currency,
   ) async {
     final cost = _displayCost(currency);
     final row = await _db
         .customSelect(
           '''
-      SELECT SUM(subtotal) AS total, SUM(missing) AS missing FROM (
+      SELECT SUM(subtotal) AS total, SUM(missing) AS missing,
+        SUM(tokens) AS tokens FROM (
         SELECT CAST(ROUND(SUM($cost)) AS INTEGER) AS subtotal,
-          COUNT(*) - COUNT($cost) AS missing
+          COUNT(*) - COUNT($cost) AS missing,
+          SUM(input_tokens + output_tokens) AS tokens
         FROM usage_event_rows WHERE conversation_id = ? GROUP BY purpose
       )
       ''',
@@ -445,8 +453,11 @@ class UsageLedgerRepository {
         )
         .getSingle();
     return (
-      micros: row.readNullable<int>('total'),
-      partial: (row.readNullable<int>('missing') ?? 0) > 0,
+      tokens: row.readNullable<int>('tokens'),
+      cost: (
+        micros: row.readNullable<int>('total'),
+        partial: (row.readNullable<int>('missing') ?? 0) > 0,
+      ),
     );
   }
 
