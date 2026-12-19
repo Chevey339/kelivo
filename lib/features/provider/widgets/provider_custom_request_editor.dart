@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/services/api/provider_request_headers.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
@@ -19,6 +20,8 @@ class ProviderCustomRequestEditor extends StatelessWidget {
     required this.body,
     required this.onHeadersChanged,
     required this.onBodyChanged,
+    this.conversationIdHeader = '',
+    this.onConversationIdHeaderChanged,
     this.showHeader = true,
     this.showSectionTitles = true,
     this.showHeadersSection = true,
@@ -29,6 +32,8 @@ class ProviderCustomRequestEditor extends StatelessWidget {
   final List<Map<String, String>> body;
   final ProviderRequestRowsChanged onHeadersChanged;
   final ProviderRequestRowsChanged onBodyChanged;
+  final String conversationIdHeader;
+  final ValueChanged<String>? onConversationIdHeaderChanged;
   final bool showHeader;
   final bool showSectionTitles;
   final bool showHeadersSection;
@@ -98,6 +103,33 @@ class ProviderCustomRequestEditor extends StatelessWidget {
               height: 1.4,
               color: cs.onSurface.withValues(alpha: 0.65),
             ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (showHeadersSection && onConversationIdHeaderChanged != null) ...[
+          TextFormField(
+            key: const ValueKey('provider-conversation-id-header'),
+            initialValue: conversationIdHeader,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText:
+                  '${l10n.assistantEditHeaderNameLabel} · X-Conversation-Id',
+              hintText: 'X-Conversation-Id',
+            ),
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            validator: (value) {
+              final name = value?.trim() ?? '';
+              return name.isEmpty || isConversationHeaderName(name)
+                  ? null
+                  : l10n.workspaceFilesInvalidName;
+            },
+            onChanged: (value) {
+              final name = value.trim();
+              if (name.isEmpty || isConversationHeaderName(name)) {
+                onConversationIdHeaderChanged!(name);
+              }
+            },
           ),
           const SizedBox(height: 16),
         ],
