@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:Kelivo/core/models/auto_retry_options.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
+import 'package:Kelivo/core/services/api/chat_api_helpers.dart'
+    show customHeaders;
 import 'package:Kelivo/core/services/api/provider_request_headers.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +58,52 @@ const _reply = {
 };
 
 void main() {
+  test('provider session name wins over stale model and assistant headers', () {
+    final cfg = ProviderConfig.fromJson(
+      _config(host: 'example.com')
+          .copyWith(
+            conversationIdHeader: 'CommandCode-Session-Id',
+            modelOverrides: {
+              'm': {
+                'headers': [
+                  {'name': 'commandcode-session-id', 'value': 'stale'},
+                ],
+              },
+            },
+          )
+          .toJson(),
+    );
+    for (final id in ['one', 'two']) {
+      final extra = providerSessionHeaders(
+        cfg,
+        conversationId: ' $id ',
+        extraHeaders: const {'x-conversation-id': 'old', 'X-Test': 'keep'},
+      );
+      expect(customHeaders(cfg, 'm', assistantHeaders: extra), {
+        'X-Test': 'keep',
+        'CommandCode-Session-Id': id,
+      });
+    }
+    expect(providerSessionHeaders(cfg), isNull);
+    expect(
+      cfg.copyWith(conversationIdHeader: '').conversationIdHeader,
+      isEmpty,
+    );
+  });
+
+  test('invalid or reserved names leave the standard header intact', () {
+    for (final name in ['Authorization', 'Host', 'bad name', 'x\r\nInjected']) {
+      final cfg = _config().copyWith(conversationIdHeader: name);
+      expect(
+        customHeaders(
+          cfg,
+          'm',
+          assistantHeaders: const {'X-Conversation-Id': 'chat'},
+        ),
+        {'X-Conversation-Id': 'chat'},
+      );
+    }
+  });
   test('automatic session header is limited to the official host', () {
     for (final host in [
       'example.com',

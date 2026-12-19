@@ -8012,6 +8012,7 @@ class ProviderConfig {
   }
 
   // Per-provider custom request overrides.
+  final String conversationIdHeader;
   final List<Map<String, String>> customHeaders;
   final List<Map<String, String>> customBody;
   // Per-provider proxy
@@ -8125,6 +8126,7 @@ class ProviderConfig {
     this.defaultContextWindow,
     this.learnedContextWindows = const {},
     this.requestBudget = const RequestBudgetOverrides(),
+    this.conversationIdHeader = '',
     this.customHeaders = const <Map<String, String>>[],
     this.customBody = const <Map<String, String>>[],
     this.proxyEnabled,
@@ -8193,6 +8195,7 @@ class ProviderConfig {
     Object? defaultContextWindow = _sentinel,
     Map<String, int>? learnedContextWindows,
     RequestBudgetOverrides? requestBudget,
+    String? conversationIdHeader,
     List<Map<String, String>>? customHeaders,
     List<Map<String, String>>? customBody,
     bool? proxyEnabled,
@@ -8256,6 +8259,7 @@ class ProviderConfig {
         : defaultContextWindow as int?,
     learnedContextWindows: learnedContextWindows ?? this.learnedContextWindows,
     requestBudget: requestBudget ?? this.requestBudget,
+    conversationIdHeader: conversationIdHeader ?? this.conversationIdHeader,
     customHeaders: customHeaders ?? this.customHeaders,
     customBody: customBody ?? this.customBody,
     proxyEnabled: proxyEnabled ?? this.proxyEnabled,
@@ -8327,6 +8331,8 @@ class ProviderConfig {
     'disabledModels': disabledModels.toList(),
     'modelOverrides': modelOverrides,
     if (!requestBudget.isEmpty) 'requestBudget': requestBudget.toJson(),
+    if (conversationIdHeader.isNotEmpty)
+      'conversationIdHeader': conversationIdHeader,
     'customHeaders': customHeaders,
     'customBody': customBody,
     'proxyEnabled': proxyEnabled,
@@ -8413,6 +8419,8 @@ class ProviderConfig {
         ) ??
         const {},
     requestBudget: RequestBudgetOverrides.fromJson(json['requestBudget']),
+    conversationIdHeader:
+        (json['conversationIdHeader'] as String?)?.trim() ?? '',
     customHeaders: _customRequestRowsFromJson(
       json['customHeaders'],
       keyName: 'name',

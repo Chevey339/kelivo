@@ -60,6 +60,14 @@ class ProviderCustomRequestPage extends StatelessWidget {
           ProviderCustomRequestEditor(
             key: ValueKey('provider-custom-request-$providerKey'),
             showHeader: false,
+            conversationIdHeader: config.conversationIdHeader,
+            onConversationIdHeaderChanged: (name) async {
+              final old = settings.getProviderConfig(providerKey);
+              await settings.setProviderConfig(
+                providerKey,
+                old.copyWith(conversationIdHeader: name),
+              );
+            },
             headers: config.customHeaders,
             body: config.customBody,
             onHeadersChanged: (rows) async {
