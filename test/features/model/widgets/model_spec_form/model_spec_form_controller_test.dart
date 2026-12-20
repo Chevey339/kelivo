@@ -17,6 +17,7 @@ import 'package:Kelivo/core/services/api/builtin_tools.dart';
 import 'package:Kelivo/core/services/model_spec/model_spec_resolver.dart';
 import 'package:Kelivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
 import 'package:Kelivo/features/model/widgets/model_spec_form/limits_pricing_section.dart';
+import 'package:Kelivo/features/model/widgets/model_spec_form/reasoning_section.dart';
 import 'package:Kelivo/features/model/widgets/model_spec_form/modality_ability_section.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 
@@ -54,6 +55,58 @@ void main() {
   setUpAll(() async {
     l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
+
+  testWidgets(
+    'fixed Grok reasoning uses the same controls as the resolved model',
+    (tester) async {
+      const fixed = 'grok-4.20-0309-reasoning';
+      final cfg = _cfg(
+        overrides: {
+          'alias': {
+            'apiModelId': fixed,
+            'reasoning': {
+              'dialect': 'openaiResponsesReasoning',
+              'levels': ['high'],
+              'canDisable': true,
+            },
+          },
+        },
+      ).copyWith(baseUrl: 'https://api.x.ai/v1', useResponseApi: true);
+      final form = ModelSpecFormController(
+        config: cfg,
+        modelKey: 'alias',
+        isNew: false,
+      );
+      addTearDown(form.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ReasoningSection(controller: form),
+            ),
+          ),
+        ),
+      );
+      final toggle = find.byKey(const ValueKey('model-spec-can-disable'));
+      expect(
+        form.spec.reasoning,
+        ModelSpecResolver.instance.spec(cfg, 'alias').reasoning,
+      );
+      expect(form.spec.reasoning.levels, isEmpty);
+      expect(toggle, findsNothing);
+      form.setApiModelId('grok-4.7');
+      await tester.pump();
+      expect(toggle, findsOneWidget);
+      form.setApiModelId(fixed);
+      await tester.pump();
+      expect(toggle, findsNothing);
+      form.setDialect(ReasoningDialect.custom);
+      await tester.pump();
+      expect(toggle, findsOneWidget);
+    },
+  );
 
   Future<void> pumpPricing(WidgetTester tester, ModelSpecFormController form) =>
       tester.pumpWidget(

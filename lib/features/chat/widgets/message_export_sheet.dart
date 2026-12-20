@@ -41,6 +41,7 @@ import '../../../utils/mcp_structured_image.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../utils/platform_utils.dart';
 import '../../../shared/responsive/screen_type_helper.dart';
+import '../../../shared/markdown/chat_text_scale.dart';
 import '../../../shared/markdown/markdown_with_code_highlight.dart';
 import 'package:Kelivo/shared/widgets/app_selection_area.dart';
 import '../../../shared/widgets/export_capture_scope.dart';
@@ -1230,6 +1231,7 @@ Future<_ExportedImageResult?> _renderAndSaveMessageImage(
         title: title,
         cs: cs,
         chatFontScale: settings.chatFontScale,
+        codeFontSize: settings.codeFontSize,
         showThinkingAndToolCards: showThinkingAndToolCards,
         expandThinkingContent: expandThinkingContent,
         collapseThinkingSteps: collapseThinkingSteps,
@@ -1297,6 +1299,7 @@ Future<_ExportedImageResult?> _renderAndSaveChatImage(
             : l10n.messageExportSheetDefaultTitle,
         cs: cs,
         chatFontScale: settings.chatFontScale,
+        codeFontSize: settings.codeFontSize,
         messages: messages,
         timestamp: conversation.updatedAt,
         showThinkingAndToolCards: showThinkingAndToolCards,
@@ -2495,7 +2498,8 @@ Widget buildExportedMessageCardForTesting(
           message: message,
           title: 'Export',
           cs: Theme.of(context).colorScheme,
-          chatFontScale: 1,
+          chatFontScale: context.read<SettingsProvider>().chatFontScale,
+          codeFontSize: context.read<SettingsProvider>().codeFontSize,
           showThinkingAndToolCards: showThinkingAndToolCards,
           expandThinkingContent: expandThinkingContent,
         ),
@@ -2507,6 +2511,7 @@ class _ExportedMessageCard extends StatelessWidget {
     required this.title,
     required this.cs,
     required this.chatFontScale,
+    required this.codeFontSize,
     this.showThinkingAndToolCards = false,
     this.expandThinkingContent = false,
     this.collapseThinkingSteps,
@@ -2516,6 +2521,7 @@ class _ExportedMessageCard extends StatelessWidget {
   final String title;
   final ColorScheme cs;
   final double chatFontScale;
+  final double? codeFontSize;
   final bool showThinkingAndToolCards;
   final bool expandThinkingContent;
   final bool? collapseThinkingSteps;
@@ -2555,13 +2561,10 @@ class _ExportedMessageCard extends StatelessWidget {
         isAssistant && (assistant?.useAssistantAvatar == true);
     final useAssistName = isAssistant && (assistant?.useAssistantName == true);
 
-    return MediaQuery(
-      // Respect chat font scale for export rendering
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(
-          MediaQuery.textScalerOf(context).scale(1) * chatFontScale,
-        ),
-      ),
+    return ChatTextScale(
+      media: MediaQuery.of(context),
+      chatFontScale: chatFontScale,
+      codeFontSize: codeFontSize,
       child: Container(
         margin: EdgeInsets.all(containerMargin),
         padding: EdgeInsets.all(containerPadding),
@@ -2649,6 +2652,7 @@ class _ExportedChatImage extends StatelessWidget {
     required this.conversationTitle,
     required this.cs,
     required this.chatFontScale,
+    required this.codeFontSize,
     required this.messages,
     required this.timestamp,
     this.showThinkingAndToolCards = false,
@@ -2659,6 +2663,7 @@ class _ExportedChatImage extends StatelessWidget {
   final String conversationTitle;
   final ColorScheme cs;
   final double chatFontScale;
+  final double? codeFontSize;
   final List<ChatMessage> messages;
   final DateTime timestamp;
   final bool showThinkingAndToolCards;
@@ -2674,12 +2679,10 @@ class _ExportedChatImage extends StatelessWidget {
     final double containerMargin = isDesktop ? 5.0 : 6.0;
     final double containerPadding = isDesktop ? 5.0 : 6.0;
 
-    return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(
-          MediaQuery.textScalerOf(context).scale(1) * chatFontScale,
-        ),
-      ),
+    return ChatTextScale(
+      media: MediaQuery.of(context),
+      chatFontScale: chatFontScale,
+      codeFontSize: codeFontSize,
       child: ClipRect(
         child: Container(
           margin: EdgeInsets.all(containerMargin),

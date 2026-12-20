@@ -1,4 +1,5 @@
 import '../widgets/settings_search_target.dart';
+import '../font_size_input.dart';
 import '../widgets/text_attachment_limit_row.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show DeviceGestureSettings, kTouchSlop;
@@ -23,15 +24,16 @@ import '../../../l10n/app_localizations.dart';
 import '../../../l10n/app_language.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/ios_text_button.dart';
+import '../../../shared/widgets/text_input_dialog.dart';
 import '../../../shared/widgets/option_sheet.dart';
+import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/tip_icon.dart';
 import '../../../core/services/haptics.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import 'package:Kelivo/shared/widgets/section_card.dart';
-
-enum _FontTarget { app, code }
 
 class DisplaySettingsPage extends StatefulWidget {
   const DisplaySettingsPage({super.key});
@@ -45,7 +47,7 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    context.watch<SettingsProvider>();
+    final settings = context.watch<SettingsProvider>();
 
     String paletteName() {
       final settings = context.read<SettingsProvider>();
@@ -217,29 +219,14 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                 context,
                 icon: Lucide.Type,
                 label: l10n.displaySettingsPageAppFontTitle,
-                detailBuilder: (ctx) {
-                  final sp = ctx.watch<SettingsProvider>();
-                  final fam = sp.appFontFamily;
-                  final useLocal = (sp.appFontLocalAlias ?? '').isNotEmpty;
-                  final text = useLocal
-                      ? l10n.displaySettingsPageFontLocalFileLabel
-                      : (fam == null || fam.isEmpty)
-                      ? l10n.desktopFontFamilySystemDefault
-                      : fam;
-                  return Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.6),
-                      fontSize: 13,
-                    ),
-                  );
-                },
+                detailText: settings.appFontLocalAlias != null
+                    ? l10n.displaySettingsPageFontLocalFileLabel
+                    : settings.appFontFamily ??
+                          l10n.desktopFontFamilySystemDefault,
                 onTap: () => _showMobileFontSourceSheet(
                   context,
-                  target: _FontTarget.app,
+                  applyFont: settings.setAppFontFromLocal,
+                  reset: settings.clearAppFont,
                 ),
               ),
               _iosDivider(context),
@@ -247,47 +234,51 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                 context,
                 icon: Lucide.Code,
                 label: l10n.displaySettingsPageCodeFontTitle,
-                detailBuilder: (ctx) {
-                  final sp = ctx.watch<SettingsProvider>();
-                  final fam = sp.codeFontFamily;
-                  final useLocal = (sp.codeFontLocalAlias ?? '').isNotEmpty;
-                  final text = useLocal
-                      ? l10n.displaySettingsPageFontLocalFileLabel
-                      : (fam == null || fam.isEmpty)
-                      ? l10n.desktopFontFamilyMonospaceDefault
-                      : fam;
-                  return Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.6),
-                      fontSize: 13,
-                    ),
-                  );
-                },
+                detailText: settings.codeFontLocalAlias != null
+                    ? l10n.displaySettingsPageFontLocalFileLabel
+                    : settings.codeFontFamily ??
+                          l10n.desktopFontFamilyMonospaceDefault,
                 onTap: () => _showMobileFontSourceSheet(
                   context,
-                  target: _FontTarget.code,
+                  applyFont: settings.setCodeFontFromLocal,
+                  reset: settings.clearCodeFont,
                 ),
               ),
               _iosDivider(context),
+              if (!kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.android ||
+                      defaultTargetPlatform == TargetPlatform.iOS)) ...[
+                _iosNavRow(
+                  context,
+                  icon: Lucide.SquareTerminal,
+                  label: l10n.displaySettingsPageTerminalFontTitle,
+                  detailText: settings.terminalFontFamily == null
+                      ? l10n.desktopFontFamilyMonospaceDefault
+                      : l10n.displaySettingsPageFontLocalFileLabel,
+                  onTap: () => _showMobileFontSourceSheet(
+                    context,
+                    applyFont: settings.setTerminalFontFromLocal,
+                    reset: settings.clearTerminalFont,
+                  ),
+                ),
+                _iosDivider(context),
+              ],
               _iosNavRow(
                 context,
                 icon: Lucide.CaseSensitive,
                 label: l10n.displaySettingsPageChatFontSizeTitle,
-                detailBuilder: (ctx) {
-                  final scale = ctx.watch<SettingsProvider>().chatFontScale;
-                  return Text(
-                    '${(scale * 100).round()}%',
-                    style: TextStyle(
-                      color: cs.onSurface.withValues(alpha: 0.6),
-                      fontSize: 13,
-                    ),
-                  );
-                },
-                onTap: () => _showChatFontSizeSheet(context),
+                detailText: '${formatFontSize(settings.chatFontScale * 100)}%',
+                onTap: () => _showFontSizeSheet(context),
+              ),
+              _iosDivider(context),
+              _iosNavRow(
+                context,
+                icon: Lucide.Braces,
+                label: l10n.displaySettingsPageCodeFontSizeTitle,
+                detailText: settings.codeFontSize == null
+                    ? l10n.displaySettingsPageCodeFontSizeFollow
+                    : '${formatFontSize(settings.codeFontSize!)} px',
+                onTap: () => _showFontSizeSheet(context, code: true),
               ),
               _iosDivider(context),
               _iosNavRow(
@@ -359,7 +350,8 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
 
   Future<void> _showMobileFontSourceSheet(
     BuildContext context, {
-    required _FontTarget target,
+    required LocalFontSetter applyFont,
+    required Future<void> Function() reset,
   }) async {
     final l10n = AppLocalizations.of(context)!;
     final choice = await showModalBottomSheet<String>(
@@ -399,9 +391,8 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
     if (choice == null) return;
     if (!context.mounted) return;
 
-    final settings = context.read<SettingsProvider>();
     if (choice == 'google') {
-      await showGoogleFontsPicker(context, forCode: target == _FontTarget.code);
+      await showGoogleFontsPicker(context, applyFont: applyFont);
       return;
     }
     if (choice == 'local') {
@@ -412,20 +403,17 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
       final path = res?.files.singleOrNull?.path;
       if (path == null) return;
       if (!context.mounted) return;
-      if (target == _FontTarget.app) {
-        await settings.setAppFontFromLocal(path: path);
-      } else {
-        await settings.setCodeFontFromLocal(path: path);
+      final applied = await applyFont(path: path);
+      if (!applied && context.mounted) {
+        showAppSnackBar(
+          context,
+          message: l10n.fontPickerImportFailed,
+          type: NotificationType.error,
+        );
       }
       return;
     }
-    if (choice == 'reset') {
-      if (target == _FontTarget.app) {
-        await settings.clearAppFont();
-      } else {
-        await settings.clearCodeFont();
-      }
-    }
+    if (choice == 'reset') await reset();
   }
 
   Future<void> _showLanguageSheet(BuildContext context) async {
@@ -476,7 +464,10 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
     }
   }
 
-  Future<void> _showChatFontSizeSheet(BuildContext context) async {
+  Future<void> _showFontSizeSheet(
+    BuildContext context, {
+    bool code = false,
+  }) async {
     // SfSlider checks only horizontal displacement. At the fine drag threshold,
     // a little sideways drift while swiping the sheet can reach it first.
     const dragSlop = 2.0;
@@ -503,11 +494,50 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
         final cs = theme.colorScheme;
         final isDark = theme.brightness == Brightness.dark;
         final settings = context.watch<SettingsProvider>();
-        final percent = (settings.chatFontScale * 100).round();
-        final title = l10n.displaySettingsPageChatFontSizeTitle;
+        final title = code
+            ? l10n.displaySettingsPageCodeFontSizeTitle
+            : l10n.displaySettingsPageChatFontSizeTitle;
+        final min = code ? SettingsProvider.minCodeFontSize : 50.0;
+        final max = code ? SettingsProvider.maxCodeFontSize : 150.0;
+        final step = code ? 0.1 : 1.0;
+        final unit = code ? ' px' : '%';
+        // Both mobile code block styles start at 13 logical pixels.
+        final value = code
+            ? settings.codeFontSize ?? 13 * settings.chatFontScale
+            : settings.chatFontScale * 100;
+        String label(dynamic n) =>
+            '${formatFontSize((n as num).toDouble())}$unit';
 
-        void setPercent(int value) => settings.setChatFontScale(value / 100);
-        String formatPercent(dynamic value) => '${(value as num).round()}%';
+        void setSize(double next) {
+          final rounded = (next * 100).round() / 100;
+          if (code) {
+            settings.setCodeFontSize(rounded);
+          } else {
+            settings.setChatFontScale(rounded / 100);
+          }
+        }
+
+        Future<void> editSize() async {
+          final range = '${min.toInt()}–${max.toInt()}$unit';
+          final input = await showDialog<String>(
+            context: context,
+            builder: (context) => TextInputDialog(
+              title: '$title ($range)',
+              initialValue: formatFontSize(value),
+              hint: range,
+              invalidMessage: range,
+              submitLabel: MaterialLocalizations.of(context).okButtonLabel,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              valid: (text) {
+                final size = parseFontSize(text);
+                return size != null && size >= min && size <= max;
+              },
+            ),
+          );
+          if (context.mounted && input != null) setSize(parseFontSize(input)!);
+        }
 
         return SafeArea(
           child: SingleChildScrollView(
@@ -525,24 +555,45 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    l10n.displaySettingsPageChatFontSampleText,
+                    code
+                        ? 'final answer = 42;'
+                        : l10n.displaySettingsPageChatFontSampleText,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16 * settings.chatFontScale),
+                    style: TextStyle(
+                      fontSize: code ? value : 16 * settings.chatFontScale,
+                      fontFamily: code
+                          ? settings.codeFontFamily ?? 'monospace'
+                          : null,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
+                if (code)
+                  _iosSwitchRow(
+                    context,
+                    label: l10n.displaySettingsPageCodeFontSizeFollow,
+                    value: settings.codeFontSize == null,
+                    onChanged: (follow) {
+                      if (follow) {
+                        settings.setCodeFontSize(null);
+                      } else {
+                        setSize(value);
+                      }
+                    },
+                  ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: AppFontWeights.semibold,
-                        ),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: AppFontWeights.semibold,
                       ),
                     ),
-                    const SizedBox(width: 12),
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: context.appColors.surfaceFill,
@@ -555,12 +606,11 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                             icon: LucideIcons.minus,
                             size: 18,
                             minSize: 44,
-                            enabled: percent > 50,
+                            enabled: value > min,
                             tooltip: l10n.genuiDecrease(title),
-                            onTap: () => setPercent(percent - 1),
+                            onTap: () => setSize(value - step),
                           ),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 56),
+                          Flexible(
                             child: DefaultTextStyle.merge(
                               style: TextStyle(
                                 fontSize: 16,
@@ -569,14 +619,21 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                                   FontFeature.tabularFigures(),
                                 ],
                               ),
-                              // Reserve the width of three digits at the user's
-                              // text scale so crossing 100% never moves a button.
-                              child: IndexedStack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Text('$percent%'),
-                                  const Text('100%'),
-                                ],
+                              // Keep the controls in place as precision changes.
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: IndexedStack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    IosTextButton(
+                                      label: label(value),
+                                      padding: EdgeInsets.zero,
+                                      fontSize: 16,
+                                      onPressed: editSize,
+                                    ),
+                                    Text(code ? '00.00 px' : '100.00%'),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -584,9 +641,9 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                             icon: LucideIcons.plus,
                             size: 18,
                             minSize: 44,
-                            enabled: percent < 150,
+                            enabled: value < max,
                             tooltip: l10n.genuiIncrease(title),
-                            onTap: () => setPercent(percent + 1),
+                            onTap: () => setSize(value + step),
                           ),
                         ],
                       ),
@@ -646,21 +703,20 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                         ),
                       ),
                       child: SfSlider(
-                        value: percent.toDouble(),
-                        min: 50.0,
-                        max: 150.0,
-                        stepSize: 1,
+                        value: value,
+                        min: min,
+                        max: max,
+                        stepSize: step,
                         showTicks: true,
                         showLabels: true,
-                        interval: 50,
+                        interval: code ? 6 : 50,
                         minorTicksPerInterval: 4,
                         enableTooltip: true,
                         tooltipShape: const SfPaddleTooltipShape(),
-                        labelFormatterCallback: (value, _) =>
-                            formatPercent(value),
+                        labelFormatterCallback: (value, _) => label(value),
                         tooltipTextFormatterCallback: (value, _) =>
-                            formatPercent(value),
-                        semanticFormatterCallback: formatPercent,
+                            label(value),
+                        semanticFormatterCallback: label,
                         thumbIcon: Container(
                           width: 20,
                           height: 20,
@@ -679,7 +735,7 @@ class _DisplaySettingsPageState extends State<DisplaySettingsPage> {
                           ),
                         ),
                         onChanged: (value) {
-                          if (!verticalDrag) setPercent((value as num).round());
+                          if (!verticalDrag) setSize((value as num).toDouble());
                         },
                       ),
                     ),

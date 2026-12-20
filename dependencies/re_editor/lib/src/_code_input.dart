@@ -7,6 +7,7 @@ class _CodeInputController extends ChangeNotifier implements DeltaTextInputClien
   bool _readOnly;
   bool _autocompleteSymbols;
   TextInputAction _inputAction;
+  TextCapitalization _textCapitalization;
   ValueChanged<String>? _onSubmitted;
   ContentInsertionConfiguration? _contentInsertionConfiguration;
   bool _updateCausedByFloatingCursor;
@@ -31,6 +32,7 @@ class _CodeInputController extends ChangeNotifier implements DeltaTextInputClien
     required bool readOnly,
     required bool autocompleteSymbols,
     required TextInputAction inputAction,
+    required TextCapitalization textCapitalization,
     ValueChanged<String>? onSubmitted,
     ContentInsertionConfiguration? contentInsertionConfiguration,
   }) : _controller = controller,
@@ -38,6 +40,7 @@ class _CodeInputController extends ChangeNotifier implements DeltaTextInputClien
     _focusNode = focusNode,
     _readOnly = readOnly,
     _inputAction = inputAction,
+    _textCapitalization = textCapitalization,
     _onSubmitted = onSubmitted,
     _contentInsertionConfiguration = contentInsertionConfiguration,
     _updateCausedByFloatingCursor = false,
@@ -83,12 +86,15 @@ class _CodeInputController extends ChangeNotifier implements DeltaTextInputClien
 
   void updateConfiguration({
     required TextInputAction inputAction,
+    required TextCapitalization textCapitalization,
     ValueChanged<String>? onSubmitted,
     ContentInsertionConfiguration? contentInsertionConfiguration,
   }) {
     final bool changed = _inputAction != inputAction ||
+      _textCapitalization != textCapitalization ||
       _contentInsertionConfiguration != contentInsertionConfiguration;
     _inputAction = inputAction;
+    _textCapitalization = textCapitalization;
     _onSubmitted = onSubmitted;
     _contentInsertionConfiguration = contentInsertionConfiguration;
     final BuildContext? context = _editorKey?.currentContext;
@@ -622,7 +628,7 @@ class _CodeInputController extends ChangeNotifier implements DeltaTextInputClien
     autocorrect: true,
     smartDashesType: SmartDashesType.enabled,
     smartQuotesType: SmartQuotesType.enabled,
-    textCapitalization: TextCapitalization.none,
+    textCapitalization: _textCapitalization,
     keyboardAppearance: Theme.of(context).brightness,
     allowedMimeTypes: _contentInsertionConfiguration?.allowedMimeTypes ?? const [],
   );

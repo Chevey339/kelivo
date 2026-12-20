@@ -28,6 +28,7 @@ import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/services/api/builtin_tools.dart';
 import '../../../../core/services/logging/flutter_logger.dart';
 import '../../../../core/services/model_spec/model_spec_resolver.dart';
+import '../../../../core/services/model_spec/vendor_defaults.dart';
 import '../../../../l10n/app_localizations.dart';
 
 const List<ReasoningLevel> kModelSpecEditableLevels = [
@@ -326,7 +327,14 @@ class ModelSpecFormController extends ChangeNotifier {
   String get modelKey => _modelKey;
   ProviderConfig get config => _config;
 
-  ModelSpec get spec => _spec ??= draft.applyTo(base, applyDisplayName: true);
+  ModelSpec get spec => _spec ??= VendorDefaults.effectiveOverride(
+    _config,
+    base.id,
+    draft,
+  ).applyTo(base, applyDisplayName: true);
+
+  bool get fixedGrokReasoning =>
+      VendorDefaults.hasFixedGrokReasoning(_config, spec.upstreamId);
 
   bool get isApiModelIdOverridden => draft.apiModelId != null;
   bool get isDisplayNameOverridden => draft.displayName != null;

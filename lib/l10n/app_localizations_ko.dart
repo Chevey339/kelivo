@@ -5998,6 +5998,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => '채팅 글꼴 크기';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => '코드 글꼴 크기';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => '채팅 크기 따르기';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => '하단 자동 따라가기';
 
   @override
@@ -6086,7 +6092,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => '코드 글꼴';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => '터미널 글꼴';
+
+  @override
   String get fontPickerChooseLocalFile => '로컬 파일 선택';
+
+  @override
+  String get fontPickerImportFailed =>
+      '이 글꼴을 적용할 수 없습니다. 유효한 TTF 또는 OTF 파일을 선택하세요.';
 
   @override
   String get desktopFontLoading => '글꼴 불러오는 중...';
@@ -13750,6 +13763,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get markdownCodeLabel => '코드';
 
   @override
+  String get markdownFullScreen => '전체 화면';
+
+  @override
+  String get markdownReaderRotate => '보기 회전';
+
+  @override
+  String get markdownReaderFitWidth => '너비에 맞추기';
+
+  @override
+  String get markdownReaderZoomIn => '확대';
+
+  @override
+  String get markdownReaderZoomOut => '축소';
+
+  @override
+  String get markdownReaderActualSize => '원래 크기';
+
+  @override
   String get markdownDetailsLabel => '세부 정보';
 
   @override
@@ -19783,10 +19814,19 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => '대화 누적';
+
+  @override
   String get tokenUsageConversationCost => '대화 누적 비용';
 
   @override
   String get tokenUsagePricedConversationCost => '대화 누적 비용(가격 산정된 항목만)';
+
+  @override
+  String get tokenUsagePricedCost => '비용(가격 책정된 항목만)';
+
+  @override
+  String get tokenUsageShowConversationTokens => '사용량 세부 정보에 대화 토큰 표시';
 
   @override
   String get tokenUsageShowConversationCost => '사용량 세부 정보에 대화 누적 비용 표시';

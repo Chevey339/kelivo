@@ -5893,6 +5893,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => '聊天字体大小';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => '代码字体大小';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => '跟随聊天字号';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => '自动跟随底部';
 
   @override
@@ -5979,7 +5985,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => '代码字体';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => '终端字体';
+
+  @override
   String get fontPickerChooseLocalFile => '选择本地文件';
+
+  @override
+  String get fontPickerImportFailed => '无法应用此字体，请选择有效的 TTF 或 OTF 文件。';
 
   @override
   String get desktopFontLoading => '正在加载字体…';
@@ -13499,6 +13511,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get markdownCodeLabel => '代码';
 
   @override
+  String get markdownFullScreen => '全屏';
+
+  @override
+  String get markdownReaderRotate => '旋转视图';
+
+  @override
+  String get markdownReaderFitWidth => '适合宽度';
+
+  @override
+  String get markdownReaderZoomIn => '放大';
+
+  @override
+  String get markdownReaderZoomOut => '缩小';
+
+  @override
+  String get markdownReaderActualSize => '原始大小';
+
+  @override
   String get markdownDetailsLabel => '详情';
 
   @override
@@ -19211,10 +19241,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => '当前话题累计';
+
+  @override
   String get tokenUsageConversationCost => '当前话题累计费用';
 
   @override
   String get tokenUsagePricedConversationCost => '话题累计费用（仅已计价）';
+
+  @override
+  String get tokenUsagePricedCost => '费用（仅已计价）';
+
+  @override
+  String get tokenUsageShowConversationTokens => '在用量详情中显示话题累计 Token';
 
   @override
   String get tokenUsageShowConversationCost => '在用量详情中显示话题累计费用';
@@ -25713,6 +25752,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get displaySettingsPageChatFontSizeTitle => '聊天字体大小';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => '代码字体大小';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => '跟随聊天字号';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => '自动跟随底部';
 
   @override
@@ -25799,7 +25844,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get displaySettingsPageCodeFontTitle => '代码字体';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => '终端字体';
+
+  @override
   String get fontPickerChooseLocalFile => '选择本地文件';
+
+  @override
+  String get fontPickerImportFailed => '无法应用此字体，请选择有效的 TTF 或 OTF 文件。';
 
   @override
   String get desktopFontLoading => '正在加载字体…';
@@ -33319,6 +33370,24 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get markdownCodeLabel => '代码';
 
   @override
+  String get markdownFullScreen => '全屏';
+
+  @override
+  String get markdownReaderRotate => '旋转视图';
+
+  @override
+  String get markdownReaderFitWidth => '适合宽度';
+
+  @override
+  String get markdownReaderZoomIn => '放大';
+
+  @override
+  String get markdownReaderZoomOut => '缩小';
+
+  @override
+  String get markdownReaderActualSize => '原始大小';
+
+  @override
   String get markdownDetailsLabel => '详情';
 
   @override
@@ -39031,10 +39100,19 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
+  String get tokenUsageConversationTotals => '当前话题累计';
+
+  @override
   String get tokenUsageConversationCost => '当前话题累计费用';
 
   @override
   String get tokenUsagePricedConversationCost => '话题累计费用（仅已计价）';
+
+  @override
+  String get tokenUsagePricedCost => '费用（仅已计价）';
+
+  @override
+  String get tokenUsageShowConversationTokens => '在用量详情中显示话题累计 Token';
 
   @override
   String get tokenUsageShowConversationCost => '在用量详情中显示话题累计费用';
@@ -45548,6 +45626,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get displaySettingsPageChatFontSizeTitle => '聊天字體大小';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => '程式碼字型大小';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => '跟隨聊天字型大小';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => '自動跟隨底部';
 
   @override
@@ -45634,7 +45718,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get displaySettingsPageCodeFontTitle => '程式碼字體';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => '終端機字型';
+
+  @override
   String get fontPickerChooseLocalFile => '選擇本機檔案';
+
+  @override
+  String get fontPickerImportFailed => '無法套用此字型，請選擇有效的 TTF 或 OTF 檔案。';
 
   @override
   String get desktopFontLoading => '正在載入字體…';
@@ -53164,6 +53254,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get markdownCodeLabel => '程式碼';
 
   @override
+  String get markdownFullScreen => '全螢幕';
+
+  @override
+  String get markdownReaderRotate => '旋轉檢視';
+
+  @override
+  String get markdownReaderFitWidth => '符合寬度';
+
+  @override
+  String get markdownReaderZoomIn => '放大';
+
+  @override
+  String get markdownReaderZoomOut => '縮小';
+
+  @override
+  String get markdownReaderActualSize => '實際大小';
+
+  @override
   String get markdownDetailsLabel => '詳情';
 
   @override
@@ -58947,10 +59055,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get tokenUsageConversationTotals => '目前話題累計';
+
+  @override
   String get tokenUsageConversationCost => '對話累計費用';
 
   @override
   String get tokenUsagePricedConversationCost => '對話累計費用（僅已計價）';
+
+  @override
+  String get tokenUsagePricedCost => '費用（僅已計價）';
+
+  @override
+  String get tokenUsageShowConversationTokens => '在用量詳情中顯示話題累計 Token';
 
   @override
   String get tokenUsageShowConversationCost => '在使用量詳情中顯示對話累計費用';

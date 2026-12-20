@@ -6165,6 +6165,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => 'Chat Font Size';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => 'Code Font Size';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => 'Follow chat size';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => 'Auto-follow bottom';
 
   @override
@@ -6259,7 +6265,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => 'Code Font';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => 'Terminal Font';
+
+  @override
   String get fontPickerChooseLocalFile => 'Choose Local File';
+
+  @override
+  String get fontPickerImportFailed =>
+      'Couldn’t apply this font. Choose a valid TTF or OTF file.';
 
   @override
   String get desktopFontLoading => 'Loading fonts…';
@@ -14182,6 +14195,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get markdownCodeLabel => 'Code';
 
   @override
+  String get markdownFullScreen => 'Full screen';
+
+  @override
+  String get markdownReaderRotate => 'Rotate view';
+
+  @override
+  String get markdownReaderFitWidth => 'Fit to width';
+
+  @override
+  String get markdownReaderZoomIn => 'Zoom in';
+
+  @override
+  String get markdownReaderZoomOut => 'Zoom out';
+
+  @override
+  String get markdownReaderActualSize => 'Actual size';
+
+  @override
   String get markdownDetailsLabel => 'Details';
 
   @override
@@ -20403,11 +20434,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => 'Conversation totals';
+
+  @override
   String get tokenUsageConversationCost => 'Conversation total';
 
   @override
   String get tokenUsagePricedConversationCost =>
       'Conversation total (priced only)';
+
+  @override
+  String get tokenUsagePricedCost => 'Cost (priced only)';
+
+  @override
+  String get tokenUsageShowConversationTokens =>
+      'Show conversation tokens in usage details';
 
   @override
   String get tokenUsageShowConversationCost =>

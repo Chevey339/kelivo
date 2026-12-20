@@ -20,22 +20,39 @@ import '../../../network/inline_response.dart';
 import '../../../network/provider_http_exception.dart';
 import '../../chat_api_helpers.dart';
 import '../../request_image_context.dart';
+import '../../request_tool_declarations.dart';
+import 'responses_input.dart';
 
-Future<http.Request> prepareOpenAIRequest(
+Future<(http.Request, RequestToolDeclarations?)> prepareOpenAIRequest(
   http.Request request,
   Map<String, dynamic> body,
   ProviderConfig config,
   ResponsesMediaInput? media,
 ) async {
-  if (config.oauthProvider == OAuthProvider.chatgpt &&
-      (media?._inlineBytes ?? 0) > 0) {
-    return CodexMediaRequest(
-      request,
-      await RequestImageContext.prepareBody(body),
+  final prepared = await RequestImageContext.prepareBody(body);
+  if (config.useResponseApi == true) {
+    prepareResponsesInput(
+      prepared,
+      config,
+      overrides: media?.overrides ?? const {},
     );
   }
-  request.body = await RequestImageContext.encodeBody(body);
-  return request;
+  if (config.oauthProvider == OAuthProvider.chatgpt &&
+      (media?._inlineBytes ?? 0) > 0) {
+    return (CodexMediaRequest(request, prepared), null);
+  }
+  request.body = jsonEncode(prepared);
+  // Projecting instructions into input changes the serialized byte count.
+  if (!config.isOAuth && config.useResponseApi == true) {
+    RequestImageContext.current?.validateBodyBytes(request.bodyBytes.length);
+  }
+  // SuperGrok can report additional tools at completion. Only consider names
+  // still advertised after the last history, image and permission filters.
+  final grokTools = config.oauthProvider == OAuthProvider.grok
+      ? RequestToolDeclarations.current ??
+            (RequestToolDeclarations()..record(prepared))
+      : null;
+  return (request, grokTools);
 }
 
 const responsesVideoTool = {'type': 'video_read', 'execution': 'server'};

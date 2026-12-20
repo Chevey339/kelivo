@@ -322,6 +322,7 @@ class _TranslatePageState extends State<TranslatePage> {
                 child: _Card(
                   child: TextField(
                     controller: _src,
+                    textCapitalization: TextCapitalization.sentences,
                     keyboardType: TextInputType.multiline,
                     expands: true,
                     maxLines: null,

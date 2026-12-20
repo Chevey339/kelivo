@@ -11089,6 +11089,18 @@ abstract class AppLocalizations {
   /// **'Chat Font Size'**
   String get displaySettingsPageChatFontSizeTitle;
 
+  /// Display settings row and size editor for inline code and code blocks in chat messages. Users can set a size in logical pixels independently of the chat text scale.
+  ///
+  /// In en, this message translates to:
+  /// **'Code Font Size'**
+  String get displaySettingsPageCodeFontSizeTitle;
+
+  /// Default value, reset action and switch in the code font size setting. Code scales with the chat text while retaining its own style's proportions.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow chat size'**
+  String get displaySettingsPageCodeFontSizeFollow;
+
   /// Label for the auto-follow-bottom setting controlling automatic scrolling to new messages.
   ///
   /// In en, this message translates to:
@@ -11233,7 +11245,7 @@ abstract class AppLocalizations {
   /// **'System Default'**
   String get desktopFontFamilySystemDefault;
 
-  /// Shown as the current value when no code font is selected, indicating the system default monospace font is in use.
+  /// Current value in Display settings when the code or built-in terminal font uses its default monospace typeface.
   ///
   /// In en, this message translates to:
   /// **'Monospace'**
@@ -11257,11 +11269,23 @@ abstract class AppLocalizations {
   /// **'Code Font'**
   String get displaySettingsPageCodeFontTitle;
 
+  /// Display settings row and search result on Android and iOS for the font used in the built-in command-line terminal. It is independent of the app and code fonts.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Font'**
+  String get displaySettingsPageTerminalFontTitle;
+
   /// Option in the font picker sheet that lets the user pick a font file from local storage.
   ///
   /// In en, this message translates to:
   /// **'Choose Local File'**
   String get fontPickerChooseLocalFile;
+
+  /// Error shown in mobile Display settings when a selected local file cannot be imported as the app, code or terminal font. Keep the TTF and OTF file formats unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t apply this font. Choose a valid TTF or OTF file.'**
+  String get fontPickerImportFailed;
 
   /// Status text shown while the desktop font list is still loading.
   ///
@@ -11269,7 +11293,7 @@ abstract class AppLocalizations {
   /// **'Loading fonts…'**
   String get desktopFontLoading;
 
-  /// Displayed as the current font value when a custom local font file has been chosen for app or code font.
+  /// Current value in Display settings when the app, code or terminal font comes from a local font file.
   ///
   /// In en, this message translates to:
   /// **'Local file'**
@@ -25098,6 +25122,42 @@ abstract class AppLocalizations {
   /// **'Code'**
   String get markdownCodeLabel;
 
+  /// Tooltip on the rightmost button of a mobile Markdown code block or table. Opens just this block for full-screen reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get markdownFullScreen;
+
+  /// Tooltip in the full-screen Markdown reader. Toggles the orientation of the reading area without changing the device orientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate view'**
+  String get markdownReaderRotate;
+
+  /// Menu action in the full-screen code and table reader. Adjusts zoom to show the width of the content as far as legibility permits.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to width'**
+  String get markdownReaderFitWidth;
+
+  /// Accessibility label for the plus button in the full-screen code and table reader's zoom controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get markdownReaderZoomIn;
+
+  /// Accessibility label for the minus button in the full-screen code and table reader's zoom controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get markdownReaderZoomOut;
+
+  /// Tooltip on the zoom percentage in the full-screen code and table reader. Restores the original text size at 100% zoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual size'**
+  String get markdownReaderActualSize;
+
   /// Label for a collapsible details block in Markdown rendering.
   ///
   /// In en, this message translates to:
@@ -35381,6 +35441,12 @@ abstract class AppLocalizations {
   /// **'{percent} of context window · {window}'**
   String tokenUsageContext(String percent, String window);
 
+  /// Section heading in the token usage details popup for all recorded requests in the current conversation, across all turns. Includes token counts and optionally cost.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation totals'**
+  String get tokenUsageConversationTotals;
+
   /// Row in the token usage details popup for a chat reply. Shows the cumulative estimated cost of all recorded requests for this conversation, including requests after this reply.
   ///
   /// In en, this message translates to:
@@ -35392,6 +35458,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Conversation total (priced only)'**
   String get tokenUsagePricedConversationCost;
+
+  /// Cost row under Conversation totals in the token usage popup when only some requests have a price convertible to the display currency. The token counts above still include all requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost (priced only)'**
+  String get tokenUsagePricedCost;
+
+  /// Independent opt-in switch in Token usage display settings on mobile and desktop. Shows cumulative token counts and cache hit rate for the entire conversation in the reply usage popup.
+  ///
+  /// In en, this message translates to:
+  /// **'Show conversation tokens in usage details'**
+  String get tokenUsageShowConversationTokens;
 
   /// Opt-in switch on the Token usage display settings page on mobile and desktop. Shows the conversation cost when opening the token details popup for a reply.
   ///

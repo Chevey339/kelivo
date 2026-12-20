@@ -4583,6 +4583,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
   }
 
   void _showMissingCitation(String _) {
+    if (!mounted) return;
     showAppSnackBar(
       context,
       message: AppLocalizations.of(context)!.chatMessageWidgetCitationNotFound,
@@ -8800,6 +8801,7 @@ class _AskUserOtherRow extends StatelessWidget {
             child: TextField(
               enabled: !disabled,
               controller: controller,
+              textCapitalization: TextCapitalization.sentences,
               minLines: 1,
               maxLines: 2,
               onChanged: onChanged,

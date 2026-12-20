@@ -684,7 +684,7 @@ class _CreationLightboxState extends State<_CreationLightbox> {
       ratio != 'auto' ? ratio : _artworkRatio(item, l10n),
       if (batch != null) material.formatCompactDate(batch.createdAt),
       if (batch != null)
-        material.formatTimeOfDay(TimeOfDay.fromDateTime(batch.createdAt)),
+        TimeOfDay.fromDateTime(batch.createdAt).format(context),
       if (batch?.source == GenerationSource.edit) l10n.creationEditedResult,
     ];
     return ConstrainedBox(
@@ -1325,6 +1325,7 @@ class _CreationEditFormState extends State<_CreationEditForm> {
           const SizedBox(height: 6),
           PlainTextInput(
             controller: _prompt,
+            textCapitalization: TextCapitalization.sentences,
             focusNode: widget.focus,
             minLines: 4,
             maxLines: 5,

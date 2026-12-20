@@ -8,16 +8,37 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:file_picker/file_picker.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markstream/markstream.dart';
+import 'package:provider/provider.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:path/path.dart' as p;
+import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/desktop/html_preview_dialog.dart';
 import 'package:Kelivo/features/chat/pages/html_preview_page.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/widgets/ios_settings_rows.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:Kelivo/shared/widgets/ios_text_button.dart';
+import 'package:Kelivo/shared/widgets/section_card.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:Kelivo/theme/design_tokens.dart';
 import 'package:Kelivo/utils/clipboard_images.dart';
+import 'package:Kelivo/utils/platform_utils.dart';
+
+import 'chat_text_scale.dart';
+import 'citation_syntax.dart';
+import 'highlight_adapter.dart';
+import 'kelivo_markdown_extensions.dart'
+    show kelivoMarkdownExtensions, markdownLabels;
+import 'link_image_handlers.dart';
+import 'markdown_reader_viewport.dart';
+import 'markdown_theme_mapper.dart';
+import 'math_adapter.dart';
+import 'quote_syntax.dart';
+
+part 'markdown_reader.dart';
 
 Widget markdownActionButton(BuildContext context, MarkstreamAction action) {
   if (action.kind == MarkstreamActionKind.showMore) {
@@ -78,6 +99,7 @@ Widget markdownIconAction(
 List<Widget> markdownCodeActions(
   BuildContext context,
   CodeActionContext action,
+  Widget copyButton,
 ) {
   final l10n = AppLocalizations.of(context)!;
   final language = action.code.info
@@ -91,12 +113,7 @@ List<Widget> markdownCodeActions(
       chrome: action.theme.code.chrome,
       icon: Lucide.Download,
       label: l10n.codeBlockSaveAsButton,
-      invoke: () => _save(
-        context,
-        utf8.encode(action.code.code),
-        codeFileExtension(language),
-        l10n.codeBlockDefaultFileNameStem,
-      ),
+      invoke: () => _saveCode(context, action.code, language),
     ),
     if (isHtmlLanguage(language))
       markdownIconAction(
@@ -105,6 +122,15 @@ List<Widget> markdownCodeActions(
         icon: Lucide.Eye,
         label: l10n.codeBlockPreviewButton,
         invoke: () => previewMarkdownHtml(context, action.code.code),
+      ),
+    copyButton,
+    if (PlatformUtils.isMobileTarget)
+      markdownIconAction(
+        context,
+        chrome: action.theme.code.chrome,
+        icon: Lucide.Maximize2,
+        label: l10n.markdownFullScreen,
+        invoke: () => _openReader(context, action.code, language: language),
       ),
   ];
 }
@@ -124,12 +150,7 @@ List<Widget> markdownTableActions(
       chrome: action.theme.chrome,
       icon: Lucide.Download,
       label: l10n.markdownTableExportCsvTooltip,
-      invoke: () => _save(
-        context,
-        utf8.encode(tableToCsv(action.table)),
-        '.csv',
-        l10n.markdownTableDefaultFileNameStem,
-      ),
+      invoke: () => _saveCsv(context, action.table),
     ),
     markdownIconAction(
       context,
@@ -157,23 +178,6 @@ Widget markdownMobileTableToolbar(
 ) {
   final l10n = AppLocalizations.of(context)!;
   final chrome = action.theme.chrome;
-  Future<void> copy({bool csv = false}) async {
-    await Clipboard.setData(
-      ClipboardData(
-        text: csv ? tableToCsv(action.table) : toMarkdown(action.table),
-      ),
-    );
-    if (context.mounted) {
-      showAppSnackBar(
-        context,
-        message: csv
-            ? l10n.chatMessageWidgetCopiedToClipboard
-            : l10n.markdownTableCopiedMarkdownSnackbar,
-        type: NotificationType.success,
-      );
-    }
-  }
-
   Widget button(
     IconData icon,
     String label,
@@ -191,6 +195,33 @@ Widget markdownMobileTableToolbar(
     onTap: () => unawaited(tap()),
     onLongPress: longPress == null ? null : () => unawaited(longPress()),
   );
+  final actions = [
+    button(
+      Lucide.Copy,
+      l10n.markdownCopyMarkdownAction,
+      () => _copyBlock(context, action.table),
+      longPress: () => _tableImage(context, action, copy: true, gallery: false),
+    ),
+    button(
+      Lucide.ImageDown,
+      l10n.imageViewerPageSaveButton,
+      () => _tableImage(context, action, copy: false, gallery: true),
+      longPress: () =>
+          _tableImage(context, action, copy: false, gallery: false),
+    ),
+    button(
+      Lucide.Download,
+      l10n.markdownTableExportCsvTooltip,
+      () => _saveCsv(context, action.table),
+      longPress: () => _copyBlock(context, action.table, csv: true),
+    ),
+    if (PlatformUtils.isMobileTarget)
+      button(
+        Lucide.Maximize2,
+        l10n.markdownFullScreen,
+        () => _openReader(context, action.table),
+      ),
+  ];
   return Container(
     key: const ValueKey('markdown-mobile-table-toolbar'),
     height: chrome.height,
@@ -204,45 +235,72 @@ Widget markdownMobileTableToolbar(
         ),
       ),
     ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            l10n.markdownTableLabel,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: chrome.label,
-          ),
-        ),
-        button(
-          Lucide.Copy,
-          l10n.markdownCopyMarkdownAction,
-          copy,
-          longPress: () =>
-              _tableImage(context, action, copy: true, gallery: false),
-        ),
-        button(
-          Lucide.ImageDown,
-          l10n.imageViewerPageSaveButton,
-          () => _tableImage(context, action, copy: false, gallery: true),
-          longPress: () =>
-              _tableImage(context, action, copy: false, gallery: false),
-        ),
-        button(
-          Lucide.Download,
-          l10n.markdownTableExportCsvTooltip,
-          () => _save(
-            context,
-            utf8.encode(tableToCsv(action.table)),
-            '.csv',
-            l10n.markdownTableDefaultFileNameStem,
-          ),
-          longPress: () => copy(csv: true),
-        ),
-      ],
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < chrome.actionSize * actions.length) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            primary: false,
+            child: Row(children: actions),
+          );
+        }
+        return Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.markdownTableLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: chrome.label,
+              ),
+            ),
+            ...actions,
+          ],
+        );
+      },
     ),
   );
 }
+
+Future<void> _copyBlock(
+  BuildContext context,
+  BlockNode node, {
+  bool csv = false,
+}) async {
+  final text = switch (node) {
+    CodeBlockNode() => node.code,
+    TableNode() when csv => tableToCsv(node),
+    _ => toMarkdown(node),
+  };
+  await Clipboard.setData(ClipboardData(text: text));
+  if (!context.mounted) return;
+  final l10n = AppLocalizations.of(context)!;
+  showAppSnackBar(
+    context,
+    message: node is TableNode && !csv
+        ? l10n.markdownTableCopiedMarkdownSnackbar
+        : l10n.chatMessageWidgetCopiedToClipboard,
+    type: NotificationType.success,
+  );
+}
+
+Future<void> _saveCode(
+  BuildContext context,
+  CodeBlockNode node,
+  String language,
+) => _save(
+  context,
+  utf8.encode(node.code),
+  codeFileExtension(language),
+  AppLocalizations.of(context)!.codeBlockDefaultFileNameStem,
+);
+
+Future<void> _saveCsv(BuildContext context, TableNode node) => _save(
+  context,
+  utf8.encode(tableToCsv(node)),
+  '.csv',
+  AppLocalizations.of(context)!.markdownTableDefaultFileNameStem,
+);
 
 String _stamp() =>
     DateTime.now().toLocal().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');

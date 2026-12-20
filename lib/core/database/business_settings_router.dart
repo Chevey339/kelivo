@@ -47,6 +47,7 @@ final class BusinessKeyRegistry {
   static const conversationSearchRecentKey = 'conversation_search_recent_v1';
   static const desktopShowWindowPinButtonKey =
       'desktop_show_window_pin_button_v1';
+  static const codeFontSizeKey = 'display_code_font_size_v1';
   // The macOS AppDelegate reads this device preference at launch.
   static const macosDockIconFollowsAppearanceKey =
       'macos_dock_icon_follows_appearance_v1';
@@ -66,6 +67,7 @@ final class BusinessKeyRegistry {
     'desktop_hotkeys_commands_v1',
     'desktop_hotkeys_enabled_v1',
     'display_chat_font_scale_v1',
+    codeFontSizeKey,
     'ios_native_selection_menu_enabled_v1',
     'flutter_log_enabled_v1',
     'model_catalog_auto_update_v1',
@@ -224,6 +226,7 @@ final class BusinessKeyRegistry {
     'display_code_font_is_google_v1',
     'display_app_font_local_path_v1',
     'display_code_font_local_path_v1',
+    'display_terminal_font_local_path_v1',
     'display_app_font_local_alias_v1',
     'display_code_font_local_alias_v1',
     'global_proxy_enabled_v1',

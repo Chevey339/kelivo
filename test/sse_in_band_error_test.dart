@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
+import 'package:Kelivo/core/services/api/chat_api_helpers.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'support/collect_generation.dart';
 import 'package:Kelivo/core/models/auto_retry_options.dart';
@@ -59,6 +60,61 @@ Future<({List<StreamChunk> chunks, Object? error})> _drain(
 }
 
 void main() {
+  test('Codex preserves future quota resets on stream errors only', () {
+    final reset = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+    final detail = {
+      'code': 'usage_limit_reached',
+      'message': 'At limit',
+      'resets_at': reset,
+    };
+    for (final event in [
+      {'type': 'error', ...detail},
+      {
+        'type': 'error',
+        'code': 'usage_limit_reached',
+        'error': {'message': 'At limit', 'resets_at': reset},
+      },
+      {
+        'type': 'error',
+        'error': {
+          'type': 'usage_limit_reached',
+          'message': 'At limit',
+          'resets_at': reset,
+        },
+      },
+      {
+        'type': 'response.failed',
+        'response': {'error': detail},
+      },
+    ]) {
+      expect(
+        () => throwIfInBandStreamError(jsonEncode(event)),
+        throwsA(
+          isA<UsageLimitException>()
+              .having(
+                (e) => e.resetsAt.millisecondsSinceEpoch,
+                'reset',
+                reset * 1000,
+              )
+              .having(
+                (e) => e.message,
+                'message',
+                'Provider error (usage_limit_reached): At limit',
+              ),
+        ),
+      );
+    }
+    for (final override in [
+      {'code': 'server_error'},
+      for (final value in [null, 1, reset * 1000, 'bad']) {'resets_at': value},
+    ]) {
+      expect(
+        () =>
+            checkInBandResponseError({'type': 'error', ...detail, ...override}),
+        throwsA(allOf(isA<HttpException>(), isNot(isA<UsageLimitException>()))),
+      );
+    }
+  });
   group('OpenAI-compatible in-band SSE error', () {
     test('error frame ends stream with error, no fake isDone', () async {
       final delta = jsonEncode({

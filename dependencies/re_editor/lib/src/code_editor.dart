@@ -190,6 +190,7 @@ class CodeEditor extends StatefulWidget {
     this.onSubmitted,
     this.onKeyEvent,
     this.textInputAction = TextInputAction.newline,
+    this.textCapitalization = TextCapitalization.none,
     this.contentInsertionConfiguration,
     this.style,
     this.hint,
@@ -239,6 +240,7 @@ class CodeEditor extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final FocusOnKeyEventCallback? onKeyEvent;
   final TextInputAction textInputAction;
+  final TextCapitalization textCapitalization;
   final ContentInsertionConfiguration? contentInsertionConfiguration;
 
   /// The style to use for the editor.
@@ -385,6 +387,7 @@ class _CodeEditorState extends State<CodeEditor> {
       readOnly: widget.readOnly ?? false,
       autocompleteSymbols: widget.autocompleteSymbols ?? true,
       inputAction: widget.textInputAction,
+      textCapitalization: widget.textCapitalization,
       onSubmitted: widget.onSubmitted,
       contentInsertionConfiguration: widget.contentInsertionConfiguration,
     );
@@ -506,6 +509,7 @@ class _CodeEditorState extends State<CodeEditor> {
     }
     _inputController.updateConfiguration(
       inputAction: widget.textInputAction,
+      textCapitalization: widget.textCapitalization,
       onSubmitted: widget.onSubmitted,
       contentInsertionConfiguration: widget.contentInsertionConfiguration,
     );

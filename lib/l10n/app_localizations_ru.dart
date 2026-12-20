@@ -6255,6 +6255,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => 'Размер шрифта чата';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => 'Размер шрифта кода';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow => 'Как в чате';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle => 'Автопрокрутка вниз';
 
   @override
@@ -6348,7 +6354,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => 'Шрифт кода';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => 'Шрифт терминала';
+
+  @override
   String get fontPickerChooseLocalFile => 'Выбрать локальный файл';
+
+  @override
+  String get fontPickerImportFailed =>
+      'Не удалось применить этот шрифт. Выберите допустимый файл TTF или OTF.';
 
   @override
   String get desktopFontLoading => 'Загрузка шрифтов…';
@@ -14388,6 +14401,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get markdownCodeLabel => 'Код';
 
   @override
+  String get markdownFullScreen => 'На весь экран';
+
+  @override
+  String get markdownReaderRotate => 'Повернуть вид';
+
+  @override
+  String get markdownReaderFitWidth => 'По ширине';
+
+  @override
+  String get markdownReaderZoomIn => 'Увеличить';
+
+  @override
+  String get markdownReaderZoomOut => 'Уменьшить';
+
+  @override
+  String get markdownReaderActualSize => 'Фактический размер';
+
+  @override
   String get markdownDetailsLabel => 'Подробности';
 
   @override
@@ -20792,11 +20823,21 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => 'Итого по чату';
+
+  @override
   String get tokenUsageConversationCost => 'Итого по чату';
 
   @override
   String get tokenUsagePricedConversationCost =>
       'Итого по чату (только с ценой)';
+
+  @override
+  String get tokenUsagePricedCost => 'Стоимость (только с ценой)';
+
+  @override
+  String get tokenUsageShowConversationTokens =>
+      'Показывать токены чата в деталях использования';
 
   @override
   String get tokenUsageShowConversationCost =>

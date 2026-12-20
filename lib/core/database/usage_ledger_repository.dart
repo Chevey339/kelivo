@@ -234,7 +234,10 @@ final class UsageStats {
 typedef UsagePriceLookup =
     UsagePrice? Function(String providerId, String modelId);
 
-typedef ConversationUsageCost = ({int? micros, bool partial});
+typedef ConversationUsage = ({
+  TokenUsage? tokens,
+  ({int? micros, bool partial}) cost,
+});
 
 /// Reads and writes the usage ledger.
 ///
@@ -425,28 +428,49 @@ class UsageLedgerRepository {
         : 'CASE ${table}currency ${cases.join(' ')} END';
   }
 
-  /// All recorded requests for this conversation, with the same rounding per
-  /// purpose as the conversation ranking. A missing price is distinct from zero.
-  Future<ConversationUsageCost> conversationCost(
-    String conversationId,
-    UsageCurrency currency,
-  ) async {
-    final cost = _displayCost(currency);
-    final row = await _db
-        .customSelect(
+  /// All recorded requests for this conversation, including unpriced ones.
+  /// Only cost needs the conversation ranking's rounding per purpose.
+  Future<ConversationUsage> conversationUsage(
+    String conversationId, {
+    bool includeTokens = true,
+    UsageCurrency? currency,
+  }) async {
+    assert(includeTokens || currency != null);
+    const tokenSums = '''
+      SUM(input_tokens) AS input_tokens,
+      SUM(output_tokens) AS output_tokens,
+      SUM(cache_read_tokens) AS cache_read_tokens
+    ''';
+    const source = 'FROM usage_event_rows WHERE conversation_id = ?';
+    var sql = 'SELECT $tokenSums, NULL AS total, 0 AS missing $source';
+    if (currency != null) {
+      final cost = _displayCost(currency);
+      final tokens = includeTokens ? '$tokenSums,' : '';
+      sql =
           '''
-      SELECT SUM(subtotal) AS total, SUM(missing) AS missing FROM (
-        SELECT CAST(ROUND(SUM($cost)) AS INTEGER) AS subtotal,
-          COUNT(*) - COUNT($cost) AS missing
-        FROM usage_event_rows WHERE conversation_id = ? GROUP BY purpose
-      )
-      ''',
-          variables: [Variable<String>(conversationId)],
+        SELECT $tokens SUM(subtotal) AS total, SUM(missing) AS missing FROM (
+          SELECT $tokens CAST(ROUND(SUM($cost)) AS INTEGER) AS subtotal,
+            COUNT(*) - COUNT($cost) AS missing
+          $source GROUP BY purpose
         )
+      ''';
+    }
+    final row = await _db
+        .customSelect(sql, variables: [Variable<String>(conversationId)])
         .getSingle();
+    final input = includeTokens ? row.readNullable<int>('input_tokens') : null;
     return (
-      micros: row.readNullable<int>('total'),
-      partial: (row.readNullable<int>('missing') ?? 0) > 0,
+      tokens: input == null
+          ? null
+          : TokenUsage(
+              promptTokens: input,
+              completionTokens: row.read<int>('output_tokens'),
+              cachedTokens: row.read<int>('cache_read_tokens'),
+            ),
+      cost: (
+        micros: row.readNullable<int>('total'),
+        partial: (row.readNullable<int>('missing') ?? 0) > 0,
+      ),
     );
   }
 

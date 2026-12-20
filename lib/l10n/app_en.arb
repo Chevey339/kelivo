@@ -3248,6 +3248,14 @@
   "desktopDisplaySettingsTopicPositionRight": "Right",
   "displaySettingsPageNewChatOnLaunchSubtitle": "Automatically create a new chat on launch",
   "displaySettingsPageChatFontSizeTitle": "Chat Font Size",
+  "displaySettingsPageCodeFontSizeTitle": "Code Font Size",
+  "@displaySettingsPageCodeFontSizeTitle": {
+    "description": "Display settings row and size editor for inline code and code blocks in chat messages. Users can set a size in logical pixels independently of the chat text scale."
+  },
+  "displaySettingsPageCodeFontSizeFollow": "Follow chat size",
+  "@displaySettingsPageCodeFontSizeFollow": {
+    "description": "Default value, reset action and switch in the code font size setting. Code scales with the chat text while retaining its own style's proportions."
+  },
   "displaySettingsPageAutoScrollEnableTitle": "Auto-follow bottom",
   "displaySettingsPageAutoScrollDisabledLabel": "Off",
   "displaySettingsPageChatFontSampleText": "This is a sample chat text",
@@ -3297,7 +3305,15 @@
   "desktopFontFilterHint": "Filter fonts...",
   "displaySettingsPageAppFontTitle": "App Font",
   "displaySettingsPageCodeFontTitle": "Code Font",
+  "displaySettingsPageTerminalFontTitle": "Terminal Font",
+  "@displaySettingsPageTerminalFontTitle": {
+    "description": "Display settings row and search result on Android and iOS for the font used in the built-in command-line terminal. It is independent of the app and code fonts."
+  },
   "fontPickerChooseLocalFile": "Choose Local File",
+  "fontPickerImportFailed": "Couldn’t apply this font. Choose a valid TTF or OTF file.",
+  "@fontPickerImportFailed": {
+    "description": "Error shown in mobile Display settings when a selected local file cannot be imported as the app, code or terminal font. Keep the TTF and OTF file formats unchanged."
+  },
   "desktopFontLoading": "Loading fonts…",
   "displaySettingsPageFontLocalFileLabel": "Local file",
   "displaySettingsPageFontResetLabel": "Reset font settings",
@@ -7211,6 +7227,30 @@
   "markdownCopyCsvAction": "Copy CSV",
   "markdownCopyImageAction": "Copy image",
   "markdownCodeLabel": "Code",
+  "markdownFullScreen": "Full screen",
+  "@markdownFullScreen": {
+    "description": "Tooltip on the rightmost button of a mobile Markdown code block or table. Opens just this block for full-screen reading."
+  },
+  "markdownReaderRotate": "Rotate view",
+  "@markdownReaderRotate": {
+    "description": "Tooltip in the full-screen Markdown reader. Toggles the orientation of the reading area without changing the device orientation."
+  },
+  "markdownReaderFitWidth": "Fit to width",
+  "@markdownReaderFitWidth": {
+    "description": "Menu action in the full-screen code and table reader. Adjusts zoom to show the width of the content as far as legibility permits."
+  },
+  "markdownReaderZoomIn": "Zoom in",
+  "@markdownReaderZoomIn": {
+    "description": "Accessibility label for the plus button in the full-screen code and table reader's zoom controls."
+  },
+  "markdownReaderZoomOut": "Zoom out",
+  "@markdownReaderZoomOut": {
+    "description": "Accessibility label for the minus button in the full-screen code and table reader's zoom controls."
+  },
+  "markdownReaderActualSize": "Actual size",
+  "@markdownReaderActualSize": {
+    "description": "Tooltip on the zoom percentage in the full-screen code and table reader. Restores the original text size at 100% zoom."
+  },
   "markdownDetailsLabel": "Details",
   "markdownMoreRows": "Show {count} more rows",
   "@markdownMoreRows": {
@@ -14615,7 +14655,7 @@
     "description": "Value shown when no custom font is set, meaning the system default font is used."
   },
   "@desktopFontFamilyMonospaceDefault": {
-    "description": "Shown as the current value when no code font is selected, indicating the system default monospace font is in use."
+    "description": "Current value in Display settings when the code or built-in terminal font uses its default monospace typeface."
   },
   "@desktopFontFilterHint": {
     "description": "Placeholder text in the font picker's search field, prompting the user to type to filter the font list."
@@ -14633,7 +14673,7 @@
     "description": "Status text shown while the desktop font list is still loading."
   },
   "@displaySettingsPageFontLocalFileLabel": {
-    "description": "Displayed as the current font value when a custom local font file has been chosen for app or code font."
+    "description": "Current value in Display settings when the app, code or terminal font comes from a local font file."
   },
   "@displaySettingsPageFontResetLabel": {
     "description": "Tooltip on the reset icon button that restores default font settings."
@@ -26477,6 +26517,10 @@
       }
     }
   },
+  "tokenUsageConversationTotals": "Conversation totals",
+  "@tokenUsageConversationTotals": {
+    "description": "Section heading in the token usage details popup for all recorded requests in the current conversation, across all turns. Includes token counts and optionally cost."
+  },
   "tokenUsageConversationCost": "Conversation total",
   "@tokenUsageConversationCost": {
     "description": "Row in the token usage details popup for a chat reply. Shows the cumulative estimated cost of all recorded requests for this conversation, including requests after this reply."
@@ -26484,6 +26528,14 @@
   "tokenUsagePricedConversationCost": "Conversation total (priced only)",
   "@tokenUsagePricedConversationCost": {
     "description": "Alternative row label in token usage details when the conversation cost is a subtotal. Some requests have no price or cannot be converted to the selected display currency."
+  },
+  "tokenUsagePricedCost": "Cost (priced only)",
+  "@tokenUsagePricedCost": {
+    "description": "Cost row under Conversation totals in the token usage popup when only some requests have a price convertible to the display currency. The token counts above still include all requests."
+  },
+  "tokenUsageShowConversationTokens": "Show conversation tokens in usage details",
+  "@tokenUsageShowConversationTokens": {
+    "description": "Independent opt-in switch in Token usage display settings on mobile and desktop. Shows cumulative token counts and cache hit rate for the entire conversation in the reply usage popup."
   },
   "tokenUsageShowConversationCost": "Show conversation cost in usage details",
   "@tokenUsageShowConversationCost": {

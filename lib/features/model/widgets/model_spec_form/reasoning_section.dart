@@ -25,23 +25,33 @@ class ReasoningSection extends StatelessWidget {
         final l10n = AppLocalizations.of(context)!;
         final spec = controller.spec;
         final dialect = spec.reasoning.dialect;
+        final selector = <Widget>[
+          SpecFieldHeader(
+            label: l10n.modelSpecFormDialect,
+            source: controller.sourceOf(ModelSpecField.reasoningDialect),
+            overridden: controller.isOverridden(
+              ModelSpecField.reasoningDialect,
+            ),
+            onReset: () => controller.reset(ModelSpecField.reasoningDialect),
+          ),
+          IosNavRow(
+            label: dialectLabel(l10n, dialect),
+            subtitle: dialectSubtitle(l10n, dialect),
+            subtitleMaxLines: 2,
+            onTap: () => _pickDialect(context),
+          ),
+        ];
+        if (controller.fixedGrokReasoning &&
+            dialect != ReasoningDialect.custom) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: selector,
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SpecFieldHeader(
-              label: l10n.modelSpecFormDialect,
-              source: controller.sourceOf(ModelSpecField.reasoningDialect),
-              overridden: controller.isOverridden(
-                ModelSpecField.reasoningDialect,
-              ),
-              onReset: () => controller.reset(ModelSpecField.reasoningDialect),
-            ),
-            IosNavRow(
-              label: dialectLabel(l10n, dialect),
-              subtitle: dialectSubtitle(l10n, dialect),
-              subtitleMaxLines: 2,
-              onTap: () => _pickDialect(context),
-            ),
+            ...selector,
             const SizedBox(height: 8),
             SpecFieldHeader(
               label: l10n.modelSpecFormLevels,
@@ -167,7 +177,10 @@ class ReasoningSection extends StatelessWidget {
       title: l10n.modelSpecFormDialect,
       selected: controller.spec.reasoning.dialect,
       items: [
-        for (final dialect in ReasoningDialect.values)
+        for (final dialect
+            in controller.fixedGrokReasoning
+                ? const [ReasoningDialect.none, ReasoningDialect.custom]
+                : ReasoningDialect.values)
           OptionSheetItem(
             value: dialect,
             label: dialectLabel(l10n, dialect),

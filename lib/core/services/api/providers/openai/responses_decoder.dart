@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../../models/token_usage.dart';
 import '../../../../utils/token_estimator.dart';
+import '../../request_tool_declarations.dart';
 import '../../stream/sse_event.dart';
 import '../../stream/stream_chunk.dart';
 import '../../stream/stream_chunk_decoder.dart';
@@ -55,10 +56,14 @@ class ResponsesFunctionCall {
 
 /// Stateful OpenAI Responses SSE decoder. One instance per HTTP response.
 class ResponsesStreamDecoder implements StreamChunkDecoder {
-  ResponsesStreamDecoder({this.initialUsage, String sourceId = 'stream'})
-    : _ids = StreamChunkIds(sourceId);
+  ResponsesStreamDecoder({
+    this.initialUsage,
+    this.grokTools,
+    String sourceId = 'stream',
+  }) : _ids = StreamChunkIds(sourceId);
 
   final TokenUsage? initialUsage;
+  final RequestToolDeclarations? grokTools;
   final StreamChunkIds _ids;
   TokenUsage? _round;
 
@@ -454,9 +459,31 @@ class ResponsesStreamDecoder implements StreamChunkDecoder {
       }
       final output = response['output'];
       if (output is List) {
+        final grok = grokTools;
+        Set<String>? seen;
         for (var index = 0; index < output.length; index++) {
           final item = output[index];
           if (item is Map) {
+            if (grok != null &&
+                item['type'] == 'function_call' &&
+                !toolCallsByIndex.containsKey(index)) {
+              if (!failed &&
+                  (response['status'] == null ||
+                      response['status'] == 'completed') &&
+                  !_outputItems.containsKey(index) &&
+                  toolCallsByKey.isEmpty) {
+                // Match the normalized IDs used by the approval and tool
+                // handlers, including an earlier streamed item's series ID.
+                seen ??= {
+                  for (final call in toolCallsByIndex.values) ...[
+                    call.callId.trim(),
+                    call.seriesId.trim(),
+                  ],
+                };
+                _recoverGrokCall(index, item, grok, seen, chunks);
+              }
+              continue;
+            }
             // output_item.done owns the completed reasoning state. Some
             // terminal envelopes omit it or contain only a reduced snapshot.
             if (!_outputItems.containsKey(index)) _rememberOutput(index, item);
@@ -487,6 +514,44 @@ class ResponsesStreamDecoder implements StreamChunkDecoder {
         : ServerToolStatus.completed;
     chunks.addAll(_closeOpenSeries(serverStatus: status));
     completed = true;
+  }
+
+  void _recoverGrokCall(
+    int index,
+    Map item,
+    RequestToolDeclarations tools,
+    Set<String> seen,
+    List<StreamChunk> chunks,
+  ) {
+    final id = item['call_id'];
+    final name = item['name'];
+    final args = item['arguments'];
+    if (id is! String ||
+        id.isEmpty ||
+        id.trim() != id ||
+        seen.contains(id) ||
+        name is! String ||
+        tools.advertisedName(name) == null ||
+        args is! String ||
+        item['status'] != null && item['status'] != 'completed') {
+      return;
+    }
+    // A truncated argument string must never become an empty-argument call.
+    try {
+      if (jsonDecode(args) is! Map) return;
+    } on FormatException {
+      return;
+    }
+    seen.add(id);
+    _rememberOutput(index, item);
+    toolCallsByIndex[index] = ResponsesFunctionCall(
+      index: index,
+      callId: id,
+      name: name,
+      args: args,
+    );
+    chunks.addAll(_startTool(id, name: name, args: args));
+    chunks.addAll(_endTool(id));
   }
 
   void _collectCitations(List<dynamic> output) {

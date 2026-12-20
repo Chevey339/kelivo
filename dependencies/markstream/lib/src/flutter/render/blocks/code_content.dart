@@ -53,6 +53,18 @@ class MarkstreamCodeContent extends StatefulWidget {
   final int? maxLines;
   final LiteralSpanBuilder? literalSpanBuilder;
 
+  /// A host providing its own viewport must bound the list in both axes.
+  static bool usesVirtualLayout(CodeBlockNode node) {
+    // As in toPlainText, the final newline is not another displayed line.
+    // Stop at the threshold without materializing the whole text again.
+    var start = 0;
+    for (var line = 0; line < PerformanceLimits.virtualCodeLines; line++) {
+      start = node.code.indexOf('\n', start) + 1;
+      if (start == 0) return false;
+    }
+    return start < node.code.length;
+  }
+
   /// Wait for syntax already requested by a mounted subtree before measuring
   /// or capturing it. Each block keeps its plain source visible while pending.
   static Future<void> waitForHighlighting(BuildContext subtree) async {

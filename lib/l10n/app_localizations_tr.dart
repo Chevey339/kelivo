@@ -6222,6 +6222,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get displaySettingsPageChatFontSizeTitle => 'Sohbet Yazı Boyutu';
 
   @override
+  String get displaySettingsPageCodeFontSizeTitle => 'Kod Yazı Tipi Boyutu';
+
+  @override
+  String get displaySettingsPageCodeFontSizeFollow =>
+      'Sohbet boyutunu takip et';
+
+  @override
   String get displaySettingsPageAutoScrollEnableTitle =>
       'Otomatik olarak alta takip et';
 
@@ -6317,7 +6324,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get displaySettingsPageCodeFontTitle => 'Kod Yazı Tipi';
 
   @override
+  String get displaySettingsPageTerminalFontTitle => 'Terminal Yazı Tipi';
+
+  @override
   String get fontPickerChooseLocalFile => 'Yerel Dosya Seç';
+
+  @override
+  String get fontPickerImportFailed =>
+      'Bu yazı tipi uygulanamadı. Geçerli bir TTF veya OTF dosyası seçin.';
 
   @override
   String get desktopFontLoading => 'Yazı tipleri yükleniyor…';
@@ -14272,6 +14286,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get markdownCodeLabel => 'Kod';
 
   @override
+  String get markdownFullScreen => 'Tam ekran';
+
+  @override
+  String get markdownReaderRotate => 'Görünümü döndür';
+
+  @override
+  String get markdownReaderFitWidth => 'Genişliğe sığdır';
+
+  @override
+  String get markdownReaderZoomIn => 'Yakınlaştır';
+
+  @override
+  String get markdownReaderZoomOut => 'Uzaklaştır';
+
+  @override
+  String get markdownReaderActualSize => 'Gerçek boyut';
+
+  @override
   String get markdownDetailsLabel => 'Ayrıntılar';
 
   @override
@@ -20516,11 +20548,21 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get tokenUsageConversationTotals => 'Sohbet toplamları';
+
+  @override
   String get tokenUsageConversationCost => 'Sohbet toplamı';
 
   @override
   String get tokenUsagePricedConversationCost =>
       'Sohbet toplamı (yalnızca fiyatlandırılmış)';
+
+  @override
+  String get tokenUsagePricedCost => 'Maliyet (yalnızca fiyatlandırılmış)';
+
+  @override
+  String get tokenUsageShowConversationTokens =>
+      'Kullanım ayrıntılarında sohbet token\'larını göster';
 
   @override
   String get tokenUsageShowConversationCost =>

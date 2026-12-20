@@ -26,7 +26,9 @@ import '../../../core/services/api/request_history_context.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/response_incomplete_exception.dart';
 import '../../../core/services/api/request_token_estimate.dart';
-import '../../../core/services/api/chat_api_helpers.dart' show customBody;
+import '../../../core/services/api/chat_api_helpers.dart'
+    show customBody, UsageLimitException;
+import '../../provider/widgets/oauth_account_card.dart' show oauthDisplayTime;
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../core/models/context_operation.dart';
 import '../../../core/services/auth/provider_oauth_service.dart';
@@ -4070,6 +4072,11 @@ class ChatActions {
           config: state.ctx.config,
           l10n: l10n,
         );
+        if (e is UsageLimitException &&
+            state.ctx.config.oauthProvider == OAuthProvider.chatgpt) {
+          final time = oauthDisplayTime(contextProvider, e.resetsAt);
+          errorText = '$errorText\n\n${l10n.oauthResetsAt(time)}';
+        }
       }
     }
     final tier = state.ctx.serviceTier;

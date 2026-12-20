@@ -17,6 +17,7 @@ import '../../stream/sse_framing.dart';
 import '../../stream/sse_event.dart';
 import 'openai_request_shaping.dart';
 import 'responses_decoder.dart';
+import 'responses_input.dart';
 
 /// Native support is an explicit user choice, never inferred from a model name.
 Future<NativeCompactionResult> requestNativeCompaction(
@@ -30,6 +31,7 @@ Future<NativeCompactionResult> requestNativeCompaction(
 }) async {
   final codex = config.oauthProvider == OAuthProvider.chatgpt;
   final clean = RequestHistoryContext.stripSources(prepared);
+  prepareResponsesInput(clean, config);
   final body = codex
       ? <String, dynamic>{
           ...clean,

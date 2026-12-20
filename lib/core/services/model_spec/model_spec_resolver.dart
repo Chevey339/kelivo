@@ -268,7 +268,11 @@ class ModelSpecResolver {
     required Object? rawOverride,
   }) {
     final ov = rawOverride is Map
-        ? ModelSpecOverride.fromJson(rawOverride)
+        ? VendorDefaults.effectiveOverride(
+            cfg,
+            modelKey,
+            ModelSpecOverride.fromJson(rawOverride),
+          )
         : const ModelSpecOverride();
     final upstreamId = ov.apiModelId ?? modelKey;
     final upstreamMatch = _catalog.lookup(cfg, upstreamId);

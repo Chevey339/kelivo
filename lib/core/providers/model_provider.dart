@@ -567,9 +567,12 @@ class ProviderManager {
       explicitType: cfg.providerType,
     );
     onRequestUrl?.call(connectionTestUrl(cfg, modelId, useStream: useStream));
-    final client = ProviderOAuthService.instance.authenticatedClient(
-      providerHttpClient(cfg),
-      cfg,
+    final client = withCommandCodeSession(
+      ProviderOAuthService.instance.authenticatedClient(
+        providerHttpClient(cfg),
+        cfg,
+      ),
+      commandCodeSessionId(cfg),
     );
     try {
       if (kind == ProviderKind.openai) {

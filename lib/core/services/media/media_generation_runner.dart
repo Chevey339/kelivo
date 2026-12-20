@@ -1110,7 +1110,8 @@ class MediaGenerationRunner extends ChangeNotifier {
         job.log.recordProviderFailure(failure);
         if ((failure.kind == MediaFailureKind.network ||
                 failure.statusCode == 502 ||
-                failure.statusCode == 504) &&
+                failure.statusCode == 504 ||
+                (failure.statusCode == 524 && job.log.isSubmission)) &&
             !accepted &&
             job.log.startedPost) {
           // A lost response does not tell us whether the provider has already

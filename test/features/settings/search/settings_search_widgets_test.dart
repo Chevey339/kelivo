@@ -384,7 +384,7 @@ void main() {
         await tester.tap(find.text('delegate').hitTestable());
         await tester.pumpAndSettle();
       }
-      await tester.tap(find.text('Parameter descriptions (6)'));
+      await tester.tap(find.text('Parameter descriptions (7)'));
       await tester.pumpAndSettle();
       final field = find.descendant(
         of: find.byKey(const ValueKey('tool-schema-param-tasks.items.model')),

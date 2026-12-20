@@ -56,27 +56,46 @@ class _PricedSettings extends SettingsProvider {
   }
 }
 
-class _CostLedger extends Fake implements UsageLedgerRepository {
+class _PopupLedger extends Fake implements UsageLedgerRepository {
   final reads = <String>[];
+  int backfills = 0;
 
   @override
-  Future<void> priceBackfillOnce(UsagePriceLookup priceOf) async {}
+  Future<void> priceBackfillOnce(UsagePriceLookup priceOf) async {
+    backfills++;
+  }
 
   @override
-  Future<ConversationUsageCost> conversationCost(
-    String id,
-    UsageCurrency currency,
-  ) async {
+  Future<ConversationUsage> conversationUsage(
+    String id, {
+    bool includeTokens = true,
+    UsageCurrency? currency,
+  }) async {
     reads.add(id);
-    return (micros: reads.length * 250000, partial: false);
+    return (
+      tokens: includeTokens && id != 'empty'
+          ? const TokenUsage(
+              promptTokens: 240000,
+              completionTokens: 46540,
+              cachedTokens: 198000,
+            )
+          : null,
+      cost: (
+        micros: currency == null ? null : reads.length * 250000,
+        partial: id == 'partly-priced',
+      ),
+    );
   }
 }
 
-class _ChatWithCostLedger extends ChatService {
-  final ledger = _CostLedger();
+class _ChatWithPopupLedger extends ChatService {
+  final ledger = _PopupLedger();
 
   @override
   Future<UsageLedgerRepository> usageLedger() async => ledger;
+
+  @override
+  bool isTemporaryConversation(String? id) => id == 'temporary';
 }
 
 Widget _harness({
@@ -147,11 +166,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'conversation cost is fetched only on opt-in and once per opening',
+    'conversation totals are fetched only on opt-in and once per opening',
     (tester) async {
       final settings = _PricedSettings();
       await settings.loaded;
-      final chat = _ChatWithCostLedger();
+      final chat = _ChatWithPopupLedger();
       await tester.pumpWidget(
         ChangeNotifierProvider<ChatService>.value(
           value: chat,
@@ -205,12 +224,22 @@ void main() {
       await open();
       expect(settings.showConversationCost, isTrue);
       expect(find.text('Conversation total'), findsOneWidget);
+      expect(find.text('Conversation totals'), findsNothing);
       expect(chat.ledger.reads, ['displayed-topic']);
       expect(find.text(r'$0.25'), findsOneWidget);
       await close();
       await open();
       expect(find.text(r'$0.5'), findsOneWidget);
       expect(chat.ledger.reads, ['displayed-topic', 'displayed-topic']);
+      await close();
+      await settings.setShowConversationTokens(true);
+      await tester.pumpAndSettle();
+      expect(chat.ledger.reads, hasLength(2));
+      await open();
+      expect(find.text('Conversation totals'), findsOneWidget);
+      expect(find.text('286,540'), findsOneWidget);
+      expect(find.text(r'$0.75'), findsOneWidget);
+      expect(chat.ledger.reads, hasLength(3));
       await mouse?.removePointer();
       await tester.pumpWidget(const SizedBox());
     },
@@ -219,6 +248,61 @@ void main() {
       TargetPlatform.macOS,
     }),
   );
+
+  testWidgets('conversation tokens stay fixed across scopes without pricing', (
+    tester,
+  ) async {
+    final settings = _PricedSettings();
+    addTearDown(settings.dispose);
+    await settings.loaded;
+    await settings.setShowConversationTokens(true);
+    final chat = _ChatWithPopupLedger();
+    Future<void> show(String id) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ChatService>.value(
+          value: chat,
+          child: _harness(
+            settings: settings,
+            child: TokenDetailPopup(
+              data: MessageTokenUsage(
+                conversationId: id,
+                turn: const TokenUsage(promptTokens: 25),
+                last: const TokenUsage(promptTokens: 10),
+                requests: 2,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show('temporary');
+    expect(find.text('Conversation totals'), findsNothing);
+    expect(chat.ledger.reads, isEmpty);
+    await show('empty');
+    expect(find.text('—'), findsWidgets);
+    await show('partly-priced');
+    expect(find.text('10 tokens'), findsOneWidget);
+    expect(find.text('286,540'), findsOneWidget);
+    expect(find.text('240,000'), findsOneWidget);
+    expect(find.text('46,540'), findsOneWidget);
+    expect(find.text('82.5%'), findsOneWidget);
+    expect(find.textContaining(r'$'), findsNothing);
+    await tester.tap(find.text('Whole turn'));
+    await tester.pumpAndSettle();
+    expect(find.text('25 tokens'), findsOneWidget);
+    expect(find.text('286,540'), findsOneWidget);
+    expect(chat.ledger.reads, ['empty', 'partly-priced']);
+    expect(chat.ledger.backfills, 0);
+
+    await settings.setShowConversationCost(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Cost (priced only)'), findsOneWidget);
+    expect(find.text(r'$0.75'), findsOneWidget);
+    expect(find.text('286,540'), findsOneWidget);
+    expect(chat.ledger.backfills, 1);
+  });
 
   for (final top in [32.0, 830.0]) {
     testWidgets(

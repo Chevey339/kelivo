@@ -4739,6 +4739,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                   child: LongMessageEditor(
                     key: _longEditorKey,
                     controller: _controller,
+                    textCapitalization: TextCapitalization.sentences,
                     focusNode: widget.focusNode,
                     onChanged: _onTextChanged,
                     contentInsertionConfiguration:

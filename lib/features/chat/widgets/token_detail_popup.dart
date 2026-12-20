@@ -44,9 +44,13 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
       (s) => s.showTotalTokens,
     );
     final conversationId = data.conversationId;
-    final currency = context.select<SettingsProvider, UsageCurrency?>(
-      (s) => s.showConversationCost ? s.usageCurrency : null,
-    );
+    final (showTokens, currency) = context
+        .select<SettingsProvider, (bool, UsageCurrency?)>(
+          (s) => (
+            s.showConversationTokens,
+            s.showConversationCost ? s.usageCurrency : null,
+          ),
+        );
     final wholeTurn = _selectedScope ?? defaultScope;
     final u = data.forScope(wholeTurn);
     final number = NumberFormat.decimalPattern(l.localeName);
@@ -290,15 +294,17 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
                     ),
                 ],
                 if (conversationId != null &&
-                    currency != null &&
+                    (showTokens || currency != null) &&
                     !context.read<ChatService>().isTemporaryConversation(
                       conversationId,
                     )) ...[
-                  if (cost == null) divider,
-                  _ConversationCostRow(
-                    key: ValueKey((conversationId, currency)),
+                  if (showTokens || cost == null) divider,
+                  _ConversationTotals(
+                    key: ValueKey((conversationId, showTokens, currency)),
                     conversationId: conversationId,
+                    showTokens: showTokens,
                     currency: currency,
+                    number: number,
                   ),
                 ],
               ],
@@ -310,56 +316,108 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
   }
 }
 
-class _ConversationCostRow extends StatefulWidget {
-  const _ConversationCostRow({
+class _ConversationTotals extends StatefulWidget {
+  const _ConversationTotals({
     required super.key,
     required this.conversationId,
+    required this.showTokens,
     required this.currency,
+    required this.number,
   });
 
   final String conversationId;
-  final UsageCurrency currency;
+  final bool showTokens;
+  final UsageCurrency? currency;
+  final NumberFormat number;
 
   @override
-  State<_ConversationCostRow> createState() => _ConversationCostRowState();
+  State<_ConversationTotals> createState() => _ConversationTotalsState();
 }
 
-class _ConversationCostRowState extends State<_ConversationCostRow> {
-  late final _cost = _loadCost();
+class _ConversationTotalsState extends State<_ConversationTotals> {
+  late final _usage = _loadUsage();
 
-  Future<ConversationUsageCost> _loadCost() async {
+  Future<ConversationUsage> _loadUsage() async {
     final chat = context.read<ChatService>();
     final settings = context.read<SettingsProvider>();
     final id = widget.conversationId;
+    final showTokens = widget.showTokens;
     final currency = widget.currency;
     // A reply can finish just before its batch is written to the ledger.
     final recorder = UsageRecorder.instance;
     if (recorder.isAttached) await recorder.flush();
     final ledger = await chat.usageLedger();
-    await ledger.priceBackfillOnce(settings.usagePriceFor);
-    return ledger.conversationCost(id, currency);
+    if (currency != null) {
+      await ledger.priceBackfillOnce(settings.usagePriceFor);
+    }
+    return ledger.conversationUsage(
+      id,
+      includeTokens: showTokens,
+      currency: currency,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    return FutureBuilder<ConversationUsageCost>(
-      future: _cost,
+    String count(int? value) =>
+        value == null ? '—' : widget.number.format(value);
+    Widget detail(String label, String value) => Padding(
+      padding: const EdgeInsetsDirectional.only(start: 12),
+      child: _UsageRow(label: label, value: value),
+    );
+    return FutureBuilder<ConversationUsage>(
+      future: _usage,
       builder: (context, snapshot) {
-        final result = snapshot.data;
-        final micros = result?.micros;
-        return _UsageRow(
-          label: micros != null && result!.partial
-              ? l.tokenUsagePricedConversationCost
-              : l.tokenUsageConversationCost,
-          value: micros == null
-              ? '—'
-              : formatModelCost(
-                  ModelCost(
-                    amount: micros / 1000000,
-                    currency: widget.currency.display,
-                  ),
+        final tokens = snapshot.data?.tokens;
+        final cost = snapshot.data?.cost;
+        final micros = cost?.micros;
+        final partial = micros != null && cost!.partial;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showTokens) ...[
+              Text(
+                l.tokenUsageConversationTotals,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
+              ),
+              _UsageRow(
+                label: l.statsPageMetricTokens,
+                value: count(tokens?.totalTokens),
+                heading: true,
+              ),
+              detail(l.statsPageInputColumn, count(tokens?.promptTokens)),
+              detail(l.statsPageOutputColumn, count(tokens?.completionTokens)),
+              detail(
+                l.tokenUsageCacheRate,
+                tokens == null || tokens.promptTokens == 0
+                    ? '—'
+                    : formatCacheHitRate(
+                        tokens.cachedTokens / tokens.promptTokens,
+                      ),
+              ),
+            ],
+            if (widget.currency case final currency?)
+              _UsageRow(
+                label: switch ((widget.showTokens, partial)) {
+                  (true, true) => l.tokenUsagePricedCost,
+                  (true, false) => l.statsPageCostColumn,
+                  (false, true) => l.tokenUsagePricedConversationCost,
+                  (false, false) => l.tokenUsageConversationCost,
+                },
+                value: micros == null
+                    ? '—'
+                    : formatModelCost(
+                        ModelCost(
+                          amount: micros / 1000000,
+                          currency: currency.display,
+                        ),
+                      ),
+              ),
+          ],
         );
       },
     );

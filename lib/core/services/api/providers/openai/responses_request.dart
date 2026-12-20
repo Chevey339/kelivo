@@ -43,7 +43,7 @@ Future<Map<String, dynamic>> buildOpenAIResponsesBody(
   late Map<String, dynamic> body;
   messages = filterResponsesReasoningHistory(messages, spec.reasoning.replay);
   final input = <Map<String, dynamic>>[];
-  // Extract system messages into `instructions` (Responses API best practice)
+  // Keep instructions separate until the final history has been projected.
   String instructions = '';
   // Prepare tools list for Responses path (may be augmented with built-in web search)
   final List<Map<String, dynamic>> toolList = [];
@@ -121,7 +121,6 @@ Future<Map<String, dynamic>> buildOpenAIResponsesBody(
         continue;
       }
 
-      // Responses API supports a top-level `instructions` field that has higher priority
       if (roleRaw == 'system') {
         if (raw.isNotEmpty) {
           instructions = instructions.isEmpty ? raw : ('$instructions\n\n$raw');

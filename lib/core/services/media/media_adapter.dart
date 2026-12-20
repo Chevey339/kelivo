@@ -56,6 +56,8 @@ class MediaRequestLog {
   Map<String, Object?>? _response;
   final _retries = <Map<String, Object?>>[];
   int? _networkId;
+  bool _isSubmission = false;
+
   void recordProviderFailure(MediaFailure failure) {
     final id = _networkId;
     final detail =
@@ -68,9 +70,15 @@ class MediaRequestLog {
   }
 
   bool get startedPost => _request?['method'] == 'POST';
+  bool get isSubmission => _isSubmission;
 
-  void start(http.BaseRequest request, Map<String, dynamic>? payload) {
+  void start(
+    http.BaseRequest request,
+    Map<String, dynamic>? payload, {
+    required bool isSubmission,
+  }) {
     _networkId = null;
+    _isSubmission = isSubmission;
     const knownSegments = {
       'images',
       'generations',
@@ -281,10 +289,9 @@ class MediaContext {
     final cancellation = cancelToken.cancelError;
     if (cancellation != null) throw cancellation;
     request.followRedirects = false;
-    if (submission && request.method == 'POST') {
-      meter?.observeRequest(diagnosticBody);
-    }
-    log?.start(request, diagnosticBody);
+    final isSubmission = submission && request.method == 'POST';
+    if (isSubmission) meter?.observeRequest(diagnosticBody);
+    log?.start(request, diagnosticBody, isSubmission: isSubmission);
     MediaHttpLog.describeRequest(request, diagnosticBody);
     final response = await client.send(request);
     log?._networkId = MediaHttpLog.requestId(response.request);

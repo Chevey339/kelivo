@@ -586,6 +586,32 @@ void main() {
   );
 
   test(
+    'fractional chat scale and optional code size round-trip locally',
+    () async {
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      await settings.loaded;
+      expect(settings.codeFontSize, isNull);
+      await settings.setChatFontScale(.9375);
+      await settings.setCodeFontSize(13.6);
+      final copy = settings.copyWith();
+      expect(copy.codeFontSize, 13.6);
+      final reloaded = SettingsProvider(BusinessPreferences(repository));
+      await reloaded.loaded;
+      expect(reloaded.chatFontScale, .9375);
+      expect(reloaded.codeFontSize, 13.6);
+      final local = await SharedPreferences.getInstance();
+      expect(local.getDouble(BusinessKeyRegistry.codeFontSizeKey), 13.6);
+      await reloaded.setCodeFontSize(999);
+      expect(reloaded.codeFontSize, SettingsProvider.maxCodeFontSize);
+      await reloaded.setCodeFontSize(0);
+      expect(reloaded.codeFontSize, SettingsProvider.minCodeFontSize);
+      await reloaded.setCodeFontSize(null);
+      expect(local.containsKey(BusinessKeyRegistry.codeFontSizeKey), isFalse);
+      expect(reloaded.chatFontScale, .9375);
+    },
+  );
+
+  test(
     'copyWith keeps the in-memory snapshot without starting another load',
     () async {
       final preferences = BusinessPreferences(repository);
