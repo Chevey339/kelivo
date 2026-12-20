@@ -457,6 +457,10 @@ class ChatApiService {
         conversationId: conversationId,
         extraHeaders: extraHeaders,
       );
+      final commandCodeSession = commandCodeSessionId(
+        config,
+        conversationId: conversationId,
+      );
       final codexTurnState = config.oauthProvider == OAuthProvider.chatgpt
           ? CodexTurnState()
           : null;
@@ -570,6 +574,7 @@ class ChatApiService {
                       () => toolHandler(name, args, toolCallId: toolCallId),
                     ),
               extraHeaders: sessionHeaders,
+              commandCodeSession: commandCodeSession,
               extraBody: textOnly ? null : extraBody,
               serviceTier: textOnly ? null : serviceTier,
               conversationId: conversationId,
@@ -705,6 +710,7 @@ class ChatApiService {
 
   static Stream<StreamChunk> _sendOnce({
     required ProviderConfig config,
+    required String? commandCodeSession,
     String? conversationId,
     String? serviceTier,
     required String modelId,
@@ -733,7 +739,7 @@ class ChatApiService {
     }
     final cancelToken = CancelToken();
     _bridgeCancel(sessionToken, cancelToken);
-    final client = ProviderOAuthService.instance.authenticatedClient(
+    final authenticated = ProviderOAuthService.instance.authenticatedClient(
       ModelRequestAttempts.wrap(
         providerHttpClient(
           config,
@@ -751,6 +757,7 @@ class ChatApiService {
       codexTurnState: codexTurnState,
       cancelToken: cancelToken,
     );
+    final client = withCommandCodeSession(authenticated, commandCodeSession);
     try {
       if (useZhipuLayoutParsing) {
         yield* sendZhipuLayoutParsingStream(
