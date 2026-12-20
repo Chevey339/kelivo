@@ -122,6 +122,7 @@ class _EnhancePromptEditorState extends State<_EnhancePromptEditor> {
           ),
           PlainTextInput(
             controller: _text,
+            textCapitalization: TextCapitalization.sentences,
             minLines: 4,
             maxLines: 8,
             padding: const EdgeInsets.all(10),

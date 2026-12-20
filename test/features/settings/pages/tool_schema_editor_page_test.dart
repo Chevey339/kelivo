@@ -36,6 +36,16 @@ void main() {
       findsOneWidget,
     );
 
+    for (final key in ['tool-schema-desc', 'tool-schema-param-query']) {
+      final field = find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(EditableText),
+      );
+      expect(
+        tester.widget<EditableText>(field).textCapitalization,
+        TextCapitalization.sentences,
+      );
+    }
     await tester.tap(find.byIcon(Lucide.Check));
     await tester.pumpAndSettle();
 
