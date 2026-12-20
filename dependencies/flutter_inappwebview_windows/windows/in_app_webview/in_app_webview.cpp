@@ -1625,6 +1625,7 @@ namespace flutter_inappwebview_plugin
   {
     wil::com_ptr<ICoreWebView2_3> webView3;
     if (SUCCEEDED(webView->QueryInterface(IID_PPV_ARGS(&webView3))) && succeededOrLog(webViewController->put_IsVisible(false))) {
+      paused_ = true;
       failedLog(webView3->TrySuspend(Callback<ICoreWebView2TrySuspendCompletedHandler>(
         [this](HRESULT errorCode, BOOL isSuccessful) -> HRESULT
         {
@@ -1638,7 +1639,8 @@ namespace flutter_inappwebview_plugin
   void InAppWebView::resume() const
   {
     wil::com_ptr<ICoreWebView2_3> webView3;
-    if (SUCCEEDED(webView->QueryInterface(IID_PPV_ARGS(&webView3))) && succeededOrLog(webViewController->put_IsVisible(true))) {
+    if (SUCCEEDED(webView->QueryInterface(IID_PPV_ARGS(&webView3))) && succeededOrLog(webViewController->put_IsVisible(hostVisible_))) {
+      paused_ = false;
       failedLog(webView3->Resume());
     }
   }
@@ -1936,7 +1938,22 @@ namespace flutter_inappwebview_plugin
     children->InsertAtTop(webview_visual.get());
     webViewCompositionController->put_RootVisualTarget(webview_visual2.get());
 
-    webViewController->put_IsVisible(true);
+    // Composition hosts are offscreen HWNDs. Their visibility does not follow
+    // the Flutter window, so WebView2 can keep intercepting desktop clicks.
+    const auto host = GetAncestor(plugin->registrar->GetView()->GetNativeWindow(), GA_ROOT);
+    hostVisible_ = IsWindowVisible(host) && !IsIconic(host);
+    failedLog(webViewController->put_IsVisible(hostVisible_));
+    visibilityDelegate_ = plugin->registrar->RegisterTopLevelWindowProcDelegate(
+      [this, host](HWND hwnd, UINT message, WPARAM, LPARAM) -> std::optional<LRESULT> {
+        if (hwnd == host && (message == WM_WINDOWPOSCHANGED || message == WM_SIZE)) {
+          const bool visible = IsWindowVisible(host) && !IsIconic(host);
+          if (visible != hostVisible_) {
+            hostVisible_ = visible;
+            if (!paused_) failedLog(webViewController->put_IsVisible(visible));
+          }
+        }
+        return std::nullopt;
+      });
 
     return true;
   }
@@ -1949,6 +1966,9 @@ namespace flutter_inappwebview_plugin
   InAppWebView::~InAppWebView()
   {
     debugLog("dealloc InAppWebView");
+    if (visibilityDelegate_) {
+      plugin->registrar->UnregisterTopLevelWindowProcDelegate(*visibilityDelegate_);
+    }
     *alive_ = false;
     if (browserShortcutRegistered_ && webViewController) webViewController->remove_AcceleratorKeyPressed(browserShortcutToken_);
     if (screenshotQueue_) screenshotQueue_->cancel();
