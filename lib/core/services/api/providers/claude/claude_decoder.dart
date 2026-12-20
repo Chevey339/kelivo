@@ -39,6 +39,7 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   TokenUsage? get usage => _round?.asSnapshot() ?? initialUsage;
 
   String? lastStopReason;
+  String? messageId;
 
   /// The container this response ran in, once the API names it.
   ///
@@ -150,6 +151,8 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
         case 'content_block_stop':
           chunks.addAll(_onBlockStop(obj));
         case 'message_start':
+          if (obj['message'] case {'id': final String id}) messageId = id;
+          chunks.addAll(_onMessageDelta(obj));
         case 'message_delta':
           chunks.addAll(_onMessageDelta(obj));
         case 'message_stop':

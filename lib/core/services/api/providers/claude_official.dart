@@ -56,6 +56,9 @@ Stream<StreamChunk> sendClaudeStream(
 }) async* {
   RequestHistoryContext.current?.format = HistoryWireFormat.claude;
   final upstreamModelId = apiModelId(config, modelId);
+  final oauthTurn = config.oauthProvider == OAuthProvider.claude
+      ? ClaudeOAuthTurn()
+      : null;
   // Endpoint and headers (constant across rounds)
   final base = config.baseUrl.endsWith('/')
       ? config.baseUrl.substring(0, config.baseUrl.length - 1)
@@ -401,7 +404,9 @@ Stream<StreamChunk> sendClaudeStream(
       }
 
       Future<http.Request> buildRequest(Map<String, dynamic> body) async {
-        final request = http.Request('POST', url);
+        final request = oauthTurn == null
+            ? http.Request('POST', url)
+            : ClaudeMessagesRequest(url, oauthTurn);
         request.headers.addAll(baseHeaders);
         request.body = await RequestImageContext.encodeBody(
           body,
@@ -450,6 +455,7 @@ Stream<StreamChunk> sendClaudeStream(
       if (!stream) {
         final txt = await decodeUtf8Stream(response.stream);
         final obj = jsonDecode(txt) as Map;
+        oauthTurn?.recordReply(response.headers['request-id'], obj['id']);
         finishReason = obj['stop_reason']?.toString();
         // Usage
         try {
@@ -691,6 +697,7 @@ Stream<StreamChunk> sendClaudeStream(
       }
 
       final usage = decoder.usage;
+      oauthTurn?.recordReply(response.headers['request-id'], decoder.messageId);
       final assistantBlocks = decoder.assistantBlocks;
       finishReason = decoder.lastStopReason;
       final toolResultsContent = decoder.toolResults;

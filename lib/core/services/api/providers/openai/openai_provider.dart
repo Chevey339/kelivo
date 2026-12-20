@@ -164,7 +164,7 @@ Stream<StreamChunk> sendOpenAIStream(
       ? resolveToolCall
       : null;
 
-  var request = http.Request('POST', url);
+  final baseRequest = http.Request('POST', url);
   final headers = customHeaders(
     config,
     modelId,
@@ -175,7 +175,7 @@ Stream<StreamChunk> sendOpenAIStream(
     },
     assistantHeaders: extraHeaders,
   );
-  request.headers.addAll(headers);
+  baseRequest.headers.addAll(headers);
   ResponsesMediaInput? media;
   Map<String, dynamic> body;
   // Keep initial Responses request context so we can perform follow-up requests when tools are called
@@ -193,7 +193,12 @@ Stream<StreamChunk> sendOpenAIStream(
       : HistoryWireFormat.chatCompletions;
   if (config.useResponseApi == true) {
     media = ResponsesMediaInput(
-      files: ResponsesFiles(client, request.headers, config.id, conversationId),
+      files: ResponsesFiles(
+        client,
+        baseRequest.headers,
+        config.id,
+        conversationId,
+      ),
       overrides: extraBodyCfg,
       tools: tools,
     );
@@ -303,7 +308,12 @@ Stream<StreamChunk> sendOpenAIStream(
       configuredTools: configuredBuiltInTools,
     );
   }
-  request = await prepareOpenAIRequest(request, body, config, media);
+  final (request, grokTools) = await prepareOpenAIRequest(
+    baseRequest,
+    body,
+    config,
+    media,
+  );
 
   final response = await client.send(request);
   if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -575,17 +585,10 @@ Stream<StreamChunk> sendOpenAIStream(
   // Track potential tool calls (OpenAI Chat Completions)
   final Map<int, Map<String, dynamic>> toolAcc =
       <int, Map<String, dynamic>>{}; // index -> {id,name,args,extra_content?}
-  // Track potential tool calls (OpenAI Responses API)
-  final Map<String, Map<String, String>> toolAccResp =
-      <String, Map<String, String>>{}; // id/name -> {name,args}
-  // Responses API: track by output_index to capture call_id reliably
-  final Map<int, Map<String, String>> respToolCallsByIndex =
-      <int, Map<String, String>>{}; // index -> {call_id,name,args,series_id}
-  List<Map<String, dynamic>> lastResponseOutputItems =
-      const <Map<String, dynamic>>[];
   var streamRound = 0;
   final responsesDecoder = config.useResponseApi == true
       ? ResponsesStreamDecoder(
+          grokTools: effectiveOnToolCall == null ? null : grokTools,
           initialUsage: usage,
           sourceId: 'round-${streamRound++}',
         )
@@ -638,14 +641,11 @@ Stream<StreamChunk> sendOpenAIStream(
       usage = decoder.usage ?? usage;
       totalTokens = usage?.totalTokens ?? totalTokens;
       approxCompletionBytes = decoder.completionSize.bytes;
-      lastResponseOutputItems = decoder.outputItems;
-      respToolCallsByIndex
-        ..clear()
-        ..addAll({
-          for (final call in decoder.takeFunctionCalls())
-            call.index: call.toIndexFields(),
-        });
-      final recordedCalls = responsesCallsFromIndexMap(respToolCallsByIndex);
+      final lastResponseOutputItems = decoder.outputItems;
+      final recordedCalls = responsesCallsFromIndexMap({
+        for (final call in decoder.takeFunctionCalls())
+          call.index: call.toIndexFields(),
+      });
       yield responsesRecorder.record(
         withResponsesFunctionCallItems(lastResponseOutputItems, recordedCalls),
         recordedCalls,
@@ -658,30 +658,9 @@ Stream<StreamChunk> sendOpenAIStream(
         );
       }
       // Responses tool calling follow-up handling
-      final bool hasRespCalls =
-          respToolCallsByIndex.isNotEmpty || toolAccResp.isNotEmpty;
       if (effectiveOnToolCall != null &&
-          hasRespCalls &&
+          recordedCalls.isNotEmpty &&
           media?.hasVideo != true) {
-        final callInfos = respToolCallsByIndex.isNotEmpty
-            ? responsesCallsFromIndexMap(respToolCallsByIndex)
-            : [
-                for (final entry
-                    in toolAccResp.entries.toList().asMap().entries)
-                  emitToolCall(
-                    id: effectiveToolCallId(entry.value.key, 'call', entry.key),
-                    name: (entry.value.value['name'] ?? '').toString(),
-                    arguments: () {
-                      try {
-                        return (jsonDecode(entry.value.value['args'] ?? '{}')
-                                as Map)
-                            .cast<String, dynamic>();
-                      } catch (_) {
-                        return <String, dynamic>{};
-                      }
-                    }(),
-                  ),
-              ];
         yield* runOpenAIResponsesToolFollowUps(
           recorder: responsesRecorder,
           client: client,
@@ -692,7 +671,7 @@ Stream<StreamChunk> sendOpenAIStream(
           spec: spec,
           initialInput: responsesInitialInput,
           firstOutputItems: lastResponseOutputItems,
-          initialCalls: callInfos,
+          initialCalls: recordedCalls,
           responsesToolsSpec: responsesToolsSpec,
           responsesInstructions: responsesInstructions,
           responsesIncludeParam: responsesIncludeParam,

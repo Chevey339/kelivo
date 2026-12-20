@@ -299,10 +299,10 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
         }
       } catch (_) {}
 
-      var req2 = http.Request('POST', url);
+      final base = http.Request('POST', url);
       // A Files API ID belongs to the project that uploaded it. Do not
       // rotate credentials between tool calls referencing that same file.
-      req2.headers.addAll(
+      base.headers.addAll(
         media?.files?.used == true
             ? initialRequest.headers
             : customHeaders(
@@ -317,7 +317,12 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
                 assistantHeaders: extraHeaders,
               ),
       );
-      req2 = await prepareOpenAIRequest(req2, body2, config, media);
+      final (req2, grokTools) = await prepareOpenAIRequest(
+        base,
+        body2,
+        config,
+        media,
+      );
       lastRequest = req2;
       final http.StreamedResponse resp2;
       try {
@@ -402,6 +407,7 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
           resp2.stream.transform(utf8.decoder),
         );
         final followUpDecoder = ResponsesStreamDecoder(
+          grokTools: grokTools,
           initialUsage: usage,
           sourceId: 'round-${round++}',
         );

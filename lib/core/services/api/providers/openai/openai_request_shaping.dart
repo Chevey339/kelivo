@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import '../../../../models/model_spec.dart';
@@ -121,6 +122,12 @@ void applyOpenAIResolvedRequest(
   required ReasoningTransport transport,
 }) {
   applyOpenRouterClaudePromptCaching(body, config: config, spec: spec);
+  final tools = body['tools'];
+  if (tools is List &&
+      tools.isNotEmpty &&
+      VendorDefaults.isGrokEndpoint(config)) {
+    body['tools'] = [for (final tool in tools) _grokTool(tool)];
+  }
   applyReasoning(body, spec, reasoning, transport: transport);
   applySamplingPolicy(
     body,
@@ -128,6 +135,56 @@ void applyOpenAIResolvedRequest(
     resolveReasoning(spec, reasoning),
     transport: transport,
   );
+}
+
+// xAI rejects object roots with typeless required-only alternatives. Keep
+// their exact rule as a model hint on the wire copy. Never walk nested
+// schemas or flatten typed branches, which carry their own constraints.
+Object? _grokTool(Object? tool) {
+  if (tool is! Map || tool['type'] != 'function') return tool;
+  final fn = tool['function'] is Map ? tool['function'] as Map : tool;
+  final schema = fn['parameters'];
+  if (schema is! Map) return tool;
+  final type = schema['type'];
+  if (type != null &&
+      type != 'object' &&
+      !(type is List && type.contains('object'))) {
+    return tool;
+  }
+  final properties = schema['properties'];
+  if (properties is! Map) return tool;
+  final key = schema.containsKey('anyOf') ? 'anyOf' : 'oneOf';
+  final branches = schema[key];
+  if (branches is! List || branches.isEmpty) return tool;
+  for (final branch in branches) {
+    if (branch is! Map ||
+        branch.keys.any(
+          (k) => !const {'required', 'title', 'description'}.contains(k),
+        )) {
+      return tool;
+    }
+    final required = branch['required'];
+    if (required is! List ||
+        required.isEmpty ||
+        !required.every(
+          (name) =>
+              name is String && name.isNotEmpty && properties.containsKey(name),
+        )) {
+      return tool;
+    }
+  }
+  final description = [
+    if (fn['description'] != null) fn['description'],
+    'Parameter constraint: ${jsonEncode({key: branches})}',
+  ].join('\n');
+  final updated = Map<String, dynamic>.from(fn)
+    ..['parameters'] = (Map<String, dynamic>.from(schema)
+      ..putIfAbsent('type', () => 'object')
+      ..remove(key))
+    ..['description'] = description;
+  return identical(fn, tool)
+      ? updated
+      : (Map<String, dynamic>.from(tool)..['function'] = updated);
 }
 
 void maybeAddStreamingUsageOptions(
@@ -173,9 +230,23 @@ TokenUsage? openaiUsageFromObj(Map<String, dynamic> obj) {
 }
 
 int? _readOpenAIUsageInt(dynamic value) {
-  if (value is num) return value.toInt();
+  if (value is num && value.isFinite) return value.toInt();
   if (value is String) return int.tryParse(value);
   return null;
+}
+
+int? _cacheWriteTokens(Map usage, Object? details) {
+  final direct = details is Map
+      ? _readOpenAIUsageInt(details['cache_write_tokens'])
+      : null;
+  if (direct != null) return direct;
+  final buckets =
+      (details is Map ? details['cache_write_tokens_details'] : null) ??
+      usage['cache_write_tokens_details'];
+  if (buckets is! Map) return null;
+  final short = _readOpenAIUsageInt(buckets['ttl_30m_tokens']);
+  final long = _readOpenAIUsageInt(buckets['ttl_12h_tokens']);
+  return short == null && long == null ? null : (short ?? 0) + (long ?? 0);
 }
 
 TokenUsage tokenUsageFromOpenAICompatible(Map rawUsage) {
@@ -193,6 +264,9 @@ TokenUsage tokenUsageFromOpenAICompatible(Map rawUsage) {
   return TokenUsage(
     promptTokens: prompt,
     completionTokens: completion,
+    // Already counted in input_tokens. A missing field in a partial frame
+    // must not overwrite a previously reported value with zero.
+    cacheWriteTokens: _cacheWriteTokens(rawUsage, inputDetails),
     cachedTokens: inputDetails is Map
         ? _readOpenAIUsageInt(inputDetails['cached_tokens'])
         : null,

@@ -731,7 +731,7 @@ ResponseIncompleteException? checkInBandResponseError(
     // ({"type":"error","code":...,"message":...}).
     final nested = decoded['error'];
     if (nested is Map && nested.isNotEmpty) {
-      _throwOnInBandStreamError(nested);
+      _throwOnInBandStreamError(nested, event: decoded);
     }
     _throwOnInBandStreamError(decoded);
   }
@@ -753,7 +753,7 @@ ResponseIncompleteException? checkInBandResponseError(
   }
   if (type == 'response.failed' || response['status'] == 'failed') {
     // Responses API terminal failure events nest the error under `response`.
-    _throwOnInBandStreamError(response['error']);
+    _throwOnInBandStreamError(response['error'], event: decoded);
     // A failure event without a parseable payload still must not fall
     // through and be treated as a normal finish.
     throw HttpException('Provider error: $type');
@@ -762,18 +762,38 @@ ResponseIncompleteException? checkInBandResponseError(
   return null;
 }
 
+/// Preserve the deadline separately from the error message. Only the UI
+/// formats it, so retry and authentication decisions see the original error.
+class UsageLimitException extends HttpException {
+  UsageLimitException(super.message, this.resetsAt);
+  final DateTime resetsAt;
+}
+
 /// Throws when [error] carries a provider error payload; no-op for the null or
 /// empty placeholders some providers emit on healthy chunks.
-void _throwOnInBandStreamError(Object? error) {
+void _throwOnInBandStreamError(Object? error, {Map? event}) {
   if (error is Map && error.isNotEmpty) {
     final message = (error['message'] ?? '').toString().trim();
-    final code = (error['code'] ?? error['type'] ?? '').toString().trim();
+    final code = (error['code'] ?? error['type'] ?? event?['code'] ?? '')
+        .toString()
+        .trim();
     final detail = message.isNotEmpty ? message : jsonEncode(error);
-    throw HttpException(
-      code.isEmpty
-          ? 'Provider error: $detail'
-          : 'Provider error ($code): $detail',
-    );
+    final text = code.isEmpty
+        ? 'Provider error: $detail'
+        : 'Provider error ($code): $detail';
+    final reset = error['resets_at'] ?? event?['resets_at'];
+    // Codex reports Unix seconds. Ignore expired, invalid or millisecond values.
+    if (code == 'usage_limit_reached' &&
+        reset is num &&
+        reset > 0 &&
+        reset < 253402300800) {
+      final time = DateTime.fromMillisecondsSinceEpoch(
+        (reset * 1000).toInt(),
+        isUtc: true,
+      );
+      if (time.isAfter(DateTime.now())) throw UsageLimitException(text, time);
+    }
+    throw HttpException(text);
   }
   if (error is String && error.trim().isNotEmpty) {
     throw HttpException('Provider error: ${error.trim()}');

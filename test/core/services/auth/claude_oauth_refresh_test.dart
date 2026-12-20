@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +83,94 @@ void main() {
     addTearDown(service.dispose);
     return service;
   }
+
+  for (final date in [false, true]) {
+    test(
+      'Claude usage honors shared Retry-After without blocking chat or mixing reports, httpDate=$date',
+      () async {
+        var now = DateTime.utc(2026, 1, 2);
+        await withClock(Clock(() => now), () async {
+          final config = await account();
+          final other = config.copyWith(id: 'second');
+          await settings.setProviderConfig(other.id, other);
+          var reads = 0;
+          final service = serviceWith((request) async {
+            if (request.url.path.endsWith('/profile')) return response({});
+            expect(request.url.path, '/api/oauth/usage');
+            if (++reads == 2) {
+              return http.Response(
+                '{}',
+                429,
+                headers: {
+                  'retry-after': date
+                      ? HttpDate.format(now.add(const Duration(seconds: 90)))
+                      : '90',
+                },
+              );
+            }
+            return response({
+              'five_hour': {'utilization': reads},
+            });
+          });
+          final old = await service.fetchUsage(config);
+          final throttled = throwsA(
+            isA<ProviderOAuthException>().having(
+              (e) => e.statusCode,
+              'status',
+              429,
+            ),
+          );
+          await expectLater(service.fetchUsage(config), throttled);
+          now = now.add(const Duration(seconds: 89));
+          await expectLater(service.fetchUsage(other), throttled);
+          expect(service.cachedUsage(config), same(old));
+          expect(service.cachedUsage(other), isNull);
+          expect(reads, 2);
+          final client = service.authenticatedClient(
+            MockClient((_) async => response({})),
+            config,
+          );
+          addTearDown(client.close);
+          expect((await _chat(client, config)).statusCode, 200);
+          now = now.add(const Duration(seconds: 1));
+          expect(
+            (await service.fetchUsage(other)).windows.single.usedPercent,
+            3,
+          );
+        });
+      },
+    );
+  }
+
+  test(
+    'a concurrent Claude 429 stops usage retries already in backoff',
+    () async {
+      final first = await account();
+      final other = first.copyWith(id: 'second');
+      await settings.setProviderConfig(other.id, other);
+      final started = Completer<void>();
+      var probes = 0;
+      final service = serviceWith((request) async {
+        if (++probes == 1) {
+          started.complete();
+          return response({}, 503);
+        }
+        return http.Response('{}', 429, headers: {'retry-after': '90'});
+      });
+      final limited = throwsA(
+        isA<ProviderOAuthException>().having(
+          (e) => e.statusCode,
+          'status',
+          429,
+        ),
+      );
+      final firstDone = expectLater(service.fetchUsage(first), limited);
+      await started.future;
+      await expectLater(service.fetchUsage(other), limited);
+      await firstDone;
+      expect(probes, 2);
+    },
+  );
 
   for (final accepted in [true, false]) {
     test(
