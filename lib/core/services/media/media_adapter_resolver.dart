@@ -6,6 +6,8 @@ import '../model_spec/model_list_metadata_cache.dart';
 import '../model_spec/model_spec_resolver.dart';
 import '../../models/model_spec.dart';
 import 'adapters/chat_completion_images.dart';
+import 'adapters/imagineart_media.dart';
+import 'imagineart_models.dart';
 import 'adapters/gemini_omni_video.dart';
 import 'adapters/modelscope_media.dart';
 import 'adapters/new_api_video.dart';
@@ -60,6 +62,7 @@ class MediaAdapterResolver {
         NewApiVideoAdapter() => MediaApiProtocol.newApiVideo.label,
         OpenRouterMediaAdapter() => 'OpenRouter',
         ReplicateMediaAdapter() => 'Replicate',
+        ImagineArtMediaAdapter() => 'ImagineArt',
         FalMediaAdapter() => 'fal',
         KlingGatewayAdapter() => 'Kling',
         MiniMaxVideoAdapter() => 'MiniMax',
@@ -127,6 +130,12 @@ class MediaAdapterResolver {
       final model = ReplicateMediaModel.find(upstream);
       return model != null && model.mode == mode
           ? ReplicateMediaAdapter(model)
+          : null;
+    }
+    if (ImagineArtMediaModel.isHost(host)) {
+      final model = ImagineArtMediaModel.find(upstream);
+      return model != null && model.mode == mode
+          ? ImagineArtMediaAdapter(model)
           : null;
     }
     if (isModelScopeInferenceHost(host)) {
@@ -355,6 +364,7 @@ class MediaAdapterResolver {
       ChatCompletionImagesAdapter() => isGeminiImageModel(id),
       GeminiOmniVideoAdapter() => isGeminiOmniVideoModel(id),
       ReplicateMediaAdapter() ||
+      ImagineArtMediaAdapter() ||
       ZaiImagesAdapter() ||
       ZaiVideoAdapter() => true,
       ModelScopeImagesAdapter() =>

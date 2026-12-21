@@ -7,6 +7,7 @@ import '../media/fal_model_catalog.dart';
 import '../media/gemini_media_models.dart';
 import '../media/ark_media_models.dart';
 import '../media/replicate_models.dart';
+import '../media/imagineart_models.dart';
 import '../media/tokendance_media_protocol.dart';
 import '../media/openrouter_media_catalog.dart';
 import '../../models/media_creation.dart' show MediaMode;
@@ -482,6 +483,19 @@ class ModelSpecResolver {
             Modality.text,
             if (model.capabilities.maxReferences > 0) Modality.image,
           ],
+          output: [video ? Modality.video : Modality.image],
+          abilities: const [],
+        );
+        sources[ModelSpecField.type] = SpecSource.vendor;
+      }
+    }
+    if (ImagineArtMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+      final model = ImagineArtMediaModel.find(upstreamId);
+      if (model != null) {
+        final video = model.mode == MediaMode.video;
+        base = base.copyWith(
+          type: video ? ModelType.video : ModelType.image,
+          input: [Modality.text],
           output: [video ? Modality.video : Modality.image],
           abilities: const [],
         );
