@@ -2262,6 +2262,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupPageBackupNow => '立即备份';
 
   @override
+  String get lanTitle => '局域网同步';
+
+  @override
+  String get lanHint =>
+      '请连接同一可信局域网。两端将按各自的备份范围交换加密备份并合并，可能包含密钥。只与自己的设备配对，配对码 2 分钟内有效。';
+
+  @override
+  String get lanHost => '创建配对码';
+
+  @override
+  String get lanJoin => '加入并同步';
+
+  @override
+  String get lanCode => '配对码';
+
+  @override
+  String get lanPack => '正在准备加密备份…';
+
+  @override
+  String get lanSend => '正在双向传输备份…';
+
+  @override
+  String get lanMerge => '正在合并并等待另一台设备确认…';
+
+  @override
+  String get lanError => '未能确认同步完成。请检查网络、防火墙和配对码。如果已开始合并，请先核对两端数据再重试。';
+
+  @override
   String get backupPageLocalBackup => '本地备份';
 
   @override
@@ -22119,6 +22147,34 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get backupPageBackupNow => '立即备份';
+
+  @override
+  String get lanTitle => '局域网同步';
+
+  @override
+  String get lanHint =>
+      '请连接同一可信局域网。两端将按各自的备份范围交换加密备份并合并，可能包含密钥。只与自己的设备配对，配对码 2 分钟内有效。';
+
+  @override
+  String get lanHost => '创建配对码';
+
+  @override
+  String get lanJoin => '加入并同步';
+
+  @override
+  String get lanCode => '配对码';
+
+  @override
+  String get lanPack => '正在准备加密备份…';
+
+  @override
+  String get lanSend => '正在双向传输备份…';
+
+  @override
+  String get lanMerge => '正在合并并等待另一台设备确认…';
+
+  @override
+  String get lanError => '未能确认同步完成。请检查网络、防火墙和配对码。如果已开始合并，请先核对两端数据再重试。';
 
   @override
   String get backupPageLocalBackup => '本地备份';
@@ -41989,6 +42045,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backupPageBackupNow => '立即備份';
+
+  @override
+  String get lanTitle => '區域網路同步';
+
+  @override
+  String get lanHint =>
+      '請連線至同一個可信任的區域網路。兩端會依各自的備份範圍交換並合併加密備份，其中可能包含金鑰。只與自己的裝置配對，配對碼 2 分鐘內有效。';
+
+  @override
+  String get lanHost => '建立配對碼';
+
+  @override
+  String get lanJoin => '加入並同步';
+
+  @override
+  String get lanCode => '配對碼';
+
+  @override
+  String get lanPack => '正在準備加密備份…';
+
+  @override
+  String get lanSend => '正在雙向傳輸備份…';
+
+  @override
+  String get lanMerge => '正在合併並等待另一部裝置確認…';
+
+  @override
+  String get lanError => '未能確認同步完成。請檢查網路、防火牆和配對碼。如果已開始合併，請先核對兩端資料再重試。';
 
   @override
   String get backupPageLocalBackup => '本機備份';
