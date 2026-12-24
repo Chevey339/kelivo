@@ -11209,10 +11209,10 @@ abstract class AppLocalizations {
   /// **'Could not change the window’s always-on-top state.'**
   String get desktopWindowPinError;
 
-  /// Tip under the Linux title-bar toggle warning that window buttons are also hidden and the window manager must be used.
+  /// Tip under the Linux title-bar toggle explaining that the app draws the title bar and window buttons in place of the system title bar, and that dragging the title bar moves the window.
   ///
   /// In en, this message translates to:
-  /// **'Also hides window buttons. Use your window manager to move, resize, and close the window.'**
+  /// **'Hides the system title bar and draws the title bar and window buttons inside the app. Drag the title bar to move the window.'**
   String get linuxHideTitleBarDescription;
 
   /// Error snackbar shown when changing the Linux title bar fails.

@@ -6062,7 +6062,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get linuxHideTitleBarDescription =>
-      '창 버튼도 함께 숨겨집니다. 창 이동, 크기 조정, 닫기는 창 관리자를 사용하세요.';
+      '시스템 제목 표시줄을 숨기고 앱에서 제목 표시줄과 창 버튼을 직접 그립니다. 제목 표시줄을 드래그하면 창을 이동할 수 있습니다.';
 
   @override
   String get linuxHideTitleBarError => '제목 표시줄을 변경할 수 없습니다. 다시 시도하세요.';

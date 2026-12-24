@@ -6300,7 +6300,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get linuxHideTitleBarDescription =>
-      'Pencere düğmelerini de gizler. Pencereyi taşımak, yeniden boyutlandırmak ve kapatmak için pencere yöneticinizi kullanın.';
+      'Sistem başlık çubuğunu gizler; başlık çubuğunu ve pencere düğmelerini uygulamanın içinde çizer. Pencereyi taşımak için başlık çubuğunu sürükleyin.';
 
   @override
   String get linuxHideTitleBarError =>

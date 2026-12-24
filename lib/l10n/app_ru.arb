@@ -1848,7 +1848,7 @@
   "desktopPinWindow": "Держать окно поверх других",
   "desktopUnpinWindow": "Открепить окно",
   "desktopWindowPinError": "Не удалось изменить режим «поверх всех окон» для окна.",
-  "linuxHideTitleBarDescription": "Также скрывает кнопки окна. Используйте оконный менеджер для перемещения, изменения размера и закрытия окна.",
+  "linuxHideTitleBarDescription": "Скрывает системный заголовок окна, а заголовок и кнопки окна рисует внутри приложения. Перетаскивайте заголовок, чтобы переместить окно.",
   "linuxHideTitleBarError": "Не удалось изменить заголовок окна. Попробуйте ещё раз.",
   "displaySettingsPageTrayTitle": "Системный трей",
   "displaySettingsPageTrayShowTrayTitle": "Показывать значок в трее",
