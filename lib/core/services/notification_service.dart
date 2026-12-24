@@ -111,11 +111,15 @@ class NotificationService {
         guid: '12bca841-3421-4e09-8e47-1ed7f2c23911',
       ),
     );
-    final initialized = await _plugin.initialize(
+    final result = await _plugin.initialize(
       settings: init,
       onDidReceiveNotificationResponse: _handleNotificationResponse,
     );
-    if (initialized == false) {
+    // iOS and macOS return the permission request result. Deferring the
+    // request at startup yields false even when permission is already granted.
+    if (result == false &&
+        defaultTargetPlatform != TargetPlatform.iOS &&
+        defaultTargetPlatform != TargetPlatform.macOS) {
       throw StateError('Notification initialization failed');
     }
 
