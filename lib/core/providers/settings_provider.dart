@@ -1,3 +1,4 @@
+import '../services/model_spec/llamacpp_discovery.dart';
 import '../services/media/fal_model_catalog.dart';
 import '../services/media/replicate_models.dart';
 import '../services/media/modelscope_models.dart';
@@ -1883,7 +1884,19 @@ class SettingsProvider extends ChangeNotifier {
       } catch (_) {}
     }
 
+    for (final config in _providerConfigs.values) {
+      if (config.enabled) config.llamaCatalog?.start(config, notifyListeners);
+    }
     notifyListeners();
+  }
+
+  void refreshLlamaCppIfStale() {
+    for (final config in _providerConfigs.values) {
+      final catalog = config.llamaCatalog;
+      if (config.enabled && catalog != null && catalog.stale) {
+        unawaited(catalog.refresh(config));
+      }
+    }
   }
 
   Future<void> setGlobalProxyEnabled(bool v) async {
@@ -3831,6 +3844,9 @@ class SettingsProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    for (final config in _providerConfigs.values) {
+      config.llamaCatalog?.retire();
+    }
     _pendingStixLoad = null;
     unawaited(_mediaBalanceSubscription?.cancel());
     _balanceRefresh?.dispose();
@@ -3939,7 +3955,7 @@ class SettingsProvider extends ChangeNotifier {
     int tokens,
   ) async {
     final current = _providerConfigs[key];
-    if (current == null) return;
+    if (current == null || requestConfig.isLlamaCpp) return;
     final route = requestConfig.contextWindowRoute(modelId);
     if (route != current.contextWindowRoute(modelId) ||
         current.learnedContextWindows[route] == tokens) {
@@ -3963,12 +3979,24 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   Future<void> setProviderConfig(String key, ProviderConfig config) async {
+    if (config.llamaCatalog?.retired == true) {
+      config = ProviderConfig.fromJson(config.toJson());
+    }
+    final previous = _providerConfigs[key]?.llamaCatalog;
+    final catalog = config.llamaCatalog;
+    if (previous != catalog) previous?.retire();
     _pendingProviderSaves++;
     _providerConfigs[key] = config;
     notifyListeners();
     try {
       final map = _providerConfigs.map((k, v) => MapEntry(k, v.toJson()));
       await _preferences.setString(_providerConfigsKey, jsonEncode(map));
+      if (catalog != null &&
+          catalog != previous &&
+          config.enabled &&
+          _providerConfigs[key]?.llamaCatalog == catalog) {
+        catalog.start(config, notifyListeners);
+      }
     } catch (_) {
       if (identical(_providerConfigs[key], config)) {
         _failedProviderSaves[key] = config;
@@ -3985,8 +4013,13 @@ class SettingsProvider extends ChangeNotifier {
         for (final failed in _failedProviderSaves.entries) {
           if (!identical(_providerConfigs[failed.key], failed.value)) continue;
           final entry = saved[failed.key];
+          failed.value.llamaCatalog?.retire();
           if (entry is Map<String, dynamic>) {
-            _providerConfigs[failed.key] = ProviderConfig.fromJson(entry);
+            final config = ProviderConfig.fromJson(entry);
+            _providerConfigs[failed.key] = config;
+            if (config.enabled) {
+              config.llamaCatalog?.start(config, notifyListeners);
+            }
           } else {
             _providerConfigs.remove(failed.key);
           }
@@ -4369,6 +4402,7 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> removeProviderConfig(String key) async {
     final removed = _providerConfigs.remove(key);
     if (removed == null) return;
+    removed.llamaCatalog?.retire();
     final clearMetadata = ModelListMetadataCache.instance.clearProvider(
       removed.id,
     );
@@ -8092,12 +8126,62 @@ class ProviderConfig {
   final String? projectId; // google vertex ai only
   // Google Vertex AI via service account JSON (paste or import)
   final String? serviceAccountJson; // google vertex ai only
-  final List<String> models;
+  late final LlamaCppCatalog? llamaCatalog;
+  bool get isLlamaCpp => llamaCatalog != null;
+  final List<String> _models;
+
+  List<String> get models {
+    final catalog = llamaCatalog;
+    if (catalog == null) return _models;
+    final live = catalog.entries;
+    final keys = <String>{...live.keys, ...modelOverrides.keys};
+    return [
+      for (final key in keys)
+        if (live[_wireId(key)]?.available == true) key,
+    ];
+  }
+
+  String _wireId(String key) {
+    final raw = modelOverrides[key];
+    return raw is Map ? ModelSpecOverride.readApiModelId(raw) ?? key : key;
+  }
+
+  bool _sameConnection(ProviderConfig other) =>
+      id == other.id &&
+      enabled == other.enabled &&
+      baseUrl == other.baseUrl &&
+      apiKey == other.apiKey &&
+      multiKeyEnabled == other.multiKeyEnabled &&
+      const DeepCollectionEquality().equals(
+        customHeaders,
+        other.customHeaders,
+      ) &&
+      const DeepCollectionEquality().equals(apiKeys, other.apiKeys) &&
+      keyManagement == other.keyManagement &&
+      proxyEnabled == other.proxyEnabled &&
+      proxyType == other.proxyType &&
+      proxyHost == other.proxyHost &&
+      proxyPort == other.proxyPort &&
+      proxyUsername == other.proxyUsername &&
+      proxyPassword == other.proxyPassword;
+
   // Keep user choices separate from the catalog refreshed by OAuth discovery.
   // Retain disabled IDs even if a model temporarily disappears from that catalog.
   final Set<String> disabledModels;
   Iterable<String> get enabledModels =>
       models.where((id) => !disabledModels.contains(id));
+
+  /// Background tasks may run immediately after loading preferences, before
+  /// the first automatic discovery has populated this session.
+  Future<bool> canRunScheduledModel(String modelId) async {
+    if (!enabled || disabledModels.contains(modelId)) return false;
+    final catalog = llamaCatalog;
+    if (catalog != null && catalog.stale && !await catalog.refresh(this)) {
+      return false;
+    }
+    return isModelEnabled(modelId);
+  }
+
   bool isModelEnabled(String modelId) =>
       models.contains(modelId) && !disabledModels.contains(modelId);
   // Per-model overrides (by logical model key).
@@ -8237,7 +8321,7 @@ class ProviderConfig {
     this.autoVersionDisabled = false,
     this.providerType,
     this.chatPath,
-    this.useResponseApi,
+    bool? useResponseApi,
     this.promptCacheKeyEnabled = false,
     this.priceRate = 1,
     this.topUpRate,
@@ -8246,7 +8330,9 @@ class ProviderConfig {
     this.location,
     this.projectId,
     this.serviceAccountJson,
-    this.models = const [],
+    this._models = const [],
+    bool llamaCpp = false,
+    ProviderConfig? previous,
     this.disabledModels = const {},
     this.modelOverrides = const {},
     this.defaultContextWindow,
@@ -8277,7 +8363,13 @@ class ProviderConfig {
     this.balanceRefreshOnReply,
     this.claudePromptCachingEnabled = false,
     this.claudePromptCachingTtl = claudePromptCachingTtl5m,
-  });
+  }) : useResponseApi = llamaCpp ? false : useResponseApi {
+    llamaCatalog = !llamaCpp || isOAuth || kind != ProviderKind.openai
+        ? null
+        : previous != null && previous.isLlamaCpp && _sameConnection(previous)
+        ? previous.llamaCatalog
+        : LlamaCppCatalog();
+  }
 
   // Sentinel for copyWith nullability control (allow explicit null set)
   static const Object _sentinel = Object();
@@ -8314,6 +8406,7 @@ class ProviderConfig {
     String? location,
     String? projectId,
     String? serviceAccountJson,
+    bool? llamaCpp,
     List<String>? models,
     Set<String>? disabledModels,
     Map<String, dynamic>? modelOverrides,
@@ -8375,7 +8468,9 @@ class ProviderConfig {
     location: location ?? this.location,
     projectId: projectId ?? this.projectId,
     serviceAccountJson: serviceAccountJson ?? this.serviceAccountJson,
-    models: models ?? this.models,
+    previous: this,
+    llamaCpp: llamaCpp ?? isLlamaCpp,
+    models: isLlamaCpp ? _models : models ?? _models,
     disabledModels: disabledModels ?? this.disabledModels,
     modelOverrides: modelOverrides ?? this.modelOverrides,
     defaultContextWindow: identical(defaultContextWindow, _sentinel)
@@ -8450,7 +8545,8 @@ class ProviderConfig {
     'location': location,
     'projectId': projectId,
     'serviceAccountJson': serviceAccountJson,
-    'models': models,
+    if (isLlamaCpp) 'llamaCpp': true,
+    'models': _models,
     'disabledModels': disabledModels.toList(),
     'modelOverrides': modelOverrides,
     if (!requestBudget.isEmpty) 'requestBudget': requestBudget.toJson(),
@@ -8490,6 +8586,7 @@ class ProviderConfig {
     enabled: json['enabled'] as bool? ?? true,
     name: json['name'] as String? ?? '',
     apiKey: json['apiKey'] as String? ?? '',
+    llamaCpp: json['llamaCpp'] == true,
     oauthProvider: json['oauthProvider'] == null
         ? null
         : OAuthProvider.values.byName(json['oauthProvider'] as String),

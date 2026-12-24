@@ -215,6 +215,9 @@ class ModelSpecResolver {
   }) {
     cfg = cfg.forModelProtocol(modelKey);
     final rawOverride = _rawOverride(cfg, modelKey);
+    if (cfg.isLlamaCpp) {
+      return _llamaCpp(cfg, modelKey, displayName, rawOverride);
+    }
     final catalogVersion = _catalog.version;
     final fingerprint = Object.hash(
       _fingerprint(cfg, displayName),
@@ -259,6 +262,87 @@ class ModelSpecResolver {
     if (_catalog.version != _seenCatalogVersion) {
       invalidate();
     }
+  }
+
+  // Local aliases can have the same names as unrelated hosted models.
+  // Never apply name guesses, hosted vendor rules or learned alias limits.
+  ResolvedModelSpec _llamaCpp(
+    ProviderConfig cfg,
+    String key,
+    String? name,
+    Object? raw,
+  ) {
+    final ov = raw is Map
+        ? ModelSpecOverride.fromJson(raw)
+        : const ModelSpecOverride();
+    final catalog = cfg.llamaCatalog!;
+    final info = catalog.failure == null
+        ? catalog.entries[ov.apiModelId ?? key]
+        : null;
+    final runtime = info?.runtime;
+    final effort = info != null && info.efforts.isNotEmpty;
+    final base = ModelSpec(
+      id: key,
+      displayName: name ?? key,
+      contextWindow: runtime ?? cfg.defaultContextWindow,
+      input: [
+        Modality.text,
+        if (info?.vision == true) Modality.image,
+        if (info?.video == true) Modality.video,
+      ],
+      remoteImageUrls: false,
+      abilities: [
+        if (info?.supportsTools == true) ModelAbility.tool,
+        if (effort) ModelAbility.reasoning,
+      ],
+      reasoning: effort
+          ? ReasoningSpec(
+              dialect: ReasoningDialect.openaiReasoningEffort,
+              levels: info.efforts,
+              canDisable: info.canDisable,
+            )
+          : const ReasoningSpec(),
+    );
+    final sources = <ModelSpecField, SpecSource>{
+      if (info?.vision != null || info?.video != null)
+        ModelSpecField.input: SpecSource.vendor,
+      if (info?.supportsTools != null || info?.reasoningEffort != null)
+        ModelSpecField.abilities: SpecSource.vendor,
+      if (effort) ...{
+        ModelSpecField.reasoningDialect: SpecSource.vendor,
+        ModelSpecField.reasoningLevels: SpecSource.vendor,
+        ModelSpecField.reasoningCanDisable: SpecSource.vendor,
+      },
+      if (runtime != null)
+        ModelSpecField.contextWindow: SpecSource.vendor
+      else if (cfg.defaultContextWindow != null)
+        ModelSpecField.contextWindow: SpecSource.providerDefault,
+    };
+    var spec = ov.applyTo(base, applyDisplayName: true);
+    _markOverrideSources(ov, sources);
+    if (effort && ov.reasoning != null) {
+      // An override can narrow the choices. Keep unsupported saved levels
+      // dormant until a worker that accepts them is available again.
+      final levels = spec.reasoning.levels
+          .where(info.efforts.contains)
+          .toList();
+      spec = spec.copyWith(
+        reasoning: spec.reasoning.copyWith(
+          levels: levels.isEmpty ? info.efforts : levels,
+          canDisable: spec.reasoning.canDisable && info.canDisable,
+        ),
+      );
+    }
+    if (runtime != null && (spec.contextWindow ?? 0) > runtime) {
+      spec = spec.copyWith(contextWindow: runtime);
+      sources[ModelSpecField.contextWindow] = SpecSource.vendor;
+    }
+    return ResolvedModelSpec(
+      spec: spec,
+      base: base,
+      override: ov,
+      sources: sources,
+    );
   }
 
   ResolvedModelSpec _resolveUncached(

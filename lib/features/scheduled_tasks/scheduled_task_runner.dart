@@ -74,7 +74,7 @@ Future<Map<String, Object?>> runScheduledTask(
       : null;
   if (modelOverride != null) {
     final config = settings.getProviderConfig(modelOverride.providerKey);
-    if (!config.enabled || !config.isModelEnabled(modelOverride.modelId)) {
+    if (!await config.canRunScheduledModel(modelOverride.modelId)) {
       throw StateError('model_missing');
     }
   }

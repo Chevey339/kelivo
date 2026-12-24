@@ -434,6 +434,19 @@ class ChatApiService {
       ]);
       checkRequestTimeout(sessionToken);
       if (sessionToken.isCancelled) return;
+      // A saved choice can be used before startup discovery has finished.
+      // Resolve it against this worker's levels before shaping the request.
+      final catalog = config.llamaCatalog;
+      if (catalog != null &&
+          config.enabled &&
+          catalog.stale &&
+          reasoning.level != ReasoningLevel.auto) {
+        if (!await catalog.refresh(config)) {
+          throw catalog.failure ?? StateError('llama.cpp');
+        }
+        checkRequestTimeout(sessionToken);
+        if (sessionToken.isCancelled) return;
+      }
       if (textOnly) {
         config = _textOnlyConfig(config, modelId);
       } else if (builtInToolMode == BuiltInToolMode.none) {
@@ -744,6 +757,9 @@ class ChatApiService {
         providerHttpClient(
           config,
           cancelToken: cancelToken,
+          logMode: config.isLlamaCpp
+              ? HttpLogMode.disabled
+              : HttpLogMode.standard,
           onRequestDispatched: onRequestDispatched == null
               ? null
               : (request) {

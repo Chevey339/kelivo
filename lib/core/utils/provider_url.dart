@@ -1,4 +1,5 @@
 import '../providers/settings_provider.dart';
+import '../services/model_spec/llamacpp_discovery.dart';
 import '../services/api/builtin_tools.dart';
 
 enum UrlError { empty, invalid }
@@ -94,6 +95,11 @@ String resolveRequestUrl(
   String? modelId,
   bool stream = true,
 }) {
+  if (c.isLlamaCpp) {
+    final base = llamaCppBaseUrl(c.baseUrl);
+    if (base == null) throw LlamaCppFailure.invalid;
+    return '$base/chat/completions';
+  }
   final base = c.baseUrl.endsWith('/')
       ? c.baseUrl.substring(0, c.baseUrl.length - 1)
       : c.baseUrl;

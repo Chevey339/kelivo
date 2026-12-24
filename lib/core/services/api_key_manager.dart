@@ -103,7 +103,9 @@ class ApiKeyManager {
         if (selected.key != null) return selected.key!.key;
       }
     } catch (_) {}
-    if (provider.apiKey.trim().isNotEmpty) return provider.apiKey;
+    if (provider.isLlamaCpp || provider.apiKey.trim().isNotEmpty) {
+      return provider.apiKey;
+    }
     final uri = Uri.tryParse(provider.baseUrl);
     if (uri == null || uri.scheme != 'https' || uri.port != 443) {
       return provider.apiKey;

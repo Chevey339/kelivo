@@ -64,11 +64,11 @@ class ScheduledTaskTextExecutor implements ScheduledTaskPreparation {
     return conversation;
   }
 
-  ({String providerKey, String modelId}) _model(
+  Future<({String providerKey, String modelId})> _model(
     ScheduledTask task,
     Assistant assistant,
     Conversation? conversation,
-  ) {
+  ) async {
     final inherited = resolveChatModel(
       settings,
       assistant: assistant,
@@ -80,7 +80,7 @@ class ScheduledTaskTextExecutor implements ScheduledTaskPreparation {
       throw StateError('model_missing');
     }
     final config = settings.getProviderConfig(providerKey);
-    if (!config.enabled || !config.isModelEnabled(modelId)) {
+    if (!await config.canRunScheduledModel(modelId)) {
       throw StateError('model_missing');
     }
     return (providerKey: providerKey, modelId: modelId);
@@ -90,7 +90,7 @@ class ScheduledTaskTextExecutor implements ScheduledTaskPreparation {
   Future<String> revision(ScheduledTask task) async {
     final assistant = _assistant(task);
     final conversation = _conversation(task);
-    final model = _model(task, assistant, conversation);
+    final model = await _model(task, assistant, conversation);
     final chatRevision = conversation == null
         ? null
         : await chat.chatRepositoryOrNull!.scheduledContextRevision(
@@ -148,7 +148,7 @@ class ScheduledTaskTextExecutor implements ScheduledTaskPreparation {
     if (isBusy(task)) throw StateError('in_flight');
     final assistant = _assistant(task);
     final conversation = _conversation(task);
-    final model = _model(task, assistant, conversation);
+    final model = await _model(task, assistant, conversation);
     final before = await revision(task);
     final messages = await buildContext(
       task,

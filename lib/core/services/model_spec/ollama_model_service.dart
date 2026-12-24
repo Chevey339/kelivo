@@ -417,7 +417,8 @@ class OllamaModelService {
   /// Private addresses are only candidates; an Ollama API response must still
   /// be recognized. Do not probe arbitrary public OpenAI-compatible services.
   static Uri? apiRoot(ProviderConfig config) {
-    if (config.isOAuth ||
+    if (config.isLlamaCpp ||
+        config.isOAuth ||
         ProviderConfig.classify(config.id, explicitType: config.providerType) !=
             ProviderKind.openai) {
       return null;
