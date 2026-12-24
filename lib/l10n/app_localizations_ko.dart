@@ -5930,6 +5930,25 @@ class AppLocalizationsKo extends AppLocalizations {
       '끄면 채팅에서 사고 과정 카드가 숨겨집니다.';
 
   @override
+  String get displaySettingsShowThinkingTranslation => '사고 번역 버튼 표시';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      '각 사고 단계 뒤에 번역 버튼을 표시합니다. 버튼을 탭할 때만 해당 단계가 번역 모델로 전송됩니다.';
+
+  @override
+  String get reasoningTranslationStart => '이 사고 단계 번역';
+
+  @override
+  String get reasoningTranslationCollapse => '번역 숨기기';
+
+  @override
+  String get reasoningTranslationExpand => '번역 보기';
+
+  @override
+  String get reasoningTranslationRetry => '다시 번역';
+
+  @override
   String get displaySettingsPageShowToolCardsTitle => '도구 카드 표시';
 
   @override

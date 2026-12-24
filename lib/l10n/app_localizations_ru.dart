@@ -6178,6 +6178,26 @@ class AppLocalizationsRu extends AppLocalizations {
       'Если выключено, карточки рассуждений скрыты в чате.';
 
   @override
+  String get displaySettingsShowThinkingTranslation =>
+      'Показывать кнопку перевода рассуждений';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      'Показывать кнопку перевода после каждого шага рассуждения. Только при нажатии на неё этот шаг отправляется модели перевода.';
+
+  @override
+  String get reasoningTranslationStart => 'Перевести этот шаг рассуждения';
+
+  @override
+  String get reasoningTranslationCollapse => 'Скрыть перевод';
+
+  @override
+  String get reasoningTranslationExpand => 'Показать перевод';
+
+  @override
+  String get reasoningTranslationRetry => 'Перевести заново';
+
+  @override
   String get displaySettingsPageShowToolCardsTitle =>
       'Показывать карточки инструментов';
 

@@ -6090,6 +6090,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'When off, thinking-process cards are hidden in chat.';
 
   @override
+  String get displaySettingsShowThinkingTranslation =>
+      'Show thinking translation button';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      'Show a translate button after each thinking step. Only tapping it sends that step to the translation model.';
+
+  @override
+  String get reasoningTranslationStart => 'Translate this thinking step';
+
+  @override
+  String get reasoningTranslationCollapse => 'Hide translation';
+
+  @override
+  String get reasoningTranslationExpand => 'Show translation';
+
+  @override
+  String get reasoningTranslationRetry => 'Translate again';
+
+  @override
   String get displaySettingsPageShowToolCardsTitle => 'Show Tool Cards';
 
   @override

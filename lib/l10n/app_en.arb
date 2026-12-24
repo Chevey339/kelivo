@@ -3355,6 +3355,30 @@
   "displaySettingsPageShowTokenStatsSubtitle": "Show token usage and message count",
   "displaySettingsPageShowThinkingCardsTitle": "Show Thinking Cards",
   "displaySettingsPageShowThinkingCardsSubtitle": "When off, thinking-process cards are hidden in chat.",
+  "displaySettingsShowThinkingTranslation": "Show thinking translation button",
+  "@displaySettingsShowThinkingTranslation": {
+    "description": "Switch directly below Show Thinking Cards in mobile Chat Item Display and desktop Preferences. Shows a button for manually translating an individual reasoning step. It does not start translation."
+  },
+  "displaySettingsThinkingTranslationHint": "Show a translate button after each thinking step. Only tapping it sends that step to the translation model.",
+  "@displaySettingsThinkingTranslationHint": {
+    "description": "Info tooltip for the thinking translation switch in mobile and desktop display settings. Explains when the button appears and what text is sent on demand."
+  },
+  "reasoningTranslationStart": "Translate this thinking step",
+  "@reasoningTranslationStart": {
+    "description": "Tooltip and accessibility label for the translate icon in the heading of a completed thinking step in chat. Translates only that step."
+  },
+  "reasoningTranslationCollapse": "Hide translation",
+  "@reasoningTranslationCollapse": {
+    "description": "Compact action at the bottom right of a thinking step, also the tooltip for its active translate icon. Folds only the translation and keeps the original in its current state."
+  },
+  "reasoningTranslationExpand": "Show translation",
+  "@reasoningTranslationExpand": {
+    "description": "Compact label next to the translation icon in the thinking step header. Reopens a folded translation without sending a new request."
+  },
+  "reasoningTranslationRetry": "Translate again",
+  "@reasoningTranslationRetry": {
+    "description": "Tooltip for the refresh icon beside Copy under a translated thinking step. Translates the current step again in the selected language."
+  },
   "displaySettingsPageShowToolCardsTitle": "Show Tool Cards",
   "displaySettingsPageShowToolCardsSubtitle": "When off, tool-use cards are hidden in chat.",
   "displaySettingsShowReasoningLevelBadge": "Show reasoning level on the button",

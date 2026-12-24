@@ -6141,6 +6141,26 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kapalıyken düşünme süreci kartları sohbette gizlenir.';
 
   @override
+  String get displaySettingsShowThinkingTranslation =>
+      'Düşünme çevirisi düğmesini göster';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      'Her düşünme adımından sonra bir çeviri düğmesi göster. Yalnızca dokunulduğunda o adım çeviri modeline gönderilir.';
+
+  @override
+  String get reasoningTranslationStart => 'Bu düşünme adımını çevir';
+
+  @override
+  String get reasoningTranslationCollapse => 'Çeviriyi gizle';
+
+  @override
+  String get reasoningTranslationExpand => 'Çeviriyi göster';
+
+  @override
+  String get reasoningTranslationRetry => 'Yeniden çevir';
+
+  @override
   String get displaySettingsPageShowToolCardsTitle => 'Araç Kartlarını Göster';
 
   @override

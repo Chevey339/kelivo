@@ -10951,6 +10951,42 @@ abstract class AppLocalizations {
   /// **'When off, thinking-process cards are hidden in chat.'**
   String get displaySettingsPageShowThinkingCardsSubtitle;
 
+  /// Switch directly below Show Thinking Cards in mobile Chat Item Display and desktop Preferences. Shows a button for manually translating an individual reasoning step. It does not start translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Show thinking translation button'**
+  String get displaySettingsShowThinkingTranslation;
+
+  /// Info tooltip for the thinking translation switch in mobile and desktop display settings. Explains when the button appears and what text is sent on demand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a translate button after each thinking step. Only tapping it sends that step to the translation model.'**
+  String get displaySettingsThinkingTranslationHint;
+
+  /// Tooltip and accessibility label for the translate icon in the heading of a completed thinking step in chat. Translates only that step.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate this thinking step'**
+  String get reasoningTranslationStart;
+
+  /// Compact action at the bottom right of a thinking step, also the tooltip for its active translate icon. Folds only the translation and keeps the original in its current state.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide translation'**
+  String get reasoningTranslationCollapse;
+
+  /// Compact label next to the translation icon in the thinking step header. Reopens a folded translation without sending a new request.
+  ///
+  /// In en, this message translates to:
+  /// **'Show translation'**
+  String get reasoningTranslationExpand;
+
+  /// Tooltip for the refresh icon beside Copy under a translated thinking step. Translates the current step again in the selected language.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate again'**
+  String get reasoningTranslationRetry;
+
   /// Toggle row label in display settings that shows or hides tool-use cards in chat; tip uses the Subtitle key.
   ///
   /// In en, this message translates to:

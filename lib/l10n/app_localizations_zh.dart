@@ -5818,6 +5818,25 @@ class AppLocalizationsZh extends AppLocalizations {
       '关闭后，聊天中不再显示思考过程卡片';
 
   @override
+  String get displaySettingsShowThinkingTranslation => '显示思考翻译按钮';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      '思考结束后，在卡片上显示翻译按钮。点击时才会将这一段思考内容发送给翻译模型。';
+
+  @override
+  String get reasoningTranslationStart => '翻译这段思考';
+
+  @override
+  String get reasoningTranslationCollapse => '收起译文';
+
+  @override
+  String get reasoningTranslationExpand => '展开译文';
+
+  @override
+  String get reasoningTranslationRetry => '重新翻译';
+
+  @override
   String get displaySettingsPageShowToolCardsTitle => '显示工具卡片';
 
   @override
@@ -25891,6 +25910,25 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get displaySettingsPageShowThinkingCardsSubtitle =>
       '关闭后，聊天中不再显示思考过程卡片';
+
+  @override
+  String get displaySettingsShowThinkingTranslation => '显示思考翻译按钮';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      '思考结束后，在卡片上显示翻译按钮。点击时才会将这一段思考内容发送给翻译模型。';
+
+  @override
+  String get reasoningTranslationStart => '翻译这段思考';
+
+  @override
+  String get reasoningTranslationCollapse => '收起译文';
+
+  @override
+  String get reasoningTranslationExpand => '展开译文';
+
+  @override
+  String get reasoningTranslationRetry => '重新翻译';
 
   @override
   String get displaySettingsPageShowToolCardsTitle => '显示工具卡片';
@@ -45996,6 +46034,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get displaySettingsPageShowThinkingCardsSubtitle =>
       '關閉後，聊天中不再顯示思考過程卡片';
+
+  @override
+  String get displaySettingsShowThinkingTranslation => '顯示思考翻譯按鈕';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      '在每個思考步驟後顯示翻譯按鈕。只有點擊時才會將該步驟傳送給翻譯模型。';
+
+  @override
+  String get reasoningTranslationStart => '翻譯這段思考';
+
+  @override
+  String get reasoningTranslationCollapse => '收起譯文';
+
+  @override
+  String get reasoningTranslationExpand => '展開譯文';
+
+  @override
+  String get reasoningTranslationRetry => '重新翻譯';
 
   @override
   String get displaySettingsPageShowToolCardsTitle => '顯示工具卡片';

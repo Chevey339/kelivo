@@ -1,4 +1,3 @@
-import '../../../core/models/usage_event.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -8,22 +7,15 @@ import 'package:provider/provider.dart';
 
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/translation_language.dart';
-import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
-import '../../../core/services/api/chat_api_service.dart';
-import '../../../core/services/api/stream/stream_chunk.dart';
-import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/haptics.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../desktop/desktop_context_menu.dart';
 import '../../../desktop/desktop_glass_popover.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_text_button.dart';
-import '../../../shared/widgets/option_sheet.dart';
 import 'selection_panel.dart';
-import '../../home/utils/model_display_helper.dart';
-import '../../settings/widgets/language_select_sheet.dart';
+import 'translation_language_button.dart';
 import '../controllers/selection_translation_controller.dart';
 import 'quote_chip.dart' show selectionUsesDesktop;
 
@@ -34,66 +26,13 @@ Future<void> showSelectionTranslationPanel(
   required Rect anchor,
 }) async {
   final settings = context.read<SettingsProvider>();
-  final chat = context.read<ChatService>();
-  final conversation = chat.getConversation(message.conversationId);
-  final assistant = context
-      .read<AssistantProvider>()
-      .resolveConversationAssistant(conversation?.assistantId);
-  final current = resolveChatModel(
-    settings,
-    conversation: conversation,
-    assistant: assistant,
-  );
-  final providerKey = settings.translateModelProvider ?? current.providerKey;
-  final model = settings.translateModelId ?? current.modelId;
-  final prompt = settings.translatePrompt;
-  final reasoning = settings.translateGenerationReasoningFor(assistant);
-  final labels = AppLocalizations.of(context)!;
-  final controller = SelectionTranslationController(
+  final controller = SelectionTranslationController.forMessage(
+    context,
+    conversationId: message.conversationId,
+    messageId: message.id,
     text: text,
-    cancel: ChatApiService.cancelRequest,
-    request: (text, language, requestId) async* {
-      if (providerKey == null || model == null) {
-        throw StateError(labels.homePagePleaseSetupTranslateModel);
-      }
-      final stream = ChatApiService.sendMessageStream(
-        attribution: UsageAttribution(
-          UsagePurpose.translate,
-          conversationId: message.conversationId,
-          messageId: message.id,
-        ),
-        conversationId: message.conversationId,
-        config: settings.getProviderConfig(providerKey),
-        modelId: model,
-        messages: [
-          {
-            'role': 'user',
-            'content': formatTranslationPrompt(
-              prompt,
-              sourceText: text,
-              targetLanguage: language,
-            ),
-          },
-        ],
-        reasoning: reasoning,
-        requestId: requestId,
-        parseMarkdownImageLinks: false,
-      );
-      await for (final chunk in stream) {
-        if (chunk is TextDelta) yield chunk.text;
-      }
-    },
   );
-  final locale = Localizations.localeOf(context);
-  final preferred =
-      settings.translateTargetLang ??
-      (locale.languageCode == 'zh'
-          ? (locale.scriptCode == 'Hant' ? 'zh-TW' : 'zh-CN')
-          : locale.languageCode);
-  final initial = selectionTranslationLanguage(
-    settings.visibleTranslationLanguages,
-    preferred,
-  );
+  final initial = initialTranslationLanguage(context);
   Widget panel(BuildContext context) => SelectionResultPanel(
     controller: controller,
     initialLanguage: initial,
@@ -168,7 +107,6 @@ class SelectionResultPanel extends StatefulWidget {
 }
 
 class _SelectionResultPanelState extends State<SelectionResultPanel> {
-  final _languageAnchor = GlobalKey();
   late LanguageOption _language;
 
   @override
@@ -178,83 +116,14 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
     unawaited(widget.controller.translate(_language.displayName));
   }
 
-  Future<void> _selectLanguage() async {
-    final l10n = AppLocalizations.of(context)!;
-    final languages = context
-        .read<SettingsProvider>()
-        .visibleTranslationLanguages;
-    LanguageOption? selected;
-    if (selectionUsesDesktop) {
-      await showDesktopAnchoredMenu(
-        context,
-        anchorKey: _languageAnchor,
-        items: [
-          for (final language in languages)
-            DesktopContextMenuItem(
-              label: languageDisplayName(l10n, language),
-              checked: language.code == _language.code,
-              onTap: () => selected = language,
-            ),
-        ],
-      );
-    } else {
-      selected = await showOptionSheet<LanguageOption>(
-        context,
-        title: l10n.languageSelectSheetTitle,
-        selected: _language,
-        items: [
-          for (final language in languages)
-            OptionSheetItem(
-              value: language,
-              label: languageDisplayName(l10n, language),
-            ),
-        ],
-      );
-    }
-    final language = selected;
-    if (!mounted || language == null || language.code == _language.code) return;
-    setState(() => _language = language);
-    widget.onLanguageChanged?.call(_language);
-    unawaited(widget.controller.translate(_language.displayName));
-  }
-
-  Widget _languageButton(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: l10n.languageSelectSheetTitle,
-      child: IosCardPress(
-        key: _languageAnchor,
-        focusable: true,
-        baseColor: Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        padding: EdgeInsets.symmetric(
-          horizontal: 6,
-          vertical: selectionUsesDesktop ? 4 : 6,
-        ),
-        onTap: _selectLanguage,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                languageDisplayName(l10n, _language),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: selectionUsesDesktop ? 11 : 13,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(LucideIcons.chevronDown, size: 12, color: cs.onSurfaceVariant),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _languageButton() => TranslationLanguageButton(
+    language: _language,
+    onChanged: (language) {
+      setState(() => _language = language);
+      widget.onLanguageChanged?.call(language);
+      unawaited(widget.controller.translate(language.displayName));
+    },
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -368,7 +237,7 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
                   Expanded(
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: _languageButton(context),
+                      child: _languageButton(),
                     ),
                   ),
                   IosIconButton(
@@ -421,7 +290,7 @@ class _SelectionResultPanelState extends State<SelectionResultPanel> {
       return SelectionPanel(
         title: l10n.selectionTranslate,
         onClose: () => Navigator.of(context).pop(),
-        headerAction: _languageButton(context),
+        headerAction: _languageButton(),
         actions: Row(
           children: [
             Expanded(
