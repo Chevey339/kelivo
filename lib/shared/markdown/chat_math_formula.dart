@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart' as latex;
 
 import '../../core/providers/settings_provider.dart';
+import '../../core/services/fonts/stix_math_text.dart';
 import '../../theme/app_font_weights.dart';
 import '../widgets/export_capture_scope.dart';
 
@@ -42,6 +43,9 @@ class ChatMathFormula extends StatelessWidget {
     if (!_extended && font == ChatMathFont.standard) return fallback;
     final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
     final fonts = latex.MathTextFonts(
+      roman: font == ChatMathFont.stixTwo
+          ? StixMathText.family
+          : latex.MathTextFonts.latinModern.roman,
       fallback: [
         ?effectiveStyle.fontFamily,
         ...?effectiveStyle.fontFamilyFallback,

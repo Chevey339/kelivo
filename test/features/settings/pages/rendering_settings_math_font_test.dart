@@ -11,6 +11,23 @@ import 'package:provider/provider.dart';
 import '../../../support/business_test_harness.dart';
 
 void main() {
+  test('switching back to default wins while STIX is loading', () async {
+    final harness = await createBusinessTestHarness();
+    final settings = SettingsProvider(harness.preferences);
+    addTearDown(settings.dispose);
+    await settings.loaded;
+
+    final loading = settings.setChatMathFont(ChatMathFont.stixTwo);
+    await settings.setChatMathFont(ChatMathFont.standard);
+    await loading;
+
+    expect(settings.chatMathFont, ChatMathFont.standard);
+    final reloaded = SettingsProvider(BusinessPreferences(harness.repository));
+    addTearDown(reloaded.dispose);
+    await reloaded.loaded;
+    expect(reloaded.chatMathFont, ChatMathFont.standard);
+  });
+
   test('chat math font survives a restart and provider copies', () async {
     final harness = await createBusinessTestHarness();
     final settings = SettingsProvider(harness.preferences);
