@@ -1,3 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:Kelivo/core/models/compression_config.dart';
+import 'package:Kelivo/core/utils/token_estimator.dart';
 import 'package:Kelivo/core/models/native_compaction.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/request_history_context.dart';
@@ -36,6 +41,108 @@ void main() {
       }
     },
   );
+
+  test('MP4 padding cannot trigger compression on send or replay', () async {
+    const kind = ProviderKind.openai;
+    const budget = CompressionInputBudget(window: 196608, output: 4096);
+    const config = CompressionConfig();
+    // Append an ISO BMFF free box without changing any frame data.
+    final clip = Uint8List(1727);
+    final padding = Uint8List(600000 - clip.length);
+    ByteData.sublistView(padding).setUint32(0, padding.length);
+    padding.setRange(4, 8, ascii.encode('free'));
+    Map<String, dynamic> body(
+      List<int> bytes, {
+      bool replay = false,
+      String text = 'Describe',
+    }) => {
+      'messages': [
+        {
+          'role': 'user',
+          'content': [
+            {'type': 'text', 'text': text},
+            {
+              'type': 'video_url',
+              'video_url': {
+                'url': 'data:video/mp4;base64,${base64Encode(bytes)}',
+              },
+            },
+          ],
+        },
+        if (replay) ...[
+          {'role': 'assistant', 'content': 'A clip'},
+          {'role': 'user', 'content': 'What color?'},
+        ],
+      ],
+    };
+    final padded = [...clip, ...padding];
+    for (final replay in [false, true]) {
+      final short = body(clip, replay: replay);
+      final large = body(padded, replay: replay);
+      final estimate = estimateRequestInput(short, kind);
+      expect(plainRequestBelowThreshold(short, 146145), isFalse);
+      expect(estimate, greaterThan(estimateImageTokens(kind)));
+      expect(await estimateRequestInputAsync(large, kind), estimate);
+      expect(budget.shouldTrigger(estimate, config), isFalse);
+      expect(
+        await estimateSentRequestTotal(utf8.encode(jsonEncode(large)), kind, 8),
+        estimate + 2,
+      );
+    }
+    final base = estimateRequestInput(body(clip, text: ''), kind);
+    for (final tokens in [146144, 146145]) {
+      final estimated = estimateRequestInput(
+        body(padded, text: 'x' * (4 * (tokens - base))),
+        kind,
+      );
+      expect(estimated, tokens);
+      expect(budget.shouldTrigger(estimated, config), tokens == 146145);
+    }
+  });
+
+  test('video parts use the same visual allowance as unknown-size images', () {
+    int count(Map part) => estimateRequestInput({
+      'input': [part],
+    }, ProviderKind.google);
+    final image = count({
+      'type': 'image_url',
+      'image_url': {'url': 'data:image/png;base64,AAAA'},
+    });
+    expect(
+      image,
+      estimateTokens(
+            jsonEncode({
+              'input': ['[image]'],
+            }),
+          ) +
+          estimateImageTokens(ProviderKind.google),
+    );
+    for (final part in [
+      {'type': 'input_video_reference', 'file_id': 'file-1'},
+      {
+        'inlineData': {'mimeType': 'video/mp4', 'data': 'A' * 10000},
+      },
+      {
+        'inline_data': {'mime_type': 'video/mov', 'data': 'A' * 10000},
+      },
+      {
+        'fileData': {'mimeType': 'video/*', 'fileUri': 'https://example.org/v'},
+      },
+      {
+        'type': 'video_url',
+        'video_url': {'url': 'https://example.org/v'},
+      },
+    ]) {
+      expect(count(part), image);
+      expect(
+        plainRequestBelowThreshold({
+          'input': [part],
+        }, 100000),
+        isFalse,
+      );
+    }
+    expect(count({'type': 'text', 'text': 'x' * 10000}), greaterThan(image));
+  });
 
   test('native transport bytes do not count as prompt text', () {
     Map<String, dynamic> request(String encoded) => {

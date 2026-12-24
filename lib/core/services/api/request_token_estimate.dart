@@ -9,6 +9,21 @@ Future<int> estimateRequestInputAsync(
   ProviderKind kind,
 ) => Isolate.run(() => estimateRequestInput(body, kind));
 
+bool _isVideo(Map part) {
+  if (part['type'] == 'video_url' || part['type'] == 'input_video_reference') {
+    return true;
+  }
+  final media =
+      part['inlineData'] ??
+      part['inline_data'] ??
+      part['fileData'] ??
+      part['file_data'];
+  return media is Map &&
+      (media['mimeType'] ?? media['mime_type'] ?? '').toString().startsWith(
+        'video/',
+      );
+}
+
 /// Cheap conservative bound for plain requests. String.length is constant
 /// time; six JSON bytes per code unit covers escaping. Media needs the exact
 /// projection, so callers skip this path when image context is present.
@@ -23,7 +38,8 @@ bool plainRequestBelowThreshold(Map<String, dynamic> body, double threshold) {
         if (!visit(item)) return false;
       }
     } else if (value is Map) {
-      if (value['type'] == 'compaction' ||
+      if (_isVideo(value) ||
+          value['type'] == 'compaction' ||
           value['type'] == 'image' ||
           value['type'] == 'image_url' ||
           value['type'] == 'input_image' ||
@@ -59,12 +75,12 @@ Future<int> estimateSentRequestTotal(
 );
 
 /// Counts the actual wire projection, including tools, but never tokenizes
-/// base64 image bytes as text. Call after the existing image planner.
+/// base64 media bytes as text. Call after the existing image planner.
 int estimateRequestInput(Map<String, dynamic> body, ProviderKind kind) =>
     _estimateWireInput(RequestHistoryContext.stripSources(body), kind);
 
 int _estimateWireInput(Map<String, dynamic> wire, ProviderKind kind) {
-  var images = 0;
+  var visualAttachments = 0;
   dynamic countable(dynamic value) {
     if (value is List) return value.map(countable).toList();
     if (value is! Map) return value;
@@ -74,19 +90,21 @@ int _estimateWireInput(Map<String, dynamic> wire, ProviderKind kind) {
     if (type == 'compaction') return '[opaque native context]';
     if (type == 'redacted_thinking') return '[opaque reasoning]';
     final inline = value['inline_data'] ?? value['inlineData'];
-    if (type == 'image' ||
+    // Match the context preview's unknown-size visual allowance per clip.
+    // Frame sampling is provider-specific, unrelated to container size.
+    if (_isVideo(value) ||
+        type == 'image' ||
         type == 'image_url' ||
         type == 'input_image' ||
         (inline is Map &&
             (inline['mime_type'] ?? inline['mimeType'] ?? '')
                 .toString()
                 .startsWith('image/'))) {
-      images++;
+      visualAttachments++;
       return '[image]';
     }
     if ((inline is Map && inline['data'] is String) ||
         type == 'input_audio' ||
-        type == 'input_video_reference' ||
         type == 'video_read_call_output' ||
         type == 'input_file' ||
         (type == 'file' && value['file'] is Map) ||
@@ -118,7 +136,8 @@ int _estimateWireInput(Map<String, dynamic> wire, ProviderKind kind) {
     ])
       if (wire[key] != null) key: countable(wire[key]),
   };
-  return estimateTokens(jsonEncode(input)) + images * estimateImageTokens(kind);
+  return estimateTokens(jsonEncode(input)) +
+      visualAttachments * estimateImageTokens(kind);
 }
 
 /// Read the provider-normalized output reservation from the actual request.
