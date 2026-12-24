@@ -700,10 +700,10 @@ abstract class AppLocalizations {
   /// **'Confirm deletion'**
   String get storageSpaceDeleteConfirmTitle;
 
-  /// Confirmation dialog body before deleting {count} selected uploads and their conversation attachment copies, warning they'll be unavailable in chat history.
+  /// Confirmation when usage details are off in Storage Space. count is the number selected, including protected items. Warn that deletion affects all conversations using these local images or files. Keep the number in all plural forms.
   ///
   /// In en, this message translates to:
-  /// **'Delete {count} items and their associated conversation attachment copies? These attachments will no longer be available in chat history.'**
+  /// **'Delete {count, plural, one{{count} selected attachment} other{{count} selected attachments}} and their chat copies? All affected chats will keep their text and mark these attachments as deleted. Attachments needed by other features will be kept.'**
   String storageSpaceDeleteUploadsConfirmMessage(int count);
 
   /// Success snackbar after deleting uploads, with {count} being the number deleted.
@@ -12475,6 +12475,12 @@ abstract class AppLocalizations {
   /// **'Replay'**
   String get ttsFloatingReplayTooltip;
 
+  /// Warning shown when network text-to-speech playback fails. The Retry button on the floating player restarts the interrupted section of the message. No placeholders.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-aloud stopped. Tap Retry to continue from this section.'**
+  String get ttsFloatingInterrupted;
+
   /// Tooltip for the floating player's rewind button, seeking back 15 seconds.
   ///
   /// In en, this message translates to:
@@ -22599,6 +22605,18 @@ abstract class AppLocalizations {
   /// **'Request time to finish current tasks. Enable location or silent audio separately for additional background support.'**
   String get backgroundIosEnabledDetail;
 
+  /// Label for the independent iOS 26+ switch and runtime status in Background Tasks settings. Lets user-initiated chat generation and tool calls continue after leaving the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Continued background processing'**
+  String get backgroundContinuedProcessing;
+
+  /// Subtitle under the continued processing switch in iOS Background Tasks settings. The system shows progress and lets the user stop ongoing chats and tools. Background runtime is subject to iOS limits.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask iOS to keep chats and tool calls running when you leave the app. You can stop them from the system progress card. iOS decides how long they can run.'**
+  String get backgroundContinuedProcessingDetail;
+
   /// Toggle title for task completion/failure notifications.
   ///
   /// In en, this message translates to:
@@ -31649,11 +31667,11 @@ abstract class AppLocalizations {
   /// **'Delete this image from this device? The chats listed below will keep their messages, but the image will no longer be available to view or send.'**
   String get storageAttachmentDeleteLocalImageConfirm;
 
-  /// Storage Space notice when a confirmed image cannot be removed, for example because a draft, appearance setting or active reply needs it.
+  /// Storage Space notice when a selected image or file cannot be removed because its usage changed or it is protected.
   ///
   /// In en, this message translates to:
-  /// **'The image was kept. Its usage changed or it is still needed by another feature.'**
-  String get storageAttachmentImageRetained;
+  /// **'The attachment was kept. Its usage changed or another feature still needs it.'**
+  String get storageAttachmentRetained;
 
   /// Placeholder shown in a chat at the position of a local image the user explicitly deleted in Storage Space.
   ///
@@ -31661,17 +31679,35 @@ abstract class AppLocalizations {
   /// **'Image deleted'**
   String get storageAttachmentImageDeleted;
 
+  /// Label next to the original filename in chat and message exports after the user deleted the local file from Storage Space.
+  ///
+  /// In en, this message translates to:
+  /// **'File deleted'**
+  String get storageAttachmentFileDeleted;
+
+  /// Progress message during confirmed removal of selected images or files in Storage Space.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting attachments…'**
+  String get storageAttachmentDeleting;
+
+  /// Hint shown with usage details in the Storage Space file list. Explicit selection can delete chat attachments, while Clean unused protects them.
+  ///
+  /// In en, this message translates to:
+  /// **'Select files to delete them, including chat attachments. Use “Clean unused” to keep all files in use.'**
+  String get storageAttachmentFilesCleanupHint;
+
   /// Hint when usage details are enabled in the Storage Space image gallery. Describes manual selection and the per-photo chat source action.
   ///
   /// In en, this message translates to:
   /// **'Select photos to delete. Tap a chat name below a photo to view its original message.'**
   String get storageAttachmentImagesCleanupHint;
 
-  /// Compact toggle button beside the selection actions in the Storage Space image gallery. Shows or hides chat reference details and cleanup of unused images. The image type filters are always available.
+  /// Toggle in Storage Space for both images and files. Shows or hides reference details and the Clean unused action.
   ///
   /// In en, this message translates to:
   /// **'Usage details'**
-  String get storageImagesShowUsage;
+  String get storageAttachmentShowUsage;
 
   /// Confirmation before deleting selected images from this device. count is the number eligible for removal and chats is the number of distinct affected conversations, including forks. Chat text is retained. Keep count and chats numeric in each plural form, including one for values like 21 in Russian.
   ///
@@ -31679,17 +31715,23 @@ abstract class AppLocalizations {
   /// **'Delete {count, plural, one{{count} local image} other{{count} local images}}? {chats, plural, =0{No chats use these images.} one{{chats} chat will show “Image deleted” in place of its pictures.} other{{chats} chats will show “Image deleted” in place of their pictures.}}'**
   String storageImagesConfirmRemoval(int count, int chats);
 
-  /// Additional line in the image deletion confirmation when some selected images are protected or no longer match the selected files. count is the number skipped. Keep its numeric placeholder even in the one form.
+  /// Storage Space file removal confirmation when usage details are visible. count is the number eligible for removal, chats is the number of affected conversations including forks. Keep numbers in all plural forms except explicit zero.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} selected image will be kept.} other{{count} selected images will be kept.}}'**
-  String storageImagesKeptCount(int count);
+  /// **'Delete {count, plural, one{{count} local file} other{{count} local files}}? {chats, plural, =0{No chats use these files.} one{{chats} chat will keep the filenames and show “File deleted”.} other{{chats} chats will keep the filenames and show “File deleted”.}}'**
+  String storageFilesConfirmRemoval(int count, int chats);
 
-  /// Storage Space notification after the original was removed but a conversation copy could not be cleaned. Cleanup is retried during attachment maintenance.
+  /// Confirmation in Storage Space for image or file deletion. count is the number of selected attachments that will be skipped. Keep the number in all plural forms.
   ///
   /// In en, this message translates to:
-  /// **'Image deleted. Kelivo will retry cleaning up its conversation copies.'**
-  String get storageAttachmentImageCopiesPending;
+  /// **'{count, plural, one{{count} selected attachment will be kept.} other{{count} selected attachments will be kept.}}'**
+  String storageAttachmentKeptCount(int count);
+
+  /// Storage Space notification after originals were removed but one or more conversation copies need another cleanup attempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments deleted. Kelivo will retry cleaning up their chat copies.'**
+  String get storageAttachmentCopiesPending;
 
   /// Storage Space notice when an active compressed chat context retains the image and would otherwise keep sending its stored pixels.
   ///

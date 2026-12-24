@@ -126,6 +126,11 @@ void main() {
       contains('HTTP(S) image URL'),
     );
     expect(function['parameters']['additionalProperties'], false);
+    expect(function['description'], isNot(contains('Snapshot URL')));
+    expect(
+      WorkspaceToolsService.buildPromptFragment(context(disabled: true)),
+      isNot(contains('Snapshot URL')),
+    );
     expect(
       service
           .buildToolDefinitions(context(disabled: true))
@@ -157,6 +162,7 @@ void main() {
           result.content,
           metadata: result.metadata,
         );
+        expect(media.text, 'Image (20 x 10).\nSnapshot URL: $uri');
         final decoded = img.decodeImage(
           Uri.parse(media.imageUrls.single).data!.contentAsBytes(),
         )!;
@@ -306,6 +312,8 @@ void main() {
         result.content,
         metadata: result.metadata,
       );
+      expect(result.content, 'Image (9 x 5).\n![]($snapshot)');
+      expect(media.text, 'Image (9 x 5).\nSnapshot URL: $snapshot');
       final decoded = img.decodePng(
         Uri.parse(media.imageUrls.single).data!.contentAsBytes(),
       )!;

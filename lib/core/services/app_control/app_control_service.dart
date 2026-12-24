@@ -34,6 +34,7 @@ import '../../providers/quick_phrase_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../providers/world_book_provider.dart';
+import '../chat/chat_service.dart';
 import '../conversation_tool_permissions.dart';
 import '../logging/context_log_tail_reader.dart';
 import '../logging/log_redactor.dart';
@@ -53,6 +54,7 @@ import 'control_resource.dart';
 part 'provider_commands.dart';
 part 'worldbook_commands.dart';
 part 'assistant_commands.dart';
+part 'task_commands.dart';
 part 'settings_commands.dart';
 part 'log_commands.dart';
 
@@ -229,6 +231,8 @@ class AppControlService {
       case 'skill':
         await read<SkillsService>().loaded;
       case 'task':
+        await assistants.loaded;
+        await settings.loaded;
         await ScheduledTasksService.instance.refresh();
       case 'tag':
         await read<TagProvider>().loaded;
@@ -256,7 +260,7 @@ class AppControlService {
     'injection' => _injections(scope['assistant'] ?? assistantId),
     'tag' => _tags(),
     'skill' => _skills(),
-    'task' => _tasks(scope['assistant']),
+    'task' => _tasks(scope['assistant'], restoring: restoring),
     'settings' => _settings(restoring: restoring),
     'message-style' => _styles(),
     'search' => _networkService(object),
@@ -332,9 +336,12 @@ class AppControlService {
     final String? target = isModels ? c.options['model'] : c.target;
     if (action == 'list') {
       final rows = res.records().toList();
+      final listing = object == 'task'
+          ? _taskList(rows, res.scope['assistant']!)
+          : rows.map((r) => '${r.name} [${r.id}]').join('\n');
       return _result(
         c,
-        '${rows.length} $object\n${rows.map((r) => "${r.name} [${r.id}]").join("\n")}',
+        '${rows.length} $object\n$listing',
         facts: ['${rows.length}'],
       );
     }
@@ -387,6 +394,9 @@ class AppControlService {
     if (action != 'remove' && changes.isEmpty) {
       throw const ControlError('Supply at least one editable option.');
     }
+    if (object == 'task' && action != 'remove') {
+      _prepareTaskChanges(changes, old);
+    }
     final limitIncrease = object == 'settings' && old?.id == 'subagent'
         ? _limitIncrease(old!, changes)
         : null;
@@ -419,6 +429,9 @@ class AppControlService {
             (changes['enabled'] ?? old?.fields['enabled']) == true ||
             changes.keys.any({'command', 'args', 'env'}.contains));
     final removing = action == 'remove';
+    final schedule = object == 'task'
+        ? await _taskSchedule(res.scope['assistant']!, old, changes)
+        : null;
     final disablesReferences =
         changes['enabled'] == false &&
         {'worldbook', 'provider', 'provider models'}.contains(object);
@@ -482,8 +495,7 @@ class AppControlService {
                 .toString(),
           ),
         ),
-      if (object == 'task')
-        'schedule': _clip({...?old?.fields, ...changes}, 800),
+      if (schedule != null) 'schedule': _clip(schedule, 800),
     };
     if (risk) await perm.authorize(needed: true, arguments: args);
     final unsafePreviousEndpoint =

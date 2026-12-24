@@ -58,6 +58,7 @@ class BrowserPageState {
     this.canGoBack,
     this.canGoForward,
     this.error,
+    this.httpErrorStatus,
     this.completedNavigation = false,
     this.rendererTerminated = false,
     this.closeRequested = false,
@@ -74,6 +75,9 @@ class BrowserPageState {
   final bool? canGoBack;
   final bool? canGoForward;
   final String? error;
+
+  /// A main-frame HTTP error can still deliver an interactive document.
+  final int? httpErrorStatus;
   final bool completedNavigation;
   final bool rendererTerminated;
   final bool closeRequested;

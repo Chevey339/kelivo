@@ -167,6 +167,7 @@ void main() {
                 name: 'voice_20260929_120000.wav',
                 mime: 'audio/wav',
               ),
+              FilePart.deleted('deleted.wav'),
               FilePart(
                 uri: 'https://example.com/remote.mp3',
                 name: 'remote.mp3',
@@ -181,6 +182,7 @@ void main() {
     expect(find.byTooltip('Play audio'), findsOneWidget);
     expect(find.text('voice_20260929_120000.wav'), findsOneWidget);
     expect(find.text('remote.mp3'), findsOneWidget);
+    expect(find.text('File deleted · deleted.wav'), findsOneWidget);
   });
 
   testWidgets('a playing audio clip fits a narrow message column', (

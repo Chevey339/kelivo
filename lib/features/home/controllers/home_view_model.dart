@@ -159,9 +159,8 @@ class HomeViewModel extends ChangeNotifier {
     _chatService.contextCompression.estimateCandidate =
         _estimateCompressedContext;
     _chatService.contextCompression.addListener(_onCompressionChanged);
-    _removedImageSubscription = _chatService.removedImageRevisions.listen(
-      _refreshRemovedImage,
-    );
+    _removedAttachmentSubscription = _chatService.removedAttachmentRevisions
+        .listen(_refreshRemovedAttachments);
     _chatService.contextCompression.onContextChangeFinished = (id, applied) {
       if (!applied && _queuedInputs.containsKey(id)) {
         if (_pausedQueuedInputs.add(id)) {
@@ -300,12 +299,12 @@ class HomeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  late final StreamSubscription<Set<String>> _removedImageSubscription;
+  late final StreamSubscription<Set<String>> _removedAttachmentSubscription;
   bool _disposed = false;
   Future<void>? _pendingGenerationShutdown;
   Future<void>? get pendingGenerationShutdown => _pendingGenerationShutdown;
 
-  Future<void> _refreshRemovedImage(Set<String> changed) async {
+  Future<void> _refreshRemovedAttachments(Set<String> changed) async {
     final visible = {
       for (final message in _chatController.messages)
         if (changed.contains(message.id)) message.id: message,
@@ -347,7 +346,7 @@ class HomeViewModel extends ChangeNotifier {
     _disposed = true;
     _pendingGenerationShutdown = _chatActions.detach();
     _messageBuilderService.isDelegationActive = null;
-    _removedImageSubscription.cancel();
+    _removedAttachmentSubscription.cancel();
     final compression = _chatService.contextCompression;
     compression.removeListener(_onCompressionChanged);
     if (compression.isConversationBusy == _isConversationBusy) {

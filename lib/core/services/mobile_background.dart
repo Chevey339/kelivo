@@ -9,6 +9,7 @@ import '../../l10n/app_localizations.dart';
 import '../models/mobile_background_settings.dart';
 import '../providers/settings_provider.dart';
 import 'notification_service.dart';
+import 'workspace/tool_run_registry.dart';
 
 enum BackgroundTaskPhase { requesting, generating, thinking, tool, retrying }
 
@@ -30,6 +31,8 @@ class _BackgroundTask {
     required this.cancel,
     required this.startedAt,
     required this.scheduled,
+    this.continuedProgress,
+    this.continuedFrom,
     this.scheduledNotify = true,
     this.scheduledPreview = true,
     this.keepAliveOnly = false,
@@ -43,6 +46,11 @@ class _BackgroundTask {
   final bool scheduled;
   final bool scheduledNotify, scheduledPreview;
   final bool keepAliveOnly;
+  // Only foreground chat turns and their child agents can participate in
+  // iOS continued processing. Count actual stream and tool updates, including
+  // when token counts and tool names are hidden by privacy mode.
+  int? continuedProgress;
+  final String? continuedFrom;
   BackgroundTaskPhase phase = BackgroundTaskPhase.requesting;
   String toolName = '';
   int tokens = 0;
@@ -67,6 +75,7 @@ class MobileBackgroundCoordinator extends ChangeNotifier
   final MethodChannel _channel;
   final ChatCompletionNotificationSender _notificationSender;
   final Map<String, _BackgroundTask> _tasks = {};
+  final _continuedBatches = <String, Future<void> Function()>{};
   MobileBackgroundSettings _settings = const MobileBackgroundSettings();
   MobileBackgroundSettings get settings => _settings;
   MobileBackgroundStatus status = const MobileBackgroundStatus();
@@ -89,6 +98,66 @@ class MobileBackgroundCoordinator extends ChangeNotifier
   Set<String> get activeTaskIds => Set.unmodifiable(_tasks.keys);
 
   bool wasInterrupted(String id) => _tasks[id]?.interrupted == true;
+
+  bool isActive(String id) => _tasks.containsKey(id);
+
+  bool get continuedProcessingEnabled =>
+      platform == TargetPlatform.iOS && _settings.continuedProcessingEnabled;
+
+  /// Bind only the shell call made by this turn. ToolRun already coalesces
+  /// stdout/stderr notifications, and update() limits native snapshots.
+  VoidCallback? watchShell(
+    ToolRunRegistry registry,
+    String conversationId,
+    String callId,
+    String id,
+  ) {
+    bool enabled() =>
+        continuedProcessingEnabled && _tasks[id]?.continuedProgress != null;
+    if (!enabled()) return null;
+    ToolRun? run;
+    void progress() {
+      if (run?.status != ToolRunStatus.running || !enabled()) {
+        run?.removeListener(progress);
+      } else if (_updateTimer == null) {
+        update(id, phase: BackgroundTaskPhase.tool, toolName: 'shell');
+      }
+    }
+
+    void started() {
+      run = registry.of(callId, conversationId: conversationId);
+      if (run == null) return;
+      registry.removeListener(started);
+      run!.addListener(progress);
+    }
+
+    registry.addListener(started);
+    return () {
+      registry.removeListener(started);
+      run?.removeListener(progress);
+    };
+  }
+
+  // A delegated batch outlives its parent turn. Keep the system grant through
+  // queued child handoffs and the start of the automatic parent report.
+  VoidCallback? continueBatch(
+    String? parentRunId,
+    String batchId,
+    Future<void> Function() cancel,
+  ) {
+    if (!continuedProcessingEnabled ||
+        (parentRunId == null
+            ? !_foreground
+            : _tasks[parentRunId]?.continuedProgress == null)) {
+      return null;
+    }
+    _continuedBatches[batchId] = cancel;
+    unawaited(_sync());
+    return () {
+      _continuedBatches.remove(batchId);
+      unawaited(_sync());
+    };
+  }
 
   /// Mobile posts its usual completion when the parent finishes its reply.
   Future<void> notifyDesktopSubagentReport({
@@ -182,8 +251,17 @@ class MobileBackgroundCoordinator extends ChangeNotifier
     bool scheduledNotify = true,
     bool scheduledPreview = true,
     bool keepAliveOnly = false,
+    String? continuedFrom,
   }) async {
     if (!supported || _tasks.containsKey(id)) return;
+    final canContinue =
+        platform == TargetPlatform.iOS &&
+        !scheduled &&
+        conversationId.isNotEmpty &&
+        (continuedFrom != null
+            ? _continuedBatches.containsKey(continuedFrom) ||
+                  _tasks[continuedFrom]?.continuedProgress != null
+            : !keepAliveOnly && _foreground);
     _tasks[id] = _BackgroundTask(
       id: id,
       conversationId: conversationId,
@@ -194,6 +272,8 @@ class MobileBackgroundCoordinator extends ChangeNotifier
       scheduledNotify: scheduledNotify,
       scheduledPreview: scheduledPreview,
       keepAliveOnly: keepAliveOnly,
+      continuedProgress: canContinue ? 0 : null,
+      continuedFrom: continuedFrom,
     );
     await initialize();
     await _sync();
@@ -209,6 +289,9 @@ class MobileBackgroundCoordinator extends ChangeNotifier
     if (task == null) return;
     task.phase = phase;
     task.toolName = toolName;
+    if (task.continuedProgress case final progress?) {
+      task.continuedProgress = progress + 1;
+    }
     if (tokens != null) task.tokens = tokens;
     _updateTimer ??= Timer(const Duration(milliseconds: 500), () {
       _updateTimer = null;
@@ -300,6 +383,9 @@ class MobileBackgroundCoordinator extends ChangeNotifier
           ? (_l10n?.backgroundWorking ?? 'Working')
           : '${detail ?? task.phase.name}${task.phase == BackgroundTaskPhase.tool && task.toolName.isNotEmpty ? ': ${task.toolName}' : ''}',
       'tokens': _settings.privacyMode ? 0 : task.tokens,
+      if (_settings.continuedProcessingEnabled &&
+          task.continuedProgress != null)
+        'continuedProgress': task.continuedProgress,
       'startedAt': task.startedAt.millisecondsSinceEpoch,
     };
   }
@@ -318,6 +404,8 @@ class MobileBackgroundCoordinator extends ChangeNotifier
       'overlayProgressColor': _overlayProgressColor,
     },
     'tasks': _tasks.values.map(_taskMap).toList(),
+    if (_settings.continuedProcessingEnabled && _continuedBatches.isNotEmpty)
+      'continuedBatches': _continuedBatches.keys.toList(),
     'terminal': terminal,
     'labels': {
       'app': 'Kelivo',
@@ -418,7 +506,11 @@ class MobileBackgroundCoordinator extends ChangeNotifier
     } else if (call.method == 'cancelTasks' || call.method == 'interrupted') {
       final args = Map<String, dynamic>.from(call.arguments as Map? ?? {});
       final ids = (args['ids'] as List? ?? []).cast<String>().toSet();
-      final tasks = _tasks.values.where((t) => ids.contains(t.id)).toList();
+      // A report can replace its batch in Dart before the native card sees
+      // the new snapshot. A stop for the batch still owns that report.
+      final tasks = _tasks.values
+          .where((t) => ids.contains(t.id) || ids.contains(t.continuedFrom))
+          .toList();
       if (call.method == 'interrupted') {
         _recordError(args['reason'] ?? 'background_interrupted');
         for (final task in tasks) {
@@ -427,6 +519,10 @@ class MobileBackgroundCoordinator extends ChangeNotifier
       }
       // A channel callback must not wait for cancellation to call back into the
       // same native sync queue (notably while an iOS assertion is expiring).
+      for (final id in ids) {
+        final cancel = _continuedBatches[id];
+        if (cancel != null) unawaited(cancel().catchError(_recordError));
+      }
       for (final task in tasks) {
         unawaited(task.cancel().catchError(_recordError));
       }

@@ -1103,6 +1103,7 @@ void main() {
       () async {
         final chat = _Chat()..conversations['root'] = parent;
         final notices = <String>[];
+        var releases = 0;
         final runtime = SubagentRuntime(
           chat: chat,
           concurrency: () => 1,
@@ -1112,6 +1113,8 @@ void main() {
           send: (_, _) async => fail('cancelled job started'),
           cancel: (_) async {},
           deliver: (_, _, _, _) async => fail('stopped parent woke'),
+          onBackgroundStarted: (_, _, _) =>
+              () => releases++,
           onBackgroundCompleted: (p) async => notices.add(p.id),
         );
         final call = runtime.delegate(
@@ -1126,6 +1129,7 @@ void main() {
         chat.write.complete();
         await call;
         await stop.timeout(const Duration(seconds: 2));
+        expect(releases, 0);
         expect(
           chat.subtasksFor('root').map((c) => c.subagent!['status']),
           everyElement(exiting ? 'interrupted' : 'stopped'),
@@ -1135,6 +1139,70 @@ void main() {
     );
   }
   test(
+    'system stop targets only the manual continuation that owns the batch',
+    () async {
+      final chat = _Chat()..write.complete();
+      final child = Conversation(
+        id: 'worker',
+        title: 'Worker',
+        extras: const {
+          'subagent': {
+            'parent': 'root',
+            'message': 'm',
+            'call': 'c',
+            'status': 'limited',
+            'canResume': true,
+          },
+        },
+      );
+      chat.conversations.addAll({parent.id: parent, child.id: child});
+      final sending = Completer<String?>();
+      final release = Completer<void>();
+      late Future<void> Function() stop;
+      late String batch;
+      var releases = 0;
+      final runtime = SubagentRuntime(
+        chat: chat,
+        concurrency: () => 1,
+        maxRequests: () => 4,
+        assistants: () => [parentAssistant],
+        modelFor: (_) => model,
+        onBackgroundStarted: (message, id, cancel) {
+          expect(message, isNull);
+          batch = id;
+          stop = cancel;
+          return () => releases++;
+        },
+        send: (job, _) async {
+          job.beforeRequest();
+          job.messageId = 'reply';
+          sending.complete(job.backgroundBatchId);
+          await release.future;
+          return ChatMessage(
+            role: 'assistant',
+            conversationId: child.id,
+            content: 'partial',
+          );
+        },
+        cancel: (_) async => release.complete(),
+        deliver: (_, _, _, _) async => fail('stopped continuation reported'),
+      );
+      expect(
+        runtime.followUp(
+          child,
+          const ChatInputData(text: 'continue'),
+          reportBack: true,
+        ),
+        isTrue,
+      );
+      expect(await sending.future, batch);
+      await stop().timeout(const Duration(seconds: 2));
+      expect(releases, 1);
+      expect(runtime.hasWork, isFalse);
+    },
+  );
+
+  test(
     'a background batch sends one notice without holding report delivery or execution capacity',
     () async {
       final chat = _Chat()..write.complete();
@@ -1142,6 +1210,7 @@ void main() {
       final notices = <String>[];
       final notification = Completer<void>();
       final delivered = Completer<String>();
+      var releases = 0;
       var busy = true;
       final runtime = SubagentRuntime(
         chat: chat,
@@ -1160,6 +1229,8 @@ void main() {
           delivered.complete(report);
           return true;
         },
+        onBackgroundStarted: (_, _, _) =>
+            () => releases++,
         onBackgroundCompleted: (parent) {
           notices.add(parent.id);
           return notification.future;
@@ -1185,9 +1256,11 @@ void main() {
           .timeout(const Duration(seconds: 2));
       expect(notices, ['root']);
       expect(delivered.isCompleted, isFalse);
+      expect(releases, 0);
       expect(runtime.isDelegationActive(parent.id, 'm', 'c'), isTrue);
       busy = false;
       await runtime.drainReports(parent.id);
+      expect(releases, 1);
       expect(runtime.isDelegationActive(parent.id, 'm', 'c'), isFalse);
       expect(
         (jsonDecode(await delivered.future) as List).map(

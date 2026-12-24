@@ -158,14 +158,14 @@
   "storageSpaceClearLegacyChatDataConfirmMessage": "Clear the retained old chat files? Your current SQLite chat records will remain available.",
   "storageSpaceViewLogsButton": "View Logs",
   "storageSpaceDeleteConfirmTitle": "Confirm deletion",
-  "storageSpaceDeleteUploadsConfirmMessage": "Delete {count} items and their associated conversation attachment copies? These attachments will no longer be available in chat history.",
+  "storageSpaceDeleteUploadsConfirmMessage": "Delete {count, plural, one{{count} selected attachment} other{{count} selected attachments}} and their chat copies? All affected chats will keep their text and mark these attachments as deleted. Attachments needed by other features will be kept.",
   "@storageSpaceDeleteUploadsConfirmMessage": {
+    "description": "Confirmation when usage details are off in Storage Space. count is the number selected, including protected items. Warn that deletion affects all conversations using these local images or files. Keep the number in all plural forms.",
     "placeholders": {
       "count": {
         "type": "int"
       }
-    },
-    "description": "Confirmation dialog body before deleting {count} selected uploads and their conversation attachment copies, warning they'll be unavailable in chat history."
+    }
   },
   "storageSpaceDeletedUploadsDone": "Deleted {count} items",
   "@storageSpaceDeletedUploadsDone": {
@@ -3547,6 +3547,7 @@
   "ttsFloatingPauseTooltip": "Pause",
   "ttsFloatingResumeTooltip": "Resume",
   "ttsFloatingReplayTooltip": "Replay",
+  "ttsFloatingInterrupted": "Read-aloud stopped. Tap Retry to continue from this section.",
   "ttsFloatingRewind15Tooltip": "Back 15 seconds",
   "ttsFloatingForward15Tooltip": "Forward 15 seconds",
   "ttsFloatingSpeedTooltip": "Playback speed",
@@ -6611,6 +6612,8 @@
   "backgroundAndroidEnabledDetail": "Keep current tasks running when locked, in the background, or removed from recent apps. A system notification is required while tasks run.",
   "backgroundIosEnabled": "Enhanced background execution",
   "backgroundIosEnabledDetail": "Request time to finish current tasks. Enable location or silent audio separately for additional background support.",
+  "backgroundContinuedProcessing": "Continued background processing",
+  "backgroundContinuedProcessingDetail": "Ask iOS to keep chats and tool calls running when you leave the app. You can stop them from the system progress card. iOS decides how long they can run.",
   "backgroundNotifications": "Task notifications",
   "backgroundNotificationsDetail": "Notify when a task completes or fails outside the chat you are viewing. Does not control Android’s required ongoing notification.",
   "backgroundPrivacy": "Task status privacy",
@@ -15261,6 +15264,9 @@
   "@ttsFloatingReplayTooltip": {
     "description": "Tooltip/label for the replay button that re-speaks a message from the start."
   },
+  "@ttsFloatingInterrupted": {
+    "description": "Warning shown when network text-to-speech playback fails. The Retry button on the floating player restarts the interrupted section of the message. No placeholders."
+  },
   "@ttsFloatingRewind15Tooltip": {
     "description": "Tooltip for the floating player's rewind button, seeking back 15 seconds."
   },
@@ -19779,6 +19785,12 @@
   "@backgroundIosEnabledDetail": {
     "description": "Description of iOS enhanced background execution: requests time to finish tasks, with optional location or silent audio for extra support."
   },
+  "@backgroundContinuedProcessing": {
+    "description": "Label for the independent iOS 26+ switch and runtime status in Background Tasks settings. Lets user-initiated chat generation and tool calls continue after leaving the app."
+  },
+  "@backgroundContinuedProcessingDetail": {
+    "description": "Subtitle under the continued processing switch in iOS Background Tasks settings. The system shows progress and lets the user stop ongoing chats and tools. Background runtime is subject to iOS limits."
+  },
   "@backgroundNotifications": {
     "description": "Toggle title for task completion/failure notifications."
   },
@@ -23539,21 +23551,33 @@
   "@storageAttachmentDeleteLocalImageConfirm": {
     "description": "Confirmation for deleting a single local chat image. The affected chat names appear below this message."
   },
-  "storageAttachmentImageRetained": "The image was kept. Its usage changed or it is still needed by another feature.",
-  "@storageAttachmentImageRetained": {
-    "description": "Storage Space notice when a confirmed image cannot be removed, for example because a draft, appearance setting or active reply needs it."
+  "storageAttachmentRetained": "The attachment was kept. Its usage changed or another feature still needs it.",
+  "@storageAttachmentRetained": {
+    "description": "Storage Space notice when a selected image or file cannot be removed because its usage changed or it is protected."
   },
   "storageAttachmentImageDeleted": "Image deleted",
   "@storageAttachmentImageDeleted": {
     "description": "Placeholder shown in a chat at the position of a local image the user explicitly deleted in Storage Space."
   },
+  "storageAttachmentFileDeleted": "File deleted",
+  "@storageAttachmentFileDeleted": {
+    "description": "Label next to the original filename in chat and message exports after the user deleted the local file from Storage Space."
+  },
+  "storageAttachmentDeleting": "Deleting attachments…",
+  "@storageAttachmentDeleting": {
+    "description": "Progress message during confirmed removal of selected images or files in Storage Space."
+  },
+  "storageAttachmentFilesCleanupHint": "Select files to delete them, including chat attachments. Use “Clean unused” to keep all files in use.",
+  "@storageAttachmentFilesCleanupHint": {
+    "description": "Hint shown with usage details in the Storage Space file list. Explicit selection can delete chat attachments, while Clean unused protects them."
+  },
   "storageAttachmentImagesCleanupHint": "Select photos to delete. Tap a chat name below a photo to view its original message.",
   "@storageAttachmentImagesCleanupHint": {
     "description": "Hint when usage details are enabled in the Storage Space image gallery. Describes manual selection and the per-photo chat source action."
   },
-  "storageImagesShowUsage": "Usage details",
-  "@storageImagesShowUsage": {
-    "description": "Compact toggle button beside the selection actions in the Storage Space image gallery. Shows or hides chat reference details and cleanup of unused images. The image type filters are always available."
+  "storageAttachmentShowUsage": "Usage details",
+  "@storageAttachmentShowUsage": {
+    "description": "Toggle in Storage Space for both images and files. Shows or hides reference details and the Clean unused action."
   },
   "storageImagesConfirmRemoval": "Delete {count, plural, one{{count} local image} other{{count} local images}}? {chats, plural, =0{No chats use these images.} one{{chats} chat will show “Image deleted” in place of its pictures.} other{{chats} chats will show “Image deleted” in place of their pictures.}}",
   "@storageImagesConfirmRemoval": {
@@ -23567,18 +23591,30 @@
       }
     }
   },
-  "storageImagesKeptCount": "{count, plural, one{{count} selected image will be kept.} other{{count} selected images will be kept.}}",
-  "@storageImagesKeptCount": {
-    "description": "Additional line in the image deletion confirmation when some selected images are protected or no longer match the selected files. count is the number skipped. Keep its numeric placeholder even in the one form.",
+  "storageFilesConfirmRemoval": "Delete {count, plural, one{{count} local file} other{{count} local files}}? {chats, plural, =0{No chats use these files.} one{{chats} chat will keep the filenames and show “File deleted”.} other{{chats} chats will keep the filenames and show “File deleted”.}}",
+  "@storageFilesConfirmRemoval": {
+    "description": "Storage Space file removal confirmation when usage details are visible. count is the number eligible for removal, chats is the number of affected conversations including forks. Keep numbers in all plural forms except explicit zero.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "chats": {
+        "type": "int"
+      }
+    }
+  },
+  "storageAttachmentKeptCount": "{count, plural, one{{count} selected attachment will be kept.} other{{count} selected attachments will be kept.}}",
+  "@storageAttachmentKeptCount": {
+    "description": "Confirmation in Storage Space for image or file deletion. count is the number of selected attachments that will be skipped. Keep the number in all plural forms.",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "storageAttachmentImageCopiesPending": "Image deleted. Kelivo will retry cleaning up its conversation copies.",
-  "@storageAttachmentImageCopiesPending": {
-    "description": "Storage Space notification after the original was removed but a conversation copy could not be cleaned. Cleanup is retried during attachment maintenance."
+  "storageAttachmentCopiesPending": "Attachments deleted. Kelivo will retry cleaning up their chat copies.",
+  "@storageAttachmentCopiesPending": {
+    "description": "Storage Space notification after originals were removed but one or more conversation copies need another cleanup attempt."
   },
   "storageAttachmentImageFrozen": "This image is protected because a compressed chat context may still send a saved copy.",
   "@storageAttachmentImageFrozen": {

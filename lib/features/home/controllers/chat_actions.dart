@@ -6,7 +6,7 @@ import '../../../core/services/app_control/app_control_service.dart';
 import '../../../core/services/app_control/command.dart';
 import '../../../utils/mcp_structured_image.dart' show ClientToolResult;
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show TargetPlatform, listEquals;
 import '../../../core/services/chat/context_compression_service.dart';
 import '../../../core/models/usage_event.dart';
 import '../services/composer_document_route.dart';
@@ -60,6 +60,7 @@ import '../../../core/services/api/tool_call_cancellation.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/app_exit_flush.dart';
 import '../../../core/services/mobile_background.dart';
+import '../../../core/services/workspace/tool_run_registry.dart';
 import '../../../core/services/logging/flutter_logger.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/assistant_regex.dart';
@@ -277,6 +278,11 @@ class ChatActions {
     send: _sendSubtask,
     canReportBack: _canResumeAndReport,
     deliver: _deliverSubagentReport,
+    onBackgroundStarted: (message, batch, cancel) => _background.continueBatch(
+      _generationCheckpointCursors[message]?.runId ?? message,
+      batch,
+      cancel,
+    ),
     onBackgroundCompleted: (parent) async {
       if (!contextProvider.mounted) return;
       final settings = contextProvider
@@ -676,31 +682,87 @@ class ChatActions {
   String _backgroundTaskId(stream_ctrl.GenerationContext ctx) =>
       ctx.generationRunId ?? ctx.assistantMessage.id;
 
+  // Submit while the user is still in the app. Waiting for history reads,
+  // file processing or prompt assembly can miss the foreground-only window.
+  void _continueDuringPreparation(
+    ChatMessage message,
+    String? runId,
+    SettingsProvider settings, {
+    bool scheduled = false,
+    String? reportBatch,
+  }) {
+    if (_background.platform != TargetPlatform.iOS ||
+        !settings.mobileBackground.continuedProcessingEnabled ||
+        scheduled ||
+        !_activeAssistantMessages.isActive(message)) {
+      return;
+    }
+    unawaited(
+      _background.configure(
+        settings.mobileBackground,
+        AppLocalizations.of(contextProvider)!,
+      ),
+    );
+    unawaited(
+      _registerBackgroundGeneration(message, runId, reportBatch: reportBatch),
+    );
+  }
+
   Future<void> _startBackgroundGeneration(
     stream_ctrl.GenerationContext ctx,
   ) async {
-    if (_background.supported) {
-      await _background.configureFromSettings(
-        ctx.settings,
-        AppLocalizations.of(contextProvider)!,
-      );
+    if (!_background.supported ||
+        _background.isActive(_backgroundTaskId(ctx))) {
+      return;
     }
-    final conversationId = ctx.assistantMessage.conversationId;
-    final conversation = chatService.getConversation(conversationId);
-    final parentId = conversation?.subagent?['parent'] as String?;
-    return _background.start(
-      id: _backgroundTaskId(ctx),
+    await _background.configureFromSettings(
+      ctx.settings,
+      AppLocalizations.of(contextProvider)!,
+    );
+    return _registerBackgroundGeneration(
+      ctx.assistantMessage,
+      ctx.generationRunId,
       scheduled: ctx.scheduled,
-      keepAliveOnly: parentId != null,
       scheduledNotify: ctx.scheduledNotify,
       scheduledPreview: ctx.scheduledPreview,
+    );
+  }
+
+  Future<void> _registerBackgroundGeneration(
+    ChatMessage message,
+    String? runId, {
+    String? reportBatch,
+    bool scheduled = false,
+    bool scheduledNotify = true,
+    bool scheduledPreview = true,
+  }) {
+    final conversationId = message.conversationId;
+    final conversation = chatService.getConversation(conversationId);
+    final parentId = conversation?.subagent?['parent'] as String?;
+    var continuedFrom = reportBatch;
+    if (parentId != null && _background.continuedProcessingEnabled) {
+      final job = subagents.job(conversationId);
+      if (job != null) {
+        final source = job.assignment['message'] as String?;
+        continuedFrom =
+            job.backgroundBatchId ??
+            _generationCheckpointCursors[source]?.runId ??
+            source;
+      }
+    }
+    return _background.start(
+      id: runId ?? message.id,
+      scheduled: scheduled,
+      keepAliveOnly: parentId != null,
+      continuedFrom: continuedFrom,
+      scheduledNotify: scheduledNotify,
+      scheduledPreview: scheduledPreview,
       conversationId: parentId ?? conversationId,
       title: conversation?.title ?? 'Kelivo',
       cancel: () async {
-        if (!_activeAssistantMessages.isActive(ctx.assistantMessage)) return;
-        if (ctx.generationRunId != null &&
-            _generationCheckpointCursors[ctx.assistantMessage.id]?.runId !=
-                ctx.generationRunId) {
+        if (!_activeAssistantMessages.isActive(message)) return;
+        if (runId != null &&
+            _generationCheckpointCursors[message.id]?.runId != runId) {
           return;
         }
         await cancelStreamingById(conversationId);
@@ -1080,6 +1142,17 @@ class ChatActions {
       persisted = true;
     } finally {
       if (persisted || !isStopping(conversationId)) {
+        final id =
+            _generationCheckpointCursors[message.id]?.runId ?? message.id;
+        if (_background.isActive(id)) {
+          await _background.finish(
+            id,
+            terminalState == GenerationRunState.cancelled
+                ? BackgroundTaskOutcome.cancelled
+                : BackgroundTaskOutcome.failed,
+            resultPersisted: persisted,
+          );
+        }
         _clearGenerationRuntimeState(message);
         if (chatController.publishTerminalMessage(message)) {
           onMessagesChanged?.call();
@@ -1690,6 +1763,23 @@ class ChatActions {
   }) async {
     // Nothing awaits this future, so every failure has to be caught here.
     try {
+      // Stop may have withdrawn the report while its persisted pair was
+      // being appended to the timeline, before the new run was registered.
+      final report = input.subagentReport;
+      if (report != null &&
+          !subagents.hasPendingReport(conversation.id, report)) {
+        if (_activeAssistantMessages.isActive(assistantMessage)) {
+          await cancelStreamingById(conversation.id);
+        }
+        return;
+      }
+      _continueDuringPreparation(
+        assistantMessage,
+        generationRunId,
+        settings,
+        scheduled: scheduled,
+        reportBatch: input.subagentReport,
+      );
       // The context query is the slowest step of a send and nothing on screen
       // depends on it, so it runs after the pair is already visible. The pair
       // itself is persisted by now and comes back in this read — drop it here
@@ -2174,6 +2264,12 @@ class ChatActions {
           );
       _bindFileProcessingCallbacks();
       try {
+        _continueDuringPreparation(
+          assistantMessage,
+          begin.runId,
+          settings,
+          scheduled: scheduled,
+        );
         await messageGenerationService.initializeReasoningState(
           messageId: assistantMessage.id,
           enableReasoning: enableReasoning,
@@ -2408,6 +2504,7 @@ class ChatActions {
       chatController.publishGenerationStarted(streamingMessage);
       onMessagesChanged?.call();
       _setConversationLoading(conversation.id, true);
+      _continueDuringPreparation(streamingMessage, null, settings);
 
       final supportsReasoning = _isReasoningModel(providerKey, modelId);
       final enableReasoning =
@@ -3288,6 +3385,21 @@ class ChatActions {
               tokens: state.totalTokens,
               toolName: name,
             );
+            VoidCallback? stopWatching;
+            if (name == 'shell' &&
+                toolCallId != null &&
+                _background.continuedProcessingEnabled &&
+                contextProvider.mounted) {
+              final registry = contextProvider.read<ToolRunRegistry?>();
+              if (registry != null) {
+                stopWatching = _background.watchShell(
+                  registry,
+                  conversationId,
+                  toolCallId,
+                  _backgroundTaskId(ctx),
+                );
+              }
+            }
             try {
               if (!ctx.streamOutput) {
                 await _checkpointWriters[state.messageId]?.barrier();
@@ -3369,6 +3481,7 @@ class ChatActions {
               }
               return raw;
             } finally {
+              stopWatching?.call();
               _scheduleBackgroundGenerationUpdate(state);
             }
           };

@@ -89,6 +89,11 @@ class ChatContextImage {
   final String? materializationKey;
   final String? sourceContextKey;
   final int? partOrdinal;
+  bool get isViewImageSnapshot =>
+      workspaceSnapshot &&
+      materializationKey == null &&
+      ViewImageTool.isSnapshotUri(uri);
+
   // Structured user attachments, generated parts and the built-in reader can
   // refer to an original. A Markdown link or ordinary tool URI grants no access.
   late final String _canonicalUri = uri.startsWith('data:')
@@ -518,10 +523,17 @@ class RequestImageContext {
     for (final image in collect(
       original.where((m) => owners.contains(m.id)).toList(),
     )) {
-      if (image.source == ContextImageSource.tool) continue;
+      if (image.source == ContextImageSource.tool &&
+          !image.isViewImageSnapshot) {
+        continue;
+      }
       partsByOwner.putIfAbsent(image.identity.messageId, () => []).add(image);
     }
     for (final message in messages) {
+      // The tool's own image part gets its omission notice during projection.
+      if (message['role'] == 'tool' && message['name'] == ViewImageTool.name) {
+        continue;
+      }
       final owner = message[imageContextOwnerKey];
       final raw = message['content'];
       if (owner is! String ||
@@ -600,6 +612,10 @@ class RequestImageContext {
               'true') {
         final parsed = await parseTextAndImages(
           message.content,
+          imageReferences: {
+            for (final image in items)
+              if (image.isViewImageSnapshot) image.uri: image.uri,
+          },
           literalText: message.role == 'user'
               ? UiUserContextParts.read(message.parts).context?.exactText
               : null,
@@ -836,6 +852,9 @@ class RequestImageContext {
   }) async {
     activeHandles.clear();
     _generatedReferencesInRequest.clear();
+    // Edits can move a snapshot link ahead of its tool call in the same reply.
+    // Only match tool results that are actually in this request.
+    final snapshots = <String, Map<String, String>>{};
     for (final message in messages) {
       if (message['role'] == 'tool') {
         final metadata = (message['metadata'] as Map?)?.cast<String, dynamic>();
@@ -852,11 +871,19 @@ class RequestImageContext {
             metadata,
             message['tool_call_id']?.toString(),
           )) {
-            activeHandles.add(referenceHandle(ref)!);
+            final handle = referenceHandle(ref)!;
+            activeHandles.add(handle);
+            final image = _byHandle[handle]!;
+            if (image.isViewImageSnapshot) {
+              final links = snapshots[image.identity.messageId] ??= {};
+              links[image.uri] = image.uri;
+            }
           }
         }
-        continue;
       }
+    }
+    for (final message in messages) {
+      if (message['role'] == 'tool') continue;
       final owner = message[imageContextOwnerKey]?.toString();
       if (owner == null) continue;
       final source = message['role'] == 'user'
@@ -899,10 +926,16 @@ class RequestImageContext {
         continue;
       }
       final raw = message['content'];
+      final links = snapshots[owner];
+      // Native compaction can still parse Markdown when ordinary sends skip it.
+      if (links != null && raw is String && raw.contains('![')) {
+        message[multimodalInternalImageReferencesKey] = links;
+      }
       if (raw is String && parseMarkdownImages) {
         final parsed = await parseTextAndImages(
           raw,
           literalText: internalLiteralText(message),
+          imageReferences: links ?? const {},
           allowLocalImages: true,
           allowRemoteImages: allowRemoteImages,
           validateRemoteImages: false,
@@ -910,6 +943,7 @@ class RequestImageContext {
         if (parsed.images.isNotEmpty) {
           _parsedText[message] = parsed.text;
           message[multimodalInternalImageReferencesKey] = {
+            ...?links,
             for (final ref in parsed.images)
               ref.src: _userImage(owner, ref.src, '', source).reference,
           };
@@ -1099,6 +1133,16 @@ class RequestImageContext {
         SandboxPathResolver.dedupeKey(image.uri) ==
             SandboxPathResolver.dedupeKey(uri),
   );
+
+  Future<bool> canReferenceSnapshot(String reference, String uri) async {
+    final image = _byHandle[referenceHandle(reference)];
+    return !omitImages &&
+        image != null &&
+        image.uri == uri &&
+        image.isViewImageSnapshot &&
+        _isRecallable(image) &&
+        await estimatedBytes(image) != null;
+  }
 
   String omittedText(String handle, {String? reason}) {
     if (omitImages) return '[Image omitted for this request by the user.]';

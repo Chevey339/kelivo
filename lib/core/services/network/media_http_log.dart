@@ -291,6 +291,7 @@ abstract final class MediaHttpLog {
         final rawImage =
             const {
               'image',
+              'image_tail',
               'images',
               'video',
               'videos',

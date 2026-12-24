@@ -350,7 +350,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String storageSpaceDeleteUploadsConfirmMessage(int count) {
-    return '$count öğe ve bunlarla ilişkili sohbet ek kopyaları silinsin mi? Bu ekler artık sohbet geçmişinde kullanılamayacak.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Seçili $count ek ve sohbet kopyaları silinsin mi? Etkilenen tüm sohbetler metinlerini koruyacak ve bu ekleri silinmiş olarak işaretleyecek. Diğer özelliklerin ihtiyaç duyduğu ekler korunacak.',
+      one:
+          'Seçili $count ek ve sohbet kopyaları silinsin mi? Etkilenen tüm sohbetler metinlerini koruyacak ve bu ekleri silinmiş olarak işaretleyecek. Diğer özelliklerin ihtiyaç duyduğu ekler korunacak.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -7000,6 +7008,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get ttsFloatingReplayTooltip => 'Tekrar oynat';
 
   @override
+  String get ttsFloatingInterrupted =>
+      'Sesli okuma durdu. Bu bölümden devam etmek için ‘Yeniden dene’ye dokunun.';
+
+  @override
   String get ttsFloatingRewind15Tooltip => '15 saniye geri';
 
   @override
@@ -12825,6 +12837,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Mevcut görevleri tamamlamak için süre isteyin. Ek arka plan desteği için konumu veya sessiz sesi ayrıca etkinleştirin.';
 
   @override
+  String get backgroundContinuedProcessing => 'Arka planda devam eden işlem';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      'Uygulamadan ayrıldığınızda sohbetlerin ve araç çağrılarının çalışmaya devam etmesini iOS\'tan isteyin. Bunları sistem ilerleme kartından durdurabilirsiniz. Ne kadar süre çalışabileceklerine iOS karar verir.';
+
+  @override
   String get backgroundNotifications => 'Görev bildirimleri';
 
   @override
@@ -18222,18 +18241,28 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu görsel bu cihazdan silinsin mi? Aşağıda listelenen sohbetler mesajlarını koruyacak, ancak görsel artık görüntülenemeyecek veya gönderilemeyecek.';
 
   @override
-  String get storageAttachmentImageRetained =>
-      'Görsel korundu. Kullanımı değişti veya başka bir özellik tarafından hâlâ gerekli.';
+  String get storageAttachmentRetained =>
+      'Ek korundu. Kullanımı değişti veya başka bir özellik hâlâ ona ihtiyaç duyuyor.';
 
   @override
   String get storageAttachmentImageDeleted => 'Görsel silindi';
+
+  @override
+  String get storageAttachmentFileDeleted => 'Dosya silindi';
+
+  @override
+  String get storageAttachmentDeleting => 'Ekler siliniyor…';
+
+  @override
+  String get storageAttachmentFilesCleanupHint =>
+      'Silmek için dosyaları seçin, sohbet ekleri dahil. Kullanımdaki tüm dosyaları korumak için “Kullanılmayanları temizle”yi kullanın.';
 
   @override
   String get storageAttachmentImagesCleanupHint =>
       'Silmek için fotoğrafları seçin. Orijinal mesajı görüntülemek için fotoğrafın altındaki sohbet adına dokunun.';
 
   @override
-  String get storageImagesShowUsage => 'Kullanım ayrıntıları';
+  String get storageAttachmentShowUsage => 'Kullanım ayrıntıları';
 
   @override
   String storageImagesConfirmRemoval(int count, int chats) {
@@ -18254,19 +18283,39 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String storageImagesKeptCount(int count) {
+  String storageFilesConfirmRemoval(int count, int chats) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Seçili $count görsel korunacak.',
-      one: 'Seçili $count görsel korunacak.',
+      other: '$count yerel dosya silinsin mi?',
+      one: '$count yerel dosya silinsin mi?',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other:
+          '$chats sohbet dosya adlarını koruyacak ve “Dosya silindi” gösterecek.',
+      one:
+          '$chats sohbet dosya adlarını koruyacak ve “Dosya silindi” gösterecek.',
+      zero: 'Bu dosyaları hiçbir sohbet kullanmıyor.',
+    );
+    return '$_temp0 $_temp1';
+  }
+
+  @override
+  String storageAttachmentKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Seçili $count ek korunacak.',
+      one: 'Seçili $count ek korunacak.',
     );
     return '$_temp0';
   }
 
   @override
-  String get storageAttachmentImageCopiesPending =>
-      'Görsel silindi. Kelivo sohbet kopyalarını temizlemeyi yeniden deneyecek.';
+  String get storageAttachmentCopiesPending =>
+      'Ekler silindi. Kelivo sohbet kopyalarını temizlemeyi yeniden deneyecek.';
 
   @override
   String get storageAttachmentImageFrozen =>

@@ -74,6 +74,8 @@ void main() {
       'gemini-2.5-pro',
       'google/gemini-3-flash-preview',
       'gemini-flash-latest',
+      'gemini-helium',
+      'google/gemini-helium',
     ]) {
       expect(
         ModelDefaultsGuesser.guess(id).input,
@@ -593,6 +595,7 @@ void main() {
       for (final (id, defaultLevel) in const [
         ('gemini-4-argon', ReasoningLevel.medium),
         ('gemini-4-argon-cyber-permissive', ReasoningLevel.high),
+        ('gemini-4-hydrogen', ReasoningLevel.medium),
       ]) {
         expectHit(
           id,
@@ -624,6 +627,35 @@ void main() {
         levels: const [],
         canDisable: false,
       );
+    });
+
+    test('Gemini Helium has five thinking levels without a catalog', () {
+      for (final id in [
+        'gemini-helium',
+        'google/gemini-helium',
+        '~google/gemini-helium-latest',
+      ]) {
+        expectHit(
+          id,
+          dialect: ReasoningDialect.geminiThinkingLevel,
+          levels: const [
+            ReasoningLevel.minimal,
+            ReasoningLevel.low,
+            ReasoningLevel.medium,
+            ReasoningLevel.high,
+            ReasoningLevel.xhigh,
+          ],
+          canDisable: false,
+          sampling: SamplingPolicy.never,
+          maxOutput: 65536,
+          replay: ReasoningReplayPolicy.all,
+        );
+        expect(
+          ModelDefaultsGuesser.guess(id).reasoning!.defaultLevel,
+          ReasoningLevel.high,
+          reason: id,
+        );
+      }
     });
 
     test('Kimi families', () {

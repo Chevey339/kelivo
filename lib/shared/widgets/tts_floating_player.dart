@@ -39,6 +39,7 @@ class _TtsFloatingPlayerState extends State<TtsFloatingPlayer> {
   Offset? _position;
   bool _expanded = false;
   bool _wasVisible = false;
+  bool _wasInterrupted = false;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +50,17 @@ class _TtsFloatingPlayerState extends State<TtsFloatingPlayer> {
       builder: (context, tts, _) {
         final state = tts.playbackState;
         final visible = state.isPlayerVisible;
+        if (state.canRetry && !_wasInterrupted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted || !tts.playbackState.canRetry) return;
+            showAppSnackBar(
+              context,
+              message: l10n.ttsFloatingInterrupted,
+              type: NotificationType.warning,
+            );
+          });
+        }
+        _wasInterrupted = state.canRetry;
         if (visible && !_wasVisible) {
           _expanded = false;
         }
@@ -185,14 +197,18 @@ class _FloatingPlayerSurface extends StatelessWidget {
       builder: (context, constraints) {
         final theme = Theme.of(context);
         final cs = theme.colorScheme;
-        final showPlayIcon =
-            state.status == TtsPlaybackStatus.paused ||
-            state.status == TtsPlaybackStatus.ended;
-        final playTooltip = state.status == TtsPlaybackStatus.ended
-            ? l10n.ttsFloatingReplayTooltip
-            : showPlayIcon
-            ? l10n.ttsFloatingResumeTooltip
-            : l10n.ttsFloatingPauseTooltip;
+        final (playIcon, playTooltip) = switch (state.status) {
+          TtsPlaybackStatus.error => (lucide.LucideIcons.rotateCw, l10n.retry),
+          TtsPlaybackStatus.ended => (
+            lucide.LucideIcons.play,
+            l10n.ttsFloatingReplayTooltip,
+          ),
+          TtsPlaybackStatus.paused => (
+            lucide.LucideIcons.play,
+            l10n.ttsFloatingResumeTooltip,
+          ),
+          _ => (lucide.LucideIcons.pause, l10n.ttsFloatingPauseTooltip),
+        };
         final progress = state.progress;
         final chunkProgress = state.totalChunks > 0
             ? (state.currentChunkIndex / state.totalChunks)
@@ -260,9 +276,7 @@ class _FloatingPlayerSurface extends StatelessWidget {
                       children: [
                         _CircularPlayButton(
                           tooltip: playTooltip,
-                          icon: showPlayIcon
-                              ? lucide.LucideIcons.play
-                              : lucide.LucideIcons.pause,
+                          icon: playIcon,
                           progress: progress,
                           chunkProgress: chunkProgress,
                           onTap: tts.togglePause,

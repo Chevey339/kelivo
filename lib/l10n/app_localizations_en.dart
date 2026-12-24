@@ -347,7 +347,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String storageSpaceDeleteUploadsConfirmMessage(int count) {
-    return 'Delete $count items and their associated conversation attachment copies? These attachments will no longer be available in chat history.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected attachments',
+      one: '$count selected attachment',
+    );
+    return 'Delete $_temp0 and their chat copies? All affected chats will keep their text and mark these attachments as deleted. Attachments needed by other features will be kept.';
   }
 
   @override
@@ -6934,6 +6940,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ttsFloatingReplayTooltip => 'Replay';
 
   @override
+  String get ttsFloatingInterrupted =>
+      'Read-aloud stopped. Tap Retry to continue from this section.';
+
+  @override
   String get ttsFloatingRewind15Tooltip => 'Back 15 seconds';
 
   @override
@@ -12740,6 +12750,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Request time to finish current tasks. Enable location or silent audio separately for additional background support.';
 
   @override
+  String get backgroundContinuedProcessing => 'Continued background processing';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      'Ask iOS to keep chats and tool calls running when you leave the app. You can stop them from the system progress card. iOS decides how long they can run.';
+
+  @override
   String get backgroundNotifications => 'Task notifications';
 
   @override
@@ -18112,18 +18129,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'Delete this image from this device? The chats listed below will keep their messages, but the image will no longer be available to view or send.';
 
   @override
-  String get storageAttachmentImageRetained =>
-      'The image was kept. Its usage changed or it is still needed by another feature.';
+  String get storageAttachmentRetained =>
+      'The attachment was kept. Its usage changed or another feature still needs it.';
 
   @override
   String get storageAttachmentImageDeleted => 'Image deleted';
+
+  @override
+  String get storageAttachmentFileDeleted => 'File deleted';
+
+  @override
+  String get storageAttachmentDeleting => 'Deleting attachments…';
+
+  @override
+  String get storageAttachmentFilesCleanupHint =>
+      'Select files to delete them, including chat attachments. Use “Clean unused” to keep all files in use.';
 
   @override
   String get storageAttachmentImagesCleanupHint =>
       'Select photos to delete. Tap a chat name below a photo to view its original message.';
 
   @override
-  String get storageImagesShowUsage => 'Usage details';
+  String get storageAttachmentShowUsage => 'Usage details';
 
   @override
   String storageImagesConfirmRemoval(int count, int chats) {
@@ -18145,19 +18172,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String storageImagesKeptCount(int count) {
+  String storageFilesConfirmRemoval(int count, int chats) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count selected images will be kept.',
-      one: '$count selected image will be kept.',
+      other: '$count local files',
+      one: '$count local file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '$chats chats will keep the filenames and show “File deleted”.',
+      one: '$chats chat will keep the filenames and show “File deleted”.',
+      zero: 'No chats use these files.',
+    );
+    return 'Delete $_temp0? $_temp1';
+  }
+
+  @override
+  String storageAttachmentKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected attachments will be kept.',
+      one: '$count selected attachment will be kept.',
     );
     return '$_temp0';
   }
 
   @override
-  String get storageAttachmentImageCopiesPending =>
-      'Image deleted. Kelivo will retry cleaning up its conversation copies.';
+  String get storageAttachmentCopiesPending =>
+      'Attachments deleted. Kelivo will retry cleaning up their chat copies.';
 
   @override
   String get storageAttachmentImageFrozen =>

@@ -125,6 +125,9 @@ const bookOption = ControlOption('Parent world book name or id.');
 const assistantOption = ControlOption(
   'Assistant name or id. Defaults to the calling assistant.',
 );
+const chatModelOption = ControlOption(
+  'Enabled chat model as provider-id::model-id. Empty inherits the default.',
+);
 const lastOption = ControlOption(
   'Number of recent results, 1–50. Default 10.',
   kind: ValueKind.integer,
@@ -314,9 +317,7 @@ const assistantFields = {
     kind: ValueKind.boolean,
     key: 'streamOutput',
   ),
-  'model': ControlOption(
-    'Enabled chat model as provider-id::model-id. Empty inherits the default.',
-  ),
+  'model': chatModelOption,
 };
 const regexFields = {
   'name': nameOption,
@@ -340,7 +341,42 @@ const regexFields = {
 };
 const taskFields = {
   'name': nameOption,
-  'prompt': ControlOption('Message sent at the scheduled time.'),
+  'run-mode': ControlOption(
+    'Open a new chat (default), send a follow-up or regenerate an answer to a user message.',
+    kind: ValueKind.choice,
+    values: ['new', 'followup', 'rerun'],
+    key: 'mode',
+  ),
+  'target-chat': ControlOption(
+    'Saved conversation ID for followup or rerun, owned by the task assistant. Defaults to this chat on creation. Edits keep the target. Use "" to bind this chat.',
+    key: 'conversationId',
+  ),
+  'target-message': ControlOption(
+    'Required for rerun only. Use the selected user messageId at or after the fixed context start. If chat_search is available, search this chat with conversation_id from task list.',
+    key: 'messageId',
+  ),
+  'prompt': ControlOption('Message to send. Required for new and followup.'),
+  'model': chatModelOption,
+  'allow-preparation': ControlOption(
+    'Allow early text-only generation on iOS. May incur model costs. Unavailable for rerun.',
+    kind: ValueKind.boolean,
+    key: 'allowPreparation',
+  ),
+  'unavailable-policy': ControlOption(
+    'On iOS, skip (default) or send a reminder when no result is available. Reminders require --notify true and system notification permission.',
+    kind: ValueKind.choice,
+    values: ['skip', 'remind'],
+    key: 'unavailablePolicy',
+  ),
+  'notify': ControlOption(
+    'Send result notifications and reminders. Default true.',
+    kind: ValueKind.boolean,
+  ),
+  'show-preview': ControlOption(
+    'Include result text in notifications, subject to privacy settings. Default true.',
+    kind: ValueKind.boolean,
+    key: 'showPreview',
+  ),
   'time': ControlOption('Local time in HH:mm (24-hour).'),
   'weekdays': ControlOption(
     'Comma-separated ISO weekdays 1–7. Default daily.',
@@ -699,7 +735,8 @@ final commandSpecs = [
     taskFields,
     scope: {'assistant': assistantOption},
     help:
-        'Adding, changing, enabling or deleting a scheduled task requires approval.',
+        'Adding, changing, enabling or deleting a scheduled task requires approval. '
+        'To continue this chat daily, use kelivo task add --name Check-in --time 09:00 --run-mode followup --prompt "Review progress".',
   ),
   ..._resource(
     'search',
@@ -1143,8 +1180,17 @@ class AppCommand {
           access('workspace-files', null, writing: action == 'export'),
         );
       }
+      // An earlier command can change a task's saved override before it runs.
+      // Without an explicit model, serialize against provider and model writes.
+      final readsTaskModel =
+          object == 'task' &&
+          (options.containsKey('model')
+              ? options['model']!.isNotEmpty
+              : action == 'enable' ||
+                    action == 'set' && options['enabled'] != 'false');
       if (object == 'settings' && target == 'default-model' ||
-          object == 'assistant' && options.containsKey('model')) {
+          object == 'assistant' && options.containsKey('model') ||
+          readsTaskModel) {
         final model = options.entries
             .where((e) => e.key.endsWith('model'))
             .firstOrNull

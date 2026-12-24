@@ -144,7 +144,8 @@ Future<NetworkTtsResult> _volcengineSpeech(
     );
     if (response.statusCode != 200) {
       await _cancelResponseStream(response.stream);
-      throw HttpException(
+      throw TtsHttpException(
+        response,
         'Volcengine TTS failed (HTTP ${response.statusCode}).',
       );
     }
@@ -174,7 +175,9 @@ Future<NetworkTtsResult> _volcengineSpeech(
     throw _Cancelled();
   } on http.ClientException {
     // ClientException can include the full gateway URL, including credentials.
-    throw const HttpException('Volcengine TTS connection failed.');
+    throw const TtsHttpException.connection(
+      'Volcengine TTS connection failed.',
+    );
   } on FormatException {
     // JSON/base64 decoder errors may contain private response text.
     throw const FormatException('Invalid Volcengine TTS response.');

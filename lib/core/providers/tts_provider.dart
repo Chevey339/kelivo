@@ -15,6 +15,7 @@ import 'package:uuid/uuid.dart';
 
 import '../services/tts/tts_text_selection.dart';
 import '../database/business_preferences.dart';
+import '../services/network/request_logger.dart';
 import '../services/tts/network_tts.dart';
 import '../services/mobile_background.dart';
 import '../services/tts/tts_playback_models.dart';
@@ -39,6 +40,24 @@ String ttsAudioFileExtensionForMime(String? mime) {
     default:
       return 'mp3';
   }
+}
+
+/// Observe speculative failures even if playback stops before reaching them.
+/// Keep the original future so the first consumer still sees the error.
+class _NetworkChunk {
+  _NetworkChunk(this.file) {
+    unawaited(
+      file.then<void>(
+        (_) {},
+        onError: (Object _) {
+          failed = true;
+        },
+      ),
+    );
+  }
+
+  final Future<io.File> file;
+  bool failed = false;
 }
 
 /// System and network TTS coordinator.
@@ -66,7 +85,7 @@ class TtsProvider extends ChangeNotifier {
   final _replayCache = TtsReplayCache();
 
   final List<TtsTextChunk> _chunks = <TtsTextChunk>[];
-  final _networkCache = <int, Future<io.File>>{};
+  final _networkCache = <int, _NetworkChunk>{};
   final _resolvedNetworkChunks = <int, io.File>{};
   final _temporaryAudio = <io.File>{};
 
@@ -654,6 +673,28 @@ class TtsProvider extends ChangeNotifier {
   }
 
   Future<void> resume() async {
+    if (_playbackState.canRetry) {
+      final session = _sessionId;
+      final service = _lastReplayNetworkService;
+      if (_readySessionId != session ||
+          service == null ||
+          !_backgroundSpeechAllowed) {
+        return;
+      }
+      // The failed queue has exited. Keep this session's completed files and
+      // pending prefetches, even when replay caching is turned off.
+      _networkCache.removeWhere((_, chunk) => chunk.failed);
+      _isSpeaking = true;
+      _usingNetwork = true;
+      _error = null;
+      _updatePlaybackState(
+        status: TtsPlaybackStatus.buffering,
+        clearError: true,
+      );
+      await _background.setAudioOwner('speechBuffering', true);
+      if (session == _sessionId) unawaited(_runNetworkQueue(session, service));
+      return;
+    }
     if (!_initialized || !_isPaused) return;
     if (!_backgroundSpeechAllowed) return;
     if (_usingNetwork) {
@@ -690,7 +731,7 @@ class TtsProvider extends ChangeNotifier {
       await replay();
       return;
     }
-    if (_isPaused) {
+    if (_isPaused || _playbackState.canRetry) {
       await resume();
     } else {
       await pause();
@@ -815,12 +856,8 @@ class TtsProvider extends ChangeNotifier {
           currentChunkIndex: chunkIndex,
         );
         _releaseSpeechAudio();
-        final file = await _networkFileFor(
-          service,
-          session,
-          chunkIndex,
-          consume: true,
-        );
+        final file = await _playbackFile(service, session, chunkIndex);
+        if (file == null) continue;
         if (!_backgroundSpeechAllowed && session == _sessionId) {
           _isPaused = true;
           _updatePlaybackState(status: TtsPlaybackStatus.paused);
@@ -849,9 +886,44 @@ class TtsProvider extends ChangeNotifier {
       }
     } catch (e) {
       if (session != _sessionId) return;
+      _logNetworkFailure(service, e, 'interrupted');
       _error = e.toString();
       _finishPlayback(status: TtsPlaybackStatus.error, error: _error);
     }
+  }
+
+  Future<io.File?> _playbackFile(
+    TtsServiceOptions service,
+    int session,
+    int index,
+  ) async {
+    bool current() => session == _sessionId && index == _currentChunkIndex;
+    for (var attempt = 0; current(); attempt++) {
+      try {
+        return await _networkFileFor(service, session, index, consume: true);
+      } catch (error) {
+        if (!current()) return null;
+        final delay = networkTtsRetryDelay(service.kind, error, attempt);
+        if (delay == null) rethrow;
+        _logNetworkFailure(service, error, 'retry=${attempt + 1}');
+        await Future<void>.delayed(delay);
+        if (_isPaused) return null;
+      }
+    }
+    return null;
+  }
+
+  void _logNetworkFailure(
+    TtsServiceOptions service,
+    Object error,
+    String action,
+  ) {
+    // Raw exceptions may contain a gateway URL, credentials or message text.
+    final status = networkTtsHttpStatus(error);
+    RequestLogger.logLine(
+      '[TTS] provider=${service.kind.name} chunk=${_currentChunkIndex + 1}/${_chunks.length} '
+      '$action error=${error.runtimeType}${status == null ? '' : ' status=$status'}',
+    );
   }
 
   void _prefetchNetworkChunks(
@@ -875,16 +947,16 @@ class TtsProvider extends ChangeNotifier {
   }) {
     final pending = _networkCache.putIfAbsent(
       index,
-      () =>
-          _loadNetworkFile(service, _chunks[index].text, session, index)
-            ..ignore(),
+      () => _NetworkChunk(
+        _loadNetworkFile(service, _chunks[index].text, session, index),
+      ),
     );
-    if (!consume) return pending;
-    // Report a prefetch failure to its first consumer. A subsequent save or
-    // playback can then retry that chunk.
+    if (!consume) return pending.file;
+    // Evict a failed prefetch only when consumed. Playback can then retry it
+    // without starting requests for speculative chunks or changing export.
     return () async {
       try {
-        final file = await pending;
+        final file = await pending.file;
         if (await file.exists()) return file;
         if (session != _sessionId) throw StateError('TTS playback stopped.');
       } catch (_) {
@@ -1319,6 +1391,7 @@ class TtsProvider extends ChangeNotifier {
   }
 
   void _finishPlayback({required TtsPlaybackStatus status, String? error}) {
+    final interrupted = _usingNetwork && status == TtsPlaybackStatus.error;
     _systemUtterance = null;
     _submittedSystemSpeed = null;
     _releaseSpeechWork();
@@ -1326,15 +1399,18 @@ class TtsProvider extends ChangeNotifier {
     _isPaused = false;
     _usingNetwork = false;
     _networkSeekInterruptedChunk = false;
-    _networkCache.clear();
-    final position = status == TtsPlaybackStatus.ended
+    _pendingNetworkSeekOffset = Duration.zero;
+    if (!interrupted) _networkCache.clear();
+    final position = interrupted
+        ? _timeline.offsetForChunk(_currentChunkIndex)
+        : status == TtsPlaybackStatus.ended
         ? _timeline.estimatedDuration
         : _playbackState.position;
     _playbackState = _playbackState.copyWith(
       status: status,
       position: position,
       errorMessage: error,
-      usingNetwork: false,
+      usingNetwork: interrupted,
     );
     if (_speakingCompleter != null && !_speakingCompleter!.isCompleted) {
       _speakingCompleter!.complete();

@@ -2179,23 +2179,27 @@ class _UploadManagerState extends State<_UploadManager> {
   List<StorageFileEntry> _entries = const <StorageFileEntry>[];
   List<StorageFileEntry> _visibleEntries = const <StorageFileEntry>[];
   final _selected = <String, StorageFileEntry>{};
-  bool _showImageUsage = false;
+  bool _showUsage = false;
   bool _imageTypesReady = false;
   bool get _filterPending =>
       widget.images &&
       _imageFilter != _StorageImageFilter.all &&
       !_imageTypesReady &&
       _loadFailure == null;
-  bool get _checkReferences => !widget.images || _showImageUsage;
   _StorageImageFilter _imageFilter = _StorageImageFilter.all;
   _StorageEntrySort _sort = _StorageEntrySort.newest;
 
   bool get _selectMode =>
-      (widget.images || _usageReady) && _selected.isNotEmpty;
+      _selected.isNotEmpty && (widget.images || !_showUsage || _usageReady);
 
-  bool _canSelect(StorageFileEntry entry) =>
-      entry.canDelete ||
-      widget.images && (entry.isInUse == null || entry.canRemoveChatImage);
+  bool _canSelect(StorageFileEntry entry) {
+    if (_loadFailure != null || entry.isProtected) return false;
+    if (entry.isInUse == null) return widget.images || !_showUsage;
+    return entry.canDelete ||
+        (widget.images
+            ? entry.canRemoveChatImage
+            : entry.conversations.isNotEmpty);
+  }
 
   bool get _usageReady => _entries.isNotEmpty && _entries.first.isInUse != null;
   int _request = 0;
@@ -2213,7 +2217,7 @@ class _UploadManagerState extends State<_UploadManager> {
   void _watchReferences() {
     _databaseChanges?.cancel();
     _transientChanges?.cancel();
-    if (!_checkReferences) return;
+    if (!_showUsage) return;
     _databaseChanges = context
         .read<BusinessRepository?>()
         ?.attachmentChanges
@@ -2229,9 +2233,9 @@ class _UploadManagerState extends State<_UploadManager> {
   }
 
   void _toggleUsage(bool value) {
-    if (_deleting || value == _showImageUsage) return;
+    if (_deleting || value == _showUsage) return;
     setState(() {
-      _showImageUsage = value;
+      _showUsage = value;
       _watchReferences();
       _load(clearSelection: false);
     });
@@ -2260,7 +2264,7 @@ class _UploadManagerState extends State<_UploadManager> {
   // Keep the last classified gallery usable while a fresh snapshot is read.
   // Selection is revalidated against the actual files when deleting.
   void _showDirectory(StorageUploadFiles files) {
-    if (!_showImageUsage || !_usageReady || files.images.isEmpty) {
+    if (!widget.images || !_showUsage || !_usageReady || files.images.isEmpty) {
       _showFiles(files);
     }
   }
@@ -2334,7 +2338,7 @@ class _UploadManagerState extends State<_UploadManager> {
         setState(() => _showDirectory(files));
       }
       if (_entries.isEmpty) return;
-      final checkingUsage = _checkReferences;
+      final checkingUsage = _showUsage;
       if (!checkingUsage && _imageFilter == _StorageImageFilter.all) return;
       readingTypes = !checkingUsage;
       final checked = checkingUsage
@@ -2439,7 +2443,7 @@ class _UploadManagerState extends State<_UploadManager> {
       _visibleEntries = _buildVisibleEntries();
       _selected.clear();
     });
-    if (!_showImageUsage && filter != _StorageImageFilter.all) {
+    if (!_showUsage && filter != _StorageImageFilter.all) {
       unawaited(_checkUsage(_request, refreshDirectory: false));
     }
   }
@@ -2578,7 +2582,7 @@ class _UploadManagerState extends State<_UploadManager> {
     try {
       final int deleted;
       String? notice;
-      if (!widget.images || unusedOnly) {
+      if (unusedOnly) {
         if (!await _confirmDeletion(
               message: l10n.storageAttachmentDeleteConfirm(count),
             ) ||
@@ -2590,7 +2594,7 @@ class _UploadManagerState extends State<_UploadManager> {
           images: widget.images,
         );
       } else {
-        ChatImageRemoval? result;
+        ChatAttachmentRemoval? result;
         if (chatImage != null) {
           if (!await _confirmDeletion(message: '', chatImage: chatImage) ||
               !current()) {
@@ -2602,22 +2606,38 @@ class _UploadManagerState extends State<_UploadManager> {
             deletedLabel: l10n.storageAttachmentImageDeleted,
           );
         } else {
-          await chat?.composerDrafts?.flush();
           bool selectionCurrent() =>
               current() &&
               selected.every((e) => identical(_selected[e.path], e));
-          result = await StorageUsageService.removeChatImages(
+          // The default action approves the selection across all chats. No
+          // reference lookup or draft flush is needed to open or cancel it.
+          final quick = !_showUsage;
+          if (quick &&
+              (!await _confirmDeletion(
+                    message: l10n.storageSpaceDeleteUploadsConfirmMessage(
+                      count,
+                    ),
+                  ) ||
+                  !selectionCurrent())) {
+            return;
+          }
+          await chat?.composerDrafts?.flush();
+          if (!selectionCurrent()) return;
+          result = await StorageUsageService.removeChatAttachments(
             selected,
-            deletedLabel: l10n.storageAttachmentImageDeleted,
+            deletedLabel: widget.images
+                ? l10n.storageAttachmentImageDeleted
+                : l10n.storageAttachmentFileDeleted,
             confirm: (preview) async {
+              if (quick) return true;
               if (!selectionCurrent()) return false;
               final kept = count - preview.count;
+              final chats = preview.conversations.length;
               final message = [
-                l10n.storageImagesConfirmRemoval(
-                  preview.count,
-                  preview.conversations.length,
-                ),
-                if (kept > 0) l10n.storageImagesKeptCount(kept),
+                widget.images
+                    ? l10n.storageImagesConfirmRemoval(preview.count, chats)
+                    : l10n.storageFilesConfirmRemoval(preview.count, chats),
+                if (kept > 0) l10n.storageAttachmentKeptCount(kept),
               ].join('\n\n');
               if (!await _confirmDeletion(message: message) ||
                   !selectionCurrent()) {
@@ -2629,14 +2649,14 @@ class _UploadManagerState extends State<_UploadManager> {
           );
         }
         if (result == null) return;
-        await chat?.refreshRemovedChatImage(
+        await chat?.refreshRemovedChatAttachments(
           result.conversations,
           result.changedRevisions,
         );
         deleted = result.paths.length;
         if (mounted && result.paths.isNotEmpty) {
           final removed = result.paths;
-          widget.uploads.removeImages(removed);
+          widget.uploads.removeAttachments(removed);
           setState(() {
             _entries = _entries
                 .where((e) => !removed.contains(e.path))
@@ -2645,13 +2665,13 @@ class _UploadManagerState extends State<_UploadManager> {
           });
         }
         if (result.copiesPending) {
-          notice = l10n.storageAttachmentImageCopiesPending;
+          notice = l10n.storageAttachmentCopiesPending;
         }
-        if (result.frozen && count == 1) {
+        if (widget.images && result.frozen && count == 1) {
           notice = l10n.storageAttachmentImageFrozen;
         }
         if (count == 1 && deleted == 0) {
-          notice ??= l10n.storageAttachmentImageRetained;
+          notice ??= l10n.storageAttachmentRetained;
         }
       }
       if (!mounted) return;
@@ -2742,21 +2762,20 @@ class _UploadManagerState extends State<_UploadManager> {
       spacing: 10,
       runSpacing: 10,
       children: [
-        if (widget.images)
-          Semantics(
-            button: true,
-            toggled: _showImageUsage,
+        Semantics(
+          button: true,
+          toggled: _showUsage,
+          enabled: !_deleting,
+          child: IosTileButton(
+            label: l10n.storageAttachmentShowUsage,
+            icon: _showUsage ? Lucide.Eye : Lucide.EyeOff,
+            backgroundColor: _showUsage ? cs.primary : null,
             enabled: !_deleting,
-            child: IosTileButton(
-              label: l10n.storageImagesShowUsage,
-              icon: _showImageUsage ? Lucide.Eye : Lucide.EyeOff,
-              backgroundColor: _showImageUsage ? cs.primary : null,
-              enabled: !_deleting,
-              onTap: () => _toggleUsage(!_showImageUsage),
-            ),
+            onTap: () => _toggleUsage(!_showUsage),
           ),
+        ),
         if (entries.isNotEmpty && _loadFailure == null) ...[
-          if (_checkReferences)
+          if (_showUsage)
             IosTileButton(
               label: l10n.storageAttachmentCleanUnused,
               icon: Lucide.Trash2,
@@ -2833,15 +2852,15 @@ class _UploadManagerState extends State<_UploadManager> {
                   label: l10n.storageSpaceCopyErrorDetails,
                   onTap: () => _copyLoadFailure(failure.details),
                 ),
-              ] else if (_entries.isNotEmpty && (_checkReferences || _deleting))
+              ] else if (_entries.isNotEmpty && (_showUsage || _deleting))
                 Text(
-                  _deleting
+                  _deleting && !_showUsage
+                      ? l10n.storageAttachmentDeleting
+                      : _deleting || !_usageReady
                       ? l10n.storageAttachmentChecking
-                      : _usageReady
-                      ? widget.images
-                            ? l10n.storageAttachmentImagesCleanupHint
-                            : l10n.storageAttachmentProtectedHint
-                      : l10n.storageAttachmentChecking,
+                      : widget.images
+                      ? l10n.storageAttachmentImagesCleanupHint
+                      : l10n.storageAttachmentFilesCleanupHint,
                   style: TextStyle(
                     fontSize: 12.5,
                     color: cs.onSurface.withValues(alpha: 0.7),
@@ -2857,11 +2876,8 @@ class _UploadManagerState extends State<_UploadManager> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (widget.images ||
-                  (entries.isNotEmpty && _loadFailure == null)) ...[
-                actions,
-                const SizedBox(height: 12),
-              ],
+              actions,
+              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -2939,10 +2955,11 @@ class _UploadManagerState extends State<_UploadManager> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _FileRow(
                   entry: e,
+                  selectable: _canSelect(e),
                   selected: selected,
                   fmtBytes: widget.fmtBytes,
                   onTap: () {
-                    if (_selectMode && e.canDelete) {
+                    if (_selectMode && _canSelect(e)) {
                       _toggleSelect(e);
                     } else {
                       _openFile(e.path);
@@ -3357,6 +3374,7 @@ class _FileRow extends StatelessWidget {
   const _FileRow({
     required this.entry,
     required this.selected,
+    required this.selectable,
     required this.fmtBytes,
     required this.onTap,
     required this.onLongPress,
@@ -3365,6 +3383,7 @@ class _FileRow extends StatelessWidget {
 
   final StorageFileEntry entry;
   final bool selected;
+  final bool selectable;
   final String Function(int) fmtBytes;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -3391,9 +3410,9 @@ class _FileRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            if (entry.isInUse == true)
+            if (!selectable && entry.isInUse == true)
               const _StorageInUseLabel()
-            else if (entry.canDelete)
+            else if (selectable)
               IosCheckbox(
                 value: selected,
                 size: 20,

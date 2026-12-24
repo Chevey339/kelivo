@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:Kelivo/core/database/attachment_lookup_index.dart';
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/conversation.dart';
@@ -67,6 +69,298 @@ void main() {
       )).deleted;
 
   test(
+    'lookup only decodes selected uploads and ambiguous local references',
+    () async {
+      const remote = 'https://example.com/page';
+      const target = 'kelivo-file:///upload/test.txt';
+      const encoded = 'kelivo-file:///upload/%74est.txt';
+      const mixed = '[remote]($remote) [local]($target)';
+      await message('Chat', [
+        const FilePart(uri: target, name: 'test.txt'),
+        const FilePart(uri: encoded, name: 'test.txt'),
+        const FilePart.deleted('old.txt'),
+        ImagePart.deleted,
+        const ImagePart(uri: remote),
+        const FilePart(uri: remote, name: 'remote.txt'),
+        const FilePart(
+          uri: 'kelivo-file:///upload/%E6%96%87%20A.txt',
+          name: '文 A.txt',
+        ),
+        const TextPart('[link]($remote)'),
+        const TextPart(mixed),
+        ToolCallPart(jsonEncode({'content': remote})),
+        ToolCallPart(
+          jsonEncode({'content': '$remote kelivo-file:///images/preview.png'}),
+        ),
+      ]);
+      final db = sqlite3.open(
+        '${fixture.root.path}/kelivo.db',
+        mode: OpenMode.readWrite,
+      );
+      addTearDown(db.close);
+      AttachmentLookupIndex.ensureInstalled(db);
+      const columns = 'SELECT payload FROM message_part_rows WHERE ';
+      final sql = '$columns${AttachmentLookupIndex.selectedParts}';
+      final bindings = [
+        jsonEncode(['', target]),
+      ];
+      final plan = db.select('EXPLAIN QUERY PLAN $sql', bindings);
+      expect(
+        plan.map((r) => r['detail']),
+        contains(
+          contains(
+            'SEARCH message_part_rows USING INDEX idx_storage_attachment_uri',
+          ),
+        ),
+      );
+      expect(
+        db.select(sql, bindings).map((row) => row['payload']),
+        unorderedEquals([
+          const FilePart(uri: target, name: 'test.txt').encodePayload(),
+          const FilePart(uri: encoded, name: 'test.txt').encodePayload(),
+          mixed,
+          jsonEncode({'content': '$remote kelivo-file:///images/preview.png'}),
+        ]),
+      );
+    },
+  );
+
+  test(
+    'manual file removal detaches all spellings and invalidates only affected frozen prompts',
+    () async {
+      final file = await fixture.file('upload/report 1.txt');
+      final other = await fixture.file('upload/keep.txt');
+      const report = 'kelivo-file:///upload/report%201.txt';
+      const keep = FilePart(
+        uri: 'kelivo-file:///upload/keep.txt',
+        name: 'keep.txt',
+      );
+      final a = await message('First', [
+        const TextPart('Keep my note'),
+        const FilePart(uri: report, name: 'report 1.txt', assetId: 'old-id'),
+        keep,
+      ]);
+      final b = await message('Second', [
+        FilePart(uri: file.uri.toString(), name: 'other name.txt'),
+        const TextPart('[open]($report)'),
+      ]);
+      const remote = '[web](https://example.org/notes)';
+      final linked = await message('Link only', [
+        const TextPart('$remote [open]($report)'),
+      ]);
+      final unaffected = await message('Unrelated', [keep]);
+      for (final m in [a, b, linked, unaffected]) {
+        await repo.putMessagePrompt(
+          revisionId: m.id,
+          conversationId: m.conversationId,
+          payload: 'extracted text',
+          carriesMemorySnapshot: false,
+        );
+      }
+      final inventory = await StorageUsageService.readUploadFiles();
+      final target = inventory.files.singleWhere((e) => e.path == file.path);
+      expect(target.isInUse, isNull);
+      expect(
+        await StorageUsageService.deleteUploadFiles([file.path], images: false),
+        0,
+      );
+      final result = (await StorageUsageService.removeChatAttachments(
+        [target],
+        deletedLabel: 'File deleted',
+        confirm: (preview) async {
+          expect(preview.conversations, {
+            a.conversationId,
+            b.conversationId,
+            linked.conversationId,
+          });
+          return true;
+        },
+      ))!;
+      expect(result.paths, {file.path});
+      expect(result.changedRevisions, {a.id, b.id, linked.id});
+      expect(
+        (await repo.getMessage(linked.id))!.content,
+        '$remote open (File deleted)',
+      );
+      expect((await repo.getMessage(a.id))!.parts, const [
+        TextPart('Keep my note'),
+        FilePart.deleted('report 1.txt'),
+        keep,
+      ]);
+      expect((await repo.getMessage(b.id))!.parts, const [
+        FilePart.deleted('other name.txt'),
+        TextPart('open (File deleted)'),
+      ]);
+      expect(
+        (await repo.getMessagePrompts([
+          a.id,
+          b.id,
+          linked.id,
+          unaffected.id,
+        ])).keys,
+        [unaffected.id],
+      );
+      expect(file.existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+    },
+  );
+
+  test(
+    'a selected file cannot remove new owners, an active icon or a replacement',
+    () async {
+      final shared = await fixture.file('upload/shared.txt');
+      final icon = await fixture.file('avatars/icon.svg');
+      final replaced = await fixture.file('upload/replaced.txt');
+      final unused = await fixture.file('upload/unused.txt');
+      await fixture.preferences.setString('avatar_value', icon.path);
+      const part = FilePart(
+        uri: 'kelivo-file:///upload/shared.txt',
+        name: 'shared.txt',
+      );
+      final first = await message('First', [part]);
+      final files = (await StorageUsageService.readUploadFiles()).files;
+      final result = (await StorageUsageService.removeChatAttachments(
+        files,
+        deletedLabel: 'File deleted',
+        confirm: (preview) async {
+          expect(preview.count, 3);
+          expect(preview.conversations, {first.conversationId});
+          await replaced.writeAsString('new data');
+          await message('New owner', [part]);
+          return true;
+        },
+      ))!;
+      expect(result.paths, {unused.path});
+      expect(shared.existsSync(), isTrue);
+      expect(icon.existsSync(), isTrue);
+      expect(replaced.readAsStringSync(), 'new data');
+      expect((await repo.getMessage(first.id))!.parts, [part]);
+    },
+  );
+
+  Future<File> sessionCopy(ChatMessage msg, String uri) async {
+    final session = 'sessions/${msg.conversationId}';
+    await fixture.file(
+      '$session/.attachment-index.json',
+      utf8.encode(
+        jsonEncode({
+          uri: {'name': 'copy.txt'},
+        }),
+      ),
+    );
+    return fixture.file('$session/attachments/copy.txt');
+  }
+
+  test(
+    'a copy indexed under the real app root is removed with its source',
+    () async {
+      final file = await fixture.file('upload/real.txt');
+      final path = await file.resolveSymbolicLinks();
+      final msg = await message('Real path', [
+        FilePart(uri: path, name: 'real.txt'),
+      ]);
+      final copy = await sessionCopy(msg, path);
+      final result = await StorageUsageService.removeChatAttachments(
+        (await StorageUsageService.readUploadFiles()).files,
+        deletedLabel: 'File deleted',
+        confirm: (_) async => true,
+      );
+      expect(result!.paths, {file.path});
+      expect(copy.existsSync(), isFalse);
+      expect(
+        (await repo.getMessage(msg.id))!.parts.single,
+        const FilePart.deleted('real.txt'),
+      );
+    },
+  );
+
+  for (final (disk, stored) in [
+    ('re\u0301sume\u0301.txt', 'résumé.txt'),
+    ('assets.txt', 'aßets.txt'),
+    ('locK.txt', 'lock.txt'),
+    ('a;b.txt', 'a\u037eb.txt'),
+    ('a`b.txt', 'a\u1fefb.txt'),
+  ]) {
+    test(
+      'equivalent names protect the original and clean its copy ($stored)',
+      () async {
+        final file = await fixture.file('upload/$disk');
+        final alias = File('${fixture.root.path}/upload/$stored');
+        if (!alias.existsSync()) {
+          markTestSkipped(
+            'Requires a filesystem with Unicode name equivalence',
+          );
+          return;
+        }
+        final uri = SandboxPathResolver.canonicalize(alias.path);
+        final msg = await message('Equivalent names', [
+          FilePart(uri: uri, name: stored),
+        ]);
+        final copy = await sessionCopy(msg, uri);
+        final files = (await StorageUsageService.readUploadFiles()).files;
+        expect(
+          await StorageUsageService.deleteUploadFiles([
+            file.path,
+          ], images: false),
+          0,
+        );
+        final result = await StorageUsageService.removeChatAttachments(
+          files,
+          deletedLabel: 'File deleted',
+          confirm: (preview) async {
+            expect(preview.conversations, {msg.conversationId});
+            return true;
+          },
+        );
+        expect(copy.existsSync(), isFalse);
+        expect(result!.paths, {file.path});
+        expect(
+          (await repo.getMessage(msg.id))!.parts.single,
+          FilePart.deleted(stored),
+        );
+      },
+    );
+  }
+
+  test(
+    'indexed uploads keep physical aliases and encoded non-ASCII names',
+    () async {
+      final original = await fixture.file('upload/original.txt');
+      final alias = Link('${fixture.root.path}/upload/alias.txt');
+      await alias.create(original.path);
+      final unicode = await fixture.file('upload/文件.txt');
+      final msg = await message('Links', const [
+        FilePart(uri: 'kelivo-file:///upload/alias.txt', name: 'alias.txt'),
+        FilePart(
+          uri: 'kelivo-file:///upload/%E6%96%87%E4%BB%B6.txt',
+          name: '文件.txt',
+        ),
+      ]);
+      final copy = await sessionCopy(msg, 'kelivo-file:///upload/alias.txt');
+      final selected = (await StorageUsageService.readUploadFiles()).files;
+      expect(
+        await StorageUsageService.deleteUploadFiles(
+          selected.map((e) => e.path),
+          images: false,
+        ),
+        0,
+      );
+      final result = await StorageUsageService.removeChatAttachments(
+        selected,
+        deletedLabel: 'File deleted',
+        confirm: (_) async => true,
+      );
+      expect(copy.existsSync(), isFalse);
+      expect(result!.paths, {original.path, unicode.path});
+      expect((await repo.getMessage(msg.id))!.parts, const [
+        FilePart.deleted('alias.txt'),
+        FilePart.deleted('文件.txt'),
+      ]);
+    },
+    skip: Platform.isWindows,
+  );
+
+  test(
     'one mixed batch detaches both images in original and fork, but keeps the avatar and unselected duplicate',
     () async {
       final second = await fixture.file('upload/second.png');
@@ -95,7 +389,7 @@ void main() {
       final fork = (await chat.duplicateConversation(c.id))!;
       final entries = (await StorageUsageService.readUploadFiles()).images;
       var reviews = 0;
-      final result = (await StorageUsageService.removeChatImages(
+      final result = (await StorageUsageService.removeChatAttachments(
         entries.where((e) => e.path != keep.path),
         deletedLabel: 'Image deleted',
         confirm: (preview) async {
@@ -131,7 +425,7 @@ void main() {
         ImagePart(uri: other.path),
       ]);
       final files = (await StorageUsageService.readUploadFiles()).images;
-      final result = (await StorageUsageService.removeChatImages(
+      final result = (await StorageUsageService.removeChatAttachments(
         files,
         deletedLabel: 'Image deleted',
         confirm: (preview) async {
@@ -158,7 +452,7 @@ void main() {
         "CREATE TRIGGER stop_batch BEFORE UPDATE OF payload ON message_part_rows BEGIN SELECT RAISE(ABORT,'write failed'); END",
       );
       await expectLater(
-        StorageUsageService.removeChatImages(
+        StorageUsageService.removeChatAttachments(
           files,
           deletedLabel: 'Image deleted',
           confirm: (_) async => true,
@@ -212,7 +506,7 @@ void main() {
         deletedLabel: 'Image deleted',
       );
       expect(result.deleted, isTrue);
-      await chat.refreshRemovedChatImage(
+      await chat.refreshRemovedChatAttachments(
         entry.conversations.keys,
         result.changedRevisions,
       );
@@ -306,7 +600,7 @@ void main() {
       final owners = {for (final msg in chats) msg.conversationId};
       final entry = await list();
       expect(entry.conversations.keys.toSet(), owners);
-      final result = await StorageUsageService.removeChatImages(
+      final result = await StorageUsageService.removeChatAttachments(
         [entry],
         deletedLabel: 'Image deleted',
         confirm: (preview) async {
@@ -405,7 +699,7 @@ void main() {
       final msg = await message('Links', [TextPart('[open](<${photo.path}>)')]);
       final entry = await list();
       expect(entry.conversations.keys.toSet(), {msg.conversationId});
-      final result = await StorageUsageService.removeChatImages(
+      final result = await StorageUsageService.removeChatAttachments(
         [entry],
         deletedLabel: 'Image deleted',
         confirm: (preview) async {
@@ -423,7 +717,7 @@ void main() {
     () async {
       final msg = await message('Original', [ImagePart(uri: uri)]);
       final entry = await list();
-      final result = await StorageUsageService.removeChatImages(
+      final result = await StorageUsageService.removeChatAttachments(
         [entry],
         deletedLabel: 'Image deleted',
         confirm: (_) async {
@@ -508,7 +802,7 @@ void main() {
           jsonEncode({'token': token, 'source': 'upload/chat.png'}),
         ],
       );
-      await recoverStoredChatImageRemoval(fixture.root.path);
+      await recoverStoredChatAttachmentRemoval(fixture.root.path);
       expect(await photo.readAsBytes(), [1, 2, 3]);
       expect(stage.existsSync(), isFalse);
       await photo.rename(stage.path);
@@ -519,7 +813,7 @@ void main() {
           jsonEncode({'token': token}),
         ],
       );
-      await recoverStoredChatImageRemoval(fixture.root.path);
+      await recoverStoredChatAttachmentRemoval(fixture.root.path);
       expect(photo.existsSync(), isFalse);
       expect(stage.existsSync(), isFalse);
     },
@@ -551,7 +845,7 @@ void main() {
           }),
         ],
       );
-      await recoverStoredChatImageRemoval(fixture.root.path);
+      await recoverStoredChatAttachmentRemoval(fixture.root.path);
       expect(await other.readAsBytes(), [4]);
       expect(await photo.readAsBytes(), [99]);
       expect(await held.readAsBytes(), [1, 2, 3]);
@@ -565,7 +859,7 @@ void main() {
         'source': 'upload/chat.png',
       });
       await photo.delete();
-      await recoverStoredChatImageRemoval(fixture.root.path);
+      await recoverStoredChatAttachmentRemoval(fixture.root.path);
       expect(await photo.readAsBytes(), [1, 2, 3]);
       expect(held.existsSync(), isFalse);
     },
@@ -596,7 +890,7 @@ void main() {
           uri: {'name': 'chat.png'},
         }),
       );
-      await recoverStoredChatImageRemoval(fixture.root.path);
+      await recoverStoredChatAttachmentRemoval(fixture.root.path);
       expect(copy.existsSync(), isFalse);
     },
   );
@@ -637,7 +931,7 @@ void main() {
         ],
       );
       final entries = [await list()];
-      final retained = await StorageUsageService.removeChatImages(
+      final retained = await StorageUsageService.removeChatAttachments(
         entries,
         deletedLabel: 'Image deleted',
         confirm: (preview) async {
@@ -653,7 +947,7 @@ void main() {
         ImagePart(uri: uri, assetId: 'shared'),
       );
       await other.writeAsBytes([1, 2, 3]);
-      final overwritten = await StorageUsageService.removeChatImages(
+      final overwritten = await StorageUsageService.removeChatAttachments(
         entries,
         deletedLabel: 'Image deleted',
         confirm: (_) async {
@@ -668,7 +962,7 @@ void main() {
       expect(await other.readAsBytes(), [9, 8, 7]);
       await other.writeAsBytes([1, 2, 3]);
 
-      final nowShared = await StorageUsageService.removeChatImages(
+      final nowShared = await StorageUsageService.removeChatAttachments(
         entries,
         deletedLabel: 'Image deleted',
         confirm: (preview) async {
@@ -684,7 +978,7 @@ void main() {
       expect(nowShared!.paths, isEmpty);
       expect(photo.existsSync(), isTrue);
       await repo.putMessage(survivor);
-      final removed = await StorageUsageService.removeChatImages(
+      final removed = await StorageUsageService.removeChatAttachments(
         entries,
         deletedLabel: 'Image deleted',
         confirm: (preview) async {

@@ -299,6 +299,13 @@ final class ImagePart extends MessagePart {
 }
 
 final class FilePart extends MessagePart {
+  // Never reattach a different upload that later reuses the original path.
+  static const _deletedUri = 'kelivo:deleted-file';
+  const FilePart.deleted(String name)
+    : this(uri: _deletedUri, name: name, unavailable: true);
+
+  bool get isDeleted => uri == _deletedUri;
+
   const FilePart({
     required this.uri,
     required this.name,

@@ -4404,6 +4404,117 @@ void main() {
     }
 
     test(
+      'selected uploads stay deleted across ZIP export and overwrite restore',
+      () async {
+        await DatabaseInstallationGate.ensureReady(appDataDirectory: root);
+        SandboxPathResolver.debugSetDirs(
+          docsDir: root.path,
+          supportDir: root.path,
+        );
+        addTearDown(() => SandboxPathResolver.debugSetDirs());
+        final chat = ChatService();
+        await chat.init();
+        const config = WebDavConfig();
+        const photo = 'kelivo-file:///upload/photo.png';
+        const file = 'kelivo-file:///upload/example.txt';
+        final upload = await Directory(
+          '${root.path}/upload',
+        ).create(recursive: true);
+        final keep = File('${upload.path}/keep.txt');
+        late File backup;
+        late String id;
+        try {
+          await keep.writeAsString('keep me');
+          final conversation = await chat.createConversation(title: 'Uploads');
+          final session = Directory('${root.path}/sessions/${conversation.id}');
+          final copies = await Directory(
+            '${session.path}/attachments',
+          ).create(recursive: true);
+          for (final name in ['photo.png', 'example.txt']) {
+            final source = await File(
+              '${upload.path}/$name',
+            ).writeAsString('contents of $name');
+            await source.copy('${copies.path}/$name');
+          }
+          await File('${session.path}/.attachment-index.json').writeAsString(
+            jsonEncode({
+              photo: {'name': 'photo.png'},
+              file: {'name': 'example.txt'},
+            }),
+          );
+          final message = await chat.addMessage(
+            conversationId: conversation.id,
+            role: 'user',
+            parts: const [
+              TextPart('Keep text'),
+              ImagePart(uri: photo),
+              FilePart(uri: file, name: 'example.txt'),
+              FilePart(uri: 'kelivo-file:///upload/keep.txt', name: 'keep.txt'),
+            ],
+          );
+          id = message.id;
+          final inventory = await StorageUsageService.readUploadFiles();
+          for (final entry in [
+            inventory.images.single,
+            inventory.files.singleWhere((e) => e.name == 'example.txt'),
+          ]) {
+            expect(entry.isInUse, isNull);
+            final removal = await StorageUsageService.removeChatAttachments(
+              [entry],
+              deletedLabel: 'Removed',
+              confirm: (_) async => true,
+            );
+            expect(removal!.paths, {entry.path});
+            await chat.refreshRemovedChatAttachments(
+              removal.conversations,
+              removal.changedRevisions,
+            );
+          }
+          backup = await DataSync(
+            businessRepository: businessRepository,
+            chatService: chat,
+          ).exportToFile(config);
+          addTearDown(() => DataSync.cleanupTemporaryBackupFile(backup));
+          final entries = (await _expectedPackedEntriesFromManifest(
+            backup,
+          )).keys;
+          expect(entries, contains('upload/keep.txt'));
+          expect(
+            entries.where(
+              (name) =>
+                  name.endsWith('/example.txt') || name.endsWith('/photo.png'),
+            ),
+            isEmpty,
+          );
+        } finally {
+          await chat.close();
+        }
+        await keep.writeAsString('after export');
+        await DataSync(
+          businessRepository: businessRepository,
+          chatService: ChatService(),
+        ).restoreFromLocalFile(backup, config);
+        expect(
+          (await _recoverAcrossColdRestart(appDataDirectory: root))?.state,
+          RestoreReceiptState.committed,
+        );
+        final restored = ChatService();
+        await restored.init();
+        addTearDown(restored.close);
+        expect(
+          (await restored.chatRepositoryOrNull!.getMessage(id))!.parts,
+          const [
+            TextPart('Keep text'),
+            ImagePart.deleted,
+            FilePart.deleted('example.txt'),
+            FilePart(uri: 'kelivo-file:///upload/keep.txt', name: 'keep.txt'),
+          ],
+        );
+        expect(await keep.readAsString(), 'keep me');
+      },
+    );
+
+    test(
       'backup with skipped assets can overwrite restore chats and readable files',
       () async {
         await DatabaseInstallationGate.ensureReady(appDataDirectory: root);

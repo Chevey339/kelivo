@@ -30,6 +30,8 @@ import 'package:Kelivo/features/browser/widgets/browser_settings.dart';
 import 'package:Kelivo/features/browser/widgets/browser_tabs.dart';
 import 'package:Kelivo/features/browser/widgets/browser_transition_snapshot.dart';
 import 'package:Kelivo/features/browser/widgets/browser_window_chrome.dart';
+import 'package:Kelivo/features/side_panel/desktop_side_panel_controller.dart';
+import 'package:Kelivo/features/side_panel/widgets/side_panel_web_loading.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/custom_bottom_sheet.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
@@ -127,6 +129,7 @@ void main() {
     double textScale = 1,
     bool reduceMotion = false,
     bool embedded = false,
+    DesktopSidePanelController? sidePanel,
     bool shortcutsEnabled = true,
     bool settle = true,
     ThemeData? theme,
@@ -158,6 +161,7 @@ void main() {
             conversationId: conversationId,
             initialTabId: initialTabId,
             embedded: embedded,
+            sidePanel: sidePanel,
             shortcutsEnabled: shortcutsEnabled,
             onClose: onClose,
             onExpand: onExpand,
@@ -1861,6 +1865,39 @@ void main() {
       expect(service.tabs.length, 1);
       expect(service.activeTabId, tab.id);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  browserTestWidgets(
+    'committed HTTP pages accept side panel input before load-stop',
+    (tester) async {
+      final tab = await service.createTab(url: 'https://page.example/');
+      await service.evaluateJavascript('1', tabId: tab.id);
+      final panel = DesktopSidePanelController(browser: service);
+      addTearDown(panel.dispose);
+      await mount(
+        tester,
+        embedded: true,
+        sidePanel: panel,
+        size: const Size(900, 720),
+      );
+      final engine = engines[tab.id]!;
+      engine.onChanged(const BrowserPageState(isLoading: true));
+      await tester.pump();
+      expect(find.byType(SidePanelWebLoading), findsOneWidget);
+      engine.onChanged(const BrowserPageState(httpErrorStatus: 403));
+      await tester.pump();
+      expect(find.byType(SidePanelWebLoading), findsNothing);
+      final page = find.byKey(const ValueKey('fakeNativeView'));
+      await tester.tapAt(tester.getCenter(page));
+      expect(engine.humanPointerDowns, 1);
+      engine.onChanged(
+        const BrowserPageState(error: 'Offline', isLoading: false),
+      );
+      await tester.pump();
+      expect(find.text('Offline'), findsOneWidget);
+      await tester.tapAt(tester.getCenter(page));
+      expect(engine.humanPointerDowns, 1);
     },
   );
 

@@ -48,6 +48,12 @@ class SubagentJob extends ChangeNotifier {
     this.reportBack = false,
   }) : budget = SubagentBudget(maxRequests);
   final bool manual, reportBack;
+  _Batch? _manualBatch;
+  String? get backgroundBatchId => manual
+      ? _manualBatch?.id
+      : assignment['background'] == true
+      ? assignment['batch'] as String?
+      : null;
   // The child keeps its original owner for deletion. The latest call owns
   // delivery (including an explicit Continue from the child transcript).
   final Conversation child;
@@ -181,6 +187,12 @@ class _Batch {
   String? manualChildId;
   final id = const Uuid().v4();
   final bool background;
+  VoidCallback? releaseBackground;
+  void release() {
+    releaseBackground?.call();
+    releaseBackground = null;
+  }
+
   SubagentStatus? stopReason;
   bool get stopped => stopReason != null;
   final ready = Completer<ClientToolResult>();
@@ -203,6 +215,7 @@ class SubagentRuntime extends ChangeNotifier {
     required this.deliver,
     this.canReportBack,
     this.onBackgroundCompleted,
+    this.onBackgroundStarted,
   });
   final ChatService chat;
   final Listenable? Function()? capacityChanges;
@@ -216,6 +229,23 @@ class SubagentRuntime extends ChangeNotifier {
   final Future<void> Function(String child) cancel;
   final Future<bool> Function(SubagentJob job)? canReportBack;
   final Future<void> Function(Conversation parent)? onBackgroundCompleted;
+  // A manual follow-up is its own user action. Other batches inherit
+  // eligibility from the exact parent reply that delegated them.
+  final VoidCallback? Function(
+    String? parentMessage,
+    String batchId,
+    Future<void> Function() cancel,
+  )?
+  onBackgroundStarted;
+
+  void _trackBackground(_Batch batch) {
+    batch.releaseBackground = onBackgroundStarted?.call(
+      batch.manualChildId == null ? batch.message : null,
+      batch.id,
+      () => stopParent(batch.parent, batchId: batch.id, interrupted: true),
+    );
+  }
+
   final Future<bool> Function(
     String parent,
     String message,
@@ -476,6 +506,7 @@ class SubagentRuntime extends ChangeNotifier {
           _queue.add(j);
         }
       }
+      if (batch.background && !batch.stopped) _trackBackground(batch);
       _pump();
       notifyListeners();
       if (batch.background) {
@@ -493,6 +524,7 @@ class SubagentRuntime extends ChangeNotifier {
       }
       unawaited(_finish(batch, Future.wait(jobs.map((j) => j.done.future))));
     } catch (error, stack) {
+      batch.release();
       _batches.remove(key);
       batch.ended.complete();
       batch.ready.completeError(error, stack);
@@ -595,6 +627,8 @@ class SubagentRuntime extends ChangeNotifier {
       batch.ready.complete(result);
     } else if (!batch.stopped) {
       _queueReport(batch, result.content);
+    } else {
+      batch.release();
     }
     _batches.remove((batch.message, batch.call));
     batch.ended.complete();
@@ -602,7 +636,10 @@ class SubagentRuntime extends ChangeNotifier {
 
   void _queueReport(_Batch batch, String content) {
     final parent = chat.getConversation(batch.parent);
-    if (parent == null) return;
+    if (parent == null) {
+      batch.release();
+      return;
+    }
     (_reports[batch.parent] ??= []).add((batch, content));
     unawaited(drainReports(batch.parent));
     final notify = onBackgroundCompleted;
@@ -652,10 +689,12 @@ class SubagentRuntime extends ChangeNotifier {
               );
         } catch (e) {
           debugPrint('Subagent report delivery failed: ${e.runtimeType}');
+          batch.release();
           break;
         }
         if (!consumed) break;
         list.removeWhere((entry) => identical(entry.$1, batch));
+        batch.release();
       }
     } finally {
       if (list.isEmpty) _reports.remove(parent);
@@ -902,22 +941,12 @@ class SubagentRuntime extends ChangeNotifier {
             : report,
       };
       job.done.complete(result);
-      if (assignment case {
-        'parent': final String parent,
-        'message': final String message,
-        'call': final String call,
-      } when job.reportBack && !job.stopped && job.budget.requests > 0) {
-        final batch = _Batch(
-          parent,
-          message,
-          assignment['group'] as String? ?? message,
-          call,
-          true,
-          '',
-        );
-        batch.originalOwner = job.child.subagentOwner;
-        batch.manualChildId = id;
-        _queueReport(batch, _result([result]).content);
+      if (job._manualBatch case final batch?) {
+        if (job.reportBack && !job.stopped && job.budget.requests > 0) {
+          _queueReport(batch, _result([result]).content);
+        } else {
+          batch.release();
+        }
       }
       notifyListeners();
       job.dispose();
@@ -952,6 +981,7 @@ class SubagentRuntime extends ChangeNotifier {
     Set<String>? messages,
     String? group,
     bool backgroundOnly = false,
+    String? batchId,
     bool interrupted = false,
   }) {
     final reason = interrupted
@@ -963,6 +993,7 @@ class SubagentRuntime extends ChangeNotifier {
         (group == null || group == ownerGroup);
     bool matches(_Batch b) =>
         b.parent == parent &&
+        (batchId == null || b.id == batchId) &&
         (!backgroundOnly || b.background) &&
         (anchors(b.message, b.group) ||
             anchors(b.originalOwner?.message, b.originalOwner?.group));
@@ -972,6 +1003,7 @@ class SubagentRuntime extends ChangeNotifier {
       _reports[parent]?.removeWhere((r) {
         if (!matches(r.$1)) return false;
         r.$1.stopReason ??= reason;
+        r.$1.release();
         return true;
       });
       if (_reports[parent]?.isEmpty == true && !_delivering.contains(parent)) {
@@ -985,6 +1017,7 @@ class SubagentRuntime extends ChangeNotifier {
     for (final j in _active.values.toList()) {
       final owner = j.child.subagent!;
       if (owner['parent'] == parent &&
+          (batchId == null || j.backgroundBatchId == batchId) &&
           (!backgroundOnly || j.assignment['background'] == true) &&
           (anchors(j.assignment['message'], j.assignment['group']) ||
               anchors(owner['message'], owner['group']))) {
@@ -1055,6 +1088,24 @@ class SubagentRuntime extends ChangeNotifier {
       manual: true,
       reportBack: reportBack,
     );
+    if (next.assignment case {
+      'parent': final String parent,
+      'message': final String message,
+      'call': final String call,
+    }) {
+      final batch = _Batch(
+        parent,
+        message,
+        next.assignment['group'] as String? ?? message,
+        call,
+        true,
+        '',
+      );
+      batch.originalOwner = current.subagentOwner;
+      batch.manualChildId = child.id;
+      next._manualBatch = batch;
+      if (next.assignment['unattended'] != true) _trackBackground(batch);
+    }
     _active[child.id] = next;
     _queue.add(next);
     _pump();

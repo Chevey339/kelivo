@@ -1081,6 +1081,33 @@ void main() {
     },
   );
 
+  test(
+    'deleted files export with their original name and no stale URI',
+    () async {
+      final msg = ChatMessage(
+        role: 'user',
+        conversationId: 'c',
+        parts: const [
+          FilePart.deleted('report.pdf'),
+          FilePart(uri: 'keep.txt', name: 'keep.txt', mime: 'text/plain'),
+        ],
+      );
+      for (final markdown in [false, true]) {
+        final output = await exportMessageBlocksForTesting(
+          msg,
+          showThinkingAndToolCards: false,
+          markdown: markdown,
+          locale: const Locale('zh'),
+        );
+        expect(output, contains('report.pdf'));
+        expect(output, contains('文件已删除'));
+        expect(output, contains('keep.txt'));
+        expect(output, contains('text/plain'));
+        expect(output, isNot(contains('kelivo:')));
+      }
+    },
+  );
+
   test('tool export uses Markdown, never the JSON envelope', () async {
     final envelope = encodeLegacyMcpToolResultEnvelope(
       text: 'caption',

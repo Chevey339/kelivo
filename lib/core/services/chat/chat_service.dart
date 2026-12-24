@@ -166,11 +166,11 @@ class ChatService extends ChangeNotifier {
   bool _assetCleanupClosing = false;
   String? _currentConversationId;
   final Map<String, List<ChatMessage>> _messagesCache = {};
-  final _removedImageRevisions = StreamController<Set<String>>.broadcast(
+  final _removedAttachmentRevisions = StreamController<Set<String>>.broadcast(
     sync: true,
   );
-  Stream<Set<String>> get removedImageRevisions =>
-      _removedImageRevisions.stream;
+  Stream<Set<String>> get removedAttachmentRevisions =>
+      _removedAttachmentRevisions.stream;
   final _genUiSnapshotReaders = <GenUiSnapshotReader>{};
 
   void Function() registerGenUiSnapshotReader(GenUiSnapshotReader reader) {
@@ -664,7 +664,7 @@ class ChatService extends ChangeNotifier {
   @override
   void dispose() {
     compressionSettingsRevision.dispose();
-    _removedImageRevisions.close();
+    _removedAttachmentRevisions.close();
     _contextCompression?.removeListener(notifyListeners);
     _contextCompression?.dispose();
     // A final save can still finish (or report a storage error) after this
@@ -1413,6 +1413,18 @@ class ChatService extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _isListed(Conversation conversation) =>
+      !_unpublishedForks.contains(conversation.id) &&
+      conversation.subagent == null;
+
+  /// Same scope as [getAllConversations], without copying or sorting the list.
+  Conversation? getListedConversation(String id) {
+    final conversation = _conversationsCache[id];
+    return _initialized && conversation != null && _isListed(conversation)
+        ? conversation
+        : null;
+  }
+
   List<Conversation> getAllConversations() {
     if (!_initialized) return [];
     final cached = _sortedConversationsCache;
@@ -1420,13 +1432,7 @@ class ChatService extends ChangeNotifier {
         _sortedConversationsCacheRevision == _conversationListRevision) {
       return List<Conversation>.of(cached);
     }
-    final conversations = _conversationsCache.values
-        .where(
-          (conversation) =>
-              !_unpublishedForks.contains(conversation.id) &&
-              conversation.subagent == null,
-        )
-        .toList();
+    final conversations = _conversationsCache.values.where(_isListed).toList();
     conversations.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     _sortedConversationsCache = conversations;
     _sortedConversationsCacheRevision = _conversationListRevision;
@@ -1569,6 +1575,28 @@ class ChatService extends ChangeNotifier {
       return Future.value(getMessagesForGroups(conversationId, groups));
     }
     return _repo.getVersionHeadersForRevisions(conversationId, revisionIds);
+  }
+
+  /// Regeneration reads the selected revision at or after the fixed start.
+  /// Compare group anchors, since an edit can be appended much later.
+  Future<bool> isScheduledRerunTarget(String id, String messageId) async {
+    final versions = await loadVersionHeadersForRevisions(id, {messageId});
+    if (versions.isEmpty) return false;
+    final group = ContextHistory.group(versions.first);
+    final start = ContextHistory.fixedStart(
+      (await loadContextMutationState(id)).operations,
+    );
+    if (start != null && start.anchorGroupId != group) {
+      final anchor = await loadMessageVersionHeaders(id, [start.anchorGroupId]);
+      final boundary = anchor.firstOrNull?.storageOrder;
+      final order = versions.first.storageOrder;
+      if (boundary == null || order == null || order < boundary) return false;
+    }
+    final selected = _selectTimelineRevision(
+      versions,
+      getConversation(id)?.versionSelections[group],
+    );
+    return selected.id == messageId && selected.role == 'user';
   }
 
   Future<List<ChatMessage>> loadMessageVersionHeaders(
@@ -2744,7 +2772,7 @@ class ChatService extends ChangeNotifier {
     );
     final includeLegacyCandidates = maintenance.backfill;
     if (maintenance.pendingImageRemoval) {
-      await recoverStoredChatImageRemoval(targetRoot);
+      await recoverStoredChatAttachmentRemoval(targetRoot);
     }
     final copies = await AttachmentFileLock.synchronized(
       () => _repo.mediaRepository.adoptChatOriginals(
@@ -4386,9 +4414,9 @@ class ChatService extends ChangeNotifier {
     return true;
   }
 
-  /// Refresh only resident history after a storage worker changed photo parts.
+  /// Refresh only resident history after a storage worker changed attachment parts.
   /// Other revisions will be read from SQLite when their window is opened.
-  Future<void> refreshRemovedChatImage(
+  Future<void> refreshRemovedChatAttachments(
     Iterable<String> owners,
     Set<String> revisions,
   ) async {
@@ -4434,8 +4462,8 @@ class ChatService extends ChangeNotifier {
         _replaceCachedMessage(message);
       }
     }
-    if (!_initialized || _removedImageRevisions.isClosed) return;
-    _removedImageRevisions.add(revisions);
+    if (!_initialized || _removedAttachmentRevisions.isClosed) return;
+    _removedAttachmentRevisions.add(revisions);
     notifyListeners();
   }
 

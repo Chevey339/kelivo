@@ -47,6 +47,7 @@ import '../models/provider_balance_refresh_interval.dart';
 import '../services/haptics.dart';
 import '../services/api/retry_policy.dart';
 import '../services/screen_wakelock.dart';
+import '../services/fonts/stix_math_text.dart';
 import '../../utils/app_directories.dart';
 import '../../utils/sandbox_path_resolver.dart';
 import '../../utils/avatar_cache.dart';
@@ -1451,9 +1452,9 @@ class SettingsProvider extends ChangeNotifier {
     _enableDollarLatex = prefs.getBool(_displayEnableDollarLatexKey) ?? true;
     _enableMathRendering =
         prefs.getBool(_displayEnableMathRenderingKey) ?? true;
-    _chatMathFont = prefs.get(_chatMathFontKey) == ChatMathFont.stixTwo.name
-        ? ChatMathFont.stixTwo
-        : ChatMathFont.standard;
+    if (prefs.get(_chatMathFontKey) == ChatMathFont.stixTwo.name) {
+      await _setChatMathFont(ChatMathFont.stixTwo, persist: false);
+    }
     _useLegacyInlineCodeStyle =
         prefs.getBool(_displayUseLegacyInlineCodeStyleKey) ?? false;
     _useLegacyCodeBlockStyle =
@@ -3831,6 +3832,7 @@ class SettingsProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _pendingStixLoad = null;
     unawaited(_mediaBalanceSubscription?.cancel());
     _balanceRefresh?.dispose();
     _backupEncryptionPassword = null;
@@ -6646,10 +6648,26 @@ Requirements:
   }
 
   ChatMathFont _chatMathFont = ChatMathFont.standard;
+  Object? _pendingStixLoad;
   ChatMathFont get chatMathFont => _chatMathFont;
-  Future<void> setChatMathFont(ChatMathFont font) async {
-    if (_chatMathFont == font) return;
+  Future<void> setChatMathFont(ChatMathFont font) =>
+      _setChatMathFont(font, persist: true);
+
+  Future<void> _setChatMathFont(
+    ChatMathFont font, {
+    required bool persist,
+  }) async {
+    if (_chatMathFont == font && _pendingStixLoad == null) return;
+    if (font == ChatMathFont.stixTwo) {
+      // Startup and a later user choice can await the same font registration.
+      // Only the latest request should publish or persist its selection.
+      final request = _pendingStixLoad = Object();
+      await StixMathText.ensureLoaded();
+      if (_pendingStixLoad != request) return;
+    }
+    _pendingStixLoad = null;
     _chatMathFont = font;
+    if (!persist) return;
     notifyListeners();
     await _preferences.setString(_chatMathFontKey, font.name);
   }

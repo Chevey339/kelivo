@@ -1,5 +1,7 @@
 import 'package:Kelivo/core/services/api/request_image_context.dart';
+import 'package:Kelivo/core/models/chat_message.dart';
 import 'package:Kelivo/core/models/image_context.dart';
+import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'package:Kelivo/core/services/api/providers/openai/responses_history.dart';
@@ -43,6 +45,104 @@ void main() {
       kMcpResultMetadataKey: mcpResultMetadata([image.path]),
     };
   });
+
+  test(
+    'excluding a tool snapshot masks its inline copy only in the same reply',
+    () async {
+      const uri =
+          'kelivo-file:///images/view_image_7c0545d6-46fb-49d4-92a4-d3bdd4a9696a.jpg';
+      final file = await File(
+        SandboxPathResolver.fix(uri),
+      ).writeAsBytes(img.encodeJpg(img.Image(width: 2, height: 3)));
+      const link = '![plot]($uri)';
+      final meta = {
+        'workspace': {'tool': 'view_image', 'status': 'ok'},
+        kMcpResultMetadataKey: mcpResultMetadata([uri]),
+        imageContextOwnerKey: 'answer',
+      };
+      final answer = ChatMessage(
+        id: 'answer',
+        role: 'assistant',
+        conversationId: 'chat',
+        parts: [
+          ToolCallPart(
+            jsonEncode({'id': 'view', 'name': 'view_image', 'metadata': meta}),
+          ),
+          const TextPart(link),
+        ],
+      );
+      final user = ChatMessage(
+        id: 'again',
+        role: 'user',
+        conversationId: 'chat',
+        content: link,
+      );
+      final history = [answer, user];
+      final images = await RequestImageContext.collectHistory(
+        history,
+        parseMarkdownImages: true,
+        allowRemoteImages: false,
+      );
+      expect(images.map((image) => image.source), [
+        ContextImageSource.tool,
+        ContextImageSource.user,
+      ]);
+      final excluded = {images.first.exclusionKey};
+      const output = 'Image\n![]($uri)';
+      final messages = <Map<String, dynamic>>[
+        {'role': 'assistant', imageContextOwnerKey: answer.id, 'content': link},
+        {
+          'role': 'tool',
+          'name': 'view_image',
+          'tool_call_id': 'view',
+          imageContextOwnerKey: answer.id,
+          'metadata': meta,
+          'content': output,
+        },
+        {'role': 'user', imageContextOwnerKey: user.id, 'content': link},
+      ];
+      final replay = RequestImageContext(
+        settings: const ImageContextSettings(),
+        images: images,
+      );
+      await replay.prepareMessages(
+        messages,
+        [],
+        parseMarkdownImages: true,
+        allowRemoteImages: false,
+      );
+      expect(replay.images, hasLength(2));
+      await RequestImageContext.omitExcludedMarkdownImages(
+        messages,
+        history,
+        excluded,
+      );
+      expect(messages.first['content'], excludedImageContextText);
+      expect(messages[1]['content'], output);
+      expect(messages.last['content'], link);
+
+      Future<ToolResultContent> read(RequestImageContext context) =>
+          context.runFuture(
+            () => ToolResultContent.read(
+              'view_image',
+              output,
+              metadata: meta,
+              toolCallId: 'view',
+            ),
+          );
+      final hidden = RequestImageContext(
+        settings: ImageContextSettings(excluded: excluded),
+        images: images,
+      );
+      expect((await read(hidden)).text, 'Image');
+      await file.delete();
+      final missing = RequestImageContext(
+        settings: const ImageContextSettings(),
+        images: images,
+      );
+      expect((await read(missing)).text, 'Image');
+    },
+  );
 
   test(
     'native compaction applies exclusions to replayed tool results',
