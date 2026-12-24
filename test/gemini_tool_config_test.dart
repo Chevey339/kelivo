@@ -14,6 +14,25 @@ void main() {
       expect(supportsMixedBuiltInAndFunctionTools('gemini-2.5-flash'), isFalse);
       expect(supportsMixedBuiltInAndFunctionTools('gemma-4-31B-it'), isFalse);
     });
+
+    test('recognizes Helium without a generation number', () {
+      for (final id in [
+        'gemini-helium',
+        'google/gemini-helium',
+        'models/Gemini-Helium',
+        '[times] gemini-helium',
+        'gemini-helium[1m]',
+      ]) {
+        expect(supportsMixedBuiltInAndFunctionTools(id), isTrue, reason: id);
+      }
+      for (final id in [
+        'gemini-helium-tts',
+        'gemini-heliumx',
+        'gemini-flash-latest',
+      ]) {
+        expect(supportsMixedBuiltInAndFunctionTools(id), isFalse, reason: id);
+      }
+    });
   });
 
   group('shouldAttachGeminiFunctionCallingConfig', () {

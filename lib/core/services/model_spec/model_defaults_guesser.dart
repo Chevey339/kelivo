@@ -124,6 +124,15 @@ class _ReasoningRule {
 
 /// Central guesser for model-id-derived capability and reasoning defaults.
 class ModelDefaultsGuesser {
+  // Helium has no generation number. Allow relay tags and window hints
+  // around the name without matching sibling IDs such as gemini-helium-tts.
+  static final _geminiHeliumId = RegExp(
+    r'\bgemini-helium(?:-latest)?(?![\w./-])',
+    caseSensitive: false,
+  );
+
+  static bool isGeminiHelium(String id) => _geminiHeliumId.hasMatch(id);
+
   static final RegExp _vision = RegExp(
     r'(gpt-4o|gpt-4\.1|gpt-5(?!-chat)|gpt-6|o\d|gemini|claude|kimi-k2([-.])(?:5|6|7)|kimi-k3(?:$|[/_:@.-])|muse-spark-1(?:$|[/_:@.-])|doubao.+(?:1([-.])(?:6|8)|seed-2|seed-evolving)|grok-4|step-3|intern-s1|minimax-m3(?:$|[/_:@])|mimo-v2(?:-omni(?:$|[/_:@])|\.5(?:$|[/_:@])|\.6(?:$|[/_:@.-]))|sensenova-6\.7-flash-lite)',
     caseSensitive: false,
@@ -218,6 +227,7 @@ class ModelDefaultsGuesser {
     _ReasoningRule(matches: _isGemini3Flash, apply: _gemini3Flash),
     _ReasoningRule(matches: _isGemini3ReplayOnly, apply: _gemini3ReplayOnly),
     _ReasoningRule(matches: _isGemini4, apply: _gemini4),
+    _ReasoningRule(matches: isGeminiHelium, apply: _geminiHelium),
     _ReasoningRule(matches: _isGeminiBudgetFamily, apply: _geminiBudget),
     _ReasoningRule(matches: _isQwen3Family, apply: _qwen3),
     _ReasoningRule(matches: _isLaguna, apply: _laguna),
@@ -368,6 +378,22 @@ class ModelDefaultsGuesser {
             ..clear()
             ..add(Modality.text);
           draft.abilities.clear();
+        },
+        terminal: true,
+      ),
+      _CapRule(
+        matches: isGeminiHelium,
+        apply: (draft) {
+          draft.input.addAll(const [
+            Modality.image,
+            Modality.audio,
+            Modality.video,
+            Modality.pdf,
+          ]);
+          draft.abilities.addAll(const [
+            ModelAbility.tool,
+            ModelAbility.reasoning,
+          ]);
         },
         terminal: true,
       ),
@@ -1031,7 +1057,7 @@ _ReasoningHit _gemini3Flash(String id) {
   );
 }
 
-// gemini-4 rejects thinking_budget and MINIMAL with HTTP 400.
+// Numbered Gemini 4 models do not offer MINIMAL.
 _ReasoningHit _gemini4(String id) {
   return _fixed(
     dialect: ReasoningDialect.geminiThinkingLevel,
@@ -1044,6 +1070,24 @@ _ReasoningHit _gemini4(String id) {
     defaultLevel: id.contains('cyber-permissive')
         ? ReasoningLevel.high
         : ReasoningLevel.medium,
+    sampling: SamplingPolicy.never,
+    maxOutput: 65536,
+    replay: ReasoningReplayPolicy.all,
+  );
+}
+
+_ReasoningHit _geminiHelium(String _) {
+  return _fixed(
+    dialect: ReasoningDialect.geminiThinkingLevel,
+    levels: const [
+      ReasoningLevel.minimal,
+      ReasoningLevel.low,
+      ReasoningLevel.medium,
+      ReasoningLevel.high,
+      ReasoningLevel.xhigh,
+    ],
+    canDisable: false,
+    defaultLevel: ReasoningLevel.high,
     sampling: SamplingPolicy.never,
     maxOutput: 65536,
     replay: ReasoningReplayPolicy.all,
