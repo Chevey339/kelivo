@@ -157,14 +157,17 @@ class _TimePricingPreviewState extends State<TimePricingPreview> {
               number.format(usage.promptTokens),
               number.format(usage.completionTokens),
             ),
-      labelTrailing: Flexible(
-        child: Text(
-          amount,
-          textAlign: TextAlign.end,
-          style: TextStyle(
-            fontSize: 21,
-            color: Theme.of(context).colorScheme.primary,
-            fontWeight: FontWeight.w600,
+      labelTrailing: Expanded(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8, end: 6),
+          child: Text(
+            amount,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 21,
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),
