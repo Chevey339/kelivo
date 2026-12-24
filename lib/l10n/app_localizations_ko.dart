@@ -3936,6 +3936,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelFetchNotAdded => '추가 안 됨';
 
   @override
+  String get llamaCppRuntimeContext => '런타임 컨텍스트';
+
+  @override
+  String get llamaCppTrainingContext => '학습 컨텍스트';
+
+  @override
+  String get llamaCppServerDefaults => '서버 기본값';
+
+  @override
+  String get llamaCppReasoningEffort => '추론 강도';
+
+  @override
+  String get llamaCppUnavailable =>
+      '선택한 모델을 더 이상 사용할 수 없습니다. 계속하려면 다른 모델을 선택하세요.';
+
+  @override
+  String get llamaCppChanged => '검색 중에 서버가 변경되었습니다. 모델을 새로고침하고 다시 시도하세요.';
+
+  @override
+  String get llamaCppPartial => '모델은 사용 가능하지만 일부 서버 설정을 가져올 수 없습니다.';
+
+  @override
+  String get llamaCppLoading => '서버가 시작 중이거나 모델을 로드 중입니다. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get llamaCppInvalid =>
+      '서버 URL 또는 모델 목록이 유효하지 않습니다. llama.cpp 엔드포인트를 확인하세요.';
+
+  @override
+  String llamaCppServerHint(String url) {
+    return '다른 기기에서는 서버의 LAN 주소(예: $url)를 사용하세요.';
+  }
+
+  @override
   String get modelFetchRefresh => '다시 가져오기';
 
   @override

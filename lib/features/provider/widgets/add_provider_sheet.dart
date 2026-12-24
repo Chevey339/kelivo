@@ -1,3 +1,4 @@
+import 'package:Kelivo/features/provider/widgets/llamacpp_form.dart';
 import '../utils/provider_url_editor.dart';
 import 'provider_base_url_field.dart';
 import 'provider_input_row.dart';
@@ -39,7 +40,8 @@ class _AddProviderSheet extends StatefulWidget {
 
 class _AddProviderSheetState extends State<_AddProviderSheet>
     with SingleTickerProviderStateMixin {
-  late final TabController _tab = TabController(length: 4, vsync: this);
+  final _llama = LlamaCppDraft();
+  late final TabController _tab = TabController(length: 5, vsync: this);
 
   @override
   void initState() {
@@ -55,6 +57,7 @@ class _AddProviderSheetState extends State<_AddProviderSheet>
   void dispose() {
     _tab.removeListener(_onTabChanged);
     _tab.dispose();
+    _llama.dispose();
     for (final editor in _urlEditors.values) {
       editor.dispose();
     }
@@ -381,18 +384,24 @@ class _AddProviderSheetState extends State<_AddProviderSheet>
     }
 
     final idx = _tab.index;
-    if (idx > 2) return;
+    if (idx > 3) return;
     final kind = [
       ProviderKind.openai,
       ProviderKind.google,
       ProviderKind.claude,
+      ProviderKind.openai,
     ][idx];
-    if (!(kind == ProviderKind.google && _googleVertex) &&
+    if (idx != 3 &&
+        !(kind == ProviderKind.google && _googleVertex) &&
         _urlFields[kind]!.currentState?.commit() == false) {
       return;
     }
     String createdKey = '';
-    if (idx == 0) {
+    if (idx == 3) {
+      if (_llama.field.currentState?.commit() != true) return;
+      createdKey = uniqueKey('llama.cpp', _llama.display);
+      await settings.setProviderConfig(createdKey, _llama.config(createdKey));
+    } else if (idx == 0) {
       final rawName = _openaiName.text.trim();
       final display = rawName.isEmpty ? 'OpenAI' : rawName;
       final keyName = uniqueKey('OpenAI', display);
@@ -565,7 +574,13 @@ class _AddProviderSheetState extends State<_AddProviderSheet>
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: _SegTabBar(
                   controller: _tab,
-                  tabs: ['OpenAI', 'Google', 'Claude', l10n.oauthAccountsTab],
+                  tabs: [
+                    'OpenAI',
+                    'Google',
+                    'Claude',
+                    'llama.cpp',
+                    l10n.oauthAccountsTab,
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -585,6 +600,8 @@ class _AddProviderSheetState extends State<_AddProviderSheet>
                               if (idx == 1) _googleForm(l10n),
                               if (idx == 2) _claudeForm(l10n),
                               if (idx == 3)
+                                LlamaCppForm(draft: _llama, desktop: false),
+                              if (idx == 4)
                                 OAuthLoginPanel(
                                   onViewDetails: (id) =>
                                       showOAuthProviderDetails(context, id),
@@ -598,7 +615,7 @@ class _AddProviderSheetState extends State<_AddProviderSheet>
                   ),
                 ),
               ),
-              if (_tab.index < 3)
+              if (_tab.index < 4)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                   child: SizedBox(
@@ -714,8 +731,8 @@ class _SegTabBar extends StatelessWidget {
 
     const double outerHeight = 44;
     const double innerPadding = 4;
-    const double gap = 6;
-    const double minSegWidth = 76;
+    const double gap = 2;
+    const double minSegWidth = 64;
     final double pillRadius = 18;
     final double innerRadius = ((pillRadius - innerPadding).clamp(
       0.0,
@@ -771,7 +788,7 @@ class _SegTabBar extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
                       child: TweenAnimationBuilder<Color?>(
                         tween: ColorTween(end: targetTextColor),
                         duration: const Duration(milliseconds: 160),
@@ -783,6 +800,7 @@ class _SegTabBar extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: color ?? baseTextColor,
+                              fontSize: 13,
                               fontWeight: AppFontWeights.medium,
                             ),
                           );

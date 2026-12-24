@@ -116,6 +116,7 @@ List<_PickerModel> _pickerModels(
     final providerModels = <_PickerModel>[];
     for (final id in {...enabled, ...?pinnedIds[key]}) {
       if (cfg.disabledModels.contains(id)) continue;
+      if (cfg.isLlamaCpp && !enabled.contains(id)) continue;
       final spec = ModelSpecResolver.instance.spec(cfg, id);
       if (slot == null) {
         if (spec.type != ModelType.chat &&

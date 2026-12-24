@@ -1,3 +1,5 @@
+import '../../../core/services/model_spec/llamacpp_discovery.dart';
+import '../../provider/utils/llamacpp_error.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/services/subagent/subagent_runtime.dart';
 import '../../../core/services/subagent/delegation.dart';
@@ -4173,7 +4175,10 @@ class ChatActions {
           )
         : null;
     var errorText = oauthFailure ? '' : e.toString();
-    if (e is ImageContextBudgetException && contextProvider.mounted) {
+    if (e is LlamaCppFailure && contextProvider.mounted) {
+      errorText =
+          'llama.cpp · ${llamaCppError(AppLocalizations.of(contextProvider)!, e)}';
+    } else if (e is ImageContextBudgetException && contextProvider.mounted) {
       errorText = formatImageContextBudgetError(
         e,
         AppLocalizations.of(contextProvider)!,

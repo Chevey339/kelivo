@@ -4071,6 +4071,43 @@ class AppLocalizationsTr extends AppLocalizations {
   String get modelFetchNotAdded => 'Eklenmedi';
 
   @override
+  String get llamaCppRuntimeContext => 'Çalışma zamanı bağlamı';
+
+  @override
+  String get llamaCppTrainingContext => 'Eğitim bağlamı';
+
+  @override
+  String get llamaCppServerDefaults => 'Sunucu varsayılanları';
+
+  @override
+  String get llamaCppReasoningEffort => 'Akıl yürütme çabası';
+
+  @override
+  String get llamaCppUnavailable =>
+      'Seçilen model artık kullanılamıyor. Devam etmek için başka bir model seçin.';
+
+  @override
+  String get llamaCppChanged =>
+      'Keşif sırasında sunucu değişti. Modelleri yenileyin ve tekrar deneyin.';
+
+  @override
+  String get llamaCppPartial =>
+      'Modeller mevcut, ancak bazı sunucu ayarları alınamadı.';
+
+  @override
+  String get llamaCppLoading =>
+      'Sunucu başlatılıyor veya bir model yükleniyor. Kısa süre sonra tekrar deneyin.';
+
+  @override
+  String get llamaCppInvalid =>
+      'Geçersiz sunucu URL\'si veya model listesi. llama.cpp uç noktasını kontrol edin.';
+
+  @override
+  String llamaCppServerHint(String url) {
+    return 'Başka bir cihazda, sunucunun LAN adresini kullanın, örneğin $url.';
+  }
+
+  @override
   String get modelFetchRefresh => 'Yeniden getir';
 
   @override
