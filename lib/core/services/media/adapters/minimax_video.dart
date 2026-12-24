@@ -6,8 +6,10 @@ import '../media_request.dart';
 
 class MiniMaxVideoAdapter implements MediaAdapter {
   const MiniMaxVideoAdapter({this.apiPath = '/v2'});
+  const MiniMaxVideoAdapter.relay() : apiPath = null;
 
-  final String apiPath;
+  // Direct and TokenDance paths are absolute. Relays retain the proxy prefix.
+  final String? apiPath;
 
   @override
   MediaCapabilities capabilities(ProviderConfig provider, String modelId) {
@@ -18,11 +20,13 @@ class MiniMaxVideoAdapter implements MediaAdapter {
       durations: [
         for (var seconds = shortest; seconds <= 15; seconds++) seconds,
       ],
-      resolutions: [
-        '768p',
-        if (!model.endsWith('-mg')) '480p',
-        if (model == 'minimax-h3' || model.endsWith('-mg')) '2K',
-      ],
+      resolutions: apiPath == null
+          ? const ['768p', '2K']
+          : [
+              '768p',
+              if (!model.endsWith('-mg')) '480p',
+              if (model == 'minimax-h3' || model.endsWith('-mg')) '2K',
+            ],
       frameRoles: const [
         MediaReferenceRole.firstFrame,
         MediaReferenceRole.lastFrame,
@@ -38,9 +42,13 @@ class MiniMaxVideoAdapter implements MediaAdapter {
   ) async* {
     final headers = context.headers(request.modelId);
     final frames = request.inputImages;
+    final api = switch (apiPath) {
+      final path? => context.endpoint(path).toString(),
+      null => context.nativeBase('minimax/v2'),
+    };
     final created = await context.jsonRequest(
       'POST',
-      context.endpoint('$apiPath/video_generation'),
+      context.endpoint('video_generation', base: api),
       headers: headers,
       body: context.body(request, {
         'model': apiModelId(context.provider, request.modelId),
@@ -63,13 +71,10 @@ class MiniMaxVideoAdapter implements MediaAdapter {
     );
     _checkResponse(created);
     final id = Uri.encodeComponent(requireMediaTaskId(created['task_id']));
+    final taskUrl = context.endpoint('query/video_generation/$id', base: api);
     yield* pollMediaTask(
       context,
-      poll: () => context.jsonRequest(
-        'GET',
-        context.endpoint('$apiPath/query/video_generation/$id'),
-        headers: headers,
-      ),
+      poll: () => context.jsonRequest('GET', taskUrl, headers: headers),
       result: (data) {
         _checkResponse(data);
         final task = data['task'];

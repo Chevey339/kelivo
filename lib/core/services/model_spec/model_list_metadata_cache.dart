@@ -10,6 +10,7 @@ import '../../models/model_spec.dart';
 import '../../models/media_creation.dart' show MediaMode;
 import '../../models/provider_oauth.dart';
 import '../../providers/settings_provider.dart';
+import '../media/media_model_overrides.dart';
 import '../media/tokendance_media_protocol.dart';
 import '../media/openrouter_media_catalog.dart';
 
@@ -30,6 +31,7 @@ typedef ModelListMetadata = ({
   int? maxOutput,
   ModelPricing? pricing,
   TokenDanceMediaProtocol? mediaProtocol,
+  MediaApiProtocol? relayVideo,
   OpenRouterMediaModel? openRouterMedia,
 });
 
@@ -106,6 +108,10 @@ class ModelListMetadataCache extends ChangeNotifier {
           modelId: id,
           host: host,
           pricingPerToken: pricingPerToken,
+          relayVideo: MediaApiProtocol.advertisedRelayVideo(
+            id,
+            row.json['supported_endpoint_types'],
+          ),
           advertisedProtocol: TokenDanceMediaProtocol.isHost(host)
               ? TokenDanceMediaProtocol.advertised(
                   id.toLowerCase(),
@@ -150,6 +156,8 @@ class ModelListMetadataCache extends ChangeNotifier {
       if (raw == null) return;
       final data = jsonDecode(raw);
       if (data is! Map) return;
+      final mediaProtocols = TokenDanceMediaProtocol.values.asNameMap();
+      final videoProtocols = MediaApiProtocol.values.asNameMap();
       var changed = false;
       for (final provider in data.entries) {
         final id = provider.key;
@@ -161,12 +169,13 @@ class ModelListMetadataCache extends ChangeNotifier {
         final entries = <String, ModelListMetadata?>{};
         for (final model in models.entries) {
           if (model.key is! String || model.value is! Map) continue;
+          final fields = model.value as Map;
           entries[model.key as String] = parseModelListMetadata(
-            model.value as Map,
-            advertisedProtocol: TokenDanceMediaProtocol.values
-                .asNameMap()[(model.value as Map)['media_protocol']],
+            fields,
+            advertisedProtocol: mediaProtocols[fields['media_protocol']],
+            relayVideo: videoProtocols[fields['relay_video']],
             openRouterMedia: OpenRouterMediaModel.fromJson(
-              (model.value as Map)['openrouter_media'],
+              fields['openrouter_media'],
             ),
           );
         }
@@ -218,6 +227,8 @@ class ModelListMetadataCache extends ChangeNotifier {
                       ],
                     if (entry.value?.mediaProtocol case final protocol?)
                       'media_protocol': protocol.name,
+                    if (entry.value?.relayVideo case final protocol?)
+                      'relay_video': protocol.name,
                     if (entry.value?.openRouterMedia case final media?)
                       'openrouter_media': media.toJson(),
                   },
@@ -373,6 +384,7 @@ ModelListMetadata? parseModelListMetadata(
   String? host,
   bool pricingPerToken = false,
   TokenDanceMediaProtocol? advertisedProtocol,
+  MediaApiProtocol? relayVideo,
   OpenRouterMediaModel? openRouterMedia,
 }) {
   final outputs = _catalogOutputs(row, modelId, host, openRouterMedia);
@@ -421,12 +433,14 @@ ModelListMetadata? parseModelListMetadata(
       inputPrice == null &&
       outputPrice == null &&
       advertisedProtocol == null &&
+      relayVideo == null &&
       openRouterMedia == null) {
     return null;
   }
   return (
     catalogOutputs: outputs,
     mediaProtocol: advertisedProtocol,
+    relayVideo: relayVideo,
     openRouterMedia: openRouterMedia,
     contextWindow: contextWindow,
     maxOutput: maxOutput,

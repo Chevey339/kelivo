@@ -1,5 +1,6 @@
 import 'package:Kelivo/core/models/model_spec.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/core/services/media/media_model_overrides.dart';
 import 'package:Kelivo/core/services/model_spec/model_list_metadata_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,6 +85,7 @@ void main() {
     expect(cache.lookup(cfg, 'top-level'), (
       catalogOutputs: null,
       mediaProtocol: null,
+      relayVideo: null,
       openRouterMedia: null,
       contextWindow: 262144,
       maxOutput: 16384,
@@ -92,6 +94,7 @@ void main() {
     expect(cache.lookup(cfg, 'nested'), (
       catalogOutputs: null,
       mediaProtocol: null,
+      relayVideo: null,
       openRouterMedia: null,
       contextWindow: 128000,
       maxOutput: 16384,
@@ -100,6 +103,7 @@ void main() {
     expect(cache.lookup(cfg, 'lower-priority'), (
       catalogOutputs: null,
       mediaProtocol: null,
+      relayVideo: null,
       openRouterMedia: null,
       contextWindow: 256000,
       maxOutput: 8192,
@@ -108,12 +112,56 @@ void main() {
     expect(cache.lookup(cfg, 'google'), (
       catalogOutputs: null,
       mediaProtocol: null,
+      relayVideo: null,
       openRouterMedia: null,
       contextWindow: 10000000,
       maxOutput: 1024,
       pricing: null,
     ));
     expect(cache.lookup(cfg, 'nonfinite'), isNull);
+  });
+
+  test('only unambiguous relay video endpoints survive a reload', () async {
+    final cfg = _cfg('video');
+    const kling = ['Image to video', 'Text to video', 'omni-video'];
+    final refresh = await cache.startRefresh(cfg);
+    await refresh(const [
+      (id: 'kling-video-v4-flash', json: {'supported_endpoint_types': kling}),
+      (
+        id: 'MiniMax-H3',
+        json: {
+          'supported_endpoint_types': ['hailuo-video'],
+        },
+      ),
+      (id: 'unrelated', json: {'supported_endpoint_types': kling}),
+      (
+        id: 'kling-video-v4',
+        json: {
+          'supported_endpoint_types': [...kling, 'OpenAI video format'],
+        },
+      ),
+      (
+        id: 'other/MiniMax-H3',
+        json: {
+          'supported_endpoint_types': ['Hailuo video generation'],
+        },
+      ),
+    ]);
+    final restored = ModelListMetadataCache();
+    await restored.ensureLoaded();
+    for (final c in [cache, restored]) {
+      expect(
+        c.lookup(cfg, 'kling-video-v4-flash')?.relayVideo,
+        MediaApiProtocol.klingVideo,
+      );
+      expect(
+        c.lookup(cfg, 'MiniMax-H3')?.relayVideo,
+        MediaApiProtocol.miniMaxVideo,
+      );
+      for (final id in ['unrelated', 'kling-video-v4', 'other/MiniMax-H3']) {
+        expect(c.lookup(cfg, id)?.relayVideo, isNull, reason: id);
+      }
+    }
   });
 
   test(
