@@ -12475,6 +12475,12 @@ abstract class AppLocalizations {
   /// **'Replay'**
   String get ttsFloatingReplayTooltip;
 
+  /// Warning shown when network text-to-speech playback fails. The Retry button on the floating player restarts the interrupted section of the message. No placeholders.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-aloud stopped. Tap Retry to continue from this section.'**
+  String get ttsFloatingInterrupted;
+
   /// Tooltip for the floating player's rewind button, seeking back 15 seconds.
   ///
   /// In en, this message translates to:

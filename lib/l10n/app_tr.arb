@@ -2059,6 +2059,7 @@
   "ttsFloatingPauseTooltip": "Duraklat",
   "ttsFloatingResumeTooltip": "Devam et",
   "ttsFloatingReplayTooltip": "Tekrar oynat",
+  "ttsFloatingInterrupted": "Sesli okuma durdu. Bu bölümden devam etmek için ‘Yeniden dene’ye dokunun.",
   "ttsFloatingRewind15Tooltip": "15 saniye geri",
   "ttsFloatingForward15Tooltip": "15 saniye ileri",
   "ttsFloatingSpeedTooltip": "Oynatma hızı",

@@ -217,4 +217,42 @@ void main() {
 
     expect(tts.playPauseCount, 1);
   });
+
+  testWidgets(
+    'interrupted narration shows a safe message and a retry control',
+    (tester) async {
+      final tts = _FakeTtsProvider(
+        state: const TtsPlaybackState(
+          status: TtsPlaybackStatus.error,
+          usingNetwork: true,
+          currentChunkIndex: 1,
+          totalChunks: 3,
+          errorMessage: 'secret from the gateway',
+        ),
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider<TtsProvider>.value(
+          value: tts,
+          child: MaterialApp(
+            navigatorKey: rootNavigatorKey,
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => AppOverlays(child: child!),
+            home: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('朗读已中断'), findsOneWidget);
+      expect(find.textContaining('secret'), findsNothing);
+      await tester.tap(find.byTooltip('重试'));
+      expect(tts.playPauseCount, 1);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('朗读已中断'), findsNothing);
+      await tester.tap(find.byTooltip('关闭播放器'));
+      expect(tts.stopCount, 1);
+    },
+  );
 }

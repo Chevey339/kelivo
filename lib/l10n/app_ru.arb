@@ -2059,6 +2059,7 @@
   "ttsFloatingPauseTooltip": "Пауза",
   "ttsFloatingResumeTooltip": "Продолжить",
   "ttsFloatingReplayTooltip": "Повторить",
+  "ttsFloatingInterrupted": "Чтение вслух остановлено. Нажмите «Повторить», чтобы продолжить с этого раздела.",
   "ttsFloatingRewind15Tooltip": "Назад на 15 секунд",
   "ttsFloatingForward15Tooltip": "Вперёд на 15 секунд",
   "ttsFloatingSpeedTooltip": "Скорость воспроизведения",

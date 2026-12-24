@@ -2059,6 +2059,7 @@
   "ttsFloatingPauseTooltip": "d7bfaf20236f6eb3f8d97a69704d7ca7611d72bf127422d3b3fd2b948137df91",
   "ttsFloatingResumeTooltip": "1ab3ea484eb9342f3ac96a7122de84d3440b66c52b3e86374cfb82e2e3849b6e",
   "ttsFloatingReplayTooltip": "ea27be41cb258898441ab2482b3b5f3c9910b7cfcdcea617c7fa91c091140401",
+  "ttsFloatingInterrupted": "184a443ef271f5bdceb27c3033f92a0471cc6b0285ac25cd3673df16850ba3d2",
   "ttsFloatingRewind15Tooltip": "035ad97abe9501b619a68399ab761d4628a37c94957796200bf4583fb791c5fc",
   "ttsFloatingForward15Tooltip": "4acc1f6a8cb7586a9b2b45fcbb45f8da4b8050c66968a328df5dee4100391e6f",
   "ttsFloatingSpeedTooltip": "e6740d67ec4ff8b04d1a5775c6a0acab896296f97426611758980477e04249b4",

@@ -7008,6 +7008,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get ttsFloatingReplayTooltip => 'Tekrar oynat';
 
   @override
+  String get ttsFloatingInterrupted =>
+      'Sesli okuma durdu. Bu bölümden devam etmek için ‘Yeniden dene’ye dokunun.';
+
+  @override
   String get ttsFloatingRewind15Tooltip => '15 saniye geri';
 
   @override

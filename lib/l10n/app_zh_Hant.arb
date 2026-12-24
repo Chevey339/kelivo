@@ -2059,6 +2059,7 @@
   "ttsFloatingPauseTooltip": "暫停",
   "ttsFloatingResumeTooltip": "繼續播放",
   "ttsFloatingReplayTooltip": "重新播放",
+  "ttsFloatingInterrupted": "朗讀已中斷，點擊重試可從目前段落繼續。",
   "ttsFloatingRewind15Tooltip": "倒退 15 秒",
   "ttsFloatingForward15Tooltip": "前進 15 秒",
   "ttsFloatingSpeedTooltip": "播放倍速",

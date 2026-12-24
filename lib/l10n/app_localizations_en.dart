@@ -6940,6 +6940,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ttsFloatingReplayTooltip => 'Replay';
 
   @override
+  String get ttsFloatingInterrupted =>
+      'Read-aloud stopped. Tap Retry to continue from this section.';
+
+  @override
   String get ttsFloatingRewind15Tooltip => 'Back 15 seconds';
 
   @override

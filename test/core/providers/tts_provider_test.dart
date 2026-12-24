@@ -38,6 +38,7 @@ void main() {
   const backgroundChannel = MethodChannel('test.tts.background');
   final audioOwners = <String>{};
   var networkSources = 0;
+  var networkSeeks = 0;
   var rejectNextSource = false;
   Completer<void>? prepareGate;
   var networkResumes = 0;
@@ -55,6 +56,7 @@ void main() {
     session = await harness.open();
     audioOwners.clear();
     networkSources = 0;
+    networkSeeks = 0;
     rejectNextSource = false;
     prepareGate = null;
     networkResumes = 0;
@@ -114,6 +116,7 @@ void main() {
             _mockAudioEventStream(eventChannel);
             audioEventChannels.add(eventChannel);
           } else if (call.method == 'seek') {
+            networkSeeks++;
             scheduleMicrotask(
               () => _emitAudioEvent(eventChannel, {
                 'event': 'audio.onSeekComplete',
@@ -744,6 +747,7 @@ void main() {
     for (final letter in ['b', 'c']) {
       requests[letter]!.response
         ..statusCode = HttpStatus.serviceUnavailable
+        ..headers.set(HttpHeaders.retryAfterHeader, '60')
         ..write('temporary provider failure');
       await requests[letter]!.response.close();
     }
@@ -760,12 +764,38 @@ void main() {
     await _emitAudioEvent(audioPlayerEventChannel!, {
       'event': 'audio.onComplete',
     });
-    await playback;
+    await playback.timeout(const Duration(seconds: 2));
     expect(provider.playbackState.status, TtsPlaybackStatus.error);
+    expect(provider.playbackState.isPlayerVisible, isTrue);
     expect(provider.error, contains('503'));
     expect(provider.error, contains('temporary provider failure'));
     expect(networkSources, 1);
     expect(requestCount, 3);
+
+    // Once the service recovers, a single manual retry should also replace
+    // the stale failure for the chunk after the interruption.
+    requests.clear();
+    await provider.resume();
+    await _waitUntil(() => requests.length == 2);
+    expect(requests.keys, unorderedEquals(['b', 'c']));
+    for (final request in requests.values) {
+      request.response.add([1, 2]);
+      await request.response.close();
+    }
+    for (final i in [1, 2]) {
+      await _waitUntil(
+        () =>
+            provider.playbackState.status == TtsPlaybackStatus.playing &&
+            provider.playbackState.currentChunkIndex == i,
+      );
+      await _emitAudioEvent(audioPlayerEventChannel!, {
+        'event': 'audio.onComplete',
+      });
+    }
+    await _waitUntil(
+      () => provider.playbackState.status == TtsPlaybackStatus.ended,
+    );
+    expect(requestCount, 5);
   });
 
   test(
@@ -1043,6 +1073,7 @@ void main() {
   Future<(TtsProvider, OpenAiTtsOptions)> networkPlayer(
     Future<void> Function(HttpRequest request) respond, {
     bool cache = true,
+    MobileBackgroundCoordinator? background,
   }) async {
     final paths = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _FakePathProviderPlatform(
@@ -1052,7 +1083,10 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen(respond);
-    final provider = TtsProvider(preferences: session.preferences);
+    final provider = TtsProvider(
+      preferences: session.preferences,
+      background: background,
+    );
     addTearDown(provider.dispose);
     await _waitUntil(() => provider.isAvailable);
     await provider.setCacheNetworkAudioForReplay(cache);
@@ -1068,6 +1102,187 @@ void main() {
       ),
     );
   }
+
+  for (final cache in [false, true]) {
+    test(
+      'retries the failed chunk and resumes there without regenerating other audio (cache=$cache)',
+      () async {
+        final attempts = <String, int>{};
+        final background = await iosBackground(speech: true);
+        final (provider, service) = await networkPlayer(
+          (request) async {
+            final body =
+                jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+            final id = (body['input'] as String)[0];
+            final n = attempts.update(id, (n) => n + 1, ifAbsent: () => 1);
+            if (id == 'b' && n == 1) {
+              request.response.statusCode = HttpStatus.tooManyRequests;
+            } else if (id == 'c' && n <= 3) {
+              request.response.statusCode = HttpStatus.serviceUnavailable;
+            } else {
+              request.response.add(id.codeUnits);
+            }
+            await request.response.close();
+          },
+          cache: cache,
+          background: background,
+        );
+        final speech = provider.speakWithNetworkService(
+          service,
+          ['a', 'b', 'c', 'd'].map((ch) => ch * 220).join(),
+        );
+        Future<void> finishChunk(int index) async {
+          await _waitUntil(
+            () =>
+                provider.playbackState.status == TtsPlaybackStatus.playing &&
+                provider.playbackState.currentChunkIndex == index,
+          );
+          await _emitAudioEvent(audioPlayerEventChannel!, {
+            'event': 'audio.onComplete',
+          });
+        }
+
+        await finishChunk(0);
+        await finishChunk(1);
+        await speech;
+        await background.flush();
+        expect(audioOwners, isEmpty);
+        expect(provider.playbackState.status, TtsPlaybackStatus.error);
+        expect(provider.playbackState.isPlayerVisible, isTrue);
+        expect(provider.playbackState.isActive, isFalse);
+        expect(provider.playbackState.currentChunkIndex, 2);
+        expect(provider.playbackState.position, const Duration(seconds: 88));
+        expect(attempts, {'a': 1, 'b': 2, 'c': 3, 'd': 1});
+        await provider.togglePause();
+        expect(provider.playbackState.errorMessage, isNull);
+        expect(provider.error, isNull);
+        await finishChunk(2);
+        await finishChunk(3);
+        await _waitUntil(
+          () => provider.playbackState.status == TtsPlaybackStatus.ended,
+        );
+        await background.flush();
+        expect(audioOwners, isEmpty);
+        expect(networkSources, 4);
+        expect(attempts, {'a': 1, 'b': 2, 'c': 4, 'd': 1});
+        expect(
+          (await provider.synthesizeAllAndCollect())?.$1,
+          'abcd'.codeUnits,
+        );
+      },
+    );
+  }
+
+  test(
+    'permanent errors wait for manual retry and closing the player discards it',
+    () async {
+      var attempts = 0;
+      final (provider, service) = await networkPlayer((request) async {
+        await request.drain<void>();
+        attempts++;
+        request.response.statusCode = HttpStatus.unauthorized;
+        request.response.write('invalid credentials');
+        await request.response.close();
+      });
+      await provider.speakWithNetworkService(service, 'test');
+      expect(attempts, 1);
+      expect(provider.playbackState.isPlayerVisible, isTrue);
+      await provider.resume();
+      await _waitUntil(
+        () => provider.playbackState.status == TtsPlaybackStatus.error,
+      );
+      expect(attempts, 2);
+      await provider.stop();
+      await provider.resume();
+      expect(provider.playbackState.isPlayerVisible, isFalse);
+      expect(attempts, 2);
+    },
+  );
+
+  test('stop cancels a pending playback retry', () async {
+    var requests = 0;
+    final (provider, service) = await networkPlayer((request) async {
+      await request.drain<void>();
+      requests++;
+      request.response.statusCode = HttpStatus.badGateway;
+      await request.response.close();
+    }, cache: false);
+    final speech = provider.speakWithNetworkService(service, 'test');
+    await _waitUntil(() => requests == 1);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(provider.playbackState.status, TtsPlaybackStatus.buffering);
+    await provider.stop();
+    await speech;
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(requests, 1);
+    expect(provider.playbackState.status, TtsPlaybackStatus.idle);
+  });
+
+  test(
+    'retry starts at the chunk boundary after a seek during buffering',
+    () async {
+      final first = Completer<HttpRequest>();
+      final (provider, service) = await networkPlayer((request) async {
+        await request.drain<void>();
+        if (!first.isCompleted) {
+          first.complete(request);
+        } else {
+          request.response.add([1]);
+          await request.response.close();
+        }
+      });
+      final speech = provider.speakWithNetworkService(service, 'a' * 220);
+      final request = await first.future;
+      await provider.seekForward();
+      request.response.statusCode = HttpStatus.badRequest;
+      await request.response.close();
+      await speech;
+      expect(provider.playbackState.position, Duration.zero);
+      await provider.resume();
+      await _waitUntil(() => networkRate != null);
+      await _emitAudioEvent(audioPlayerEventChannel!, {
+        'event': 'audio.onComplete',
+      });
+      await _waitUntil(
+        () => provider.playbackState.status == TtsPlaybackStatus.ended,
+      );
+      expect(networkSeeks, 0);
+    },
+  );
+
+  test(
+    'a failed chunk skipped by seeking does not interrupt the target',
+    () async {
+      final pending = Completer<HttpRequest>();
+      final (provider, service) = await networkPlayer((request) async {
+        final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+        if ((body['input'] as String).startsWith('a')) {
+          pending.complete(request);
+        } else {
+          request.response.add([1]);
+          await request.response.close();
+        }
+      });
+      final speech = provider.speakWithNetworkService(
+        service,
+        'a' * 220 + 'b' * 220,
+      );
+      final request = await pending.future;
+      await provider.seekTo(const Duration(seconds: 45));
+      request.response.statusCode = HttpStatus.badGateway;
+      await request.response.close();
+      await _waitUntil(
+        () => provider.playbackState.status == TtsPlaybackStatus.playing,
+      );
+      expect(provider.playbackState.currentChunkIndex, 1);
+      await _emitAudioEvent(audioPlayerEventChannel!, {
+        'event': 'audio.onComplete',
+      });
+      await speech;
+      expect(networkSources, 1);
+      expect(provider.playbackState.status, TtsPlaybackStatus.ended);
+    },
+  );
 
   test(
     'Gemini replay replaces audio cached with the old PCM decoder',

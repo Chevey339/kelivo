@@ -3547,6 +3547,7 @@
   "ttsFloatingPauseTooltip": "Pause",
   "ttsFloatingResumeTooltip": "Resume",
   "ttsFloatingReplayTooltip": "Replay",
+  "ttsFloatingInterrupted": "Read-aloud stopped. Tap Retry to continue from this section.",
   "ttsFloatingRewind15Tooltip": "Back 15 seconds",
   "ttsFloatingForward15Tooltip": "Forward 15 seconds",
   "ttsFloatingSpeedTooltip": "Playback speed",
@@ -15262,6 +15263,9 @@
   },
   "@ttsFloatingReplayTooltip": {
     "description": "Tooltip/label for the replay button that re-speaks a message from the start."
+  },
+  "@ttsFloatingInterrupted": {
+    "description": "Warning shown when network text-to-speech playback fails. The Retry button on the floating player restarts the interrupted section of the message. No placeholders."
   },
   "@ttsFloatingRewind15Tooltip": {
     "description": "Tooltip for the floating player's rewind button, seeking back 15 seconds."

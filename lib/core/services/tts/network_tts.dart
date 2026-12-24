@@ -969,6 +969,67 @@ const Map<String, List<int>> fishAudioSampleRates = <String, List<int>>{
 int networkTtsMaxCharsPerRequest(TtsServiceOptions options) =>
     options is GroqTtsOptions ? GroqTtsOptions.maxCharsPerRequest : 220;
 
+const _httpSpeechTimeout = Duration(minutes: 2);
+const _azureRetryStatuses = {429, 502, 503};
+
+class TtsHttpException extends HttpException {
+  TtsHttpException(http.BaseResponse response, super.message)
+    : statusCode = response.statusCode,
+      retryAfter = _retryAfterDelay(response.headers['retry-after']);
+
+  const TtsHttpException.connection(super.message)
+    : statusCode = null,
+      retryAfter = null;
+
+  final int? statusCode;
+  final Duration? retryAfter;
+}
+
+Future<void> _checkTtsResponse(
+  http.StreamedResponse response,
+  String provider,
+) async {
+  if (response.statusCode >= 200 && response.statusCode < 300) return;
+  final body = await response.stream.bytesToString(
+    const Utf8Codec(allowMalformed: true),
+  );
+  throw TtsHttpException(
+    response,
+    '$provider TTS failed: ${response.statusCode} ${response.reasonPhrase} $body',
+  );
+}
+
+int? networkTtsHttpStatus(Object error) => switch (error) {
+  TtsHttpException() => error.statusCode,
+  WebSocketException() => error.httpStatusCode,
+  _ => null,
+};
+
+/// Only retry a requested playback chunk. Never infer an HTTP status from
+/// provider messages, which may also include the input text.
+Duration? networkTtsRetryDelay(NetworkTtsKind kind, Object error, int attempt) {
+  const delays = [Duration(milliseconds: 300), Duration(seconds: 1)];
+  if (attempt >= delays.length) return null;
+  final status = networkTtsHttpStatus(error);
+  if (status != null) {
+    if (!const {408, 429, 500, 502, 503, 504}.contains(status)) return null;
+    // Azure already retries these responses inside its abortable request.
+    if (kind == NetworkTtsKind.azure && _azureRetryStatuses.contains(status)) {
+      return null;
+    }
+  } else if (error is http.RequestAbortedException ||
+      error is! TimeoutException &&
+          error is! SocketException &&
+          error is! http.ClientException &&
+          error is! TtsHttpException) {
+    return null;
+  }
+  final delay = error is TtsHttpException ? error.retryAfter : null;
+  // Avoid blocking the queue or retrying earlier than the server allows.
+  if (delay == null || delay < delays[attempt]) return delays[attempt];
+  return delay <= const Duration(seconds: 5) ? delay : null;
+}
+
 typedef TtsWebSocketConnector =
     Future<WebSocket> Function(String url, {Map<String, dynamic>? headers});
 
@@ -981,7 +1042,7 @@ class NetworkTtsService {
     TtsWebSocketConnector? webSocketConnector,
   }) async {
     final c = client ?? http.Client();
-    try {
+    Future<NetworkTtsResult> request() async {
       switch (options.kind) {
         case NetworkTtsKind.openaiRealtime:
           return await _openAiRealtimeSpeech(
@@ -1084,6 +1145,18 @@ class NetworkTtsService {
             cancelled,
           );
       }
+    }
+
+    try {
+      // Bound the whole HTTP operation, including stalled bodies. The owning
+      // scope (here or the replay cache) closes the client on timeout.
+      return await switch (options.kind) {
+        NetworkTtsKind.openaiRealtime ||
+        NetworkTtsKind.qwenAudio ||
+        NetworkTtsKind.volcengine ||
+        NetworkTtsKind.azure => request(), // Own per-stage deadlines.
+        _ => request().timeout(_httpSpeechTimeout),
+      };
     } finally {
       if (client == null) {
         try {
@@ -1093,24 +1166,14 @@ class NetworkTtsService {
     }
   }
 
-  static Future<NetworkTtsResult> _openAiRealtimeSpeech(
-    OpenAiRealtimeTtsOptions opt,
-    String text,
+  static Future<WebSocket> _connectSpeechSocket(
+    Uri uri,
+    String provider,
+    Map<String, dynamic> headers,
     FutureOr<bool> Function()? cancelled,
     TtsWebSocketConnector? connector,
   ) async {
-    if (cancelled != null && await cancelled()) {
-      throw _Cancelled();
-    }
-    final model = opt.model.trim().isEmpty
-        ? OpenAiRealtimeTtsOptions.defaultModel
-        : opt.model.trim();
-    final voice = opt.voice.trim().isEmpty
-        ? OpenAiRealtimeTtsOptions.defaultVoice
-        : opt.voice.trim();
-    final uri = _openAiRealtimeEndpoint(opt.websocketUrl, model);
     final handshakeClient = connector == null ? HttpClient() : null;
-    final headers = {HttpHeaders.authorizationHeader: 'Bearer ${opt.apiKey}'};
     final connectFuture = Future<WebSocket>.sync(
       () => connector != null
           ? connector(uri.toString(), headers: headers)
@@ -1133,12 +1196,57 @@ class NetworkTtsService {
       );
       if (error is _Cancelled || error is TimeoutException) rethrow;
       // Dart can include the full endpoint, including query credentials.
+      if (error is SocketException) {
+        throw SocketException('$provider TTS connection failed.');
+      }
       throw WebSocketException(
-        'OpenAI Realtime TTS connection to ${uri.host} failed (${error.runtimeType}).',
+        '$provider TTS connection to ${uri.host} failed (${error.runtimeType}).',
         error is WebSocketException ? error.httpStatusCode : null,
       );
     }
     handshakeClient?.close();
+    return socket;
+  }
+
+  // A clean WebSocket close can still leave a TTS response incomplete. Avoid
+  // retrying protocol, policy and provider-specific rejection codes.
+  static Exception _earlySocketClose(WebSocket socket, String message) {
+    return switch (socket.closeCode) {
+      null ||
+      WebSocketStatus.normalClosure ||
+      WebSocketStatus.goingAway ||
+      WebSocketStatus.noStatusReceived ||
+      WebSocketStatus.abnormalClosure ||
+      WebSocketStatus.internalServerError ||
+      1012 ||
+      1013 => SocketException(message), // Service restart / try again later.
+      _ => Exception(message),
+    };
+  }
+
+  static Future<NetworkTtsResult> _openAiRealtimeSpeech(
+    OpenAiRealtimeTtsOptions opt,
+    String text,
+    FutureOr<bool> Function()? cancelled,
+    TtsWebSocketConnector? connector,
+  ) async {
+    if (cancelled != null && await cancelled()) {
+      throw _Cancelled();
+    }
+    final model = opt.model.trim().isEmpty
+        ? OpenAiRealtimeTtsOptions.defaultModel
+        : opt.model.trim();
+    final voice = opt.voice.trim().isEmpty
+        ? OpenAiRealtimeTtsOptions.defaultVoice
+        : opt.voice.trim();
+    final uri = _openAiRealtimeEndpoint(opt.websocketUrl, model);
+    final socket = await _connectSpeechSocket(
+      uri,
+      'OpenAI Realtime',
+      {HttpHeaders.authorizationHeader: 'Bearer ${opt.apiKey}'},
+      cancelled,
+      connector,
+    );
 
     final audio = BytesBuilder(copy: false);
     final sessionUpdated = Completer<void>();
@@ -1150,6 +1258,10 @@ class NetworkTtsService {
       final Object safeError;
       if (error is FormatException || error is _Cancelled) {
         safeError = error;
+      } else if (error is SocketException) {
+        safeError = const SocketException(
+          'OpenAI Realtime TTS connection lost.',
+        );
       } else {
         final rawMessage = error.toString();
         final message = rawMessage.startsWith('Exception: ')
@@ -1252,7 +1364,10 @@ class NetworkTtsService {
       onDone: () {
         if (!sessionUpdated.isCompleted || !finished.isCompleted) {
           fail(
-            Exception('OpenAI Realtime TTS socket closed before response.done'),
+            _earlySocketClose(
+              socket,
+              'OpenAI Realtime TTS socket closed before response.done',
+            ),
           );
         }
       },
@@ -1345,12 +1460,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final text = await resp.stream.bytesToString();
-      throw Exception(
-        'OpenAI TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $text',
-      );
-    }
+    await _checkTtsResponse(resp, 'OpenAI');
     final bytes = await resp.stream.toBytes();
     return NetworkTtsResult(
       bytes: Uint8List.fromList(bytes),
@@ -1383,7 +1493,8 @@ class NetworkTtsService {
         cancelled,
       );
       if (response.statusCode != 200) {
-        throw Exception(
+        throw TtsHttpException(
+          response,
           'DeepSeek TTS failed: ${response.statusCode} ${response.body}',
         );
       }
@@ -1452,12 +1563,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final text = await resp.stream.bytesToString();
-      throw Exception(
-        'Gemini TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $text',
-      );
-    }
+    await _checkTtsResponse(resp, 'Gemini');
     final textResp = await resp.stream.bytesToString();
     final jsonObj = jsonDecode(textResp) as Map<String, dynamic>;
     final candidates = (jsonObj['candidates'] as List?) ?? const [];
@@ -1586,17 +1692,17 @@ class NetworkTtsService {
                   'audio-24khz-96kbitrate-mono-mp3'
               ..headers['User-Agent'] = 'Kelivo'
               ..body = body;
-        resp = await c.send(req);
+        resp = await c.send(req).timeout(_httpSpeechTimeout);
         if (await cancellationRequested()) {
           await _cancelResponseStream(resp.stream);
           throw _Cancelled();
         }
-        if (!const <int>{429, 502, 503}.contains(resp.statusCode) ||
+        if (!_azureRetryStatuses.contains(resp.statusCode) ||
             attempt == fallbackDelays.length) {
           break;
         }
         final delay =
-            _azureRetryAfterDelay(resp.headers['retry-after']) ??
+            _retryAfterDelay(resp.headers['retry-after']) ??
             fallbackDelays[attempt];
         await _cancelResponseStream(resp.stream);
         await _waitForAzureRetry(delay, cancellationRequested);
@@ -1604,9 +1710,10 @@ class NetworkTtsService {
       final responseBytes = await _readAzureResponseBytes(
         resp.stream,
         abort.future,
-      );
+      ).timeout(_httpSpeechTimeout);
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        throw Exception(
+        throw TtsHttpException(
+          resp,
           'Azure TTS failed: ${resp.statusCode} ${resp.reasonPhrase} '
           '${utf8.decode(responseBytes, allowMalformed: true)}',
         );
@@ -1616,6 +1723,7 @@ class NetworkTtsService {
       throw _Cancelled();
     } finally {
       finished = true;
+      if (!abort.isCompleted) abort.complete();
     }
   }
 
@@ -1668,12 +1776,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final txt = await resp.stream.bytesToString();
-      throw Exception(
-        'MiniMax TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $txt',
-      );
-    }
+    await _checkTtsResponse(resp, 'MiniMax');
 
     final buf = BytesBuilder(copy: false);
     final events = StreamIterator<String>(_sseDataStream(resp.stream));
@@ -1757,12 +1860,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final txt = await resp.stream.bytesToString();
-      throw Exception(
-        'Qwen TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $txt',
-      );
-    }
+    await _checkTtsResponse(resp, 'Qwen');
 
     final buf = BytesBuilder(copy: false);
     await for (final data in _sseDataStream(resp.stream)) {
@@ -1827,12 +1925,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final txt = await resp.stream.bytesToString();
-      throw Exception(
-        'Groq TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $txt',
-      );
-    }
+    await _checkTtsResponse(resp, 'Groq');
     final bytes = await resp.stream.toBytes();
     return NetworkTtsResult(
       bytes: Uint8List.fromList(bytes),
@@ -1860,12 +1953,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final txt = await resp.stream.bytesToString();
-      throw Exception(
-        'xAI TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $txt',
-      );
-    }
+    await _checkTtsResponse(resp, 'xAI');
     final bytes = await resp.stream.toBytes();
     return NetworkTtsResult(
       bytes: Uint8List.fromList(bytes),
@@ -1898,12 +1986,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final txt = await resp.stream.bytesToString();
-      throw Exception(
-        'ElevenLabs TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $txt',
-      );
-    }
+    await _checkTtsResponse(resp, 'ElevenLabs');
     final bytes = await resp.stream.toBytes();
     final lower = outputFmt.toLowerCase();
     final audioBytes = Uint8List.fromList(bytes);
@@ -1972,12 +2055,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final err = await resp.stream.bytesToString();
-      throw Exception(
-        'MiMo TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $err',
-      );
-    }
+    await _checkTtsResponse(resp, 'MiMo');
     if (!useStream) {
       final raw = await resp.stream.bytesToString();
       if (cancelled != null && await cancelled()) {
@@ -2066,12 +2144,7 @@ class NetworkTtsService {
       if (cancelled != null && await cancelled()) {
         throw _Cancelled();
       }
-      if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        final err = await resp.stream.bytesToString();
-        throw Exception(
-          'StepFun TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $err',
-        );
-      }
+      await _checkTtsResponse(resp, 'StepFun');
       parts.add(Uint8List.fromList(await resp.stream.toBytes()));
     }
     if (parts.isEmpty) {
@@ -2149,12 +2222,7 @@ class NetworkTtsService {
     if (cancelled != null && await cancelled()) {
       throw _Cancelled();
     }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      final err = await resp.stream.bytesToString();
-      throw Exception(
-        'Fish Audio TTS failed: ${resp.statusCode} ${resp.reasonPhrase} $err',
-      );
-    }
+    await _checkTtsResponse(resp, 'Fish Audio');
     final bytes = Uint8List.fromList(await resp.stream.toBytes());
     if (bytes.isEmpty) {
       throw Exception('Fish Audio TTS returned empty audio');
@@ -2179,18 +2247,17 @@ class NetworkTtsService {
     FutureOr<bool> Function()? cancelled,
     TtsWebSocketConnector? connector,
   ) async {
-    final uri = Uri.parse(opt.websocketUrl);
-    final connect =
-        connector ??
-        (String url, {Map<String, dynamic>? headers}) =>
-            WebSocket.connect(url, headers: headers);
-    final socket = await connect(
-      uri.toString(),
-      headers: <String, dynamic>{
+    if (cancelled != null && await cancelled()) throw _Cancelled();
+    final socket = await _connectSpeechSocket(
+      Uri.parse(opt.websocketUrl),
+      'Qwen Audio',
+      {
         'Authorization': 'Bearer ${opt.apiKey}',
         if (opt.workspaceId.trim().isNotEmpty)
           'X-DashScope-WorkSpace': opt.workspaceId.trim(),
       },
+      cancelled,
+      connector,
     );
     final taskId = const Uuid().v4();
     final audio = BytesBuilder(copy: false);
@@ -2256,7 +2323,12 @@ class NetworkTtsService {
       },
       onDone: () {
         if (!started.isCompleted || !finished.isCompleted) {
-          fail(Exception('Qwen Audio TTS socket closed before task-finished'));
+          fail(
+            _earlySocketClose(
+              socket,
+              'Qwen Audio TTS socket closed before task-finished',
+            ),
+          );
         }
       },
       cancelOnError: false,
@@ -2585,7 +2657,7 @@ Future<T> _waitWithCancellation<T>(
   }
 }
 
-Duration? _azureRetryAfterDelay(String? value) {
+Duration? _retryAfterDelay(String? value) {
   final raw = value?.trim();
   if (raw == null || raw.isEmpty) return null;
   final seconds = int.tryParse(raw);

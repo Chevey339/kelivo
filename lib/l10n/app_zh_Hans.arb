@@ -2434,6 +2434,7 @@
   "ttsFloatingPauseTooltip": "暂停",
   "ttsFloatingResumeTooltip": "继续播放",
   "ttsFloatingReplayTooltip": "重新播放",
+  "ttsFloatingInterrupted": "朗读已中断，点击重试可从当前段继续。",
   "ttsFloatingRewind15Tooltip": "后退 15 秒",
   "ttsFloatingForward15Tooltip": "前进 15 秒",
   "ttsFloatingSpeedTooltip": "播放倍速",

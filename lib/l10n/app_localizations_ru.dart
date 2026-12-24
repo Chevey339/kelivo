@@ -7044,6 +7044,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ttsFloatingReplayTooltip => 'Повторить';
 
   @override
+  String get ttsFloatingInterrupted =>
+      'Чтение вслух остановлено. Нажмите «Повторить», чтобы продолжить с этого раздела.';
+
+  @override
   String get ttsFloatingRewind15Tooltip => 'Назад на 15 секунд';
 
   @override

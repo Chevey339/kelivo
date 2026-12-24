@@ -6624,6 +6624,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ttsFloatingReplayTooltip => '重新播放';
 
   @override
+  String get ttsFloatingInterrupted => '朗读已中断，点击重试可从当前段继续。';
+
+  @override
   String get ttsFloatingRewind15Tooltip => '后退 15 秒';
 
   @override
@@ -26509,6 +26512,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ttsFloatingReplayTooltip => '重新播放';
+
+  @override
+  String get ttsFloatingInterrupted => '朗读已中断，点击重试可从当前段继续。';
 
   @override
   String get ttsFloatingRewind15Tooltip => '后退 15 秒';
@@ -46416,6 +46422,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get ttsFloatingReplayTooltip => '重新播放';
+
+  @override
+  String get ttsFloatingInterrupted => '朗讀已中斷，點擊重試可從目前段落繼續。';
 
   @override
   String get ttsFloatingRewind15Tooltip => '倒退 15 秒';

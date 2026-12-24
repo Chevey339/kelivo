@@ -6740,6 +6740,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ttsFloatingReplayTooltip => '다시 재생';
 
   @override
+  String get ttsFloatingInterrupted =>
+      '낭독이 중단되었습니다. 이 부분부터 계속하려면 ‘다시 시도’를 탭하세요.';
+
+  @override
   String get ttsFloatingRewind15Tooltip => '15초 뒤로';
 
   @override
