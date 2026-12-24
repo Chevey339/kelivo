@@ -166,11 +166,11 @@ class ChatService extends ChangeNotifier {
   bool _assetCleanupClosing = false;
   String? _currentConversationId;
   final Map<String, List<ChatMessage>> _messagesCache = {};
-  final _removedImageRevisions = StreamController<Set<String>>.broadcast(
+  final _removedAttachmentRevisions = StreamController<Set<String>>.broadcast(
     sync: true,
   );
-  Stream<Set<String>> get removedImageRevisions =>
-      _removedImageRevisions.stream;
+  Stream<Set<String>> get removedAttachmentRevisions =>
+      _removedAttachmentRevisions.stream;
   final _genUiSnapshotReaders = <GenUiSnapshotReader>{};
 
   void Function() registerGenUiSnapshotReader(GenUiSnapshotReader reader) {
@@ -664,7 +664,7 @@ class ChatService extends ChangeNotifier {
   @override
   void dispose() {
     compressionSettingsRevision.dispose();
-    _removedImageRevisions.close();
+    _removedAttachmentRevisions.close();
     _contextCompression?.removeListener(notifyListeners);
     _contextCompression?.dispose();
     // A final save can still finish (or report a storage error) after this
@@ -2744,7 +2744,7 @@ class ChatService extends ChangeNotifier {
     );
     final includeLegacyCandidates = maintenance.backfill;
     if (maintenance.pendingImageRemoval) {
-      await recoverStoredChatImageRemoval(targetRoot);
+      await recoverStoredChatAttachmentRemoval(targetRoot);
     }
     final copies = await AttachmentFileLock.synchronized(
       () => _repo.mediaRepository.adoptChatOriginals(
@@ -4386,9 +4386,9 @@ class ChatService extends ChangeNotifier {
     return true;
   }
 
-  /// Refresh only resident history after a storage worker changed photo parts.
+  /// Refresh only resident history after a storage worker changed attachment parts.
   /// Other revisions will be read from SQLite when their window is opened.
-  Future<void> refreshRemovedChatImage(
+  Future<void> refreshRemovedChatAttachments(
     Iterable<String> owners,
     Set<String> revisions,
   ) async {
@@ -4434,8 +4434,8 @@ class ChatService extends ChangeNotifier {
         _replaceCachedMessage(message);
       }
     }
-    if (!_initialized || _removedImageRevisions.isClosed) return;
-    _removedImageRevisions.add(revisions);
+    if (!_initialized || _removedAttachmentRevisions.isClosed) return;
+    _removedAttachmentRevisions.add(revisions);
     notifyListeners();
   }
 

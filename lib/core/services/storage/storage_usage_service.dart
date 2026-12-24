@@ -105,7 +105,9 @@ class StorageFileEntry {
   /// Null until the reference scan has confirmed the file's status.
   final bool? isInUse;
   bool get canDelete => isInUse == false;
+  final bool isProtected;
   bool get canRemoveChatImage =>
+      !isProtected &&
       isInUse == true &&
       conversations.isNotEmpty &&
       (imageKind == StorageImageKind.chat ||
@@ -120,6 +122,7 @@ class StorageFileEntry {
     required this.changeStamp,
     this.imageKind,
     this.isInUse,
+    this.isProtected = false,
     this.conversations = const {},
     this.pendingDeletionAt,
   });
@@ -177,12 +180,14 @@ class StorageUploadSession {
     _checked.clear();
   }
 
-  void removeImages(Set<String> paths) => reset(
+  void removeAttachments(Set<String> paths) => reset(
     StorageUploadFiles(
       images: _directory.images
           .where((file) => !paths.contains(file.path))
           .toList(),
-      files: _directory.files,
+      files: _directory.files
+          .where((file) => !paths.contains(file.path))
+          .toList(),
     ),
   );
 
@@ -1097,19 +1102,29 @@ abstract final class StorageUsageService {
         } on FileSystemException {
           // Retain lexical references if the file disappeared during the scan.
         }
+        final protected =
+            usage != null &&
+            (usage.isProtected(file.path) ||
+                realPath != null && usage.isProtected(realPath));
+        final chats =
+            usage?.conversationsFor(file.path) ?? const <String, String>{};
         return StorageFileEntry(
           path: file.path,
           name: file.name,
           bytes: file.bytes,
           modifiedAt: file.modifiedAt,
           changeStamp: file.changeStamp,
-          conversations: usage?.conversationsFor(file.path) ?? const {},
+          conversations: chats,
+          isProtected: protected,
           pendingDeletionAt: usage?.pendingDeletionFor(file.path),
           imageKind: image ? classify(file.path, realPath: realPath) : null,
           isInUse: usage == null
               ? null
-              : usage.isInUse(file.path) ||
-                    (realPath != null && usage.isInUse(realPath)),
+              : protected ||
+                    chats.isNotEmpty ||
+                    (realPath != null &&
+                        realPath != file.path &&
+                        usage.conversationsFor(realPath).isNotEmpty),
         );
       }
 
@@ -1140,39 +1155,39 @@ abstract final class StorageUsageService {
     return images ? inspected.images : inspected.files;
   }
 
-  static Future<ChatImageRemoval?> removeChatImages(
+  static Future<ChatAttachmentRemoval?> removeChatAttachments(
     Iterable<StorageFileEntry> entries, {
     required String deletedLabel,
-    required Future<bool> Function(StorageImageRemovalPreview) confirm,
-  }) => removeStoredChatImages(
+    required Future<bool> Function(StorageAttachmentRemovalPreview) confirm,
+  }) => removeStoredChatAttachments(
     [
       for (final entry in entries)
-        if (_isImageExt(entry.path))
-          (
-            path: entry.path,
-            bytes: entry.bytes,
-            modifiedAt: entry.modifiedAt,
-            changeStamp: entry.changeStamp,
-          ),
+        (
+          path: entry.path,
+          isImage: _isImageExt(entry.path),
+          bytes: entry.bytes,
+          modifiedAt: entry.modifiedAt,
+          changeStamp: entry.changeStamp,
+        ),
     ],
     deletedLabel: deletedLabel,
     confirm: confirm,
   );
 
   /// The single-image details dialog already showed this file and its chats.
-  static Future<ChatImageRemoval> removeChatImage(
+  static Future<ChatAttachmentRemoval> removeChatImage(
     StorageFileEntry entry, {
     required String deletedLabel,
   }) async {
-    if (!entry.canRemoveChatImage) return ChatImageRemoval.retained;
-    return await removeChatImages(
+    if (!entry.canRemoveChatImage) return ChatAttachmentRemoval.retained;
+    return await removeChatAttachments(
           [entry],
           deletedLabel: deletedLabel,
           confirm: (preview) async => entry.conversations.keys
               .toSet()
               .containsAll(preview.conversations),
         ) ??
-        ChatImageRemoval.retained;
+        ChatAttachmentRemoval.retained;
   }
 
   static Future<int> deleteUploadFiles(

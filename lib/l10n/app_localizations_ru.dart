@@ -351,7 +351,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String storageSpaceDeleteUploadsConfirmMessage(int count) {
-    return 'Удалить элементы ($count) и связанные с ними копии вложений бесед? Эти вложения станут недоступны в истории чатов.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выбранных вложения',
+      many: '$count выбранных вложений',
+      few: '$count выбранных вложения',
+      one: '$count выбранное вложение',
+    );
+    return 'Удалить $_temp0 и их копии в чатах? Все затронутые чаты сохранят текст и отметят эти вложения как удалённые. Вложения, нужные другим функциям, будут сохранены.';
   }
 
   @override
@@ -18432,18 +18440,28 @@ class AppLocalizationsRu extends AppLocalizations {
       'Удалить это изображение с данного устройства? В перечисленных ниже чатах сообщения сохранятся, но изображение больше нельзя будет просмотреть или отправить.';
 
   @override
-  String get storageAttachmentImageRetained =>
-      'Изображение сохранено. Его использование изменилось, или оно всё ещё нужно другой функции.';
+  String get storageAttachmentRetained =>
+      'Вложение сохранено. Его использование изменилось, или оно всё ещё нужно другой функции.';
 
   @override
   String get storageAttachmentImageDeleted => 'Изображение удалено';
+
+  @override
+  String get storageAttachmentFileDeleted => 'Файл удалён';
+
+  @override
+  String get storageAttachmentDeleting => 'Удаление вложений…';
+
+  @override
+  String get storageAttachmentFilesCleanupHint =>
+      'Выберите файлы для удаления, включая вложения из чатов. Нажмите «Очистить неиспользуемые», чтобы сохранить все используемые файлы.';
 
   @override
   String get storageAttachmentImagesCleanupHint =>
       'Выберите фото для удаления. Нажмите на название чата под фото, чтобы открыть исходное сообщение.';
 
   @override
-  String get storageImagesShowUsage => 'Сведения об использовании';
+  String get storageAttachmentShowUsage => 'Сведения об использовании';
 
   @override
   String storageImagesConfirmRemoval(int count, int chats) {
@@ -18472,21 +18490,43 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String storageImagesKeptCount(int count) {
+  String storageFilesConfirmRemoval(int count, int chats) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count выбранного изображения будут сохранены.',
-      many: '$count выбранных изображений будут сохранены.',
-      few: '$count выбранных изображения будут сохранены.',
-      one: '$count выбранное изображение будет сохранено.',
+      other: '$count локальных файла',
+      many: '$count локальных файлов',
+      few: '$count локальных файла',
+      one: '$count локальный файл',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '$chats чата сохранят имена файлов и покажут «Файл удалён».',
+      many: '$chats чатов сохранят имена файлов и покажут «Файл удалён».',
+      few: '$chats чата сохранят имена файлов и покажут «Файл удалён».',
+      one: '$chats чат сохранит имена файлов и покажет «Файл удалён».',
+      zero: 'Эти файлы не используются в чатах.',
+    );
+    return 'Удалить $_temp0? $_temp1';
+  }
+
+  @override
+  String storageAttachmentKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выбранных вложения будут сохранены.',
+      many: '$count выбранных вложений будут сохранены.',
+      few: '$count выбранных вложения будут сохранены.',
+      one: '$count выбранное вложение будет сохранено.',
     );
     return '$_temp0';
   }
 
   @override
-  String get storageAttachmentImageCopiesPending =>
-      'Изображение удалено. Kelivo повторит попытку очистки его копий в чате.';
+  String get storageAttachmentCopiesPending =>
+      'Вложения удалены. Kelivo повторит попытку очистки их копий в чатах.';
 
   @override
   String get storageAttachmentImageFrozen =>

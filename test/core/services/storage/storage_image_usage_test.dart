@@ -86,7 +86,7 @@ void main() {
       );
       final files = (await StorageUsageService.readUploadFiles()).images;
       final native = files.singleWhere((file) => file.path.endsWith('.webp'));
-      final removal = await StorageUsageService.removeChatImages(
+      final removal = await StorageUsageService.removeChatAttachments(
         [native],
         deletedLabel: 'Image deleted',
         confirm: (preview) async {
@@ -100,7 +100,7 @@ void main() {
             "SELECT payload FROM provider_artifact_rows WHERE kind='responses_turn'",
           )
           .getSingle();
-      await chat.refreshRemovedChatImage(
+      await chat.refreshRemovedChatAttachments(
         removal.conversations,
         removal.changedRevisions,
       );

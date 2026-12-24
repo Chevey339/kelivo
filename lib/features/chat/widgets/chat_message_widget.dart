@@ -3086,7 +3086,9 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 180),
                   child: Text(
-                    d.name,
+                    d.isDeleted
+                        ? '${l10n.storageAttachmentFileDeleted} · ${d.name}'
+                        : d.name,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
