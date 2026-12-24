@@ -907,6 +907,7 @@ abstract final class MemoryTools {
       final summary = conv?.summary?.trim();
       results.add({
         'conversationId': m.conversationId,
+        if (role == 'user') 'messageId': m.messageId,
         'title': m.conversationTitle,
         if (summary != null && summary.isNotEmpty) 'summary': summary,
         'role': role,

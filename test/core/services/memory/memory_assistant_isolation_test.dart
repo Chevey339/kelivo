@@ -210,6 +210,9 @@ void main() {
         );
         expect(raw, isNotNull);
         final results = (jsonDecode(raw!) as Map)['results'] as List;
+        for (final row in results) {
+          expect(row['messageId'], '${row['conversationId']}-msg');
+        }
         return {
           for (final row in results) (row as Map)['conversationId'] as String,
         };

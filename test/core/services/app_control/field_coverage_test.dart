@@ -197,30 +197,20 @@ void main() {
           minute: 30,
         ).toStoredJson(),
         {
-          // Name, prompt, local schedule and enabled state are editable. Owner is a scope.
+          ...options(taskFields),
+          // Owner is a scope. Time, date and model combine or rename fields.
           'id',
-          'name',
-          'prompt',
           'assistantId',
           'hour',
           'minute',
-          'weekdays',
           'onceDate',
-          'enabled',
-          // Conversation targeting, preparation and notifications stay in the task editor.
-          'mode',
-          'conversationId',
-          'messageId',
           'modelProvider',
           'modelId',
+          // Recurrence bounds and advanced preparation settings stay in the editor.
           'startDate',
           'endDate',
-          'allowPreparation',
           'preparationPrompt',
           'contextPolicy',
-          'unavailablePolicy',
-          'notify',
-          'showPreview',
           'preparationWindowMinutes',
           'maxPrepareAttempts',
           'preparationCooldownMinutes',
