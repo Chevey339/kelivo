@@ -12833,6 +12833,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Mevcut görevleri tamamlamak için süre isteyin. Ek arka plan desteği için konumu veya sessiz sesi ayrıca etkinleştirin.';
 
   @override
+  String get backgroundContinuedProcessing => 'Arka planda devam eden işlem';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      'Uygulamadan ayrıldığınızda sohbetlerin ve araç çağrılarının çalışmaya devam etmesini iOS\'tan isteyin. Bunları sistem ilerleme kartından durdurabilirsiniz. Ne kadar süre çalışabileceklerine iOS karar verir.';
+
+  @override
   String get backgroundNotifications => 'Görev bildirimleri';
 
   @override

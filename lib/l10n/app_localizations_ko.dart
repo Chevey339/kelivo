@@ -12369,6 +12369,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '현재 작업을 완료할 시간을 요청합니다. 추가 백그라운드 지원을 위해 위치 또는 무음 오디오를 별도로 활성화하세요.';
 
   @override
+  String get backgroundContinuedProcessing => '백그라운드 처리 계속';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      '앱을 떠나도 대화와 도구 호출이 계속 실행되도록 iOS에 요청합니다. 시스템 진행 카드에서 중지할 수 있으며, 실행 시간은 iOS가 결정합니다.';
+
+  @override
   String get backgroundNotifications => '작업 알림';
 
   @override

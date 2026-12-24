@@ -40,6 +40,7 @@
 		BAC000000000000000000001 /* AppBackupPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAC000000000000000000002 /* AppBackupPolicy.swift */; };
 		BAC000000000000000000003 /* BackupExportDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAC000000000000000000004 /* BackupExportDestination.swift */; };
 		BF9A3901DAAB4F128F61AA02 /* MobileBackgroundHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF9A3901DAAB4F128F61AA01 /* MobileBackgroundHandler.swift */; };
+		BF9A3901DAAB4F128F61AB02 /* ContinuedProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF9A3901DAAB4F128F61AB01 /* ContinuedProcessing.swift */; };
 		CBCC0F40B115447D832DF102 /* ScheduledTaskNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBCC0F40B115447D832DF101 /* ScheduledTaskNotifications.swift */; };
 		W5A0000000000000000000A1 /* WorkspacePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = W5A0000000000000000000B1 /* WorkspacePlugin.swift */; };
 		W5A0000000000000000000A2 /* RootfsInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = W5A0000000000000000000B2 /* RootfsInstaller.swift */; };
@@ -160,6 +161,7 @@
 		BAC000000000000000000002 /* AppBackupPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBackupPolicy.swift; sourceTree = "<group>"; };
 		BAC000000000000000000004 /* BackupExportDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupExportDestination.swift; sourceTree = "<group>"; };
 		BF9A3901DAAB4F128F61AA01 /* MobileBackgroundHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileBackgroundHandler.swift; sourceTree = "<group>"; };
+		BF9A3901DAAB4F128F61AB01 /* ContinuedProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinuedProcessing.swift; sourceTree = "<group>"; };
 		C7611D570BED92819FE5AADD /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		CBCC0F40B115447D832DF101 /* ScheduledTaskNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduledTaskNotifications.swift; sourceTree = "<group>"; };
 		E8BA2B1C4CC48439D40A61EF /* ShareExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
@@ -326,6 +328,7 @@
 				B610A5500000000000000006 /* BrowserScrollBridge.swift */,
 				B610A5500000000000000008 /* IosSelectionMenuHandler.swift */,
 				BF9A3901DAAB4F128F61AA01 /* MobileBackgroundHandler.swift */,
+				BF9A3901DAAB4F128F61AB01 /* ContinuedProcessing.swift */,
 				CBCC0F40B115447D832DF101 /* ScheduledTaskNotifications.swift */,
 				A10000000000000000000010 /* KelivoGenerationActivityAttributes.swift */,
 				A2DT00000000000000000020 /* DeviceTools */,
@@ -769,6 +772,7 @@
 				B610A5500000000000000005 /* BrowserScrollBridge.swift in Sources */,
 				B610A5500000000000000007 /* IosSelectionMenuHandler.swift in Sources */,
 				BF9A3901DAAB4F128F61AA02 /* MobileBackgroundHandler.swift in Sources */,
+				BF9A3901DAAB4F128F61AB02 /* ContinuedProcessing.swift in Sources */,
 				CBCC0F40B115447D832DF102 /* ScheduledTaskNotifications.swift in Sources */,
 				A2DT00000000000000000001 /* DeviceLocalToolsHandler.swift in Sources */,
 				A2DT00000000000000000006 /* DeviceToolsSupport.swift in Sources */,

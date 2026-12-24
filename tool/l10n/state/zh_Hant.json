@@ -3745,6 +3745,8 @@
   "backgroundAndroidEnabledDetail": "d2daecbbf1b8b545097d136b6fa213eae2c297ad69f8ba66c5c7eb40201e8568",
   "backgroundIosEnabled": "812e4d4f7ab47d7209ae18d9d69c1605b6c1afde98c6c346fb5d3ece08f5f049",
   "backgroundIosEnabledDetail": "2f48c4771a95a44e6a3fb5ac91de08f21c5ef2f379bb21cac0f3d4ba047247a3",
+  "backgroundContinuedProcessing": "ac701a8a428dd6904ad35ecf11739f5054104b5c67339fde642ed9e6ce09065a",
+  "backgroundContinuedProcessingDetail": "db034da1379614e19fb5e6777a14ac6d705b7977d2077a88ce8d50b9e2e60e65",
   "backgroundNotifications": "5f290485a22cb89ac38696f8c11fb4da2004a8ba0e8d3348f11c3fe182524a01",
   "backgroundNotificationsDetail": "525ebc472c36a7563ef93783562c763554c9b0fbc08c5cc81930e62f420e1583",
   "backgroundPrivacy": "dd9817d70627004398356b3add525d665d9942910f80d2a5cf3ccdc7340d807d",

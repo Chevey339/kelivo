@@ -4748,6 +4748,8 @@
   "backgroundAndroidEnabledDetail": "在锁屏、切到后台或划掉最近任务后继续当前生成。任务运行期间会显示系统常驻通知。",
   "backgroundIosEnabled": "增强后台运行",
   "backgroundIosEnabledDetail": "为当前任务申请后台执行时间。可另外开启定位或静音音频辅助保活。",
+  "backgroundContinuedProcessing": "持续后台处理",
+  "backgroundContinuedProcessingDetail": "让前台发起的对话和工具调用在后台继续运行。可在系统进度卡片上停止任务，运行时长由 iOS 决定。",
   "backgroundNotifications": "任务通知",
   "backgroundNotificationsDetail": "在当前查看的会话之外完成或失败时通知。此开关不控制 Android 必需的常驻通知。",
   "backgroundPrivacy": "任务状态隐私",

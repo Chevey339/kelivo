@@ -3745,6 +3745,8 @@
   "backgroundAndroidEnabledDetail": "Kilitliyken, arka plandayken veya son uygulamalardan kaldırıldığında mevcut görevleri çalışır durumda tutun. Görevler çalışırken sistem bildirimi gerekir.",
   "backgroundIosEnabled": "Gelişmiş arka plan yürütme",
   "backgroundIosEnabledDetail": "Mevcut görevleri tamamlamak için süre isteyin. Ek arka plan desteği için konumu veya sessiz sesi ayrıca etkinleştirin.",
+  "backgroundContinuedProcessing": "Arka planda devam eden işlem",
+  "backgroundContinuedProcessingDetail": "Uygulamadan ayrıldığınızda sohbetlerin ve araç çağrılarının çalışmaya devam etmesini iOS'tan isteyin. Bunları sistem ilerleme kartından durdurabilirsiniz. Ne kadar süre çalışabileceklerine iOS karar verir.",
   "backgroundNotifications": "Görev bildirimleri",
   "backgroundNotificationsDetail": "Görüntülediğiniz sohbetin dışında bir görev tamamlandığında veya başarısız olduğunda bildir. Android'in zorunlu sürekli bildirimini kontrol etmez.",
   "backgroundPrivacy": "Görev durumu gizliliği",

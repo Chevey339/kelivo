@@ -22599,6 +22599,18 @@ abstract class AppLocalizations {
   /// **'Request time to finish current tasks. Enable location or silent audio separately for additional background support.'**
   String get backgroundIosEnabledDetail;
 
+  /// Label for the independent iOS 26+ switch and runtime status in Background Tasks settings. Lets user-initiated chat generation and tool calls continue after leaving the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Continued background processing'**
+  String get backgroundContinuedProcessing;
+
+  /// Subtitle under the continued processing switch in iOS Background Tasks settings. The system shows progress and lets the user stop ongoing chats and tools. Background runtime is subject to iOS limits.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask iOS to keep chats and tool calls running when you leave the app. You can stop them from the system progress card. iOS decides how long they can run.'**
+  String get backgroundContinuedProcessingDetail;
+
   /// Toggle title for task completion/failure notifications.
   ///
   /// In en, this message translates to:

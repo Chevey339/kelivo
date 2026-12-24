@@ -12932,6 +12932,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Запрашивать время для завершения текущих задач. Для дополнительной поддержки в фоне отдельно включите геолокацию или беззвучное аудио.';
 
   @override
+  String get backgroundContinuedProcessing => 'Продолжение обработки в фоне';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      'Разрешить iOS продолжать чаты и вызовы инструментов после выхода из приложения. Остановить их можно на системной карточке прогресса. Длительность работы определяет iOS.';
+
+  @override
   String get backgroundNotifications => 'Уведомления о задачах';
 
   @override

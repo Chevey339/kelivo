@@ -79,7 +79,9 @@ void main() {
   testWidgets(
     'Android page defaults off and opening it never requests permission',
     (tester) async {
+      grants['continuedProcessingSupported'] = true;
       await show(tester, TargetPlatform.android);
+      expect(find.byKey(const ValueKey('continuedProcessing')), findsNothing);
       expect(find.byType(MobileBackgroundSettingsPage), findsOneWidget);
       expect(
         tester
@@ -121,6 +123,36 @@ void main() {
       expect(settings.mobileBackground.notificationsEnabled, isTrue);
       await toggle(tester, 'notifications');
       expect(calls.where((c) => c.method == 'requestPermission'), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'continued processing is an independent opt-in on supported iOS devices',
+    (tester) async {
+      await show(tester, TargetPlatform.iOS);
+      final row = find.byKey(const ValueKey('continuedProcessing'));
+      expect(row, findsNothing);
+      grants['continuedProcessingSupported'] = true;
+      await coordinator.refreshStatus();
+      await tester.pumpAndSettle();
+      expect(row, findsOneWidget);
+      expect(settings.mobileBackground.continuedProcessingEnabled, isFalse);
+
+      await toggle(tester, 'continuedProcessing');
+      final value = settings.mobileBackground;
+      expect(value.continuedProcessingEnabled, isTrue);
+      expect(value.iosEnabled, isFalse);
+      expect(value.locationEnabled, isFalse);
+      expect(value.silentAudioEnabled, isFalse);
+      expect(value.liveActivitiesEnabled, isFalse);
+      expect(calls.where((c) => c.method == 'requestPermission'), isEmpty);
+      final sync = calls.lastWhere((c) => c.method == 'sync').arguments as Map;
+      expect(sync['settings']['continuedProcessingEnabled'], isTrue);
+
+      await toggle(tester, 'execution');
+      await toggle(tester, 'continuedProcessing');
+      expect(settings.mobileBackground.continuedProcessingEnabled, isFalse);
+      expect(settings.mobileBackground.iosEnabled, isTrue);
     },
   );
 

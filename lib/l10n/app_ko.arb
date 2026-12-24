@@ -3745,6 +3745,8 @@
   "backgroundAndroidEnabledDetail": "잠금, 백그라운드 전환 또는 최근 앱에서 제거된 후에도 현재 작업을 계속 실행합니다. 작업 실행 중에는 시스템 알림이 필요합니다.",
   "backgroundIosEnabled": "향상된 백그라운드 실행",
   "backgroundIosEnabledDetail": "현재 작업을 완료할 시간을 요청합니다. 추가 백그라운드 지원을 위해 위치 또는 무음 오디오를 별도로 활성화하세요.",
+  "backgroundContinuedProcessing": "백그라운드 처리 계속",
+  "backgroundContinuedProcessingDetail": "앱을 떠나도 대화와 도구 호출이 계속 실행되도록 iOS에 요청합니다. 시스템 진행 카드에서 중지할 수 있으며, 실행 시간은 iOS가 결정합니다.",
   "backgroundNotifications": "작업 알림",
   "backgroundNotificationsDetail": "현재 보고 있는 대화 외부에서 작업이 완료되거나 실패하면 알립니다. Android의 필수 상시 알림은 제어하지 않습니다.",
   "backgroundPrivacy": "작업 상태 개인정보 보호",

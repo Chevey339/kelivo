@@ -6611,6 +6611,8 @@
   "backgroundAndroidEnabledDetail": "Keep current tasks running when locked, in the background, or removed from recent apps. A system notification is required while tasks run.",
   "backgroundIosEnabled": "Enhanced background execution",
   "backgroundIosEnabledDetail": "Request time to finish current tasks. Enable location or silent audio separately for additional background support.",
+  "backgroundContinuedProcessing": "Continued background processing",
+  "backgroundContinuedProcessingDetail": "Ask iOS to keep chats and tool calls running when you leave the app. You can stop them from the system progress card. iOS decides how long they can run.",
   "backgroundNotifications": "Task notifications",
   "backgroundNotificationsDetail": "Notify when a task completes or fails outside the chat you are viewing. Does not control Android’s required ongoing notification.",
   "backgroundPrivacy": "Task status privacy",
@@ -19778,6 +19780,12 @@
   },
   "@backgroundIosEnabledDetail": {
     "description": "Description of iOS enhanced background execution: requests time to finish tasks, with optional location or silent audio for extra support."
+  },
+  "@backgroundContinuedProcessing": {
+    "description": "Label for the independent iOS 26+ switch and runtime status in Background Tasks settings. Lets user-initiated chat generation and tool calls continue after leaving the app."
+  },
+  "@backgroundContinuedProcessingDetail": {
+    "description": "Subtitle under the continued processing switch in iOS Background Tasks settings. The system shows progress and lets the user stop ongoing chats and tools. Background runtime is subject to iOS limits."
   },
   "@backgroundNotifications": {
     "description": "Toggle title for task completion/failure notifications."

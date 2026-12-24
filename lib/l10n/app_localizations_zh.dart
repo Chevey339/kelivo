@@ -12159,6 +12159,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backgroundIosEnabledDetail => '为当前任务申请后台执行时间。可另外开启定位或静音音频辅助保活。';
 
   @override
+  String get backgroundContinuedProcessing => '持续后台处理';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      '让前台发起的对话和工具调用在后台继续运行。可在系统进度卡片上停止任务，运行时长由 iOS 决定。';
+
+  @override
   String get backgroundNotifications => '任务通知';
 
   @override
@@ -32037,6 +32044,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get backgroundIosEnabledDetail => '为当前任务申请后台执行时间。可另外开启定位或静音音频辅助保活。';
+
+  @override
+  String get backgroundContinuedProcessing => '持续后台处理';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      '让前台发起的对话和工具调用在后台继续运行。可在系统进度卡片上停止任务，运行时长由 iOS 决定。';
 
   @override
   String get backgroundNotifications => '任务通知';
@@ -51945,6 +51959,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get backgroundIosEnabledDetail => '為目前任務申請背景執行時間。可另外開啟定位或靜音音訊輔助保活。';
+
+  @override
+  String get backgroundContinuedProcessing => '持續背景處理';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      '讓 iOS 在你離開 App 後繼續執行對話與工具呼叫。你可以從系統進度卡片停止這些任務，執行時間長短由 iOS 決定。';
 
   @override
   String get backgroundNotifications => '任務通知';

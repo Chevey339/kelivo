@@ -3745,6 +3745,8 @@
   "backgroundAndroidEnabledDetail": "在鎖定螢幕、切到背景或劃掉最近任務後繼續目前的生成。任務執行期間會顯示系統常駐通知。",
   "backgroundIosEnabled": "增強背景執行",
   "backgroundIosEnabledDetail": "為目前任務申請背景執行時間。可另外開啟定位或靜音音訊輔助保活。",
+  "backgroundContinuedProcessing": "持續背景處理",
+  "backgroundContinuedProcessingDetail": "讓 iOS 在你離開 App 後繼續執行對話與工具呼叫。你可以從系統進度卡片停止這些任務，執行時間長短由 iOS 決定。",
   "backgroundNotifications": "任務通知",
   "backgroundNotificationsDetail": "在目前查看的對話之外完成或失敗時通知。此開關不控制 Android 必需的常駐通知。",
   "backgroundPrivacy": "任務狀態隱私",

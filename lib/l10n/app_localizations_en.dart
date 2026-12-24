@@ -12746,6 +12746,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Request time to finish current tasks. Enable location or silent audio separately for additional background support.';
 
   @override
+  String get backgroundContinuedProcessing => 'Continued background processing';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      'Ask iOS to keep chats and tool calls running when you leave the app. You can stop them from the system progress card. iOS decides how long they can run.';
+
+  @override
   String get backgroundNotifications => 'Task notifications';
 
   @override

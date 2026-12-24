@@ -12,6 +12,7 @@ struct BackgroundGenerationTask {
   let detail: String
   let startedAt: Date
   let tokens: Int
+  let continuedProgress: Int?
   let outcome: String
   let finishedAt: Date?
 
@@ -22,6 +23,7 @@ struct BackgroundGenerationTask {
     detail = String((map["detail"] as? String ?? "").prefix(180))
     startedAt = Date(timeIntervalSince1970: ((map["startedAt"] as? NSNumber)?.doubleValue ?? 0) / 1000)
     tokens = map["tokens"] as? Int ?? 0
+    continuedProgress = map["continuedProgress"] as? Int
     outcome = map["outcome"] as? String ?? ""
     if let ms = map["finishedAt"] as? NSNumber {
       finishedAt = Date(timeIntervalSince1970: ms.doubleValue / 1000)
@@ -35,6 +37,9 @@ struct BackgroundGenerationTask {
 /// Display retention never extends the generation's resource lifetime.
 @MainActor
 final class MobileBackgroundHandler: NSObject, CLLocationManagerDelegate {
+  private let continued: ContinuedProcessing?
+  private var workspaceCovered = false
+  var onContinuedProcessingChanged: ((Bool) -> Void)?
   private var channel: FlutterMethodChannel?
   private var tail: Task<Void, Never>?
   private var tasks: [BackgroundGenerationTask] = []
@@ -64,6 +69,25 @@ final class MobileBackgroundHandler: NSObject, CLLocationManagerDelegate {
   private var lastError = UserDefaults.standard.string(forKey: "kelivo.background.lastError") ?? ""
   private var dartReady = false
   private static let pendingConversationKey = "kelivo.background.pendingConversation"
+
+  override convenience init() {
+    self.init(scheduler: ContinuedProcessing.systemScheduler())
+  }
+
+  init(scheduler: ContinuedTaskScheduling?) {
+    continued = scheduler.map(ContinuedProcessing.init)
+    super.init()
+    continued?.onError = { [weak self] in self?.recordError($0) }
+    continued?.onInterruption = { [weak self] ids in
+      let reason = "continued_processing_interrupted"
+      self?.recordError(reason)
+      self?.channel?.invokeMethod("interrupted", arguments: ["ids": ids, "reason": reason])
+    }
+    continued?.onChange = { [weak self] in
+      self?.evaluateRuntime()
+      self?.channel?.invokeMethod("statusChanged", arguments: nil)
+    }
+  }
 
   static var liveActivitiesSupported: Bool {
     #if targetEnvironment(macCatalyst)
@@ -181,21 +205,27 @@ final class MobileBackgroundHandler: NSObject, CLLocationManagerDelegate {
         handler.settings = args["settings"] as? [String: Any] ?? [:]
         handler.labels = args["labels"] as? [String: String] ?? [:]
         handler.tasks = (args["tasks"] as? [[String: Any]] ?? []).map(BackgroundGenerationTask.init).filter { !$0.id.isEmpty }
+        let terminal = (args["terminal"] as? [String: Any]).map(BackgroundGenerationTask.init)
+        let batches = args["continuedBatches"] as? [String] ?? []
         let ids = Set(handler.tasks.map(\.id))
         if !ids.subtracting(oldIds).isEmpty { handler.suppressedRunIds = []; handler.assertionExpired = false }
         handler.suppressedRunIds.formIntersection(ids)
         if !handler.tasks.isEmpty {
           if handler.groupStartedAt == nil { handler.groupStartedAt = handler.tasks.map(\.startedAt).min() }
           handler.finishedTask = nil
+          handler.syncContinuedProcessing(terminal, batches: batches)
           handler.evaluateRuntime()
-        } else if let terminal = args["terminal"] as? [String: Any] {
-          handler.finishedTask = BackgroundGenerationTask(terminal)
+        } else if let terminal {
+          handler.finishedTask = terminal
         }
         if !oldPrivate && handler.enabled("privacyMode") { handler.clearCompletionNotifications() }
         UserDefaults.standard.set(!handler.tasks.isEmpty, forKey: "kelivo.background.hadTasks")
         await handler.updateActivity(force: changedSettings || oldIds != ids || args["terminal"] is [String: Any])
-        if handler.tasks.isEmpty { handler.groupStartedAt = nil }
-        // Await Activity.end before giving the OS back the last assertion.
+        if handler.tasks.isEmpty {
+          // Await Activity.end before giving the OS back the last assertion.
+          handler.groupStartedAt = nil
+          handler.syncContinuedProcessing(terminal, batches: batches)
+        }
         handler.evaluateRuntime()
         handler.returnStatus(result)
       }
@@ -309,25 +339,51 @@ final class MobileBackgroundHandler: NSObject, CLLocationManagerDelegate {
     }
   }
 
+  private func syncContinuedProcessing(_ terminal: BackgroundGenerationTask?, batches: [String]) {
+    guard let continued else { return }
+    let enabled = enabled("continuedProcessingEnabled")
+    guard enabled || continued.needsAssertion else { return }
+    continued.sync(enabled ? tasks : [], batches: enabled ? batches : [],
+                   tasksLabel: labels["tasks"] ?? "Tasks", working: labels["working"] ?? "Kelivo",
+                   success: terminal == nil || terminal?.outcome == "completed")
+  }
+
   private func evaluateRuntime() {
-    let generationNeeded = enabled("iosEnabled") && !tasks.isEmpty
+    let wantsContinuation = continued?.needsAssertion == true
+    if continued?.hasWork == true {
+      continued?.requestIfNeeded(foreground: UIApplication.shared.applicationState == .active)
+    }
+    let running = continued?.active == true
+    if workspaceCovered != running {
+      workspaceCovered = running
+      onContinuedProcessingChanged?(running)
+    }
+    // Keep the finite UIKit assertion until iOS actually grants the request.
+    // Submission can fail or arrive after a short reply has already finished.
+    let generationNeeded = (enabled("iosEnabled") && !tasks.isEmpty) || wantsContinuation
     let speechNeeded = enabled("backgroundSpeechEnabled") && (audioOwners.contains("speech") || audioOwners.contains("speechBuffering"))
     let needed = generationNeeded || speechNeeded
-    if needed && assertion == .invalid && !assertionExpired {
+    if needed && !running && assertion == .invalid && !assertionExpired {
       assertion = UIApplication.shared.beginBackgroundTask(withName: "KelivoGeneration") { [weak self] in
         guard let self else { return }
         self.assertionExpired = true
         self.endAssertion()
-        if self.enabled("iosEnabled") && self.audioEngine == nil && !self.locationActive && !self.hasAudibleOwner {
+        if self.continued?.active != true && self.audioEngine == nil && !self.locationActive && !self.hasAudibleOwner {
+          var ids = Set(self.continued?.interruptMembers() ?? [])
+          if self.enabled("iosEnabled") { ids.formUnion(self.tasks.map(\.id)) }
+          guard !ids.isEmpty else { return }
           self.recordError("background_time_expired")
-          self.channel?.invokeMethod("interrupted", arguments: ["ids": self.tasks.map(\.id), "reason": "background_time_expired"])
+          self.channel?.invokeMethod("interrupted", arguments: ["ids": Array(ids), "reason": "background_time_expired"])
         }
       }
-    } else if !needed { endAssertion() }
+    } else if !needed || running { endAssertion() }
 
     // Narration, including network buffering, can take over the last
     // generation's location lease after its short background time expires.
-    let wantsLocation = needed && enabled("iosEnabled") && enabled("locationEnabled") && (inBackground || preparingBackground)
+    // A concurrent video, scheduled run or narration cannot start a new
+    // When In Use location session after the chat finishes in the background.
+    let locationCovered = running && !speechNeeded && tasks.allSatisfy { $0.continuedProgress != nil }
+    let wantsLocation = needed && !locationCovered && enabled("iosEnabled") && enabled("locationEnabled") && (inBackground || preparingBackground)
     if wantsLocation {
       let manager = manager()
       let authorized = manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse
@@ -533,6 +589,8 @@ final class MobileBackgroundHandler: NSObject, CLLocationManagerDelegate {
     }
     let snapshot: [String: Any] = [
       "backgroundTaskActive": assertion != .invalid,
+      "continuedProcessingSupported": continued != nil,
+      "continuedProcessingActive": continued?.active == true,
       "activeTasks": tasks.count,
       "liveActivitiesSupported": Self.liveActivitiesSupported,
       "liveActivitiesEnabled": activitiesEnabled,
@@ -565,6 +623,7 @@ final class MobileBackgroundHandler: NSObject, CLLocationManagerDelegate {
   }
 
   func prepareForTermination() {
+    continued?.finish(success: false)
     locationManager?.stopUpdatingLocation()
     locationManager?.allowsBackgroundLocationUpdates = false
     locationActive = false
