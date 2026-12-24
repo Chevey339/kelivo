@@ -290,7 +290,9 @@ Future<ParsedTextAndImages> parseTextAndImages(
       if (m1 != null && (literal == null || m1.end <= literal.start)) {
         final full = raw.substring(m1.start, m1.end);
         final url = (m1.group(1) ?? '').trim();
-        if (url.isEmpty) {
+        // A self-reference keeps Markdown literal when the tool result
+        // already supplies these pixels in the same reply.
+        if (url.isEmpty || imageReferences[url] == url) {
           buf.write(full);
           i = m1.end;
           continue;

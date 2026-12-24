@@ -1,6 +1,7 @@
 import 'request_image_context.dart';
 import '../../../utils/mcp_structured_image.dart';
 import '../mcp/mcp_image_snapshot.dart';
+import '../tools/view_image_tool.dart';
 
 import 'chat_api_helpers.dart';
 
@@ -41,6 +42,14 @@ class ToolResultContent {
       text = text.replaceAll('![](${encodeMarkdownImageDestination(uri)})', '');
     }
     text = text.trim();
+    // Expose only the typed workspace snapshot, never a host path or MCP URL.
+    final snapshotText =
+        canImageInput &&
+            workspace != null &&
+            imageUris.length == 1 &&
+            ViewImageTool.isSnapshotUri(imageUris.single)
+        ? '$text\nSnapshot URL: ${imageUris.single}'
+        : null;
     if (imageContext != null) {
       final refs = imageContext.toolReferences(
         name,
@@ -48,6 +57,14 @@ class ToolResultContent {
         metadata,
         toolCallId,
       );
+      if (snapshotText != null &&
+          refs.length == 1 &&
+          await imageContext.canReferenceSnapshot(
+            refs.single,
+            imageUris.single,
+          )) {
+        text = snapshotText;
+      }
       return canImageInput
           ? ToolResultContent(text, refs)
           : ToolResultContent(
@@ -73,7 +90,9 @@ class ToolResultContent {
       if (url != null) urls.add(url);
     }
     return ToolResultContent(
-      urls.isEmpty ? '$text\n(Image snapshot is unavailable.)' : text,
+      urls.isEmpty
+          ? '$text\n(Image snapshot is unavailable.)'
+          : snapshotText ?? text,
       urls,
     );
   }
