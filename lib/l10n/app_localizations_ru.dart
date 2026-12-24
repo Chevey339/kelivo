@@ -2726,6 +2726,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get messageMoreSheetRenderWebView => 'Отобразить веб-представление';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => 'Создать речь заново';
+
+  @override
+  String get ttsNoReadableText => 'В этом ответе нет текста для озвучивания.';
+
+  @override
   String get messageMoreSheetNotImplemented => 'Пока не реализовано';
 
   @override
@@ -6985,6 +6991,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get ttsSettingsCacheReplayDescription =>
       'Повторно воспроизводить созданное сетевое аудио без нового запроса к сервису TTS.';
+
+  @override
+  String get ttsSettingsRegenerateSpeechTitle =>
+      'Показывать «Создать речь заново»';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      'Добавляет это действие в меню ответов ассистента. При создании речи заново выполняется новый запрос к сервису TTS, что может повлечь расходы.';
 
   @override
   String get ttsSettingsTextSelectionSection => 'Выбор текста';

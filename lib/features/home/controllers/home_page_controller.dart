@@ -3075,17 +3075,17 @@ class HomePageController extends ChangeNotifier {
 
   int _speechProjectionEpoch = 0;
 
-  Future<void> speakMessage(ChatMessage message) async {
-    await _speakAssistantMessage(message, autoPlay: false);
-  }
+  Future<void> speakMessage(ChatMessage message, {bool regenerate = false}) =>
+      _speakAssistantMessage(message, autoPlay: false, regenerate: regenerate);
 
   Future<void> _speakAssistantMessage(
     ChatMessage message, {
     required bool autoPlay,
+    bool regenerate = false,
   }) async {
     final epoch = ++_speechProjectionEpoch;
     final tts = _context.read<TtsProvider>();
-    if (!autoPlay && tts.playbackState.isActive) {
+    if (!autoPlay && !regenerate && tts.playbackState.isActive) {
       await tts.stop();
       return;
     }
@@ -3114,14 +3114,26 @@ class HomePageController extends ChangeNotifier {
     }
     final text = projected.hasUi
         ? projected.speech(mode)
-        : TtsTextSelection.apply(message.content, mode: mode);
-    if (text.trim().isEmpty) return;
+        : TtsTextSelection.stripMarkdown(
+            TtsTextSelection.apply(message.content, mode: mode),
+          );
+    if (text.trim().isEmpty) {
+      if (regenerate) {
+        showAppSnackBar(
+          _context,
+          message: AppLocalizations.of(_context)!.ttsNoReadableText,
+        );
+      }
+      return;
+    }
     // Automatic narration acknowledges preparation, so ChatActions can release
     // generation resources while the independent speech session keeps running.
     await tts.speak(
       text,
+      messageId: message.id,
+      regenerate: regenerate,
       waitForCompletion: !autoPlay,
-      plainText: projected.hasUi,
+      plainText: true,
     );
   }
 

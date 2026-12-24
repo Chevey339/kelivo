@@ -79,6 +79,16 @@ class TtsSettingsContent extends StatelessWidget {
                     .setCacheNetworkAudioForReplay(value),
               ),
             ),
+            if (tts.cacheNetworkAudioForReplay)
+              _SettingsRow(
+                title: l10n.ttsSettingsRegenerateSpeechTitle,
+                subtitle: l10n.ttsSettingsRegenerateSpeechDescription,
+                trailing: IosSwitch(
+                  value: tts.showRegenerateSpeech,
+                  semanticLabel: l10n.ttsSettingsRegenerateSpeechTitle,
+                  onChanged: tts.setShowRegenerateSpeech,
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 18),

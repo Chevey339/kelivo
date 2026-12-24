@@ -2618,6 +2618,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get messageMoreSheetRenderWebView => '웹 뷰로 렌더링';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => '음성 다시 생성';
+
+  @override
+  String get ttsNoReadableText => '이 답변에는 소리 내어 읽을 텍스트가 없습니다.';
+
+  @override
   String get messageMoreSheetNotImplemented => '아직 구현되지 않음';
 
   @override
@@ -6684,6 +6690,13 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get ttsSettingsCacheReplayDescription =>
       '생성된 네트워크 오디오를 다시 요청하지 않고 재생합니다.';
+
+  @override
+  String get ttsSettingsRegenerateSpeechTitle => '“음성 다시 생성” 표시';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      '어시스턴트 답변 메뉴에 이 작업을 추가합니다. 음성을 다시 생성하면 TTS 서비스에 새 오디오를 요청하며 요금이 발생할 수 있습니다.';
 
   @override
   String get ttsSettingsTextSelectionSection => '텍스트 선택';

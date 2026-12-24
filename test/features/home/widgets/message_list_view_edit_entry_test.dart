@@ -7,6 +7,7 @@ import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/tts_provider.dart';
 import 'package:Kelivo/core/providers/user_provider.dart';
+import 'package:Kelivo/core/services/tts/network_tts.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart'
     as stream_ctrl;
 import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
@@ -24,6 +25,80 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
+
+  testWidgets(
+    'speech regeneration is opt-in for finished replies with cached network TTS',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final calls = <(String, bool)>[];
+      await tester.pumpWidget(
+        _MessageListHarness(
+          messages: [
+            for (final role in ['user', 'assistant'])
+              ChatMessage(
+                id: role,
+                role: role,
+                content: 'hello',
+                conversationId: 'c',
+              ),
+          ],
+          onEditMessage: (_) {},
+          onSpeakMessage: (message, {regenerate = false}) async {
+            calls.add((message.id, regenerate));
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(MessageListView));
+      final settings = context.read<SettingsProvider>();
+      final tts = context.read<TtsProvider>();
+      ChatMessageWidget row(String role) => tester
+          .widgetList<ChatMessageWidget>(find.byType(ChatMessageWidget))
+          .firstWhere((widget) => widget.message.role == role);
+      final action = find.text('Regenerate Speech');
+      Future<void> expectHidden(String role) async {
+        row(role).onMore!();
+        await tester.pumpAndSettle();
+        expect(action, findsNothing);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+      }
+
+      await tts.setCacheNetworkAudioForReplay(true);
+      await tts.setShowRegenerateSpeech(true);
+      await expectHidden('assistant'); // System TTS.
+      await settings.setTtsServices([
+        OpenAiTtsOptions(
+          enabled: true,
+          name: 'Voice',
+          apiKey: '',
+          baseUrl: '',
+          model: 'tts',
+          voice: 'alloy',
+        ),
+      ]);
+      await settings.setTtsServiceSelected(0);
+      await tts.setShowRegenerateSpeech(false);
+      await expectHidden('assistant');
+      await tts.setShowRegenerateSpeech(true);
+      await tts.setCacheNetworkAudioForReplay(false);
+      await expectHidden('assistant');
+      await tts.setCacheNetworkAudioForReplay(true);
+      await expectHidden('user');
+      row('assistant').onSpeak!();
+      row('assistant').onMore!();
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(calls, [('assistant', false), ('assistant', true)]);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
 
   testWidgets(
     'cancel fixed start targets the operation shown when the menu opened',
@@ -150,12 +225,14 @@ class _MessageListHarness extends StatefulWidget {
     this.onUndoContextOperation,
     required this.messages,
     required this.onEditMessage,
+    this.onSpeakMessage,
   });
 
   final List<ChatMessage> messages;
   final List<ContextOperation> contextOperations;
   final ValueChanged<ContextOperation>? onUndoContextOperation;
   final ValueChanged<ChatMessage> onEditMessage;
+  final OnSpeakMessage? onSpeakMessage;
 
   @override
   State<_MessageListHarness> createState() => _MessageListHarnessState();
@@ -228,6 +305,7 @@ class _MessageListHarnessState extends State<_MessageListHarness> {
             dividerPadding: EdgeInsets.zero,
             processingFilesMessageId: processingFilesMessageId,
             onEditMessage: widget.onEditMessage,
+            onSpeakMessage: widget.onSpeakMessage,
             contextOperations: operations,
             onSetContextStart: (_) {},
             onUndoContextOperation: widget.onUndoContextOperation,

@@ -19,11 +19,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/providers/message_favorites_provider.dart';
+import '../../../core/providers/tts_provider.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../core/models/chat_message.dart';
 import '../../../core/providers/settings_provider.dart'
-    show TokenFooterPlacement, TokenFooterItem;
+    show SettingsProvider, TokenFooterPlacement, TokenFooterItem;
 import '../../../core/models/message_part.dart';
 import '../../../core/models/assistant.dart';
 import '../../../core/models/assistant_regex.dart';
@@ -58,7 +59,8 @@ typedef OnDeleteMessage =
 typedef OnForkConversation = Future<void> Function(ChatMessage message);
 typedef OnSelectMessages =
     void Function(int messageIndex, List<ChatMessage> messages);
-typedef OnSpeakMessage = Future<void> Function(ChatMessage message);
+typedef OnSpeakMessage =
+    Future<void> Function(ChatMessage message, {bool regenerate});
 typedef OnSuggestionTap = void Function(String suggestion);
 typedef OnRecoveredAskUserAnswer =
     Future<void> Function(
@@ -2888,6 +2890,14 @@ class _MessageListViewState extends State<MessageListView> {
           message,
           hasMultipleVersions: hasMultipleVersions,
           canCreateBranch: widget.onForkConversation != null,
+          canRegenerateSpeech:
+              widget.onSpeakMessage != null &&
+              message.role == 'assistant' &&
+              !message.isStreaming &&
+              context.read<TtsProvider>().showRegenerateSpeech &&
+              context.read<SettingsProvider>().selectedTtsService?.enabled ==
+                  true &&
+              message.content.trim().isNotEmpty,
           canSetContextStart:
               widget.onSetContextStart != null && !message.isStreaming,
           isContextStart: start?.anchorGroupId == ContextHistory.group(message),
@@ -2898,7 +2908,9 @@ class _MessageListViewState extends State<MessageListView> {
                     false
               : null,
         );
-        if (action == MessageMoreAction.toggleFavorite) {
+        if (action == MessageMoreAction.regenerateSpeech) {
+          if (mounted) widget.onSpeakMessage?.call(message, regenerate: true);
+        } else if (action == MessageMoreAction.toggleFavorite) {
           widget.onToggleFavorite?.call(message);
         } else if (action == MessageMoreAction.setContextStart) {
           widget.onSetContextStart?.call(message);

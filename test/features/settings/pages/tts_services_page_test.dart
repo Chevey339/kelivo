@@ -8,6 +8,7 @@ import 'package:Kelivo/desktop/setting/tts_services_pane.dart';
 import 'package:Kelivo/features/settings/pages/tts_services_page.dart';
 import 'package:Kelivo/features/settings/widgets/voice_service_widgets.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart';
@@ -116,40 +117,45 @@ void main() {
     expect(find.text('Language'), findsOneWidget);
   });
 
-  testWidgets('mobile TTS settings button opens playback settings', (
-    tester,
-  ) async {
-    final settings = SettingsProvider(createBusinessTestPreferences());
-    final tts = TtsProvider(preferences: createBusinessTestPreferences());
-    addTearDown(tts.dispose);
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'TTS settings gate regeneration on cached playback (desktop=$desktop)',
+      (tester) async {
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        final tts = TtsProvider(preferences: createBusinessTestPreferences());
+        addTearDown(tts.dispose);
+        await _pumpVoiceServices(
+          tester,
+          settings: settings,
+          tts: tts,
+          desktop: desktop,
+        );
+        await tester.tap(find.byTooltip('TTS settings'));
+        await tester.pumpAndSettle();
 
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<SettingsProvider>.value(value: settings),
-          ChangeNotifierProvider<TtsProvider>.value(value: tts),
-        ],
-        child: const MaterialApp(
-          localizationsDelegates: [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: TtsServicesPage(),
-        ),
-      ),
+        expect(find.text('TTS Settings'), findsOneWidget);
+        expect(find.text('Auto-play Assistant Replies'), findsOneWidget);
+        expect(find.text('Reuse Audio for Replay'), findsOneWidget);
+        expect(find.text('Text Selection'), findsOneWidget);
+        Finder toggle(String label) => find.byWidgetPredicate(
+          (widget) => widget is IosSwitch && widget.semanticLabel == label,
+        );
+        final reuse = toggle('Reuse Audio for Replay');
+        final regenerate = toggle('Show “Regenerate Speech”');
+        expect(regenerate, findsNothing);
+        await tester.tap(reuse);
+        await tester.pumpAndSettle();
+        expect(tester.widget<IosSwitch>(regenerate).value, isFalse);
+        await tester.tap(regenerate);
+        await tester.pumpAndSettle();
+        expect(tts.showRegenerateSpeech, isTrue);
+        await tester.tap(reuse);
+        await tester.pumpAndSettle();
+        expect(regenerate, findsNothing);
+        expect(tts.showRegenerateSpeech, isFalse);
+      },
     );
-
-    await tester.tap(find.byTooltip('TTS settings'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('TTS Settings'), findsOneWidget);
-    expect(find.text('Auto-play Assistant Replies'), findsOneWidget);
-    expect(find.text('Reuse Audio for Replay'), findsOneWidget);
-    expect(find.text('Text Selection'), findsOneWidget);
-  });
+  }
 
   testWidgets('mobile TTS editor exposes provider advanced fields', (
     tester,

@@ -4930,6 +4930,18 @@ abstract class AppLocalizations {
   /// **'Render Web View'**
   String get messageMoreSheetRenderWebView;
 
+  /// Action in an assistant reply’s More menu on desktop and mobile. Generate new audio for this reply with the selected network TTS service, replacing its cached speech without changing the reply text.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate Speech'**
+  String get messageMoreSheetRegenerateSpeech;
+
+  /// Brief notice after choosing Regenerate Speech on an assistant reply with no speakable text after text selection and Markdown cleanup, such as a code-only reply. No TTS request was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'There’s no text to read aloud in this reply.'**
+  String get ttsNoReadableText;
+
   /// Placeholder status text indicating a feature is not yet available.
   ///
   /// In en, this message translates to:
@@ -12378,6 +12390,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Replay generated network audio without requesting the TTS service again.'**
   String get ttsSettingsCacheReplayDescription;
+
+  /// Switch under Reuse Audio for Replay in TTS playback settings. It controls whether the message menu shows the action named by messageMoreSheetRegenerateSpeech. Use the same action label in quotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Show “Regenerate Speech”'**
+  String get ttsSettingsRegenerateSpeechTitle;
+
+  /// Subtitle for the Show Regenerate Speech switch in TTS settings. The switch adds an action to assistant reply menus. Only using the action requests fresh network speech and may cost money.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this action to the menu on assistant replies. Regenerating speech requests new audio from the TTS service and may incur charges.'**
+  String get ttsSettingsRegenerateSpeechDescription;
 
   /// Section header for settings controlling which parts of a reply are spoken.
   ///

@@ -2705,6 +2705,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get messageMoreSheetRenderWebView => 'Web Görünümünde İşle';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => 'Konuşmayı Yeniden Oluştur';
+
+  @override
+  String get ttsNoReadableText => 'Bu yanıtta sesli okunacak metin yok.';
+
+  @override
   String get messageMoreSheetNotImplemented => 'Henüz uygulanmadı';
 
   @override
@@ -6949,6 +6955,14 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get ttsSettingsCacheReplayDescription =>
       'Oluşturulmuş ağ sesini TTS hizmetine yeniden istek göndermeden tekrar oynat.';
+
+  @override
+  String get ttsSettingsRegenerateSpeechTitle =>
+      '“Konuşmayı Yeniden Oluştur”u Göster';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      'Bu eylemi asistan yanıtlarının menüsüne ekler. Konuşmayı yeniden oluşturmak TTS hizmetinden yeni ses ister ve ücretlere yol açabilir.';
 
   @override
   String get ttsSettingsTextSelectionSection => 'Metin Seçimi';

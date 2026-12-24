@@ -2681,6 +2681,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageMoreSheetRenderWebView => 'Render Web View';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => 'Regenerate Speech';
+
+  @override
+  String get ttsNoReadableText =>
+      'There’s no text to read aloud in this reply.';
+
+  @override
   String get messageMoreSheetNotImplemented => 'Not yet implemented';
 
   @override
@@ -6883,6 +6890,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ttsSettingsCacheReplayDescription =>
       'Replay generated network audio without requesting the TTS service again.';
+
+  @override
+  String get ttsSettingsRegenerateSpeechTitle => 'Show “Regenerate Speech”';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      'Add this action to the menu on assistant replies. Regenerating speech requests new audio from the TTS service and may incur charges.';
 
   @override
   String get ttsSettingsTextSelectionSection => 'Text Selection';

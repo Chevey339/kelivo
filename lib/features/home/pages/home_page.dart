@@ -1964,7 +1964,7 @@ class _HomePageState extends State<HomePage>
         messageIndex: index,
         messageList: messages,
       ),
-      onSpeakMessage: (message) => _controller.speakMessage(message),
+      onSpeakMessage: _controller.speakMessage,
       onSuggestionTap: (suggestion) => _controller.sendSuggestion(suggestion),
       onRecoveredAskUserAnswer: (message, part, result) =>
           _controller.submitRecoveredAskUserAnswer(message, part, result),

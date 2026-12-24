@@ -2561,6 +2561,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messageMoreSheetRenderWebView => '网页视图渲染';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => '重新生成语音';
+
+  @override
+  String get ttsNoReadableText => '这条回复没有可朗读的文字。';
+
+  @override
   String get messageMoreSheetNotImplemented => '暂未实现';
 
   @override
@@ -6570,6 +6576,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ttsSettingsCacheReplayDescription => '重新播放网络语音时使用已生成的音频，不再请求语音服务。';
+
+  @override
+  String get ttsSettingsRegenerateSpeechTitle => '显示「重新生成语音」';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      '在助手回复的菜单中添加此操作。重新生成会再次请求语音服务，可能产生费用。';
 
   @override
   String get ttsSettingsTextSelectionSection => '文本选择';
@@ -22451,6 +22464,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get messageMoreSheetRenderWebView => '网页视图渲染';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => '重新生成语音';
+
+  @override
+  String get ttsNoReadableText => '这条回复没有可朗读的文字。';
+
+  @override
   String get messageMoreSheetNotImplemented => '暂未实现';
 
   @override
@@ -26460,6 +26479,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ttsSettingsCacheReplayDescription => '重新播放网络语音时使用已生成的音频，不再请求语音服务。';
+
+  @override
+  String get ttsSettingsRegenerateSpeechTitle => '显示「重新生成语音」';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      '在助手回复的菜单中添加此操作。重新生成会再次请求语音服务，可能产生费用。';
 
   @override
   String get ttsSettingsTextSelectionSection => '文本选择';
@@ -42356,6 +42382,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get messageMoreSheetRenderWebView => '網頁視圖渲染';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => '重新產生語音';
+
+  @override
+  String get ttsNoReadableText => '這則回覆沒有可朗讀的文字。';
+
+  @override
   String get messageMoreSheetNotImplemented => '暫未實現';
 
   @override
@@ -46370,6 +46402,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get ttsSettingsCacheReplayDescription => '重新播放網路語音時使用已產生的音訊，不再請求語音服務。';
+
+  @override
+  String get ttsSettingsRegenerateSpeechTitle => '顯示「重新產生語音」';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      '在助手回覆的選單中加入此操作。重新產生語音會再次向 TTS 服務請求音訊，可能產生費用。';
 
   @override
   String get ttsSettingsTextSelectionSection => '文字選擇';

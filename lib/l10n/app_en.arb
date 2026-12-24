@@ -1316,6 +1316,8 @@
   "messageMoreSheetTitle": "More Actions",
   "messageMoreSheetSelectCopy": "Select & Copy",
   "messageMoreSheetRenderWebView": "Render Web View",
+  "messageMoreSheetRegenerateSpeech": "Regenerate Speech",
+  "ttsNoReadableText": "There’s no text to read aloud in this reply.",
   "messageMoreSheetNotImplemented": "Not yet implemented",
   "messageMoreSheetEdit": "Edit",
   "messageMoreSheetShare": "Share",
@@ -3531,6 +3533,8 @@
   "ttsSettingsAutoPlayDescription": "Start TTS automatically after an assistant reply finishes.",
   "ttsSettingsCacheReplayTitle": "Reuse Audio for Replay",
   "ttsSettingsCacheReplayDescription": "Replay generated network audio without requesting the TTS service again.",
+  "ttsSettingsRegenerateSpeechTitle": "Show “Regenerate Speech”",
+  "ttsSettingsRegenerateSpeechDescription": "Add this action to the menu on assistant replies. Regenerating speech requests new audio from the TTS service and may incur charges.",
   "ttsSettingsTextSelectionSection": "Text Selection",
   "ttsSettingsTextSelectionFallbackDescription": "If no matching text is found, the full reply is played.",
   "ttsSettingsTextSelectionFullTextTitle": "Full text",
@@ -11985,6 +11989,12 @@
   "@messageMoreSheetRenderWebView": {
     "description": "Menu item that renders the message content as a web view."
   },
+  "@messageMoreSheetRegenerateSpeech": {
+    "description": "Action in an assistant reply’s More menu on desktop and mobile. Generate new audio for this reply with the selected network TTS service, replacing its cached speech without changing the reply text."
+  },
+  "@ttsNoReadableText": {
+    "description": "Brief notice after choosing Regenerate Speech on an assistant reply with no speakable text after text selection and Markdown cleanup, such as a code-only reply. No TTS request was sent."
+  },
   "@messageMoreSheetNotImplemented": {
     "description": "Placeholder status text indicating a feature is not yet available."
   },
@@ -15215,6 +15225,12 @@
   },
   "@ttsSettingsCacheReplayDescription": {
     "description": "Subtitle explaining that replaying uses already-generated audio instead of re-requesting the TTS service."
+  },
+  "@ttsSettingsRegenerateSpeechTitle": {
+    "description": "Switch under Reuse Audio for Replay in TTS playback settings. It controls whether the message menu shows the action named by messageMoreSheetRegenerateSpeech. Use the same action label in quotes."
+  },
+  "@ttsSettingsRegenerateSpeechDescription": {
+    "description": "Subtitle for the Show Regenerate Speech switch in TTS settings. The switch adds an action to assistant reply menus. Only using the action requests fresh network speech and may cost money."
   },
   "@ttsSettingsTextSelectionSection": {
     "description": "Section header for settings controlling which parts of a reply are spoken."
