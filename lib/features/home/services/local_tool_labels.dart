@@ -32,6 +32,10 @@ IconData localToolIcon(String id) {
       return Lucide.Calendar;
     case LocalToolNames.calendarCreate:
       return Lucide.CalendarPlus;
+    case LocalToolNames.calendarUpdate:
+      return Lucide.CalendarClock;
+    case LocalToolNames.calendarDelete:
+      return Lucide.CalendarX;
     case LocalToolNames.currentLocation:
       return Lucide.MapPin;
     case LocalToolNames.appControl:
@@ -75,6 +79,10 @@ String localToolTitle(AppLocalizations l10n, String id) {
       return l10n.assistantEditLocalToolCalendarQueryTitle;
     case LocalToolNames.calendarCreate:
       return l10n.assistantEditLocalToolCalendarCreateTitle;
+    case LocalToolNames.calendarUpdate:
+      return l10n.assistantEditLocalToolCalendarUpdateTitle;
+    case LocalToolNames.calendarDelete:
+      return l10n.assistantEditLocalToolCalendarDeleteTitle;
     case LocalToolNames.currentLocation:
       return l10n.assistantEditLocalToolLocationTitle;
     case LocalToolNames.appControl:

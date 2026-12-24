@@ -8,6 +8,7 @@ import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcp_client/mcp_client.dart' as mcp;
@@ -29,6 +30,86 @@ import '../../../support/business_test_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'calendar changes use the live assistant and stop when a tool is disabled',
+    (tester) async {
+      final prefs = createBusinessTestPreferences();
+      final assistants = AssistantProvider(preferences: prefs);
+      final settings = SettingsProvider(prefs);
+      final mcp = McpProvider(preferences: prefs);
+      final tools = McpToolService();
+      final chat = _PermissionChat(Conversation(id: 'test', title: 'Unbound'));
+      final approvals = ToolApprovalService();
+      for (final service in [
+        assistants,
+        settings,
+        mcp,
+        tools,
+        chat,
+        approvals,
+      ]) {
+        addTearDown(service.dispose);
+      }
+      await Future.wait([assistants.loaded, settings.loaded, mcp.loaded]);
+      final id = await assistants.addAssistant(name: 'Calendar');
+      await assistants.setCurrentAssistant(id);
+      await assistants.updateAssistant(
+        assistants.getById(id)!.copyWith(localToolIds: ['calendar_delete']),
+      );
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: assistants),
+            ChangeNotifierProvider.value(value: settings),
+            ChangeNotifierProvider.value(value: mcp),
+            ChangeNotifierProvider.value(value: tools),
+            ChangeNotifierProvider<ChatService>.value(value: chat),
+          ],
+          child: const SizedBox.shrink(),
+        ),
+      );
+      final handler =
+          ToolHandlerService(
+            contextProvider: tester.element(find.byType(SizedBox)),
+          ).buildToolCallHandler(
+            settings,
+            assistants.getById(id),
+            conversationId: 'test',
+            approvalService: approvals,
+          )!;
+      const channel = MethodChannel('app.device_tools');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <String>[];
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return '{"id":"42","title":"Yoga","recurring":false,"all_day":true,"start":"2026-12-24","end":"2026-12-25"}';
+      });
+      final pending = handler('calendar_delete', {
+        'event_id': '42',
+      }, toolCallId: 'remove');
+      await tester.pump();
+      expect(approvals.pendingRequests.single.allowFullAccess, isFalse);
+      await assistants.updateAssistant(
+        assistants.getById(id)!.copyWith(localToolIds: []),
+      );
+      expect(
+        ClientToolResult.fromHandler(await pending).content,
+        contains('tool_disabled'),
+      );
+      expect(approvals.hasPending, isFalse);
+      final disabled = await handler('calendar_delete', {
+        'event_id': '42',
+      }, toolCallId: 'retry');
+      expect(
+        ClientToolResult.fromHandler(disabled).content,
+        contains('tool_disabled'),
+      );
+      expect(calls, ['getCalendarEvent']);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets(
     'app control enforces assistant ownership on retries and while waiting for approval',

@@ -33,7 +33,7 @@ import java.util.concurrent.Executors
 
 /**
  * Native backend for the AI assistant's device-local tools:
- * screen time (usage stats), calendar query/creation and one-shot location.
+ * screen time (usage stats), calendar events and one-shot location.
  *
  * All methods receive the tool arguments as a JSON string and return a JSON
  * string payload. Errors that the LLM should see (missing permission, bad
@@ -137,8 +137,14 @@ class DeviceLocalToolsHandler(private val context: Context) {
                     arrayOf(Manifest.permission.READ_CALENDAR),
                     result,
                 ) { runAsync(result) { queryCalendar(JSONObject(argsJson)) } }
+                "getCalendarEvent", "updateCalendarEvent", "deleteCalendarEvent" ->
+                    withCalendarPermission(calendarPermissions(), result) {
+                        runAsync(result) {
+                            CalendarEventStore(context.contentResolver).handle(call.method, JSONObject(argsJson))
+                        }
+                    }
                 "createCalendarEvent" -> withCalendarPermission(
-                    arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR),
+                    calendarPermissions(),
                     result,
                 ) { runAsync(result) { createCalendarEvent(JSONObject(argsJson)) } }
                 else -> result.notImplemented()
@@ -538,16 +544,6 @@ class DeviceLocalToolsHandler(private val context: Context) {
         val startMs = startTime.toInstant().toEpochMilli()
         val endMs = endTime.toInstant().toEpochMilli()
 
-        val projection = arrayOf(
-            CalendarContract.Instances.EVENT_ID,
-            CalendarContract.Instances.TITLE,
-            CalendarContract.Instances.DESCRIPTION,
-            CalendarContract.Instances.EVENT_LOCATION,
-            CalendarContract.Instances.BEGIN,
-            CalendarContract.Instances.END,
-            CalendarContract.Instances.ALL_DAY,
-            CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
-        )
         // Escape LIKE wildcards so the keyword is matched literally as a
         // substring (e.g. searching "100%" must not act as a wildcard).
         val selection = if (query != null) "${CalendarContract.Instances.TITLE} LIKE ? ESCAPE '\\'" else null
@@ -564,44 +560,7 @@ class DeviceLocalToolsHandler(private val context: Context) {
             .appendPath(endMs.toString())
             .build()
 
-        val events = JSONArray()
-        context.contentResolver.query(
-            uri,
-            projection,
-            selection,
-            selectionArgs,
-            "${CalendarContract.Instances.BEGIN} ASC",
-        )?.use { cursor ->
-            var count = 0
-            while (cursor.moveToNext() && count < limit) {
-                val dtStart = cursor.getLong(4)
-                val dtEnd = cursor.getLong(5)
-                val allDay = cursor.getInt(6) == 1
-                val obj = JSONObject()
-                    .put("id", cursor.getLong(0))
-                    .put("title", cursor.getString(1) ?: "")
-                    .put("description", cursor.getString(2) ?: "")
-                    .put("location", cursor.getString(3) ?: "")
-                if (allDay) {
-                    obj.put("start", Instant.ofEpochMilli(dtStart).atZone(ZoneOffset.UTC).toLocalDate().toString())
-                    obj.put(
-                        "end",
-                        if (dtEnd > 0) Instant.ofEpochMilli(dtEnd).atZone(ZoneOffset.UTC).toLocalDate().toString() else "",
-                    )
-                } else {
-                    obj.put("start", Instant.ofEpochMilli(dtStart).atZone(zone).withNano(0).toString())
-                    obj.put(
-                        "end",
-                        if (dtEnd > 0) Instant.ofEpochMilli(dtEnd).atZone(zone).withNano(0).toString() else "",
-                    )
-                }
-                obj.put("all_day", allDay)
-                obj.put("calendar", cursor.getString(7) ?: "")
-                events.put(obj)
-                count++
-            }
-        }
-
+        val events = CalendarEventStore(context.contentResolver).query(uri, selection, selectionArgs, limit, zone)
         return JSONObject()
             .put("range_start", startTime.withNano(0).toString())
             .put("range_end", endTime.withNano(0).toString())

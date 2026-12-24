@@ -7640,6 +7640,47 @@ class AppLocalizationsRu extends AppLocalizations {
       'Создание событий календаря на этом устройстве после вашего подтверждения, требуется разрешение на календарь.';
 
   @override
+  String get assistantEditLocalToolCalendarUpdateTitle => 'Изменить событие';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateSubtitle =>
+      'Изменение разовых событий при доступе к календарю. Полный доступ позволяет изменять автоматически.';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteTitle => 'Удалить событие';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteSubtitle =>
+      'Удаление разовых событий при доступе к календарю. Каждое удаление требует вашего подтверждения.';
+
+  @override
+  String get calendarApprovalTitle => 'Название';
+
+  @override
+  String get calendarApprovalDescription => 'Заметки';
+
+  @override
+  String get calendarApprovalLocation => 'Место';
+
+  @override
+  String get calendarApprovalStart => 'Начало';
+
+  @override
+  String get calendarApprovalEnd => 'Окончание';
+
+  @override
+  String get calendarApprovalAllDay => 'Весь день';
+
+  @override
+  String get calendarApprovalTimed => 'С указанием времени';
+
+  @override
+  String get calendarApprovalReminders => 'Напоминания (минут до начала)';
+
+  @override
+  String get calendarApprovalEndExclusive => 'Дата окончания не включается';
+
+  @override
   String get assistantEditLocalToolLocationTitle => 'Текущее местоположение';
 
   @override
@@ -21424,7 +21465,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get toolApprovalFullAccessScope =>
-      'Одобряет ожидающие запросы для родительского чата и всех его подзадач.';
+      'Одобряет ожидающие запросы в родительском чате и его подзадачах, кроме удаления событий календаря.';
 
   @override
   String get appControlSubagentLimit =>

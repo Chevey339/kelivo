@@ -7195,6 +7195,47 @@ class AppLocalizationsZh extends AppLocalizations {
       '在你确认后于本设备创建日历日程，需要授予日历权限。';
 
   @override
+  String get assistantEditLocalToolCalendarUpdateTitle => '修改日程';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateSubtitle =>
+      '修改非重复日程，需要日历权限。开启完全访问后可自动修改。';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteTitle => '删除日程';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteSubtitle =>
+      '删除非重复日程，需要日历权限。每次删除都要由你确认。';
+
+  @override
+  String get calendarApprovalTitle => '标题';
+
+  @override
+  String get calendarApprovalDescription => '备注';
+
+  @override
+  String get calendarApprovalLocation => '地点';
+
+  @override
+  String get calendarApprovalStart => '开始时间';
+
+  @override
+  String get calendarApprovalEnd => '结束时间';
+
+  @override
+  String get calendarApprovalAllDay => '全天';
+
+  @override
+  String get calendarApprovalTimed => '指定时间';
+
+  @override
+  String get calendarApprovalReminders => '提醒（提前分钟数）';
+
+  @override
+  String get calendarApprovalEndExclusive => '不含结束日';
+
+  @override
   String get assistantEditLocalToolLocationTitle => '当前位置';
 
   @override
@@ -19728,7 +19769,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
 
   @override
-  String get toolApprovalFullAccessScope => '主对话和所有子任务的待审批请求都会通过。';
+  String get toolApprovalFullAccessScope => '除删除日程外，主对话和所有子任务的待审批请求都会通过。';
 
   @override
   String get appControlSubagentLimit => '提高上限会影响所有助手，可能增加模型费用。';
@@ -27098,6 +27139,47 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       '在你确认后于本设备创建日历日程，需要授予日历权限。';
 
   @override
+  String get assistantEditLocalToolCalendarUpdateTitle => '修改日程';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateSubtitle =>
+      '修改非重复日程，需要日历权限。开启完全访问后可自动修改。';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteTitle => '删除日程';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteSubtitle =>
+      '删除非重复日程，需要日历权限。每次删除都要由你确认。';
+
+  @override
+  String get calendarApprovalTitle => '标题';
+
+  @override
+  String get calendarApprovalDescription => '备注';
+
+  @override
+  String get calendarApprovalLocation => '地点';
+
+  @override
+  String get calendarApprovalStart => '开始时间';
+
+  @override
+  String get calendarApprovalEnd => '结束时间';
+
+  @override
+  String get calendarApprovalAllDay => '全天';
+
+  @override
+  String get calendarApprovalTimed => '指定时间';
+
+  @override
+  String get calendarApprovalReminders => '提醒（提前分钟数）';
+
+  @override
+  String get calendarApprovalEndExclusive => '不含结束日';
+
+  @override
   String get assistantEditLocalToolLocationTitle => '当前位置';
 
   @override
@@ -39631,7 +39713,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
 
   @override
-  String get toolApprovalFullAccessScope => '主对话和所有子任务的待审批请求都会通过。';
+  String get toolApprovalFullAccessScope => '除删除日程外，主对话和所有子任务的待审批请求都会通过。';
 
   @override
   String get appControlSubagentLimit => '提高上限会影响所有助手，可能增加模型费用。';
@@ -47021,6 +47103,47 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get assistantEditLocalToolCalendarCreateSubtitle =>
       '在你確認後於本裝置建立日曆行程，需要授予日曆權限。';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateTitle => '編輯行程';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateSubtitle =>
+      '修改單次行程，需要日曆權限。開啟完整存取後可自動修改。';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteTitle => '刪除行程';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteSubtitle =>
+      '刪除單次行程，需要日曆權限。每次刪除都必須由你確認。';
+
+  @override
+  String get calendarApprovalTitle => '標題';
+
+  @override
+  String get calendarApprovalDescription => '備註';
+
+  @override
+  String get calendarApprovalLocation => '地點';
+
+  @override
+  String get calendarApprovalStart => '開始時間';
+
+  @override
+  String get calendarApprovalEnd => '結束時間';
+
+  @override
+  String get calendarApprovalAllDay => '全天';
+
+  @override
+  String get calendarApprovalTimed => '指定時間';
+
+  @override
+  String get calendarApprovalReminders => '提醒（提前分鐘數）';
+
+  @override
+  String get calendarApprovalEndExclusive => '不含結束日';
 
   @override
   String get assistantEditLocalToolLocationTitle => '目前位置';
@@ -59660,7 +59783,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appControlUndoHistoryFailed => '已復原變更，但聊天無法儲存更新後的步驟。';
 
   @override
-  String get toolApprovalFullAccessScope => '主對話和所有子任務的待審批請求都會通過。';
+  String get toolApprovalFullAccessScope => '除刪除行程外，主對話和所有子任務的待審批請求都會通過。';
 
   @override
   String get appControlSubagentLimit => '提高上限會影響所有助手，可能增加模型費用。';

@@ -7321,6 +7321,47 @@ class AppLocalizationsKo extends AppLocalizations {
       '확인 후 이 기기에 캘린더 일정을 만들며, 캘린더 권한이 필요합니다.';
 
   @override
+  String get assistantEditLocalToolCalendarUpdateTitle => '일정 수정';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateSubtitle =>
+      '캘린더 접근 권한으로 일회성 일정을 수정합니다. 전체 접근을 켜면 자동으로 수정됩니다.';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteTitle => '일정 삭제';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteSubtitle =>
+      '캘린더 접근 권한으로 일회성 일정을 삭제합니다. 삭제할 때마다 확인해야 합니다.';
+
+  @override
+  String get calendarApprovalTitle => '제목';
+
+  @override
+  String get calendarApprovalDescription => '메모';
+
+  @override
+  String get calendarApprovalLocation => '위치';
+
+  @override
+  String get calendarApprovalStart => '시작';
+
+  @override
+  String get calendarApprovalEnd => '종료';
+
+  @override
+  String get calendarApprovalAllDay => '종일';
+
+  @override
+  String get calendarApprovalTimed => '시간 지정';
+
+  @override
+  String get calendarApprovalReminders => '알림(시작 전 분)';
+
+  @override
+  String get calendarApprovalEndExclusive => '종료일 제외';
+
+  @override
   String get assistantEditLocalToolLocationTitle => '현재 위치';
 
   @override
@@ -20341,7 +20382,8 @@ class AppLocalizationsKo extends AppLocalizations {
       '변경 사항은 실행 취소되었지만, 채팅에서 업데이트된 단계를 저장하지 못했습니다.';
 
   @override
-  String get toolApprovalFullAccessScope => '상위 대화와 모든 하위 작업의 대기 중인 요청을 승인합니다.';
+  String get toolApprovalFullAccessScope =>
+      '일정 삭제를 제외하고 상위 대화와 모든 하위 작업의 대기 중인 요청이 승인됩니다.';
 
   @override
   String get appControlSubagentLimit =>

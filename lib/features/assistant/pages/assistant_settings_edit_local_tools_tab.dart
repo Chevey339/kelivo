@@ -33,12 +33,6 @@ class _LocalToolsTab extends StatelessWidget {
     final screenTimeEnabled = assistant.localToolIds.contains(
       LocalToolNames.screenTime,
     );
-    final calendarQueryEnabled = assistant.localToolIds.contains(
-      LocalToolNames.calendarQuery,
-    );
-    final calendarCreateEnabled = assistant.localToolIds.contains(
-      LocalToolNames.calendarCreate,
-    );
     final locationEnabled = assistant.localToolIds.contains(
       LocalToolNames.currentLocation,
     );
@@ -153,26 +147,34 @@ class _LocalToolsTab extends StatelessWidget {
                     toggleTool(LocalToolNames.screenTime, value),
               ),
             ],
-            if (DeviceLocalTools.calendarSupported) ...[
-              _iosDivider(context),
-              _LocalToolRow(
-                icon: Lucide.Calendar,
-                title: l10n.assistantEditLocalToolCalendarQueryTitle,
-                subtitle: l10n.assistantEditLocalToolCalendarQuerySubtitle,
-                enabled: calendarQueryEnabled,
-                onChanged: (value) =>
-                    toggleTool(LocalToolNames.calendarQuery, value),
-              ),
-              _iosDivider(context),
-              _LocalToolRow(
-                icon: Lucide.CalendarPlus,
-                title: l10n.assistantEditLocalToolCalendarCreateTitle,
-                subtitle: l10n.assistantEditLocalToolCalendarCreateSubtitle,
-                enabled: calendarCreateEnabled,
-                onChanged: (value) =>
-                    toggleTool(LocalToolNames.calendarCreate, value),
-              ),
-            ],
+            if (DeviceLocalTools.calendarSupported)
+              for (final (id, subtitle) in [
+                (
+                  LocalToolNames.calendarQuery,
+                  l10n.assistantEditLocalToolCalendarQuerySubtitle,
+                ),
+                (
+                  LocalToolNames.calendarCreate,
+                  l10n.assistantEditLocalToolCalendarCreateSubtitle,
+                ),
+                (
+                  LocalToolNames.calendarUpdate,
+                  l10n.assistantEditLocalToolCalendarUpdateSubtitle,
+                ),
+                (
+                  LocalToolNames.calendarDelete,
+                  l10n.assistantEditLocalToolCalendarDeleteSubtitle,
+                ),
+              ]) ...[
+                _iosDivider(context),
+                _LocalToolRow(
+                  icon: localToolIcon(id),
+                  title: localToolTitle(l10n, id),
+                  subtitle: subtitle,
+                  enabled: assistant.localToolIds.contains(id),
+                  onChanged: (value) => toggleTool(id, value),
+                ),
+              ],
             if (DeviceLocalTools.locationSupported) ...[
               _iosDivider(context),
               _LocalToolRow(

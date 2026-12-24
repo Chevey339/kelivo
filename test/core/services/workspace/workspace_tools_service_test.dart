@@ -37,6 +37,7 @@ class _RecordingApproval extends ToolApprovalService {
   Future<ToolApprovalResult> requestApproval({
     required String toolCallId,
     required String toolName,
+    bool allowFullAccess = true,
     required Map<String, dynamic> arguments,
     String? conversationId,
     String? workspaceId,

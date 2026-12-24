@@ -3784,6 +3784,58 @@
   "assistantEditLocalToolCalendarQuerySubtitle": "Read calendar events on this device, requires the calendar permission.",
   "assistantEditLocalToolCalendarCreateTitle": "Create Event",
   "assistantEditLocalToolCalendarCreateSubtitle": "Create calendar events on this device with your confirmation, requires the calendar permission.",
+  "assistantEditLocalToolCalendarUpdateTitle": "Edit Event",
+  "@assistantEditLocalToolCalendarUpdateTitle": {
+    "description": "Name of the assistant local tool for editing one calendar event, also shown in the chat approval card."
+  },
+  "assistantEditLocalToolCalendarUpdateSubtitle": "Edit one-time events with calendar access. Full Access allows automatic edits.",
+  "@assistantEditLocalToolCalendarUpdateSubtitle": {
+    "description": "Assistant local tools row explaining the calendar permission, non-recurring scope, and automatic edits under Full Access."
+  },
+  "assistantEditLocalToolCalendarDeleteTitle": "Delete Event",
+  "@assistantEditLocalToolCalendarDeleteTitle": {
+    "description": "Name of the assistant local tool for deleting one calendar event, also shown in the chat approval card."
+  },
+  "assistantEditLocalToolCalendarDeleteSubtitle": "Delete one-time events with calendar access. You must confirm each deletion.",
+  "@assistantEditLocalToolCalendarDeleteSubtitle": {
+    "description": "Assistant local tools row explaining that deleting a non-recurring calendar event always requires individual confirmation."
+  },
+  "calendarApprovalTitle": "Title",
+  "@calendarApprovalTitle": {
+    "description": "Chat approval for editing a calendar event. Label for the old and new event titles."
+  },
+  "calendarApprovalDescription": "Notes",
+  "@calendarApprovalDescription": {
+    "description": "Chat approval for editing a calendar event. Label for the event notes that will change."
+  },
+  "calendarApprovalLocation": "Location",
+  "@calendarApprovalLocation": {
+    "description": "Chat approval for editing a calendar event. Label for the old and new event locations."
+  },
+  "calendarApprovalStart": "Start",
+  "@calendarApprovalStart": {
+    "description": "Chat approval for editing a calendar event. Label for the start date or time."
+  },
+  "calendarApprovalEnd": "End",
+  "@calendarApprovalEnd": {
+    "description": "Chat approval for editing a calendar event. Label for the end date or time."
+  },
+  "calendarApprovalAllDay": "All day",
+  "@calendarApprovalAllDay": {
+    "description": "Chat calendar approval. A date range without specific times, as opposed to a timed event."
+  },
+  "calendarApprovalTimed": "Timed",
+  "@calendarApprovalTimed": {
+    "description": "Chat calendar approval. An event with specific times, as opposed to an all-day event."
+  },
+  "calendarApprovalReminders": "Reminders (minutes before start)",
+  "@calendarApprovalReminders": {
+    "description": "Chat approval for editing a calendar event. Labels a list of reminder offsets in minutes before the event. Zero means at the start."
+  },
+  "calendarApprovalEndExclusive": "End date excluded",
+  "@calendarApprovalEndExclusive": {
+    "description": "Chat approval for an all-day calendar event. The displayed end date is the first day outside the event."
+  },
   "assistantEditLocalToolLocationTitle": "Current Location",
   "assistantEditLocalToolLocationSubtitle": "Read a one-shot location from this device, requires the location permission.",
   "assistantEditLocalToolWeatherTitle": "Weather",
@@ -27164,9 +27216,9 @@
   "@appControlUndoHistoryFailed": {
     "description": "Snackbar when app settings were successfully reverted but recording that undo in the conversation failed."
   },
-  "toolApprovalFullAccessScope": "Approves pending requests for the parent chat and all its subtasks.",
+  "toolApprovalFullAccessScope": "Approves pending requests in the parent chat and its subtasks, except calendar deletions.",
   "@toolApprovalFullAccessScope": {
-    "description": "Subtitle for full access in the tool approval and chat permissions menus. Switching also approves pending calls in the parent chat and all of its delegated subtasks."
+    "description": "Subtitle for full access in the tool approval and chat permissions menus. Switching also approves ordinary pending calls in the parent chat and its subtasks. Calendar deletions still need individual approval."
   },
   "appControlSubagentLimit": "Raising this limit affects all assistants and may increase usage costs.",
   "@appControlSubagentLimit": {

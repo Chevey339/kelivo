@@ -7598,6 +7598,48 @@ class AppLocalizationsTr extends AppLocalizations {
       'Onayınızla bu cihazda takvim etkinlikleri oluşturur, takvim izni gerektirir.';
 
   @override
+  String get assistantEditLocalToolCalendarUpdateTitle => 'Etkinliği Düzenle';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateSubtitle =>
+      'Takvim erişimiyle tek seferlik etkinlikleri düzenleyin. Tam Erişim otomatik düzenlemelere izin verir.';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteTitle => 'Etkinliği Sil';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteSubtitle =>
+      'Takvim erişimiyle tek seferlik etkinlikleri silin. Her silmeyi siz onaylamalısınız.';
+
+  @override
+  String get calendarApprovalTitle => 'Başlık';
+
+  @override
+  String get calendarApprovalDescription => 'Notlar';
+
+  @override
+  String get calendarApprovalLocation => 'Konum';
+
+  @override
+  String get calendarApprovalStart => 'Başlangıç';
+
+  @override
+  String get calendarApprovalEnd => 'Bitiş';
+
+  @override
+  String get calendarApprovalAllDay => 'Tüm gün';
+
+  @override
+  String get calendarApprovalTimed => 'Belirli saatli';
+
+  @override
+  String get calendarApprovalReminders =>
+      'Hatırlatıcılar (başlangıçtan kaç dakika önce)';
+
+  @override
+  String get calendarApprovalEndExclusive => 'Bitiş tarihi hariç';
+
+  @override
   String get assistantEditLocalToolLocationTitle => 'Mevcut Konum';
 
   @override
@@ -21127,7 +21169,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get toolApprovalFullAccessScope =>
-      'Üst sohbet ve tüm alt görevleri için bekleyen istekleri onaylar.';
+      'Takvim silmeleri hariç, ana sohbet ve alt görevlerindeki bekleyen istekleri onaylar.';
 
   @override
   String get appControlSubagentLimit =>

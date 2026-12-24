@@ -32,6 +32,8 @@ void main() {
       LocalToolNames.screenTime,
       LocalToolNames.calendarQuery,
       LocalToolNames.calendarCreate,
+      LocalToolNames.calendarUpdate,
+      LocalToolNames.calendarDelete,
       LocalToolNames.currentLocation,
       LocalToolNames.phoneControl,
       LocalToolNames.appControl,
