@@ -156,9 +156,9 @@ const providerFields = {
   'name': nameOption,
   'enabled': enabledOption,
   'type': ControlOption(
-    'API protocol. Default openai.',
+    'API type. Default openai. llamacpp discovers models automatically.',
     kind: ValueKind.choice,
-    values: ['openai', 'google', 'claude'],
+    values: ['openai', 'google', 'claude', 'llamacpp'],
     key: 'providerType',
   ),
   'base-url': ControlOption(
