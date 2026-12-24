@@ -1513,6 +1513,8 @@
   "modelSpecFormModalitiesSection": "模态与能力",
   "modelSpecFormImageType": "图像",
   "modelSpecFormAudioMode": "音频",
+  "modelSpecFormRelayAudioTitle": "允许将音频发送给 {host} 吗？",
+  "modelSpecFormRelayAudioMessage": "使用此模型时，当前消息和聊天记录中的音频附件都会发送给这家第三方服务商。此功能仍在实验阶段，服务商可能不支持，也可能额外收费。请仅在信任该服务商时开启。",
   "modelSpecFormVideoMode": "视频",
   "modelSpecFormPdfMode": "PDF",
   "modelSpecFormStructuredOutputAbility": "结构化输出",

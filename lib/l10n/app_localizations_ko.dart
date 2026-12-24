@@ -4083,6 +4083,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelSpecFormAudioMode => '오디오';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return '$host(으)로 오디오를 보낼까요?';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      '이 모델을 사용하면 현재 메시지와 채팅 기록의 오디오 첨부 파일이 이 타사 공급자에게 전송됩니다. 이 실험적 기능은 작동하지 않을 수 있으며 추가 비용이 발생할 수 있습니다. 공급자를 신뢰하는 경우에만 활성화하세요.';
+
+  @override
   String get modelSpecFormVideoMode => '비디오';
 
   @override

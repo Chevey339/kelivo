@@ -2150,6 +2150,19 @@
   "modelSpecFormModalitiesSection": "Modalities & abilities",
   "modelSpecFormImageType": "Image",
   "modelSpecFormAudioMode": "Audio",
+  "modelSpecFormRelayAudioTitle": "Send audio to {host}?",
+  "@modelSpecFormRelayAudioTitle": {
+    "description": "Confirmation title when enabling audio input for an Astra model on a third-party Responses API in the model editor. {host} is the domain of the configured provider that will receive recordings.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "modelSpecFormRelayAudioMessage": "When you use this model, audio attachments from the current message and chat history will be sent to this third-party provider. This experimental feature may not work and may cost extra. Enable it only if you trust the provider.",
+  "@modelSpecFormRelayAudioMessage": {
+    "description": "Privacy, compatibility and cost warning shown before the user enables experimental audio input for a third-party Responses API in the model editor. Audio includes previous recordings sent again as chat context."
+  },
   "modelSpecFormVideoMode": "Video",
   "modelSpecFormPdfMode": "PDF",
   "modelSpecFormStructuredOutputAbility": "Structured Output",

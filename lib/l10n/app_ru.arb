@@ -1248,6 +1248,8 @@
   "modelSpecFormModalitiesSection": "Модальности и возможности",
   "modelSpecFormImageType": "Изображение",
   "modelSpecFormAudioMode": "Аудио",
+  "modelSpecFormRelayAudioTitle": "Отправлять аудио на {host}?",
+  "modelSpecFormRelayAudioMessage": "При использовании этой модели аудиовложения из текущего сообщения и истории чата будут отправлены этому стороннему провайдеру. Эта экспериментальная функция может не работать и может привести к дополнительным расходам. Включайте её, только если доверяете провайдеру.",
   "modelSpecFormVideoMode": "Видео",
   "modelSpecFormPdfMode": "PDF",
   "modelSpecFormStructuredOutputAbility": "Структурированный вывод",

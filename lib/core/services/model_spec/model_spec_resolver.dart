@@ -1,8 +1,12 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/model_spec.dart';
 import '../../models/provider_oauth.dart';
 import '../../providers/settings_provider.dart';
+import '../../utils/provider_url.dart';
 import '../media/fal_model_catalog.dart';
 import '../media/gemini_media_models.dart';
 import '../media/ark_media_models.dart';
@@ -21,6 +25,7 @@ import 'vendor_defaults.dart';
 /// connection. In particular, Codex accepts audio but rejects video_read.
 enum ResponsesMediaSupport {
   none,
+  manualAudio,
   audio,
   audioAndVideo;
 
@@ -32,23 +37,58 @@ enum ResponsesMediaSupport {
     ProviderConfig config,
     String upstreamId,
   ) {
-    if (config.useResponseApi != true || !isAstra(upstreamId)) {
+    if (config.useResponseApi != true ||
+        !isAstra(upstreamId) ||
+        config.kind != ProviderKind.openai) {
       return none;
     }
     if (config.oauthProvider == OAuthProvider.chatgpt) return audio;
+    if (config.isOAuth) return none;
     final uri = Uri.tryParse(config.baseUrl);
-    if (!config.isOAuth &&
-        uri != null &&
-        uri.scheme == 'https' &&
-        uri.host == 'api.openai.com' &&
-        uri.port == 443 &&
-        uri.userInfo.isEmpty &&
-        !uri.hasQuery &&
-        !uri.hasFragment &&
-        (uri.path == '/v1' || uri.path == '/v1/')) {
-      return audioAndVideo;
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return none;
     }
-    return none;
+    if (uri.host != 'api.openai.com') return manualAudio;
+    return uri.port == 443 && (uri.path == '/v1' || uri.path == '/v1/')
+        ? audioAndVideo
+        : none;
+  }
+
+  // An old audio checkbox or a change of endpoint must not authorize sending
+  // recordings from chat history. Keep the URL itself out of model overrides.
+  static const consentKey = 'responsesAudioConsent';
+
+  static String consentScope(ProviderConfig config, String upstreamId) {
+    final endpoint = Uri.parse(resolveRequestUrl(config)).toString();
+    return sha256
+        .convert(utf8.encode(jsonEncode([config.id, endpoint, upstreamId])))
+        .toString();
+  }
+
+  static ModelSpecOverride applyConsent(
+    ProviderConfig config,
+    String modelKey,
+    ModelSpecOverride override,
+  ) {
+    final upstream = override.apiModelId ?? modelKey;
+    final requiredScope =
+        override.input?.contains(Modality.audio) == true &&
+            resolve(config, upstream) == manualAudio
+        ? consentScope(config, upstream)
+        : null;
+    if (override.extra[consentKey] == requiredScope) return override;
+
+    // Drop both fields together. A relay grant cannot become an ordinary
+    // audio override when the provider switches protocols.
+    return override.copyWith(
+      input: override.input?.where((m) => m != Modality.audio).toList(),
+      extra: {...override.extra}..remove(consentKey),
+    );
   }
 }
 
@@ -271,7 +311,11 @@ class ModelSpecResolver {
         ? VendorDefaults.effectiveOverride(
             cfg,
             modelKey,
-            ModelSpecOverride.fromJson(rawOverride),
+            ResponsesMediaSupport.applyConsent(
+              cfg,
+              modelKey,
+              ModelSpecOverride.fromJson(rawOverride),
+            ),
           )
         : const ModelSpecOverride();
     final upstreamId = ov.apiModelId ?? modelKey;
@@ -579,7 +623,9 @@ class ModelSpecResolver {
         for (final modality in input)
           if (modality != Modality.audio && modality != Modality.video)
             modality,
-        if (support != ResponsesMediaSupport.none) Modality.audio,
+        if (support == ResponsesMediaSupport.audio ||
+            support == ResponsesMediaSupport.audioAndVideo)
+          Modality.audio,
         if (support == ResponsesMediaSupport.audioAndVideo) Modality.video,
       ];
     }

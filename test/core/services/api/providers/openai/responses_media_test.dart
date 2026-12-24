@@ -6,9 +6,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:Kelivo/core/models/model_spec.dart';
 import 'package:Kelivo/core/models/provider_oauth.dart';
+import 'package:Kelivo/core/models/reasoning_request.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'package:Kelivo/core/services/api/generation/model_request_attempts.dart';
+import 'package:Kelivo/core/services/api/native_compaction_context.dart';
 import 'package:Kelivo/core/services/api/native_input_attachments.dart';
 import 'package:Kelivo/core/services/api/providers/openai/openai_provider.dart';
 import 'package:Kelivo/core/services/api/providers/openai/responses_history.dart';
@@ -36,6 +38,22 @@ final _codex = _config.copyWith(
   id: 'ChatGPT',
   oauthProvider: OAuthProvider.chatgpt,
   baseUrl: OAuthProvider.chatgpt.baseUrl,
+);
+final _relay = _config.copyWith(
+  id: 'relay',
+  baseUrl: 'https://relay.example/v1/',
+);
+final _confirmedRelay = _relay.copyWith(
+  modelOverrides: {
+    'alias': {
+      'apiModelId': _model,
+      'input': ['text', 'audio', 'video'],
+      ResponsesMediaSupport.consentKey: ResponsesMediaSupport.consentScope(
+        _relay,
+        _model,
+      ),
+    },
+  },
 );
 
 Map<String, dynamic> _message(String uri, String mime) => {
@@ -239,6 +257,172 @@ void main() {
       ]) {
         expect(acceptsNativeAudioInput(config, _model), isFalse);
         expect(resolver.spec(config, _model).supportsVideoInput, isFalse);
+      }
+    },
+  );
+
+  test(
+    'relay audio requires consent for this provider, endpoint and upstream model',
+    () async {
+      expect(acceptsNativeAudioInput(_confirmedRelay, 'alias'), isTrue);
+      expect(
+        acceptsNativeAudioInput(
+          nativeResponsesConfig(_confirmedRelay),
+          'alias',
+        ),
+        isTrue,
+      );
+      expect(acceptsNativeAudioInput(_confirmedRelay, _model), isFalse);
+      final legacy = _relay.copyWith(
+        modelOverrides: {
+          'alias': {
+            'apiModelId': _model,
+            'input': ['text', 'audio'],
+          },
+        },
+      );
+      for (final cfg in [
+        legacy,
+        _confirmedRelay.copyWith(id: 'copy'),
+        _confirmedRelay.copyWith(baseUrl: 'https://another.example/v1'),
+        _confirmedRelay.copyWith(useResponseApi: false),
+        _confirmedRelay.copyWith(
+          useResponseApi: false,
+          baseUrl: 'https://another.example/v1',
+        ),
+        _confirmedRelay.copyWith(baseUrl: 'http://relay.example/v1'),
+        _confirmedRelay.copyWith(oauthProvider: OAuthProvider.grok),
+        _confirmedRelay.copyWith(
+          modelOverrides: {
+            'alias': {
+              ..._confirmedRelay.modelOverrides['alias'] as Map,
+              'apiModelId': 'gpt-6.3-astra-2026-12-01',
+            },
+          },
+        ),
+      ]) {
+        expect(acceptsNativeAudioInput(cfg, 'alias'), isFalse);
+        final body = await buildOpenAIResponsesBody(cfg, 'alias', [
+          _message('data:audio/wav;base64,AQID', 'audio/wav'),
+          {'role': 'user', 'content': 'next'},
+        ]);
+        expect(jsonEncode(body), isNot(contains('AQID')));
+      }
+      var dispatched = false;
+      await expectLater(
+        ChatApiService.sendMessageStream(
+          config: legacy,
+          modelId: 'alias',
+          messages: [_message('data:audio/wav;base64,AQID', 'audio/wav')],
+          onRequestDispatched: () => dispatched = true,
+        ).drain<void>(),
+        throwsA(
+          isA<UnsupportedError>().having(
+            (e) => e.message,
+            'message',
+            contains('Enable audio input'),
+          ),
+        ),
+      );
+      expect(dispatched, isFalse);
+    },
+  );
+
+  test(
+    'custom reasoning cannot retarget the recording or replace its input',
+    () async {
+      final client = MockClient((request) async => fail('Unexpected request'));
+      addTearDown(client.close);
+      for (final patch in [
+        {'model': 'other'},
+        {'input': 'replacement'},
+        {
+          r'$remove': ['model'],
+        },
+      ]) {
+        final config = _confirmedRelay.copyWith(
+          modelOverrides: {
+            'alias': {
+              ..._confirmedRelay.modelOverrides['alias'] as Map,
+              'abilities': ['reasoning'],
+              'reasoning': {
+                'dialect': 'custom',
+                'levels': ['high'],
+                'customPatches': {'high': patch},
+              },
+            },
+          },
+        );
+        await expectLater(
+          sendOpenAIStream(
+            client,
+            config,
+            'alias',
+            [_message('data:audio/wav;base64,AQID', 'audio/wav')],
+            reasoning: const ReasoningRequest(ReasoningLevel.high),
+          ).drain<void>(),
+          throwsUnsupportedError,
+        );
+      }
+    },
+  );
+
+  test(
+    'relay sends WAV and large M4A inline to Responses, never to Files',
+    () async {
+      final audio = File('${dir.path}/long.m4a');
+      final file = await audio.open(mode: FileMode.write);
+      await file.truncate(4 * 1024 * 1024);
+      await file.close();
+      var requests = 0;
+      final client = MockClient((request) async {
+        requests++;
+        expect(request.url.toString(), 'https://relay.example/v1/responses');
+        final body = jsonDecode(utf8.decode(request.bodyBytes)) as Map;
+        expect(body['model'], _model);
+        expect(_parts(body).last, {
+          'type': 'input_audio',
+          'audio_url': 'data:audio/wav;base64,AQID',
+        });
+        final part = body['input'].last['content'].last as Map;
+        expect(part['type'], 'input_audio');
+        expect(part['audio_url'], startsWith('data:audio/mp4;base64,'));
+        expect(part.containsKey('file_id'), isFalse);
+        expect(body.containsKey('tools'), isFalse);
+        return http.Response(
+          jsonEncode({
+            'output': [_answer],
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      final chunks = await sendOpenAIStream(client, _confirmedRelay, 'alias', [
+        _message('data:audio/wav;base64,AQID', 'audio/wav'),
+        _message(audio.path, 'audio/mp4'),
+      ], stream: false).toList();
+      expect(requests, 1);
+      final usage = chunks.whereType<Usage>().last;
+      expect(usage.estimated, isTrue);
+      expect(usage.usage.totalTokens, inInclusiveRange(1, 1000));
+    },
+  );
+
+  test(
+    'relay rejects video, unsupported formats and excess inline audio before upload',
+    () async {
+      final client = MockClient((request) async => fail('Unexpected request'));
+      addTearDown(client.close);
+      final file = await video.open(mode: FileMode.write);
+      await file.truncate(38 * 1024 * 1024);
+      await file.close();
+      for (final mime in ['video/mp4', 'audio/flac', 'audio/wav']) {
+        await expectLater(
+          sendOpenAIStream(client, _confirmedRelay, 'alias', [
+            _message(video.path, mime),
+          ]).drain<void>(),
+          throwsUnsupportedError,
+        );
       }
     },
   );

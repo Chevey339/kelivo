@@ -4191,6 +4191,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelSpecFormAudioMode => 'Audio';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return 'Send audio to $host?';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      'When you use this model, audio attachments from the current message and chat history will be sent to this third-party provider. This experimental feature may not work and may cost extra. Enable it only if you trust the provider.';
+
+  @override
   String get modelSpecFormVideoMode => 'Video';
 
   @override

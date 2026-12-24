@@ -4223,6 +4223,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get modelSpecFormAudioMode => 'Ses';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return 'Ses $host adresine gönderilsin mi?';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      'Bu modeli kullandığınızda, geçerli mesajdaki ve sohbet geçmişindeki ses ekleri bu üçüncü taraf sağlayıcıya gönderilir. Bu deneysel özellik çalışmayabilir ve ek ücrete tabi olabilir. Yalnızca sağlayıcıya güveniyorsanız etkinleştirin.';
+
+  @override
   String get modelSpecFormVideoMode => 'Video';
 
   @override

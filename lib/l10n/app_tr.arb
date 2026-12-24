@@ -1248,6 +1248,8 @@
   "modelSpecFormModalitiesSection": "Modaliteler ve yetenekler",
   "modelSpecFormImageType": "Görsel",
   "modelSpecFormAudioMode": "Ses",
+  "modelSpecFormRelayAudioTitle": "Ses {host} adresine gönderilsin mi?",
+  "modelSpecFormRelayAudioMessage": "Bu modeli kullandığınızda, geçerli mesajdaki ve sohbet geçmişindeki ses ekleri bu üçüncü taraf sağlayıcıya gönderilir. Bu deneysel özellik çalışmayabilir ve ek ücrete tabi olabilir. Yalnızca sağlayıcıya güveniyorsanız etkinleştirin.",
   "modelSpecFormVideoMode": "Video",
   "modelSpecFormPdfMode": "PDF",
   "modelSpecFormStructuredOutputAbility": "Yapılandırılmış Çıktı",

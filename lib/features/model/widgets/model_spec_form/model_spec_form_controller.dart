@@ -470,6 +470,21 @@ class ModelSpecFormController extends ChangeNotifier {
     _changed();
   }
 
+  void confirmRelayAudio() {
+    final current = spec;
+    draft = draft.copyWith(
+      input: [...current.input, Modality.audio],
+      extra: {
+        ...draft.extra,
+        ResponsesMediaSupport.consentKey: ResponsesMediaSupport.consentScope(
+          config,
+          current.upstreamId,
+        ),
+      },
+    );
+    _changed();
+  }
+
   void toggleInput(Modality modality) {
     final next = {...spec.input};
     if (next.contains(modality)) {
@@ -989,6 +1004,7 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   void _changed() {
+    draft = ResponsesMediaSupport.applyConsent(config, base.id, draft);
     _spec = null;
     _resetUnsupportedMediaPrice();
     notifyListeners();
@@ -1170,6 +1186,7 @@ class ModelSpecFormController extends ChangeNotifier {
     'displayName',
     'type',
     'input',
+    ResponsesMediaSupport.consentKey,
     'output',
     'abilities',
     'reasoning',

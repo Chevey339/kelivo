@@ -7609,6 +7609,18 @@ abstract class AppLocalizations {
   /// **'Audio'**
   String get modelSpecFormAudioMode;
 
+  /// Confirmation title when enabling audio input for an Astra model on a third-party Responses API in the model editor. {host} is the domain of the configured provider that will receive recordings.
+  ///
+  /// In en, this message translates to:
+  /// **'Send audio to {host}?'**
+  String modelSpecFormRelayAudioTitle(String host);
+
+  /// Privacy, compatibility and cost warning shown before the user enables experimental audio input for a third-party Responses API in the model editor. Audio includes previous recordings sent again as chat context.
+  ///
+  /// In en, this message translates to:
+  /// **'When you use this model, audio attachments from the current message and chat history will be sent to this third-party provider. This experimental feature may not work and may cost extra. Enable it only if you trust the provider.'**
+  String get modelSpecFormRelayAudioMessage;
+
   /// Checkbox label for the Video modality in the model spec form, toggling video as an input or output.
   ///
   /// In en, this message translates to:

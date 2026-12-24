@@ -1248,6 +1248,8 @@
   "modelSpecFormModalitiesSection": "模態與能力",
   "modelSpecFormImageType": "圖像",
   "modelSpecFormAudioMode": "音訊",
+  "modelSpecFormRelayAudioTitle": "要將音訊傳送給 {host} 嗎？",
+  "modelSpecFormRelayAudioMessage": "使用此模型時，目前訊息與聊天記錄中的音訊附件都會傳送給這家第三方服務商。此功能仍在實驗階段，服務商可能不支援，也可能額外收費。請僅在信任該服務商時開啟。",
   "modelSpecFormVideoMode": "影片",
   "modelSpecFormPdfMode": "PDF",
   "modelSpecFormStructuredOutputAbility": "結構化輸出",

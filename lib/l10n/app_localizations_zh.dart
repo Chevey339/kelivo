@@ -4011,6 +4011,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelSpecFormAudioMode => '音频';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return '允许将音频发送给 $host 吗？';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      '使用此模型时，当前消息和聊天记录中的音频附件都会发送给这家第三方服务商。此功能仍在实验阶段，服务商可能不支持，也可能额外收费。请仅在信任该服务商时开启。';
+
+  @override
   String get modelSpecFormVideoMode => '视频';
 
   @override
@@ -23953,6 +23962,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get modelSpecFormAudioMode => '音频';
+
+  @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return '允许将音频发送给 $host 吗？';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      '使用此模型时，当前消息和聊天记录中的音频附件都会发送给这家第三方服务商。此功能仍在实验阶段，服务商可能不支持，也可能额外收费。请仅在信任该服务商时开启。';
 
   @override
   String get modelSpecFormVideoMode => '视频';
@@ -43912,6 +43930,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get modelSpecFormAudioMode => '音訊';
+
+  @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return '要將音訊傳送給 $host 嗎？';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      '使用此模型時，目前訊息與聊天記錄中的音訊附件都會傳送給這家第三方服務商。此功能仍在實驗階段，服務商可能不支援，也可能額外收費。請僅在信任該服務商時開啟。';
 
   @override
   String get modelSpecFormVideoMode => '影片';
