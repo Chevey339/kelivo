@@ -4395,6 +4395,143 @@ class AppLocalizationsKo extends AppLocalizations {
       '각 임계값에는 서로 다른 양의 정수를 사용하세요. 기본 가격을 포함한 모든 구간에 음수가 아닌 입력 및 출력 가격을 입력하세요.';
 
   @override
+  String get timePricingTitle => '시간대별 가격';
+
+  @override
+  String get timePricingEnabled => '시간대별 가격 사용';
+
+  @override
+  String timePricingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 시간대',
+      one: '1개 시간대',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingZone => '청구 시간대';
+
+  @override
+  String get timePricingLocal => '기기 시간대';
+
+  @override
+  String get timePricingBeijing => '베이징';
+
+  @override
+  String get timePricingSearch => '도시 또는 시간대 검색';
+
+  @override
+  String get timePricingPeriods => '가격 시간대';
+
+  @override
+  String get timePricingAdd => '시간대 추가';
+
+  @override
+  String get timePricingEdit => '시간대 편집';
+
+  @override
+  String get timePricingRemove => '시간대 삭제';
+
+  @override
+  String get timePricingRemoved => '시간대가 삭제되었습니다';
+
+  @override
+  String get timePricingInactive => '모든 요청에 일반 가격이 적용됩니다. 끄더라도 설정한 시간대는 유지됩니다.';
+
+  @override
+  String get timePricingHint =>
+      '각 요청이 전송된 시각을 기준으로 가격이 결정됩니다. 시간대 외와 제외 날짜에는 일반 가격이 적용됩니다.';
+
+  @override
+  String get timePricingEmpty => '시간대를 하나 이상 추가하거나 시간대별 가격을 끄세요.';
+
+  @override
+  String get timePricingExcluded => '제외 날짜';
+
+  @override
+  String get timePricingExcludeHint => '공휴일처럼 하루 종일 일반 가격을 적용할 날짜를 선택하세요.';
+
+  @override
+  String timePricingDates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count일',
+      one: '1일',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingStart => '시작 시간';
+
+  @override
+  String get timePricingEnd => '종료 시간';
+
+  @override
+  String get timePricingNoZones => '일치하는 시간대가 없습니다';
+
+  @override
+  String get timePricingNextDay => '다음 날';
+
+  @override
+  String get timePricingNightHint => '시간대가 시작되는 요일을 선택하세요. 종료 시각은 다음 날입니다.';
+
+  @override
+  String get timePricingWeekdays => '월–금';
+
+  @override
+  String get timePricingWeekend => '토–일';
+
+  @override
+  String get timePricingFactor => '가격 배율';
+
+  @override
+  String get timePricingFactorHint => '일반 가격의 두 배는 2, 반값은 0.5를 입력하세요.';
+
+  @override
+  String get timePricingInvalidFactor => '0 이상의 배율을 입력하세요.';
+
+  @override
+  String get timePricingSelectDay => '요일을 하나 이상 선택하세요.';
+
+  @override
+  String get timePricingEqualTimes => '시작 시각과 종료 시각이 달라야 합니다.';
+
+  @override
+  String timePricingOverlap(String period) {
+    return '$period과(와) 겹칩니다. 시간이나 요일을 조정하세요.';
+  }
+
+  @override
+  String get timePricingPreview => '비용 미리보기';
+
+  @override
+  String get timePricingTime => '요청 시각';
+
+  @override
+  String get timePricingRegular => '일반 가격';
+
+  @override
+  String get timePricingMissing => '비용을 미리보려면 모델 가격을 설정하세요.';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return '입력 $input · 출력 $output';
+  }
+
+  @override
+  String get timePricingInvalidTokens =>
+      '토큰 수는 0 이상의 정수여야 하며, 캐시 적중은 입력량을 초과할 수 없습니다.';
+
+  @override
+  String get timePricingSampleHint =>
+      '모델에 표시된 가격으로 미리보기하며, 요청을 보내지 않고 사용량 통계에도 반영되지 않습니다.';
+
+  @override
   String get tokenUsagePriceTier => '가격 구간';
 
   @override

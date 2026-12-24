@@ -1,5 +1,6 @@
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/token_usage.dart';
+import '../../../core/models/time_pricing.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../core/utils/model_cost.dart';
@@ -8,7 +9,12 @@ import '../../../l10n/app_localizations.dart';
 import '../../../l10n/app_localizations_en.dart';
 
 typedef TokenUsageModel = ({int? window, UsagePrice? price});
-typedef TokenCost = ({String amount, String? savings, Set<int> thresholds});
+typedef TokenCost = ({
+  String amount,
+  String? savings,
+  Set<int> thresholds,
+  Set<PricePeriod?> periods,
+});
 
 final _english = AppLocalizationsEn();
 
@@ -26,6 +32,7 @@ class MessageTokenUsage {
     this.last,
     this.requestUsages = const [],
     this.messageId,
+    this.timestamp,
     this.requests,
     this.durationMs,
     this.firstResponseMs,
@@ -40,6 +47,7 @@ class MessageTokenUsage {
       last = message.finishUsage,
       requestUsages = message.requestUsages,
       messageId = message.id,
+      timestamp = message.timestamp,
       requests = message.requestCount,
       durationMs = message.durationMs,
       firstResponseMs = message.firstResponseMs,
@@ -53,6 +61,7 @@ class MessageTokenUsage {
   final TokenUsage? last;
   final List<TokenUsage> requestUsages;
   final String? messageId;
+  final DateTime? timestamp;
   final int? requests, durationMs, firstResponseMs, firstTokenMs;
   final String? conversationId, providerId, modelId;
 
@@ -65,7 +74,9 @@ class MessageTokenUsage {
   /// request if the provider didn't report usage for one of the tool rounds.
   List<TokenUsage>? _turnRequests(UsagePrice price) {
     final fixed = price.perRequestMicros != null;
-    if (!fixed && price.tiers.isEmpty) return const [];
+    if (!fixed && price.tiers.isEmpty && price.schedule == null) {
+      return const [];
+    }
     if (requestUsages.isNotEmpty) {
       if (requestUsages.length < (requests ?? 0) ||
           (!fixed && requestUsages.any((u) => u.hasOnlyTotal))) {
@@ -79,11 +90,16 @@ class MessageTokenUsage {
         (requests ?? 0) > 1 ||
         (last != null && last!.promptTokens != _turnUsage.promptTokens);
     if (!multi) return const [];
+    if (price.schedule != null && !fixed && price.tiers.isEmpty) return null;
     return requests == 2 ? _turnUsage.splitPair(last) : null;
   }
 
   bool needsRequests(UsagePrice? price) =>
-      price != null && _turnRequests(price) == null;
+      price != null &&
+      (_turnRequests(price) == null ||
+          (price.schedule != null &&
+              (last?.dispatchedAtMicros == null ||
+                  requestUsages.any((u) => u.dispatchedAtMicros == null))));
 
   TokenCost? costForScope(
     bool wholeTurn,
@@ -93,10 +109,40 @@ class MessageTokenUsage {
     if (price == null) return null;
     final u = forScope(wholeTurn);
     final fixed = price.perRequestMicros;
-    final split = wholeTurn || last == null
+    var split = wholeTurn || last == null
         ? _turnRequests(price)
         : const <TokenUsage>[];
+    if (split == null &&
+        history.isEmpty &&
+        timestamp != null &&
+        fixed == null &&
+        price.tiers.isEmpty &&
+        requestUsages.isEmpty) {
+      // Plain token rates are additive. Imported aggregate rows have only
+      // the message timestamp, also used by the ledger backfill.
+      final input = u.promptTokens > 0
+          ? u.promptTokens
+          : u.totalTokens - u.completionTokens;
+      if (input <= 0 && u.completionTokens == 0) return null;
+      split = [
+        u.copyWith(
+          promptTokens: input > 0 ? input : 0,
+          dispatchedAtMicros: timestamp!.microsecondsSinceEpoch,
+        ),
+      ];
+    }
     if (split == null) {
+      // An import may have no live ledger. A retried turn can still carry
+      // all its dated, served requests despite a higher HTTP attempt count.
+      if (history.isEmpty &&
+          requestUsages.isNotEmpty &&
+          requestUsages.every(
+            (r) =>
+                r.dispatchedAtMicros != null &&
+                (fixed != null || !r.hasOnlyTotal),
+          )) {
+        history = requestUsages;
+      }
       // A partial history would undercharge a resumed reply. Estimated events
       // may add to the known counts when a provider omitted one of its reports.
       // Retries can dispatch more HTTP attempts than the provider bills.
@@ -113,36 +159,59 @@ class MessageTokenUsage {
         return null;
       }
     }
+    final timed = price.schedule != null;
     final rounds = split ?? history;
     String format(num amount) => formatModelCost(
       ModelCost(amount: amount / 1000000, currency: price.currency),
     );
-    if (fixed != null) {
+    if (fixed != null && !timed) {
       return (
         amount: format(fixed * (rounds.isEmpty ? 1 : rounds.length)),
         savings: null,
         thresholds: const <int>{},
+        periods: const <PricePeriod?>{},
       );
     }
-    if (rounds.isEmpty && u.promptTokens == 0 && u.completionTokens == 0) {
+    if (fixed == null &&
+        rounds.isEmpty &&
+        u.promptTokens == 0 &&
+        u.completionTokens == 0) {
       return null;
     }
     var micros = 0.0;
     var saved = 0.0;
     final thresholds = <int>{};
-    for (final request in rounds.isEmpty ? [u] : rounds) {
+    final periods = <PricePeriod?>{};
+    final items = rounds.isEmpty ? [u] : rounds;
+    for (final (index, request) in items.indexed) {
       final rates = price.ratesFor(request.promptTokens);
       if (price.tiers.isNotEmpty) thresholds.add(rates.threshold);
-      final cost = price.micros(request);
-      micros += rounds.isEmpty ? cost : cost.roundToDouble();
+      // Older messages may only have the ledger's recorded time, or the
+      // message date after an import. Never price history using today's clock.
+      DateTime? at;
+      if (timed) {
+        at = request.dispatchedAt;
+        if (items.length == 1) {
+          at ??= last?.dispatchedAt ?? history.lastOrNull?.dispatchedAt;
+        }
+        if (items.length == history.length) at ??= history[index].dispatchedAt;
+        at ??= timestamp;
+      }
+      final quote = price.quote(request, at: at);
+      if (timed) periods.add(quote.period);
+      micros += rounds.isEmpty && !timed
+          ? quote.micros
+          : quote.micros.roundToDouble();
       saved +=
-          request.cachedTokens * (rates.input - rates.cacheRead) +
-          request.cacheWriteTokens * (rates.input - rates.cacheWrite);
+          (quote.period?.factor ?? 1) *
+          (request.cachedTokens * (rates.input - rates.cacheRead) +
+              request.cacheWriteTokens * (rates.input - rates.cacheWrite));
     }
     return (
       amount: format(micros),
       savings: saved > 0 && u.cachedTokens > 0 ? format(saved) : null,
       thresholds: thresholds,
+      periods: periods,
     );
   }
 

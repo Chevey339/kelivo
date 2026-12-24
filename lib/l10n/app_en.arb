@@ -2288,6 +2288,181 @@
   "@modelSpecFormInvalidPriceTier": {
     "description": "Validation message in the model editor when a threshold is invalid or repeated, a required price is missing, or a tier price is invalid."
   },
+  "timePricingTitle": "Time-based pricing",
+  "@timePricingTitle": {
+    "description": "Model time-based pricing. Row in the model price editor, subpage title and label for the applied rate in usage details."
+  },
+  "timePricingEnabled": "Enable time-based pricing",
+  "@timePricingEnabled": {
+    "description": "Model time-based pricing. Switch. Turning it off retains the saved periods."
+  },
+  "timePricingCount": "{count, plural, =1{1 period} other{{count} periods}}",
+  "@timePricingCount": {
+    "description": "Model time-based pricing. Summary of enabled pricing periods on the model editor row. Count is the number of periods.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timePricingZone": "Billing time zone",
+  "@timePricingZone": {
+    "description": "Model time-based pricing. Time zone in which all rules and excluded dates apply."
+  },
+  "timePricingLocal": "Device time zone",
+  "@timePricingLocal": {
+    "description": "Model time-based pricing. Time zone option following the device's current clock."
+  },
+  "timePricingBeijing": "Beijing",
+  "@timePricingBeijing": {
+    "description": "Model time-based pricing. Friendly display name for the Asia/Shanghai time zone."
+  },
+  "timePricingSearch": "Search cities or time zones",
+  "@timePricingSearch": {
+    "description": "Model time-based pricing. Search prompt in the billing time zone picker. Accepts a city or IANA identifier."
+  },
+  "timePricingPeriods": "Pricing periods",
+  "@timePricingPeriods": {
+    "description": "Model time-based pricing. Heading of the list of weekly price rules."
+  },
+  "timePricingAdd": "Add period",
+  "@timePricingAdd": {
+    "description": "Model time-based pricing. Action to add a recurring time range and price multiplier."
+  },
+  "timePricingEdit": "Edit period",
+  "@timePricingEdit": {
+    "description": "Model time-based pricing. Title of the form for changing a pricing period."
+  },
+  "timePricingRemove": "Delete period",
+  "@timePricingRemove": {
+    "description": "Model time-based pricing. Action to delete the current pricing period."
+  },
+  "timePricingRemoved": "Period deleted",
+  "@timePricingRemoved": {
+    "description": "Model time-based pricing. Confirmation with an undo action after removing a pricing period."
+  },
+  "timePricingInactive": "All requests use the regular price. Turning this off keeps your periods.",
+  "@timePricingInactive": {
+    "description": "Model time-based pricing. Shown below the switch while time-based pricing is disabled."
+  },
+  "timePricingHint": "The time each request is sent determines its rate. Outside these periods and on excluded dates, regular prices apply.",
+  "@timePricingHint": {
+    "description": "Model time-based pricing. Explanation under the pricing periods. Each model call is priced independently."
+  },
+  "timePricingEmpty": "Add at least one period or turn off time-based pricing.",
+  "@timePricingEmpty": {
+    "description": "Model time-based pricing. Validation when enabled without any periods."
+  },
+  "timePricingExcluded": "Excluded dates",
+  "@timePricingExcluded": {
+    "description": "Model time-based pricing. Row and calendar title for dates that always use regular prices."
+  },
+  "timePricingExcludeHint": "Select dates to charge the regular price all day, such as public holidays.",
+  "@timePricingExcludeHint": {
+    "description": "Model time-based pricing. Instructions above the calendar for manually excluding dates."
+  },
+  "timePricingDates": "{count, plural, =1{1 day} other{{count} days}}",
+  "@timePricingDates": {
+    "description": "Model time-based pricing. Excluded date count. Count is the number of calendar days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timePricingStart": "Start time",
+  "@timePricingStart": {
+    "description": "Model time-based pricing. Start of a recurring price period in the billing zone. This minute is included."
+  },
+  "timePricingEnd": "End time",
+  "@timePricingEnd": {
+    "description": "Model time-based pricing. End of a recurring price period. This minute is excluded and can fall on the next day."
+  },
+  "timePricingNoZones": "No matching time zones",
+  "@timePricingNoZones": {
+    "description": "Model time-based pricing. Empty state for a search in the time zone selector."
+  },
+  "timePricingNextDay": "Next day",
+  "@timePricingNextDay": {
+    "description": "Model time-based pricing. End time marker for a period spanning midnight."
+  },
+  "timePricingNightHint": "Choose the days on which the period starts. It ends the following day.",
+  "@timePricingNightHint": {
+    "description": "Model time-based pricing. Overnight rule editor hint explaining which day owns the interval."
+  },
+  "timePricingWeekdays": "Mon–Fri",
+  "@timePricingWeekdays": {
+    "description": "Model time-based pricing. Shortcut selecting Monday through Friday, including holidays unless excluded."
+  },
+  "timePricingWeekend": "Sat–Sun",
+  "@timePricingWeekend": {
+    "description": "Model time-based pricing. Shortcut selecting Saturday and Sunday."
+  },
+  "timePricingFactor": "Price multiplier",
+  "@timePricingFactor": {
+    "description": "Model time-based pricing. Multiplier applied to all token charges or the fixed per-request price in a period."
+  },
+  "timePricingFactorHint": "Use 2 for twice the regular price or 0.5 for half price.",
+  "@timePricingFactorHint": {
+    "description": "Model time-based pricing. Decimal input help in the period editor."
+  },
+  "timePricingInvalidFactor": "Enter a non-negative multiplier.",
+  "@timePricingInvalidFactor": {
+    "description": "Model time-based pricing. Validation for an empty, negative or invalid pricing multiplier."
+  },
+  "timePricingSelectDay": "Select at least one day.",
+  "@timePricingSelectDay": {
+    "description": "Model time-based pricing. Validation when no weekdays are selected."
+  },
+  "timePricingEqualTimes": "Start and end times must differ.",
+  "@timePricingEqualTimes": {
+    "description": "Model time-based pricing. Validation when the two times are identical."
+  },
+  "timePricingOverlap": "Overlaps {period}. Change the time or days.",
+  "@timePricingOverlap": {
+    "description": "Model time-based pricing. Period editor error. Period gives the days and times of the conflicting existing rule.",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "timePricingPreview": "Cost preview",
+  "@timePricingPreview": {
+    "description": "Model time-based pricing. Heading and dialog title for simulating one request without sending it."
+  },
+  "timePricingTime": "Request time",
+  "@timePricingTime": {
+    "description": "Model time-based pricing. Clock picker and accessible label for the time slider in the cost preview."
+  },
+  "timePricingRegular": "Regular price",
+  "@timePricingRegular": {
+    "description": "Model time-based pricing. Indicates that a preview time has no applicable multiplier."
+  },
+  "timePricingMissing": "Set a model price to preview the cost.",
+  "@timePricingMissing": {
+    "description": "Model time-based pricing. Preview hint for an unpriced model."
+  },
+  "timePricingSample": "{input} in · {output} out",
+  "@timePricingSample": {
+    "description": "Model time-based pricing. Compact preview usage. Input and output are formatted token counts.",
+    "placeholders": {
+      "input": {
+        "type": "String"
+      },
+      "output": {
+        "type": "String"
+      }
+    }
+  },
+  "timePricingInvalidTokens": "Use whole, non-negative token counts. Cache hits cannot exceed input.",
+  "@timePricingInvalidTokens": {
+    "description": "Model time-based pricing. Validation for preview token counters."
+  },
+  "timePricingSampleHint": "This preview uses the model’s listed prices. It sends no requests and does not affect usage statistics.",
+  "@timePricingSampleHint": {
+    "description": "Model time-based pricing. Note in preview details. Provider and currency conversion factors are not included."
+  },
   "tokenUsagePriceTier": "Pricing tier",
   "@tokenUsagePriceTier": {
     "description": "Label for the applicable context-length price tier in token usage details and in the model editor. A reply with several requests can use more than one tier."
