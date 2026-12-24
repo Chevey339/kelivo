@@ -11,6 +11,7 @@ import '../../chat_api_helpers.dart';
 import '../../native_input_attachments.dart';
 import '../../tool_result_content.dart';
 import 'claude_container.dart';
+import 'kimi_search.dart';
 
 /// Provider artifact kind under which a Claude turn's responses are stored
 /// against the assistant message that made them: every response the API
@@ -155,6 +156,7 @@ Set<String> toolResultIdsInBlocks(Iterable<Map> blocks) {
 /// them rather than sent again.
 class ClaudeHistory {
   ClaudeHistory({
+    this.kimiCode = false,
     required this.replayServerToolBlocks,
     required this.skipRedactedThinkingBlocks,
     required this.requiresThinkingSignature,
@@ -170,6 +172,7 @@ class ClaudeHistory {
   /// everywhere else its blocks are dropped and the call replays as the
   /// synthesised client pair, exactly as it did before these tools existed.
   final bool replayServerToolBlocks;
+  final bool kimiCode;
   final bool skipRedactedThinkingBlocks;
   final bool requiresThinkingSignature;
   final ReasoningReplayPolicy reasoningReplay;
@@ -528,8 +531,12 @@ class ClaudeHistory {
     };
     final resolved = toolResultIdsInBlocks(recorded.expand((blocks) => blocks));
     final declared = <String>{};
+    final skipped = kimiCode ? <String>{} : const <String>{};
     final responses = <List<Map<String, dynamic>>>[];
     for (final raw in recorded) {
+      // Keep recordedText intact for foldTurnText so the original message
+      // cannot append the removed preamble again.
+      if (kimiCode) cleanKimiSearchHistory(raw, cards, skipped);
       // A `server_tool_use` whose result never arrived — the stream stopped
       // between the two — would replay as a call with no output.
       final blocks = sanitize(raw, replayThinking: replayThinking)
@@ -567,7 +574,7 @@ class ClaudeHistory {
                 if (block['type'] == 'server_tool_use')
                   (block['id'] ?? '').toString(),
             }
-          : const <String>{},
+          : skipped,
     );
   }
 

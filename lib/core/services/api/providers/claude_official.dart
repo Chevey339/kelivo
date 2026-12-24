@@ -31,6 +31,7 @@ import 'claude/claude_decoder.dart';
 import 'claude/claude_files.dart';
 import 'claude/claude_history.dart';
 import 'claude/claude_thinking_recovery.dart';
+import 'claude/kimi_search.dart';
 
 export 'claude/claude_history.dart'
     show isClaudeSupportedImageMime, claudeToolResultContent;
@@ -64,6 +65,9 @@ Stream<StreamChunk> sendClaudeStream(
       ? config.baseUrl.substring(0, config.baseUrl.length - 1)
       : config.baseUrl;
   final url = Uri.parse(resolveRequestUrl(config));
+  final kimiCode =
+      (url.host == 'api.kimi.com' || url.host == 'api.kimi.ai') &&
+      url.path == '/coding/v1/messages';
 
   final skipRedactedThinkingBlocks = BuiltInToolsHelper.isOpenRouterProvider(
     config,
@@ -99,6 +103,7 @@ Stream<StreamChunk> sendClaudeStream(
   final spec = ModelSpecResolver.instance.spec(config, modelId);
   final canImageInput = spec.input.contains(Modality.image);
   final history = ClaudeHistory(
+    kimiCode: kimiCode,
     replayServerToolBlocks: replayServerToolBlocks,
     skipRedactedThinkingBlocks: skipRedactedThinkingBlocks,
     requiresThinkingSignature: officialAnthropic,
@@ -480,6 +485,11 @@ Stream<StreamChunk> sendClaudeStream(
           final type = (it['type'] ?? '').toString();
           if (type == 'text') {
             final t = (it['text'] ?? '').toString();
+            if (kimiCode &&
+                index + 1 < content.length &&
+                takeKimiSearchStatus(t, content[index + 1])) {
+              continue;
+            }
             if (t.isNotEmpty) {
               assistantBlocks.add({'type': 'text', 'text': t});
               yield* emitDelta(ids: ids, content: t);
@@ -543,6 +553,7 @@ Stream<StreamChunk> sendClaudeStream(
         // sanitising as replayed history; the stored copy stays whole.
         lastAssistantBlocks = history.sanitize(assistantBlocks);
         final decoder = ClaudeStreamDecoder(
+          kimiCode: kimiCode,
           skipRedactedThinkingBlocks: skipRedactedThinkingBlocks,
           serverToolNames: declaredServerToolNames,
           sourceId: roundId,
@@ -575,6 +586,7 @@ Stream<StreamChunk> sendClaudeStream(
 
       final sse = response.stream.transform(utf8.decoder);
       final decoder = ClaudeStreamDecoder(
+        kimiCode: kimiCode,
         decodeToolName: config.oauthProvider == OAuthProvider.claude
             ? decodeClaudeOAuthToolName
             : null,
