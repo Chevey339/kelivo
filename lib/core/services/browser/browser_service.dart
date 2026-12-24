@@ -1238,6 +1238,11 @@ class BrowserService extends ChangeNotifier with WidgetsBindingObserver {
     } on TimeoutException {
       throw BrowserFailure.loadTimeout(stage.name);
     }
+    // The document is available for inspection even if the request failed.
+    if (stage != BrowserLoadStage.none) {
+      final status = requireTab(tabId).httpErrorStatus;
+      if (status != null) throw BrowserFailure.http(status);
+    }
   }
 
   Future<BrowserEngine> _engine(
@@ -1489,6 +1494,7 @@ class BrowserService extends ChangeNotifier with WidgetsBindingObserver {
       progress: state.progress,
       canGoBack: state.canGoBack,
       canGoForward: state.canGoForward,
+      httpErrorStatus: state.httpErrorStatus,
       error:
           state.error ??
           (state.isLoading == true || state.completedNavigation
@@ -1507,8 +1513,11 @@ class BrowserService extends ChangeNotifier with WidgetsBindingObserver {
       _engineGroups.remove(id);
       if (retired != null) unawaited(_disposeRetired(id, retired));
     }
-    if (state.completedNavigation &&
+    final succeeded =
+        state.completedNavigation &&
         state.error == null &&
+        tab.httpErrorStatus == null;
+    if (succeeded &&
         _settings.saveHistory &&
         tab.url != 'about:blank' &&
         _isPageUrl(tab.url)) {
@@ -1530,7 +1539,7 @@ class BrowserService extends ChangeNotifier with WidgetsBindingObserver {
       _scheduleSave();
     }
     _notify();
-    if (state.completedNavigation && state.error == null) {
+    if (succeeded) {
       _captureLoadedPreview(id);
       if (!_hasVisibleView(id)) _scheduleChatPreview(id);
     }

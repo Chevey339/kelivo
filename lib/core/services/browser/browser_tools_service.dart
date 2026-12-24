@@ -451,6 +451,8 @@ class BrowserToolsService {
               'url': tab.url,
               'title': tab.title,
               'is_loading': tab.isLoading,
+              if (tab.httpErrorStatus != null)
+                'http_status': tab.httpErrorStatus,
               'navigation_state': tab.error != null
                   ? 'failed'
                   : tab.isLoading
@@ -735,6 +737,7 @@ class BrowserToolsService {
         'url': tab.url,
         'title': tab.title,
         'is_loading': tab.isLoading,
+        if (tab.httpErrorStatus != null) 'http_status': tab.httpErrorStatus,
         'navigation_state': tab.error != null
             ? 'failed'
             : tab.isLoading
