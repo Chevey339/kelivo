@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import "../../../support/business_test_harness.dart";
+import "../../../support/home_page_test_app.dart";
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/user_provider.dart';
 import 'package:Kelivo/core/providers/message_favorites_provider.dart';
@@ -337,6 +338,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
+  Future<void> openChatMenu(WidgetTester tester, String title) async {
+    final tile = find.text(title);
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      await tester.tap(tile, buttons: kSecondaryMouseButton);
+    } else {
+      await tester.longPress(tile);
+    }
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
     'copy menu shows the result when duplication finishes',
     (tester) async {
@@ -356,12 +367,7 @@ void main() {
         bool removeDrawer = false,
       }) async {
         final tile = find.text(source.title);
-        if (defaultTargetPlatform == TargetPlatform.macOS) {
-          await tester.tap(tile, buttons: kSecondaryMouseButton);
-        } else {
-          await tester.longPress(tile);
-        }
-        await tester.pumpAndSettle();
+        await openChatMenu(tester, source.title);
         await tester.tap(find.text(l10n.sideDrawerMenuCopy));
         await tester.pumpAndSettle();
         expect(find.text(l10n.sideDrawerCopySucceeded), findsNothing);
@@ -396,6 +402,99 @@ void main() {
       );
     },
     variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
+    'moving or deleting the open topic from its menu selects the next one',
+    (tester) async {
+      final service = createService();
+      late AssistantProvider assistants;
+      late String first;
+      late String second;
+      late Conversation moved;
+      late Conversation deleted;
+      late Conversation kept;
+      await tester.runAsync(() async {
+        await service.init();
+        assistants = AssistantProvider(
+          preferences: createBusinessTestPreferences(),
+        );
+        await assistants.loaded;
+        first = await assistants.addAssistant(name: 'First');
+        second = await assistants.addAssistant(name: 'Second');
+        await assistants.setCurrentAssistant(first);
+        kept = await service.createConversation(
+          title: 'Kept topic',
+          assistantId: first,
+        );
+        deleted = await service.createConversation(
+          title: 'Deleted topic',
+          assistantId: first,
+        );
+        moved = await service.createConversation(
+          title: 'Moved topic',
+          assistantId: first,
+        );
+      });
+      addTearDown(assistants.dispose);
+      final selected = <(String, bool)>[];
+      await pumpDrawer(
+        tester,
+        service,
+        assistantProvider: assistants,
+        onSelectConversation: (id, {closeDrawer = true}) {
+          selected.add((id, closeDrawer));
+          service.setCurrentConversation(id);
+        },
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SideDrawer)),
+      )!;
+
+      service.setCurrentConversation(moved.id);
+      await tester.pump();
+      await openChatMenu(tester, 'Moved topic');
+      await tester.runAsync(
+        () => tester.tap(find.text(l10n.sideDrawerMenuMoveTo)),
+      );
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => tester.tap(find.text('Second').last));
+      await tester.pump();
+      await pumpHomeUntil(tester, () => selected.isNotEmpty);
+      expect(service.getConversation(moved.id)!.assistantId, second);
+      expect(selected, [(deleted.id, true)]);
+      expect(find.text('Moved topic'), findsNothing);
+
+      await openChatMenu(tester, 'Deleted topic');
+      await tester.runAsync(
+        () => tester.tap(find.text(l10n.sideDrawerMenuDelete)),
+      );
+      await pumpHomeUntil(
+        tester,
+        () => find.byType(AlertDialog).evaluate().isNotEmpty,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextButton, l10n.sideDrawerMenuDelete),
+        ),
+      );
+      await tester.pump();
+      await pumpHomeUntil(
+        tester,
+        () => service.getConversation(deleted.id) == null,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      AppSnackBarManager().dismissAll();
+      await tester.pumpAndSettle();
+      expect(service.getConversation(kept.id), isNotNull);
+      expect(find.text('Deleted topic'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({
       TargetPlatform.android,
       TargetPlatform.macOS,
     }),
