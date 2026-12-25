@@ -4264,6 +4264,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get modelSpecFormAudioMode => 'Ses';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return 'Ses $host adresine gönderilsin mi?';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      'Bu modeli kullandığınızda, geçerli mesajdaki ve sohbet geçmişindeki ses ekleri bu üçüncü taraf sağlayıcıya gönderilir. Bu deneysel özellik çalışmayabilir ve ek ücrete tabi olabilir. Yalnızca sağlayıcıya güveniyorsanız etkinleştirin.';
+
+  @override
   String get modelSpecFormVideoMode => 'Video';
 
   @override
@@ -4572,6 +4581,150 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get modelSpecFormInvalidPriceTier =>
       'Her eşik için farklı bir pozitif tam sayı kullanın. Temel fiyat dahil her kademe için negatif olmayan giriş ve çıkış fiyatları girin.';
+
+  @override
+  String get timePricingTitle => 'Zaman bazlı fiyatlandırma';
+
+  @override
+  String get timePricingEnabled => 'Zaman bazlı fiyatlandırmayı etkinleştir';
+
+  @override
+  String timePricingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dönem',
+      one: '1 dönem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingZone => 'Faturalama saat dilimi';
+
+  @override
+  String get timePricingLocal => 'Cihaz saat dilimi';
+
+  @override
+  String get timePricingBeijing => 'Pekin';
+
+  @override
+  String get timePricingSearch => 'Şehir veya saat dilimi ara';
+
+  @override
+  String get timePricingPeriods => 'Fiyatlandırma dönemleri';
+
+  @override
+  String get timePricingAdd => 'Dönem ekle';
+
+  @override
+  String get timePricingEdit => 'Dönemi düzenle';
+
+  @override
+  String get timePricingRemove => 'Dönemi sil';
+
+  @override
+  String get timePricingRemoved => 'Dönem silindi';
+
+  @override
+  String get timePricingInactive =>
+      'Tüm istekler normal fiyattan ücretlendirilir. Bunu kapatmak dönemlerinizi korur.';
+
+  @override
+  String get timePricingHint =>
+      'Her isteğin gönderildiği zaman ücretini belirler. Bu dönemlerin dışında ve hariç tutulan tarihlerde normal fiyatlar geçerlidir.';
+
+  @override
+  String get timePricingEmpty =>
+      'En az bir dönem ekleyin veya zaman bazlı fiyatlandırmayı kapatın.';
+
+  @override
+  String get timePricingExcluded => 'Hariç tutulan tarihler';
+
+  @override
+  String get timePricingExcludeHint =>
+      'Resmî tatiller gibi gün boyu normal fiyattan ücretlendirilecek tarihleri seçin.';
+
+  @override
+  String timePricingDates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count gün',
+      one: '1 gün',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingStart => 'Başlangıç saati';
+
+  @override
+  String get timePricingEnd => 'Bitiş saati';
+
+  @override
+  String get timePricingNoZones => 'Eşleşen saat dilimi yok';
+
+  @override
+  String get timePricingNextDay => 'Ertesi gün';
+
+  @override
+  String get timePricingNightHint =>
+      'Dönemin başladığı günleri seçin. Ertesi gün sona erer.';
+
+  @override
+  String get timePricingWeekdays => 'Pzt–Cum';
+
+  @override
+  String get timePricingWeekend => 'Cmt–Paz';
+
+  @override
+  String get timePricingFactor => 'Fiyat çarpanı';
+
+  @override
+  String get timePricingFactorHint =>
+      'Normal fiyatın iki katı için 2, yarı fiyat için 0,5 kullanın.';
+
+  @override
+  String get timePricingInvalidFactor => 'Negatif olmayan bir çarpan girin.';
+
+  @override
+  String get timePricingSelectDay => 'En az bir gün seçin.';
+
+  @override
+  String get timePricingEqualTimes =>
+      'Başlangıç ve bitiş saatleri farklı olmalıdır.';
+
+  @override
+  String timePricingOverlap(String period) {
+    return '$period ile çakışıyor. Saati veya günleri değiştirin.';
+  }
+
+  @override
+  String get timePricingPreview => 'Maliyet önizlemesi';
+
+  @override
+  String get timePricingTime => 'İstek zamanı';
+
+  @override
+  String get timePricingRegular => 'Normal fiyat';
+
+  @override
+  String get timePricingMissing =>
+      'Maliyeti önizlemek için bir model fiyatı ayarlayın.';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return '$input giriş · $output çıkış';
+  }
+
+  @override
+  String get timePricingInvalidTokens =>
+      'Tam sayı ve negatif olmayan token sayıları kullanın. Önbellek isabetleri girişi aşamaz.';
+
+  @override
+  String get timePricingSampleHint =>
+      'Bu önizleme modelin listelenen fiyatlarını kullanır. Hiçbir istek göndermez ve kullanım istatistiklerini etkilemez.';
 
   @override
   String get tokenUsagePriceTier => 'Fiyatlandırma kademesi';
@@ -6027,6 +6180,26 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get displaySettingsPageShowThinkingCardsSubtitle =>
       'Kapalıyken düşünme süreci kartları sohbette gizlenir.';
+
+  @override
+  String get displaySettingsShowThinkingTranslation =>
+      'Düşünme çevirisi düğmesini göster';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      'Her düşünme adımından sonra bir çeviri düğmesi göster. Yalnızca dokunulduğunda o adım çeviri modeline gönderilir.';
+
+  @override
+  String get reasoningTranslationStart => 'Bu düşünme adımını çevir';
+
+  @override
+  String get reasoningTranslationCollapse => 'Çeviriyi gizle';
+
+  @override
+  String get reasoningTranslationExpand => 'Çeviriyi göster';
+
+  @override
+  String get reasoningTranslationRetry => 'Yeniden çevir';
 
   @override
   String get displaySettingsPageShowToolCardsTitle => 'Araç Kartlarını Göster';

@@ -4287,6 +4287,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get modelSpecFormAudioMode => 'Аудио';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return 'Отправлять аудио на $host?';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      'При использовании этой модели аудиовложения из текущего сообщения и истории чата будут отправлены этому стороннему провайдеру. Эта экспериментальная функция может не работать и может привести к дополнительным расходам. Включайте её, только если доверяете провайдеру.';
+
+  @override
   String get modelSpecFormVideoMode => 'Видео';
 
   @override
@@ -4596,6 +4605,154 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get modelSpecFormInvalidPriceTier =>
       'Укажите разные положительные целые числа для каждого порога. Введите неотрицательные цены ввода и вывода для каждого уровня, включая базовую цену.';
+
+  @override
+  String get timePricingTitle => 'Цены по времени';
+
+  @override
+  String get timePricingEnabled => 'Включить цены по времени';
+
+  @override
+  String timePricingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count периода',
+      many: '$count периодов',
+      few: '$count периода',
+      one: '$count период',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingZone => 'Часовой пояс тарификации';
+
+  @override
+  String get timePricingLocal => 'Часовой пояс устройства';
+
+  @override
+  String get timePricingBeijing => 'Пекин';
+
+  @override
+  String get timePricingSearch => 'Поиск городов или часовых поясов';
+
+  @override
+  String get timePricingPeriods => 'Периоды тарификации';
+
+  @override
+  String get timePricingAdd => 'Добавить период';
+
+  @override
+  String get timePricingEdit => 'Изменить период';
+
+  @override
+  String get timePricingRemove => 'Удалить период';
+
+  @override
+  String get timePricingRemoved => 'Период удалён';
+
+  @override
+  String get timePricingInactive =>
+      'Все запросы тарифицируются по обычной цене. При отключении периоды сохранятся.';
+
+  @override
+  String get timePricingHint =>
+      'Тариф определяется временем отправки каждого запроса. Вне этих периодов и в исключённые даты действуют обычные цены.';
+
+  @override
+  String get timePricingEmpty =>
+      'Добавьте хотя бы один период или отключите цены по времени.';
+
+  @override
+  String get timePricingExcluded => 'Исключённые даты';
+
+  @override
+  String get timePricingExcludeHint =>
+      'Выберите даты, в которые весь день действует обычная цена, например государственные праздники.';
+
+  @override
+  String timePricingDates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingStart => 'Время начала';
+
+  @override
+  String get timePricingEnd => 'Время окончания';
+
+  @override
+  String get timePricingNoZones => 'Нет подходящих часовых поясов';
+
+  @override
+  String get timePricingNextDay => 'Следующий день';
+
+  @override
+  String get timePricingNightHint =>
+      'Выберите дни, в которые начинается период. Он заканчивается на следующий день.';
+
+  @override
+  String get timePricingWeekdays => 'Пн–Пт';
+
+  @override
+  String get timePricingWeekend => 'Сб–Вс';
+
+  @override
+  String get timePricingFactor => 'Множитель цены';
+
+  @override
+  String get timePricingFactorHint =>
+      'Укажите 2 для двойной цены или 0.5 для половины цены.';
+
+  @override
+  String get timePricingInvalidFactor => 'Введите неотрицательный множитель.';
+
+  @override
+  String get timePricingSelectDay => 'Выберите хотя бы один день.';
+
+  @override
+  String get timePricingEqualTimes =>
+      'Время начала и окончания должно различаться.';
+
+  @override
+  String timePricingOverlap(String period) {
+    return 'Пересекается с $period. Измените время или дни.';
+  }
+
+  @override
+  String get timePricingPreview => 'Предварительный расчёт стоимости';
+
+  @override
+  String get timePricingTime => 'Время запроса';
+
+  @override
+  String get timePricingRegular => 'Обычная цена';
+
+  @override
+  String get timePricingMissing =>
+      'Задайте цену модели, чтобы рассчитать стоимость.';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return 'Ввод $input · вывод $output';
+  }
+
+  @override
+  String get timePricingInvalidTokens =>
+      'Используйте целые неотрицательные значения токенов. Попадания в кэш не могут превышать объём ввода.';
+
+  @override
+  String get timePricingSampleHint =>
+      'Расчёт выполняется по указанным ценам модели. Запросы не отправляются, статистика использования не изменяется.';
 
   @override
   String get tokenUsagePriceTier => 'Ценовой уровень';
@@ -6060,6 +6217,26 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get displaySettingsPageShowThinkingCardsSubtitle =>
       'Если выключено, карточки рассуждений скрыты в чате.';
+
+  @override
+  String get displaySettingsShowThinkingTranslation =>
+      'Показывать кнопку перевода рассуждений';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      'Показывать кнопку перевода после каждого шага рассуждения. Только при нажатии на неё этот шаг отправляется модели перевода.';
+
+  @override
+  String get reasoningTranslationStart => 'Перевести этот шаг рассуждения';
+
+  @override
+  String get reasoningTranslationCollapse => 'Скрыть перевод';
+
+  @override
+  String get reasoningTranslationExpand => 'Показать перевод';
+
+  @override
+  String get reasoningTranslationRetry => 'Перевести заново';
 
   @override
   String get displaySettingsPageShowToolCardsTitle =>

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/models/token_usage.dart';
+import 'package:Kelivo/core/models/time_pricing.dart';
 import 'package:Kelivo/core/models/usage_event.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/usage/usage_meter.dart';
@@ -25,6 +26,76 @@ void main() {
   );
 
   setUp(() => events = []);
+
+  test(
+    'a continuation without tool calls is separate even before its first usage',
+    () {
+      final schedule = TimePricing(
+        enabled: true,
+        periods: [
+          PricePeriod(start: 540, end: 720, weekdays: {4}, factor: 2),
+        ],
+      );
+      var clock = DateTime(2026, 12, 24, 11, 59);
+      final m = meter(
+        now: () => clock,
+        price: UsagePrice.perRequest(
+          micros: 100,
+          currency: 'USD',
+          schedule: schedule,
+        ),
+      );
+      m.dispatched();
+      m.add(const Usage(TokenUsage(promptTokens: 42), startsRequest: true));
+      clock = DateTime(2026, 12, 24, 12);
+      m.dispatched();
+      m.finish(UsageStatus.cancelled);
+      expect(events.map((e) => e.costMicros), [200, 100]);
+      expect(events.map((e) => e.status), [
+        UsageStatus.ok,
+        UsageStatus.cancelled,
+      ]);
+    },
+  );
+
+  test(
+    'dispatch time survives retry, delayed usage, and a tool crossing noon',
+    () {
+      final schedule = TimePricing(
+        enabled: true,
+        periods: [
+          PricePeriod(start: 540, end: 720, weekdays: {4}, factor: 2),
+        ],
+      );
+      var clock = DateTime(2026, 12, 24, 8, 59);
+      final m = meter(
+        now: () => clock,
+        price: UsagePrice.perRequest(
+          micros: 100,
+          currency: 'USD',
+          schedule: schedule,
+        ),
+      );
+      m.dispatched();
+      m.add(const RetryAttemptStart());
+      final sent = clock = DateTime(2026, 12, 24, 11, 59);
+      m.dispatched();
+      clock = DateTime(2026, 12, 24, 12);
+      const chunk = Usage(TokenUsage(promptTokens: 20), startsRequest: true);
+      final first = m.add(chunk) as Usage;
+      expect(
+        TokenUsage.fromJson(first.usage.toJson()).dispatchedAtMicros,
+        sent.microsecondsSinceEpoch,
+      );
+      m.add(const AssistantRoundEnd());
+      m.add(const ToolCallResult(id: 'tool'));
+      m.dispatched();
+      m.add(chunk);
+      m.finish(UsageStatus.ok);
+      expect(events.map((e) => e.timestamp), [sent, clock]);
+      expect(events.map((e) => e.costMicros), [200, 100]);
+    },
+  );
 
   test(
     'a flat fee is charged per served round, even with zero or missing usage',

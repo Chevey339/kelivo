@@ -4047,6 +4047,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelSpecFormAudioMode => '音频';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return '允许将音频发送给 $host 吗？';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      '使用此模型时，当前消息和聊天记录中的音频附件都会发送给这家第三方服务商。此功能仍在实验阶段，服务商可能不支持，也可能额外收费。请仅在信任该服务商时开启。';
+
+  @override
   String get modelSpecFormVideoMode => '视频';
 
   @override
@@ -4345,6 +4354,128 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get modelSpecFormInvalidPriceTier =>
       '各档阈值须为不重复的正整数。请填写基础档和每个档位的输入、输出价格，价格不能为负数。';
+
+  @override
+  String get timePricingTitle => '时段计价';
+
+  @override
+  String get timePricingEnabled => '启用时段计价';
+
+  @override
+  String timePricingCount(int count) {
+    return '$count 个时段';
+  }
+
+  @override
+  String get timePricingZone => '计价时区';
+
+  @override
+  String get timePricingLocal => '设备时区';
+
+  @override
+  String get timePricingBeijing => '北京';
+
+  @override
+  String get timePricingSearch => '搜索城市或时区';
+
+  @override
+  String get timePricingPeriods => '计价时段';
+
+  @override
+  String get timePricingAdd => '添加时段';
+
+  @override
+  String get timePricingEdit => '编辑时段';
+
+  @override
+  String get timePricingRemove => '删除时段';
+
+  @override
+  String get timePricingRemoved => '已删除时段';
+
+  @override
+  String get timePricingInactive => '所有请求按原价计费。关闭后会保留已设置的时段。';
+
+  @override
+  String get timePricingHint => '按每次请求发出的时间计价。时段外和排除日期均按原价计费。';
+
+  @override
+  String get timePricingEmpty => '请添加至少一个时段，或关闭时段计价。';
+
+  @override
+  String get timePricingExcluded => '排除日期';
+
+  @override
+  String get timePricingExcludeHint => '点选需要全天按原价计费的日期，例如法定节假日。';
+
+  @override
+  String timePricingDates(int count) {
+    return '$count 天';
+  }
+
+  @override
+  String get timePricingStart => '开始时间';
+
+  @override
+  String get timePricingEnd => '结束时间';
+
+  @override
+  String get timePricingNoZones => '未找到匹配的时区';
+
+  @override
+  String get timePricingNextDay => '次日';
+
+  @override
+  String get timePricingNightHint => '按开始那天选择星期，结束时间在次日。';
+
+  @override
+  String get timePricingWeekdays => '周一至周五';
+
+  @override
+  String get timePricingWeekend => '周末';
+
+  @override
+  String get timePricingFactor => '计费倍率';
+
+  @override
+  String get timePricingFactorHint => '填 2 表示按原价的两倍计费，填 0.5 表示半价。';
+
+  @override
+  String get timePricingInvalidFactor => '请输入不小于 0 的倍率。';
+
+  @override
+  String get timePricingSelectDay => '请至少选择一天。';
+
+  @override
+  String get timePricingEqualTimes => '开始和结束时间不能相同。';
+
+  @override
+  String timePricingOverlap(String period) {
+    return '与 $period 重叠，请调整时间或星期。';
+  }
+
+  @override
+  String get timePricingPreview => '费用试算';
+
+  @override
+  String get timePricingTime => '请求时间';
+
+  @override
+  String get timePricingRegular => '原价';
+
+  @override
+  String get timePricingMissing => '设置模型单价后即可试算费用。';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return '输入 $input · 输出 $output';
+  }
+
+  @override
+  String get timePricingInvalidTokens => '用量须为非负整数，缓存命中不能超过输入量。';
+
+  @override
+  String get timePricingSampleHint => '按模型标价试算，不会发送请求或计入用量统计。';
 
   @override
   String get tokenUsagePriceTier => '价格档位';
@@ -5721,6 +5852,25 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get displaySettingsPageShowThinkingCardsSubtitle =>
       '关闭后，聊天中不再显示思考过程卡片';
+
+  @override
+  String get displaySettingsShowThinkingTranslation => '显示思考翻译按钮';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      '思考结束后，在卡片上显示翻译按钮。点击时才会将这一段思考内容发送给翻译模型。';
+
+  @override
+  String get reasoningTranslationStart => '翻译这段思考';
+
+  @override
+  String get reasoningTranslationCollapse => '收起译文';
+
+  @override
+  String get reasoningTranslationExpand => '展开译文';
+
+  @override
+  String get reasoningTranslationRetry => '重新翻译';
 
   @override
   String get displaySettingsPageShowToolCardsTitle => '显示工具卡片';
@@ -24027,6 +24177,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get modelSpecFormAudioMode => '音频';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return '允许将音频发送给 $host 吗？';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      '使用此模型时，当前消息和聊天记录中的音频附件都会发送给这家第三方服务商。此功能仍在实验阶段，服务商可能不支持，也可能额外收费。请仅在信任该服务商时开启。';
+
+  @override
   String get modelSpecFormVideoMode => '视频';
 
   @override
@@ -24325,6 +24484,128 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get modelSpecFormInvalidPriceTier =>
       '各档阈值须为不重复的正整数。请填写基础档和每个档位的输入、输出价格，价格不能为负数。';
+
+  @override
+  String get timePricingTitle => '时段计价';
+
+  @override
+  String get timePricingEnabled => '启用时段计价';
+
+  @override
+  String timePricingCount(int count) {
+    return '$count 个时段';
+  }
+
+  @override
+  String get timePricingZone => '计价时区';
+
+  @override
+  String get timePricingLocal => '设备时区';
+
+  @override
+  String get timePricingBeijing => '北京';
+
+  @override
+  String get timePricingSearch => '搜索城市或时区';
+
+  @override
+  String get timePricingPeriods => '计价时段';
+
+  @override
+  String get timePricingAdd => '添加时段';
+
+  @override
+  String get timePricingEdit => '编辑时段';
+
+  @override
+  String get timePricingRemove => '删除时段';
+
+  @override
+  String get timePricingRemoved => '已删除时段';
+
+  @override
+  String get timePricingInactive => '所有请求按原价计费。关闭后会保留已设置的时段。';
+
+  @override
+  String get timePricingHint => '按每次请求发出的时间计价。时段外和排除日期均按原价计费。';
+
+  @override
+  String get timePricingEmpty => '请添加至少一个时段，或关闭时段计价。';
+
+  @override
+  String get timePricingExcluded => '排除日期';
+
+  @override
+  String get timePricingExcludeHint => '点选需要全天按原价计费的日期，例如法定节假日。';
+
+  @override
+  String timePricingDates(int count) {
+    return '$count 天';
+  }
+
+  @override
+  String get timePricingStart => '开始时间';
+
+  @override
+  String get timePricingEnd => '结束时间';
+
+  @override
+  String get timePricingNoZones => '未找到匹配的时区';
+
+  @override
+  String get timePricingNextDay => '次日';
+
+  @override
+  String get timePricingNightHint => '按开始那天选择星期，结束时间在次日。';
+
+  @override
+  String get timePricingWeekdays => '周一至周五';
+
+  @override
+  String get timePricingWeekend => '周末';
+
+  @override
+  String get timePricingFactor => '计费倍率';
+
+  @override
+  String get timePricingFactorHint => '填 2 表示按原价的两倍计费，填 0.5 表示半价。';
+
+  @override
+  String get timePricingInvalidFactor => '请输入不小于 0 的倍率。';
+
+  @override
+  String get timePricingSelectDay => '请至少选择一天。';
+
+  @override
+  String get timePricingEqualTimes => '开始和结束时间不能相同。';
+
+  @override
+  String timePricingOverlap(String period) {
+    return '与 $period 重叠，请调整时间或星期。';
+  }
+
+  @override
+  String get timePricingPreview => '费用试算';
+
+  @override
+  String get timePricingTime => '请求时间';
+
+  @override
+  String get timePricingRegular => '原价';
+
+  @override
+  String get timePricingMissing => '设置模型单价后即可试算费用。';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return '输入 $input · 输出 $output';
+  }
+
+  @override
+  String get timePricingInvalidTokens => '用量须为非负整数，缓存命中不能超过输入量。';
+
+  @override
+  String get timePricingSampleHint => '按模型标价试算，不会发送请求或计入用量统计。';
 
   @override
   String get tokenUsagePriceTier => '价格档位';
@@ -25701,6 +25982,25 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get displaySettingsPageShowThinkingCardsSubtitle =>
       '关闭后，聊天中不再显示思考过程卡片';
+
+  @override
+  String get displaySettingsShowThinkingTranslation => '显示思考翻译按钮';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      '思考结束后，在卡片上显示翻译按钮。点击时才会将这一段思考内容发送给翻译模型。';
+
+  @override
+  String get reasoningTranslationStart => '翻译这段思考';
+
+  @override
+  String get reasoningTranslationCollapse => '收起译文';
+
+  @override
+  String get reasoningTranslationExpand => '展开译文';
+
+  @override
+  String get reasoningTranslationRetry => '重新翻译';
 
   @override
   String get displaySettingsPageShowToolCardsTitle => '显示工具卡片';
@@ -44022,6 +44322,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get modelSpecFormAudioMode => '音訊';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return '要將音訊傳送給 $host 嗎？';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      '使用此模型時，目前訊息與聊天記錄中的音訊附件都會傳送給這家第三方服務商。此功能仍在實驗階段，服務商可能不支援，也可能額外收費。請僅在信任該服務商時開啟。';
+
+  @override
   String get modelSpecFormVideoMode => '影片';
 
   @override
@@ -44321,6 +44630,138 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get modelSpecFormInvalidPriceTier =>
       '各檔門檻須為不重複的正整數。請為基礎檔及每個檔位填寫非負數的輸入與輸出價格。';
+
+  @override
+  String get timePricingTitle => '時段計價';
+
+  @override
+  String get timePricingEnabled => '啟用時段計價';
+
+  @override
+  String timePricingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個時段',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingZone => '計價時區';
+
+  @override
+  String get timePricingLocal => '裝置時區';
+
+  @override
+  String get timePricingBeijing => '北京';
+
+  @override
+  String get timePricingSearch => '搜尋城市或時區';
+
+  @override
+  String get timePricingPeriods => '計價時段';
+
+  @override
+  String get timePricingAdd => '新增時段';
+
+  @override
+  String get timePricingEdit => '編輯時段';
+
+  @override
+  String get timePricingRemove => '刪除時段';
+
+  @override
+  String get timePricingRemoved => '已刪除時段';
+
+  @override
+  String get timePricingInactive => '所有請求按原價計費。關閉後會保留已設定的時段。';
+
+  @override
+  String get timePricingHint => '按每次請求發出的時間計價。時段外和排除日期均按原價計費。';
+
+  @override
+  String get timePricingEmpty => '請新增至少一個時段，或關閉時段計價。';
+
+  @override
+  String get timePricingExcluded => '排除日期';
+
+  @override
+  String get timePricingExcludeHint => '點選需要全天按原價計費的日期，例如法定假日。';
+
+  @override
+  String timePricingDates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 天',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingStart => '開始時間';
+
+  @override
+  String get timePricingEnd => '結束時間';
+
+  @override
+  String get timePricingNoZones => '找不到符合的時區';
+
+  @override
+  String get timePricingNextDay => '次日';
+
+  @override
+  String get timePricingNightHint => '按開始那天選擇星期，結束時間在次日。';
+
+  @override
+  String get timePricingWeekdays => '週一至週五';
+
+  @override
+  String get timePricingWeekend => '週末';
+
+  @override
+  String get timePricingFactor => '計費倍率';
+
+  @override
+  String get timePricingFactorHint => '填 2 表示按原價的兩倍計費，填 0.5 表示半價。';
+
+  @override
+  String get timePricingInvalidFactor => '請輸入不小於 0 的倍率。';
+
+  @override
+  String get timePricingSelectDay => '請至少選擇一天。';
+
+  @override
+  String get timePricingEqualTimes => '開始和結束時間不能相同。';
+
+  @override
+  String timePricingOverlap(String period) {
+    return '與 $period 重疊，請調整時間或星期。';
+  }
+
+  @override
+  String get timePricingPreview => '費用試算';
+
+  @override
+  String get timePricingTime => '請求時間';
+
+  @override
+  String get timePricingRegular => '原價';
+
+  @override
+  String get timePricingMissing => '設定模型單價後即可試算費用。';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return '輸入 $input · 輸出 $output';
+  }
+
+  @override
+  String get timePricingInvalidTokens => '用量須為非負整數，快取命中不能超過輸入量。';
+
+  @override
+  String get timePricingSampleHint => '按模型標價試算，不會傳送請求或計入用量統計。';
 
   @override
   String get tokenUsagePriceTier => '價格檔位';
@@ -45701,6 +46142,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get displaySettingsPageShowThinkingCardsSubtitle =>
       '關閉後，聊天中不再顯示思考過程卡片';
+
+  @override
+  String get displaySettingsShowThinkingTranslation => '顯示思考翻譯按鈕';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      '在每個思考步驟後顯示翻譯按鈕。只有點擊時才會將該步驟傳送給翻譯模型。';
+
+  @override
+  String get reasoningTranslationStart => '翻譯這段思考';
+
+  @override
+  String get reasoningTranslationCollapse => '收起譯文';
+
+  @override
+  String get reasoningTranslationExpand => '展開譯文';
+
+  @override
+  String get reasoningTranslationRetry => '重新翻譯';
 
   @override
   String get displaySettingsPageShowToolCardsTitle => '顯示工具卡片';

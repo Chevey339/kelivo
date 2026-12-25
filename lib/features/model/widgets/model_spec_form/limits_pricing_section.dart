@@ -9,11 +9,18 @@ import '../../../../shared/widgets/ios_form_text_field.dart';
 import '../../../../shared/widgets/sliding_segmented_tabs.dart';
 import 'model_spec_form_controller.dart';
 import 'spec_field_header.dart';
+import 'time_pricing_editor.dart';
 
 const double kModelSpecValueFieldWidth = 120;
 
 class LimitsPricingSection extends StatelessWidget {
-  const LimitsPricingSection({super.key, required this.controller});
+  const LimitsPricingSection({
+    super.key,
+    required this.controller,
+    this.onOpenSchedule,
+  });
+
+  final VoidCallback? onOpenSchedule;
 
   final ModelSpecFormController controller;
 
@@ -23,6 +30,7 @@ class LimitsPricingSection extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final l10n = AppLocalizations.of(context)!;
+        final schedule = controller.schedule;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -108,6 +116,21 @@ class LimitsPricingSection extends StatelessWidget {
               IosSectionFooter(text: l10n.modelSpecFormPerRequestHint)
             else
               ..._tierFields(context, l10n),
+            const IosRowDivider(indent: 12),
+            IosNavRow(
+              key: const ValueKey('model-spec-time-pricing'),
+              label: l10n.timePricingTitle,
+              labelMaxLines: null,
+              focusable: true,
+              detailText: schedule == null || schedule.periods.isEmpty
+                  ? l10n.userProfileEmptyValue
+                  : schedule.enabled
+                  ? l10n.timePricingCount(schedule.periods.length)
+                  : l10n.multiKeyPageStatusDisabled,
+              onTap:
+                  onOpenSchedule ??
+                  () => showTimePricingPage(context, controller),
+            ),
           ],
         );
       },
