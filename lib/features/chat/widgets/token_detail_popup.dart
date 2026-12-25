@@ -286,6 +286,13 @@ class _TokenDetailPopupState extends State<TokenDetailPopup> {
                               : '> ${number.format(threshold)}',
                       ].join(' · '),
                     ),
+                  if (cost.periods.isNotEmpty)
+                    _UsageRow(
+                      label: l.timePricingTitle,
+                      value: cost.periods
+                          .map((p) => p?.label ?? l.timePricingRegular)
+                          .join(' · '),
+                    ),
                   if (cost.savings case final savings?)
                     Text(
                       l.tokenUsageCacheSavings(savings),

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/model_spec.dart';
 import '../../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/form_sheet.dart';
 import '../../../../shared/widgets/ios_checkbox.dart';
+import '../../../settings/widgets/custom_theme_widgets.dart';
 import 'model_spec_form_controller.dart';
 import 'spec_field_header.dart';
 
@@ -11,6 +13,52 @@ class ModalityAbilitySection extends StatelessWidget {
   const ModalityAbilitySection({super.key, required this.controller});
 
   final ModelSpecFormController controller;
+
+  Future<void> _toggleAudio(BuildContext context, bool enabled) async {
+    final config = controller.config;
+    final upstreamId = controller.spec.upstreamId;
+    if (!enabled ||
+        ResponsesMediaSupport.resolve(config, upstreamId) !=
+            ResponsesMediaSupport.manualAudio) {
+      controller.toggleInput(Modality.audio);
+      return;
+    }
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showAppDialog<bool>(
+      context,
+      maxWidth: 380,
+      child: Builder(
+        builder: (ctx) => SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.modelSpecFormRelayAudioTitle(
+                  Uri.parse(config.baseUrl).host,
+                ),
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              Text(l10n.modelSpecFormRelayAudioMessage),
+              const SizedBox(height: 18),
+              FormSheetActions(
+                cancelLabel: l10n.modelDetailSheetCancelButton,
+                confirmLabel: l10n.modelDetailSheetConfirmButton,
+                onCancel: () => Navigator.of(ctx).pop(false),
+                onConfirm: () => Navigator.of(ctx).pop(true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (confirmed == true &&
+        context.mounted &&
+        controller.spec.upstreamId == upstreamId) {
+      controller.confirmRelayAudio();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,9 +87,10 @@ class ModalityAbilitySection extends StatelessWidget {
               onChanged: (_) => controller.toggleInput(Modality.image),
             ),
             _CheckRow(
+              checkboxKey: const ValueKey('model-spec-input-audio'),
               label: l10n.modelSpecFormAudioMode,
               value: spec.input.contains(Modality.audio),
-              onChanged: (_) => controller.toggleInput(Modality.audio),
+              onChanged: (enabled) => _toggleAudio(context, enabled),
             ),
             _CheckRow(
               label: l10n.modelSpecFormVideoMode,

@@ -597,18 +597,15 @@ class ChatApiService {
           ),
         ),
       );
-      yield* (meter == null
-              ? rounds
-              : rounds.map((chunk) {
-                  meter.add(chunk);
-                  return chunk;
-                }))
-          .handleError((Object error, StackTrace stack) {
-            streamFailed = true;
-            // Errors forwarded by yield* do not enter the surrounding catch.
-            checkRequestTimeout(sessionToken);
-            Error.throwWithStackTrace(error, stack);
-          });
+      yield* (meter == null ? rounds : rounds.map(meter.add)).handleError((
+        Object error,
+        StackTrace stack,
+      ) {
+        streamFailed = true;
+        // Errors forwarded by yield* do not enter the surrounding catch.
+        checkRequestTimeout(sessionToken);
+        Error.throwWithStackTrace(error, stack);
+      });
       checkRequestTimeout(sessionToken);
       if (!streamFailed) usageStatus = UsageStatus.ok;
     } catch (_) {
