@@ -13,6 +13,7 @@ import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/logging/context_log_models.dart';
 import 'package:Kelivo/core/utils/token_estimator.dart';
+import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
 import 'package:Kelivo/features/home/services/context_assembly.dart';
 import 'package:Kelivo/features/home/services/context_usage_service.dart';
 
@@ -29,6 +30,54 @@ Map<String, dynamic> tagged(
 };
 
 void main() {
+  test(
+    'video allowance is counted once and only new clips extend a measured prefix',
+    () {
+      const kind = ProviderKind.openai;
+      final user = <String, dynamic>{
+        'role': 'user',
+        'content': 'video',
+        imageContextOwnerKey: 'u',
+        multimodalInternalMediaPathsKey: ['clip.mp4'],
+      };
+      final messages = <Map<String, dynamic>>[
+        user,
+        {'role': 'assistant', 'content': 'reply', imageContextOwnerKey: 'a'},
+        {
+          'role': 'user',
+          'content': 'next',
+          imageContextOwnerKey: 'next',
+          multimodalInternalMediaPathsKey: [
+            {'uri': 'another', 'mime': 'video/mp4'},
+            {'uri': 'deleted.mp4', 'unavailable': true},
+          ],
+        },
+      ];
+      final preview = ContextAssemblyPreview.fromApiMessages(
+        apiMessages: messages,
+        tools: const [],
+        mcpToolNames: const {},
+        images: imageRefsFromApiMessages(messages),
+      );
+      expect(preview.images, isEmpty);
+      final job = ContextEstimateJob(
+        preview: preview,
+        kind: kind,
+        measuredReply: (id: 'a', text: 'reply'),
+        sentInput: ContextSentInput(
+          messages: [user],
+          tools: const [],
+          imageCount: 0,
+        ),
+      );
+      expect(job.call().attachments, 2 * estimateImageTokens(kind));
+      final result = job.measure();
+      expect(result.boundary?.length, 2);
+      expect(result.counts.attachments, estimateImageTokens(kind));
+      expect(result.measuredPrefix?.attachments, estimateImageTokens(kind));
+    },
+  );
+
   test('input-only tool receipt adds just the final response output', () {
     final reply = ChatMessage(
       id: 'reply',

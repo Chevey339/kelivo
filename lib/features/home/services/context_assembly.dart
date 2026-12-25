@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/chat_api_helpers.dart'
-    show apiModelId, builtInTools, customBody;
+    show apiModelId, builtInTools, customBody, mimeForInternalMediaRef;
 import '../../../core/services/api/gemini_tool_config.dart';
 import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_message.dart';
@@ -280,6 +280,16 @@ class ContextEstimateJob {
        historyText = preview.historyText,
        tools = preview.tools,
        images = preview.images,
+       // Videos travel as media refs, outside the image planner. Count them
+       // separately so they never invalidate a matching image receipt.
+       videoCount = preview.apiMessages.fold<int>(
+         0,
+         (total, message) =>
+             total +
+             parseInternalMediaRefs(
+               message[MessageBuilderService.internalMediaPathsKey],
+             ).where((ref) => isVideoMime(mimeForInternalMediaRef(ref))).length,
+       ),
        memoryText = preview.memoryText,
        worldBookText = preview.worldBookText,
        skillsText = preview.skillsText,
@@ -309,6 +319,7 @@ class ContextEstimateJob {
   final String searchText;
   final List<Map<String, dynamic>> mcpTools;
   final ProviderKind kind;
+  final int videoCount;
   final ({String id, String text})? measuredReply;
   final ContextEstimateBoundary? previousBoundary;
   final ContextSentInput? sentInput;
@@ -506,7 +517,7 @@ class ContextEstimateResult {
 }
 
 ContextEstimateResult estimateContextBuckets(ContextEstimateJob job) {
-  var attachments = 0;
+  var attachments = job.videoCount * estimateImageTokens(job.kind);
   for (final image in job.images) {
     attachments += estimateImageTokens(
       job.kind,
@@ -538,6 +549,7 @@ List<ContextImageRef> imageRefsFromApiMessages(
     for (final ref in parseInternalMediaRefs(
       message[MessageBuilderService.internalMediaPathsKey],
     )) {
+      if (isVideoMime(mimeForInternalMediaRef(ref))) continue;
       images.add(
         ContextImageRef(
           ownerId: message[imageContextOwnerKey] as String?,
