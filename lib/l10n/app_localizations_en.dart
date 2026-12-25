@@ -18487,7 +18487,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get imageEditorHeifHint =>
-      'Choose Original in image settings and attach the photo again, or choose a JPEG or PNG.';
+      'Choose Original in image settings, then attach the photo with the file picker to skip the editor. You can also attach a JPEG or PNG.';
 
   @override
   String get imageEditorProcessFailed => 'Couldn\'t process image';

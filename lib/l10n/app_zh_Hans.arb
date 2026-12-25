@@ -6688,7 +6688,7 @@
   "imageEditorDiscardTitle": "放弃修改？",
   "imageEditorKeepEditing": "继续编辑",
   "imageEditorDiscard": "放弃修改",
-  "imageEditorHeifHint": "请在图片设置中选择原图后重新添加照片，或选择 JPEG 或 PNG 图片。",
+  "imageEditorHeifHint": "请在图片设置中选择原图，再通过文件选择器添加照片以跳过编辑器。也可以添加 JPEG 或 PNG 图片。",
   "imageEditorProcessFailed": "图片处理失败",
   "imageEditorRetry": "重试",
   "imageEditorRemove": "移除",

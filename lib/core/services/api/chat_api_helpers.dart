@@ -402,9 +402,7 @@ Future<String?> tryEncodeBase64File(
           final detected = sniffMimeFromBytes(
             chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
           );
-          if (isHeifMime(detected) || (isHeifMime(mime) && detected != null)) {
-            mime = detected!;
-          }
+          mime = preferImageSignature(mime, detected);
         }
         return chunk;
       });

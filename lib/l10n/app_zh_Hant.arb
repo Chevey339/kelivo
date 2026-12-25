@@ -5344,7 +5344,7 @@
   "imageEditorDiscardTitle": "放棄修改？",
   "imageEditorKeepEditing": "繼續編輯",
   "imageEditorDiscard": "放棄修改",
-  "imageEditorHeifHint": "請在圖片設定中選擇「原圖」後重新附加照片，或選擇 JPEG 或 PNG 圖片。",
+  "imageEditorHeifHint": "請在圖片設定中選擇「原圖」，再透過檔案選擇器附加照片以略過編輯器。也可以附加 JPEG 或 PNG 圖片。",
   "imageEditorProcessFailed": "圖片處理失敗",
   "imageEditorRetry": "重試",
   "imageEditorRemove": "移除",

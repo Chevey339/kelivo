@@ -886,7 +886,10 @@ void main() {
     expect(media.snapshotInput(text.text).imagePaths, isEmpty);
     await tester.tap(find.byKey(const ValueKey('chat-input-image-preview:0')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Choose Original'), findsOneWidget);
+    expect(
+      find.textContaining('file picker to skip the editor'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
     expect(sent.value, 0);

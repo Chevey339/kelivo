@@ -32201,10 +32201,10 @@ abstract class AppLocalizations {
   /// **'Discard'**
   String get imageEditorDiscard;
 
-  /// Recovery hint below the draft image editor error when HEIC or HEIF processing fails. Original refers to the upload image quality option. No placeholders.
+  /// Recovery hint below the draft image editor error for HEIC and HEIF. Original is the upload quality option. Tell users to attach through the file picker to bypass automatic editing. No placeholders.
   ///
   /// In en, this message translates to:
-  /// **'Choose Original in image settings and attach the photo again, or choose a JPEG or PNG.'**
+  /// **'Choose Original in image settings, then attach the photo with the file picker to skip the editor. You can also attach a JPEG or PNG.'**
   String get imageEditorHeifHint;
 
   /// In the full-screen draft image editor: Couldn't process image control or status for editing draft image pixels.

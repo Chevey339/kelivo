@@ -18825,7 +18825,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get imageEditorHeifHint =>
-      'Выберите «Оригинал» в настройках изображений и прикрепите фото ещё раз или выберите изображение JPEG или PNG.';
+      'Выберите «Оригинал» в настройках изображений и прикрепите фото через выбор файлов, чтобы пропустить редактор. Можно также прикрепить JPEG или PNG.';
 
   @override
   String get imageEditorProcessFailed => 'Не удалось обработать изображение';

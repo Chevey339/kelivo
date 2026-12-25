@@ -35,12 +35,21 @@ class ImageCompressor {
     File file,
     ImageCompressConfig config,
   ) async {
-    if (config.enabled &&
-        await file.length() > ToolImage.maxFileBytes &&
-        isHeifMime(await sniffMimeFromFile(file.path))) {
-      throw const FormatException('HEIF file too large');
+    if (!config.enabled) return file.readAsBytes();
+    final handle = await file.open();
+    try {
+      final length = await handle.length();
+      if (length > ToolImage.maxFileBytes) {
+        final header = await handle.read(mediaMimeHeaderBytes);
+        if (_requiresJpeg(header, file.path)) {
+          throw const FormatException('HEIF file too large');
+        }
+        await handle.setPosition(0);
+      }
+      return await handle.read(length);
+    } finally {
+      await handle.close();
     }
-    return file.readAsBytes();
   }
 
   /// Keeps the imported pixels as an edit baseline without making our own
@@ -55,7 +64,9 @@ class ImageCompressor {
   }) async {
     try {
       final file = File(sourcePath);
-      final svg = p.extension(sourcePath).toLowerCase() == '.svg';
+      final svg =
+          p.extension(sourcePath).toLowerCase() == '.svg' &&
+          await sniffMimeFromFile(sourcePath) == null;
       final bytes = svg
           ? await SvgImageProvider(file.absolute.path).pngBytes(scale: 1)
           : await _readSource(file, config);
@@ -71,12 +82,6 @@ class ImageCompressor {
               asJpeg: false,
             );
       try {
-        if (renderEdits != null &&
-            config.enabled &&
-            _requiresJpeg(bytes, sourcePath) &&
-            !isHeifMime(sniffMimeFromBytes(bytes))) {
-          throw const FormatException('Unsupported HEIF image');
-        }
         if (renderEdits != null) {
           return (source: source, image: await renderEdits(source.path));
         }
@@ -198,9 +203,7 @@ class ImageCompressor {
   static bool _requiresJpeg(Uint8List bytes, String? path) {
     final mime =
         sniffMimeFromBytes(bytes) ?? inferMediaMimeFromSource(path ?? '');
-    return isHeifMime(mime) ||
-        mime == 'image/heic-sequence' ||
-        mime == 'image/heif-sequence';
+    return isHeifFamilyMime(mime);
   }
 
   /// Ordinary compression is optional. For HEIF even a tiny source or a
@@ -216,12 +219,7 @@ class ImageCompressor {
           bytes.length > ToolImage.maxFileBytes) {
         throw const FormatException('Unsupported HEIF image');
       }
-      return heifCodec.convert(
-        bytes,
-        sourcePath,
-        config.quality,
-        config.maxLongEdge,
-      );
+      return heifCodec.convert(bytes, config.quality, config.maxLongEdge);
     }
     if (bytes.lengthInBytes < kMinBytesToCompress) {
       return null;
@@ -258,7 +256,7 @@ class ImageCompressor {
     var originalName = p.basename(srcPath);
     if (!asJpeg) {
       final mime = sniffMimeFromBytes(bytes);
-      final heifName = isHeifMime(inferMediaMimeFromSource(originalName));
+      final heifName = isHeifFamilyMime(inferMediaMimeFromSource(originalName));
       final extension = switch (mime) {
         'image/heic' => '.heic',
         'image/heif' => '.heif',

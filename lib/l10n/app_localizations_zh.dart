@@ -17450,7 +17450,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get imageEditorDiscard => '放弃修改';
 
   @override
-  String get imageEditorHeifHint => '请在图片设置中选择原图后重新添加照片，或选择 JPEG 或 PNG 图片。';
+  String get imageEditorHeifHint =>
+      '请在图片设置中选择原图，再通过文件选择器添加照片以跳过编辑器。也可以添加 JPEG 或 PNG 图片。';
 
   @override
   String get imageEditorProcessFailed => '图片处理失败';
@@ -37397,7 +37398,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get imageEditorDiscard => '放弃修改';
 
   @override
-  String get imageEditorHeifHint => '请在图片设置中选择原图后重新添加照片，或选择 JPEG 或 PNG 图片。';
+  String get imageEditorHeifHint =>
+      '请在图片设置中选择原图，再通过文件选择器添加照片以跳过编辑器。也可以添加 JPEG 或 PNG 图片。';
 
   @override
   String get imageEditorProcessFailed => '图片处理失败';
@@ -57418,7 +57420,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get imageEditorDiscard => '放棄修改';
 
   @override
-  String get imageEditorHeifHint => '請在圖片設定中選擇「原圖」後重新附加照片，或選擇 JPEG 或 PNG 圖片。';
+  String get imageEditorHeifHint =>
+      '請在圖片設定中選擇「原圖」，再透過檔案選擇器附加照片以略過編輯器。也可以附加 JPEG 或 PNG 圖片。';
 
   @override
   String get imageEditorProcessFailed => '圖片處理失敗';

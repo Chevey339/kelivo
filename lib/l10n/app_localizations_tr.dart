@@ -18599,7 +18599,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get imageEditorHeifHint =>
-      'Görsel ayarlarında Orijinal\'i seçip fotoğrafı yeniden ekleyin veya JPEG ya da PNG seçin.';
+      'Görsel ayarlarında Orijinal\'i seçin ve düzenleyiciyi atlamak için fotoğrafı dosya seçiciyle ekleyin. JPEG veya PNG de ekleyebilirsiniz.';
 
   @override
   String get imageEditorProcessFailed => 'Görsel işlenemedi';

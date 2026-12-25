@@ -17905,7 +17905,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get imageEditorHeifHint =>
-      '이미지 설정에서 원본을 선택한 뒤 사진을 다시 첨부하거나 JPEG 또는 PNG 이미지를 선택하세요.';
+      '이미지 설정에서 원본을 선택한 다음 파일 선택기로 사진을 첨부하면 편집기를 건너뛸 수 있습니다. JPEG 또는 PNG 이미지도 첨부할 수 있습니다.';
 
   @override
   String get imageEditorProcessFailed => '이미지를 처리할 수 없습니다';

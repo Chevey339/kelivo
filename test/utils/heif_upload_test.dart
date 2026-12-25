@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -20,6 +21,7 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/chat_api_helpers.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
+import 'package:Kelivo/core/services/tool_image.dart';
 import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
 import 'package:Kelivo/features/chat/utils/image_edit_renderer.dart';
 import 'package:Kelivo/features/home/services/message_generation_service.dart';
@@ -31,7 +33,7 @@ import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 import '../support/storage_images_test_fixture.dart';
 
 const _fixtures = 'test/fixtures/images';
-const _linux = bool.fromEnvironment('TEST_HEIF_FFMPEG');
+const _linux = bool.fromEnvironment('TEST_HEIF_LINUX_DECODER');
 final _original = SettingsProvider.configFor(ImageUploadQuality.original);
 final _balanced = SettingsProvider.configFor(ImageUploadQuality.balanced);
 
@@ -63,21 +65,16 @@ img.Image _pattern() {
 }
 
 // Observe calls inside the encoding isolate as well as in the main isolate.
-// CI without FFmpeg substitutes only the decoded pixels.
+// CI without the Linux decoder substitutes only the decoded pixels.
 class _CountingCodec extends HeifCodec {
   const _CountingCodec(this.events, {required this.real});
   final SendPort events;
   final bool real;
 
   @override
-  Future<Uint8List> convert(
-    Uint8List bytes,
-    String? path,
-    int quality,
-    int maxLongEdge,
-  ) {
+  Future<Uint8List> convert(Uint8List bytes, int quality, int maxLongEdge) {
     events.send('decode');
-    if (real) return super.convert(bytes, path, quality, maxLongEdge);
+    if (real) return super.convert(bytes, quality, maxLongEdge);
     return compress(
       (width: 16, height: 8, rgba: _pattern().getBytes()),
       quality,
@@ -122,6 +119,15 @@ void main() {
 
   test('only still brands in a complete ftyp identify a HEIF still', () {
     expect(sniffMimeFromBytes(_ftyp('mif1', ['heix'])), 'image/heic');
+    expect(sniffMimeFromBytes(_ftyp('miaf', ['mif1', 'heic'])), 'image/heic');
+    expect(
+      sniffMimeFromBytes(_ftyp('miaf', ['mif1', 'msf1'])),
+      'image/heif-sequence',
+    );
+    expect(
+      sniffMimeFromBytes(_ftyp('miaf', ['mif1', 'heic', 'avif'])),
+      'image/avif',
+    );
     expect(sniffMimeFromBytes(_ftyp('mif1', ['miaf'])), 'image/heif');
     expect(inferMediaMimeFromSource('PHOTO.HEIF'), 'image/heif');
     expect(inferMediaMimeFromSource('PHOTO.HEIC'), 'image/heic');
@@ -159,6 +165,13 @@ void main() {
       ]) {
         final file = await File('${root.path}/$name').writeAsBytes(bytes);
         expect(await inferAttachmentMime(uri: file.path), mime);
+        expect(
+          await inferAttachmentMime(
+            uri: file.path,
+            explicitMime: mimeFromPath(name),
+          ),
+          mime,
+        );
         final url = UriData.parse(
           (await tryEncodeBase64DataUrl(
             file.path,
@@ -244,6 +257,133 @@ void main() {
     },
   );
 
+  test(
+    'oversized unsupported HEIF is rejected before a draft is copied',
+    () async {
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      final upload = Directory('${root.path}/draft');
+      for (final (name, header) in [
+        ('sequence.jpg', _ftyp('msf1', ['mif1'])),
+        ('unknown.heic', Uint8List(5)),
+        ('still.jpg', _ftyp('miaf', ['mif1', 'heic'])),
+      ]) {
+        final file = File('${root.path}/$name');
+        final handle = await file.open(mode: FileMode.write);
+        try {
+          await handle.writeFrom(header);
+          await handle.truncate(ToolImage.maxFileBytes + 1);
+        } finally {
+          await handle.close();
+        }
+        expect(
+          await ImageCompressor.prepareForEditing(file.path, upload, _balanced),
+          isNull,
+        );
+        expect(
+          await ImageCompressor.compressToUploadDir(
+            file.path,
+            upload,
+            _balanced,
+          ),
+          isNull,
+        );
+        expect(await upload.exists(), isFalse);
+        expect(await file.length(), ToolImage.maxFileBytes + 1);
+      }
+    },
+  );
+
+  test(
+    'without a Linux decoder a valid grid fails and Original recovers',
+    () async {
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      final file = File('$_fixtures/grid.heic').absolute;
+      final failed = await ImageCompressor.prepareForEditing(
+        file.path,
+        root,
+        _balanced,
+      );
+      expect(failed!.image, isNull);
+      final original = await ImageCompressor.compressToUploadDir(
+        failed.source.path,
+        root,
+        _original,
+        reuseSourceInPlace: true,
+      );
+      expect(
+        await File(original!.path).readAsBytes(),
+        await file.readAsBytes(),
+      );
+    },
+    skip:
+        !Platform.isLinux ||
+        !const bool.fromEnvironment('TEST_HEIF_NO_DECODER'),
+  );
+
+  test(
+    'Linux decoder preserves orientation, crop and alpha of the primary still',
+    () async {
+      Future<img.Image> jpeg(String name, ImageCompressConfig config) async =>
+          img.decodeJpg(
+            (await ImageCompressor.compressBytes(
+              await File('$_fixtures/$name.heic').readAsBytes(),
+              config,
+            ))!,
+          )!;
+
+      final rotated = await jpeg('rotated', _balanced);
+      expect((rotated.width, rotated.height), (96, 192));
+      final top = rotated.getPixel(45, 40);
+      final bottom = rotated.getPixel(45, 155);
+      expect(top.b, greaterThan(200));
+      expect(top.r, lessThan(40));
+      expect(bottom.r, greaterThan(200));
+      expect(bottom.g, greaterThan(200));
+      expect(bottom.b, lessThan(40));
+
+      final cropped = await jpeg('odd', _balanced);
+      expect((cropped.width, cropped.height), (175, 89));
+      expect(cropped.getPixel(40, 40).b, greaterThan(200));
+      expect(cropped.getPixel(160, 40).r, greaterThan(200));
+
+      final grid = await jpeg('grid-alpha', _balanced);
+      expect((grid.width, grid.height), (192, 96));
+      expect(grid.getPixel(40, 40).r, lessThan(40));
+      expect(grid.getPixel(40, 40).b, greaterThan(200));
+      final transparent = grid.getPixel(150, 40);
+      expect([transparent.r, transparent.g, transparent.b], [255, 255, 255]);
+
+      final resized = await jpeg(
+        'resize-alpha',
+        SettingsProvider.configFor(ImageUploadQuality.saver),
+      );
+      expect((resized.width, resized.height), (1024, 8));
+      final sample = resized.getPixel(512, 4);
+      expect([sample.r, sample.g, sample.b], [255, 255, 255]);
+    },
+    skip: !linux,
+  );
+
+  test(
+    'Linux editor keeps partially transparent pixels in straight RGBA',
+    () async {
+      final image = await ImageEditRenderer.decode(
+        '$_fixtures/partial-alpha.heic',
+      );
+      addTearDown(image.dispose);
+      final bytes = (await image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      ))!;
+      expect(bytes.getUint8(0), closeTo(150, 2));
+      expect(bytes.getUint8(1), closeTo(100, 2));
+      expect(bytes.getUint8(2), closeTo(50, 2));
+      expect(bytes.getUint8(3), 128);
+    },
+    skip: !linux,
+  );
+
   for (final name in ['pair', 'grid']) {
     test('Linux $name HEIC becomes a larger JPEG with both halves', () async {
       final bytes = await File('$_fixtures/$name.heic').readAsBytes();
@@ -286,11 +426,102 @@ void main() {
     skip: !linux,
   );
 
-  for (final generic in [false, true]) {
-    final originalMime = generic ? 'image/heif' : 'image/heic';
+  test(
+    'Claude filters stale local image hints using the actual bytes',
+    () async {
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      final heic = await File('$_fixtures/miaf.heic.jpg').readAsBytes();
+      final jpeg = img.encodeJpg(_pattern());
+      final photo = await File('${root.path}/legacy.jpg').writeAsBytes(heic);
+      final pickerOutput = await File(
+        '${root.path}/picker.heic',
+      ).writeAsBytes(jpeg);
+      final user = ChatMessage(
+        role: 'user',
+        conversationId: 'claude-test',
+        parts: [
+          ImagePart(uri: photo.path, mime: 'image/jpeg'),
+          ImagePart(uri: pickerOutput.path, mime: 'image/heic'),
+        ],
+      );
+      final previous = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = previous);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final requests = <Map<String, dynamic>>[];
+      server.listen((request) async {
+        requests.add(jsonDecode(await utf8.decoder.bind(request).join()));
+        request.response.write(
+          '{"id":"local","content":[{"type":"text","text":"ok"}],'
+          '"usage":{"input_tokens":1,"output_tokens":1}}',
+        );
+        await request.response.close();
+      });
+      final config = ProviderConfig(
+        id: 'claude',
+        name: 'Claude loopback',
+        enabled: true,
+        apiKey: 'fixture',
+        baseUrl: 'http://127.0.0.1:${server.port}/v1',
+        providerType: ProviderKind.claude,
+        modelOverrides: const {
+          'm': {
+            'input': ['text', 'image'],
+          },
+        },
+      );
+      for (final withContext in [false, true]) {
+        final messages = <Map<String, dynamic>>[
+          {
+            'role': 'user',
+            'content': 'describe',
+            imageContextOwnerKey: user.id,
+            multimodalInternalMediaPathsKey: [
+              {'uri': photo.path, 'mime': 'image/jpeg'},
+              {'uri': pickerOutput.path, 'mime': 'image/heic'},
+            ],
+          },
+        ];
+        final imageContext = withContext
+            ? RequestImageContext(
+                settings: const ImageContextSettings(),
+                images: RequestImageContext.collect([user]),
+                latestUserId: user.id,
+              )
+            : null;
+        final paths = [photo.path, pickerOutput.path];
+        final prepared = await imageContext?.prepareMessages(
+          messages,
+          paths,
+          parseMarkdownImages: false,
+          allowRemoteImages: false,
+        );
+        await ChatApiService.sendMessageStream(
+          config: config,
+          modelId: 'm',
+          messages: messages,
+          stream: false,
+          userImagePaths: prepared ?? paths,
+          imageContext: imageContext,
+        ).drain<void>();
+        final content = requests.last['messages'].first['content'] as List;
+        final image = content.where((p) => p['type'] == 'image').single;
+        expect(image['source']['media_type'], 'image/jpeg');
+        expect(base64Decode(image['source']['data']), jpeg);
+        expect(imageContext?.lastRequestImageCount, withContext ? 1 : null);
+      }
+      expect(await photo.readAsBytes(), heic);
+      expect(await pickerOutput.readAsBytes(), jpeg);
+    },
+  );
+
+  for (final format in ['heic', 'heif', 'miaf']) {
+    final originalMime = format == 'heif' ? 'image/heif' : 'image/heic';
     for (final enabled in [false, true]) {
       test(
-        '$originalMime compression=$enabled publishes one stable attachment across reopen, replay and provider changes',
+        '$format compression=$enabled publishes one stable attachment across reopen, replay and provider changes',
         () async {
           final calls = _observe(real: linux);
           final previous = HttpOverrides.current;
@@ -308,13 +539,17 @@ void main() {
           final conversation = Conversation(title: 'HEIF');
           final id = conversation.id;
           await drafts.load(id);
-          final original = await File('$_fixtures/grid.heic').readAsBytes();
+          final name = format == 'miaf' ? 'miaf.heic.jpg' : 'grid.heic';
+          final original = await File('$_fixtures/$name').readAsBytes();
           // Keep the entire grid payload and advertise only generic still brands.
-          if (generic) {
+          if (format == 'heif') {
             original.setRange(8, 12, 'mif1'.codeUnits);
             original.setRange(20, 24, 'miaf'.codeUnits);
           }
-          final photo = await fixture.file('camera/photo.png', original);
+          final photo = await fixture.file(
+            format == 'miaf' ? 'camera/photo.jpg' : 'camera/photo.png',
+            original,
+          );
           final draft = (await ImageEditRenderer.prepareDraft(
             photo.path,
             await drafts.directoryFor(id),
@@ -370,6 +605,7 @@ void main() {
             draftSubmission: submission,
           );
           await drafts.finishSubmission(submission);
+          if (enabled) expect(await File(draft.source.path).exists(), isFalse);
           final managed = File(published.imagePaths.single);
           expect(
             managed.parent.path,
@@ -377,13 +613,7 @@ void main() {
           );
           expect(
             managed.path,
-            endsWith(
-              enabled
-                  ? '.jpg'
-                  : generic
-                  ? '.heif'
-                  : '.heic',
-            ),
+            endsWith(enabled ? '.jpg' : '.${originalMime.split('/').last}'),
           );
           expect(await managed.readAsBytes(), preview);
 
@@ -415,7 +645,9 @@ void main() {
                 'role': 'user',
                 'content': 'describe',
                 imageContextOwnerKey: user.id,
-                multimodalInternalMediaPathsKey: [part.uri],
+                multimodalInternalMediaPathsKey: [
+                  {'uri': part.uri, 'mime': part.mime},
+                ],
               },
             ];
             final paths = await context.prepareMessages(

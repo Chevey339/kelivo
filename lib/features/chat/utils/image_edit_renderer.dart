@@ -155,7 +155,13 @@ class ImageEditRenderer {
       }
       return result;
     }
-    final heif = isHeifMime(await sniffMimeFromFile(sourcePath));
+    final detected = await sniffMimeFromFile(sourcePath);
+    final heif = isHeifMime(detected);
+    if (config.enabled &&
+        !heif &&
+        isHeifFamilyMime(detected ?? inferMediaMimeFromSource(sourcePath))) {
+      throw const FormatException('Unsupported HEIF image');
+    }
     final source = heif
         ? await const HeifCodec().decode(File(sourcePath))
         : await _decodePlatform(sourcePath, null);
