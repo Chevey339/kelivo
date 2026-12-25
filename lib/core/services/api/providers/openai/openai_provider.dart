@@ -99,12 +99,12 @@ Stream<StreamChunk> sendOpenAIStream(
           modelId: upstreamModelId,
         ).maxTokensKey;
   final extraBodyCfg = customBody(config, modelId, assistantBody: extraBody);
-  if (config.llamaCatalog case final catalog?) {
+  if (config.isLlamaCpp) {
     prepareLlamaCppOverrides(
       extraBodyCfg,
       spec,
       reasoning,
-      catalog.entries[upstreamModelId],
+      config.llamaModel(upstreamModelId),
     );
   }
   final bool allowRemoteImages = canImageInput && spec.remoteImageUrls;

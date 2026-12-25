@@ -275,10 +275,7 @@ class ModelSpecResolver {
     final ov = raw is Map
         ? ModelSpecOverride.fromJson(raw)
         : const ModelSpecOverride();
-    final catalog = cfg.llamaCatalog!;
-    final info = catalog.failure == null
-        ? catalog.entries[ov.apiModelId ?? key]
-        : null;
+    final info = cfg.llamaModel(ov.apiModelId ?? key);
     final runtime = info?.runtime;
     final effort = info != null && info.efforts.isNotEmpty;
     final base = ModelSpec(

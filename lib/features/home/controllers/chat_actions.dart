@@ -1165,14 +1165,13 @@ class ChatActions {
 
   ({bool supportsReasoning, bool enableReasoning}) _reasoningFor(
     SettingsProvider settings,
-    String providerKey,
+    ProviderConfig config,
     String modelId,
     Assistant? assistant,
   ) {
-    final supports = generationController.isReasoningModel(
-      providerKey,
-      modelId,
-    );
+    final supports = ModelSpecResolver.instance
+        .spec(config, modelId)
+        .supportsReasoning;
     return (
       supportsReasoning: supports,
       enableReasoning:
@@ -1180,7 +1179,7 @@ class ChatActions {
           messageGenerationService.isReasoningEnabled(
             selectReasoningRequest(
               settings: settings,
-              config: settings.getProviderConfig(providerKey),
+              config: config,
               modelId: modelId,
               assistant: assistant,
             ),
@@ -1835,7 +1834,7 @@ class ChatActions {
       // Build user image paths
       final (:supportsReasoning, :enableReasoning) = _reasoningFor(
         settings,
-        providerKey,
+        prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
         modelId,
         assistant,
       );
@@ -1846,6 +1845,7 @@ class ChatActions {
       final userImagePaths = messageGenerationService.buildUserImagePaths(
         input: input,
         lastUserImagePaths: prepared.lastUserImagePaths,
+        preparedProvider: prepared.preparedProvider,
         settings: settings,
         providerKey: providerKey,
         modelId: modelId,
@@ -2294,7 +2294,7 @@ class ChatActions {
         // Build user image paths
         final (:supportsReasoning, :enableReasoning) = _reasoningFor(
           settings,
-          providerKey,
+          prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
           modelId,
           assistant,
         );
@@ -2305,6 +2305,7 @@ class ChatActions {
         final userImagePaths = messageGenerationService.buildUserImagePaths(
           input: null,
           lastUserImagePaths: prepared.lastUserImagePaths,
+          preparedProvider: prepared.preparedProvider,
           settings: settings,
           providerKey: providerKey,
           modelId: modelId,
@@ -2538,7 +2539,7 @@ class ChatActions {
 
       final (:supportsReasoning, :enableReasoning) = _reasoningFor(
         settings,
-        providerKey,
+        prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
         modelId,
         assistant,
       );
@@ -2546,6 +2547,7 @@ class ChatActions {
       final userImagePaths = messageGenerationService.buildUserImagePaths(
         input: null,
         lastUserImagePaths: prepared.lastUserImagePaths,
+        preparedProvider: prepared.preparedProvider,
         settings: settings,
         providerKey: providerKey,
         modelId: modelId,
@@ -2930,10 +2932,12 @@ class ChatActions {
           return null;
         }
         final output = normalizedRequestOutputReserve(body, spec.maxOutput);
-        final updatedSpec = ModelSpecResolver.instance.spec(
-          liveSettings.getProviderConfig(ctx.providerKey),
-          ctx.modelId,
-        );
+        final updatedSpec = ctx.config.isLlamaCpp
+            ? spec
+            : ModelSpecResolver.instance.spec(
+                liveSettings.getProviderConfig(ctx.providerKey),
+                ctx.modelId,
+              );
         final window =
             updatedSpec.contextWindow ??
             CompressContextOptions.defaultContextWindowTokens;
@@ -3545,7 +3549,6 @@ class ChatActions {
       final providerStream = ChatApiService.sendMessageStream(
         toolDeclarations: state.appControlDeclarations,
         historyContext: historyContext,
-        preparedLlamaModel: ctx.preparedLlamaModel,
         attribution: UsageAttribution(
           subtask != null
               ? UsagePurpose.subagent

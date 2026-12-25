@@ -442,6 +442,7 @@ class ChatApiService {
       final nativeTransport =
           nativeHistory || historyContext?.nativeCompression == true;
       if (nativeTransport) requireNativeTransport(config);
+      preparedLlamaModel = config.preparedLlamaModel ?? preparedLlamaModel;
       if (config.llamaCatalog case final catalog?) {
         final model = await catalog.prepare(
           config,
@@ -452,7 +453,7 @@ class ChatApiService {
             !preparedLlamaModel.sameRequestAs(model)) {
           throw LlamaCppFailure.changed;
         }
-        preparedLlamaModel = model;
+        config = config.copyWith(preparedLlamaModel: model);
         checkRequestTimeout(sessionToken);
         if (sessionToken.isCancelled) return;
       } else if (preparedLlamaModel != null) {
@@ -580,7 +581,6 @@ class ChatApiService {
         () => inImageContext(
           () => toolCancellation.runStream(
             () => _sendOnce(
-              preparedLlamaModel: preparedLlamaModel,
               config: config,
               modelId: modelId,
               messages: safeMessages,
@@ -751,7 +751,6 @@ class ChatApiService {
     required bool skipImageParsing,
     required ProviderKind kind,
     required bool useZhipuLayoutParsing,
-    required LlamaCppModel? preparedLlamaModel,
     required CancelToken sessionToken,
     required void Function()? onRequestDispatched,
     required CodexTurnState? codexTurnState,
@@ -784,6 +783,7 @@ class ChatApiService {
       cancelToken: cancelToken,
     );
     final transport = withCommandCodeSession(authenticated, commandCodeSession);
+    final preparedLlamaModel = config.preparedLlamaModel;
     final client = preparedLlamaModel == null
         ? transport
         : LlamaCppChatClient(

@@ -1,5 +1,3 @@
-import '../../../../models/compress_context_options.dart'
-    show isContextLengthError;
 import '../../../network/inline_response.dart';
 import '../../../network/provider_http_exception.dart';
 import 'package:dio/dio.dart' show CancelToken;
@@ -65,6 +63,14 @@ void prepareLlamaCppOverrides(
 class LlamaCppChatClient extends http.BaseClient {
   LlamaCppChatClient(this._inner, this._config, this._model, this._cancel);
 
+  // Unstructured diagnostics can name a parameter or model containing
+  // "context_length". Only accept an explicit statement of exhaustion.
+  static final _overflowMessage = RegExp(
+    r'^(?:request (?:\(\d+ tokens\) )?exceeds the available context size\b|'
+    r'prompt is too long(?:[.:]|$)|context length exceeded(?:[.:]|$))',
+    caseSensitive: false,
+  );
+
   final http.Client _inner;
   final ProviderConfig _config;
   final LlamaCppModel _model;
@@ -114,15 +120,22 @@ class LlamaCppChatClient extends http.BaseClient {
         );
         final error = data is Map ? data['error'] : null;
         if (error is Map) {
-          final kinds = {error['type'], error['code']};
-          if (kinds.contains('exceed_context_size_error') ||
-              kinds.contains('context_length_exceeded') ||
-              isContextLengthError(error['message'] ?? '')) {
-            reason = 'context_length_exceeded';
-          } else if (kinds.contains('model_not_found') ||
-              kinds.contains('model_not_available')) {
+          final kinds = {error['type'], error['code']}.whereType<String>();
+          final message = error['message'];
+          if (kinds.contains('model_not_found') ||
+              kinds.contains('model_not_available') ||
+              (status == 400 &&
+                  error['type'] == 'invalid_request_error' &&
+                  message == "model '${_model.id}' not found")) {
             await catalog.refresh(_config, cancelToken: _cancel);
             throw LlamaCppFailure.unavailable;
+          }
+          if (kinds.contains('exceed_context_size_error') ||
+              kinds.contains('context_length_exceeded') ||
+              (kinds.isEmpty &&
+                  message is String &&
+                  _overflowMessage.hasMatch(message))) {
+            reason = 'context_length_exceeded';
           }
         }
       } on FormatException {

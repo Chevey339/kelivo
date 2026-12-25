@@ -332,18 +332,20 @@ class ToolHandlerService {
     String providerKey,
     String modelId,
     bool hasBuiltInSearch, {
-    required bool Function(String providerKey, String modelId) isToolModel,
+    bool Function(String providerKey, String modelId)? isToolModel,
+    ProviderConfig? preparedProvider,
     Iterable<String>? delegationModels,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
   }) {
     final List<Map<String, dynamic>> toolDefs = <Map<String, dynamic>>[];
-    final supportsTools = isToolModel(providerKey, modelId);
     final model = ModelSpecResolver.instance.resolve(
-      settings.getProviderConfig(providerKey),
+      preparedProvider ?? settings.getProviderConfig(providerKey),
       modelId,
     );
+    final supportsTools =
+        isToolModel?.call(providerKey, modelId) ?? model.spec.supportsTool;
     final canImageInput = model.spec.supportsImageInput;
 
     // Search tool (skip when Gemini built-in search is active)

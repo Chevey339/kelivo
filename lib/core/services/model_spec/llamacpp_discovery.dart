@@ -240,17 +240,30 @@ class LlamaCppCatalog {
         return Future.error(cancelToken.cancelError!);
       }
       return Future.any([
-        refresh(config, validate: validate),
+        _refresh(config, validate, cancelToken),
         cancelToken.whenCancel.then<bool>((error) => throw error),
       ]);
     }
+    return _refresh(config, validate, null);
+  }
+
+  Future<bool> _refresh(
+    ProviderConfig config,
+    bool validate,
+    CancelToken? waiter,
+  ) {
     if (retired || config.llamaCatalog != this) return Future.value(false);
     _timer?.cancel();
     if (_pending case final pending?) {
       // A props read can outlive a restart. Never reuse its earlier GET for
       // a send that started after catalog validation had already finished.
       if (validate && _readingProps) {
-        return pending.then((_) => refresh(config, validate: true));
+        return pending.then((_) {
+          // A canceled waiter can leave shared work running, but must
+          // not start a new listing once that work finishes.
+          if (waiter?.isCancelled == true) return false;
+          return _refresh(config, true, waiter);
+        });
       }
       return pending;
     }

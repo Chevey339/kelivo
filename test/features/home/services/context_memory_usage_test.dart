@@ -1,3 +1,6 @@
+import 'package:Kelivo/core/services/model_spec/model_spec_resolver.dart';
+import 'package:Kelivo/core/providers/mcp_provider.dart';
+import 'package:Kelivo/features/home/services/tool_handler_service.dart';
 import 'package:Kelivo/core/models/compression_config.dart';
 import 'package:Kelivo/core/models/assistant_regex.dart';
 import 'package:Kelivo/core/database/generation_run.dart';
@@ -134,9 +137,25 @@ class _Routes extends Fake implements McpToolRouteSnapshot {
 
 class _Stream extends Fake implements stream_ctrl.StreamController {}
 
+class _Mcp extends Fake with ChangeNotifier implements McpProvider {}
+
+class _Tools extends Fake with ChangeNotifier implements McpToolService {
+  @override
+  List<McpToolConfig> listAvailableToolsForAssistant(
+    McpProvider m,
+    AssistantProvider a,
+    String? id, {
+    Conversation? conversation,
+    McpToolRouteSnapshot? routeSnapshot,
+    Set<String> reservedNames = const {},
+  }) => [];
+}
+
 class _Generation extends Fake implements GenerationController {
   _Generation([this.tools = const []]);
   bool discoveredWorkspaceTools = false;
+  Future<void> Function()? onCapture;
+  ToolHandlerService? handler;
   final List<Map<String, dynamic>> tools;
   @override
   ToolCallHandler? buildToolCallHandler(
@@ -162,6 +181,7 @@ class _Generation extends Fake implements GenerationController {
     bool discoverWorkspaceTools = false,
   }) async {
     discoveredWorkspaceTools = discoverWorkspaceTools;
+    await onCapture?.call();
     return _Routes();
   }
 
@@ -172,11 +192,24 @@ class _Generation extends Fake implements GenerationController {
     String providerKey,
     String modelId,
     bool hasBuiltInSearch, {
+    ProviderConfig? preparedProvider,
     Iterable<String>? delegationModels,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
-  }) => tools;
+  }) =>
+      handler?.buildToolDefinitions(
+        settings,
+        assistant,
+        providerKey,
+        modelId,
+        hasBuiltInSearch,
+        preparedProvider: preparedProvider,
+        conversationId: conversationId,
+        mcpRouteSnapshot: mcpRouteSnapshot,
+        workspaceContext: workspaceContext,
+      ) ??
+      tools;
 }
 
 class _ClockGeneration extends MessageGenerationService {
@@ -339,6 +372,8 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider<McpProvider>.value(value: _Mcp()),
+          ChangeNotifierProvider<McpToolService>.value(value: _Tools()),
           ChangeNotifierProvider<SettingsProvider>.value(value: settings),
           ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
           ChangeNotifierProvider<ChatService>.value(value: chat),
@@ -1303,7 +1338,31 @@ void main() {
         addTearDown(() => HttpOverrides.global = previous);
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
+        final posted = <Map>[];
+        var outage = false;
         server.listen((request) async {
+          if (request.method == 'POST') {
+            posted.add(
+              jsonDecode(await utf8.decoder.bind(request).join()) as Map,
+            );
+            request.response.write(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {'content': 'ok'},
+                    'finish_reason': 'stop',
+                  },
+                ],
+              }),
+            );
+            await request.response.close();
+            return;
+          }
+          if (outage) {
+            request.response.statusCode = 503;
+            await request.response.close();
+            return;
+          }
           expect(request.method, 'GET');
           request.response.write(
             jsonEncode(
@@ -1322,13 +1381,34 @@ void main() {
                       'chat_template_caps': {
                         'supports_tools': true,
                         'supports_tool_calls': true,
+                        'reasoning_effort_levels': ['low', 'high'],
                       },
                     },
             ),
           );
           await request.response.close();
         });
-        await seedUser('current');
+        final photo = await File(
+          '${directory.path}/photo.png',
+        ).writeAsBytes(img.encodePng(img.Image(width: 2, height: 2)));
+        final clip = await File(
+          '${directory.path}/clip.mp4',
+        ).writeAsBytes([1, 2, 3]);
+        await assistants.updateAssistant(
+          assistants.getById('assistant')!.copyWith(searchEnabled: true),
+        );
+        final turn = ChatMessage(
+          id: 'user',
+          conversationId: 'one',
+          role: 'user',
+          parts: [
+            const TextPart('describe'),
+            ImagePart(uri: photo.path),
+            FilePart(uri: clip.path, name: 'clip.mp4', mime: 'video/mp4'),
+          ],
+        );
+        await repository.putMessage(turn);
+        chat.storedMessages.add(turn);
         await settings.setProviderConfig(
           'Test',
           settings
@@ -1339,14 +1419,67 @@ void main() {
               ),
         );
         final service = generation();
-        final request = await prepare(service);
-        expect(request.imageContext!.canImageInput, true);
-        expect(
-          (service.generationController as _Generation)
-              .discoveredWorkspaceTools,
-          true,
-        );
-        expect(request.preparedLlamaModel!.runtime, 8192);
+        final cfg = settings.getProviderConfig('Test');
+        final controller = service.generationController as _Generation;
+        controller.handler = ToolHandlerService(contextProvider: context);
+        for (final failDuringAssembly in [false, true]) {
+          controller.onCapture = () async {
+            if (!failDuringAssembly) return;
+            outage = true;
+            expect(await cfg.llamaCatalog!.refresh(cfg), false);
+            outage = false;
+          };
+          final request = await prepare(service);
+          expect(
+            cfg.llamaCatalog!.failure,
+            failDuringAssembly ? isNotNull : isNull,
+          );
+          expect(cfg.preparedLlamaModel, isNull);
+          final spec = ModelSpecResolver.instance.spec(
+            request.preparedProvider!,
+            'opaque',
+          );
+          expect(spec.contextWindow, 8192);
+          expect(spec.supportsReasoning, true);
+          expect(spec.supportsTool, true);
+          final paths = service.buildUserImagePaths(
+            input: null,
+            lastUserImagePaths: request.lastUserImagePaths,
+            preparedProvider: request.preparedProvider,
+            settings: settings,
+            providerKey: 'Test',
+            modelId: 'opaque',
+          );
+          expect(paths, contains(clip.path));
+          await ChatApiService.sendMessageStream(
+            config: request.preparedProvider!,
+            modelId: 'opaque',
+            stream: false,
+            messages: request.apiMessages,
+            tools: request.toolDefs,
+            userImagePaths: paths,
+            imageContext: request.imageContext,
+          ).drain<void>();
+          final wire = posted.last;
+          expect(wire['model'], 'opaque');
+          expect(wire.containsKey('reasoning_effort'), false);
+          expect(wire['tools'], isNotEmpty);
+          expect(wire['tools'], posted.first['tools']);
+          expect(jsonEncode(wire['messages']), contains('data:image/png'));
+          expect(
+            jsonEncode(wire['messages']),
+            contains('data:video/mp4;base64,AQID'),
+          );
+          expect(cfg.llamaCatalog!.failure, isNull);
+          expect(request.imageContext!.canImageInput, true);
+          expect(
+            (service.generationController as _Generation)
+                .discoveredWorkspaceTools,
+            true,
+          );
+          expect(request.preparedLlamaModel!.runtime, 8192);
+        }
+        expect(posted, hasLength(2));
         expect(
           service.buildUserImagePaths(
             input: null,

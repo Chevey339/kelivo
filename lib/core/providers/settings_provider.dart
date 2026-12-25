@@ -8127,6 +8127,16 @@ class ProviderConfig {
   // Google Vertex AI via service account JSON (paste or import)
   final String? serviceAccountJson; // google vertex ai only
   late final LlamaCppCatalog? llamaCatalog;
+  // Request copies only. Never persist these facts or publish them to the
+  // picker. Discovery and final validation still use the live catalog.
+  final LlamaCppModel? preparedLlamaModel;
+  LlamaCppModel? llamaModel(String id) {
+    final prepared = preparedLlamaModel;
+    if (prepared != null && prepared.id == id) return prepared;
+    final catalog = llamaCatalog;
+    return catalog?.failure == null ? catalog?.entries[id] : null;
+  }
+
   bool get isLlamaCpp => llamaCatalog != null;
   final List<String> _models;
 
@@ -8339,6 +8349,7 @@ class ProviderConfig {
     this.serviceAccountJson,
     this._models = const [],
     bool llamaCpp = false,
+    this.preparedLlamaModel,
     ProviderConfig? previous,
     this.disabledModels = const {},
     this.modelOverrides = const {},
@@ -8414,6 +8425,7 @@ class ProviderConfig {
     String? projectId,
     String? serviceAccountJson,
     bool? llamaCpp,
+    LlamaCppModel? preparedLlamaModel,
     List<String>? models,
     Set<String>? disabledModels,
     Map<String, dynamic>? modelOverrides,
@@ -8477,6 +8489,7 @@ class ProviderConfig {
     serviceAccountJson: serviceAccountJson ?? this.serviceAccountJson,
     previous: this,
     llamaCpp: llamaCpp ?? isLlamaCpp,
+    preparedLlamaModel: preparedLlamaModel ?? this.preparedLlamaModel,
     models: isLlamaCpp ? _models : models ?? _models,
     disabledModels: disabledModels ?? this.disabledModels,
     modelOverrides: modelOverrides ?? this.modelOverrides,

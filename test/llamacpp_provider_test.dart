@@ -76,6 +76,145 @@ const _prompt = [
 ];
 
 void main() {
+  for (final (type, message, missing, overflow) in [
+    (
+      'invalid_request_error',
+      'Unrecognized request argument supplied: context_length',
+      false,
+      false,
+    ),
+    ('invalid_request_error', "model 'other' not found", false, false),
+    ('invalid_request_error', "model 'm' not found", true, false),
+    ('model_not_found', 'model context_length_demo not found', true, false),
+    ('model_not_available', 'prompt is too long', true, false),
+    ('invalid_parameter', 'prompt is too long', false, false),
+    (
+      null,
+      'request (5900 tokens) exceeds the available context size (4096 tokens)',
+      false,
+      true,
+    ),
+    (null, 'invalid context window setting', false, false),
+  ]) {
+    test('HTTP 400 $type $message', () async {
+      final posts = <String>[];
+      var lists = 0;
+      final cfg = await _server((req) async {
+        if (req.method == 'GET') {
+          if (req.uri.path.endsWith('props')) return {'role': 'router'};
+          lists++;
+          return {
+            'data': [
+              {
+                'id': missing && posts.isNotEmpty ? 'replacement' : 'm',
+                'status': {'value': 'loaded'},
+              },
+            ],
+          };
+        }
+        posts.add(await utf8.decoder.bind(req).join());
+        if (posts.length > 1) return _reply;
+        req.response.statusCode = 400;
+        return {
+          'error': {
+            'code': 400,
+            if (type != null) 'type': type,
+            'message': message,
+          },
+        };
+      });
+      var recoveries = 0;
+      final history = RequestHistoryContext(
+        currentUserId: 'u',
+        targetMessageId: 'a',
+        isCancelled: () => false,
+        beforeRequest: (body, project, overflow) async {
+          if (!overflow) return null;
+          recoveries++;
+          return _prompt;
+        },
+      );
+      final send = ChatApiService.sendMessageStream(
+        config: cfg,
+        modelId: 'm',
+        stream: false,
+        messages: const [
+          {'role': 'user', 'content': 'old turn', imageContextOwnerKey: 'old'},
+          ..._prompt,
+        ],
+        historyContext: history,
+        retryOverride: const AutoRetryOptions.defaults().copyWith(
+          enabled: true,
+        ),
+      ).drain<void>();
+      await expectLater(
+        send,
+        overflow
+            ? completes
+            : throwsA(
+                missing
+                    ? equals(LlamaCppFailure.unavailable)
+                    : isA<ProviderHttpException>()
+                          .having((e) => e.statusCode, 'status', 400)
+                          .having(
+                            (e) => e.toString(),
+                            'diagnostics',
+                            isNot(contains(message)),
+                          ),
+              ),
+      );
+      expect(posts, hasLength(overflow ? 2 : 1));
+      expect(recoveries, overflow ? 1 : 0);
+      expect(lists, missing || overflow ? 3 : 2);
+      expect(cfg.models, [missing ? 'replacement' : 'm']);
+      expect(posts.first, contains('old turn'));
+      if (overflow) expect(posts.last, isNot(contains('old turn')));
+    });
+  }
+
+  for (final keepWaiter in [false, true]) {
+    test(
+      'cancel validation queued behind props, another waiter=$keepWaiter',
+      () async {
+        final inProps = Completer<void>(), release = Completer<void>();
+        var lists = 0, props = 0;
+        final cfg = await _server((req) async {
+          if (req.uri.path.endsWith('/models')) {
+            lists++;
+            return _list('m');
+          }
+          if (++props == 1) {
+            inProps.complete();
+            await release.future;
+          }
+          return {'model_alias': 'm'};
+        });
+        final catalog = cfg.llamaCatalog!;
+        final first = catalog.refresh(cfg);
+        await inProps.future;
+        final token = CancelToken();
+        final cancelled = catalog.validateModel(
+          cfg,
+          'm',
+          {},
+          cancelToken: token,
+        );
+        final active = keepWaiter ? catalog.validateModel(cfg, 'm', {}) : null;
+        token.cancel();
+        await expectLater(cancelled, throwsA(same(token.cancelError)));
+        expect(lists, 1);
+        release.complete();
+        expect(await first, true);
+        await active;
+        // Let all pending.then callbacks enter refresh and join any started read.
+        await Future<void>.delayed(Duration.zero);
+        if (catalog.busy) await catalog.refresh(cfg);
+        expect(lists, keepWaiter ? 2 : 1);
+        expect(props, lists);
+      },
+    );
+  }
+
   for (final stream in [false, true]) {
     for (final replace in [false, true]) {
       test(
