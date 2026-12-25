@@ -9270,7 +9270,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get worldBookEntryKeywordsLabel => '키워드';
 
   @override
-  String get worldBookEntryKeywordsHint => '키워드를 입력한 후 +를 눌러 추가하세요.';
+  String get worldBookEntryKeywordsHint =>
+      '키워드를 쉼표로 구분한 다음 + 또는 Enter를 눌러 추가하세요.';
+
+  @override
+  String get worldBookEntryRegexHint =>
+      '+ 또는 Enter를 눌러 패턴 하나를 추가하세요. 쉼표는 패턴에 그대로 유지됩니다.';
 
   @override
   String get worldBookEntryKeywordInputHint => '키워드 입력';

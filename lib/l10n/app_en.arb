@@ -4942,7 +4942,8 @@
   "worldBookEntryEnabledLabel": "Entry enabled",
   "worldBookEntryPriorityLabel": "Priority",
   "worldBookEntryKeywordsLabel": "Keywords",
-  "worldBookEntryKeywordsHint": "Type a keyword and tap + to add.",
+  "worldBookEntryKeywordsHint": "Separate keywords with commas, then press + or Enter to add them.",
+  "worldBookEntryRegexHint": "Press + or Enter to add one pattern. Commas stay in the pattern.",
   "worldBookEntryKeywordInputHint": "Type a keyword",
   "worldBookEntryKeywordAddTooltip": "Add keyword",
   "worldBookEntryUseRegexLabel": "Use regex",
@@ -17501,7 +17502,10 @@
     "description": "Field label 'Keywords' for the entry keyword editor."
   },
   "@worldBookEntryKeywordsHint": {
-    "description": "Hint telling users to type a keyword and tap + to add it."
+    "description": "Hint below the World Book entry keyword field when regex is off. Users can separate multiple keywords with ASCII or full-width commas and add them together with the + button or Enter."
+  },
+  "@worldBookEntryRegexHint": {
+    "description": "Hint below the World Book entry keyword field when regex is on. The + button or Enter adds the whole input as one regular expression, keeping any commas."
   },
   "@worldBookEntryKeywordInputHint": {
     "description": "Placeholder text 'Type a keyword' in the keyword input field."

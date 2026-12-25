@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/models/world_book.dart';
 import '../../core/providers/world_book_provider.dart';
 import '../../features/world_book/utils/world_book_import.dart';
+import '../../features/world_book/utils/world_book_keywords.dart';
 import '../../features/world_book/widgets/world_book_entry_actions.dart';
 import '../../features/world_book/widgets/world_book_library.dart';
 import '../../features/world_book/widgets/world_book_editor.dart';
@@ -830,12 +831,12 @@ class _WorldBookEntryEditDialogState extends State<_WorldBookEntryEditDialog> {
   }
 
   void _addKeywordsFromInput() {
-    final text = _keywordInputController.text.trim();
-    if (text.isEmpty) return;
-    final set = _keywords.toSet();
-    set.add(text);
     setState(() {
-      _keywords = set.toList(growable: false);
+      _keywords = addWorldBookKeywords(
+        _keywords,
+        _keywordInputController.text,
+        useRegex: _useRegex,
+      );
       _keywordInputController.clear();
     });
   }
@@ -1089,7 +1090,9 @@ class _WorldBookEntryEditDialogState extends State<_WorldBookEntryEditDialog> {
                                 _labeledField(
                                   cs: cs,
                                   label: l10n.worldBookEntryKeywordsLabel,
-                                  hint: l10n.worldBookEntryKeywordsHint,
+                                  hint: _useRegex
+                                      ? l10n.worldBookEntryRegexHint
+                                      : l10n.worldBookEntryKeywordsHint,
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,

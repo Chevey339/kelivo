@@ -9696,7 +9696,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get worldBookEntryKeywordsHint =>
-      'Введите ключевое слово и нажмите +, чтобы добавить.';
+      'Разделяйте ключевые слова запятыми, затем нажмите + или Enter, чтобы добавить их.';
+
+  @override
+  String get worldBookEntryRegexHint =>
+      'Нажмите + или Enter, чтобы добавить один шаблон. Запятые остаются в шаблоне.';
 
   @override
   String get worldBookEntryKeywordInputHint => 'Введите ключевое слово';

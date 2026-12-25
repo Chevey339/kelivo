@@ -9548,7 +9548,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get worldBookEntryKeywordsLabel => 'Keywords';
 
   @override
-  String get worldBookEntryKeywordsHint => 'Type a keyword and tap + to add.';
+  String get worldBookEntryKeywordsHint =>
+      'Separate keywords with commas, then press + or Enter to add them.';
+
+  @override
+  String get worldBookEntryRegexHint =>
+      'Press + or Enter to add one pattern. Commas stay in the pattern.';
 
   @override
   String get worldBookEntryKeywordInputHint => 'Type a keyword';

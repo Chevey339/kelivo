@@ -9628,7 +9628,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get worldBookEntryKeywordsHint =>
-      'Bir anahtar kelime yazın ve eklemek için + simgesine dokunun.';
+      'Anahtar sözcükleri virgülle ayırın, ardından eklemek için + veya Enter\'a basın.';
+
+  @override
+  String get worldBookEntryRegexHint =>
+      'Bir desen eklemek için + veya Enter\'a basın. Virgüller desende kalır.';
 
   @override
   String get worldBookEntryKeywordInputHint => 'Bir anahtar kelime yazın';

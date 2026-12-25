@@ -17065,11 +17065,17 @@ abstract class AppLocalizations {
   /// **'Keywords'**
   String get worldBookEntryKeywordsLabel;
 
-  /// Hint telling users to type a keyword and tap + to add it.
+  /// Hint below the World Book entry keyword field when regex is off. Users can separate multiple keywords with ASCII or full-width commas and add them together with the + button or Enter.
   ///
   /// In en, this message translates to:
-  /// **'Type a keyword and tap + to add.'**
+  /// **'Separate keywords with commas, then press + or Enter to add them.'**
   String get worldBookEntryKeywordsHint;
+
+  /// Hint below the World Book entry keyword field when regex is on. The + button or Enter adds the whole input as one regular expression, keeping any commas.
+  ///
+  /// In en, this message translates to:
+  /// **'Press + or Enter to add one pattern. Commas stay in the pattern.'**
+  String get worldBookEntryRegexHint;
 
   /// Placeholder text 'Type a keyword' in the keyword input field.
   ///

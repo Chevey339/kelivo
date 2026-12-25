@@ -12,6 +12,7 @@ import '../../../core/models/world_book.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/services/haptics.dart';
 import '../utils/world_book_import.dart';
+import '../utils/world_book_keywords.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_form_text_field.dart';
@@ -989,12 +990,6 @@ class _WorldBookEntryEditSheetState extends State<_WorldBookEntryEditSheet> {
     return out;
   }
 
-  List<String> _parseKeywordInput(String raw) {
-    final k = raw.trim();
-    if (k.isEmpty) return const <String>[];
-    return <String>[k];
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -1029,15 +1024,14 @@ class _WorldBookEntryEditSheetState extends State<_WorldBookEntryEditSheet> {
     }
 
     void addKeywordsFromInput() {
-      final parts = _parseKeywordInput(_keywordInputController.text);
-      if (parts.isEmpty) return;
       setState(() {
-        for (final k in parts) {
-          if (_keywords.contains(k)) continue;
-          _keywords.add(k);
-        }
+        _keywords = addWorldBookKeywords(
+          _keywords,
+          _keywordInputController.text,
+          useRegex: _useRegex,
+        );
+        _keywordInputController.clear();
       });
-      _keywordInputController.clear();
     }
 
     Widget switchRow({
@@ -1542,7 +1536,9 @@ class _WorldBookEntryEditSheetState extends State<_WorldBookEntryEditSheet> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                l10n.worldBookEntryKeywordsHint,
+                                _useRegex
+                                    ? l10n.worldBookEntryRegexHint
+                                    : l10n.worldBookEntryKeywordsHint,
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   color: cs.onSurface.withValues(alpha: 0.6),
