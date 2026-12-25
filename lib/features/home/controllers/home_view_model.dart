@@ -257,17 +257,17 @@ class HomeViewModel extends ChangeNotifier {
       messagesOverride: messages,
       fixedContextStart: fixedContextStart,
     );
+    final spec = ModelSpecResolver.instance.spec(config, model.modelId!);
     final job = ContextEstimateJob(
       preview: preview,
+      supportsVideoInput: spec.supportsVideoInput,
       kind: ProviderConfig.classify(
         model.providerKey!,
         explicitType: config.providerType,
       ),
     );
     final estimate = await Isolate.run(job.call);
-    final window = ModelSpecResolver.instance
-        .spec(config, model.modelId!)
-        .contextWindow;
+    final window = spec.contextWindow;
     final reserve =
         assistant?.maxTokens ??
         (window == null ? 0 : (window ~/ 10).clamp(1, 4096));

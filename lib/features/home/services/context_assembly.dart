@@ -272,6 +272,7 @@ class ContextEstimateJob {
   ContextEstimateJob({
     required ContextAssemblyPreview preview,
     required this.kind,
+    this.supportsVideoInput = true,
     this.measuredReply,
     this.previousBoundary,
     this.sentInput,
@@ -282,14 +283,20 @@ class ContextEstimateJob {
        images = preview.images,
        // Videos travel as media refs, outside the image planner. Count them
        // separately so they never invalidate a matching image receipt.
-       videoCount = preview.apiMessages.fold<int>(
-         0,
-         (total, message) =>
-             total +
-             parseInternalMediaRefs(
-               message[MessageBuilderService.internalMediaPathsKey],
-             ).where((ref) => isVideoMime(mimeForInternalMediaRef(ref))).length,
-       ),
+       videoCount = !supportsVideoInput
+           ? 0
+           : preview.apiMessages.fold<int>(
+               0,
+               (total, message) =>
+                   total +
+                   parseInternalMediaRefs(
+                         message[MessageBuilderService.internalMediaPathsKey],
+                       )
+                       .where(
+                         (ref) => isVideoMime(mimeForInternalMediaRef(ref)),
+                       )
+                       .length,
+             ),
        memoryText = preview.memoryText,
        worldBookText = preview.worldBookText,
        skillsText = preview.skillsText,
@@ -319,6 +326,7 @@ class ContextEstimateJob {
   final String searchText;
   final List<Map<String, dynamic>> mcpTools;
   final ProviderKind kind;
+  final bool supportsVideoInput;
   final int videoCount;
   final ({String id, String text})? measuredReply;
   final ContextEstimateBoundary? previousBoundary;
@@ -397,7 +405,11 @@ class ContextEstimateJob {
       },
       images: refs,
     );
-    return ContextEstimateJob(preview: preview, kind: kind).call();
+    return ContextEstimateJob(
+      preview: preview,
+      kind: kind,
+      supportsVideoInput: supportsVideoInput,
+    ).call();
   }
 
   // A queued send can already follow the reply when the first preview runs.

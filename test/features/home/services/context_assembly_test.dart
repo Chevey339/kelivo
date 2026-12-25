@@ -60,8 +60,9 @@ void main() {
         images: imageRefsFromApiMessages(messages),
       );
       expect(preview.images, isEmpty);
-      final job = ContextEstimateJob(
+      ContextEstimateJob estimate(bool video) => ContextEstimateJob(
         preview: preview,
+        supportsVideoInput: video,
         kind: kind,
         measuredReply: (id: 'a', text: 'reply'),
         sentInput: ContextSentInput(
@@ -70,7 +71,16 @@ void main() {
           imageCount: 0,
         ),
       );
+      final job = estimate(true);
       expect(job.call().attachments, 2 * estimateImageTokens(kind));
+      final textOnly = estimate(false);
+      expect(textOnly.call().attachments, 0);
+      final filtered = textOnly.measure();
+      expect(filtered.boundary?.length, 2);
+      expect(filtered.counts.attachments, 0);
+      expect(filtered.measuredPrefix?.attachments, 0);
+      expect(filtered.counts.history, greaterThan(0));
+      expect(messages.last[multimodalInternalMediaPathsKey], isNotEmpty);
       final result = job.measure();
       expect(result.boundary?.length, 2);
       expect(result.counts.attachments, estimateImageTokens(kind));
