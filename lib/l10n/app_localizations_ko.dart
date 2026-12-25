@@ -6039,6 +6039,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '토픽 선택 시 사이드바 유지';
 
   @override
+  String get displaySettingsPagePreviewTopicOnLongPressTitle =>
+      '토픽을 길게 누르면 미리보기 표시';
+
+  @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       '사이드바 닫을 때 어시스턴트 목록 접지 않기';
 

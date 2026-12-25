@@ -5924,6 +5924,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '点选话题时不自动关闭侧边栏';
 
   @override
+  String get displaySettingsPagePreviewTopicOnLongPressTitle => '长按话题时显示预览';
+
+  @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       '关闭侧边栏时不折叠助手列表';
 
@@ -26155,6 +26158,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get displaySettingsPageKeepSidebarOpenOnTopicTapTitle =>
       '点选话题时不自动关闭侧边栏';
+
+  @override
+  String get displaySettingsPagePreviewTopicOnLongPressTitle => '长按话题时显示预览';
 
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
@@ -46418,6 +46424,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get displaySettingsPageKeepSidebarOpenOnTopicTapTitle =>
       '點選話題時不自動關閉側邊欄';
+
+  @override
+  String get displaySettingsPagePreviewTopicOnLongPressTitle => '長按話題時顯示預覽';
 
   @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>

@@ -338,6 +338,8 @@ class SettingsProvider extends ChangeNotifier {
       'display_keep_sidebar_open_on_assistant_tap_v1';
   static const String _displayKeepSidebarOpenOnTopicTapKey =
       'display_keep_sidebar_open_on_topic_tap_v1';
+  static const String _displayPreviewTopicOnLongPressKey =
+      'display_preview_topic_on_long_press_v1';
   static const String _displayKeepAssistantListExpandedOnSidebarCloseKey =
       'display_keep_assistant_list_expanded_on_sidebar_close_v1';
   static const String _displayNewChatOnAssistantSwitchKey =
@@ -1357,6 +1359,8 @@ class SettingsProvider extends ChangeNotifier {
         false;
     _keepSidebarOpenOnTopicTap =
         prefs.getBool(_displayKeepSidebarOpenOnTopicTapKey) ?? false;
+    _previewTopicOnLongPress =
+        prefs.getBool(_displayPreviewTopicOnLongPressKey) ?? true;
     _keepAssistantListExpandedOnSidebarClose =
         prefs.getBool(_displayKeepAssistantListExpandedOnSidebarCloseKey) ??
         false;
@@ -7271,6 +7275,17 @@ Requirements:
     await prefs.setBool(_displayKeepSidebarOpenOnTopicTapKey, v);
   }
 
+  // Display: preview a topic above its long-press menu (mobile)
+  bool _previewTopicOnLongPress = true;
+  bool get previewTopicOnLongPress => _previewTopicOnLongPress;
+  Future<void> setPreviewTopicOnLongPress(bool v) async {
+    if (_previewTopicOnLongPress == v) return;
+    _previewTopicOnLongPress = v;
+    notifyListeners();
+    final prefs = _preferences;
+    await prefs.setBool(_displayPreviewTopicOnLongPressKey, v);
+  }
+
   // Display: keep assistant list expanded when closing sidebar (mobile)
   bool _keepAssistantListExpandedOnSidebarClose = false;
   bool get keepAssistantListExpandedOnSidebarClose =>
@@ -7778,6 +7793,7 @@ Requirements:
     copy._showSidebarCustomizeInMore = _showSidebarCustomizeInMore;
     copy._hideSidebarSingleAssistant = _hideSidebarSingleAssistant;
     copy._keepSidebarOpenOnTopicTap = _keepSidebarOpenOnTopicTap;
+    copy._previewTopicOnLongPress = _previewTopicOnLongPress;
     copy._keepAssistantListExpandedOnSidebarClose =
         _keepAssistantListExpandedOnSidebarClose;
     copy._requestLogEnabled = _requestLogEnabled;

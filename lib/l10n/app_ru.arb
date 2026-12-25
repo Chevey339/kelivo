@@ -1836,6 +1836,7 @@
   "displaySettingsPageEnableImageCropperSubtitle": "Обрезать изображения после выбора из галереи или камеры",
   "displaySettingsPageKeepSidebarOpenOnAssistantTapTitle": "Оставлять боковую панель открытой после выбора ассистента",
   "displaySettingsPageKeepSidebarOpenOnTopicTapTitle": "Не закрывать боковую панель при выборе темы",
+  "displaySettingsPagePreviewTopicOnLongPressTitle": "Показывать предпросмотр при долгом нажатии на тему",
   "displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": "Не сворачивать список ассистентов при закрытии боковой панели",
   "displaySettingsPageShowUpdatesSubtitle": "Показывать уведомления об обновлениях приложения",
   "displaySettingsPageKeepScreenOnDuringGenerationTitle": "Не выключать экран во время генерации",

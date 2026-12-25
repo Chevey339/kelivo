@@ -1836,6 +1836,7 @@
   "displaySettingsPageEnableImageCropperSubtitle": "從相簿或相機選擇圖片後，允許裁剪圖片",
   "displaySettingsPageKeepSidebarOpenOnAssistantTapTitle": "選擇助手後保持側邊欄展開",
   "displaySettingsPageKeepSidebarOpenOnTopicTapTitle": "點選話題時不自動關閉側邊欄",
+  "displaySettingsPagePreviewTopicOnLongPressTitle": "長按話題時顯示預覽",
   "displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": "關閉側邊欄時不折疊助手列表",
   "displaySettingsPageShowUpdatesSubtitle": "顯示應用程式更新通知",
   "displaySettingsPageKeepScreenOnDuringGenerationTitle": "生成時保持螢幕常亮",

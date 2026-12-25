@@ -2211,6 +2211,7 @@
   "displaySettingsPageShowChatListDateSubtitle": "在左侧对话列表中显示日期分组标签",
   "displaySettingsPageKeepSidebarOpenOnAssistantTapTitle": "选择助手后保持侧边栏展开",
   "displaySettingsPageKeepSidebarOpenOnTopicTapTitle": "点选话题时不自动关闭侧边栏",
+  "displaySettingsPagePreviewTopicOnLongPressTitle": "长按话题时显示预览",
   "displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": "关闭侧边栏时不折叠助手列表",
   "displaySettingsPageShowUpdatesSubtitle": "显示应用更新通知",
   "displaySettingsPageKeepScreenOnDuringGenerationTitle": "生成时保持屏幕常亮",

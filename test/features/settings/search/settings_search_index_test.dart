@@ -159,6 +159,7 @@ void main() {
       'sponsor',
       'displaySettingsPageKeepSidebarOpenOnAssistantTapTitle',
       'displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle',
+      'displaySettingsPagePreviewTopicOnLongPressTitle',
       'displaySettingsPageMobileCodeBlockWrapTitle',
     ]) {
       expect(desktop, isNot(contains(id)), reason: id);
