@@ -451,13 +451,22 @@ class _PickerModelTileState extends State<_PickerModelTile> {
     final verticalPad = twoLine
         ? _PickerRowLayout.twoLineVerticalPadding
         : _PickerRowLayout.verticalPadding;
-    final modelIcon = CurrentModelIcon(
-      providerKey: m.providerKey,
-      modelId: m.id,
-      size: _PickerRowLayout.iconSize,
-      iconScale: 16 / _PickerRowLayout.iconSize,
-      withBackground: false,
-    );
+    final modelIcon = m.stale
+        ? Tooltip(
+            message: l10n.contextUsageStateFailedWithPrevious,
+            child: Icon(
+              LucideIcons.cloudOff,
+              size: _PickerRowLayout.iconSize,
+              color: context.appColors.warning,
+            ),
+          )
+        : CurrentModelIcon(
+            providerKey: m.providerKey,
+            modelId: m.id,
+            size: _PickerRowLayout.iconSize,
+            iconScale: 16 / _PickerRowLayout.iconSize,
+            withBackground: false,
+          );
     final row = IosCardPress(
       onTap: canPick ? widget.onPick : null,
       onLongPress: !desktop && canPick ? widget.onEdit : null,

@@ -55,10 +55,11 @@ class _PickerModel {
     this.spec, {
     required this.pinned,
     required this.favoriteOnly,
+    required this.stale,
   });
   final String providerKey, providerName, id;
   final ModelSpec spec;
-  final bool pinned, favoriteOnly;
+  final bool pinned, favoriteOnly, stale;
   ModelRoute get route => (providerKey: providerKey, modelId: id);
   String get key => '$providerKey::$id';
 
@@ -139,6 +140,7 @@ List<_PickerModel> _pickerModels(
           mediaCapsuleModel(cfg, spec),
           pinned: settings.isModelPinned(key, id),
           favoriteOnly: !enabled.contains(id),
+          stale: cfg.llamaCatalog?.failure != null,
         ),
       );
     }
