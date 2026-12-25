@@ -7375,6 +7375,12 @@ abstract class AppLocalizations {
   /// **'The selected model is no longer available. Choose another model to continue.'**
   String get llamaCppUnavailable;
 
+  /// Chat error and compression settings hint when a llama.cpp connection cannot use Responses compaction. Explains how to choose text summaries or recover an existing opaque history. No placeholders.
+  ///
+  /// In en, this message translates to:
+  /// **'llama.cpp does not support OpenAI server-side compression. Turn it off in context compression settings to use a text summary. For existing server-side history, switch back to the original connection or undo compression where the originals are available.'**
+  String get llamaCppNativeCompression;
+
   /// Shown in chat and provider details when the llama.cpp server or active model changes during a request.
   ///
   /// In en, this message translates to:

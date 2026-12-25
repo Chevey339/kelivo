@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart' show CancelToken;
@@ -7,9 +6,11 @@ import 'package:http/http.dart' as http;
 
 import '../../models/model_spec.dart';
 import '../../providers/settings_provider.dart';
+import '../api/request_timeout.dart';
 import '../api_key_manager.dart';
 import '../custom_request_merger.dart';
 import '../model_override_payload_parser.dart';
+import '../network/inline_response.dart';
 import '../network/provider_http_client.dart';
 
 /// The same prefix serves both native and OpenAI-compatible routes.
@@ -46,6 +47,7 @@ typedef _Facts = ({
   String? state,
   bool failed,
   bool? image,
+  bool? video,
   bool? text,
 });
 
@@ -63,12 +65,19 @@ _Facts _facts(Map row) {
     state: status['value'] is String ? status['value'] as String : null,
     failed: status['failed'] == true,
     image: supports(arch['input_modalities'], 'image'),
+    video: supports(arch['input_modalities'], 'video'),
     text: supports(arch['output_modalities'], 'text'),
   );
 }
 
 class LlamaCppModel {
-  LlamaCppModel._(this.id, this._facts, Map props, bool? autoload) {
+  LlamaCppModel._(
+    this.id,
+    this._facts,
+    Map props,
+    bool? autoload, {
+    required bool router,
+  }) {
     final generation = _map(props['default_generation_settings']);
     final params = _map(generation['params']);
     final caps = _map(props['chat_template_caps']);
@@ -89,7 +98,11 @@ class LlamaCppModel {
         _flag(modalities['vision']) ??
         (state == null || state == 'loaded' ? _facts.image : null);
     audio = _flag(modalities['audio']);
-    video = _flag(modalities['video']);
+    video =
+        _flag(modalities['video']) ??
+        ((state == null && !router || state == 'loaded') && _facts.video == true
+            ? true
+            : null);
     tools = _flag(caps['supports_tools']);
     toolCalls = _flag(caps['supports_tool_calls']);
     final supported = _flag(caps['supports_reasoning_effort']);
@@ -148,6 +161,17 @@ class LlamaCppModel {
   late final bool thinkingSwitch, canDisable;
   late final Map<String, num> defaults;
 
+  // A refresh can replace the object without changing how a request is built.
+  bool sameRequestAs(LlamaCppModel other) =>
+      id == other.id &&
+      runtime == other.runtime &&
+      vision == other.vision &&
+      video == other.video &&
+      supportsTools == other.supportsTools &&
+      canDisable == other.canDisable &&
+      thinkingSwitch == other.thinkingSwitch &&
+      listEquals(efforts, other.efforts);
+
   bool? get supportsTools {
     if (tools == false || toolCalls == false) return false;
     return tools == true && toolCalls == true ? true : null;
@@ -170,6 +194,7 @@ enum LlamaCppFailure implements Exception {
 /// across endpoints. Retiring a session also invalidates pending sends.
 class LlamaCppCatalog {
   CancelToken? _cancel;
+  final _privateReads = <LlamaCppCatalog>{};
   bool _retired = false;
   Timer? _timer;
   void Function()? _notify;
@@ -199,9 +224,26 @@ class LlamaCppCatalog {
     _notify = null;
     _retired = true;
     _cancel?.cancel();
+    for (final read in _privateReads) {
+      read.retire();
+    }
   }
 
-  Future<bool> refresh(ProviderConfig config, {bool validate = false}) {
+  // Cancel an individual waiter, never another caller's shared discovery.
+  Future<bool> refresh(
+    ProviderConfig config, {
+    bool validate = false,
+    CancelToken? cancelToken,
+  }) {
+    if (cancelToken != null) {
+      if (cancelToken.isCancelled) {
+        return Future.error(cancelToken.cancelError!);
+      }
+      return Future.any([
+        refresh(config, validate: validate),
+        cancelToken.whenCancel.then<bool>((error) => throw error),
+      ]);
+    }
     if (retired || config.llamaCatalog != this) return Future.value(false);
     _timer?.cancel();
     if (_pending case final pending?) {
@@ -221,6 +263,22 @@ class LlamaCppCatalog {
     return _pending!;
   }
 
+  /// Resolve before selecting modalities, template controls or a context budget.
+  Future<LlamaCppModel> prepare(
+    ProviderConfig config,
+    String id, {
+    CancelToken? cancelToken,
+  }) async {
+    if (retired || !config.enabled) throw LlamaCppFailure.changed;
+    if ((stale || busy || entries[id]?.available != true) &&
+        !await refresh(config, cancelToken: cancelToken)) {
+      throw failure ?? LlamaCppFailure.changed;
+    }
+    final model = entries[id];
+    if (model == null || !model.available) throw LlamaCppFailure.unavailable;
+    return model;
+  }
+
   Map<String, String> _headers(ProviderConfig config, String key) =>
       CustomRequestMerger.mergeHeaders(
         base: {if (key.isNotEmpty) 'Authorization': 'Bearer $key'},
@@ -234,8 +292,10 @@ class LlamaCppCatalog {
   Future<void> validateModel(
     ProviderConfig config,
     String id,
-    Map<String, String> headers,
-  ) async {
+    Map<String, String> headers, {
+    LlamaCppModel? prepared,
+    CancelToken? cancelToken,
+  }) async {
     if (retired || !config.enabled) throw LlamaCppFailure.changed;
     // Kelivo adds a conversation ID to ordinary chat requests. It identifies
     // a thread, so it must neither split the catalog nor leak into discovery.
@@ -251,11 +311,27 @@ class LlamaCppCatalog {
       route(_headers(config, config.apiKey.trim())),
     );
     final scope = same ? this : LlamaCppCatalog();
-    final valid = same
-        ? await refresh(config, validate: true)
-        : await scope._read(config, true, requestHeaders: actual);
-    if (!valid || retired) throw scope.failure ?? LlamaCppFailure.changed;
-    if (scope.entries[id]?.available != true) throw LlamaCppFailure.unavailable;
+    if (!same) _privateReads.add(scope);
+    try {
+      final valid = same
+          ? await refresh(config, validate: true, cancelToken: cancelToken)
+          : await Future.any([
+              scope._read(config, true, requestHeaders: actual),
+              if (cancelToken != null)
+                cancelToken.whenCancel.then<bool>((e) => throw e),
+            ]);
+      if (!valid || retired) throw scope.failure ?? LlamaCppFailure.changed;
+      final live = scope.entries[id];
+      if (live == null || !live.available) throw LlamaCppFailure.unavailable;
+      if (prepared != null && !prepared.sameRequestAs(live)) {
+        throw LlamaCppFailure.changed;
+      }
+    } finally {
+      if (!same) {
+        _privateReads.remove(scope);
+        scope.retire();
+      }
+    }
   }
 
   Future<bool> _read(
@@ -263,7 +339,8 @@ class LlamaCppCatalog {
     bool validate, {
     Map<String, String>? requestHeaders,
   }) async {
-    _cancel = CancelToken();
+    final token = _cancel = CancelToken();
+    final deadline = cancelOnRequestTimeout(token, const Duration(seconds: 16));
     final client = providerHttpClient(
       config,
       cancelToken: _cancel,
@@ -285,12 +362,17 @@ class LlamaCppCatalog {
         final request = http.Request('GET', Uri.parse(url))
           ..followRedirects = false
           ..headers.addAll(headers);
-        final response = await http.Response.fromStream(
-          await client.send(request),
-        );
+        final response = await client.send(request);
+        if (response.statusCode != 200) {
+          await response.stream.listen(null).cancel();
+        }
         switch (response.statusCode) {
           case 200:
-            final data = jsonDecode(utf8.decode(response.bodyBytes));
+            // Large router catalogs and full chat templates are legitimate.
+            final data = await decodeInlineResponseJson(
+              response.stream,
+              maxBytes: 8 * 1024 * 1024,
+            );
             if (data is! Map) throw LlamaCppFailure.invalid;
             return data;
           case 401:
@@ -320,7 +402,10 @@ class LlamaCppCatalog {
       if (retired) return false;
       // Only retain allowlisted properties. A changed live limit or identity
       // invalidates enrichment even within its normal lifetime.
+      // Only router enrichment is independent of the worker template.
+      // A standalone worker can change its modalities under the very same ID.
       if (validate &&
+          router &&
           !stale &&
           listEquals(list.keys.toList(), entries.keys.toList()) &&
           list.keys.every((id) => list[id] == entries[id]?._facts)) {
@@ -328,7 +413,7 @@ class LlamaCppCatalog {
       }
       _readingProps = true;
       Map props = const {};
-      if (list.isNotEmpty && requestHeaders == null) {
+      if (list.isNotEmpty) {
         try {
           props = await get('$root/props');
         } catch (_) {
@@ -336,6 +421,7 @@ class LlamaCppCatalog {
         }
       }
       if (retired) return false;
+      checkRequestTimeout(token);
       router |= props['role'] == 'router';
       final matched =
           !router &&
@@ -357,6 +443,7 @@ class LlamaCppCatalog {
             row.value,
             matched ? props : const {},
             _flag(props['models_autoload']),
+            router: router,
           ),
       });
       _enriched = DateTime.now();
@@ -372,6 +459,7 @@ class LlamaCppCatalog {
       }
       return false;
     } finally {
+      deadline?.cancel();
       _cancel = null;
       client.close();
     }

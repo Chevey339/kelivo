@@ -1490,6 +1490,7 @@ class HomeViewModel extends ChangeNotifier {
       if (provider == null || model == null) throw StateError('no_model');
       final config =
           activeGeneration?.config ?? settings.getProviderConfig(provider);
+      requireNativeTransport(config);
       Future<ContextAssemblyPreview> prepare(CompressionSelection selection) =>
           _messageGenerationService.previewContextAssembly(
             conversationId: conversationId,

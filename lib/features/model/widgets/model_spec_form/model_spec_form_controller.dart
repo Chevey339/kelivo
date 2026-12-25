@@ -785,6 +785,11 @@ class ModelSpecFormController extends ChangeNotifier {
 
   bool get _validModelId {
     final id = apiModelIdController.text.trim();
+    if (!isNew &&
+        id.length == 1 &&
+        config.llamaCatalog?.entries.containsKey(id) == true) {
+      return true;
+    }
     return id.length >= 2 && (!config.isFal || isFalEndpointId(id));
   }
 

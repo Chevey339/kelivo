@@ -2507,6 +2507,7 @@
   "llamaCppServerDefaults": "服务器默认参数",
   "llamaCppReasoningEffort": "推理强度",
   "llamaCppUnavailable": "所选模型已不可用，请选择其他模型后继续。",
+  "llamaCppNativeCompression": "llama.cpp 不支持 OpenAI 服务端压缩。请在上下文压缩设置中将其关闭，改用文本摘要。如果已有服务端压缩记录，请切回原连接，或在保留原始消息的对话中撤销压缩。",
   "llamaCppChanged": "获取模型时服务器发生了变化，请刷新模型列表后重试。",
   "llamaCppPartial": "模型可用，但无法获取部分服务器设置。",
   "llamaCppLoading": "服务器正在启动或加载模型，请稍后重试。",

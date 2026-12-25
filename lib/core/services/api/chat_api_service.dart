@@ -1,3 +1,5 @@
+import '../model_spec/llamacpp_discovery.dart';
+import 'providers/openai/llamacpp_chat_client.dart';
 import 'request_tool_declarations.dart';
 import 'providers/openai/native_compaction.dart';
 import 'providers/openai/responses_request.dart';
@@ -122,6 +124,7 @@ class ChatApiService {
         _whenCancelled(token).then((_) => throw StateError('cancelled')),
       ]);
       check();
+      requireNativeTransport(config);
       validateNativeCompactionScope(messages, config);
       config = nativeResponsesConfig(config);
       final projected = await prepareNativeCompactionBody(
@@ -390,6 +393,7 @@ class ChatApiService {
     AutoRetryOptions? retryOverride,
     RequestImageContext? imageContext,
     RequestHistoryContext? historyContext,
+    LlamaCppModel? preparedLlamaModel,
     RequestToolDeclarations? toolDeclarations,
     Duration? requestTimeout,
     void Function()? onRequestDispatched,
@@ -434,18 +438,25 @@ class ChatApiService {
       ]);
       checkRequestTimeout(sessionToken);
       if (sessionToken.isCancelled) return;
-      // A saved choice can be used before startup discovery has finished.
-      // Resolve it against this worker's levels before shaping the request.
-      final catalog = config.llamaCatalog;
-      if (catalog != null &&
-          config.enabled &&
-          catalog.stale &&
-          reasoning.level != ReasoningLevel.auto) {
-        if (!await catalog.refresh(config)) {
-          throw catalog.failure ?? StateError('llama.cpp');
+      final nativeHistory = hasNativeCompaction(messages);
+      final nativeTransport =
+          nativeHistory || historyContext?.nativeCompression == true;
+      if (nativeTransport) requireNativeTransport(config);
+      if (config.llamaCatalog case final catalog?) {
+        final model = await catalog.prepare(
+          config,
+          apiModelId(config, modelId),
+          cancelToken: sessionToken,
+        );
+        if (preparedLlamaModel != null &&
+            !preparedLlamaModel.sameRequestAs(model)) {
+          throw LlamaCppFailure.changed;
         }
+        preparedLlamaModel = model;
         checkRequestTimeout(sessionToken);
         if (sessionToken.isCancelled) return;
+      } else if (preparedLlamaModel != null) {
+        throw LlamaCppFailure.changed;
       }
       if (textOnly) {
         config = _textOnlyConfig(config, modelId);
@@ -457,9 +468,6 @@ class ChatApiService {
       }
       if (config.oauthProvider == OAuthProvider.chatgpt) stream = true;
       config = config.forModelProtocol(modelId);
-      final nativeHistory = hasNativeCompaction(messages);
-      final nativeTransport =
-          nativeHistory || historyContext?.nativeCompression == true;
       if (nativeTransport) {
         validateNativeCompactionScope(messages, config);
         config = nativeResponsesConfig(config);
@@ -572,6 +580,7 @@ class ChatApiService {
         () => inImageContext(
           () => toolCancellation.runStream(
             () => _sendOnce(
+              preparedLlamaModel: preparedLlamaModel,
               config: config,
               modelId: modelId,
               messages: safeMessages,
@@ -742,6 +751,7 @@ class ChatApiService {
     required bool skipImageParsing,
     required ProviderKind kind,
     required bool useZhipuLayoutParsing,
+    required LlamaCppModel? preparedLlamaModel,
     required CancelToken sessionToken,
     required void Function()? onRequestDispatched,
     required CodexTurnState? codexTurnState,
@@ -773,7 +783,15 @@ class ChatApiService {
       codexTurnState: codexTurnState,
       cancelToken: cancelToken,
     );
-    final client = withCommandCodeSession(authenticated, commandCodeSession);
+    final transport = withCommandCodeSession(authenticated, commandCodeSession);
+    final client = preparedLlamaModel == null
+        ? transport
+        : LlamaCppChatClient(
+            transport,
+            config,
+            preparedLlamaModel,
+            cancelToken,
+          );
     try {
       if (useZhipuLayoutParsing) {
         yield* sendZhipuLayoutParsingStream(

@@ -1209,6 +1209,7 @@
   "llamaCppServerDefaults": "伺服器預設值",
   "llamaCppReasoningEffort": "推理強度",
   "llamaCppUnavailable": "所選模型已不再可用。請選擇其他模型以繼續。",
+  "llamaCppNativeCompression": "llama.cpp 不支援 OpenAI 伺服器端壓縮。請在上下文壓縮設定中關閉此功能，以使用文字摘要。若已有伺服器端壓縮的歷史記錄，請切換回原始連線，或在原始內容仍可用時復原壓縮。",
   "llamaCppChanged": "發現伺服器已變更。請重新整理模型並重試。",
   "llamaCppPartial": "模型可用，但無法取得部分伺服器設定。",
   "llamaCppLoading": "伺服器正在啟動或載入模型。請稍後再試。",

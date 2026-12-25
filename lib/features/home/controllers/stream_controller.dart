@@ -1,4 +1,5 @@
 import '../../../core/services/api/request_tool_declarations.dart';
+import '../../../core/services/model_spec/llamacpp_discovery.dart';
 import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/api/request_image_context.dart';
 import 'dart:async';
@@ -1706,6 +1707,7 @@ class GenerationContext {
     required this.apiMessages,
     this.contextUsageConfiguration,
     this.contextUsageRevision,
+    this.preparedLlamaModel,
     this.imageContext,
     required this.userImagePaths,
     required this.providerKey,
@@ -1736,6 +1738,7 @@ class GenerationContext {
   final Object? contextUsageConfiguration;
   final int? contextUsageRevision;
   final RequestImageContext? imageContext;
+  final LlamaCppModel? preparedLlamaModel;
   final List<String> userImagePaths;
   final String providerKey;
   final String modelId;

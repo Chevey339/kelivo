@@ -3952,6 +3952,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '선택한 모델을 더 이상 사용할 수 없습니다. 계속하려면 다른 모델을 선택하세요.';
 
   @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp는 OpenAI 서버 측 압축을 지원하지 않습니다. 텍스트 요약을 사용하려면 컨텍스트 압축 설정에서 이 기능을 끄세요. 기존 서버 측 기록이 있다면 원래 연결로 다시 전환하거나, 원본이 남아 있는 경우 압축을 취소하세요.';
+
+  @override
   String get llamaCppChanged => '검색 중에 서버가 변경되었습니다. 모델을 새로고침하고 다시 시도하세요.';
 
   @override

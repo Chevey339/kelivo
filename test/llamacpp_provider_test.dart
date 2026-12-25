@@ -3,6 +3,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:Kelivo/core/models/auto_retry_options.dart';
+import 'package:Kelivo/core/models/compress_context_options.dart';
+import 'package:Kelivo/core/models/native_compaction.dart';
+import 'package:Kelivo/core/services/api/native_compaction_context.dart';
+import 'package:Kelivo/core/services/api/request_history_context.dart';
+import 'package:Kelivo/core/services/api/request_image_context.dart';
+import 'package:Kelivo/core/services/api/retry_policy.dart';
+import 'package:Kelivo/core/services/network/provider_http_exception.dart';
+import 'package:Kelivo/features/model/widgets/model_spec_form/model_spec_form_controller.dart';
 
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/model_spec.dart';
@@ -53,7 +63,533 @@ Map _list(String id, [int? window]) => {
   ],
 };
 
+const _reply = {
+  'choices': [
+    {
+      'message': {'content': 'ok'},
+      'finish_reason': 'stop',
+    },
+  ],
+};
+const _prompt = [
+  {'role': 'user', 'content': 'hello', imageContextOwnerKey: 'u'},
+];
+
 void main() {
+  for (final stream in [false, true]) {
+    for (final replace in [false, true]) {
+      test(
+        'tool follow-up retains typed failure stream=$stream replace=$replace',
+        () async {
+          var active = 'm';
+          var posts = 0;
+          final config = await _server((req) async {
+            if (req.method == 'GET') {
+              return req.uri.path.endsWith('models')
+                  ? _list(active)
+                  : {
+                      'model_alias': active,
+                      'chat_template_caps': {
+                        'supports_tools': true,
+                        'supports_tool_calls': true,
+                      },
+                    };
+            }
+            await req.drain<void>();
+            if (++posts == 2) {
+              req.response.statusCode = 413;
+              return {'error': 'private'};
+            }
+            final frame = {
+              'choices': [
+                {
+                  'index': 0,
+                  stream ? 'delta' : 'message': {
+                    'role': 'assistant',
+                    'content': '',
+                    'tool_calls': [
+                      {
+                        'index': 0,
+                        'id': 'call',
+                        'type': 'function',
+                        'function': {'name': 'lookup', 'arguments': '{}'},
+                      },
+                    ],
+                  },
+                  'finish_reason': 'tool_calls',
+                },
+              ],
+            };
+            if (!stream) return frame;
+            req.response.headers.contentType = ContentType(
+              'text',
+              'event-stream',
+            );
+            req.response.write(
+              'data: ${jsonEncode(frame)}\n\ndata: [DONE]\n\n',
+            );
+            return null;
+          });
+          await expectLater(
+            ChatApiService.sendMessageStream(
+              config: config,
+              modelId: 'm',
+              messages: _prompt,
+              stream: stream,
+              tools: const [
+                {
+                  'type': 'function',
+                  'function': {
+                    'name': 'lookup',
+                    'parameters': {'type': 'object'},
+                  },
+                },
+              ],
+              onToolCall: (name, args, {toolCallId}) async {
+                if (replace) active = 'replacement';
+                return 'ok';
+              },
+            ).drain<void>(),
+            throwsA(
+              replace
+                  ? equals(LlamaCppFailure.unavailable)
+                  : isA<ProviderHttpException>().having(
+                      (e) => e.statusCode,
+                      'status',
+                      413,
+                    ),
+            ),
+          );
+          expect(posts, replace ? 1 : 2);
+        },
+      );
+    }
+  }
+
+  test(
+    'cold Auto and recovered explicit sends resolve media, tools and context before shaping',
+    () async {
+      final release = Completer<void>();
+      final started = Completer<void>();
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final clip = await File('${dir.path}/clip.mp4').writeAsBytes([1, 2, 3]);
+      const image =
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+      final posts = <Map>[];
+      var offline = false;
+      final cfg = await _server((req) async {
+        if (req.method == 'GET') {
+          if (!started.isCompleted) started.complete();
+          await release.future;
+          if (offline) {
+            req.response.statusCode = 503;
+            return {};
+          }
+          return req.uri.path.endsWith('models')
+              ? _list('m', 8192)
+              : {
+                  'model_alias': 'm',
+                  'modalities': {'video': true, 'vision': true},
+                  'chat_template_caps': {
+                    'supports_tools': true,
+                    'supports_tool_calls': true,
+                    'reasoning_effort_levels': ['low'],
+                  },
+                };
+        }
+        posts.add(jsonDecode(await utf8.decoder.bind(req).join()) as Map);
+        return _reply;
+      });
+      Future<void> send(ReasoningRequest level) =>
+          ChatApiService.sendMessageStream(
+            config: cfg,
+            modelId: 'm',
+            stream: false,
+            reasoning: level,
+            messages: [
+              {
+                'role': 'user',
+                'content': 'describe',
+                multimodalInternalMediaPathsKey: [image, clip.path],
+              },
+            ],
+            userImagePaths: [image, clip.path],
+            tools: const [
+              {
+                'type': 'function',
+                'function': {
+                  'name': 'lookup',
+                  'parameters': {'type': 'object'},
+                },
+              },
+            ],
+          ).drain<void>();
+      final cold = send(ReasoningRequest.auto);
+      await started.future;
+      expect(posts, isEmpty);
+      release.complete();
+      await cold;
+      offline = true;
+      expect(await cfg.llamaCatalog!.refresh(cfg), isFalse);
+      await expectLater(
+        send(ReasoningRequest.auto),
+        throwsA(LlamaCppFailure.loading),
+      );
+      offline = false;
+      await send(ReasoningRequest.auto);
+      await send(const ReasoningRequest(ReasoningLevel.low));
+      expect(posts, hasLength(3));
+      for (final post in posts) {
+        expect(jsonEncode(post['messages']), contains(image));
+        expect(
+          jsonEncode(post['messages']),
+          contains('data:video/mp4;base64,AQID'),
+        );
+        expect(jsonEncode(post['tools']), contains('lookup'));
+      }
+      expect(posts.first.containsKey('reasoning_effort'), false);
+      expect(posts.last['reasoning_effort'], 'low');
+      final spec = ModelSpecResolver.instance.spec(cfg, 'm');
+      expect(spec.supportsTool, true);
+      expect(spec.contextWindow, 8192);
+    },
+  );
+
+  test(
+    'same alias with changed template capabilities stops before POST',
+    () async {
+      var video = true;
+      var posts = 0;
+      final cfg = await _server((req) {
+        if (req.method == 'POST') {
+          posts++;
+          return _reply;
+        }
+        return req.uri.path.endsWith('models')
+            ? _list('worker')
+            : {
+                'model_alias': 'worker',
+                'modalities': {'video': video},
+              };
+      });
+      final prepared = await cfg.llamaCatalog!.prepare(cfg, 'worker');
+      video = false;
+      await expectLater(
+        ChatApiService.sendMessageStream(
+          config: cfg,
+          modelId: 'worker',
+          preparedLlamaModel: prepared,
+          messages: _prompt,
+          stream: false,
+        ).drain<void>(),
+        throwsA(LlamaCppFailure.changed),
+      );
+      expect(posts, 0);
+      expect(
+        ModelSpecResolver.instance.spec(cfg, 'worker').supportsVideoInput,
+        false,
+      );
+    },
+  );
+
+  test(
+    'explicit and retained native compaction reject both dispatch paths',
+    () async {
+      final paths = <String>[];
+      final cfg = await _server((req) {
+        paths.add(req.uri.path);
+        return {};
+      });
+      final nativeError = isA<StateError>().having(
+        (e) => e.message,
+        'reason',
+        'native_compaction_llamacpp',
+      );
+      final history = RequestHistoryContext(
+        currentUserId: 'u',
+        targetMessageId: 'a',
+        nativeCompression: true,
+        beforeRequest: (_, _, _) async => null,
+        isCancelled: () => false,
+      );
+      expect(
+        inheritsNativeCompression(
+          cfg.copyWith(baseUrl: 'https://api.openai.com/v1'),
+        ),
+        isFalse,
+      );
+      final opaque = [
+        {
+          'role': 'user',
+          'content': 'original',
+          nativeCompactionMessageKey: {'encrypted_content': 'keep'},
+        },
+      ];
+      final original = jsonEncode(opaque);
+      for (final retained in [false, true]) {
+        await expectLater(
+          ChatApiService.sendMessageStream(
+            config: cfg,
+            modelId: 'old',
+            messages: retained ? opaque : _prompt,
+            historyContext: retained ? null : history,
+            stream: false,
+          ).drain<void>(),
+          throwsA(nativeError),
+        );
+      }
+      await expectLater(
+        ChatApiService.compactHistory(
+          config: cfg,
+          modelId: 'old',
+          requestId: 'compact',
+          conversationId: 'thread',
+          messages: _prompt,
+        ),
+        throwsA(nativeError),
+      );
+      expect(jsonEncode(opaque), original);
+      expect(paths, isEmpty);
+    },
+  );
+
+  test(
+    'a rejected oversized prompt reaches history recovery exactly once',
+    () async {
+      final posts = <String>[];
+      var lists = 0;
+      final cfg = await _server((req) async {
+        if (req.method == 'GET') {
+          if (req.uri.path.endsWith('props')) return {'model_alias': 'm'};
+          lists++;
+          return _list('m');
+        }
+        posts.add(await utf8.decoder.bind(req).join());
+        if (posts.length == 1) {
+          req.response.statusCode = 400;
+          return {
+            'error': {
+              'code': 400,
+              'type': 'exceed_context_size_error',
+              'message': 'private',
+            },
+          };
+        }
+        return _reply;
+      });
+      var recoveries = 0;
+      final history = RequestHistoryContext(
+        currentUserId: 'u',
+        targetMessageId: 'a',
+        isCancelled: () => false,
+        beforeRequest: (body, project, overflow) async {
+          if (!overflow) return null;
+          recoveries++;
+          return _prompt;
+        },
+      );
+      final result = await ChatApiService.sendMessageStream(
+        config: cfg,
+        modelId: 'm',
+        messages: const [
+          {'role': 'user', 'content': 'old turn', imageContextOwnerKey: 'old'},
+          ..._prompt,
+        ],
+        stream: false,
+        historyContext: history,
+      ).toList();
+      expect(result.joinedContent, 'ok');
+      expect(recoveries, 1);
+      expect(posts, hasLength(2));
+      expect(posts.first, contains('old turn'));
+      expect(posts.last, isNot(contains('old turn')));
+      expect(posts.last, contains('hello'));
+      expect(lists, 3);
+    },
+  );
+
+  test('a rejected model refreshes the list without replay', () async {
+    var posts = 0;
+    var lists = 0;
+    final cfg = await _server((req) async {
+      final current = posts == 0 ? 'm' : 'replacement';
+      if (req.method == 'GET') {
+        if (req.uri.path.endsWith('props')) return {'model_alias': current};
+        lists++;
+        return _list(current);
+      }
+      posts++;
+      await req.drain<void>();
+      req.response.statusCode = 404;
+      return {
+        'error': {'code': 404, 'type': 'model_not_found'},
+      };
+    });
+    await expectLater(
+      ChatApiService.sendMessageStream(
+        config: cfg,
+        modelId: 'm',
+        messages: _prompt,
+        stream: false,
+        retryOverride: const AutoRetryOptions.defaults().copyWith(
+          enabled: true,
+        ),
+      ).drain<void>(),
+      throwsA(LlamaCppFailure.unavailable),
+    );
+    expect(posts, 1);
+    expect(lists, 3);
+    expect(cfg.llamaCatalog!.entries['replacement'], isNotNull);
+  });
+
+  for (final status in [400, 413, 503]) {
+    test(
+      'HTTP $status keeps sanitized status, capacity and retry veto',
+      () async {
+        var posts = 0;
+        var lists = 0;
+        final cfg = await _server((req) async {
+          if (req.method == 'GET') {
+            if (req.uri.path.endsWith('props')) return {'model_alias': 'm'};
+            lists++;
+            return _list('m');
+          }
+          posts++;
+          await req.drain<void>();
+          req.response.statusCode = status;
+          req.response.headers.set('x-should-retry', 'false');
+          req.response.headers.set('x-private', 'sensitive');
+          return {
+            'error': {
+              'type': 'invalid_request',
+              'message': 'sensitive /private/file',
+            },
+          };
+        });
+        final options = const AutoRetryOptions.defaults().copyWith(
+          enabled: true,
+        );
+        await expectLater(
+          ChatApiService.sendMessageStream(
+            config: cfg,
+            modelId: 'm',
+            messages: _prompt,
+            stream: false,
+            retryOverride: options,
+          ).drain<void>(),
+          throwsA(
+            isA<ProviderHttpException>()
+                .having((e) => e.statusCode, 'status', status)
+                .having(
+                  (e) => isCompressionCapacityError(e),
+                  'capacity',
+                  status == 413,
+                )
+                .having((e) => shouldRetryError(e, options), 'retry', false)
+                .having((e) => e.prohibitsRetry, 'server veto', true)
+                .having(
+                  (e) => '${e.headers} $e',
+                  'diagnostics',
+                  isNot(contains('sensitive')),
+                ),
+          ),
+        );
+        expect(posts, 1);
+        expect(lists, 2);
+      },
+    );
+  }
+
+  test(
+    'canceling one catalog waiter preserves others and oversized listings are rejected',
+    () async {
+      final ready = Completer<void>();
+      final release = Completer<void>();
+      var oversized = false;
+      final config = await _server((req) async {
+        if (req.uri.path.endsWith('props')) {
+          return {
+            'model_alias': 'm',
+            'modalities': {'video': false},
+          };
+        }
+        if (oversized) return {'data': [], 'padding': 'x' * (8 * 1024 * 1024)};
+        ready.complete();
+        await release.future;
+        return _list('m');
+      });
+      final catalog = config.llamaCatalog!;
+      final first = catalog.refresh(config);
+      await ready.future;
+      final cancel = CancelToken();
+      final second = catalog.refresh(config, cancelToken: cancel);
+      cancel.cancel();
+      await expectLater(second, throwsA(same(cancel.cancelError)));
+      release.complete();
+      expect(await first, isTrue);
+      oversized = true;
+      expect(await catalog.refresh(config), false);
+      expect(catalog.failure, LlamaCppFailure.invalid);
+      expect(config.models, ['m']);
+    },
+  );
+
+  test(
+    'list-only video, a negative property and editing a one-letter worker',
+    () async {
+      var partial = true;
+      final cfg = await _server((req) {
+        if (req.uri.path.endsWith('props')) {
+          if (partial) req.response.statusCode = 404;
+          return {
+            'model_alias': 'm',
+            'modalities': {'video': false},
+          };
+        }
+        return {
+          'data': [
+            {
+              'id': 'm',
+              'architecture': {
+                'input_modalities': ['text', 'video'],
+              },
+            },
+          ],
+        };
+      });
+      final harness = await createBusinessTestHarness();
+      final settings = SettingsProvider(harness.preferences);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      await settings.setProviderConfig(cfg.id, cfg);
+      await cfg.llamaCatalog!.refresh(cfg);
+      expect(
+        ModelSpecResolver.instance.spec(cfg, 'm').supportsVideoInput,
+        true,
+      );
+      partial = false;
+      await cfg.llamaCatalog!.refresh(cfg);
+      expect(
+        ModelSpecResolver.instance.spec(cfg, 'm').supportsVideoInput,
+        false,
+      );
+      final editor = ModelSpecFormController(
+        config: cfg,
+        modelKey: 'm',
+        isNew: false,
+      );
+      addTearDown(editor.dispose);
+      editor.displayNameController.text = 'Worker';
+      editor.setDisplayName('Worker');
+      expect(await editor.save(settings), true);
+      expect(
+        settings.getProviderConfig(cfg.id).modelOverrides['m']['name'],
+        'Worker',
+      );
+    },
+  );
+
   test(
     'reasoning picker follows worker changes without losing saved choices',
     () async {
@@ -227,14 +763,7 @@ void main() {
           };
         }
         bodies.add(jsonDecode(await utf8.decoder.bind(req).join()) as Map);
-        return {
-          'choices': [
-            {
-              'message': {'content': 'ok'},
-              'finish_reason': 'stop',
-            },
-          ],
-        };
+        return _reply;
       });
       Future<Map> send(
         ReasoningRequest request, [
@@ -411,14 +940,7 @@ void main() {
           };
         }
         posts.add(jsonDecode(await utf8.decoder.bind(req).join()) as Map);
-        return {
-          'choices': [
-            {
-              'message': {'content': 'ok'},
-              'finish_reason': 'stop',
-            },
-          ],
-        };
+        return _reply;
       });
       final catalog = config.llamaCatalog!;
       final resolver = ModelSpecResolver.instance;
@@ -571,8 +1093,9 @@ void main() {
       expect(posts.last['temperature'], 0.3);
       expect(posts.last['top_p'], 0.8);
       expect(posts.last['max_tokens'], 12);
-      expect(lists, 2);
-      expect(props, 1);
+      // One cold preparation and a live ID/template check per dispatch.
+      expect(lists, 3);
+      expect(props, 3);
       active = 'GPT-5';
       await expectLater(send(), throwsA(LlamaCppFailure.unavailable));
       expect(posts, hasLength(2));

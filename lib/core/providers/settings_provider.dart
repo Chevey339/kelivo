@@ -8182,8 +8182,15 @@ class ProviderConfig {
     return isModelEnabled(modelId);
   }
 
-  bool isModelEnabled(String modelId) =>
-      models.contains(modelId) && !disabledModels.contains(modelId);
+  bool isModelEnabled(String modelId) {
+    if (disabledModels.contains(modelId)) return false;
+    final catalog = llamaCatalog;
+    if (catalog == null) return _models.contains(modelId);
+    return (catalog.entries.containsKey(modelId) ||
+            modelOverrides.containsKey(modelId)) &&
+        catalog.entries[_wireId(modelId)]?.available == true;
+  }
+
   // Per-model overrides (by logical model key).
   // Each entry may point to an upstream/vendor model id via `apiModelId` so that
   // multiple logical models can share the same backend model with different params.

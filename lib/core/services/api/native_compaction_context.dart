@@ -41,19 +41,30 @@ String nativeCompactionScope(ProviderConfig config) => sha256
 /// Inherit server compaction only on connections that speak Responses. A
 /// conversation can explicitly opt a multi-protocol gateway into this route.
 bool inheritsNativeCompression(ProviderConfig config) =>
-    config.oauthProvider == OAuthProvider.chatgpt ||
-    (ProviderConfig.classify(config.id, explicitType: config.providerType) ==
-            ProviderKind.openai &&
-        (config.useResponseApi == true ||
-            Uri.tryParse(config.baseUrl)?.host == 'api.openai.com'));
+    !config.isLlamaCpp &&
+    (config.oauthProvider == OAuthProvider.chatgpt ||
+        (ProviderConfig.classify(
+                  config.id,
+                  explicitType: config.providerType,
+                ) ==
+                ProviderKind.openai &&
+            (config.useResponseApi == true ||
+                Uri.tryParse(config.baseUrl)?.host == 'api.openai.com')));
 
-ProviderConfig nativeResponsesConfig(ProviderConfig config) => config.copyWith(
-  providerType: ProviderKind.openai,
-  useResponseApi: true,
-  baseUrl: Uri.parse(
-    config.baseUrl,
-  ).replace(path: _basePath(Uri.parse(config.baseUrl).path)).toString(),
-);
+void requireNativeTransport(ProviderConfig config) {
+  if (config.isLlamaCpp) throw StateError('native_compaction_llamacpp');
+}
+
+ProviderConfig nativeResponsesConfig(ProviderConfig config) {
+  requireNativeTransport(config);
+  return config.copyWith(
+    providerType: ProviderKind.openai,
+    useResponseApi: true,
+    baseUrl: Uri.parse(
+      config.baseUrl,
+    ).replace(path: _basePath(Uri.parse(config.baseUrl).path)).toString(),
+  );
+}
 
 bool hasNativeCompaction(List<Map<String, dynamic>> messages) =>
     messages.any((message) => message[nativeCompactionMessageKey] is Map);

@@ -1,3 +1,8 @@
+import '../../../../models/compress_context_options.dart'
+    show isContextLengthError;
+import '../../../network/inline_response.dart';
+import '../../../network/provider_http_exception.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:http/http.dart' as http;
 
 import '../../../../models/model_spec.dart';
@@ -58,11 +63,15 @@ void prepareLlamaCppOverrides(
 /// Standalone servers can answer any model ID with their current worker.
 /// Check immediately before each POST, including retries and tool rounds.
 class LlamaCppChatClient extends http.BaseClient {
-  LlamaCppChatClient(this._inner, this._config, this._id);
+  LlamaCppChatClient(this._inner, this._config, this._model, this._cancel);
 
   final http.Client _inner;
   final ProviderConfig _config;
-  final String _id;
+  final LlamaCppModel _model;
+  final CancelToken _cancel;
+
+  @override
+  void close() => _inner.close();
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -75,18 +84,56 @@ class LlamaCppChatClient extends http.BaseClient {
       request.headers.remove('Authorization');
     }
     final catalog = _config.llamaCatalog!;
-    await catalog.validateModel(_config, _id, request.headers);
+    await catalog.validateModel(
+      _config,
+      _model.id,
+      request.headers,
+      prepared: _model,
+      cancelToken: _cancel,
+    );
+    if (_cancel.isCancelled) throw _cancel.cancelError!;
     final response = await _inner.send(request);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      await response.stream.listen(null).cancel();
-      if (response.statusCode == 400 || response.statusCode == 404) {
-        await catalog.refresh(_config);
-        if (!catalog.entries.containsKey(_id)) {
-          throw LlamaCppFailure.unavailable;
+    final status = response.statusCode;
+    if (status >= 200 && status < 300) return response;
+
+    // Server errors may echo a prompt, an absolute model path or credentials.
+    // Forward only the typed status, retry veto and a known capacity signal.
+    final veto =
+        response.headers['x-should-retry']?.trim().toLowerCase() == 'false';
+    final safe = http.Response(
+      '',
+      status,
+      headers: {if (veto) 'x-should-retry': 'false'},
+    );
+    var reason = status == 413 ? 'request_too_large' : 'request_failed';
+    if (status == 400 || status == 404 || status == 422) {
+      try {
+        final data = await decodeInlineResponseJson(
+          response.stream,
+          maxBytes: 64 * 1024,
+        );
+        final error = data is Map ? data['error'] : null;
+        if (error is Map) {
+          final kinds = {error['type'], error['code']};
+          if (kinds.contains('exceed_context_size_error') ||
+              kinds.contains('context_length_exceeded') ||
+              isContextLengthError(error['message'] ?? '')) {
+            reason = 'context_length_exceeded';
+          } else if (kinds.contains('model_not_found') ||
+              kinds.contains('model_not_available')) {
+            await catalog.refresh(_config, cancelToken: _cancel);
+            throw LlamaCppFailure.unavailable;
+          }
         }
+      } on FormatException {
+        // Invalid, oversized or non-JSON diagnostics still carry a valid status.
+      } on StateError {
+        // An empty error stream has no JSON value.
       }
-      throw http.ClientException('llama.cpp HTTP ${response.statusCode}');
+    } else {
+      await response.stream.listen(null).cancel();
     }
-    return response;
+    if (_cancel.isCancelled) throw _cancel.cancelError!;
+    throw ProviderHttpException(safe, reason);
   }
 }

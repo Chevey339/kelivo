@@ -103,7 +103,7 @@ class OpenAIProvider extends BaseProvider {
   }) async {
     final catalog = cfg.llamaCatalog;
     if (catalog != null) {
-      if (!await catalog.refresh(cfg)) {
+      if (!await catalog.refresh(cfg, cancelToken: cancelToken)) {
         throw catalog.failure ?? StateError('llama.cpp');
       }
       return [for (final id in cfg.models) _resolver.spec(cfg, id)];

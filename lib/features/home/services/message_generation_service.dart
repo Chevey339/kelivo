@@ -1,3 +1,4 @@
+import '../../../core/services/model_spec/llamacpp_discovery.dart';
 import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/tools/view_image_tool.dart';
 import '../../../core/services/tools/generate_image_tool.dart';
@@ -9,6 +10,7 @@ import '../../../core/services/api/providers/zhipu_layout_parsing.dart';
 import '../../../core/models/context_operation.dart';
 import '../../../core/models/image_context.dart';
 import '../../../core/services/api/request_image_context.dart';
+import '../../../core/services/api/chat_api_helpers.dart' show apiModelId;
 import '../../intelligent_ui/host/ui_context_submission.dart';
 import 'package:Kelivo/core/providers/external_mounts_provider.dart';
 import 'dart:async';
@@ -122,6 +124,7 @@ class PreparedGeneration {
   final Object? contextUsageConfiguration;
   final int? contextUsageRevision;
   final RequestImageContext? imageContext;
+  final LlamaCppModel? preparedLlamaModel;
 
   PreparedGeneration({
     required this.apiMessages,
@@ -132,6 +135,7 @@ class PreparedGeneration {
     required this.lastUserImagePaths,
     this.contextUsageConfiguration,
     this.contextUsageRevision,
+    this.preparedLlamaModel,
     this.imageContext,
   });
 }
@@ -828,9 +832,14 @@ class MessageGenerationService {
     final worldBooks = contextProvider.read<WorldBookProvider?>();
     await instructions?.initialize();
     await worldBooks?.initialize();
+    final provider = settings.getProviderConfig(providerKey);
+    final preparedLlamaModel = await provider.llamaCatalog?.prepare(
+      provider,
+      apiModelId(provider, modelId),
+    );
     final configuration = contextUsageConfiguration(
       settings: settings,
-      config: settings.getProviderConfig(providerKey),
+      config: provider,
       providerKey: providerKey,
       modelId: modelId,
       assistant: assistant,
@@ -1009,7 +1018,12 @@ class MessageGenerationService {
           )
         : null;
 
+    if (preparedLlamaModel != null &&
+        !identical(provider, settings.getProviderConfig(providerKey))) {
+      throw LlamaCppFailure.changed;
+    }
     return PreparedGeneration(
+      preparedLlamaModel: preparedLlamaModel,
       apiMessages: apiMessages,
       toolDefs: toolDefs,
       delegationModels: packed.delegationModels,
@@ -1328,6 +1342,7 @@ class MessageGenerationService {
     final bool ocrActive = settings.ocrActive;
 
     return stream_ctrl.GenerationContext(
+      preparedLlamaModel: prepared.preparedLlamaModel,
       assistantMessage: assistantMessage,
       imageContext: prepared.imageContext
         ?..targetMessageId = assistantMessage.id,

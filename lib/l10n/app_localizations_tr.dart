@@ -4087,6 +4087,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Seçilen model artık kullanılamıyor. Devam etmek için başka bir model seçin.';
 
   @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp, OpenAI sunucu tarafı sıkıştırmayı desteklemiyor. Metin özeti kullanmak için bağlam sıkıştırma ayarlarından bu özelliği kapatın. Sunucu tarafında sıkıştırılmış mevcut geçmiş için özgün bağlantıya geri dönün veya özgün mesajların bulunduğu sohbetlerde sıkıştırmayı geri alın.';
+
+  @override
   String get llamaCppChanged =>
       'Keşif sırasında sunucu değişti. Modelleri yenileyin ve tekrar deneyin.';
 

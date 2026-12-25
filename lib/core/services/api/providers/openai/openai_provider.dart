@@ -68,9 +68,6 @@ Stream<StreamChunk> sendOpenAIStream(
   StreamRoundRunner? retryRound,
 }) async* {
   final upstreamModelId = apiModelId(config, modelId);
-  if (config.isLlamaCpp) {
-    client = LlamaCppChatClient(client, config, upstreamModelId);
-  }
   final cacheKey = conversationId?.trim() ?? '';
   final promptCacheKey =
       !config.isLlamaCpp &&

@@ -136,6 +136,7 @@ class _Stream extends Fake implements stream_ctrl.StreamController {}
 
 class _Generation extends Fake implements GenerationController {
   _Generation([this.tools = const []]);
+  bool discoveredWorkspaceTools = false;
   final List<Map<String, dynamic>> tools;
   @override
   ToolCallHandler? buildToolCallHandler(
@@ -159,7 +160,11 @@ class _Generation extends Fake implements GenerationController {
     Assistant? assistant, {
     String? conversationId,
     bool discoverWorkspaceTools = false,
-  }) async => _Routes();
+  }) async {
+    discoveredWorkspaceTools = discoverWorkspaceTools;
+    return _Routes();
+  }
+
   @override
   List<Map<String, dynamic>> buildToolDefinitions(
     SettingsProvider settings,
@@ -1287,6 +1292,74 @@ void main() {
         providerKey: 'Test',
         modelId: 'opaque',
       );
+
+  testWidgets(
+    'cold llama.cpp resolves tool discovery and images before home preparation',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        final previous = HttpOverrides.current;
+        HttpOverrides.global = null;
+        addTearDown(() => HttpOverrides.global = previous);
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((request) async {
+          expect(request.method, 'GET');
+          request.response.write(
+            jsonEncode(
+              request.uri.path.endsWith('/models')
+                  ? {
+                      'data': [
+                        {
+                          'id': 'opaque',
+                          'meta': {'n_ctx': 8192},
+                        },
+                      ],
+                    }
+                  : {
+                      'model_alias': 'opaque',
+                      'modalities': {'vision': true, 'video': true},
+                      'chat_template_caps': {
+                        'supports_tools': true,
+                        'supports_tool_calls': true,
+                      },
+                    },
+            ),
+          );
+          await request.response.close();
+        });
+        await seedUser('current');
+        await settings.setProviderConfig(
+          'Test',
+          settings
+              .getProviderConfig('Test')
+              .copyWith(
+                llamaCpp: true,
+                baseUrl: 'http://127.0.0.1:${server.port}/v1',
+              ),
+        );
+        final service = generation();
+        final request = await prepare(service);
+        expect(request.imageContext!.canImageInput, true);
+        expect(
+          (service.generationController as _Generation)
+              .discoveredWorkspaceTools,
+          true,
+        );
+        expect(request.preparedLlamaModel!.runtime, 8192);
+        expect(
+          service.buildUserImagePaths(
+            input: null,
+            lastUserImagePaths: ['photo.png', 'video.mp4'],
+            settings: settings,
+            providerKey: 'Test',
+            modelId: 'opaque',
+          ),
+          ['photo.png', 'video.mp4'],
+        );
+      });
+    },
+  );
 
   Future<void> append(ChatMessage message) async {
     await repository.putMessage(message);

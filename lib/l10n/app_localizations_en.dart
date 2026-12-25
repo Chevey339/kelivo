@@ -4055,6 +4055,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The selected model is no longer available. Choose another model to continue.';
 
   @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp does not support OpenAI server-side compression. Turn it off in context compression settings to use a text summary. For existing server-side history, switch back to the original connection or undo compression where the originals are available.';
+
+  @override
   String get llamaCppChanged =>
       'The server changed during discovery. Refresh the models and try again.';
 

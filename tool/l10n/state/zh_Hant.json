@@ -1209,6 +1209,7 @@
   "llamaCppServerDefaults": "8b15106572e87cc48cc92f9516658ba2bc75b80a08b58e7c58b4fe15b284cd64",
   "llamaCppReasoningEffort": "08ff510b9e34469e45bac951f79a9eaaba6f0b5064f2a2ed35311dad5d151606",
   "llamaCppUnavailable": "af6cf515e6bd94d5f90e37bf244ebd4fe6fc704e228ceb785bd1e9021fbf8bcd",
+  "llamaCppNativeCompression": "27b8767fd876769e162e86afac77d8751effcb8b0203cd1527ba67710f083480",
   "llamaCppChanged": "10874531e50e175a868a950a9dada6bef33ddb376a17265c1f92fdca0f5b5ccf",
   "llamaCppPartial": "d63b716486b0e4ad7d166a4963b60bf219bd6a2f1787e73c1a60a436647797c3",
   "llamaCppLoading": "87d8eb77d84ac4bfac9e627c4a23f5d72792f6abb4c74967761c6463fac633db",

@@ -3881,6 +3881,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llamaCppUnavailable => '所选模型已不可用，请选择其他模型后继续。';
 
   @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp 不支持 OpenAI 服务端压缩。请在上下文压缩设置中将其关闭，改用文本摘要。如果已有服务端压缩记录，请切回原连接，或在保留原始消息的对话中撤销压缩。';
+
+  @override
   String get llamaCppChanged => '获取模型时服务器发生了变化，请刷新模型列表后重试。';
 
   @override
@@ -23855,6 +23859,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get llamaCppUnavailable => '所选模型已不可用，请选择其他模型后继续。';
+
+  @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp 不支持 OpenAI 服务端压缩。请在上下文压缩设置中将其关闭，改用文本摘要。如果已有服务端压缩记录，请切回原连接，或在保留原始消息的对话中撤销压缩。';
 
   @override
   String get llamaCppChanged => '获取模型时服务器发生了变化，请刷新模型列表后重试。';
@@ -43846,6 +43854,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get llamaCppUnavailable => '所選模型已不再可用。請選擇其他模型以繼續。';
+
+  @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp 不支援 OpenAI 伺服器端壓縮。請在上下文壓縮設定中關閉此功能，以使用文字摘要。若已有伺服器端壓縮的歷史記錄，請切換回原始連線，或在原始內容仍可用時復原壓縮。';
 
   @override
   String get llamaCppChanged => '發現伺服器已變更。請重新整理模型並重試。';
