@@ -2288,6 +2288,16 @@ class BehaviorStartupSettingsPage extends StatelessWidget {
               _iosDivider(context),
               _iosSwitchRow(
                 context,
+                icon: Lucide.Eye,
+                label: l10n.displaySettingsPagePreviewTopicOnLongPressTitle,
+                value: sp.previewTopicOnLongPress,
+                onChanged: (v) => context
+                    .read<SettingsProvider>()
+                    .setPreviewTopicOnLongPress(v),
+              ),
+              _iosDivider(context),
+              _iosSwitchRow(
+                context,
                 icon: Lucide.UnfoldVertical,
                 label: l10n
                     .displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle,

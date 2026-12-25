@@ -58,6 +58,7 @@ import '../controllers/chat_actions.dart';
 import '../utils/model_display_helper.dart';
 import 'assistant_avatar.dart';
 import 'assistant_entry_actions.dart';
+import 'conversation_preview_sheet.dart';
 import 'sidebar_selection_bars.dart';
 import 'sidebar_user_bar.dart';
 import 'mobile_sidebar_entries.dart';
@@ -2793,8 +2794,19 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         selected: _selectedConversationIds.contains(tile.chat.id),
         onToggleSelect: () => _toggleConversationSelected(tile.chat.id),
         onTap: () => _openChat(tile.chat.id),
-        onLongPress: () =>
-            showMobileActionSheet(context, items: _chatActions(tile.chat)),
+        onLongPress: () {
+          final actions = _chatActions(tile.chat);
+          if (!context.read<SettingsProvider>().previewTopicOnLongPress) {
+            showMobileActionSheet(context, items: actions);
+            return;
+          }
+          showConversationPreview(
+            context,
+            conversationId: tile.chat.id,
+            actions: actions,
+            onOpen: () => _openChat(tile.chat.id),
+          );
+        },
         onSecondaryTap: (pos) => showAdaptiveActionMenu(
           context,
           anchor: pos,

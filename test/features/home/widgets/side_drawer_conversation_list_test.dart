@@ -12,8 +12,10 @@ import 'package:Kelivo/core/providers/update_provider.dart';
 import 'package:Kelivo/core/providers/backup_reminder_provider.dart';
 import 'package:Kelivo/core/providers/tag_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Kelivo/core/services/haptics.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/sidebar_layout.dart';
+import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
 import 'package:Kelivo/features/home/widgets/side_drawer.dart';
 import 'package:Kelivo/features/home/widgets/mobile_sidebar_entries.dart';
 import 'package:Kelivo/features/home/widgets/mobile_sidebar_profile_sheet.dart';
@@ -25,6 +27,7 @@ import 'package:Kelivo/features/home/widgets/conversation_title_builder.dart';
 import 'package:Kelivo/features/home/pages/home_mobile_layout.dart';
 import 'package:Kelivo/shared/animations/status_animation.dart';
 import 'package:Kelivo/shared/animations/widgets.dart';
+import 'package:Kelivo/shared/widgets/action_sheet.dart';
 import 'package:Kelivo/shared/widgets/interactive_drawer.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
@@ -60,6 +63,7 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 
 class _TestChatService extends ChatService {
   final List<String> timelineCalls = <String>[];
+  Future<void> timelineLoad = Future.value();
   int notifyCount = 0;
   List<Conversation>? _stubConversations;
   int? _stubRevision;
@@ -121,7 +125,7 @@ class _TestChatService extends ChatService {
     int limit = 40,
   }) {
     timelineCalls.add(conversationId);
-    return super.loadTimelinePage(
+    final load = super.loadTimelinePage(
       conversationId,
       beforeRevisionId: beforeRevisionId,
       afterRevisionId: afterRevisionId,
@@ -129,6 +133,8 @@ class _TestChatService extends ChatService {
       fromStart: fromStart,
       limit: limit,
     );
+    timelineLoad = load;
+    return load;
   }
 }
 
@@ -338,13 +344,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  Future<void> openChatMenu(WidgetTester tester, String title) async {
-    final tile = find.text(title);
+  Future<void> openChatMenu(
+    WidgetTester tester,
+    _TestChatService service,
+    String title,
+  ) async {
+    final tile = find.descendant(
+      of: find.byType(SideDrawer.debugChatTileType),
+      matching: find.text(title),
+    );
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       await tester.tap(tile, buttons: kSecondaryMouseButton);
     } else {
       await tester.longPress(tile);
     }
+    // Closing the service would wait forever for a read left unfinished.
+    await finishHomeIo(tester, service.timelineLoad);
     await tester.pumpAndSettle();
   }
 
@@ -367,7 +382,7 @@ void main() {
         bool removeDrawer = false,
       }) async {
         final tile = find.text(source.title);
-        await openChatMenu(tester, source.title);
+        await openChatMenu(tester, service, source.title);
         await tester.tap(find.text(l10n.sideDrawerMenuCopy));
         await tester.pumpAndSettle();
         expect(find.text(l10n.sideDrawerCopySucceeded), findsNothing);
@@ -456,7 +471,7 @@ void main() {
 
       service.setCurrentConversation(moved.id);
       await tester.pump();
-      await openChatMenu(tester, 'Moved topic');
+      await openChatMenu(tester, service, 'Moved topic');
       await tester.runAsync(
         () => tester.tap(find.text(l10n.sideDrawerMenuMoveTo)),
       );
@@ -468,7 +483,7 @@ void main() {
       expect(selected, [(deleted.id, true)]);
       expect(find.text('Moved topic'), findsNothing);
 
-      await openChatMenu(tester, 'Deleted topic');
+      await openChatMenu(tester, service, 'Deleted topic');
       await tester.runAsync(
         () => tester.tap(find.text(l10n.sideDrawerMenuDelete)),
       );
@@ -497,6 +512,101 @@ void main() {
     variant: const TargetPlatformVariant({
       TargetPlatform.android,
       TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
+    'long press previews the topic and tapping the preview opens it',
+    (tester) async {
+      final service = createService();
+      late Conversation topic;
+      late String messageId;
+      await tester.runAsync(() async {
+        await service.init();
+        topic = await service.createConversation(title: 'Previewed topic');
+        messageId = (await service.addMessage(
+          conversationId: topic.id,
+          role: 'user',
+          content: 'What is in here?',
+        )).id;
+      });
+      final drawer = InteractiveDrawerController();
+      addTearDown(drawer.dispose);
+      String? opened;
+      await pumpDrawer(
+        tester,
+        service,
+        mobileDrawer: drawer,
+        onSelectConversation: (id, {closeDrawer = true}) => opened = id,
+      );
+      await drawer.open();
+      await tester.pumpAndSettle();
+      final message = find.byKey(
+        ValueKey('user-message-text-bubble:$messageId'),
+      );
+      // Loading the settings turned haptics back on; tests have no plugin.
+      Haptics.setEnabled(false);
+      addTearDown(() => Haptics.setEnabled(true));
+      expect(message, findsNothing);
+
+      await tester.longPress(
+        find.descendant(
+          of: find.byType(SideDrawer.debugChatTileType),
+          matching: find.text('Previewed topic'),
+        ),
+      );
+      await pumpHomeUntil(tester, () => message.evaluate().isNotEmpty);
+      expect(opened, isNull);
+      await tester.tapAt(tester.getCenter(message));
+      await tester.pumpAndSettle();
+      expect(opened, topic.id);
+      expect(message, findsNothing);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    'long press shows only the menu when the preview is off',
+    (tester) async {
+      final service = createService();
+      late SettingsProvider settings;
+      await tester.runAsync(() async {
+        await service.init();
+        final topic = await service.createConversation(title: 'Plain topic');
+        await service.addMessage(
+          conversationId: topic.id,
+          role: 'user',
+          content: 'What is in here?',
+        );
+        settings = SettingsProvider(createBusinessTestPreferences());
+        await settings.loaded;
+        await settings.setPreviewTopicOnLongPress(false);
+      });
+      addTearDown(settings.dispose);
+      final drawer = InteractiveDrawerController();
+      addTearDown(drawer.dispose);
+      await pumpDrawer(
+        tester,
+        service,
+        mobileDrawer: drawer,
+        settingsProvider: settings,
+      );
+      await drawer.open();
+      await tester.pumpAndSettle();
+      Haptics.setEnabled(false);
+      addTearDown(() => Haptics.setEnabled(true));
+
+      await openChatMenu(tester, service, 'Plain topic');
+      expect(find.byType(ActionSheetBody), findsOneWidget);
+      expect(find.byType(ChatMessageWidget), findsNothing);
+      expect(service.timelineCalls, isEmpty);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
     }),
   );
 
