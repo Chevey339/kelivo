@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/models/image_edit_document.dart';
+import '../../../core/utils/multimodal_input_utils.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/responsive/screen_type_helper.dart';
 import '../../../shared/widgets/ios_tactile.dart';
@@ -1135,6 +1136,20 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
               _l.imageEditorProcessFailed,
               style: const TextStyle(color: Colors.white70),
             ),
+            if (isHeifMime(
+              inferMediaMimeFromSource(_image.sourcePath ?? _image.path),
+            ))
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
+                child: Text(
+                  _l.imageEditorHeifHint,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ),
             const SizedBox(height: 16),
             Row(
               mainAxisSize: MainAxisSize.min,

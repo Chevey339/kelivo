@@ -4982,7 +4982,7 @@
   "imageSettingsPageCustomQualityTitle": "Compression Quality",
   "imageSettingsPageCompressTransparentTitle": "Compress Transparent & Animated Images",
   "imageSettingsPageCompressTransparentSubtitle": "When enabled, transparent PNG, GIF, and similar formats are compressed; transparent areas become white and animations keep only the first frame.",
-  "imageSettingsPageFooter": "Compression happens when images are added. Previously saved or sent images are not affected. Compressed images are sent as JPEG files.",
+  "imageSettingsPageFooter": "Compression applies when you add images. Saved images stay unchanged. Compressed images use JPEG. HEIC and HEIF photos may get larger. Choose Original to keep their format.",
   "imageSettingsPageSendSectionTitle": "Sending",
   "imageSettingsPageMarkdownImageLinksTitle": "Send Markdown image links as images",
   "imageSettingsPageMarkdownImageLinksSubtitle": "When enabled, an ![alt](url) link in your message text is sent to vision models as an image. When off it stays plain text. Images you attach yourself are always sent as images.",
@@ -17631,7 +17631,7 @@
     "description": "Toggle subtitle explaining that transparent PNG/GIF etc. get compressed, transparency becomes white, and animations keep only the first frame."
   },
   "@imageSettingsPageFooter": {
-    "description": "Footer note under the quality section explaining compression happens on image add, existing images are unaffected, and compressed images are sent as JPEG."
+    "description": "Footer below upload image quality. Explain when JPEG compression applies, possible HEIC/HEIF size growth and the Original option for keeping the format. No placeholders."
   },
   "@imageSettingsPageSendSectionTitle": {
     "description": "Section header for image sending options on the image settings page."
@@ -23971,6 +23971,10 @@
   "imageEditorDiscard": "Discard",
   "@imageEditorDiscard": {
     "description": "In the full-screen draft image editor: Discard control or status for editing draft image pixels."
+  },
+  "imageEditorHeifHint": "Choose Original in image settings and attach the photo again, or choose a JPEG or PNG.",
+  "@imageEditorHeifHint": {
+    "description": "Recovery hint below the draft image editor error when HEIC or HEIF processing fails. Original refers to the upload image quality option. No placeholders."
   },
   "imageEditorProcessFailed": "Couldn't process image",
   "@imageEditorProcessFailed": {

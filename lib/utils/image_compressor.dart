@@ -1,9 +1,13 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:downsize/downsize.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/services/tool_image.dart';
+import '../core/utils/multimodal_input_utils.dart';
+import 'heif_codec.dart';
 import 'svg_image_provider.dart';
 import 'upload_dedupe.dart';
 
@@ -24,6 +28,21 @@ class ImageCompressConfig {
 class ImageCompressor {
   static const int kMinBytesToCompress = 64 * 1024;
 
+  @visibleForTesting
+  static HeifCodec heifCodec = const HeifCodec();
+
+  static Future<Uint8List> _readSource(
+    File file,
+    ImageCompressConfig config,
+  ) async {
+    if (config.enabled &&
+        await file.length() > ToolImage.maxFileBytes &&
+        isHeifMime(await sniffMimeFromFile(file.path))) {
+      throw const FormatException('HEIF file too large');
+    }
+    return file.readAsBytes();
+  }
+
   /// Keeps the imported pixels as an edit baseline without making our own
   /// source copy look like a shared upload during a second dedupe pass.
   static Future<({UploadWrite source, UploadWrite? image})?> prepareForEditing(
@@ -39,7 +58,7 @@ class ImageCompressor {
       final svg = p.extension(sourcePath).toLowerCase() == '.svg';
       final bytes = svg
           ? await SvgImageProvider(file.absolute.path).pngBytes(scale: 1)
-          : await file.readAsBytes();
+          : await _readSource(file, config);
       final source =
           !svg &&
               (ownsSource || reuseSourceInPlace) &&
@@ -52,10 +71,20 @@ class ImageCompressor {
               asJpeg: false,
             );
       try {
+        if (renderEdits != null &&
+            config.enabled &&
+            _requiresJpeg(bytes, sourcePath) &&
+            !isHeifMime(sniffMimeFromBytes(bytes))) {
+          throw const FormatException('Unsupported HEIF image');
+        }
         if (renderEdits != null) {
           return (source: source, image: await renderEdits(source.path));
         }
-        final compressed = await compressBytes(bytes, config);
+        final compressed = await compressBytes(
+          bytes,
+          config,
+          sourcePath: source.path,
+        );
         if (compressed == null) return (source: source, image: source);
         final image = await _writeToUploadDir(
           sourcePath,
@@ -78,9 +107,8 @@ class ImageCompressor {
 
   /// Compresses [srcPath] into [dir].
   ///
-  /// Images that are skipped, fail to decode, or would grow are copied
-  /// unchanged; an image whose bytes are already stored in [dir] is reused.
-  /// Returns `null` only when the source cannot be persisted.
+  /// Optional compression may keep the original. Required HEIF conversion
+  /// instead returns null on failure so the draft remains recoverable.
   static Future<UploadWrite?> compressToUploadDir(
     String srcPath,
     Directory dir,
@@ -89,17 +117,28 @@ class ImageCompressor {
   }) async {
     Uint8List? originalBytes;
     try {
-      originalBytes = await File(srcPath).readAsBytes();
-      if (reuseSourceInPlace && _inDirectory(srcPath, dir)) {
-        final compressed = await compressBytes(originalBytes, config);
-        if (compressed == null) return UploadWrite(srcPath, reused: true);
-        return await _writeToUploadDir(srcPath, dir, compressed, asJpeg: true);
+      originalBytes = await _readSource(File(srcPath), config);
+      final compressed = await compressBytes(
+        originalBytes,
+        config,
+        sourcePath: srcPath,
+      );
+      if (compressed == null &&
+          reuseSourceInPlace &&
+          _inDirectory(srcPath, dir)) {
+        return UploadWrite(srcPath, reused: true);
       }
-      return await storeEncodedImage(srcPath, dir, originalBytes, config);
+      return await _writeToUploadDir(
+        srcPath,
+        dir,
+        compressed ?? originalBytes,
+        asJpeg: compressed != null,
+      );
     } catch (error, stackTrace) {
       debugPrint('[ImageCompressor] Failed to compress $srcPath: $error');
       debugPrintStack(stackTrace: stackTrace);
-      if (originalBytes != null) {
+      if (originalBytes != null &&
+          !(config.enabled && _requiresJpeg(originalBytes, srcPath))) {
         try {
           return await _writeToUploadDir(
             srcPath,
@@ -120,6 +159,25 @@ class ImageCompressor {
   static bool _inDirectory(String path, Directory directory) =>
       p.equals(File(path).absolute.parent.path, directory.absolute.path);
 
+  /// Use the same single JPEG pass for a rendered HEIF edit as for import.
+  static Future<UploadWrite> storeHeifEdit(
+    ui.Image image,
+    Directory directory,
+    ImageCompressConfig config,
+  ) async {
+    final bytes = await heifCodec.jpeg(
+      image,
+      config.quality,
+      config.maxLongEdge,
+    );
+    return _writeToUploadDir(
+      'edit_${DateTime.now().microsecondsSinceEpoch}.jpg',
+      directory,
+      bytes,
+      asJpeg: true,
+    );
+  }
+
   /// Persists already encoded pixels without introducing a second owner for
   /// the file that this operation just created.
   static Future<UploadWrite> storeEncodedImage(
@@ -137,12 +195,35 @@ class ImageCompressor {
     );
   }
 
-  /// Returns a smaller JPEG, or `null` when compression should be skipped.
+  static bool _requiresJpeg(Uint8List bytes, String? path) {
+    final mime =
+        sniffMimeFromBytes(bytes) ?? inferMediaMimeFromSource(path ?? '');
+    return isHeifMime(mime) ||
+        mime == 'image/heic-sequence' ||
+        mime == 'image/heif-sequence';
+  }
+
+  /// Ordinary compression is optional. For HEIF even a tiny source or a
+  /// larger JPEG must be converted, and a failed conversion must propagate.
   static Future<Uint8List?> compressBytes(
     Uint8List bytes,
-    ImageCompressConfig config,
-  ) async {
-    if (!config.enabled || bytes.lengthInBytes < kMinBytesToCompress) {
+    ImageCompressConfig config, {
+    String? sourcePath,
+  }) async {
+    if (!config.enabled) return null;
+    if (_requiresJpeg(bytes, sourcePath)) {
+      if (!isHeifMime(sniffMimeFromBytes(bytes)) ||
+          bytes.length > ToolImage.maxFileBytes) {
+        throw const FormatException('Unsupported HEIF image');
+      }
+      return heifCodec.convert(
+        bytes,
+        sourcePath,
+        config.quality,
+        config.maxLongEdge,
+      );
+    }
+    if (bytes.lengthInBytes < kMinBytesToCompress) {
       return null;
     }
 
@@ -173,7 +254,22 @@ class ImageCompressor {
       await dir.create(recursive: true);
     }
 
-    final originalName = p.basename(srcPath);
+    // A picker can return JPEG pixels under a HEIC name or vice versa.
+    var originalName = p.basename(srcPath);
+    if (!asJpeg) {
+      final mime = sniffMimeFromBytes(bytes);
+      final heifName = isHeifMime(inferMediaMimeFromSource(originalName));
+      final extension = switch (mime) {
+        'image/heic' => '.heic',
+        'image/heif' => '.heif',
+        'image/jpeg' when heifName => '.jpg',
+        'image/png' when heifName => '.png',
+        _ => null,
+      };
+      if (extension != null) {
+        originalName = p.setExtension(originalName, extension);
+      }
+    }
     final baseName = p.basenameWithoutExtension(originalName);
     final outputName = asJpeg
         ? '${baseName.isEmpty ? 'image' : baseName}.jpg'

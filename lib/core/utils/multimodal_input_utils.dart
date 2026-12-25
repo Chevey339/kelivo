@@ -132,6 +132,8 @@ String inferMediaMimeFromSource(String source, {String fallbackMime = ''}) {
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
     return 'image/jpeg';
   }
+  if (lower.endsWith('.heic')) return 'image/heic';
+  if (lower.endsWith('.heif')) return 'image/heif';
   if (lower.endsWith('.png')) return 'image/png';
   if (lower.endsWith('.webp')) return 'image/webp';
   if (lower.endsWith('.gif')) return 'image/gif';
@@ -369,7 +371,7 @@ Future<String?> sniffMimeFromFile(String path) async {
     try {
       final length = await raf.length();
       if (length <= 0) return null;
-      final toRead = length < 16 ? length : 16;
+      final toRead = length < 512 ? length : 512;
       final bytes = await raf.read(toRead);
       if (bytes.length >= 4 &&
           ByteData.sublistView(bytes).getUint32(0) == 0x1a45dfa3 &&
@@ -443,6 +445,37 @@ bool _audioOnlyWebM(Uint8List bytes) {
   return scan(bytes.length, 0);
 }
 
+bool isHeifMime(String? mime) => mime == 'image/heic' || mime == 'image/heif';
+
+/// ISO BMFF brands are confined to ftyp. The minor version is not a brand.
+/// A sequence or AVIF can also advertise compatibility with mif1 stills.
+String? _isoImageMime(Uint8List bytes) {
+  if (bytes.length < 16 || String.fromCharCodes(bytes, 4, 8) != 'ftyp') {
+    return null;
+  }
+  final size = ByteData.sublistView(bytes).getUint32(0);
+  if (size < 16 || size > bytes.length || size > 512 || size % 4 != 0) {
+    return null;
+  }
+  const heic = {'heic', 'heix', 'heim', 'heis'};
+  const sequences = {'hevc', 'hevx', 'hevm', 'hevs'};
+  final major = String.fromCharCodes(bytes, 8, 12);
+  if (!heic.contains(major) &&
+      !sequences.contains(major) &&
+      !const {'mif1', 'msf1', 'avif', 'avis'}.contains(major)) {
+    return null;
+  }
+  final brands = {
+    major,
+    for (var i = 16; i < size; i += 4) String.fromCharCodes(bytes, i, i + 4),
+  };
+  if (brands.contains('avif') || brands.contains('avis')) return 'image/avif';
+  if (brands.any(sequences.contains)) return 'image/heic-sequence';
+  if (brands.contains('msf1')) return 'image/heif-sequence';
+  if (brands.any(heic.contains)) return 'image/heic';
+  return 'image/heif';
+}
+
 String? sniffMimeFromBytes(Uint8List bytes) {
   if (bytes.length >= 3 &&
       bytes[0] == 0xFF &&
@@ -482,5 +515,5 @@ String? sniffMimeFromBytes(Uint8List bytes) {
       bytes[3] == 0x46) {
     return 'application/pdf';
   }
-  return null;
+  return _isoImageMime(bytes);
 }
