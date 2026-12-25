@@ -106,6 +106,8 @@ class _DisplaySettingsBody extends StatelessWidget {
                   _RowDivider(),
                   _ToggleRowShowThinkingCards(),
                   _RowDivider(),
+                  _ToggleRowShowThinkingTranslation(),
+                  _RowDivider(),
                   _ToggleRowShowToolCards(),
                   _RowDivider(),
                   _ChatImageDisplayRows(),
@@ -2798,6 +2800,24 @@ class _ToggleRowShowThinkingCards extends StatelessWidget {
       value: sp.showThinkingCards,
       onChanged: (v) =>
           context.read<SettingsProvider>().setShowThinkingCards(v),
+    );
+  }
+}
+
+class _ToggleRowShowThinkingTranslation extends StatelessWidget {
+  const _ToggleRowShowThinkingTranslation();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
+    return _ToggleRow(
+      label: l10n.displaySettingsShowThinkingTranslation,
+      tip: l10n.displaySettingsThinkingTranslationHint,
+      value: settings.showThinkingTranslation,
+      onChanged: settings.showThinkingCards
+          ? settings.setShowThinkingTranslation
+          : null,
     );
   }
 }

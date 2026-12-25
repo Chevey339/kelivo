@@ -7,8 +7,14 @@ import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/database/usage_ledger_repository.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/features/chat/models/message_token_usage.dart';
+import 'package:Kelivo/features/home/controllers/stream_controller.dart';
+import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
+import '../../support/business_test_harness.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/token_usage.dart';
+import 'package:Kelivo/core/models/time_pricing.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/models/media_pricing.dart';
 import 'package:Kelivo/core/models/usage_event.dart';
@@ -459,7 +465,7 @@ void main() {
       final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
       final costs = events.map((e) => price.micros(e.usage).round());
       expect(rows.reversed.map((r) => r.costMicros), costs);
-      expect(rows.reversed.map((r) => r.priceThreshold(price)), [
+      expect(rows.reversed.map((r) => r.priceDetails(price)?.threshold), [
         0,
         0,
         0,
@@ -483,7 +489,7 @@ void main() {
           ),
         ],
       );
-      expect(rows.first.priceThreshold(differentPrice), isNull);
+      expect(rows.first.priceDetails(differentPrice), isNull);
       expect(
         (await stats()).days.single.costMicros,
         costs.reduce((a, b) => a + b),
@@ -599,6 +605,203 @@ void main() {
       expect(
         rows.where((r) => r.purpose == UsagePurpose.toolRound),
         hasLength(1),
+      );
+    },
+  );
+
+  test(
+    'timed repricing uses each live or imported request and rebuilds daily totals',
+    () async {
+      final peak = DateTime(2026, 12, 24, 11, 59);
+      final low = DateTime(2026, 12, 24, 12);
+      final schedule = TimePricing(
+        enabled: true,
+        periods: [
+          PricePeriod(start: 540, end: 720, weekdays: {4}, factor: 2),
+        ],
+      );
+      final price = UsagePrice(
+        input: 1,
+        output: 4,
+        cacheRead: 0,
+        cacheWrite: 0,
+        currency: 'USD',
+        schedule: schedule,
+      );
+      await ledger.insertAll([
+        event(at: peak, cost: null),
+        event(at: low, cost: 5),
+      ]);
+      final rounds = [
+        for (final t in [peak, low])
+          TokenUsage(
+            promptTokens: 1000,
+            completionTokens: 100,
+            dispatchedAtMicros: t.microsecondsSinceEpoch,
+          ),
+      ];
+      await put(
+        [Conversation(id: 'c1', title: 'Test', createdAt: day, updatedAt: day)],
+        [
+          ChatMessage(
+            id: 'm',
+            role: 'assistant',
+            conversationId: 'c1',
+            providerId: 'p1',
+            modelId: 'm1',
+            promptTokens: 2000,
+            completionTokens: 200,
+            requestCount: 2,
+            requestUsages: rounds,
+          ),
+          ChatMessage(
+            id: 's',
+            role: 'assistant',
+            conversationId: 'c1',
+            providerId: 'p1',
+            modelId: 'm1',
+            promptTokens: 1000,
+            completionTokens: 100,
+            requestCount: 1,
+            finishUsage: rounds.first,
+          ),
+        ],
+      );
+      await ledger.backfillFromMessages();
+      await ledger.reprice(
+        dayStart: null,
+        dayEnd: null,
+        priceOf: (_, _) => price,
+        onlyMissing: true,
+      );
+      final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(rows.reversed.map((r) => r.costMicros), [
+        2800,
+        5,
+        2800,
+        2800,
+        1400,
+      ]);
+      expect(rows.last.priceDetails(price)?.period?.factor, 2);
+      expect(
+        (await stats()).days.fold<int>(0, (n, r) => n + r.costMicros),
+        9805,
+      );
+      final fixed = UsagePrice.perRequest(
+        micros: 10,
+        currency: 'USD',
+        schedule: schedule,
+      );
+      await ledger.reprice(
+        dayStart: null,
+        dayEnd: null,
+        priceOf: (_, _) => fixed,
+      );
+      expect((await stats()).days.fold<int>(0, (n, r) => n + r.costMicros), 80);
+    },
+  );
+
+  test(
+    'retry counts are not charges and resuming preserves served zero-token rounds',
+    () async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      final peak = DateTime(2026, 12, 24, 11, 59);
+      final low = DateTime(2026, 12, 24, 12);
+      final price = UsagePrice.perRequest(
+        micros: 10000,
+        currency: 'CNY',
+        schedule: TimePricing(
+          enabled: true,
+          periods: [
+            PricePeriod(start: 540, end: 720, weekdays: {4}, factor: 2),
+          ],
+        ),
+      );
+      final messages = <ChatMessage>[];
+      for (final resumed in [false, true]) {
+        final before = ChatMessage(
+          id: resumed ? 'resumed' : 'retried',
+          conversationId: 'c1',
+          role: 'assistant',
+          providerId: 'p1',
+          modelId: 'm1',
+          timestamp: peak,
+          requestCount: resumed ? 1 : 0,
+          finishUsage: resumed
+              ? TokenUsage(
+                  promptTokens: 0,
+                  completionTokens: 0,
+                  dispatchedAtMicros: peak.microsecondsSinceEpoch,
+                )
+              : null,
+        );
+        final state = StreamingState(
+          GenerationContext(
+            assistantMessage: before,
+            apiMessages: const [],
+            userImagePaths: const [],
+            providerKey: 'p1',
+            modelId: 'm1',
+            assistant: null,
+            settings: settings,
+            config: settings.getProviderConfig('p1'),
+            toolDefs: const [],
+            supportsReasoning: false,
+            enableReasoning: false,
+            streamOutput: true,
+            isContinuation: resumed,
+          ),
+        );
+        if (!resumed) state.recordRequestDispatch();
+        state.recordRequestDispatch();
+        state.recordStreamArrival(
+          Usage(
+            TokenUsage(
+              promptTokens: 100,
+              dispatchedAtMicros: low.microsecondsSinceEpoch,
+            ),
+            startsRequest: true,
+          ),
+        );
+        final message = ChatMessage.fromJson(
+          before
+              .copyWith(
+                promptTokens: 100,
+                requestCount: state.requestCount,
+                requestUsages: state.requestUsages,
+                finishUsage: state.usage,
+              )
+              .toJson(),
+        );
+        expect(message.requestCount, 2);
+        expect(message.requestUsages, hasLength(resumed ? 2 : 1));
+        expect(
+          MessageTokenUsage.fromMessage(
+            message,
+          ).costForScope(true, price)!.amount,
+          resumed ? '¥0.03' : '¥0.01',
+        );
+        messages.add(message);
+        // A further unserved dispatch clears the final usage marker, but
+        // the previously billed requests must still survive an export.
+        state.recordRequestDispatch();
+        expect(state.usage, isNull);
+        expect(
+          state.requestUsages.map((r) => r.dispatchedAtMicros),
+          message.requestUsages.map((r) => r.dispatchedAtMicros),
+        );
+      }
+      await put([
+        Conversation(id: 'c1', title: 'Test', createdAt: day, updatedAt: day),
+      ], messages);
+      await ledger.backfillFromMessages();
+      await ledger.priceBackfillOnce((_, _) => price);
+      final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(
+        rows.map((r) => r.costMicros),
+        unorderedEquals([10000, 20000, 10000]),
       );
     },
   );

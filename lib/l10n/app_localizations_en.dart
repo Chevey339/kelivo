@@ -4191,6 +4191,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelSpecFormAudioMode => 'Audio';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return 'Send audio to $host?';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      'When you use this model, audio attachments from the current message and chat history will be sent to this third-party provider. This experimental feature may not work and may cost extra. Enable it only if you trust the provider.';
+
+  @override
   String get modelSpecFormVideoMode => 'Video';
 
   @override
@@ -4498,6 +4507,148 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get modelSpecFormInvalidPriceTier =>
       'Use a different positive whole number for each threshold. Enter non-negative input and output prices for every tier, including the base price.';
+
+  @override
+  String get timePricingTitle => 'Time-based pricing';
+
+  @override
+  String get timePricingEnabled => 'Enable time-based pricing';
+
+  @override
+  String timePricingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count periods',
+      one: '1 period',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingZone => 'Billing time zone';
+
+  @override
+  String get timePricingLocal => 'Device time zone';
+
+  @override
+  String get timePricingBeijing => 'Beijing';
+
+  @override
+  String get timePricingSearch => 'Search cities or time zones';
+
+  @override
+  String get timePricingPeriods => 'Pricing periods';
+
+  @override
+  String get timePricingAdd => 'Add period';
+
+  @override
+  String get timePricingEdit => 'Edit period';
+
+  @override
+  String get timePricingRemove => 'Delete period';
+
+  @override
+  String get timePricingRemoved => 'Period deleted';
+
+  @override
+  String get timePricingInactive =>
+      'All requests use the regular price. Turning this off keeps your periods.';
+
+  @override
+  String get timePricingHint =>
+      'The time each request is sent determines its rate. Outside these periods and on excluded dates, regular prices apply.';
+
+  @override
+  String get timePricingEmpty =>
+      'Add at least one period or turn off time-based pricing.';
+
+  @override
+  String get timePricingExcluded => 'Excluded dates';
+
+  @override
+  String get timePricingExcludeHint =>
+      'Select dates to charge the regular price all day, such as public holidays.';
+
+  @override
+  String timePricingDates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingStart => 'Start time';
+
+  @override
+  String get timePricingEnd => 'End time';
+
+  @override
+  String get timePricingNoZones => 'No matching time zones';
+
+  @override
+  String get timePricingNextDay => 'Next day';
+
+  @override
+  String get timePricingNightHint =>
+      'Choose the days on which the period starts. It ends the following day.';
+
+  @override
+  String get timePricingWeekdays => 'Mon–Fri';
+
+  @override
+  String get timePricingWeekend => 'Sat–Sun';
+
+  @override
+  String get timePricingFactor => 'Price multiplier';
+
+  @override
+  String get timePricingFactorHint =>
+      'Use 2 for twice the regular price or 0.5 for half price.';
+
+  @override
+  String get timePricingInvalidFactor => 'Enter a non-negative multiplier.';
+
+  @override
+  String get timePricingSelectDay => 'Select at least one day.';
+
+  @override
+  String get timePricingEqualTimes => 'Start and end times must differ.';
+
+  @override
+  String timePricingOverlap(String period) {
+    return 'Overlaps $period. Change the time or days.';
+  }
+
+  @override
+  String get timePricingPreview => 'Cost preview';
+
+  @override
+  String get timePricingTime => 'Request time';
+
+  @override
+  String get timePricingRegular => 'Regular price';
+
+  @override
+  String get timePricingMissing => 'Set a model price to preview the cost.';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return '$input in · $output out';
+  }
+
+  @override
+  String get timePricingInvalidTokens =>
+      'Use whole, non-negative token counts. Cache hits cannot exceed input.';
+
+  @override
+  String get timePricingSampleHint =>
+      'This preview uses the model’s listed prices. It sends no requests and does not affect usage statistics.';
 
   @override
   String get tokenUsagePriceTier => 'Pricing tier';
@@ -5937,6 +6088,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get displaySettingsPageShowThinkingCardsSubtitle =>
       'When off, thinking-process cards are hidden in chat.';
+
+  @override
+  String get displaySettingsShowThinkingTranslation =>
+      'Show thinking translation button';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      'Show a translate button after each thinking step. Only tapping it sends that step to the translation model.';
+
+  @override
+  String get reasoningTranslationStart => 'Translate this thinking step';
+
+  @override
+  String get reasoningTranslationCollapse => 'Hide translation';
+
+  @override
+  String get reasoningTranslationExpand => 'Show translation';
+
+  @override
+  String get reasoningTranslationRetry => 'Translate again';
 
   @override
   String get displaySettingsPageShowToolCardsTitle => 'Show Tool Cards';

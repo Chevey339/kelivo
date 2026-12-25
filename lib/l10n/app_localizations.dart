@@ -7609,6 +7609,18 @@ abstract class AppLocalizations {
   /// **'Audio'**
   String get modelSpecFormAudioMode;
 
+  /// Confirmation title when enabling audio input for an Astra model on a third-party Responses API in the model editor. {host} is the domain of the configured provider that will receive recordings.
+  ///
+  /// In en, this message translates to:
+  /// **'Send audio to {host}?'**
+  String modelSpecFormRelayAudioTitle(String host);
+
+  /// Privacy, compatibility and cost warning shown before the user enables experimental audio input for a third-party Responses API in the model editor. Audio includes previous recordings sent again as chat context.
+  ///
+  /// In en, this message translates to:
+  /// **'When you use this model, audio attachments from the current message and chat history will be sent to this third-party provider. This experimental feature may not work and may cost extra. Enable it only if you trust the provider.'**
+  String get modelSpecFormRelayAudioMessage;
+
   /// Checkbox label for the Video modality in the model spec form, toggling video as an input or output.
   ///
   /// In en, this message translates to:
@@ -8154,6 +8166,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use a different positive whole number for each threshold. Enter non-negative input and output prices for every tier, including the base price.'**
   String get modelSpecFormInvalidPriceTier;
+
+  /// Model time-based pricing. Row in the model price editor, subpage title and label for the applied rate in usage details.
+  ///
+  /// In en, this message translates to:
+  /// **'Time-based pricing'**
+  String get timePricingTitle;
+
+  /// Model time-based pricing. Switch. Turning it off retains the saved periods.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable time-based pricing'**
+  String get timePricingEnabled;
+
+  /// Model time-based pricing. Summary of enabled pricing periods on the model editor row. Count is the number of periods.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 period} other{{count} periods}}'**
+  String timePricingCount(int count);
+
+  /// Model time-based pricing. Time zone in which all rules and excluded dates apply.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing time zone'**
+  String get timePricingZone;
+
+  /// Model time-based pricing. Time zone option following the device's current clock.
+  ///
+  /// In en, this message translates to:
+  /// **'Device time zone'**
+  String get timePricingLocal;
+
+  /// Model time-based pricing. Friendly display name for the Asia/Shanghai time zone.
+  ///
+  /// In en, this message translates to:
+  /// **'Beijing'**
+  String get timePricingBeijing;
+
+  /// Model time-based pricing. Search prompt in the billing time zone picker. Accepts a city or IANA identifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Search cities or time zones'**
+  String get timePricingSearch;
+
+  /// Model time-based pricing. Heading of the list of weekly price rules.
+  ///
+  /// In en, this message translates to:
+  /// **'Pricing periods'**
+  String get timePricingPeriods;
+
+  /// Model time-based pricing. Action to add a recurring time range and price multiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Add period'**
+  String get timePricingAdd;
+
+  /// Model time-based pricing. Title of the form for changing a pricing period.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit period'**
+  String get timePricingEdit;
+
+  /// Model time-based pricing. Action to delete the current pricing period.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete period'**
+  String get timePricingRemove;
+
+  /// Model time-based pricing. Confirmation with an undo action after removing a pricing period.
+  ///
+  /// In en, this message translates to:
+  /// **'Period deleted'**
+  String get timePricingRemoved;
+
+  /// Model time-based pricing. Shown below the switch while time-based pricing is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'All requests use the regular price. Turning this off keeps your periods.'**
+  String get timePricingInactive;
+
+  /// Model time-based pricing. Explanation under the pricing periods. Each model call is priced independently.
+  ///
+  /// In en, this message translates to:
+  /// **'The time each request is sent determines its rate. Outside these periods and on excluded dates, regular prices apply.'**
+  String get timePricingHint;
+
+  /// Model time-based pricing. Validation when enabled without any periods.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one period or turn off time-based pricing.'**
+  String get timePricingEmpty;
+
+  /// Model time-based pricing. Row and calendar title for dates that always use regular prices.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded dates'**
+  String get timePricingExcluded;
+
+  /// Model time-based pricing. Instructions above the calendar for manually excluding dates.
+  ///
+  /// In en, this message translates to:
+  /// **'Select dates to charge the regular price all day, such as public holidays.'**
+  String get timePricingExcludeHint;
+
+  /// Model time-based pricing. Excluded date count. Count is the number of calendar days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String timePricingDates(int count);
+
+  /// Model time-based pricing. Start of a recurring price period in the billing zone. This minute is included.
+  ///
+  /// In en, this message translates to:
+  /// **'Start time'**
+  String get timePricingStart;
+
+  /// Model time-based pricing. End of a recurring price period. This minute is excluded and can fall on the next day.
+  ///
+  /// In en, this message translates to:
+  /// **'End time'**
+  String get timePricingEnd;
+
+  /// Model time-based pricing. Empty state for a search in the time zone selector.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching time zones'**
+  String get timePricingNoZones;
+
+  /// Model time-based pricing. End time marker for a period spanning midnight.
+  ///
+  /// In en, this message translates to:
+  /// **'Next day'**
+  String get timePricingNextDay;
+
+  /// Model time-based pricing. Overnight rule editor hint explaining which day owns the interval.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the days on which the period starts. It ends the following day.'**
+  String get timePricingNightHint;
+
+  /// Model time-based pricing. Shortcut selecting Monday through Friday, including holidays unless excluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Mon–Fri'**
+  String get timePricingWeekdays;
+
+  /// Model time-based pricing. Shortcut selecting Saturday and Sunday.
+  ///
+  /// In en, this message translates to:
+  /// **'Sat–Sun'**
+  String get timePricingWeekend;
+
+  /// Model time-based pricing. Multiplier applied to all token charges or the fixed per-request price in a period.
+  ///
+  /// In en, this message translates to:
+  /// **'Price multiplier'**
+  String get timePricingFactor;
+
+  /// Model time-based pricing. Decimal input help in the period editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 2 for twice the regular price or 0.5 for half price.'**
+  String get timePricingFactorHint;
+
+  /// Model time-based pricing. Validation for an empty, negative or invalid pricing multiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a non-negative multiplier.'**
+  String get timePricingInvalidFactor;
+
+  /// Model time-based pricing. Validation when no weekdays are selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one day.'**
+  String get timePricingSelectDay;
+
+  /// Model time-based pricing. Validation when the two times are identical.
+  ///
+  /// In en, this message translates to:
+  /// **'Start and end times must differ.'**
+  String get timePricingEqualTimes;
+
+  /// Model time-based pricing. Period editor error. Period gives the days and times of the conflicting existing rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlaps {period}. Change the time or days.'**
+  String timePricingOverlap(String period);
+
+  /// Model time-based pricing. Heading and dialog title for simulating one request without sending it.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost preview'**
+  String get timePricingPreview;
+
+  /// Model time-based pricing. Clock picker and accessible label for the time slider in the cost preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Request time'**
+  String get timePricingTime;
+
+  /// Model time-based pricing. Indicates that a preview time has no applicable multiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular price'**
+  String get timePricingRegular;
+
+  /// Model time-based pricing. Preview hint for an unpriced model.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a model price to preview the cost.'**
+  String get timePricingMissing;
+
+  /// Model time-based pricing. Compact preview usage. Input and output are formatted token counts.
+  ///
+  /// In en, this message translates to:
+  /// **'{input} in · {output} out'**
+  String timePricingSample(String input, String output);
+
+  /// Model time-based pricing. Validation for preview token counters.
+  ///
+  /// In en, this message translates to:
+  /// **'Use whole, non-negative token counts. Cache hits cannot exceed input.'**
+  String get timePricingInvalidTokens;
+
+  /// Model time-based pricing. Note in preview details. Provider and currency conversion factors are not included.
+  ///
+  /// In en, this message translates to:
+  /// **'This preview uses the model’s listed prices. It sends no requests and does not affect usage statistics.'**
+  String get timePricingSampleHint;
 
   /// Label for the applicable context-length price tier in token usage details and in the model editor. A reply with several requests can use more than one tier.
   ///
@@ -10710,6 +10950,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When off, thinking-process cards are hidden in chat.'**
   String get displaySettingsPageShowThinkingCardsSubtitle;
+
+  /// Switch directly below Show Thinking Cards in mobile Chat Item Display and desktop Preferences. Shows a button for manually translating an individual reasoning step. It does not start translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Show thinking translation button'**
+  String get displaySettingsShowThinkingTranslation;
+
+  /// Info tooltip for the thinking translation switch in mobile and desktop display settings. Explains when the button appears and what text is sent on demand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a translate button after each thinking step. Only tapping it sends that step to the translation model.'**
+  String get displaySettingsThinkingTranslationHint;
+
+  /// Tooltip and accessibility label for the translate icon in the heading of a completed thinking step in chat. Translates only that step.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate this thinking step'**
+  String get reasoningTranslationStart;
+
+  /// Compact action at the bottom right of a thinking step, also the tooltip for its active translate icon. Folds only the translation and keeps the original in its current state.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide translation'**
+  String get reasoningTranslationCollapse;
+
+  /// Compact label next to the translation icon in the thinking step header. Reopens a folded translation without sending a new request.
+  ///
+  /// In en, this message translates to:
+  /// **'Show translation'**
+  String get reasoningTranslationExpand;
+
+  /// Tooltip for the refresh icon beside Copy under a translated thinking step. Translates the current step again in the selected language.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate again'**
+  String get reasoningTranslationRetry;
 
   /// Toggle row label in display settings that shows or hides tool-use cards in chat; tip uses the Subtitle key.
   ///

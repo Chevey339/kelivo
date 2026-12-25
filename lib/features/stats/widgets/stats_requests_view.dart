@@ -233,14 +233,19 @@ class _StatsRequestsViewState extends State<StatsRequestsView> {
 
   String? _tier(UsageRequestRow row) {
     if (row.media != null || row.costMicros == null) return null;
-    final threshold = row.priceThreshold(
+    final details = row.priceDetails(
       widget.priceOf(row.providerId, row.modelId),
     );
-    if (threshold == null) return null;
+    if (details == null) return null;
     final l = widget.labels.l10n;
-    return threshold == 0
-        ? l.tokenUsageBaseTier
-        : '> ${NumberFormat.decimalPattern(l.localeName).format(threshold)}';
+    final labels = [
+      if (details.threshold case final threshold?)
+        threshold == 0
+            ? l.tokenUsageBaseTier
+            : '> ${NumberFormat.decimalPattern(l.localeName).format(threshold)}',
+      if (details.period case final period?) period.label,
+    ];
+    return labels.isEmpty ? null : labels.join(' · ');
   }
 
   Widget _pill(BuildContext context, String text, {bool warn = false}) {
@@ -409,9 +414,15 @@ class _StatsRequestsViewState extends State<StatsRequestsView> {
               ),
             ),
             if (_tier(row) case final tier?)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 8),
-                child: Text(tier, style: statsSubStyle(context, size: 11)),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  child: Text(
+                    tier,
+                    textAlign: TextAlign.end,
+                    style: statsSubStyle(context, size: 11),
+                  ),
+                ),
               ),
           ],
         ),

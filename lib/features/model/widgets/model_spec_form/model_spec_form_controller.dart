@@ -9,6 +9,7 @@ import '../../../../core/services/media/fal_model_catalog.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../core/models/context_price_tier.dart';
+import '../../../../core/models/time_pricing.dart';
 import '../../../../core/models/media_creation.dart';
 import '../../../../core/models/model_spec.dart';
 import '../../../../core/services/media/adapters/native_image_size.dart';
@@ -313,6 +314,9 @@ class ModelSpecFormController extends ChangeNotifier {
   late final TextEditingController displayNameController;
   late final TextEditingController contextWindowController;
   late final TextEditingController maxOutputController;
+  bool _manualPrice = false;
+  TimePricing? _schedule;
+  TimePricing? get schedule => _schedule;
   final basePrice = TokenPriceFields();
   final priceTiers = <TokenPriceFields>[];
   final perRequestController = TextEditingController();
@@ -467,6 +471,21 @@ class ModelSpecFormController extends ChangeNotifier {
 
   void setInput(List<Modality> input) {
     draft = draft.copyWith(input: List<Modality>.from(input));
+    _changed();
+  }
+
+  void confirmRelayAudio() {
+    final current = spec;
+    draft = draft.copyWith(
+      input: [...current.input, Modality.audio],
+      extra: {
+        ...draft.extra,
+        ResponsesMediaSupport.consentKey: ResponsesMediaSupport.consentScope(
+          config,
+          current.upstreamId,
+        ),
+      },
+    );
     _changed();
   }
 
@@ -674,7 +693,23 @@ class ModelSpecFormController extends ChangeNotifier {
     pricingChanged();
   }
 
+  void setSchedule(TimePricing value) {
+    _schedule = value.enabled || value.periods.isNotEmpty ? value : null;
+    // Opening a schedule and then removing it must not pin catalog rates.
+    if (!_manualPrice && value.periods.isEmpty) {
+      draft = draft.copyWith(clearPricing: true);
+      _changed();
+      return;
+    }
+    _writePrice();
+  }
+
   void pricingChanged() {
+    _manualPrice = true;
+    _writePrice();
+  }
+
+  void _writePrice() {
     final fixed = pricePerRequest ? _rate(perRequestController) : null;
     if (pricePerRequest && fixed == null) {
       // An incomplete edit is not an explicit zero price.
@@ -685,8 +720,13 @@ class ModelSpecFormController extends ChangeNotifier {
     final currency = unit.isEmpty ? 'USD' : unit;
     // Keep edits in both sets of fields, but only save the active unit.
     final pricing = fixed != null
-        ? ModelPricing.perRequest(fixed, currency: currency)
+        ? ModelPricing.perRequest(
+            fixed,
+            currency: currency,
+            schedule: _schedule,
+          )
         : ModelPricing(
+            schedule: _schedule,
             input: basePrice.inputRate,
             output: basePrice.outputRate,
             cacheRead: basePrice.cacheReadRate,
@@ -703,6 +743,7 @@ class ModelSpecFormController extends ChangeNotifier {
 
   bool get _validPrices {
     if (spec.type.isMedia) return true;
+    if (_schedule?.enabled == true && _schedule!.periods.isEmpty) return false;
     if (pricePerRequest) return _rate(perRequestController) != null;
     if (!basePrice.valid) return false;
     if (priceTiers.isEmpty) return true;
@@ -794,6 +835,11 @@ class ModelSpecFormController extends ChangeNotifier {
       return config.isFal
           ? l10n.falInvalidEndpointId
           : l10n.modelDetailSheetInvalidIdError;
+    }
+    if (!spec.type.isMedia &&
+        _schedule?.enabled == true &&
+        _schedule!.periods.isEmpty) {
+      return l10n.timePricingEmpty;
     }
     if (!_validPrices) {
       return pricePerRequest || priceTiers.isEmpty
@@ -989,6 +1035,7 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   void _changed() {
+    draft = ResponsesMediaSupport.applyConsent(config, base.id, draft);
     _spec = null;
     _resetUnsupportedMediaPrice();
     notifyListeners();
@@ -1042,6 +1089,8 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   void _syncPricingControllers(ModelPricing? pricing) {
+    _manualPrice = draft.pricing != null;
+    _schedule = pricing?.schedule;
     _pricePerRequest = pricing?.perRequest != null;
     _setControllerText(
       perRequestController,
@@ -1170,6 +1219,7 @@ class ModelSpecFormController extends ChangeNotifier {
     'displayName',
     'type',
     'input',
+    ResponsesMediaSupport.consentKey,
     'output',
     'abilities',
     'reasoning',

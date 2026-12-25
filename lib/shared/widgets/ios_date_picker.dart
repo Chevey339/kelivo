@@ -56,6 +56,30 @@ Future<DateTime?> showIosDatePicker(
   );
 }
 
+/// The same calendar as [showIosDatePicker] for forms with multiple dates.
+class IosDateCalendar extends StatelessWidget {
+  const IosDateCalendar({
+    super.key,
+    required this.initialDate,
+    required this.firstDate,
+    required this.lastDate,
+    required this.isSelected,
+    required this.onToggle,
+  });
+  final DateTime initialDate, firstDate, lastDate;
+  final bool Function(DateTime date) isSelected;
+  final ValueChanged<DateTime> onToggle;
+
+  @override
+  Widget build(BuildContext context) => _IosDatePickerPanel(
+    initialDate: initialDate,
+    firstDate: firstDate,
+    lastDate: lastDate,
+    isSelected: isSelected,
+    onToggle: onToggle,
+  );
+}
+
 class _IosDatePickerPanel extends StatefulWidget {
   const _IosDatePickerPanel({
     required this.firstDate,
@@ -63,6 +87,8 @@ class _IosDatePickerPanel extends StatefulWidget {
     required this.initialDate,
     this.title,
     this.desktop = false,
+    this.isSelected,
+    this.onToggle,
   });
 
   final String? title;
@@ -70,6 +96,8 @@ class _IosDatePickerPanel extends StatefulWidget {
   final DateTime lastDate;
   final DateTime initialDate;
   final bool desktop;
+  final bool Function(DateTime date)? isSelected;
+  final ValueChanged<DateTime>? onToggle;
 
   @override
   State<_IosDatePickerPanel> createState() => _IosDatePickerPanelState();
@@ -92,15 +120,18 @@ class _IosDatePickerPanelState extends State<_IosDatePickerPanel> {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final embedded = widget.onToggle != null;
     final content = Container(
       width: widget.desktop ? 360 : double.infinity,
-      margin: widget.desktop
+      margin: widget.desktop || embedded
           ? EdgeInsets.zero
           : EdgeInsets.only(left: 12, right: 12, bottom: 12 + bottomInset),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(widget.desktop ? 18 : 22),
-      ),
+      decoration: embedded
+          ? null
+          : BoxDecoration(
+              color: cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(widget.desktop ? 18 : 22),
+            ),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       child: Column(
         key: const ValueKey('ios-date-picker-calendar'),
@@ -196,13 +227,15 @@ class _IosDatePickerPanelState extends State<_IosDatePickerPanel> {
             const SizedBox(height: 7),
             _MonthGrid(
               visibleMonth: _visibleMonth,
-              selectedDate: _selectedDate,
+              isSelected: widget.isSelected ?? (date) => date == _selectedDate,
               firstDate: _calendarDate(widget.firstDate),
               lastDate: _calendarDate(widget.lastDate),
-              onSelected: (date) {
-                _selectedDate = date;
-                Navigator.of(context).pop(date);
-              },
+              onSelected:
+                  widget.onToggle ??
+                  (date) {
+                    _selectedDate = date;
+                    Navigator.of(context).pop(date);
+                  },
             ),
           ] else
             _YearMonthGrid(
@@ -221,7 +254,7 @@ class _IosDatePickerPanelState extends State<_IosDatePickerPanel> {
       ),
     );
 
-    if (widget.desktop) return content;
+    if (widget.desktop || embedded) return content;
     return SafeArea(top: false, child: content);
   }
 
@@ -283,14 +316,14 @@ enum _CalendarPickerMode { day, month }
 class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.visibleMonth,
-    required this.selectedDate,
+    required this.isSelected,
     required this.firstDate,
     required this.lastDate,
     required this.onSelected,
   });
 
   final DateTime visibleMonth;
-  final DateTime selectedDate;
+  final bool Function(DateTime) isSelected;
   final DateTime firstDate;
   final DateTime lastDate;
   final ValueChanged<DateTime> onSelected;
@@ -316,7 +349,7 @@ class _MonthGrid extends StatelessWidget {
         return _DateCell(
           date: date,
           inVisibleMonth: date.month == visibleMonth.month,
-          selected: _calendarDate(date) == selectedDate,
+          selected: isSelected(_calendarDate(date)),
           enabled: !date.isBefore(firstDate) && !date.isAfter(lastDate),
           onTap: () => onSelected(_calendarDate(date)),
         );

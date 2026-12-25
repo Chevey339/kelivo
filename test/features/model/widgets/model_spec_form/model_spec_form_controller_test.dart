@@ -57,6 +57,68 @@ void main() {
   });
 
   testWidgets(
+    'Astra relay prompts before enabling audio and forgets consent when disabled',
+    (tester) async {
+      const model = 'gpt-6.3-astra';
+      final cfg = _cfg(models: [model]).copyWith(useResponseApi: true);
+      final settings = await _settings(cfg);
+      addTearDown(settings.dispose);
+      final form = ModelSpecFormController(
+        config: cfg,
+        modelKey: model,
+        isNew: false,
+      );
+      addTearDown(form.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ModalityAbilitySection(controller: form),
+            ),
+          ),
+        ),
+      );
+      final audio = find.byKey(const ValueKey('model-spec-input-audio'));
+      final warning = find.text(l10n.modelSpecFormRelayAudioMessage);
+      Future<void> tap(Finder target) async {
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      expect(form.spec.supportsAudioInput, isFalse);
+      await tap(audio);
+      expect(
+        find.text(l10n.modelSpecFormRelayAudioTitle('example.test')),
+        findsOneWidget,
+      );
+      expect(warning, findsOneWidget);
+      await tap(find.text(l10n.modelDetailSheetCancelButton));
+      expect(form.draft.input, isNull);
+      await tap(audio);
+      await tap(find.text(l10n.modelDetailSheetConfirmButton));
+      expect(form.spec.supportsAudioInput, isTrue);
+      expect(await form.save(settings), isTrue);
+      ModelSpec saved() => ModelSpecResolver.instance.spec(
+        settings.getProviderConfig(cfg.id),
+        model,
+      );
+      expect(saved().supportsAudioInput, isTrue);
+      expect(saved().supportsVideoInput, isFalse);
+      await tap(audio);
+      expect(warning, findsNothing);
+      expect(await form.save(settings), isTrue);
+      expect(saved().supportsAudioInput, isFalse);
+      expect(
+        settings.getProviderConfig(cfg.id).modelOverrides[model],
+        isNot(contains(ResponsesMediaSupport.consentKey)),
+      );
+    },
+    variant: TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.macOS}),
+  );
+
+  testWidgets(
     'fixed Grok reasoning uses the same controls as the resolved model',
     (tester) async {
       const fixed = 'grok-4.20-0309-reasoning';

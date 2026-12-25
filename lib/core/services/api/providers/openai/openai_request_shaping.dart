@@ -120,6 +120,7 @@ void applyOpenAIResolvedRequest(
   required ModelSpec spec,
   required ReasoningRequest reasoning,
   required ReasoningTransport transport,
+  bool protectResponsesMedia = false,
 }) {
   applyOpenRouterClaudePromptCaching(body, config: config, spec: spec);
   final tools = body['tools'];
@@ -128,7 +129,16 @@ void applyOpenAIResolvedRequest(
       VendorDefaults.isGrokEndpoint(config)) {
     body['tools'] = [for (final tool in tools) _grokTool(tool)];
   }
+  final input = body['input'];
   applyReasoning(body, spec, reasoning, transport: transport);
+  // Custom reasoning presets can patch or remove arbitrary request fields
+  // after the attachment checks, including on tool continuations.
+  if (protectResponsesMedia &&
+      (body['model'] != spec.upstreamId || !identical(body['input'], input))) {
+    throw UnsupportedError(
+      'Remove the custom input or model override before sending audio or video.',
+    );
+  }
   applySamplingPolicy(
     body,
     spec,

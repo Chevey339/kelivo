@@ -272,6 +272,8 @@ class SettingsProvider extends ChangeNotifier {
       'display_show_user_message_actions_v1';
   static const String _displayShowThinkingCardsKey =
       'display_show_thinking_cards_v1';
+  static const String _showThinkingTranslationKey =
+      'display_show_thinking_translation_v1';
   static const String _displayShowToolCardsKey = 'display_show_tool_cards_v1';
   static const String _inlineChatImagesKey = 'display_inline_chat_images_v1';
   static const String _showChatImageInfoKey = 'display_chat_image_info_v1';
@@ -1262,6 +1264,8 @@ class SettingsProvider extends ChangeNotifier {
     _showUserMessageActions =
         prefs.getBool(_displayShowUserMessageActionsKey) ?? true;
     _showThinkingCards = prefs.getBool(_displayShowThinkingCardsKey) ?? true;
+    _showThinkingTranslation =
+        prefs.getBool(_showThinkingTranslationKey) ?? false;
     _showToolCards = prefs.getBool(_displayShowToolCardsKey) ?? true;
     _inlineChatImages = prefs.getBool(_inlineChatImagesKey) ?? false;
     _showChatImageInfo = prefs.getBool(_showChatImageInfoKey) ?? true;
@@ -6047,6 +6051,15 @@ Requirements:
     await prefs.setBool(_displayShowThinkingCardsKey, v);
   }
 
+  bool _showThinkingTranslation = false;
+  bool get showThinkingTranslation => _showThinkingTranslation;
+  Future<void> setShowThinkingTranslation(bool value) async {
+    if (_showThinkingTranslation == value) return;
+    _showThinkingTranslation = value;
+    notifyListeners();
+    await _preferences.setBool(_showThinkingTranslationKey, value);
+  }
+
   // Display: show tool-use cards in chat (default on)
   bool _showToolCards = true;
   bool get showToolCards => _showToolCards;
@@ -7722,6 +7735,7 @@ Requirements:
     copy._showModelTimestamp = _showModelTimestamp;
     copy._usageCurrency = _usageCurrency;
     copy._showThinkingCards = _showThinkingCards;
+    copy._showThinkingTranslation = _showThinkingTranslation;
     copy._showToolCards = _showToolCards;
     copy._inlineChatImages = _inlineChatImages;
     copy._showChatImageInfo = _showChatImageInfo;
