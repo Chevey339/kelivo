@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart' show CancelToken;
 import '../utils/provider_url.dart';
+import '../services/api/chat_api_service.dart';
 import '../services/auth/provider_oauth_service.dart';
 import '../services/auth/claude_oauth_request.dart';
 export '../models/model_spec.dart';
@@ -100,6 +101,13 @@ class OpenAIProvider extends BaseProvider {
     ProviderConfig cfg, {
     CancelToken? cancelToken,
   }) async {
+    final catalog = cfg.llamaCatalog;
+    if (catalog != null) {
+      if (!await catalog.refresh(cfg, cancelToken: cancelToken)) {
+        throw catalog.failure ?? StateError('llama.cpp');
+      }
+      return [for (final id in cfg.models) _resolver.spec(cfg, id)];
+    }
     if (cfg.isFal) {
       final client = providerHttpClient(
         cfg,
@@ -460,7 +468,8 @@ class ProviderManager {
 
   /// A fixed HTTP path is only meaningful for providers with one list endpoint.
   static String? modelListPath(ProviderConfig cfg) {
-    if (cfg.isOAuth ||
+    if (cfg.isLlamaCpp ||
+        cfg.isOAuth ||
         cfg.isFal ||
         OllamaModelService.apiRoot(cfg) != null ||
         ReplicateMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
@@ -546,6 +555,19 @@ class ProviderManager {
     bool useStream = false,
     void Function(String)? onRequestUrl,
   }) async {
+    if (cfg.isLlamaCpp) {
+      onRequestUrl?.call(connectionTestUrl(cfg, modelId));
+      await ChatApiService.sendMessageStream(
+        config: cfg,
+        modelId: modelId,
+        messages: const [
+          {'role': 'user', 'content': 'hello'},
+        ],
+        stream: useStream,
+        maxTokens: 1,
+      ).drain<void>();
+      return;
+    }
     if (ModelSpecResolver.instance.spec(cfg, modelId).isEmbedding) {
       onRequestUrl?.call(connectionTestUrl(cfg, modelId, useStream: useStream));
       await EmbeddingApiService.embed(

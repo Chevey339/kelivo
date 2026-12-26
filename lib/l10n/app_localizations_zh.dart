@@ -3866,6 +3866,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelFetchNotAdded => '未添加';
 
   @override
+  String get llamaCppRuntimeContext => '运行时上下文';
+
+  @override
+  String get llamaCppTrainingContext => '训练上下文';
+
+  @override
+  String get llamaCppServerDefaults => '服务器默认参数';
+
+  @override
+  String get llamaCppReasoningEffort => '推理强度';
+
+  @override
+  String get llamaCppUnavailable => '所选模型已不可用，请选择其他模型后继续。';
+
+  @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp 不支持 OpenAI 服务端压缩。请在上下文压缩设置中将其关闭，改用文本摘要。如果已有服务端压缩记录，请切回原连接，或在保留原始消息的对话中撤销压缩。';
+
+  @override
+  String get llamaCppChanged => '获取模型时服务器发生了变化，请刷新模型列表后重试。';
+
+  @override
+  String get llamaCppPartial => '模型可用，但无法获取部分服务器设置。';
+
+  @override
+  String get llamaCppLoading => '服务器正在启动或加载模型，请稍后重试。';
+
+  @override
+  String get llamaCppInvalid => '服务器地址或模型列表无效，请检查 llama.cpp 端点。';
+
+  @override
+  String llamaCppServerHint(String url) {
+    return '在其他设备上，请使用服务器的局域网地址，例如 $url。';
+  }
+
+  @override
   String get modelFetchRefresh => '重新获取';
 
   @override
@@ -23961,6 +23997,42 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get modelFetchNotAdded => '未添加';
+
+  @override
+  String get llamaCppRuntimeContext => '运行时上下文';
+
+  @override
+  String get llamaCppTrainingContext => '训练上下文';
+
+  @override
+  String get llamaCppServerDefaults => '服务器默认参数';
+
+  @override
+  String get llamaCppReasoningEffort => '推理强度';
+
+  @override
+  String get llamaCppUnavailable => '所选模型已不可用，请选择其他模型后继续。';
+
+  @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp 不支持 OpenAI 服务端压缩。请在上下文压缩设置中将其关闭，改用文本摘要。如果已有服务端压缩记录，请切回原连接，或在保留原始消息的对话中撤销压缩。';
+
+  @override
+  String get llamaCppChanged => '获取模型时服务器发生了变化，请刷新模型列表后重试。';
+
+  @override
+  String get llamaCppPartial => '模型可用，但无法获取部分服务器设置。';
+
+  @override
+  String get llamaCppLoading => '服务器正在启动或加载模型，请稍后重试。';
+
+  @override
+  String get llamaCppInvalid => '服务器地址或模型列表无效，请检查 llama.cpp 端点。';
+
+  @override
+  String llamaCppServerHint(String url) {
+    return '在其他设备上，请使用服务器的局域网地址，例如 $url。';
+  }
 
   @override
   String get modelFetchRefresh => '重新获取';
@@ -44073,6 +44145,42 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get modelFetchNotAdded => '未新增';
+
+  @override
+  String get llamaCppRuntimeContext => '執行時上下文';
+
+  @override
+  String get llamaCppTrainingContext => '訓練上下文';
+
+  @override
+  String get llamaCppServerDefaults => '伺服器預設值';
+
+  @override
+  String get llamaCppReasoningEffort => '推理強度';
+
+  @override
+  String get llamaCppUnavailable => '所選模型已不再可用。請選擇其他模型以繼續。';
+
+  @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp 不支援 OpenAI 伺服器端壓縮。請在上下文壓縮設定中關閉此功能，以使用文字摘要。若已有伺服器端壓縮的歷史記錄，請切換回原始連線，或在原始內容仍可用時復原壓縮。';
+
+  @override
+  String get llamaCppChanged => '發現伺服器已變更。請重新整理模型並重試。';
+
+  @override
+  String get llamaCppPartial => '模型可用，但無法取得部分伺服器設定。';
+
+  @override
+  String get llamaCppLoading => '伺服器正在啟動或載入模型。請稍後再試。';
+
+  @override
+  String get llamaCppInvalid => '伺服器 URL 或模型列表無效。請檢查 llama.cpp 端點。';
+
+  @override
+  String llamaCppServerHint(String url) {
+    return '在其他裝置上，請使用伺服器的區域網路地址，例如 $url。';
+  }
 
   @override
   String get modelFetchRefresh => '重新取得';

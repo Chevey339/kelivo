@@ -1,3 +1,4 @@
+import 'dart:io';
 import "../../../support/business_test_harness.dart";
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -276,8 +277,72 @@ Future<void> _dismissModelSelector(WidgetTester tester) async {
   await tester.pumpAndSettle(const Duration(milliseconds: 100));
 }
 
+class _LoopbackHttp extends HttpOverrides {}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('llama.cpp favorites show failed refresh until recovery', (
+    tester,
+  ) async {
+    final settings = await _settingsWithOnlyTestProviders(tester);
+    final server = (await tester.runAsync(
+      () => HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+    ))!;
+    var offline = false;
+    await tester.runAsync(() async {
+      server.listen((request) async {
+        if (offline) {
+          request.response.statusCode = 503;
+        } else {
+          request.response.write(
+            request.uri.path.endsWith('models')
+                ? '{"data":[{"id":"local-model"}]}'
+                : '{"model_alias":"local-model"}',
+          );
+        }
+        await request.response.close();
+      });
+    });
+    addTearDown(() => server.close(force: true));
+    final config = ProviderConfig(
+      id: 'provider-0',
+      name: 'Local',
+      apiKey: '',
+      enabled: true,
+      providerType: ProviderKind.openai,
+      llamaCpp: true,
+      baseUrl: 'http://127.0.0.1:${server.port}',
+    );
+    await settings.setProviderConfig(config.id, config);
+    final catalog = config.llamaCatalog!;
+    addTearDown(catalog.retire);
+    Future<void> refresh() async {
+      final result = await tester.runAsync(
+        () => HttpOverrides.runWithHttpOverrides(
+          () => catalog.refresh(config),
+          _LoopbackHttp(),
+        ),
+      );
+      expect(result, !offline);
+      await tester.pumpAndSettle();
+    }
+
+    await refresh();
+    await settings.togglePinModel(config.id, 'local-model');
+    await _pumpModelSelector(tester, settings: settings);
+    final l10n = AppLocalizations.of(tester.element(_modelList))!;
+    final status = find.byTooltip(l10n.contextUsageStateFailedWithPrevious);
+    expect(status, findsNothing);
+    offline = true;
+    await refresh();
+    expect(status, findsWidgets);
+    expect(settings.isModelPinned(config.id, 'local-model'), isTrue);
+    offline = false;
+    await refresh();
+    expect(status, findsNothing);
+    expect(settings.isModelPinned(config.id, 'local-model'), isTrue);
+  });
 
   testWidgets(
     'multi-select limits choices without remeasuring the catalog or reordering favorites',

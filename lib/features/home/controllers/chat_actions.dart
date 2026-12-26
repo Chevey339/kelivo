@@ -1,3 +1,5 @@
+import '../../../core/services/model_spec/llamacpp_discovery.dart';
+import '../../provider/utils/llamacpp_error.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/services/subagent/subagent_runtime.dart';
 import '../../../core/services/subagent/delegation.dart';
@@ -47,7 +49,6 @@ import '../../../utils/sandbox_path_resolver.dart';
 import '../../../core/models/conversation.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
-import '../../../core/models/reasoning_request.dart';
 import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
 import '../../../core/services/api/providers/claude/claude_history.dart';
@@ -1162,25 +1163,27 @@ class ChatActions {
     }
   });
 
-  bool _isReasoningModel(String providerKey, String modelId) {
-    return generationController.isReasoningModel(providerKey, modelId);
-  }
-
-  bool _isReasoningEnabled(ReasoningRequest request) {
-    return messageGenerationService.isReasoningEnabled(request);
-  }
-
-  ReasoningRequest _selectedReasoning({
-    required SettingsProvider settings,
-    required String providerKey,
-    required String modelId,
+  ({bool supportsReasoning, bool enableReasoning}) _reasoningFor(
+    SettingsProvider settings,
+    ProviderConfig config,
+    String modelId,
     Assistant? assistant,
-  }) {
-    return selectReasoningRequest(
-      settings: settings,
-      config: settings.getProviderConfig(providerKey),
-      modelId: modelId,
-      assistant: assistant,
+  ) {
+    final supports = ModelSpecResolver.instance
+        .spec(config, modelId)
+        .supportsReasoning;
+    return (
+      supportsReasoning: supports,
+      enableReasoning:
+          supports &&
+          messageGenerationService.isReasoningEnabled(
+            selectReasoningRequest(
+              settings: settings,
+              config: config,
+              modelId: modelId,
+              assistant: assistant,
+            ),
+          ),
     );
   }
 
@@ -1796,25 +1799,12 @@ class ChatActions {
             message,
       ];
 
-      // Reset tool parts and initialize reasoning
+      // Reset tool parts before preparing the next request.
       streamController.toolParts.remove(assistantMessage.id);
-      final supportsReasoning = _isReasoningModel(providerKey, modelId);
-      final enableReasoning =
-          supportsReasoning &&
-          _isReasoningEnabled(
-            _selectedReasoning(
-              settings: settings,
-              providerKey: providerKey,
-              modelId: modelId,
-              assistant: assistant,
-            ),
-          );
+
       // Prepare API messages
       _bindFileProcessingCallbacks();
-      await messageGenerationService.initializeReasoningState(
-        messageId: assistantMessage.id,
-        enableReasoning: enableReasoning,
-      );
+
       final apiContextMessages = <ChatMessage>[
         ...existingContextMessages,
         userMessage,
@@ -1842,9 +1832,20 @@ class ChatActions {
           );
 
       // Build user image paths
+      final (:supportsReasoning, :enableReasoning) = _reasoningFor(
+        settings,
+        prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
+        modelId,
+        assistant,
+      );
+      await messageGenerationService.initializeReasoningState(
+        messageId: assistantMessage.id,
+        enableReasoning: enableReasoning,
+      );
       final userImagePaths = messageGenerationService.buildUserImagePaths(
         input: input,
         lastUserImagePaths: prepared.lastUserImagePaths,
+        preparedProvider: prepared.preparedProvider,
         settings: settings,
         providerKey: providerKey,
         modelId: modelId,
@@ -1917,8 +1918,21 @@ class ChatActions {
     }
     if (action != PrepareErrorAction.failed) return;
     if (chatService.getConversation(conversationId)?.subagent == null) {
-      onStreamError?.call(error.toString());
+      onStreamError?.call(_preparationError(error));
     }
+  }
+
+  String _preparationError(Object error) {
+    if (contextProvider.mounted &&
+        (error is LlamaCppFailure ||
+            error is StateError &&
+                error.message == 'native_compaction_llamacpp')) {
+      final l = AppLocalizations.of(contextProvider)!;
+      return error is LlamaCppFailure
+          ? llamaCppError(l, error)
+          : l.llamaCppNativeCompression;
+    }
+    return error.toString();
   }
 
   void _bindFileProcessingCallbacks() {
@@ -2250,18 +2264,6 @@ class ChatActions {
     _sendInFlightClaims.remove(conversation.id);
 
     Future<ChatActionResult> generate() async {
-      // Initialize reasoning
-      final supportsReasoning = _isReasoningModel(providerKey, modelId);
-      final enableReasoning =
-          supportsReasoning &&
-          _isReasoningEnabled(
-            _selectedReasoning(
-              settings: settings,
-              providerKey: providerKey,
-              modelId: modelId,
-              assistant: assistant,
-            ),
-          );
       _bindFileProcessingCallbacks();
       try {
         _continueDuringPreparation(
@@ -2269,10 +2271,6 @@ class ChatActions {
           begin.runId,
           settings,
           scheduled: scheduled,
-        );
-        await messageGenerationService.initializeReasoningState(
-          messageId: assistantMessage.id,
-          enableReasoning: enableReasoning,
         );
 
         // Prepare API messages
@@ -2294,9 +2292,20 @@ class ChatActions {
             );
 
         // Build user image paths
+        final (:supportsReasoning, :enableReasoning) = _reasoningFor(
+          settings,
+          prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
+          modelId,
+          assistant,
+        );
+        await messageGenerationService.initializeReasoningState(
+          messageId: assistantMessage.id,
+          enableReasoning: enableReasoning,
+        );
         final userImagePaths = messageGenerationService.buildUserImagePaths(
           input: null,
           lastUserImagePaths: prepared.lastUserImagePaths,
+          preparedProvider: prepared.preparedProvider,
           settings: settings,
           providerKey: providerKey,
           modelId: modelId,
@@ -2349,7 +2358,7 @@ class ChatActions {
             generationRunId: begin.runId,
           );
         }
-        return ChatActionResult.error(e.toString());
+        return ChatActionResult.error(_preparationError(e));
       }
     }
 
@@ -2506,18 +2515,6 @@ class ChatActions {
       _setConversationLoading(conversation.id, true);
       _continueDuringPreparation(streamingMessage, null, settings);
 
-      final supportsReasoning = _isReasoningModel(providerKey, modelId);
-      final enableReasoning =
-          supportsReasoning &&
-          _isReasoningEnabled(
-            _selectedReasoning(
-              settings: settings,
-              providerKey: providerKey,
-              modelId: modelId,
-              assistant: assistant,
-            ),
-          );
-
       _bindFileProcessingCallbacks();
       final apiContextMessages = List<ChatMessage>.of(completeMessages);
       apiContextMessages[contextIndex] = streamingMessage;
@@ -2540,9 +2537,17 @@ class ChatActions {
             processingMessageId: streamingMessage.id,
           );
 
+      final (:supportsReasoning, :enableReasoning) = _reasoningFor(
+        settings,
+        prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
+        modelId,
+        assistant,
+      );
+
       final userImagePaths = messageGenerationService.buildUserImagePaths(
         input: null,
         lastUserImagePaths: prepared.lastUserImagePaths,
+        preparedProvider: prepared.preparedProvider,
         settings: settings,
         providerKey: providerKey,
         modelId: modelId,
@@ -2582,7 +2587,7 @@ class ChatActions {
       if (action != PrepareErrorAction.failed) {
         return ChatActionResult.success(streamingMessage);
       }
-      return ChatActionResult.error(e.toString());
+      return ChatActionResult.error(_preparationError(e));
     }
   }
 
@@ -2927,10 +2932,12 @@ class ChatActions {
           return null;
         }
         final output = normalizedRequestOutputReserve(body, spec.maxOutput);
-        final updatedSpec = ModelSpecResolver.instance.spec(
-          liveSettings.getProviderConfig(ctx.providerKey),
-          ctx.modelId,
-        );
+        final updatedSpec = ctx.config.isLlamaCpp
+            ? spec
+            : ModelSpecResolver.instance.spec(
+                liveSettings.getProviderConfig(ctx.providerKey),
+                ctx.modelId,
+              );
         final window =
             updatedSpec.contextWindow ??
             CompressContextOptions.defaultContextWindowTokens;
@@ -4173,7 +4180,10 @@ class ChatActions {
           )
         : null;
     var errorText = oauthFailure ? '' : e.toString();
-    if (e is ImageContextBudgetException && contextProvider.mounted) {
+    if (e is LlamaCppFailure ||
+        e is StateError && e.message == 'native_compaction_llamacpp') {
+      errorText = _preparationError(e);
+    } else if (e is ImageContextBudgetException && contextProvider.mounted) {
       errorText = formatImageContextBudgetError(
         e,
         AppLocalizations.of(contextProvider)!,

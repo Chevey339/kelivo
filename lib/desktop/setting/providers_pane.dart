@@ -1114,11 +1114,17 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   }
 
   void _syncControllersFromConfig(ProviderConfig cfg) {
+    if (_baseEditor == null && cfg.enabled && cfg.llamaCatalog?.stale == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) cfg.llamaCatalog?.refresh(cfg);
+      });
+    }
     _syncCtrl(_apiKeyCtrl, cfg.apiKey);
     if (_baseEditor == null) {
       _syncCtrl(_baseUrlCtrl, cfg.baseUrl);
       _baseEditor = ProviderUrlEditor(
         _baseUrlCtrl,
+        llamaCpp: cfg.isLlamaCpp,
         autoVersionDisabled: cfg.isFal || cfg.autoVersionDisabled,
       );
     } else {
@@ -1366,7 +1372,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     final hasFailedDetectedModels = _failedDetectedModels(models).isNotEmpty;
     final filter = _filterCtrl.text.trim();
     final filtered = filterProviderModels(cfg, filter);
-    final groups = _groupModels(filtered);
+    final groups = _groupModels(cfg.isLlamaCpp ? const [] : filtered);
 
     if (cfg.isOAuth) return _buildOAuthDetails(context, cfg, groups);
 
@@ -1570,7 +1576,9 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                     Expanded(
                       child: _sectionLabel(
                         context,
-                        AppLocalizations.of(context)!.multiKeyPageKey,
+                        cfg.isLlamaCpp
+                            ? l10n.searchServicesDialogApiKeyOptional
+                            : l10n.multiKeyPageKey,
                         bold: true,
                       ),
                     ),
@@ -1913,6 +1921,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
 
               // API Path (OpenAI chat)
               if (kind == ProviderKind.openai &&
+                  !cfg.isLlamaCpp &&
                   !cfg.isFal &&
                   (cfg.useResponseApi != true)) ...[
                 const SizedBox(height: 14),
@@ -1942,6 +1951,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
               // Models header with count + search + actions (test / add / fetch)
               LayoutBuilder(
                 builder: (context, constraints) {
+                  if (cfg.isLlamaCpp) return LlamaCppModels(config: cfg);
                   final leading = Row(
                     children: [
                       Text(
@@ -3072,7 +3082,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                 row(
                                   l10n.providerDetailPageProviderTypeTitle,
                                   _ProviderTypeDropdown(
-                                    value: kindNow,
+                                    allowLlama:
+                                        !SettingsProvider.isBuiltInProvider(
+                                          widget.providerKey,
+                                        ),
+                                    value: cfgNow.isLlamaCpp ? null : kindNow,
                                     onChanged: (k) async {
                                       final old = spWatch.getProviderConfig(
                                         widget.providerKey,
@@ -3080,7 +3094,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                       );
                                       await spWatch.setProviderConfig(
                                         widget.providerKey,
-                                        old.copyWith(providerType: k),
+                                        old.copyWith(
+                                          providerType:
+                                              k ?? ProviderKind.openai,
+                                          llamaCpp: k == null,
+                                        ),
                                       );
                                     },
                                   ),
@@ -3114,7 +3132,8 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                   switchInCurve: Curves.easeOutCubic,
                                   switchOutCurve: Curves.easeInCubic,
                                   child: () {
-                                    if (kindNow == ProviderKind.openai) {
+                                    if (!cfgNow.isLlamaCpp &&
+                                        kindNow == ProviderKind.openai) {
                                       return KeyedSubtree(
                                         key: const ValueKey('openai-resp'),
                                         child: row(
@@ -3174,7 +3193,8 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                   }(),
                                 ),
                               const SizedBox(height: 4),
-                              if (!cfgNow.isFal &&
+                              if (!cfgNow.isLlamaCpp &&
+                                  !cfgNow.isFal &&
                                   kindNow == ProviderKind.openai) ...[
                                 row(
                                   l10n.providerDetailPagePromptCacheKeyTitle,
@@ -5489,9 +5509,14 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
 enum _TestState { idle, loading, success, error }
 
 class _ProviderTypeDropdown extends StatefulWidget {
-  const _ProviderTypeDropdown({required this.value, required this.onChanged});
-  final ProviderKind value;
-  final ValueChanged<ProviderKind> onChanged;
+  const _ProviderTypeDropdown({
+    required this.value,
+    required this.onChanged,
+    required this.allowLlama,
+  });
+  final bool allowLlama;
+  final ProviderKind? value;
+  final ValueChanged<ProviderKind?> onChanged;
   @override
   State<_ProviderTypeDropdown> createState() => _ProviderTypeDropdownState();
 }
@@ -5517,10 +5542,11 @@ class _ProviderTypeDropdownState extends State<_ProviderTypeDropdown> {
     if (rb == null || overlayBox == null) return;
     final size = rb.size;
     final triggerW = size.width;
-    final items = const [
+    final items = [
       (ProviderKind.openai, 'OpenAI'),
       (ProviderKind.google, 'Google'),
       (ProviderKind.claude, 'Claude'),
+      if (widget.allowLlama) (null, 'llama.cpp'),
     ];
     _entry = OverlayEntry(
       builder: (ctx) {
@@ -5598,6 +5624,7 @@ class _ProviderTypeDropdownState extends State<_ProviderTypeDropdown> {
       ProviderKind.openai => 'OpenAI',
       ProviderKind.google => 'Google',
       ProviderKind.claude => 'Claude',
+      null => 'llama.cpp',
     };
     return CompositedTransformTarget(
       link: _link,

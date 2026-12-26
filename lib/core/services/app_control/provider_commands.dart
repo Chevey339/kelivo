@@ -16,7 +16,7 @@ extension _ProviderCommands on AppControlService {
         'name': v.name,
         'enabled': v.enabled,
         'multiKeyEnabled': v.multiKeyEnabled ?? false,
-        'providerType': v.kind.name,
+        'providerType': v.isLlamaCpp ? 'llamacpp' : v.kind.name,
         'baseUrl': v.baseUrl,
         'apiKey': v.apiKey,
       }, revision: v.toJson);
@@ -80,6 +80,17 @@ extension _ProviderCommands on AppControlService {
       if (adding && v['baseUrl'] == null) {
         throw const ControlError('Supply --base-url.');
       }
+      final llama = v['providerType'] == null
+          ? old?.isLlamaCpp == true
+          : v['providerType'] == 'llamacpp';
+      final base = llama
+          ? llamaCppBaseUrl(v['baseUrl'] ?? old!.baseUrl)
+          : v['baseUrl'];
+      if (llama && (base == null || SettingsProvider.isBuiltInProvider(id))) {
+        throw const ControlError(
+          'Use a custom provider and a llama.cpp server URL without credentials, query or fragment.',
+        );
+      }
       final next =
           (old ??
                   ProviderConfig(
@@ -95,8 +106,11 @@ extension _ProviderCommands on AppControlService {
                 enabled: v['enabled'],
                 multiKeyEnabled: v['multiKeyEnabled'],
                 apiKey: v['apiKey'],
-                baseUrl: v['baseUrl'],
-                providerType: v['providerType'] == null
+                baseUrl: base,
+                llamaCpp: llama,
+                providerType: llama
+                    ? ProviderKind.openai
+                    : v['providerType'] == null
                     ? null
                     : ProviderKind.values.byName(v['providerType']),
               );
@@ -201,6 +215,11 @@ extension _ProviderCommands on AppControlService {
         check();
         final old = config();
         if (adding) {
+          if (old.isLlamaCpp) {
+            throw const ControlError(
+              'llama.cpp discovers models automatically.',
+            );
+          }
           if (old.isOAuth) {
             throw const ControlError(
               'The authenticated provider manages its model catalog.',
@@ -227,6 +246,9 @@ extension _ProviderCommands on AppControlService {
       },
       remove: (model, check) async {
         check();
+        if (config().isLlamaCpp) {
+          throw const ControlError('Disable llama.cpp catalog models instead.');
+        }
         if (config().isOAuth) {
           throw const ControlError(
             'Disable authenticated catalog models instead.',

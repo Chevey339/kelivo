@@ -1,4 +1,5 @@
 import '../../../network/inline_response.dart';
+import '../../../model_spec/llamacpp_discovery.dart';
 import '../../../../models/carried_original.dart';
 import '../../../network/provider_http_exception.dart';
 import '../../../../models/image_context.dart';
@@ -984,6 +985,8 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
           throw ProviderHttpException(resp2, errorBody);
         }
       } on ImageContextBudgetException {
+        rethrow;
+      } on LlamaCppFailure {
         rethrow;
       } on ProviderOAuthException {
         rethrow;

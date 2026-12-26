@@ -206,7 +206,11 @@ class ChatInputSection extends StatelessWidget {
     // Enforce model capabilities: disable MCP selection if model doesn't
     // support tools. Skip this when model or MCP selection can be scoped to
     // a conversation: these writes would affect the shared assistant defaults.
-    if (!chatModelIsConversationOverride && a?.allowConversationMcp != true) {
+    // A volatile catalog can be empty on startup or after a server change.
+    // Do not erase the assistant's saved tools on a discovery transition.
+    if (config?.isLlamaCpp != true &&
+        !chatModelIsConversationOverride &&
+        a?.allowConversationMcp != true) {
       _enforceModelCapabilities(context, settings, ap, a, pk, mid);
     }
 

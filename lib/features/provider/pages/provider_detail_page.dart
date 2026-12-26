@@ -53,6 +53,7 @@ import '../widgets/provider_icon_picker.dart';
 import '../widgets/provider_input_row.dart';
 import '../widgets/provider_sponsor_card.dart';
 import '../widgets/provider_test_details.dart';
+import '../widgets/llamacpp_models.dart';
 import '../widgets/share_provider_sheet.dart';
 import 'multi_key_manager_page.dart';
 import 'provider_balance_page.dart';
@@ -167,6 +168,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     _baseCtrl.text = _cfg.baseUrl;
     _baseEditor = ProviderUrlEditor(
       _baseCtrl,
+      llamaCpp: _cfg.isLlamaCpp,
       autoVersionDisabled: _cfg.isFal || _cfg.autoVersionDisabled,
     );
     _pathCtrl.text = _cfg.chatPath ?? '/chat/completions';
@@ -187,11 +189,16 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     _searchFocus.addListener(_updateSearch);
     _baseEditor.addListener(_onBaseDraft);
     _settings.addListener(_syncProviderSettings);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _cfg.enabled && _cfg.llamaCatalog?.stale == true) {
+        _cfg.llamaCatalog!.refresh(_cfg);
+      }
+    });
   }
 
   void _syncProviderSettings() {
     final next = _settings.providerConfigs[widget.keyName];
-    if (next == null || identical(_cfg, next)) return;
+    if (next == null || (identical(_cfg, next) && !next.isLlamaCpp)) return;
     final previous = _cfg;
     _cfg = next;
     if (previous.enabled != next.enabled ||
@@ -218,6 +225,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         previous.apiKey == next.apiKey &&
         previous.enabled == next.enabled &&
         previous.baseUrl == next.baseUrl &&
+        previous.isLlamaCpp == next.isLlamaCpp &&
         previous.providerType == next.providerType &&
         previous.multiKeyEnabled == next.multiKeyEnabled) {
       return;
@@ -689,7 +697,9 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                 ProviderInputRow(
                   key: const ValueKey('provider-key'),
                   inCard: true,
-                  label: _l.multiKeyPageKey,
+                  label: _cfg.isLlamaCpp
+                      ? _l.searchServicesDialogApiKeyOptional
+                      : _l.multiKeyPageKey,
                   controller: _keyCtrl,
                   hint: _cfg.isFal
                       ? _l.creationFalKeyHint
@@ -723,6 +733,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                 onCommit: _applyBaseUrlCommit,
               ),
               if (_kind == ProviderKind.openai &&
+                  !_cfg.isLlamaCpp &&
                   !_cfg.isFal &&
                   !fixed &&
                   !_useResp)
@@ -823,17 +834,27 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
               if (!fixed)
                 _ChoiceRow(
                   _l.providerDetailPageProviderTypeTitle,
-                  const ['OpenAI', 'Gemini', 'Claude'],
-                  _kind.index,
+                  [
+                    'OpenAI',
+                    'Gemini',
+                    'Claude',
+                    if (!SettingsProvider.isBuiltInProvider(widget.keyName))
+                      'llama.cpp',
+                  ],
+                  _cfg.isLlamaCpp ? 3 : _kind.index,
                   (index) {
                     // Normalize the draft using the protocol it was entered for.
                     _commitBaseUrlDraft();
                     FocusScope.of(context).unfocus();
-                    setState(() => _kind = ProviderKind.values[index]);
-                    _save();
+                    setState(
+                      () => _kind = index == 3
+                          ? ProviderKind.openai
+                          : ProviderKind.values[index],
+                    );
+                    _save(llamaCpp: index == 3);
                   },
                 ),
-              _interfaceOptions(),
+              if (!_cfg.isLlamaCpp) _interfaceOptions(),
             ]),
           ],
           _heading(context, _l.providerDetailTestHeading),
@@ -1250,7 +1271,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     );
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool? llamaCpp}) async {
     final settings = context.read<SettingsProvider>();
     if (!SettingsProvider.isBuiltInProvider(widget.keyName) &&
         !settings.providerConfigs.containsKey(widget.keyName)) {
@@ -1282,6 +1303,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       apiKey: _keyCtrl.text.trim(),
       baseUrl: _baseEditor.valueForSave(_kind) ?? old.baseUrl,
       autoVersionDisabled: _baseEditor.autoVersionDisabled,
+      llamaCpp: llamaCpp,
       providerType: _kind, // Save the selected provider type
       chatPath: _kind == ProviderKind.openai
           ? _pathCtrl.text.trim()
@@ -1717,6 +1739,13 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     if (!settings.providersOrder.contains(widget.keyName) &&
         !settings.providerConfigs.containsKey(widget.keyName)) {
       return Center(child: Text(_l.providerDetailPageProviderRemovedMessage));
+    }
+    if (_cfg.isLlamaCpp) {
+      return ListView(
+        controller: _modelsScroll,
+        padding: EdgeInsets.fromLTRB(16, _top, 16, 96),
+        children: [LlamaCppModels(config: _cfg)],
+      );
     }
     final cfg = _beforeRemoval ?? _cfg;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;

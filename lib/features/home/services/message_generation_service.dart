@@ -1,3 +1,4 @@
+import '../../../core/services/model_spec/llamacpp_discovery.dart';
 import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/tools/view_image_tool.dart';
 import '../../../core/services/tools/generate_image_tool.dart';
@@ -9,6 +10,7 @@ import '../../../core/services/api/providers/zhipu_layout_parsing.dart';
 import '../../../core/models/context_operation.dart';
 import '../../../core/models/image_context.dart';
 import '../../../core/services/api/request_image_context.dart';
+import '../../../core/services/api/chat_api_helpers.dart' show apiModelId;
 import '../../intelligent_ui/host/ui_context_submission.dart';
 import 'package:Kelivo/core/providers/external_mounts_provider.dart';
 import 'dart:async';
@@ -122,6 +124,8 @@ class PreparedGeneration {
   final Object? contextUsageConfiguration;
   final int? contextUsageRevision;
   final RequestImageContext? imageContext;
+  final ProviderConfig? preparedProvider;
+  LlamaCppModel? get preparedLlamaModel => preparedProvider?.preparedLlamaModel;
 
   PreparedGeneration({
     required this.apiMessages,
@@ -132,6 +136,7 @@ class PreparedGeneration {
     required this.lastUserImagePaths,
     this.contextUsageConfiguration,
     this.contextUsageRevision,
+    this.preparedProvider,
     this.imageContext,
   });
 }
@@ -199,6 +204,7 @@ class MessageGenerationService {
     String? requiredAttachmentMessageId,
     bool syncWorkspaceAttachments = true,
     bool discoverWorkspaceTools = false,
+    ProviderConfig? preparedProvider,
     bool persistWorldBookActivation = true,
     void Function(int before, int after)? onWorldBookActivationPersisted,
   }) async {
@@ -216,7 +222,8 @@ class MessageGenerationService {
       repository: chatService.chatRepositoryOrNull,
     );
 
-    var cfg = settings.getProviderConfig(providerKey).forModelProtocol(modelId);
+    var cfg = (preparedProvider ?? settings.getProviderConfig(providerKey))
+        .forModelProtocol(modelId);
     final compression = currentConversation == null
         ? settings.compressionDefaults.forConversation(
             const {},
@@ -423,6 +430,7 @@ class MessageGenerationService {
             providerKey,
             modelId,
             hasBuiltInSearch,
+            preparedProvider: preparedProvider,
             delegationModels: delegationModels.keys,
             mcpRouteSnapshot: mcpRouteSnapshot,
             workspaceContext: workspaceContext,
@@ -828,9 +836,17 @@ class MessageGenerationService {
     final worldBooks = contextProvider.read<WorldBookProvider?>();
     await instructions?.initialize();
     await worldBooks?.initialize();
+    final provider = settings.getProviderConfig(providerKey);
+    final preparedLlamaModel = await provider.llamaCatalog?.prepare(
+      provider,
+      apiModelId(provider, modelId),
+    );
+    final preparedProvider = preparedLlamaModel == null
+        ? null
+        : provider.copyWith(preparedLlamaModel: preparedLlamaModel);
     final configuration = contextUsageConfiguration(
       settings: settings,
-      config: settings.getProviderConfig(providerKey),
+      config: preparedProvider ?? provider,
       providerKey: providerKey,
       modelId: modelId,
       assistant: assistant,
@@ -862,6 +878,7 @@ class MessageGenerationService {
     final packed = await assembleUnprocessedRequestContext(
       messages: requestMessages,
       discoverWorkspaceTools: true,
+      preparedProvider: preparedProvider,
       imageFilteredRevisions: excludedAttachments.affectedRevisions,
       versionSelections: versionSelections,
       currentConversation: currentConversation,
@@ -1009,7 +1026,12 @@ class MessageGenerationService {
           )
         : null;
 
+    if (preparedLlamaModel != null &&
+        !identical(provider, settings.getProviderConfig(providerKey))) {
+      throw LlamaCppFailure.changed;
+    }
     return PreparedGeneration(
+      preparedProvider: preparedProvider,
       apiMessages: apiMessages,
       toolDefs: toolDefs,
       delegationModels: packed.delegationModels,
@@ -1344,7 +1366,8 @@ class MessageGenerationService {
       modelId: modelId,
       assistant: assistant,
       settings: settings,
-      config: settings.getProviderConfig(providerKey),
+      config:
+          prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
       toolDefs: prepared.toolDefs,
       delegationModels: prepared.delegationModels,
       onToolCall: prepared.onToolCall,
@@ -1355,7 +1378,7 @@ class MessageGenerationService {
       extraBody: generationController.buildCustomBody(assistant),
       serviceTier: ConversationResponseSpeed.requestTier(
         chatService.getConversation(assistantMessage.conversationId),
-        settings.getProviderConfig(providerKey),
+        prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
         modelId,
       ),
       supportsReasoning: supportsReasoning,
@@ -1558,10 +1581,11 @@ class MessageGenerationService {
     required SettingsProvider settings,
     required String providerKey,
     required String modelId,
+    ProviderConfig? preparedProvider,
   }) {
     final bool ocrActive = settings.ocrActive;
     final spec = ModelSpecResolver.instance.spec(
-      settings.getProviderConfig(providerKey),
+      preparedProvider ?? settings.getProviderConfig(providerKey),
       modelId,
     );
 

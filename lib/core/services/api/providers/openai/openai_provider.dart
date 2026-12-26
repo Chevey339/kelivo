@@ -37,6 +37,7 @@ import '../../stream/stream_chunk_ids.dart';
 import 'chat_completions_api.dart';
 import 'chat_completions_decoder.dart';
 import 'openai_request_shaping.dart';
+import 'llamacpp_chat_client.dart';
 import 'reasoning_details_replay.dart';
 import 'responses_api.dart';
 import 'responses_decoder.dart';
@@ -69,7 +70,10 @@ Stream<StreamChunk> sendOpenAIStream(
   final upstreamModelId = apiModelId(config, modelId);
   final cacheKey = conversationId?.trim() ?? '';
   final promptCacheKey =
-      config.promptCacheKeyEnabled && !config.isOAuth && cacheKey.isNotEmpty
+      !config.isLlamaCpp &&
+          config.promptCacheKeyEnabled &&
+          !config.isOAuth &&
+          cacheKey.isNotEmpty
       ? cacheKey
       : null;
   // Utility calls (title / summary generation) only want search injected.
@@ -88,11 +92,21 @@ Stream<StreamChunk> sendOpenAIStream(
   final spec = ModelSpecResolver.instance.spec(config, modelId);
   final wantsImageOutput = spec.output.contains(Modality.image);
   final bool canImageInput = spec.input.contains(Modality.image);
-  final maxTokensKey = VendorDefaults.forProvider(
-    config,
-    modelId: upstreamModelId,
-  ).maxTokensKey;
+  final maxTokensKey = config.isLlamaCpp
+      ? 'max_tokens'
+      : VendorDefaults.forProvider(
+          config,
+          modelId: upstreamModelId,
+        ).maxTokensKey;
   final extraBodyCfg = customBody(config, modelId, assistantBody: extraBody);
+  if (config.isLlamaCpp) {
+    prepareLlamaCppOverrides(
+      extraBodyCfg,
+      spec,
+      reasoning,
+      config.llamaModel(upstreamModelId),
+    );
+  }
   final bool allowRemoteImages = canImageInput && spec.remoteImageUrls;
   // OpenRouter sends deltas, not cumulative snapshots. The decoder joins
   // fragments into complete blocks after collecting the response.

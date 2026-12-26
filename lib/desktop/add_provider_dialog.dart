@@ -1,3 +1,4 @@
+import 'package:Kelivo/features/provider/widgets/llamacpp_form.dart';
 import '../features/provider/utils/provider_url_editor.dart';
 import '../features/provider/widgets/provider_base_url_field.dart';
 import '../features/provider/widgets/oauth_login_panel.dart';
@@ -44,7 +45,8 @@ class _AddProviderDialogBody extends StatefulWidget {
 
 class _AddProviderDialogBodyState extends State<_AddProviderDialogBody>
     with SingleTickerProviderStateMixin {
-  late final TabController _tab = TabController(length: 4, vsync: this);
+  final _llama = LlamaCppDraft();
+  late final TabController _tab = TabController(length: 5, vsync: this);
 
   @override
   void initState() {
@@ -152,6 +154,7 @@ class _AddProviderDialogBodyState extends State<_AddProviderDialogBody>
   void dispose() {
     _tab.removeListener(_onTabChanged);
     _tab.dispose();
+    _llama.dispose();
     for (final editor in _urlEditors.values) {
       editor.dispose();
     }
@@ -283,18 +286,24 @@ class _AddProviderDialogBodyState extends State<_AddProviderDialogBody>
     }
 
     final idx = _tab.index;
-    if (idx > 2) return;
+    if (idx > 3) return;
     final kind = [
       ProviderKind.openai,
       ProviderKind.google,
       ProviderKind.claude,
+      ProviderKind.openai,
     ][idx];
-    if (!(kind == ProviderKind.google && _googleVertex) &&
+    if (idx != 3 &&
+        !(kind == ProviderKind.google && _googleVertex) &&
         _urlFields[kind]!.currentState?.commit() == false) {
       return;
     }
     String createdKey = '';
-    if (idx == 0) {
+    if (idx == 3) {
+      if (_llama.field.currentState?.commit() != true) return;
+      createdKey = uniqueKey('llama.cpp', _llama.display);
+      await settings.setProviderConfig(createdKey, _llama.config(createdKey));
+    } else if (idx == 0) {
       final rawName = _openaiName.text.trim();
       final display = rawName.isEmpty ? 'OpenAI' : rawName;
       final keyName = uniqueKey('OpenAI', display);
@@ -462,7 +471,13 @@ class _AddProviderDialogBodyState extends State<_AddProviderDialogBody>
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: _SmallSegTabBar(
                     controller: _tab,
-                    tabs: ['OpenAI', 'Google', 'Claude', l10n.oauthAccountsTab],
+                    tabs: [
+                      'OpenAI',
+                      'Google',
+                      'Claude',
+                      'llama.cpp',
+                      l10n.oauthAccountsTab,
+                    ],
                   ),
                 ),
                 // Body
@@ -481,6 +496,8 @@ class _AddProviderDialogBodyState extends State<_AddProviderDialogBody>
                               _googleForm(l10n)
                             else if (idx == 2)
                               _claudeForm(l10n)
+                            else if (idx == 3)
+                              LlamaCppForm(draft: _llama, desktop: true)
                             else
                               OAuthLoginPanel(
                                 onViewDetails: (id) =>
@@ -494,7 +511,7 @@ class _AddProviderDialogBodyState extends State<_AddProviderDialogBody>
                   ),
                 ),
                 // Footer
-                if (_tab.index < 3)
+                if (_tab.index < 4)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     child: Row(
