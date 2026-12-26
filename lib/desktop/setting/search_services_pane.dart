@@ -2514,6 +2514,7 @@ class _EditServiceDialogState extends State<_EditServiceDialog> {
       return KeenableOptions(
         id: s.id,
         apiKey: _controllers['apiKey']!.text,
+        sendContext: s.sendContext,
         extraApiKeys: _extraApiKeys,
       );
     }

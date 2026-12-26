@@ -350,7 +350,11 @@ class ToolHandlerService {
     if (assistant?.searchEnabled == true &&
         !hasBuiltInSearch &&
         supportsTools) {
-      toolDefs.add(SearchToolService.getToolDefinition());
+      toolDefs.add(
+        SearchToolService.getToolDefinition(
+          withObjective: SearchToolService.usesKeenable(settings),
+        ),
+      );
       if (settings.webFetchMode != WebFetchMode.off &&
           !native_tools.BuiltInToolsHelper.isBuiltInFetchEnabled(
             cfg: settings.getProviderConfig(providerKey),
@@ -965,11 +969,23 @@ class ToolHandlerService {
           if (name == SearchToolService.toolName &&
               assistant?.searchEnabled == true) {
             final q = (args['query'] ?? '').toString();
-            return await SearchToolService.executeSearch(q, settings);
+            final objective = args['objective'];
+            return await SearchToolService.executeSearch(
+              q,
+              settings,
+              objective: objective is String ? objective : null,
+              conversationId: conversationId,
+              model: requestModel,
+            );
           }
           if (name == WebFetchToolService.toolName &&
               assistant?.searchEnabled == true) {
-            return await WebFetchToolService.executeFetch(args, settings);
+            return await WebFetchToolService.executeFetch(
+              args,
+              settings,
+              conversationId: conversationId,
+              model: requestModel,
+            );
           }
 
           // Memory tools

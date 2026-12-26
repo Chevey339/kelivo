@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../mcp/kelivo_fetch/kelivo_fetch_server.dart';
+import 'providers/keenable_search_service.dart';
 import 'search_service.dart';
 import 'web_fetch.dart';
 
@@ -98,6 +99,7 @@ abstract final class WebFetchService {
     String url, {
     required SearchCommonOptions commonOptions,
     http.Client? client,
+    KeenableRequestContext? keenableContext,
   }) async {
     final uri = _parseUrl(url);
     final page = switch (source) {
@@ -107,11 +109,19 @@ abstract final class WebFetchService {
         client: client,
       ),
       ProviderWebFetchSource(:final options) =>
-        await (SearchService.getService(options) as WebFetchCapable).fetch(
-          url: uri.toString(),
-          commonOptions: commonOptions,
-          serviceOptions: options,
-        ),
+        await switch (SearchService.getService(options)) {
+          final KeenableSearchService keenable => keenable.fetch(
+            url: uri.toString(),
+            commonOptions: commonOptions,
+            serviceOptions: options as KeenableOptions,
+            context: keenableContext,
+          ),
+          final service => (service as WebFetchCapable).fetch(
+            url: uri.toString(),
+            commonOptions: commonOptions,
+            serviceOptions: options,
+          ),
+        },
     };
     var content = page.content.trim();
     if (content.isEmpty) {
@@ -137,6 +147,7 @@ abstract final class WebFetchService {
     String url, {
     required SearchCommonOptions commonOptions,
     http.Client? client,
+    KeenableRequestContext? keenableContext,
   }) async {
     final normalizedUrl = _parseUrl(url).toString();
     final key = jsonEncode([_sourceKey(source), normalizedUrl]);
@@ -151,6 +162,7 @@ abstract final class WebFetchService {
       normalizedUrl,
       commonOptions: commonOptions,
       client: client,
+      keenableContext: keenableContext,
     );
     _pending[key] = request;
     try {
