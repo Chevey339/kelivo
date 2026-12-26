@@ -102,7 +102,18 @@ bool isOpenRouterProvider(ProviderConfig config) {
   return host.contains('openrouter.ai');
 }
 
+bool isTrustedRouterProvider(ProviderConfig config) {
+  final host = Uri.tryParse(config.baseUrl)?.host.toLowerCase() ?? '';
+  return host == 'api.trustedrouter.com';
+}
+
 Map<String, String> providerDefaultHeaders(ProviderConfig config) {
+  if (isTrustedRouterProvider(config)) {
+    return const <String, String>{
+      'HTTP-Referer': _openRouterAppReferer,
+      'X-Title': _openRouterAppTitle,
+    };
+  }
   if (!isOpenRouterProvider(config)) return const <String, String>{};
   return const <String, String>{
     'HTTP-Referer': _openRouterAppReferer,

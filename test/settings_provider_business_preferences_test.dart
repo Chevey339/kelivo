@@ -506,6 +506,7 @@ void main() {
         'MaruCode',
         '砂糖酒馆',
         'Vercel',
+        'TrustedRouter',
         'fal',
       ];
       await repository.replaceSnapshot(
@@ -526,6 +527,13 @@ void main() {
       expect(vercel.balanceEnabled, isFalse);
       expect(vercel.balanceApiPath, '/credits');
       expect(vercel.balanceResultPath, 'balance');
+
+      final trustedRouter = settings.getProviderConfig('TrustedRouter');
+      expect(trustedRouter.enabled, isFalse);
+      expect(trustedRouter.apiKey, isEmpty);
+      expect(trustedRouter.providerType, ProviderKind.openai);
+      expect(trustedRouter.baseUrl, 'https://api.trustedrouter.com/v1');
+      expect(trustedRouter.chatPath, '/chat/completions');
 
       final layso = settings.getProviderConfig('LAYSO AI');
       expect(layso.enabled, isFalse);

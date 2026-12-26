@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:Kelivo/core/providers/model_provider.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
+import 'package:Kelivo/core/services/api/provider_request_headers.dart';
 import 'package:Kelivo/core/services/media/media_models.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/model_catalog/catalog_entry.dart';
@@ -283,6 +284,38 @@ void main() {
         expect(global.containsKey('Lightricks/LTX-2.3'), isFalse);
       },
     );
+
+    test('TrustedRouter lists models with their limits', () async {
+      final trustedRouter = await fetch('api.trustedrouter.com/v1', {
+        'data': [
+          {
+            'id': 'anthropic/claude-sonnet-5.5',
+            'name': 'Anthropic: Claude Sonnet 5.5',
+            'context_length': 1000000,
+            'architecture': {
+              'modality': 'text+image->text',
+              'input_modalities': ['text', 'image'],
+              'output_modalities': ['text'],
+            },
+            'pricing': {'prompt': '0.00000211', 'completion': '0.00001055'},
+            'top_provider': {'max_completion_tokens': 128000},
+            'supported_parameters': ['tools', 'reasoning', 'reasoning_effort'],
+          },
+          {
+            'id': 'studio/embed',
+            'architecture': {
+              'output_modalities': ['embeddings'],
+            },
+          },
+        ],
+      });
+      expect(requests.single.path, '/v1/models');
+      expect(providerDefaultHeaders(cfg)['X-Title'], 'Kelivo');
+      final sonnet = trustedRouter['anthropic/claude-sonnet-5.5'];
+      expect(sonnet?.type, ModelType.chat);
+      expect(sonnet?.contextWindow, 1000000);
+      expect(trustedRouter['studio/embed']?.type, ModelType.embedding);
+    });
 
     test('Vercel evaluation models and mixed video outputs', () async {
       final vercel = await fetch('ai-gateway.vercel.sh/v1', {
