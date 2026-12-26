@@ -40,6 +40,7 @@ import 'package:Kelivo/shared/widgets/app_text_selection_toolbar.dart';
 import 'package:Kelivo/features/chat/widgets/quote_source_anchor.dart';
 import 'package:markstream/markstream.dart' show MarkstreamSelectionScope;
 import 'package:Kelivo/features/chat/widgets/timeline_projection.dart';
+import 'package:Kelivo/features/chat/widgets/token_detail_popup.dart';
 import 'package:Kelivo/features/chat/widgets/token_display_widget.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart';
 import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
@@ -131,14 +132,16 @@ void expectAbove(WidgetTester tester, Object upper, Object lower) {
 class _PartialChildHistory extends ChatService {
   _PartialChildHistory({this.brief = 'Original brief'});
   final String brief;
-  final child = Conversation(
+  Map<String, dynamic>? stats;
+  late final child = Conversation(
     id: 'child',
     title: 'Task',
-    extras: const {
+    extras: {
       'subagent': {
         'agent': 'general',
         'status': 'completed',
         'parent': 'parent',
+        ...?stats,
       },
     },
   );
@@ -170,6 +173,7 @@ class _PartialChildHistory extends ChatService {
   int getMessageCount(String conversationId) => messages.length;
   @override
   Conversation? getConversation(String id) => id == child.id ? child : null;
+
   @override
   List<ChatMessage> getMessages(String conversationId) =>
       warm ? messages : [messages.last];
@@ -192,6 +196,62 @@ class _PartialChildHistory extends ChatService {
 }
 
 void main() {
+  testWidgets('subtask totals use the app font and reply usage opens details', (
+    tester,
+  ) async {
+    final chat = _PartialChildHistory()..warm = true;
+    chat.messages.add(
+      ChatMessage(
+        role: 'assistant',
+        conversationId: 'child',
+        content: 'Answer',
+        totalTokens: 32,
+        promptTokens: 12,
+        completionTokens: 20,
+        durationMs: 2000,
+        requestCount: 1,
+      ),
+    );
+    chat.stats = {'tokens': 42, 'durationMs': 5000};
+    await tester.pumpWidget(
+      _buildHarness(
+        fontFamily: 'Configured app font',
+        child: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ChatService>.value(value: chat),
+            ChangeNotifierProvider(
+              create: (_) =>
+                  UserProvider(preferences: createBusinessTestPreferences()),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => AssistantProvider(
+                preferences: createBusinessTestPreferences(),
+              ),
+            ),
+          ],
+          child: const SubagentDetail(childId: 'child'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.byType(SubagentDetail)))!;
+    for (final label in [
+      subagentElapsed(5000),
+      l.tokenDetailTotalTokens('42'),
+    ]) {
+      expect(
+        DefaultTextStyle.of(tester.element(find.text(label))).style.fontFamily,
+        'Configured app font',
+      );
+    }
+    final usage = find.byType(TokenDisplayWidget);
+    expect(tester.widget<TokenDisplayWidget>(usage).data.speed, 10);
+    await tester.tap(usage);
+    await tester.pumpAndSettle();
+    expect(find.byType(TokenDetailPopup), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'opening a long subtask reads only visible pages and reopens immediately from a complete cache',
     (tester) async {
