@@ -103,6 +103,7 @@ class MessageListReadingPosition {
   final double pixels;
   final ({
     String id,
+    String messageId,
     double offset,
     double fraction,
     double? width,
@@ -112,6 +113,7 @@ class MessageListReadingPosition {
   _slot;
 
   bool get atLatest => _slot == null;
+  String? get messageId => _slot?.messageId;
 
   static MessageListReadingPosition? capture(ScrollController controller) {
     final position = controller.positions.singleOrNull;
@@ -136,9 +138,10 @@ class MessageListReadingPosition {
     final offset = pixels - leading;
     return MessageListReadingPosition._(pixels, (
       id: list._effectiveRenderModels[index].slotId,
+      messageId: list._effectiveRenderModels[index].message.id,
       offset: offset,
       fraction: height > 0 ? (offset / height).clamp(0.0, 1.0) : 0.0,
-      width: list.context.size?.width,
+      width: list._lastLayoutWidth,
       fontScale: list._estimatedFontScale,
       codeFontSize: list.widget.codeFontSize,
     ));
@@ -171,7 +174,7 @@ class MessageListReadingPosition {
     // or becomes shorter than that offset, keep its reading point visible.
     final useFraction =
         slot.offset > 0 &&
-        (list.context.size?.width != slot.width ||
+        (list._lastLayoutWidth != slot.width ||
             list._estimatedFontScale != slot.fontScale ||
             list.widget.codeFontSize != slot.codeFontSize ||
             slot.offset >= height);
@@ -743,6 +746,8 @@ class _MessageListViewState extends State<MessageListView> {
   );
 
   /// Font scale the currently stored extents were estimated at.
+  // A topic switch can invalidate layout before the old list is detached.
+  double? _lastLayoutWidth;
   double? _estimatedFontScale;
 
   /// Drops stored extents after the system text scale changed.
@@ -1988,6 +1993,7 @@ class _MessageListViewState extends State<MessageListView> {
       conversationId: widget.messages.firstOrNull?.conversationId,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          _lastLayoutWidth = constraints.maxWidth;
           final centeredPadding =
               ((constraints.maxWidth - ChatLayoutConstants.maxContentWidth) / 2)
                   .clamp(0.0, double.infinity);

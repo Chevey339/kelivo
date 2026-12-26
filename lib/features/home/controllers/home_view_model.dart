@@ -399,6 +399,7 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Called when conversation is successfully switched (for animations).
   VoidCallback? onConversationSwitched;
+  String? Function(String id)? readingAnchorFor;
 
   // ============================================================================
   // State Getters (delegate to ChatController)
@@ -1149,7 +1150,10 @@ class HomeViewModel extends ChangeNotifier {
     // notifies listeners and rewrites the global currentAssistantId, so
     // running it here would leak the side effect when this preparation is
     // superseded and discarded before commit.
-    final window = await _chatController.fetchConversationWindow(convo);
+    final window = await _chatController.fetchConversationWindow(
+      convo,
+      aroundRevisionId: readingAnchorFor?.call(id),
+    );
     return PreparedConversationSwitch(conversation: convo, window: window);
   }
 

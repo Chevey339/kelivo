@@ -68,6 +68,7 @@ import '../../../desktop/hotkeys/sidebar_tab_bus.dart';
 import 'chat_controller.dart';
 import 'stream_controller.dart' as stream_ctrl;
 import 'generation_controller.dart';
+import '../widgets/message_list_view.dart' show MessageListReadingPosition;
 import 'scroll_controller.dart' as scroll_ctrl;
 import 'home_view_model.dart';
 import '../services/context_usage_service.dart';
@@ -1044,11 +1045,14 @@ class HomePageController extends ChangeNotifier {
             immediate: immediate,
           );
         };
+    _viewModel.readingAnchorFor = (id) => _bookmarks[id]?.messageId;
     _viewModel.onConversationSwitched = () {
       // Committing the new window already invalidated its predecessor's read.
       _resetMessageJump();
       _restoreMessageUiState();
-      _scrollCtrl.positionAtBottomOnOpen();
+      if (_restoredTopic != currentConversation?.id) {
+        _scrollCtrl.positionAtBottomOnOpen();
+      }
     };
     _viewModel.onConversationIdle = () {
       if (!_homeAppVisible) _releaseInactiveMessageCaches();
@@ -1090,13 +1094,44 @@ class HomePageController extends ChangeNotifier {
     );
   }
 
+  final _bookmarks = <String, MessageListReadingPosition>{};
+  String? _restoredTopic;
+
   /// Give a newly opened conversation its own scroll state.
-  void replaceScrollController(ScrollController controller) {
+  void replaceScrollController(
+    ScrollController controller, {
+    String? previousId,
+    MessageListReadingPosition? previousBookmark,
+  }) {
     if (identical(_scrollController, controller)) return;
+    if (previousId != null &&
+        !_chatService.isTemporaryConversation(previousId)) {
+      final saved =
+          previousBookmark ??
+          MessageListReadingPosition.capture(_scrollController);
+      _bookmarks.remove(previousId);
+      if (saved != null && !saved.atLatest) {
+        _bookmarks[previousId] = saved;
+        if (_bookmarks.length > 64) _bookmarks.remove(_bookmarks.keys.first);
+      }
+    }
     _scrollCtrl.dispose();
     _scrollController = controller;
     _initializeScrollController();
-    _scrollCtrl.positionAtBottomOnOpen();
+    final id = currentConversation?.id;
+    final bookmark = _bookmarks.remove(id);
+    _restoredTopic = null;
+    if (bookmark != null && messages.any((m) => m.id == bookmark.messageId)) {
+      _restoredTopic = id;
+      unawaited(
+        _scrollCtrl.resumeReadingPosition(
+          initialPixels: bookmark.pixels,
+          align: bookmark.align,
+        ),
+      );
+    } else {
+      _scrollCtrl.positionAtBottomOnOpen();
+    }
   }
 
   void _initializeProviders() {
@@ -2184,7 +2219,9 @@ class HomePageController extends ChangeNotifier {
         // Resolve the real last item while the new conversation is still
         // transparent. Its first maxScrollExtent can contain lazy estimates.
         final activeScrollController = _scrollCtrl;
-        await activeScrollController.settleAtBottomBeforeReveal();
+        if (_restoredTopic != id) {
+          await activeScrollController.settleAtBottomBeforeReveal();
+        }
         if (serial != _switchSerial ||
             currentConversation?.id != id ||
             !identical(_scrollCtrl, activeScrollController)) {
