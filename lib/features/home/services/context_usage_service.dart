@@ -887,6 +887,7 @@ class ContextUsageService extends ChangeNotifier {
       final job = ContextEstimateJob(
         preview: preview,
         kind: resolved.kind,
+        supportsVideoInput: resolved.spec.supportsVideoInput,
         measuredReply: !opaque && matching ? anchor.reply : null,
         previousBoundary: !opaque && matching ? anchor.boundary : null,
         sentInput: !opaque && matching ? anchor.sentInput : null,
