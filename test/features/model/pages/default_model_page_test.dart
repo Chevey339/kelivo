@@ -5,6 +5,7 @@ import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/features/model/pages/default_model_page.dart';
+import 'package:Kelivo/features/model/widgets/creation_default_models.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/core/services/haptics.dart';
 import 'package:flutter/material.dart';
@@ -50,6 +51,42 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(const {});
   });
+
+  testWidgets(
+    'mobile prompt enhancement editor requests sentence capitalization',
+    (tester) async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: settings,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () =>
+                      editCreationEnhancePrompt(context, desktop: false),
+                  child: const Text('Edit'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.textCapitalization, TextCapitalization.sentences);
+      expect(field.controller.text, settings.promptEnhancePrompt);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   testWidgets('title summary follows the current chat model by default', (
     tester,
