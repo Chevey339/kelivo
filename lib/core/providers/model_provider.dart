@@ -20,6 +20,7 @@ import '../models/model_spec.dart';
 import '../services/media/openrouter_media_catalog.dart';
 import '../services/media/fal_model_discovery.dart';
 import '../services/media/replicate_models.dart';
+import '../services/media/imagineart_models.dart';
 import '../services/media/modelscope_models.dart';
 import '../services/media/gemini_media_models.dart';
 import '../services/media/adapters/gemini_images.dart';
@@ -118,6 +119,13 @@ class OpenAIProvider extends BaseProvider {
       await replaceMetadata(const []);
       return [
         for (final model in ReplicateMediaModel.values)
+          _resolver.spec(cfg, model.id),
+      ];
+    }
+    if (ImagineArtMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+      await replaceMetadata(const []);
+      return [
+        for (final model in ImagineArtMediaModel.values)
           _resolver.spec(cfg, model.id),
       ];
     }
@@ -463,7 +471,8 @@ class ProviderManager {
     if (cfg.isOAuth ||
         cfg.isFal ||
         OllamaModelService.apiRoot(cfg) != null ||
-        ReplicateMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+        ReplicateMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host) ||
+        ImagineArtMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
       return null;
     }
     final kind = ProviderConfig.classify(

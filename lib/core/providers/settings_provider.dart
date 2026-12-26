@@ -1,5 +1,6 @@
 import '../services/media/fal_model_catalog.dart';
 import '../services/media/replicate_models.dart';
+import '../services/media/imagineart_models.dart';
 import '../services/media/modelscope_models.dart';
 import '../models/image_upload_quality.dart';
 export '../models/image_upload_quality.dart';
@@ -8645,6 +8646,7 @@ class ProviderConfig {
       return 'https://ark.ap-southeast.bytepluses.com/api/v3';
     }
     if (k == 'replicate') return 'https://api.replicate.com/v1';
+    if (k == 'imagineart') return 'https://api.imagine.art/v1';
     if (k.contains('kelivoin')) return 'https://api.psycheas.top/v1';
     if (k.contains('openrouter')) return 'https://openrouter.ai/api/v1';
     if (k.contains('vercel')) return 'https://ai-gateway.vercel.sh/v1';
@@ -8832,6 +8834,9 @@ class ProviderConfig {
             'modelscope' => ModelScopeRegion.china.creationModels,
             'replicate' => [
               for (final model in ReplicateMediaModel.values) model.id,
+            ],
+            'imagineart' => [
+              for (final model in ImagineArtMediaModel.values) model.id,
             ],
             _ => const [],
           },
