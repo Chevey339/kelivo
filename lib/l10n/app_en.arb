@@ -3416,6 +3416,7 @@
   },
   "displaySettingsPageKeepSidebarOpenOnAssistantTapTitle": "Keep the sidebar open after choosing an assistant",
   "displaySettingsPageKeepSidebarOpenOnTopicTapTitle": "Keep sidebar open when selecting topic",
+  "displaySettingsPagePreviewTopicOnLongPressTitle": "Show preview when long-pressing topic",
   "displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": "Don't collapse assistant list when closing sidebar",
   "displaySettingsPageShowUpdatesSubtitle": "Show app update notifications",
   "displaySettingsPageKeepScreenOnDuringGenerationTitle": "Keep Screen On While Generating",
@@ -14766,6 +14767,9 @@
   },
   "@displaySettingsPageKeepSidebarOpenOnTopicTapTitle": {
     "description": "Toggle row label in display settings: selecting a topic does not auto-close the sidebar."
+  },
+  "@displaySettingsPagePreviewTopicOnLongPressTitle": {
+    "description": "Toggle row label in display settings: long-pressing a topic in the mobile sidebar shows a preview of its latest messages above the action menu."
   },
   "@displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": {
     "description": "Toggle row label in display settings: closing the sidebar does not collapse the assistant list."

@@ -1836,6 +1836,7 @@
   "displaySettingsPageEnableImageCropperSubtitle": "Galeri veya kameradan seçtikten sonra görselleri kırp",
   "displaySettingsPageKeepSidebarOpenOnAssistantTapTitle": "Asistan seçtikten sonra kenar çubuğunu açık tut",
   "displaySettingsPageKeepSidebarOpenOnTopicTapTitle": "Konu seçerken kenar çubuğunu açık tut",
+  "displaySettingsPagePreviewTopicOnLongPressTitle": "Konuya uzun basınca önizleme göster",
   "displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": "Kenar çubuğu kapanırken asistan listesini daraltma",
   "displaySettingsPageShowUpdatesSubtitle": "Uygulama güncelleme bildirimlerini göster",
   "displaySettingsPageKeepScreenOnDuringGenerationTitle": "Oluşturma Sırasında Ekranı Açık Tut",

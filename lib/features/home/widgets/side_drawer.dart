@@ -42,11 +42,9 @@ import '../../../shared/widgets/ios_checkbox.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/action_sheet.dart';
 import '../../../core/services/haptics.dart';
-import '../../../desktop/desktop_context_menu.dart';
 import '../../../desktop/desktop_sidebar_customization.dart';
 import '../../../core/models/sidebar_layout.dart';
 import '../../../shared/widgets/interactive_drawer.dart';
-import '../../../desktop/menu_anchor.dart';
 import '../../../shared/widgets/emoji_text.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../core/providers/tag_provider.dart';
@@ -60,13 +58,13 @@ import '../controllers/chat_actions.dart';
 import '../utils/model_display_helper.dart';
 import 'assistant_avatar.dart';
 import 'assistant_entry_actions.dart';
+import 'conversation_preview_sheet.dart';
 import 'sidebar_selection_bars.dart';
 import 'sidebar_user_bar.dart';
 import 'mobile_sidebar_entries.dart';
 import 'mobile_sidebar_layout.dart';
 import 'mobile_sidebar_search.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
-import '../../../shared/widgets/section_card.dart';
 import '../../../shared/animations/status_animation.dart';
 
 typedef _MobileTopicLayout = Widget Function(Widget sliver, int rowCount);
@@ -230,407 +228,139 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
     setState(() {}); // update search hint when switching tabs
   }
 
-  void _showChatMenu(
-    BuildContext context,
-    ChatItem chat, {
-    Offset? anchor,
-  }) async {
-    if (_selectionMode) return;
-    final l10n = AppLocalizations.of(context)!;
-    final chatService = context.read<ChatService>();
-    final feedbackContext = Navigator.of(context, rootNavigator: true).context;
-    Future<void> copyConversation() async {
-      var copied = false;
-      try {
-        copied = await chatService.duplicateConversation(chat.id) != null;
-      } catch (e) {
-        FlutterLogger.log(
-          'Failed to duplicate conversation: $e',
-          tag: 'SideDrawer',
-        );
-      }
-      if (!feedbackContext.mounted) return;
-      final strings = AppLocalizations.of(feedbackContext)!;
-      showAppSnackBar(
-        feedbackContext,
-        message: copied
-            ? strings.sideDrawerCopySucceeded
-            : strings.sideDrawerCopyFailed,
-        type: copied ? NotificationType.success : NotificationType.error,
-      );
-    }
-
-    final titleGenerationEnabled = context
+  void _openChat(String id) {
+    final closeDrawer = !context
         .read<SettingsProvider>()
-        .isTitleGenerationEnabled;
-    final isPinned = chat.isPinned;
-    final isDesktop =
-        defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux;
+        .keepSidebarOpenOnTopicTap;
+    widget.onSelectConversation?.call(id, closeDrawer: closeDrawer);
+  }
 
-    if (isDesktop) {
-      // Desktop: glass anchored menu near cursor/button
-      Offset pos = anchor ?? DesktopMenuAnchor.positionOrCenter(context);
-      await showDesktopContextMenuAt(
-        context,
-        globalPosition: pos,
-        items: [
-          DesktopContextMenuItem(
-            icon: Lucide.ListChecks,
-            label: l10n.sideDrawerMenuSelect,
-            onTap: () {
-              _enterSelectionMode(chat.id);
-            },
-          ),
-          DesktopContextMenuItem(
-            icon: Lucide.Edit,
-            label: l10n.sideDrawerMenuRename,
-            onTap: () async {
-              await _renameChat(context, chat);
-            },
-          ),
-          DesktopContextMenuItem(
-            icon: Lucide.Pin,
-            label: isPinned ? l10n.sideDrawerMenuUnpin : l10n.sideDrawerMenuPin,
-            onTap: () async {
-              await chatService.togglePinConversation(chat.id);
-            },
-          ),
-          if (titleGenerationEnabled)
-            DesktopContextMenuItem(
-              icon: Lucide.RefreshCw,
-              label: l10n.sideDrawerMenuRegenerateTitle,
-              onTap: () async {
-                await _regenerateTitle(context, chat.id);
-              },
-            ),
-          DesktopContextMenuItem(
-            icon: Lucide.Copy,
-            label: l10n.sideDrawerMenuCopy,
-            onTap: copyConversation,
-          ),
-          DesktopContextMenuItem(
-            icon: Lucide.Shuffle,
-            label: l10n.sideDrawerMenuMoveTo,
-            onTap: () async {
-              if (widget.loadingConversationIds.contains(chat.id)) return;
-              final conv = chatService.getConversation(chat.id);
-              final movingCurrent =
-                  chatService.currentConversationId == chat.id;
-              final keepSidebarOpenOnTopicTap = context
-                  .read<SettingsProvider>()
-                  .keepSidebarOpenOnTopicTap;
-              // Pre-compute next recent conversation for current assistant
-              String? nextId;
-              try {
-                final ap = context.read<AssistantProvider>();
-                final currentAid = ap.currentAssistantId;
-                if (currentAid != null) {
-                  final all = chatService.getAllConversations();
-                  final candidates =
-                      all
-                          .where(
-                            (c) =>
-                                c.assistantId == currentAid && c.id != chat.id,
-                          )
-                          .toList()
-                        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-                  if (candidates.isNotEmpty) nextId = candidates.first.id;
-                }
-              } catch (_) {}
-              final targetId = await showAssistantMoveSelector(
-                context,
-                excludeAssistantId: conv?.assistantId,
-              );
-              if (!mounted) return;
-              if (targetId != null) {
-                final moved = await chatService.moveConversationToAssistant(
-                  conversationId: chat.id,
-                  assistantId: targetId,
-                );
-                if (!mounted || !moved) return;
-                if (movingCurrent ||
-                    chatService.currentConversationId == null) {
-                  final closeDrawer = !keepSidebarOpenOnTopicTap;
-                  if (nextId != null) {
-                    widget.onSelectConversation?.call(
-                      nextId,
-                      closeDrawer: closeDrawer,
-                    );
-                  } else {
-                    widget.onNewConversation?.call(closeDrawer: closeDrawer);
-                  }
-                }
-              }
-            },
-          ),
-          DesktopContextMenuItem(
-            icon: LucideIcons.archive,
-            label: l10n.chatArchiveAction,
-            onTap: () => _archiveChats({chat.id}),
-          ),
-          DesktopContextMenuItem(
-            icon: Lucide.Trash2,
-            label: l10n.sideDrawerMenuDelete,
-            danger: true,
-            onTap: () async {
-              final confirmed = await _confirmDeleteConversation(context, chat);
-              if (!context.mounted) return;
-              if (!confirmed) return;
-              final deletingCurrent =
-                  chatService.currentConversationId == chat.id;
-              final nextId = _nextRecentConversationExcluding(chatService, {
-                chat.id,
-              });
-              await ChatActions.cancelActiveGenerationFor(chat.id);
-              await chatService.deleteConversation(chat.id);
-              if (!context.mounted) return;
-              showAppSnackBar(
-                context,
-                message: l10n.sideDrawerDeleteSnackbar(chat.title),
-                type: NotificationType.success,
-                duration: const Duration(seconds: 3),
-              );
-              _handlePostDeleteNavigation(
-                chatService: chatService,
-                deletingCurrent: deletingCurrent,
-                nextConversationId: nextId,
-              );
-              Navigator.of(context).maybePop();
-            },
-          ),
-        ],
-      );
+  void _openNextOrNew(String? nextId) {
+    if (nextId != null) {
+      _openChat(nextId);
       return;
     }
+    final closeDrawer = !context
+        .read<SettingsProvider>()
+        .keepSidebarOpenOnTopicTap;
+    widget.onNewConversation?.call(closeDrawer: closeDrawer);
+  }
 
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.overlaySurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  List<ActionSheetItem> _chatActions(ChatItem chat) {
+    final l10n = AppLocalizations.of(context)!;
+    return [
+      ActionSheetItem(
+        icon: Lucide.ListChecks,
+        label: l10n.sideDrawerMenuSelect,
+        onTap: () => _enterSelectionMode(chat.id),
       ),
-      builder: (ctx) {
-        final cs = Theme.of(ctx).colorScheme;
-        final maxH = MediaQuery.sizeOf(ctx).height * 0.8;
-        Widget row({
-          required IconData icon,
-          required String label,
-          Color? color,
-          required Future<void> Function() action,
-        }) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: SizedBox(
-              height: 48,
-              child: IosCardPress(
-                borderRadius: BorderRadius.circular(14),
-                baseColor: sheetTileColor(ctx),
-                duration: const Duration(milliseconds: 260),
-                onTap: () async {
-                  Haptics.light();
-                  Navigator.of(ctx).pop();
-                  await Future<void>.delayed(const Duration(milliseconds: 10));
-                  await action();
-                },
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 20, color: color ?? cs.onSurface),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: AppFontWeights.medium,
-                          color: color ?? cs.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }
+      ActionSheetItem(
+        icon: Lucide.Edit,
+        label: l10n.sideDrawerMenuRename,
+        onTap: () => _renameChat(context, chat),
+      ),
+      ActionSheetItem(
+        icon: Lucide.Pin,
+        label: chat.isPinned
+            ? l10n.sideDrawerMenuUnpin
+            : l10n.sideDrawerMenuPin,
+        onTap: () => context.read<ChatService>().togglePinConversation(chat.id),
+      ),
+      if (context.read<SettingsProvider>().isTitleGenerationEnabled)
+        ActionSheetItem(
+          icon: Lucide.RefreshCw,
+          label: l10n.sideDrawerMenuRegenerateTitle,
+          onTap: () => _regenerateTitle(context, chat.id),
+        ),
+      ActionSheetItem(
+        icon: Lucide.Copy,
+        label: l10n.sideDrawerMenuCopy,
+        onTap: () => _copyChat(chat),
+      ),
+      ActionSheetItem(
+        icon: Lucide.Shuffle,
+        label: l10n.sideDrawerMenuMoveTo,
+        onTap: () => _moveChat(chat),
+      ),
+      ActionSheetItem(
+        icon: LucideIcons.archive,
+        label: l10n.chatArchiveAction,
+        onTap: () => _archiveChats({chat.id}),
+      ),
+      ActionSheetItem(
+        icon: Lucide.Trash2,
+        label: l10n.sideDrawerMenuDelete,
+        destructive: true,
+        onTap: () => _deleteChat(chat),
+      ),
+    ];
+  }
 
-        return SafeArea(
-          top: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxH),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: cs.onSurface.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    row(
-                      icon: Lucide.ListChecks,
-                      label: l10n.sideDrawerMenuSelect,
-                      action: () async {
-                        _enterSelectionMode(chat.id);
-                      },
-                    ),
-                    row(
-                      icon: Lucide.Edit,
-                      label: l10n.sideDrawerMenuRename,
-                      action: () async {
-                        _renameChat(context, chat);
-                      },
-                    ),
-                    row(
-                      icon: Lucide.Pin,
-                      label: isPinned
-                          ? l10n.sideDrawerMenuUnpin
-                          : l10n.sideDrawerMenuPin,
-                      action: () async {
-                        await chatService.togglePinConversation(chat.id);
-                      },
-                    ),
-                    if (titleGenerationEnabled)
-                      row(
-                        icon: Lucide.RefreshCw,
-                        label: l10n.sideDrawerMenuRegenerateTitle,
-                        action: () async {
-                          await _regenerateTitle(context, chat.id);
-                        },
-                      ),
-                    row(
-                      icon: Lucide.Copy,
-                      label: l10n.sideDrawerMenuCopy,
-                      action: copyConversation,
-                    ),
-                    row(
-                      icon: Lucide.Shuffle,
-                      label: l10n.sideDrawerMenuMoveTo,
-                      action: () async {
-                        if (widget.loadingConversationIds.contains(chat.id)) {
-                          return;
-                        }
-                        final conv = chatService.getConversation(chat.id);
-                        final movingCurrent =
-                            chatService.currentConversationId == chat.id;
-                        // Pre-compute next recent conversation for current assistant
-                        String? nextId;
-                        try {
-                          final ap = context.read<AssistantProvider>();
-                          final currentAid = ap.currentAssistantId;
-                          if (currentAid != null) {
-                            final all = chatService.getAllConversations();
-                            final candidates =
-                                all
-                                    .where(
-                                      (c) =>
-                                          c.assistantId == currentAid &&
-                                          c.id != chat.id,
-                                    )
-                                    .toList()
-                                  ..sort(
-                                    (a, b) =>
-                                        b.updatedAt.compareTo(a.updatedAt),
-                                  );
-                            if (candidates.isNotEmpty) {
-                              nextId = candidates.first.id;
-                            }
-                          }
-                        } catch (_) {}
-                        final keepSidebarOpenOnTopicTap = context
-                            .read<SettingsProvider>()
-                            .keepSidebarOpenOnTopicTap;
-                        final targetId = await showAssistantMoveSelector(
-                          context,
-                          excludeAssistantId: conv?.assistantId,
-                        );
-                        if (!mounted) return;
-                        if (targetId != null) {
-                          final moved = await chatService
-                              .moveConversationToAssistant(
-                                conversationId: chat.id,
-                                assistantId: targetId,
-                              );
-                          if (!mounted || !moved) return;
-                          if (movingCurrent ||
-                              chatService.currentConversationId == null) {
-                            final closeDrawer = !keepSidebarOpenOnTopicTap;
-                            if (nextId != null) {
-                              widget.onSelectConversation?.call(
-                                nextId,
-                                closeDrawer: closeDrawer,
-                              );
-                            } else {
-                              widget.onNewConversation?.call(
-                                closeDrawer: closeDrawer,
-                              );
-                            }
-                          }
-                        }
-                      },
-                    ),
-                    row(
-                      icon: LucideIcons.archive,
-                      label: l10n.chatArchiveAction,
-                      action: () => _archiveChats({chat.id}),
-                    ),
-                    row(
-                      icon: Lucide.Trash,
-                      label: l10n.sideDrawerMenuDelete,
-                      color: Theme.of(context).colorScheme.error,
-                      action: () async {
-                        final confirmed = await _confirmDeleteConversation(
-                          context,
-                          chat,
-                        );
-                        if (!mounted) return;
-                        if (!confirmed) return;
-                        final deletingCurrent =
-                            chatService.currentConversationId == chat.id;
-                        final nextId = _nextRecentConversationExcluding(
-                          chatService,
-                          {chat.id},
-                        );
-                        await ChatActions.cancelActiveGenerationFor(chat.id);
-                        await chatService.deleteConversation(chat.id);
-                        if (!context.mounted) return;
-                        showAppSnackBar(
-                          context,
-                          message: l10n.sideDrawerDeleteSnackbar(chat.title),
-                          type: NotificationType.success,
-                          duration: const Duration(seconds: 3),
-                        );
-                        _handlePostDeleteNavigation(
-                          chatService: chatService,
-                          deletingCurrent: deletingCurrent,
-                          nextConversationId: nextId,
-                        );
-                        Navigator.of(context).maybePop();
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+  Future<void> _copyChat(ChatItem chat) async {
+    final chatService = context.read<ChatService>();
+    final feedbackContext = Navigator.of(context, rootNavigator: true).context;
+    var copied = false;
+    try {
+      copied = await chatService.duplicateConversation(chat.id) != null;
+    } catch (e) {
+      FlutterLogger.log(
+        'Failed to duplicate conversation: $e',
+        tag: 'SideDrawer',
+      );
+    }
+    if (!feedbackContext.mounted) return;
+    final l10n = AppLocalizations.of(feedbackContext)!;
+    showAppSnackBar(
+      feedbackContext,
+      message: copied
+          ? l10n.sideDrawerCopySucceeded
+          : l10n.sideDrawerCopyFailed,
+      type: copied ? NotificationType.success : NotificationType.error,
     );
+  }
+
+  Future<void> _moveChat(ChatItem chat) async {
+    if (widget.loadingConversationIds.contains(chat.id)) return;
+    final chatService = context.read<ChatService>();
+    final movingCurrent = chatService.currentConversationId == chat.id;
+    final nextId = _nextRecentConversationExcluding(chatService, {chat.id});
+    final targetId = await showAssistantMoveSelector(
+      context,
+      excludeAssistantId: chatService.getConversation(chat.id)?.assistantId,
+    );
+    if (!mounted || targetId == null) return;
+    final moved = await chatService.moveConversationToAssistant(
+      conversationId: chat.id,
+      assistantId: targetId,
+    );
+    if (!mounted || !moved) return;
+    if (movingCurrent || chatService.currentConversationId == null) {
+      _openNextOrNew(nextId);
+    }
+  }
+
+  Future<void> _deleteChat(ChatItem chat) async {
+    final confirmed = await _confirmDeleteConversation(context, chat);
+    if (!mounted || !confirmed) return;
+    final chatService = context.read<ChatService>();
+    final l10n = AppLocalizations.of(context)!;
+    final deletingCurrent = chatService.currentConversationId == chat.id;
+    final nextId = _nextRecentConversationExcluding(chatService, {chat.id});
+    await ChatActions.cancelActiveGenerationFor(chat.id);
+    await chatService.deleteConversation(chat.id);
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      message: l10n.sideDrawerDeleteSnackbar(chat.title),
+      type: NotificationType.success,
+      duration: const Duration(seconds: 3),
+    );
+    _handlePostDeleteNavigation(
+      chatService: chatService,
+      deletingCurrent: deletingCurrent,
+      nextConversationId: nextId,
+    );
+    Navigator.of(context).maybePop();
   }
 
   Future<bool> _confirmDeleteConversation(
@@ -863,14 +593,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         (currentAfter == null ||
             currentAfter.assistantId != currentBeforeAssistantId);
     if (currentMoved || chatService.currentConversationId == null) {
-      final closeDrawer = !context
-          .read<SettingsProvider>()
-          .keepSidebarOpenOnTopicTap;
-      if (nextId != null) {
-        widget.onSelectConversation?.call(nextId, closeDrawer: closeDrawer);
-      } else {
-        widget.onNewConversation?.call(closeDrawer: closeDrawer);
-      }
+      _openNextOrNew(nextId);
     }
     _exitSelectionMode();
   }
@@ -3070,18 +2793,25 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         selectionMode: _selectionMode,
         selected: _selectedConversationIds.contains(tile.chat.id),
         onToggleSelect: () => _toggleConversationSelected(tile.chat.id),
-        onTap: () {
-          final keepOpen = context
-              .read<SettingsProvider>()
-              .keepSidebarOpenOnTopicTap;
-          final closeDrawer = keepOpen == false;
-          widget.onSelectConversation?.call(
-            tile.chat.id,
-            closeDrawer: closeDrawer,
+        onTap: () => _openChat(tile.chat.id),
+        onLongPress: () {
+          final actions = _chatActions(tile.chat);
+          if (!context.read<SettingsProvider>().previewTopicOnLongPress) {
+            showMobileActionSheet(context, items: actions);
+            return;
+          }
+          showConversationPreview(
+            context,
+            conversationId: tile.chat.id,
+            actions: actions,
+            onOpen: () => _openChat(tile.chat.id),
           );
         },
-        onLongPress: () => _showChatMenu(context, tile.chat),
-        onSecondaryTap: (pos) => _showChatMenu(context, tile.chat, anchor: pos),
+        onSecondaryTap: (pos) => showAdaptiveActionMenu(
+          context,
+          anchor: pos,
+          items: _chatActions(tile.chat),
+        ),
       );
       if (_isDesktop) {
         final staggerDelay = SideDrawer.debugSidebarTileStaggerDelay(
@@ -3311,10 +3041,6 @@ class _ChatTileState extends State<_ChatTile> {
           if (_isDesktop && !widget.selectionMode) {
             widget.onSecondaryTap?.call(details.globalPosition);
           }
-        },
-        onLongPress: () {
-          if (_isDesktop || widget.selectionMode) return;
-          widget.onLongPress?.call();
         },
         child: MouseRegion(
           onEnter: (_) {

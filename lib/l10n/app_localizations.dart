@@ -11137,6 +11137,12 @@ abstract class AppLocalizations {
   /// **'Keep sidebar open when selecting topic'**
   String get displaySettingsPageKeepSidebarOpenOnTopicTapTitle;
 
+  /// Toggle row label in display settings: long-pressing a topic in the mobile sidebar shows a preview of its latest messages above the action menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Show preview when long-pressing topic'**
+  String get displaySettingsPagePreviewTopicOnLongPressTitle;
+
   /// Toggle row label in display settings: closing the sidebar does not collapse the assistant list.
   ///
   /// In en, this message translates to:

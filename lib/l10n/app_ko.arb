@@ -1836,6 +1836,7 @@
   "displaySettingsPageEnableImageCropperSubtitle": "갤러리 또는 카메라에서 이미지 선택 후 자르기 허용",
   "displaySettingsPageKeepSidebarOpenOnAssistantTapTitle": "어시스턴트를 선택한 후에도 사이드바를 열어 두기",
   "displaySettingsPageKeepSidebarOpenOnTopicTapTitle": "토픽 선택 시 사이드바 유지",
+  "displaySettingsPagePreviewTopicOnLongPressTitle": "토픽을 길게 누르면 미리보기 표시",
   "displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle": "사이드바 닫을 때 어시스턴트 목록 접지 않기",
   "displaySettingsPageShowUpdatesSubtitle": "앱 업데이트 알림 표시",
   "displaySettingsPageKeepScreenOnDuringGenerationTitle": "생성 중 화면 켜짐 유지",

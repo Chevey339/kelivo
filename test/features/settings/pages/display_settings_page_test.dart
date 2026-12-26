@@ -483,6 +483,42 @@ void main() {
     expect(settings.longPasteAsFileThreshold, 8000);
   });
 
+  testWidgets('behavior page turns the long-press topic preview off', (
+    tester,
+  ) async {
+    final prefs = createBusinessTestPreferences();
+    final settings = SettingsProvider(prefs);
+    addTearDown(settings.dispose);
+    await settings.loaded;
+    expect(settings.previewTopicOnLongPress, isTrue);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<SettingsProvider>.value(
+        value: settings,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: BehaviorStartupSettingsPage(),
+        ),
+      ),
+    );
+    final toggle = find.text('Show preview when long-pressing topic');
+    await tester.scrollUntilVisible(
+      toggle,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(settings.previewTopicOnLongPress, isFalse);
+
+    final reloaded = SettingsProvider(prefs);
+    addTearDown(reloaded.dispose);
+    await reloaded.loaded;
+    expect(reloaded.previewTopicOnLongPress, isFalse);
+  });
+
   testWidgets(
     'mobile threshold keeps a typed value when the switch turns off',
     (tester) async {
