@@ -23,6 +23,7 @@ void main() {
     AppLanguage.russian,
     AppLanguage.korean,
     AppLanguage.turkish,
+    AppLanguage.arabic,
   ]) {
     test('${language.tag} survives a settings reload', () async {
       final harness = await createBusinessTestHarness();
