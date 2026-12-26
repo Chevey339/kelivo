@@ -383,6 +383,7 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
       (name: 'MaruCode', key: 'MaruCode'),
       (name: '砂糖酒馆', key: '砂糖酒馆'),
       (name: 'Vercel AI Gateway', key: 'Vercel'),
+      (name: 'TrustedRouter', key: 'TrustedRouter'),
       (name: l10n.providersPageAliyunName, key: 'Aliyun'),
       (name: l10n.providersPageZhipuName, key: 'Zhipu AI'),
       (name: 'Claude', key: 'Claude'),

@@ -141,6 +141,7 @@ class SettingsProvider extends ChangeNotifier {
     'MaruCode',
     '砂糖酒馆',
     'Vercel',
+    'TrustedRouter',
     'Aliyun',
     'Zhipu AI',
     'Claude',
@@ -8648,6 +8649,7 @@ class ProviderConfig {
     if (k.contains('kelivoin')) return 'https://api.psycheas.top/v1';
     if (k.contains('openrouter')) return 'https://openrouter.ai/api/v1';
     if (k.contains('vercel')) return 'https://ai-gateway.vercel.sh/v1';
+    if (k == 'trustedrouter') return 'https://api.trustedrouter.com/v1';
     if (k.contains('aihubmix')) return 'https://aihubmix.com/v1';
     if (k.contains('sta1n')) return 'https://sta1n.ai/v1';
     if (k.contains('10dian')) return 'https://api.10dianai.com/v1';
