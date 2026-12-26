@@ -2313,6 +2313,35 @@ class AppLocalizationsKo extends AppLocalizations {
   String get backupPageBackupNow => '지금 백업';
 
   @override
+  String get lanTitle => 'LAN 동기화';
+
+  @override
+  String get lanHint =>
+      '같은 신뢰할 수 있는 네트워크를 사용하세요. 두 기기는 각자의 백업 범위에 따라 암호화된 백업을 병합하며, 여기에는 키가 포함될 수 있습니다. 본인의 기기와만 페어링하세요. 페어링 코드는 2분 후 만료됩니다.';
+
+  @override
+  String get lanHost => '코드 만들기';
+
+  @override
+  String get lanJoin => '참여 및 동기화';
+
+  @override
+  String get lanCode => '페어링 코드';
+
+  @override
+  String get lanPack => '암호화된 백업 준비 중…';
+
+  @override
+  String get lanSend => '백업을 주고받는 중…';
+
+  @override
+  String get lanMerge => '병합 중, 다른 기기의 확인을 기다리는 중…';
+
+  @override
+  String get lanError =>
+      '동기화가 확인되지 않았습니다. 네트워크, 방화벽 및 코드를 확인하세요. 병합이 이미 시작되었다면 다시 시도하기 전에 두 기기의 데이터를 확인하세요.';
+
+  @override
   String get backupPageLocalBackup => '로컬 백업';
 
   @override

@@ -4360,6 +4360,60 @@ abstract class AppLocalizations {
   /// **'Backup Now'**
   String get backupPageBackupNow;
 
+  /// Backup page entry and title for direct local network sync.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN sync'**
+  String get lanTitle;
+
+  /// LAN dialog notice about pairing, privacy and expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same trusted network. Both devices merge encrypted backups using their own scopes, which may include keys. Only pair your own devices. Codes expire after 2 minutes.'**
+  String get lanHint;
+
+  /// LAN dialog button to listen on a selected interface.
+  ///
+  /// In en, this message translates to:
+  /// **'Create code'**
+  String get lanHost;
+
+  /// LAN dialog button to accept a scanned or pasted invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Join and sync'**
+  String get lanJoin;
+
+  /// LAN dialog input label for a private invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code'**
+  String get lanCode;
+
+  /// LAN progress during export.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing encrypted backup…'**
+  String get lanPack;
+
+  /// LAN progress during transfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchanging backups…'**
+  String get lanSend;
+
+  /// LAN progress during restore and confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging and waiting for the other device…'**
+  String get lanMerge;
+
+  /// LAN dialog failure message including partial completion warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync not confirmed. Check the network, firewall and code. If merging started, check both devices before retrying.'**
+  String get lanError;
+
   /// Section header for local backup options.
   ///
   /// In en, this message translates to:
