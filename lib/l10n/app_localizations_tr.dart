@@ -19264,6 +19264,83 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ne oluşturmak istediğinizi açıklayın. İlk istemi göndermek, sonuç ve sonraki düzenlemeler için bir konu başlatır.';
 
   @override
+  String get creationReferenceMedia => 'Referanslar';
+
+  @override
+  String get creationAddMedia => 'Referans ekle';
+
+  @override
+  String get creationReferenceVideo => 'Referans video';
+
+  @override
+  String get creationPickVideo => 'Video seç';
+
+  @override
+  String get creationUseVideo => 'Referans video olarak kullan';
+
+  @override
+  String get creationVideoLink => 'Video URL\'si';
+
+  @override
+  String get creationVideoLinkOrAsset => 'Video URL\'si veya varlık ID\'si';
+
+  @override
+  String get creationVideoLinkHint =>
+      'Yalnızca bu sağlayıcıya gönderilir. Yeniden denemek için bağlantıyı tekrar girin.';
+
+  @override
+  String creationVideoReenter(int index) {
+    return 'Video $index bağlantısını yeniden girin';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return 'En fazla $count video · toplam $seconds sn';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return 'MP4 veya MOV, klip başına $min–$max sn, her biri en fazla $size MB.';
+  }
+
+  @override
+  String get creationVideoUnsupported =>
+      'Videoyu kaldırın veya videoyu kabul eden bir modele geçin.';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return 'Giriş ve çıkış videoları toplamda en fazla $seconds sn olabilir.';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => 'Referans eklemek için bırakın';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '$count referans korundu';
+  }
+
+  @override
+  String get creationRecentVideos => 'Son videolar';
+
+  @override
+  String get creationMediaUse => 'Referans modu';
+
+  @override
+  String get creationVideoLinkRequired =>
+      'Bu model için bir video URL\'si kullanın.';
+
+  @override
+  String get creationVideoLinkMissing => 'Video bağlantısı kaydedilmedi';
+
+  @override
+  String get creationRecentVideosEmpty => 'Son video yok';
+
+  @override
+  String get creationVideoDifferentProvider =>
+      'Video bağlantısını kaldırın veya eklediğiniz sağlayıcıya geri dönün.';
+
+  @override
   String get creationAddReference => 'Referans görsel ekle';
 
   @override
@@ -19306,7 +19383,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationVideoReferenceLimitHelp =>
-      'Bu video modeli için referans görsel modunu gizlemek üzere sıfıra ayarlayın.';
+      'Bu video modeli için referans görsellerini devre dışı bırakmak üzere sıfıra ayarlayın.';
 
   @override
   String creationKeptImageCount(int count) {

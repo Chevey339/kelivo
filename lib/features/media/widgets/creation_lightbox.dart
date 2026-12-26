@@ -601,7 +601,17 @@ class _CreationLightboxState extends State<_CreationLightbox> {
               canReuseSettings:
                   widget.draftTopicId != null || widget.canOpenTopic,
               onSettingsReused: () => Navigator.of(context).pop(),
-              onUseAsReference: () {
+              onUseAsReference: () async {
+                if (item.mode == MediaMode.video) {
+                  final added = await addCreationVideos(
+                    context,
+                    _media,
+                    widget.draftTopicId,
+                    [item.path],
+                  );
+                  if (added && context.mounted) Navigator.of(context).pop();
+                  return;
+                }
                 if (widget.fromChat) {
                   Navigator.of(context).pop();
                   _sendArtworkToChat(context, item);
@@ -1525,6 +1535,14 @@ List<ActionSheetItem> _artworkActions(
             );
           }
         },
+      ),
+    if (!image && media.model?.capabilities.videoReferences?.localMaxMb != null)
+      ActionSheetItem(
+        icon: LucideIcons.video,
+        label: l10n.creationUseVideo,
+        onTap:
+            onUseAsReference ??
+            () => addCreationVideos(context, media, draftTopicId, [item.path]),
       ),
     if (image)
       ActionSheetItem(

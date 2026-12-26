@@ -443,6 +443,13 @@ class MediaRepository {
     }
     final paths = <String>{};
     for (final ref in refs) {
+      // A remote video stores no local file and no potentially signed URL.
+      if (ref case {
+        'remote': true,
+        'role': 'video',
+      } when !ref.containsKey('path')) {
+        continue;
+      }
       if (ref case {
         'path': final String path,
       } when KelivoFileUri.isGenerationReference(path, id)) {

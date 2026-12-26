@@ -197,7 +197,7 @@ class MediaRequestLog {
 }
 
 class MediaContext {
-  const MediaContext({
+  MediaContext({
     required this.provider,
     required this.client,
     required this.apiKey,
@@ -216,6 +216,16 @@ class MediaContext {
   final Future<void> Function(Duration) delay;
   final MediaRequestLog? log;
   final MediaUsageMeter? meter;
+
+  // Only the current generation's automatic retries reuse successful uploads.
+  late final _uploads = <String, String>{};
+  Future<String> uploadReference(
+    MediaReference ref,
+    Future<String> Function() upload,
+  ) async {
+    if (ref.isVideoLink) return ref.path;
+    return _uploads[ref.path] ??= await upload();
+  }
 
   Uri endpoint(String path, {String? base}) {
     final root = Uri.parse(base ?? provider.baseUrl);
@@ -551,6 +561,9 @@ Future<String> _encodeMediaReference(
   required bool withMimePrefix,
   int? maxBytes,
 }) async {
+  if (reference.isVideo) {
+    throw const MediaFailure(MediaFailureKind.parameters, 'Expected an image');
+  }
   final path = SandboxPathResolver.resolveForIo(reference.path);
   if (path == null) {
     throw const MediaFailure(

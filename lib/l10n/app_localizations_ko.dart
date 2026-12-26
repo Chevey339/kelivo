@@ -18547,6 +18547,80 @@ class AppLocalizationsKo extends AppLocalizations {
       '만들고 싶은 것을 설명하세요. 첫 프롬프트를 보내면 결과와 이후 수정을 위한 주제가 시작됩니다.';
 
   @override
+  String get creationReferenceMedia => '참조';
+
+  @override
+  String get creationAddMedia => '참조 추가';
+
+  @override
+  String get creationReferenceVideo => '참조 영상';
+
+  @override
+  String get creationPickVideo => '영상 선택';
+
+  @override
+  String get creationUseVideo => '참조 영상으로 사용';
+
+  @override
+  String get creationVideoLink => '영상 URL';
+
+  @override
+  String get creationVideoLinkOrAsset => '영상 URL 또는 에셋 ID';
+
+  @override
+  String get creationVideoLinkHint => '현재 공급자에게만 전송됩니다. 재시도하려면 링크를 다시 입력하세요.';
+
+  @override
+  String creationVideoReenter(int index) {
+    return '영상 $index 링크 다시 입력';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return '최대 $count개 영상 · 총 $seconds초';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return 'MP4 또는 MOV, 클립당 $min~$max초, 각 최대 $size MB.';
+  }
+
+  @override
+  String get creationVideoUnsupported => '영상을 제거하거나 해당 영상을 지원하는 모델로 전환하세요.';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return '입력 및 출력 영상은 총 $seconds초까지 가능합니다.';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => '놓아서 참조 추가';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '참조 $count개 유지됨';
+  }
+
+  @override
+  String get creationRecentVideos => '최근 동영상';
+
+  @override
+  String get creationMediaUse => '참조 모드';
+
+  @override
+  String get creationVideoLinkRequired => '이 모델에는 동영상 URL을 사용하세요.';
+
+  @override
+  String get creationVideoLinkMissing => '동영상 링크가 저장되지 않음';
+
+  @override
+  String get creationRecentVideosEmpty => '최근 동영상 없음';
+
+  @override
+  String get creationVideoDifferentProvider =>
+      '동영상 링크를 제거하거나 링크를 추가한 공급자로 다시 전환하세요.';
+
+  @override
   String get creationAddReference => '참조 이미지 추가';
 
   @override
@@ -18588,7 +18662,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creationVideoReferenceLimitHelp =>
-      '0으로 설정하면 이 비디오 모델의 참조 이미지 모드가 숨겨집니다.';
+      '0으로 설정하면 이 동영상 모델의 참조 이미지가 비활성화됩니다.';
 
   @override
   String creationKeptImageCount(int count) {

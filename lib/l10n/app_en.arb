@@ -24788,6 +24788,124 @@
   "@creationEmptyBody": {
     "description": "Empty creation workbench text explaining that the first prompt starts a topic and later edits are grouped there."
   },
+  "creationReferenceMedia": "References",
+  "@creationReferenceMedia": {
+    "description": "Video creation composer label for the mode that accepts both reference images and videos, as distinct from the first and last frame mode."
+  },
+  "creationAddMedia": "Add reference",
+  "@creationAddMedia": {
+    "description": "Video creation toolbar button and menu title for attaching reference images or videos."
+  },
+  "creationReferenceVideo": "Reference video",
+  "@creationReferenceVideo": {
+    "description": "Video creation reference thumbnail label. A one-based number may follow it to identify the clip."
+  },
+  "creationPickVideo": "Choose video",
+  "@creationPickVideo": {
+    "description": "Video creation action to pick a reference clip from the device."
+  },
+  "creationUseVideo": "Use as reference video",
+  "@creationUseVideo": {
+    "description": "Action on a generated video to add it as a video reference in the current draft."
+  },
+  "creationVideoLink": "Video URL",
+  "@creationVideoLink": {
+    "description": "Video creation action to enter a publicly accessible HTTPS video URL."
+  },
+  "creationVideoLinkOrAsset": "Video URL or asset ID",
+  "@creationVideoLinkOrAsset": {
+    "description": "Ark video creation action accepting an HTTPS video URL or an existing asset:// ID."
+  },
+  "creationVideoLinkHint": "Only sent to this provider. Enter the link again to retry.",
+  "@creationVideoLinkHint": {
+    "description": "Video reference link dialog. Incoming links are not saved in creation history."
+  },
+  "creationVideoReenter": "Re-enter video {index}",
+  "@creationVideoReenter": {
+    "description": "When retrying creation, asks for a reference video URL that was not saved. index is the one-based video number.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "creationVideoLimit": "Up to {count} videos · {seconds}s total",
+  "@creationVideoLimit": {
+    "description": "Video creation reference mode. count is the maximum number of video inputs and seconds is the combined duration limit in seconds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "creationVideoLocalLimit": "MP4 or MOV, {min}–{max}s per clip, up to {size} MB each.",
+  "@creationVideoLocalLimit": {
+    "description": "Explains local reference clip requirements in the creation composer. min and max are per-clip seconds, size is the megabyte limit.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      },
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "creationVideoUnsupported": "Remove the video or switch to a model that accepts it.",
+  "@creationVideoUnsupported": {
+    "description": "Explains why a draft video cannot be submitted after a change of model or input method."
+  },
+  "creationVideoDurationLimit": "Input and output videos can total up to {seconds}s.",
+  "@creationVideoDurationLimit": {
+    "description": "Wan video creation warning. seconds is the combined input and output duration limit.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "creationReferenceMediaDrop": "Drop to add references",
+  "@creationReferenceMediaDrop": {
+    "description": "Desktop creation page drop target for reference images and videos."
+  },
+  "creationKeptMedia": "{count} references kept",
+  "@creationKeptMedia": {
+    "description": "Video creation mode selector. count is the number of images and video clips retained in the other mode.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "creationRecentVideos": "Recent videos",
+  "@creationRecentVideos": {
+    "description": "Video creation picker title for recently generated videos available as local references."
+  },
+  "creationMediaUse": "Reference mode",
+  "@creationMediaUse": {
+    "description": "Video creation setting and tooltip to choose mixed references or first and last frames."
+  },
+  "creationVideoLinkRequired": "Use a video URL for this model.",
+  "@creationVideoLinkRequired": {
+    "description": "Shown when a local clip is dropped onto a model that accepts only video links."
+  },
+  "creationVideoLinkMissing": "Video link not saved",
+  "@creationVideoLinkMissing": {
+    "description": "Label for a remote video in creation history. The link is deliberately omitted from storage."
+  },
+  "creationRecentVideosEmpty": "No recent videos",
+  "@creationRecentVideosEmpty": {
+    "description": "Empty state in the recent video reference picker."
+  },
+  "creationVideoDifferentProvider": "Remove the video link or switch back to the provider where you added it.",
+  "@creationVideoDifferentProvider": {
+    "description": "Explains why a draft video URL cannot be submitted after switching to another provider. Video links can contain private access tokens."
+  },
   "creationAddReference": "Add reference image",
   "creationReferenceTooLarge": "Each reference image must be {limit} MiB or smaller.",
   "@creationReferenceTooLarge": {
@@ -24848,9 +24966,9 @@
       }
     }
   },
-  "creationVideoReferenceLimitHelp": "Set to zero to hide reference image mode for this video model.",
+  "creationVideoReferenceLimitHelp": "Set to zero to disable reference images for this video model.",
   "@creationVideoReferenceLimitHelp": {
-    "description": "Help for the maximum number of ordinary reference images a video model can use independently of first and last frames."
+    "description": "Model settings help. Setting the reference image count to zero disables images used as references, without disabling video references or first and last frames."
   },
   "creationKeptImageCount": "{count} images kept",
   "@creationKeptImageCount": {

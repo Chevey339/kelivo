@@ -23,6 +23,10 @@ abstract final class MediaHttpLog {
   /// response. The generation record keeps its own compact, safe summary.
   static String? failure(Object? detail) =>
       RequestLogger.enabled && detail != null ? _json(detail) : null;
+  static final _assetUrls = RegExp(
+    r'''(?:asset|oss|mm_file)://[^\s<>"']+''',
+    caseSensitive: false,
+  );
   static final _urls = RegExp(
     r'''https?://[^\s<>"']+|/[^\s<>"'?]*\?[^\s<>"']+''',
     caseSensitive: false,
@@ -84,10 +88,12 @@ abstract final class MediaHttpLog {
 
   static String text(String value) {
     if (value.length > 2048) return '<${value.length} characters>';
-    final clean = LogPayloadElider.elide(value).replaceAllMapped(_urls, (m) {
-      final uri = Uri.tryParse(m[0]!);
-      return uri == null ? '<URL>' : url(uri);
-    });
+    final clean = LogPayloadElider.elide(value)
+        .replaceAll(_assetUrls, '<asset>')
+        .replaceAllMapped(_urls, (m) {
+          final uri = Uri.tryParse(m[0]!);
+          return uri == null ? '<URL>' : url(uri);
+        });
     return LogRedactor.redactText(clean);
   }
 
@@ -245,6 +251,14 @@ abstract final class MediaHttpLog {
       nodes--;
       if (depth >= 10 || nodes < 0) return '<omitted>';
       if (node is Map) {
+        if (node['type'] == 'video_url' || node['type'] == 'reference_video') {
+          return {'type': node['type'], 'url': '<redacted>'};
+        }
+        if (node.containsKey('file_id') &&
+            (key == 'file' || node['purpose'] == 'video_generation_input')) {
+          return '<uploaded file>';
+        }
+        if (node.containsKey('oss_access_key_id')) return '<upload policy>';
         final result = <String, Object?>{};
         for (final e in node.entries) {
           if (nodes <= 0) {

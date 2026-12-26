@@ -493,16 +493,45 @@ class _CreationComposerStackState extends State<CreationComposerStack> {
                   )) {
                 MediaReferenceRole.firstFrame => l10n.creationFirstFrameDrop,
                 MediaReferenceRole.lastFrame => l10n.creationLastFrameDrop,
-                _ => l10n.creationReferenceDrop,
+                _ =>
+                  context.select<MediaCreationController, bool>(
+                        (state) =>
+                            state
+                                .model
+                                ?.capabilities
+                                .videoReferences
+                                ?.localMaxMb !=
+                            null,
+                      )
+                      ? l10n.creationReferenceMediaDrop
+                      : l10n.creationReferenceDrop,
               }),
             ],
           ),
         ),
       ),
       onFiles: (files) {
-        final paths = creationImagePaths(files.map((file) => file.path));
-        if (paths.isEmpty) return;
-        addCreationReferences(context, media, widget.topicId, paths);
+        final paths = files.map((file) => file.path);
+        final images = creationImagePaths(paths);
+        if (images.isNotEmpty) {
+          addCreationReferences(context, media, widget.topicId, images);
+        }
+        if (media.mode == MediaMode.video &&
+            !media.showsFrames(widget.topicId)) {
+          final videos = paths
+              .where(
+                (path) => RegExp(
+                  r'\.(mp4|mov)$',
+                  caseSensitive: false,
+                ).hasMatch(path),
+              )
+              .toList();
+          if (videos.isNotEmpty) {
+            unawaited(
+              addCreationVideos(context, media, widget.topicId, videos),
+            );
+          }
+        }
       },
       child: stack,
     );

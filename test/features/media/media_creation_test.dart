@@ -1096,6 +1096,110 @@ void main() {
 
   for (final desktop in [false, true]) {
     testWidgets(
+      'Add a video link, switch mode and reject incompatible models on ${desktop ? 'desktop' : 'mobile'}',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1180, 760)
+            : const Size(393, 852);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        const seedance = 'doubao-seedance-2-0-260128';
+        const old = 'doubao-seedance-1-0-pro-fast-251015';
+        final media = await _pumpCreationGallery(
+          tester,
+          desktop: desktop,
+          seedTopic: false,
+        );
+        await tester.runAsync(() async {
+          final provider = ProviderConfig.defaultsFor('ByteDance').copyWith(
+            enabled: true,
+            models: [seedance, old],
+            baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+          );
+          await media.settings.setProviderConfig(provider.id, provider);
+          media.setMode(MediaMode.video);
+          media.selectModel(
+            media.models.firstWhere((m) => m.spec.id == seedance),
+          );
+          await media.preferences.flushPendingWrites();
+        });
+        media.suggestPrompt(null, 'Match the motion');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Add reference'));
+        await tester.pumpAndSettle();
+        expect(find.text('Choose video'), findsNothing);
+        await tester.tap(find.text('Video URL or asset ID').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(EditableText).last,
+          'asset://asset-camera',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save').last);
+        await tester.pumpAndSettle();
+        AppSnackBarManager().dismissAll();
+        expect(media.videoReferences(null).single.path, 'asset://asset-camera');
+        expect(media.canSubmit(null), isTrue);
+        expect(media.enhancementReferencePaths(null), isEmpty);
+        expect(
+          await media.addReferenceVideos(null, [
+            'https://demo.test/second.mp4',
+            'https://demo.test/third.mp4',
+            'https://demo.test/fourth.mp4',
+          ]),
+          VideoReferenceError.countOrDuration,
+        );
+        await tester.runAsync(() async {
+          const wan = 'wan3.0-video';
+          final cfg = _videoProvider.copyWith(
+            baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+            models: [wan],
+          );
+          await media.settings.setProviderConfig(cfg.id, cfg);
+          media.selectModel(media.models.firstWhere((m) => m.spec.id == wan));
+          expect(
+            media.videoReferenceError(null),
+            VideoReferenceError.differentProvider,
+          );
+          expect(media.canSubmit(null), false);
+          media.updatePrompt('another', 'Already typed');
+          expect(media.canSubmit('another'), true);
+          final probe = media.addReferenceVideos('another', [
+            '/missing/example.mp4',
+          ]);
+          expect(media.canSubmit('another'), isFalse);
+          expect(await media.submit('another'), isNull);
+          expect(await probe, VideoReferenceError.file);
+          expect(media.canSubmit('another'), isTrue);
+          media.selectModel(
+            media.models.firstWhere((m) => m.spec.id == seedance),
+          );
+          await media.preferences.flushPendingWrites();
+        });
+        expect(media.videoReferences(null), hasLength(1));
+        media.showFrames(null, true);
+        expect(media.canSubmit(null), isFalse);
+        media.setFrame(null, MediaReferenceRole.firstFrame, 'frame.png');
+        expect(media.canSubmit(null), isTrue);
+        expect(media.enhancementReferencePaths(null), ['frame.png']);
+        media.showFrames(null, false);
+        await tester.runAsync(() async {
+          media.selectModel(media.models.firstWhere((m) => m.spec.id == old));
+          await media.preferences.flushPendingWrites();
+        });
+        await tester.pumpAndSettle();
+        expect(media.canSubmit(null), isFalse);
+        expect(
+          media.videoReferenceError(null),
+          VideoReferenceError.unsupported,
+        );
+        media.removeReference(null, media.videoReferences(null).single);
+        expect(media.canSubmit(null), isTrue);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+    testWidgets(
       'Seedance switches reference use and preserves both sets of inputs on ${desktop ? 'desktop' : 'mobile'}',
       (tester) async {
         tester.view.devicePixelRatio = 1;
@@ -1131,12 +1235,12 @@ void main() {
         );
         expect(controller.canSubmit(null), true);
         await tester.pumpAndSettle();
-        final imageUseButton = find.byTooltip('Image use');
+        final imageUseButton = find.byTooltip('Reference mode');
         final frames = find.text('First and last frames');
         if (desktop) {
           final currentUse = find.descendant(
             of: imageUseButton,
-            matching: find.text('Reference images'),
+            matching: find.text('References'),
           );
           expect(
             tester.getSemantics(currentUse).flagsCollection.isButton,
@@ -1145,12 +1249,12 @@ void main() {
           expect(frames, findsNothing);
           await tester.tap(imageUseButton);
           await tester.pumpAndSettle();
-          expect(find.text('Up to 30 references'), findsOneWidget);
+          expect(find.text('Up to 10 videos · 30s total'), findsWidgets);
         } else {
           final params = find.textContaining('9:16 ·');
           await tester.tap(params.first);
           await tester.pumpAndSettle();
-          expect(find.text('Image use'), findsOneWidget);
+          expect(find.text('Reference mode'), findsOneWidget);
           expect(find.text('Extra parameters (JSON)'), findsOneWidget);
           expect(find.text('More options'), findsNothing);
         }
@@ -1178,8 +1282,8 @@ void main() {
           expect(find.text('10 images kept'), findsOneWidget);
         }
         final references = desktop
-            ? find.text('Reference images')
-            : find.text('Reference images  10');
+            ? find.text('References')
+            : find.text('References  10');
         await tester.ensureVisible(references.first);
         await tester.tap(references.first);
         await tester.pumpAndSettle();
@@ -1222,6 +1326,15 @@ void main() {
       ).copyWith(enabled: true, models: [full, firstOnly]);
       await settings.setProviderConfig(provider.id, provider);
       final dir = await Directory.systemTemp.createTemp('seedance-draft');
+      final before = SandboxPathResolver.docsDir;
+      final support = SandboxPathResolver.supportDir;
+      SandboxPathResolver.debugSetDirs(docsDir: dir.path);
+      addTearDown(
+        () => SandboxPathResolver.debugSetDirs(
+          docsDir: before,
+          supportDir: support,
+        ),
+      );
       final runner = MediaGenerationRunner(
         repository: MediaRepository(harness.database),
         files: MediaFileStore(
@@ -1249,6 +1362,7 @@ void main() {
       media.setMode(MediaMode.video);
       media.selectModel(media.models.singleWhere((m) => m.spec.id == full));
       media.addReferencePaths(null, [file.path]);
+      await media.addReferenceVideos(null, ['https://example.test/camera.mov']);
       media.setFrame(null, MediaReferenceRole.firstFrame, file.path);
       media.setFrame(null, MediaReferenceRole.lastFrame, file.path);
       media.selectModel(
@@ -1267,15 +1381,39 @@ void main() {
       expect(media.draftFor(null).references, isEmpty);
       expect(media.draftFor(topic).references.map((ref) => ref.role), [
         MediaReferenceRole.image,
+        MediaReferenceRole.video,
         MediaReferenceRole.lastFrame,
       ]);
       media.selectModel(media.models.singleWhere((m) => m.spec.id == full));
       media.showFrames(topic, false);
       media.updatePrompt(topic, 'Use the reference image');
+      expect(media.enhancementReferencePaths(topic), [file.path]);
       expect(await media.submit(topic), topic);
       expect(
         media.draftFor(topic).references.single.role,
         MediaReferenceRole.lastFrame,
+      );
+      final lastId = media.lastSubmission(topic)!;
+      final batches = await runner.repository
+          .watchBatches()
+          .firstWhere(
+            (rows) => rows.any((b) => b.id == lastId && !b.status.isActive),
+          )
+          .timeout(const Duration(seconds: 5));
+      final current = batches.singleWhere((b) => b.id == lastId);
+      expect(current.referencesJson, isNot(contains('example.test')));
+      final repeated = await media.repeat(
+        current,
+        videoLinks: ['https://example.test/new.mov'],
+      );
+      expect(repeated, isNotNull);
+      await repeated!.completed;
+      final saved = (await runner.repository.batch(repeated.batchId))!;
+      expect(
+        MediaReference.forBatch(
+          saved,
+        ).where((r) => r.isVideo).single.unavailable,
+        isTrue,
       );
     },
   );

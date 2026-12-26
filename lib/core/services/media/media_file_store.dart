@@ -51,12 +51,17 @@ class MediaFileStore {
     required Future<bool> Function(String uri) ownsImage,
   }) async {
     if (references.isEmpty) return const [];
-    final originals = await _referenceFiles(references);
+    final originals = (await _referenceFiles(references)).iterator;
     final batch = await _batchDirectory(id);
     final refs = Directory(p.join(batch.path, 'refs'));
     final stored = <MediaReference>[];
-    for (var index = 0; index < originals.length; index++) {
-      final file = originals[index];
+    for (final (index, ref) in references.indexed) {
+      if (ref.isVideoLink) {
+        stored.add(ref);
+        continue;
+      }
+      originals.moveNext();
+      final file = originals.current;
       final svg = isSvgImageSource(file.path);
       final original = KelivoFileUri.encodeFromAbsolute(
         file.path,
@@ -71,13 +76,7 @@ class MediaFileStore {
           );
         }
         if (!svg) {
-          stored.add(
-            MediaReference(
-              original,
-              role: references[index].role,
-              parameterKey: references[index].parameterKey,
-            ),
-          );
+          stored.add(ref.atPath(original));
           continue;
         }
       }
@@ -92,13 +91,7 @@ class MediaFileStore {
       } else {
         await file.copy(target);
       }
-      stored.add(
-        MediaReference(
-          _portable(batch, target),
-          role: references[index].role,
-          parameterKey: references[index].parameterKey,
-        ),
-      );
+      stored.add(ref.atPath(_portable(batch, target)));
     }
     return stored;
   }
@@ -127,6 +120,7 @@ class MediaFileStore {
   Future<List<File>> _referenceFiles(List<MediaReference> references) async {
     final originals = <File>[];
     for (final ref in references) {
+      if (ref.isVideoLink) continue;
       final source = SandboxPathResolver.resolveForIo(ref.path);
       final file = source == null
           ? null
@@ -142,7 +136,16 @@ class MediaFileStore {
           'Reference file unavailable',
         );
       }
-      if (await file.length() > RequestBudget.defaultSingleImageBytes) {
+      if (ref.isVideo) {
+        final actual = await localVideoReference(file.path);
+        if (ref.durationMs != actual.durationMs ||
+            ref.videoBytes != actual.videoBytes) {
+          throw const MediaFailure(
+            MediaFailureKind.parameters,
+            'Reference video changed',
+          );
+        }
+      } else if (await file.length() > RequestBudget.defaultSingleImageBytes) {
         throw const MediaFailure(
           MediaFailureKind.referenceTooLarge,
           'Reference image exceeds the per-file size limit',
@@ -331,6 +334,25 @@ class MediaFileStore {
     } on TimeoutException {
       return null;
     }
+  }
+
+  // Batch snapshots are immutable. Share both queued and finished decodes
+  // across timeline rebuilds, without retaining draft files or player objects.
+  static final _videoCovers = <String, Future<Uint8List?>>{};
+  static Future<Uint8List?> videoThumbnail(String path) {
+    final snapshot = KelivoFileUri.isGenerationReferenceSnapshot(path);
+    if (snapshot) {
+      final existing = _videoCovers.remove(path);
+      if (existing != null) return _videoCovers[path] = existing;
+      if (_videoCovers.length >= 12) {
+        _videoCovers.remove(_videoCovers.keys.first);
+      }
+    }
+    final local = SandboxPathResolver.resolveForIo(path);
+    if (local == null) return Future.value();
+    final cover = _withThumbnailDecoder(() => _extractFrame(File(local)));
+    if (snapshot) _videoCovers[path] = cover;
+    return cover;
   }
 
   static Future<Uint8List?> _extractFrame(File video) async {

@@ -19507,6 +19507,84 @@ class AppLocalizationsRu extends AppLocalizations {
       'Опишите, что нужно создать. Отправка первого запроса создаст тему для результата и последующих правок.';
 
   @override
+  String get creationReferenceMedia => 'Референсы';
+
+  @override
+  String get creationAddMedia => 'Добавить референс';
+
+  @override
+  String get creationReferenceVideo => 'Референсное видео';
+
+  @override
+  String get creationPickVideo => 'Выбрать видео';
+
+  @override
+  String get creationUseVideo => 'Использовать как референсное видео';
+
+  @override
+  String get creationVideoLink => 'Ссылка на видео';
+
+  @override
+  String get creationVideoLinkOrAsset => 'Ссылка на видео или ID ресурса';
+
+  @override
+  String get creationVideoLinkHint =>
+      'Отправляется только этому провайдеру. Введите ссылку снова, чтобы повторить попытку.';
+
+  @override
+  String creationVideoReenter(int index) {
+    return 'Повторно введите ссылку на видео $index';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return 'До $count видео · всего $seconds с';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return 'MP4 или MOV, $min–$max с на клип, до $size МБ каждый.';
+  }
+
+  @override
+  String get creationVideoUnsupported =>
+      'Удалите видео или переключитесь на модель, которая его поддерживает.';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return 'Входные и выходные видео могут суммарно длиться до $seconds с.';
+  }
+
+  @override
+  String get creationReferenceMediaDrop =>
+      'Отпустите, чтобы добавить референсы';
+
+  @override
+  String creationKeptMedia(int count) {
+    return 'Сохранено референсов: $count';
+  }
+
+  @override
+  String get creationRecentVideos => 'Недавние видео';
+
+  @override
+  String get creationMediaUse => 'Режим референса';
+
+  @override
+  String get creationVideoLinkRequired =>
+      'Для этой модели используйте URL видео.';
+
+  @override
+  String get creationVideoLinkMissing => 'Ссылка на видео не сохранена';
+
+  @override
+  String get creationRecentVideosEmpty => 'Нет недавних видео';
+
+  @override
+  String get creationVideoDifferentProvider =>
+      'Удалите ссылку на видео или вернитесь к провайдеру, у которого вы её добавили.';
+
+  @override
   String get creationAddReference => 'Добавить референсное изображение';
 
   @override
@@ -19549,7 +19627,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creationVideoReferenceLimitHelp =>
-      'Установите 0, чтобы скрыть режим референсных изображений для этой видеомодели.';
+      'Установите значение 0, чтобы отключить референсные изображения для этой видеомодели.';
 
   @override
   String creationKeptImageCount(int count) {

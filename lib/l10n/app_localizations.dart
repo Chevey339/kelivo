@@ -33323,6 +33323,132 @@ abstract class AppLocalizations {
   /// **'Describe what to create. Sending the first prompt starts a topic for the result and later edits.'**
   String get creationEmptyBody;
 
+  /// Video creation composer label for the mode that accepts both reference images and videos, as distinct from the first and last frame mode.
+  ///
+  /// In en, this message translates to:
+  /// **'References'**
+  String get creationReferenceMedia;
+
+  /// Video creation toolbar button and menu title for attaching reference images or videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Add reference'**
+  String get creationAddMedia;
+
+  /// Video creation reference thumbnail label. A one-based number may follow it to identify the clip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference video'**
+  String get creationReferenceVideo;
+
+  /// Video creation action to pick a reference clip from the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose video'**
+  String get creationPickVideo;
+
+  /// Action on a generated video to add it as a video reference in the current draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Use as reference video'**
+  String get creationUseVideo;
+
+  /// Video creation action to enter a publicly accessible HTTPS video URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Video URL'**
+  String get creationVideoLink;
+
+  /// Ark video creation action accepting an HTTPS video URL or an existing asset:// ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Video URL or asset ID'**
+  String get creationVideoLinkOrAsset;
+
+  /// Video reference link dialog. Incoming links are not saved in creation history.
+  ///
+  /// In en, this message translates to:
+  /// **'Only sent to this provider. Enter the link again to retry.'**
+  String get creationVideoLinkHint;
+
+  /// When retrying creation, asks for a reference video URL that was not saved. index is the one-based video number.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-enter video {index}'**
+  String creationVideoReenter(int index);
+
+  /// Video creation reference mode. count is the maximum number of video inputs and seconds is the combined duration limit in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {count} videos · {seconds}s total'**
+  String creationVideoLimit(int count, int seconds);
+
+  /// Explains local reference clip requirements in the creation composer. min and max are per-clip seconds, size is the megabyte limit.
+  ///
+  /// In en, this message translates to:
+  /// **'MP4 or MOV, {min}–{max}s per clip, up to {size} MB each.'**
+  String creationVideoLocalLimit(int min, int max, int size);
+
+  /// Explains why a draft video cannot be submitted after a change of model or input method.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the video or switch to a model that accepts it.'**
+  String get creationVideoUnsupported;
+
+  /// Wan video creation warning. seconds is the combined input and output duration limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Input and output videos can total up to {seconds}s.'**
+  String creationVideoDurationLimit(int seconds);
+
+  /// Desktop creation page drop target for reference images and videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to add references'**
+  String get creationReferenceMediaDrop;
+
+  /// Video creation mode selector. count is the number of images and video clips retained in the other mode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} references kept'**
+  String creationKeptMedia(int count);
+
+  /// Video creation picker title for recently generated videos available as local references.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent videos'**
+  String get creationRecentVideos;
+
+  /// Video creation setting and tooltip to choose mixed references or first and last frames.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference mode'**
+  String get creationMediaUse;
+
+  /// Shown when a local clip is dropped onto a model that accepts only video links.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a video URL for this model.'**
+  String get creationVideoLinkRequired;
+
+  /// Label for a remote video in creation history. The link is deliberately omitted from storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Video link not saved'**
+  String get creationVideoLinkMissing;
+
+  /// Empty state in the recent video reference picker.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent videos'**
+  String get creationRecentVideosEmpty;
+
+  /// Explains why a draft video URL cannot be submitted after switching to another provider. Video links can contain private access tokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the video link or switch back to the provider where you added it.'**
+  String get creationVideoDifferentProvider;
+
   /// Accessible label for the creation composer action that selects an image file as a reference.
   ///
   /// In en, this message translates to:
@@ -33383,10 +33509,10 @@ abstract class AppLocalizations {
   /// **'Recognized from the name as {model}'**
   String creationArkEndpointRecognized(String model);
 
-  /// Help for the maximum number of ordinary reference images a video model can use independently of first and last frames.
+  /// Model settings help. Setting the reference image count to zero disables images used as references, without disabling video references or first and last frames.
   ///
   /// In en, this message translates to:
-  /// **'Set to zero to hide reference image mode for this video model.'**
+  /// **'Set to zero to disable reference images for this video model.'**
   String get creationVideoReferenceLimitHelp;
 
   /// Tooltip for the number of images kept in the inactive video image mode. The count placeholder is the number of retained images.

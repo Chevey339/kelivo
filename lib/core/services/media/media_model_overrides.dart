@@ -160,6 +160,7 @@ class MediaModelOverrides {
               1,
               base.configurableOutputs,
             ),
+      videoReferences: base.videoReferences,
       maxReferenceImages: (maxReferences ?? base.maxReferenceImages).clamp(
         base.minimumReferences > 0
             ? base.minimumReferences

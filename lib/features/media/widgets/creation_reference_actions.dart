@@ -40,3 +40,47 @@ CreationReferenceResult addCreationReferences(
   }
   return result;
 }
+
+String videoReferenceErrorMessage(
+  AppLocalizations l,
+  VideoReferenceError error,
+  VideoReferenceLimits? limits,
+) => switch (error) {
+  VideoReferenceError.countOrDuration => l.creationVideoLimit(
+    limits!.count,
+    limits.seconds,
+  ),
+  VideoReferenceError.file => l.creationVideoLocalLimit(
+    limits!.minSeconds,
+    limits.seconds,
+    limits.localMaxMb!,
+  ),
+  VideoReferenceError.combinedDuration => l.creationVideoDurationLimit(
+    limits!.combinedSeconds!,
+  ),
+  VideoReferenceError.differentProvider => l.creationVideoDifferentProvider,
+  VideoReferenceError.unsupported =>
+    limits != null && limits.localMaxMb == null
+        ? l.creationVideoLinkRequired
+        : l.creationVideoUnsupported,
+};
+
+Future<bool> addCreationVideos(
+  BuildContext context,
+  MediaCreationController media,
+  String? topicId,
+  List<String> paths,
+) async {
+  final limits = media.model?.capabilities.videoReferences;
+  final error = await media.addReferenceVideos(topicId, paths);
+  if (!context.mounted) return false;
+  final l = AppLocalizations.of(context)!;
+  showAppSnackBar(
+    context,
+    type: error == null ? NotificationType.success : NotificationType.warning,
+    message: error == null
+        ? l.creationReferenceAdded
+        : videoReferenceErrorMessage(l, error, limits),
+  );
+  return error == null;
+}

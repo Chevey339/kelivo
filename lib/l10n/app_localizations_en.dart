@@ -19148,6 +19148,82 @@ class AppLocalizationsEn extends AppLocalizations {
       'Describe what to create. Sending the first prompt starts a topic for the result and later edits.';
 
   @override
+  String get creationReferenceMedia => 'References';
+
+  @override
+  String get creationAddMedia => 'Add reference';
+
+  @override
+  String get creationReferenceVideo => 'Reference video';
+
+  @override
+  String get creationPickVideo => 'Choose video';
+
+  @override
+  String get creationUseVideo => 'Use as reference video';
+
+  @override
+  String get creationVideoLink => 'Video URL';
+
+  @override
+  String get creationVideoLinkOrAsset => 'Video URL or asset ID';
+
+  @override
+  String get creationVideoLinkHint =>
+      'Only sent to this provider. Enter the link again to retry.';
+
+  @override
+  String creationVideoReenter(int index) {
+    return 'Re-enter video $index';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return 'Up to $count videos · ${seconds}s total';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return 'MP4 or MOV, $min–${max}s per clip, up to $size MB each.';
+  }
+
+  @override
+  String get creationVideoUnsupported =>
+      'Remove the video or switch to a model that accepts it.';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return 'Input and output videos can total up to ${seconds}s.';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => 'Drop to add references';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '$count references kept';
+  }
+
+  @override
+  String get creationRecentVideos => 'Recent videos';
+
+  @override
+  String get creationMediaUse => 'Reference mode';
+
+  @override
+  String get creationVideoLinkRequired => 'Use a video URL for this model.';
+
+  @override
+  String get creationVideoLinkMissing => 'Video link not saved';
+
+  @override
+  String get creationRecentVideosEmpty => 'No recent videos';
+
+  @override
+  String get creationVideoDifferentProvider =>
+      'Remove the video link or switch back to the provider where you added it.';
+
+  @override
   String get creationAddReference => 'Add reference image';
 
   @override
@@ -19190,7 +19266,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creationVideoReferenceLimitHelp =>
-      'Set to zero to hide reference image mode for this video model.';
+      'Set to zero to disable reference images for this video model.';
 
   @override
   String creationKeptImageCount(int count) {

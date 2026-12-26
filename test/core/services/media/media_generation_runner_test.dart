@@ -131,6 +131,139 @@ void main() {
   }
 
   test(
+    'video retry reuses the managed clip and requests fresh links without storing credentials',
+    () async {
+      const model = 'MiniMax-H3';
+      final config = provider(
+        'mini',
+      ).copyWith(baseUrl: 'https://api.minimax.io/v1', models: [model]);
+      final original = SandboxPathResolver.docsDir;
+      final support = SandboxPathResolver.supportDir;
+      SandboxPathResolver.debugSetDirs(docsDir: root.path);
+      addTearDown(
+        () => SandboxPathResolver.debugSetDirs(
+          docsDir: original,
+          supportDir: support,
+        ),
+      );
+      final clip = await File(p.join(root.path, 'clip.mp4')).writeAsBytes([
+        0,
+        0,
+        0,
+        12,
+        ...ascii.encode('ftypisom'),
+        0,
+        0,
+        0,
+        36,
+        ...ascii.encode('moov'),
+        0,
+        0,
+        0,
+        28,
+        ...ascii.encode('mvhd'),
+        ...List.filled(12, 0),
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        4,
+      ]);
+      var uploads = 0;
+      final payloads = <List>[];
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        delay: (_) async {},
+        clientFactory: (_, _) => MockClient((req) async {
+          if (req.url.path == '/v1/files/upload') {
+            uploads++;
+            return http.Response(
+              jsonEncode({
+                'file': {'file_id': uploads},
+              }),
+              200,
+            );
+          }
+          payloads.add(jsonDecode(req.body)['content'] as List);
+          if (payloads.length == 1) return http.Response('{}', 429);
+          return http.Response('{"error":{"message":"fixture"}}', 400);
+        }),
+      );
+      addTearDown(runner.shutdown);
+      final local = await localVideoReference(clip.path);
+      const signed = 'https://example.test/motion.mp4?signature=secret';
+      const remote = MediaReference(signed, role: MediaReferenceRole.video);
+      MediaRequest request(List<MediaReference> refs) => MediaRequest(
+        mode: MediaMode.video,
+        modelId: model,
+        prompt: 'Pan',
+        aspectRatio: '16:9',
+        references: refs,
+      );
+      for (final invalid in [
+        [local, MediaReference(clip.path, role: MediaReferenceRole.firstFrame)],
+        List.filled(4, remote),
+        [
+          const MediaReference(
+            'asset://asset-1',
+            role: MediaReferenceRole.video,
+          ),
+        ],
+      ]) {
+        await expectLater(
+          runner.enqueue(provider: config, request: request(invalid)),
+          throwsA(isA<MediaFailure>()),
+        );
+      }
+      final ticket = await runner.enqueue(
+        provider: config,
+        request: request([remote, local]),
+      );
+      expect(await ticket.completed, GenerationStatus.failed);
+      await clip.delete();
+      final batch = (await repository.batch(ticket.batchId))!;
+      expect(batch.referencesJson, isNot(contains('secret')));
+      expect(batch.referencesJson, isNot(contains('mm_file')));
+      final saved = MediaRequest.fromBatch(batch);
+      expect(saved.inputImages, isEmpty);
+      expect(saved.inputVideos.first.unavailable, isTrue);
+      final stored = saved.inputVideos.last;
+      expect(stored.durationMs, 4000);
+      expect(MediaRepository.referencePaths(batch.id, batch.referencesJson), {
+        stored.path,
+      });
+      expect(
+        await File(SandboxPathResolver.resolveForIo(stored.path)!).exists(),
+        true,
+      );
+      await expectLater(
+        runner.retry(batch.id, config),
+        throwsA(isA<MediaFailure>()),
+      );
+      expect(uploads, 1);
+      expect(payloads, hasLength(2));
+      expect(payloads.first, payloads.last);
+      final retry = await runner.retry(
+        batch.id,
+        config,
+        videoLinks: const ['https://example.test/new.mp4'],
+      );
+      expect(await retry!.completed, GenerationStatus.failed);
+      expect(uploads, 2);
+      expect(payloads.first[1]['video_url']['url'], signed);
+      expect(
+        payloads.last[1]['video_url']['url'],
+        'https://example.test/new.mp4',
+      );
+      expect(payloads.last[2]['video_url']['url'], 'mm_file://2');
+    },
+  );
+
+  test(
     'Ark video references keep their roles and ratio on retry and cannot mix with frames',
     () async {
       const id = 'doubao-seedance-2-5-260628';

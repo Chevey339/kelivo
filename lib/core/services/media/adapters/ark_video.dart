@@ -10,11 +10,11 @@ class ArkVideoAdapter implements MediaAdapter {
 
   final String taskPath;
 
-  static bool _is25(String model) =>
-      model.contains('seedance-2-5') || model.contains('seedance-2.5');
+  static bool _isLongForm(String model) =>
+      RegExp(r'seedance-2[.-][56](?:-|$)').hasMatch(model);
 
   static int _referenceImageLimit(String version) {
-    if (version.contains('seedance-2-5')) {
+    if (_isLongForm(version)) {
       return version.contains('flash') ? 10 : 30;
     }
     return version.contains('seedance-2-0') ? 9 : 0;
@@ -33,10 +33,19 @@ class ArkVideoAdapter implements MediaAdapter {
     final v2 = model.contains('seedance-2');
     final pro15 = model.replaceAll('.', '-').contains('seedance-1-5');
     final version = model.replaceAll('.', '-');
+    final references = textOnly || requiresFrame
+        ? 0
+        : _referenceImageLimit(version);
+    final longForm = _isLongForm(model);
+    final direct =
+        taskPath == 'contents/generations/tasks' &&
+        isArkMediaHost(Uri.tryParse(provider.baseUrl)?.host ?? '');
+    final flash = longForm && version.contains('flash');
+    final v26 = version.contains('seedance-2-6');
     final limitedResolution =
         version.contains('2-0-fast') ||
         version.contains('2-0-mini') ||
-        (_is25(model) && model.contains('flash'));
+        flash && !v26;
     final last =
         !textOnly &&
         (v2 ||
@@ -49,21 +58,30 @@ class ArkVideoAdapter implements MediaAdapter {
       aspectRatios: const ['auto', '16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
       durations: v2
           ? [
-              for (var i = 4; i <= (_is25(model) ? 30 : 15); i++) i,
-              if (_is25(model)) -1,
+              for (var i = 4; i <= (longForm ? 30 : 15); i++) i,
+              if (longForm) -1,
             ]
           : pro15
           ? List.generate(9, (index) => index + 4)
           : const [5, 10],
       resolutions: [
         '720p',
-        '480p',
+        if (!v26 || flash) '480p',
         if (!limitedResolution) '1080p',
-        if (v2 && !_is25(model) && !limitedResolution) '4k',
+        if (v2 &&
+            !limitedResolution &&
+            !flash &&
+            (direct || !version.contains('seedance-2-5')))
+          '4k',
       ],
-      maxReferenceImages: textOnly || requiresFrame
-          ? 0
-          : _referenceImageLimit(version),
+      maxReferenceImages: references,
+      videoReferences: references == 0
+          ? null
+          : VideoReferenceLimits(
+              count: longForm ? (flash ? 5 : 10) : 3,
+              seconds: longForm ? 30 : 15,
+              allowAsset: direct,
+            ),
       protocolFrameRoles: !textOnly && !version.contains('seedance')
           ? const [MediaReferenceRole.firstFrame, MediaReferenceRole.lastFrame]
           : null,
@@ -72,7 +90,7 @@ class ArkVideoAdapter implements MediaAdapter {
         if (last) MediaReferenceRole.lastFrame,
       ],
       requiresFirstFrame: requiresFrame,
-      framesUseAutomaticRatio: _is25(model),
+      framesUseAutomaticRatio: longForm,
     );
   }
 
@@ -100,12 +118,18 @@ class ArkVideoAdapter implements MediaAdapter {
           {'type': 'text', 'text': request.prompt},
           for (final reference in request.references)
             {
-              'type': 'image_url',
-              'image_url': {'url': await mediaReferenceDataUri(reference)},
+              if (reference.isVideo) ...{
+                'type': 'video_url',
+                'video_url': {'url': reference.path},
+              } else ...{
+                'type': 'image_url',
+                'image_url': {'url': await mediaReferenceDataUri(reference)},
+              },
               'role': switch (reference.role) {
                 MediaReferenceRole.firstFrame => 'first_frame',
                 MediaReferenceRole.lastFrame => 'last_frame',
                 MediaReferenceRole.image => 'reference_image',
+                MediaReferenceRole.video => 'reference_video',
                 MediaReferenceRole.platform => throw const MediaFailure(
                   MediaFailureKind.parameters,
                   'Unsupported Ark reference role',
@@ -113,7 +137,9 @@ class ArkVideoAdapter implements MediaAdapter {
               },
             },
         ],
-        if (_is25(family) &&
+        if (_isLongForm(family) && request.inputVideos.isNotEmpty)
+          'omni_reference_task_type': 'reference',
+        if (_isLongForm(family) &&
             request.frame(MediaReferenceRole.firstFrame) != null)
           'ratio': 'adaptive'
         else if (request.aspectRatio != 'auto')
