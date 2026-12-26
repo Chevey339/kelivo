@@ -3507,7 +3507,7 @@
   "@desktopWindowPinError": {
     "description": "Error notification shown when the system fails to apply a user's request to pin or unpin the desktop window."
   },
-  "linuxHideTitleBarDescription": "Also hides window buttons. Use your window manager to move, resize, and close the window.",
+  "linuxHideTitleBarDescription": "Hides the system title bar and draws the title bar and window buttons inside the app. Drag the title bar to move the window.",
   "linuxHideTitleBarError": "Unable to change the title bar. Please try again.",
   "displaySettingsPageTrayTitle": "System Tray",
   "displaySettingsPageTrayShowTrayTitle": "Show tray icon",
@@ -14909,7 +14909,7 @@
     "description": "Linux-only toggle label to hide the system title bar."
   },
   "@linuxHideTitleBarDescription": {
-    "description": "Tip under the Linux title-bar toggle warning that window buttons are also hidden and the window manager must be used."
+    "description": "Tip under the Linux title-bar toggle explaining that the app draws the title bar and window buttons in place of the system title bar, and that dragging the title bar moves the window."
   },
   "@linuxHideTitleBarError": {
     "description": "Error snackbar shown when changing the Linux title bar fails."

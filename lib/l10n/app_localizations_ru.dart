@@ -6507,7 +6507,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get linuxHideTitleBarDescription =>
-      'Также скрывает кнопки окна. Используйте оконный менеджер для перемещения, изменения размера и закрытия окна.';
+      'Скрывает системный заголовок окна, а заголовок и кнопки окна рисует внутри приложения. Перетаскивайте заголовок, чтобы переместить окно.';
 
   @override
   String get linuxHideTitleBarError =>

@@ -1894,7 +1894,7 @@
   "desktopPinWindow": "保持視窗置頂",
   "desktopUnpinWindow": "取消視窗置頂",
   "desktopWindowPinError": "無法變更視窗置頂狀態。",
-  "linuxHideTitleBarDescription": "同時隱藏視窗按鈕。請透過視窗管理員移動、調整大小和關閉視窗。",
+  "linuxHideTitleBarDescription": "隱藏系統標題列，改由應用程式繪製標題列與視窗按鈕。拖曳標題列空白處即可移動視窗。",
   "linuxHideTitleBarError": "無法變更標題列，請重試。",
   "displaySettingsPageTrayTitle": "系統匣",
   "displaySettingsPageTrayShowTrayTitle": "顯示系統匣圖示",

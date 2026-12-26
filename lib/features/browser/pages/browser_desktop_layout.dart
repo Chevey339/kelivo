@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../../core/providers/settings_provider.dart';
 import '../../../desktop/window_title_bar.dart';
 import '../../../desktop/widgets/desktop_pointer_surface.dart';
 import '../../../desktop/widgets/window_pin_button.dart';
@@ -46,12 +48,19 @@ class BrowserDesktopLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final windows = defaultTargetPlatform == TargetPlatform.windows;
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final showCustomTitleBar =
+        !embedded &&
+        (windows ||
+            (defaultTargetPlatform == TargetPlatform.linux &&
+                context.select<SettingsProvider, bool>(
+                  (settings) => settings.linuxHideTitleBar,
+                )));
     final chromeHeight = showTabBar
         ? headerHeight
         : BrowserDesktopToolbar.height;
     final body = Column(
       children: [
-        if (windows && !embedded) const WindowTitleBar(),
+        if (showCustomTitleBar) const WindowTitleBar(),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) => Stack(

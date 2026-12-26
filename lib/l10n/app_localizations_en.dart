@@ -6411,7 +6411,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linuxHideTitleBarDescription =>
-      'Also hides window buttons. Use your window manager to move, resize, and close the window.';
+      'Hides the system title bar and draws the title bar and window buttons inside the app. Drag the title bar to move the window.';
 
   @override
   String get linuxHideTitleBarError =>

@@ -250,7 +250,14 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
   Widget build(BuildContext context) {
     final compact = ResponsiveHelper.isMobile(context);
     final isWindows = defaultTargetPlatform == TargetPlatform.windows;
+    final isLinux = defaultTargetPlatform == TargetPlatform.linux;
     final isMac = defaultTargetPlatform == TargetPlatform.macOS;
+    final showCustomTitleBar =
+        isWindows ||
+        (isLinux &&
+            context.select<SettingsProvider, bool>(
+              (settings) => settings.linuxHideTitleBar,
+            ));
     final menu = IosIconButton(
       key: const ValueKey('desktop-navigation-menu'),
       icon: Lucide.Menu,
@@ -275,7 +282,7 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         },
         child: Column(
           children: [
-            if (isWindows)
+            if (showCustomTitleBar)
               WindowTitleBar(
                 leftChildren: [if (compact) menu, const _TitleBarLeading()],
               )

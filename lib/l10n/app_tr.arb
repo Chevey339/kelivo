@@ -1894,7 +1894,7 @@
   "desktopPinWindow": "Pencereyi üstte tut",
   "desktopUnpinWindow": "Pencere sabitlemesini kaldır",
   "desktopWindowPinError": "Pencerenin her zaman üstte olma durumu değiştirilemedi.",
-  "linuxHideTitleBarDescription": "Pencere düğmelerini de gizler. Pencereyi taşımak, yeniden boyutlandırmak ve kapatmak için pencere yöneticinizi kullanın.",
+  "linuxHideTitleBarDescription": "Sistem başlık çubuğunu gizler; başlık çubuğunu ve pencere düğmelerini uygulamanın içinde çizer. Pencereyi taşımak için başlık çubuğunu sürükleyin.",
   "linuxHideTitleBarError": "Başlık çubuğu değiştirilemedi. Lütfen tekrar deneyin.",
   "displaySettingsPageTrayTitle": "Sistem Tepsisi",
   "displaySettingsPageTrayShowTrayTitle": "TePsi simgesini göster",

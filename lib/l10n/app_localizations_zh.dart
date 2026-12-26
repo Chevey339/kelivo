@@ -6105,7 +6105,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopWindowPinError => '更改窗口置顶状态失败。';
 
   @override
-  String get linuxHideTitleBarDescription => '同时隐藏窗口按钮。请通过窗口管理器移动、调整大小和关闭窗口。';
+  String get linuxHideTitleBarDescription =>
+      '隐藏系统标题栏，由应用自绘标题栏和窗口按钮。拖动标题栏空白处即可移动窗口。';
 
   @override
   String get linuxHideTitleBarError => '无法更改标题栏，请重试。';
@@ -26202,7 +26203,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get desktopWindowPinError => '更改窗口置顶状态失败。';
 
   @override
-  String get linuxHideTitleBarDescription => '同时隐藏窗口按钮。请通过窗口管理器移动、调整大小和关闭窗口。';
+  String get linuxHideTitleBarDescription =>
+      '隐藏系统标题栏，由应用自绘标题栏和窗口按钮。拖动标题栏空白处即可移动窗口。';
 
   @override
   String get linuxHideTitleBarError => '无法更改标题栏，请重试。';
@@ -46329,7 +46331,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get desktopWindowPinError => '無法變更視窗置頂狀態。';
 
   @override
-  String get linuxHideTitleBarDescription => '同時隱藏視窗按鈕。請透過視窗管理員移動、調整大小和關閉視窗。';
+  String get linuxHideTitleBarDescription =>
+      '隱藏系統標題列，改由應用程式繪製標題列與視窗按鈕。拖曳標題列空白處即可移動視窗。';
 
   @override
   String get linuxHideTitleBarError => '無法變更標題列，請重試。';

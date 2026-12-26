@@ -1,5 +1,7 @@
 import 'package:Kelivo/features/browser/widgets/browser_agent_status_chip.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/core/services/linux_window_service.dart';
+import 'package:Kelivo/desktop/window_title_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +13,7 @@ import 'package:Kelivo/features/browser/widgets/browser_glass.dart';
 import 'package:Kelivo/features/browser/models/browser_models.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../support/business_test_harness.dart';
 
@@ -19,13 +22,17 @@ void main() {
     WidgetTester tester,
     Widget body, {
     Size size = const Size(1200, 800),
+    TargetPlatform platform = TargetPlatform.macOS,
+    Map<String, Object> localInitial = const <String, Object>{},
   }) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    debugDefaultTargetPlatformOverride = platform;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final settings = SettingsProvider(createBusinessTestPreferences());
+    final settings = SettingsProvider(
+      createBusinessTestPreferences(localInitial: localInitial),
+    );
     addTearDown(settings.dispose);
     await settings.loaded;
     await settings.setDesktopShowWindowPinButton(true);
@@ -382,6 +389,43 @@ void main() {
       44,
     );
     expect(tester.takeException(), isNull);
+  });
+  desktopTest('Linux hidden title bar draws its own window controls', (
+    tester,
+  ) async {
+    const windowChannel = MethodChannel('window_manager');
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      windowChannel,
+      (call) async {
+        calls.add(call.method);
+        if (call.method.startsWith('is')) return false;
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        windowChannel,
+        null,
+      );
+    });
+    await mount(
+      tester,
+      BrowserDesktopLayout(
+        toolbar: toolbar,
+        tabBar: const SizedBox(),
+        content: const SizedBox.expand(),
+      ),
+      platform: TargetPlatform.linux,
+      localInitial: {LinuxWindowService.hideTitleBarKey: true},
+    );
+
+    expect(find.byType(WindowTitleBar), findsOneWidget);
+    expect(find.byType(WindowCaptionButton), findsNWidgets(3));
+
+    await tester.tap(find.byType(WindowCaptionButton).last);
+    await tester.pump();
+    expect(calls, contains('close'));
   });
 }
 
