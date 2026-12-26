@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
+import 'package:Kelivo/core/services/api/response_incomplete_exception.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_handler.dart';
@@ -156,11 +157,97 @@ void main() {
       expect(transcript, started);
     });
 
+    test(
+      'checks the entire buffered batch before starting a single tool',
+      () async {
+        var started = 0;
+        final calls = [
+          call('earlier', 'write_file'),
+          for (var i = 0; i < 16; i++)
+            emitToolCall(
+              id: 'r$i',
+              name: 'lookup',
+              arguments: i.isEven
+                  ? {
+                      'path': 'a',
+                      'flags': [1, 2],
+                    }
+                  : {
+                      'flags': [1, 2],
+                      'path': 'a',
+                    },
+            ),
+        ];
+        await expectLater(
+          executeClientTools(
+            calls: calls,
+            onToolCall: (_, _, {toolCallId}) async {
+              started++;
+              return 'ok';
+            },
+          ).drain<void>(),
+          throwsA(isA<ResponseIncompleteException>()),
+        );
+        expect(started, 0);
+      },
+    );
+
+    test(
+      'different names or arguments break a run of identical calls',
+      () async {
+        final calls = [
+          for (var i = 0; i < 15; i++) call('a$i', 'lookup'),
+          call('other', 'list_dir'),
+          for (var i = 0; i < 15; i++) call('b$i', 'lookup'),
+          emitToolCall(id: 'path', name: 'lookup', arguments: {'path': 'b'}),
+          for (var i = 0; i < 15; i++) call('c$i', 'lookup'),
+        ];
+        final chunks = await executeClientTools(
+          calls: calls,
+          onToolCall: (_, _, {toolCallId}) async => 'ok',
+        ).toList();
+        expect(chunks.whereType<ToolCallResult>(), hasLength(calls.length));
+      },
+    );
+
+    test(
+      'a streaming cut drains running work and never starts queued writes',
+      () async {
+        final running = Completer<String>();
+        final started = <String>[];
+        final round = ClientToolRound((_, _, {toolCallId}) {
+          started.add(toolCallId!);
+          return running.future;
+        });
+        addTearDown(round.close);
+        for (var i = 0; i < 17; i++) {
+          round.add(call('call$i', 'write_file'));
+        }
+        round.add(call('later', 'shell'));
+        final reported = <String>[];
+        final done = expectLater(
+          round.finish().forEach((item) => reported.add(item.content)),
+          throwsA(isA<ResponseIncompleteException>()),
+        );
+        running.complete('already written');
+        await done;
+        expect(started, ['call0']);
+        expect(reported, ['already written']);
+      },
+    );
+
     test('run at most eight at a time', () async {
       var running = 0;
       var peak = 0;
       final chunks = await executeClientTools(
-        calls: [for (var i = 0; i < 20; i++) call('r$i', 'fetch_url')],
+        calls: [
+          for (var i = 0; i < 20; i++)
+            emitToolCall(
+              id: 'r$i',
+              name: 'fetch_url',
+              arguments: {'url': 'https://example.test/$i'},
+            ),
+        ],
         onToolCall: (_, _, {toolCallId}) async {
           peak = peak < ++running ? running : peak;
           await Future<void>.delayed(Duration.zero);

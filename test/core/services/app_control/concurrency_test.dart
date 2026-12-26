@@ -4,6 +4,7 @@ import 'package:Kelivo/core/models/tool_permission_mode.dart';
 
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'package:Kelivo/core/services/api/request_tool_declarations.dart';
+import 'package:Kelivo/core/services/api/response_incomplete_exception.dart';
 import 'package:Kelivo/core/services/api/request_history_context.dart';
 import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,43 @@ import 'package:Kelivo/core/services/conversation_tool_permissions.dart';
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 
 void main() {
+  for (final name in ['kelivo', 'write_file']) {
+    test('a repeated call withdraws the pending $name approval', () async {
+      final approvals = ToolApprovalService();
+      addTearDown(approvals.dispose);
+      var writes = 0;
+      final round = ClientToolRound((_, args, {toolCallId}) async {
+        await ToolCallPermission(
+          toolName: name,
+          toolCallId: toolCallId!,
+          conversationId: 'chat',
+          approvals: approvals,
+          readState: () => const ToolPermissionState(),
+        ).authorize(needed: true, arguments: args);
+        writes++;
+        return 'saved';
+      });
+      addTearDown(round.close);
+      for (var i = 0; i < 16; i++) {
+        round.add(
+          emitToolCall(
+            id: 'id$i',
+            name: name,
+            arguments: {'command': 'kelivo task remove x'},
+          ),
+        );
+        if (i == 0) expect(approvals.hasPending, isTrue);
+      }
+      expect(approvals.hasPending, isFalse);
+      approvals.approve('id0', conversationId: 'chat');
+      await expectLater(
+        round.finish().drain<void>(),
+        throwsA(isA<ToolCallInterruption>()),
+      );
+      expect(writes, 0);
+    });
+  }
+
   test(
     'approval fences its aliases while independent app operations and lookups run',
     () async {
@@ -334,7 +372,7 @@ void main() {
           emitToolCall(
             id: 'r$i',
             name: 'kelivo',
-            arguments: {'command': 'kelivo provider list'},
+            arguments: {'command': 'kelivo provider show provider-$i'},
           ),
         );
       }

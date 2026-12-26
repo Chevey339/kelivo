@@ -4,6 +4,7 @@ import '../../../../../utils/utf16_safe_cut.dart';
 import '../../../../../utils/mcp_structured_image.dart';
 
 import '../../../../models/token_usage.dart';
+import '../../generation/client_tool_guard.dart';
 import '../../stream/sse_event.dart';
 import '../../stream/stream_chunk.dart';
 import '../../stream/stream_chunk_decoder.dart';
@@ -250,7 +251,14 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
       final rawName = (block['name'] ?? '').toString();
       final name = decodeToolName?.call(rawName) ?? rawName;
       if (id.isNotEmpty) {
-        clientTools.putIfAbsent(id, () => ClaudeClientTool(id: id, name: name));
+        clientTools.putIfAbsent(
+          id,
+          () => ClaudeClientTool(
+            id: id,
+            name: name,
+            initialInput: block['input'],
+          ),
+        );
         assistantBlocks.add({
           'type': 'tool_use',
           'id': id,
@@ -442,10 +450,7 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
 
     if (id.isNotEmpty && clientTools.containsKey(id)) {
       final tool = clientTools[id]!;
-      final args = tool.decodedArguments;
-      _updateToolUseBlock(id, tool.name, args);
-      _clientToolEnded.add(id);
-      chunks.add(ToolCallEnd(id));
+      if (_clientToolEnded.add(id)) _finishClientTool(tool, chunks);
       return chunks;
     }
 
@@ -633,12 +638,33 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
     ];
   }
 
+  void _finishClientTool(
+    ClaudeClientTool tool,
+    List<StreamChunk> chunks, {
+    bool closed = true,
+  }) {
+    // A start block's empty object is a placeholder until the provider
+    // closes the call. A relay may use a tool_use stop in lieu of block stops.
+    if (closed || lastStopReason == 'tool_use' || tool.input.isNotEmpty) {
+      tool.decodedArguments = parseToolArguments(
+        tool.input.isEmpty ? tool.initialInput : tool.input.toString(),
+      );
+    }
+    final args = tool.decodedArguments;
+    if (args != null) {
+      _updateToolUseBlock(tool.id, tool.name, args);
+      if (tool.input.isEmpty && args.isNotEmpty) {
+        chunks.add(ToolCallDelta(id: tool.id, inputDelta: jsonEncode(args)));
+      }
+    }
+    chunks.add(ToolCallEnd(tool.id));
+  }
+
   List<StreamChunk> _closeOpenClientTools() {
     final chunks = <StreamChunk>[];
     for (final tool in clientTools.values) {
       if (!_clientToolEnded.add(tool.id)) continue;
-      _updateToolUseBlock(tool.id, tool.name, tool.decodedArguments);
-      chunks.add(ToolCallEnd(tool.id));
+      _finishClientTool(tool, chunks, closed: false);
     }
     return chunks;
   }
@@ -736,8 +762,7 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   }
 }
 
-/// A tool's streamed input arrives as partial JSON in a buffer, and an
-/// incomplete or absent one reads as no arguments at all.
+/// Best-effort display input for server tools, which never dispatch locally.
 Map<String, dynamic> decodeStreamedInput(StringBuffer? buffer) {
   final raw = buffer?.toString() ?? '';
   if (raw.isEmpty) return const <String, dynamic>{};
@@ -749,13 +774,15 @@ Map<String, dynamic> decodeStreamedInput(StringBuffer? buffer) {
 }
 
 class ClaudeClientTool {
-  ClaudeClientTool({required this.id, this.name = ''});
+  ClaudeClientTool({required this.id, this.name = '', this.initialInput});
+
+  final Object? initialInput;
 
   final String id;
   String name;
   final StringBuffer input = StringBuffer();
 
-  Map<String, dynamic> get decodedArguments => decodeStreamedInput(input);
+  Map<String, dynamic>? decodedArguments;
 }
 
 TokenUsage claudeUsageFromMap(Map<String, dynamic> usage) {

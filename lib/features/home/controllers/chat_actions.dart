@@ -1229,7 +1229,23 @@ class ChatActions {
     required List<MessagePart> parts,
     required String partialContent,
     required String errorText,
+    bool discardPendingTools = false,
   }) {
+    // A guard can interrupt a mixed batch after some calls already ran.
+    // An unanswered card would make the whole batch ineligible for replay.
+    if (discardPendingTools) {
+      parts = parts.where((part) {
+        if (part is! ToolCallPart) return true;
+        try {
+          final tool = jsonDecode(part.payloadJson);
+          return tool is! Map ||
+              tool['server'] == true ||
+              tool['content'] != null;
+        } on FormatException {
+          return true;
+        }
+      }).toList();
+    }
     final displayContent = resolveStreamErrorContent(
       partialContent: partialContent,
       errorText: errorText,
@@ -4226,6 +4242,7 @@ class ChatActions {
               parts: _assistantPartsForState(state),
               partialContent: partialContent,
               errorText: errorText,
+              discardPendingTools: e is ToolCallInterruption,
             ),
     );
     if (oauthFailure) {

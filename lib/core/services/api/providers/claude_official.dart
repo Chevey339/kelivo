@@ -21,7 +21,9 @@ import '../native_input_attachments.dart';
 import '../tool_result_content.dart';
 import '../../model_spec/model_spec_resolver.dart';
 import '../reasoning/reasoning_dialects.dart';
+import '../generation/client_tool_guard.dart';
 import '../generation/tool_loop_runner.dart';
+import '../response_incomplete_exception.dart';
 import '../stream/sse_framing.dart';
 import '../stream/stream_chunk.dart';
 import '../stream/stream_chunk_emit.dart';
@@ -475,8 +477,7 @@ Stream<StreamChunk> sendClaudeStream(
         final content = (obj['content'] as List?) ?? const <dynamic>[];
         final List<Map<String, dynamic>> assistantBlocks =
             <Map<String, dynamic>>[];
-        final Map<String, Map<String, dynamic>> toolUses =
-            <String, Map<String, dynamic>>{}; // id -> {name,args}
+        final toolUses = <String, EmitToolCall>{};
         final roundId = 'round-${streamRound++}';
         for (var index = 0; index < content.length; index++) {
           final it = content[index];
@@ -516,11 +517,9 @@ Stream<StreamChunk> sendClaudeStream(
             final name = config.oauthProvider == OAuthProvider.claude
                 ? decodeClaudeOAuthToolName(rawName)
                 : rawName;
-            final args =
-                (it['input'] as Map?)?.cast<String, dynamic>() ??
-                const <String, dynamic>{};
+            final args = requireToolArguments(it['input']);
             if (id.isNotEmpty) {
-              toolUses[id] = {'name': name, 'args': args};
+              toolUses[id] = emitToolCall(id: id, name: name, arguments: args);
               assistantBlocks.add({
                 'type': 'tool_use',
                 'id': id,
@@ -563,6 +562,11 @@ Stream<StreamChunk> sendClaudeStream(
         )) {
           yield chunk;
         }
+        // Never persist unanswerable tool_use blocks in the native turn.
+        if (toolUses.isNotEmpty && onToolCall != null) {
+          pendingCalls = toolUses.values.toList();
+          ClientToolGuard.checkBatch(pendingCalls);
+        }
         yield* recordTurn(assistantBlocks);
         if (toolUses.isEmpty) {
           // A hosted tool that ran past the turn limit asks to be resumed,
@@ -570,16 +574,6 @@ Stream<StreamChunk> sendClaudeStream(
           pauseTurn =
               allTools.isNotEmpty &&
               (obj['stop_reason'] ?? '').toString() == 'pause_turn';
-        }
-        if (toolUses.isNotEmpty && onToolCall != null) {
-          pendingCalls = [
-            for (final e in toolUses.entries)
-              emitToolCall(
-                id: e.key,
-                name: (e.value['name'] ?? '').toString(),
-                arguments: (e.value['args'] as Map<String, dynamic>),
-              ),
-          ];
         }
         return;
       }
@@ -627,13 +621,18 @@ Stream<StreamChunk> sendClaudeStream(
             toolRound != null &&
             executedToolIds.add(chunk.id)) {
           final tool = decoder.clientTools[chunk.id]!;
-          toolRound.add(
-            emitToolCall(
-              id: tool.id,
-              name: tool.name,
-              arguments: tool.decodedArguments,
-            ),
+          final arguments = tool.decodedArguments;
+          if (arguments == null) {
+            toolRound.interrupt(ToolCallInterruption.invalidArguments());
+            return;
+          }
+          final call = emitToolCall(
+            id: tool.id,
+            name: tool.name,
+            arguments: arguments,
           );
+          toolRound.add(call);
+          pendingCalls.add(call);
         }
       }
 
@@ -680,9 +679,12 @@ Stream<StreamChunk> sendClaudeStream(
         }
         // Some relays never close a tool block; the decoder ends those calls
         // here, and they run like any other.
-        for (final chunk in decoder.onClosed()) {
-          yield chunk;
-          startClientTool(chunk);
+        if (toolRound?.interrupted != true) {
+          for (final chunk in decoder.onClosed()) {
+            yield chunk;
+            startClientTool(chunk);
+            if (toolRound?.interrupted == true) break;
+          }
         }
         if (toolRound != null) {
           await for (final item in toolRound.finish()) {
@@ -726,14 +728,6 @@ Stream<StreamChunk> sendClaudeStream(
         return;
       }
 
-      pendingCalls = [
-        for (final tool in decoder.clientTools.values)
-          emitToolCall(
-            id: tool.id,
-            name: tool.name,
-            arguments: tool.decodedArguments,
-          ),
-      ];
       for (final tool in decoder.clientTools.values) {
         final res = toolResultsContent[tool.id];
         lastStreamResults.add({

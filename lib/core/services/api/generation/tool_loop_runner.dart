@@ -7,6 +7,8 @@ import '../../../../utils/mcp_structured_image.dart';
 import '../../../models/token_usage.dart';
 import '../chat_api_helpers.dart';
 import '../tool_call_cancellation.dart';
+import '../response_incomplete_exception.dart';
+import 'client_tool_guard.dart';
 import '../stream/stream_chunk.dart';
 import '../stream/stream_chunk_emit.dart';
 
@@ -120,7 +122,42 @@ final class ClientToolRound {
   var _stopped = false;
   Completer<void>? _resultFinished;
 
-  void add(EmitToolCall call) {
+  final _guard = ClientToolGuard();
+  ToolCallInterruption? _interruption;
+  bool get interrupted => _interruption != null;
+
+  /// Abort the incoming response before dispatching the offending call.
+  /// Keep running and completed calls in transcript order so finish() can
+  /// publish their real results, even if they finish after the cutoff.
+  void interrupt(ToolCallInterruption error) {
+    if (_stopped || interrupted) return;
+    _interruption = error;
+    _waiting.clear();
+    for (final entry in _active) {
+      entry.closeApproval();
+    }
+    _wake();
+  }
+
+  // Some protocols only confirm an omitted argument object at the end
+  // of a response. Hold all later calls behind it in provider order.
+  final _deferred = <EmitToolCall>[];
+  bool get hasDeferred => _deferred.isNotEmpty;
+
+  void add(EmitToolCall call, {bool defer = false}) {
+    if (_stopped || interrupted) return;
+    if (_guard.repeats(call.name, call.arguments)) {
+      interrupt(ToolCallInterruption.repeated());
+      return;
+    }
+    if (defer || hasDeferred) {
+      _deferred.add(call);
+    } else {
+      _enqueue(call);
+    }
+  }
+
+  void _enqueue(EmitToolCall call) {
     if (_stopped) return;
     final entry = _RoundCall(call, Zone.current.bindCallback(_startReady));
     _hasAppControl |= call.name == 'kelivo';
@@ -145,7 +182,7 @@ final class ClientToolRound {
           yield null;
           continue;
         }
-        if (_stopped) return;
+        if (_stopped || interrupted) return;
         final finished = _resultFinished = Completer<void>();
         final hasEvent = await Future.any<bool?>([
           next ??= source.moveNext(),
@@ -217,6 +254,19 @@ final class ClientToolRound {
   }
 
   Stream<ExecutedClientTool> finish() async* {
+    if (_interruption case final error?) {
+      // Withdrawn approvals can fail and queued calls never get a result.
+      // Neither may hide a real result that finished after the cutoff.
+      while (_active.isNotEmpty) {
+        await (_resultFinished ??= Completer<void>()).future;
+      }
+      for (final entry in _calls.skip(_nextToReport)) {
+        if (!entry.reported && entry.item != null) yield entry.item!;
+      }
+      throw error;
+    }
+    _deferred.forEach(_enqueue);
+    _deferred.clear();
     while (_nextToReport < _calls.length) {
       for (final item in takeFinished()) {
         yield item;
@@ -232,7 +282,7 @@ final class ClientToolRound {
   }
 
   void _startReady() {
-    if (_stopped) return;
+    if (_stopped || interrupted) return;
     if (ToolCallCancellation.current?.isCancelled() ?? false) {
       _cancel();
       return;
@@ -257,12 +307,10 @@ final class ClientToolRound {
       _waiting.remove(entry);
       _active.add(entry);
       running++;
-      final execution = entry.call.name == 'kelivo'
-          ? runZoned(
-              () => _executeClientTool(entry.call, _onToolCall),
-              zoneValues: {ToolApprovalWait: entry},
-            )
-          : _executeClientTool(entry.call, _onToolCall);
+      final execution = runZoned(
+        () => _executeClientTool(entry.call, _onToolCall),
+        zoneValues: {ToolApprovalWait: entry},
+      );
       execution.then(
         (item) {
           _active.remove(entry);
@@ -309,7 +357,9 @@ class _RoundCall implements ToolApprovalWait {
   void Function()? _cancelApproval;
   Completer<void>? _resume;
   bool _closed = false;
-  bool get parked => _cancelApproval != null;
+  // All approvals are revocable. Only app control releases its execution
+  // slot while waiting, keeping other tools' existing scheduling rules.
+  bool get parked => call.name == 'kelivo' && _cancelApproval != null;
 
   @override
   Future<T> waitForApproval<T>(
@@ -320,11 +370,11 @@ class _RoundCall implements ToolApprovalWait {
     _cancelApproval = cancel;
     if (_closed) cancel();
     // A handler can request approval synchronously from inside _startReady.
-    scheduleMicrotask(schedule);
+    if (parked) scheduleMicrotask(schedule);
     try {
       final value = await decision;
       if (_closed) throw StateError('tool_round_closed');
-      if (!approved(value)) return value;
+      if (!parked || !approved(value)) return value;
       final resume = _resume = Completer<void>();
       schedule();
       await resume.future;
@@ -388,7 +438,8 @@ Stream<StreamChunk> _executeWithResults(
 }) async* {
   final round = ClientToolRound(onToolCall);
   try {
-    calls.forEach(round.add);
+    // The whole batch was checked before emitting any calls.
+    calls.forEach(round._enqueue);
     var first = true;
     await for (final item in round.finish()) {
       yield* emitExecutedClientTool(
@@ -429,6 +480,7 @@ Stream<StreamChunk> runClientToolFollowUps({
   RequestHistoryContext.current?.roundCompleted();
   var calls = List<EmitToolCall>.from(initialCalls);
   while (calls.isNotEmpty) {
+    ClientToolGuard.checkBatch(calls);
     final usage = usageOf?.call();
     final totalTokens = usage?.totalTokens ?? 0;
     final executed = <ExecutedClientTool>[];
@@ -450,10 +502,14 @@ Stream<StreamChunk> runClientToolFollowUps({
       totalTokens: totalTokens,
     );
     await append(executed);
-    yield* _withRequestUsage(
+    // A forwarded error (yield*) would leave the previous calls available
+    // to a listener that keeps reading the stream after an interruption.
+    await for (final chunk in _withRequestUsage(
       retryRound?.call(sendFollowUp) ?? sendFollowUp(),
       usageOf,
-    );
+    )) {
+      yield chunk;
+    }
     RequestHistoryContext.current?.roundCompleted();
     calls = takeCallsAfterRound();
   }
@@ -476,10 +532,12 @@ Stream<StreamChunk> runProviderToolRounds({
   TokenUsage? Function()? usageOf,
 }) async* {
   while (true) {
-    yield* _withRequestUsage(
+    await for (final chunk in _withRequestUsage(
       retryRound?.call(sendRound) ?? sendRound(),
       usageOf,
-    );
+    )) {
+      yield chunk;
+    }
     RequestHistoryContext.current?.roundCompleted();
     final calls = takeCalls();
     if (calls.isEmpty && !continueWithoutCalls()) {
@@ -490,6 +548,7 @@ Stream<StreamChunk> runProviderToolRounds({
     final execute = executeAfterRound && calls.isNotEmpty ? onToolCall : null;
     final usage = usageOf?.call();
     final totalTokens = usage?.totalTokens ?? 0;
+    if (execute != null) ClientToolGuard.checkBatch(calls);
     if (execute != null && emitCalls) {
       yield* emitToolCalls(calls, usage: usage, totalTokens: totalTokens);
     }

@@ -4,6 +4,7 @@ import 'package:Kelivo/core/services/api/providers/openai/openai_tool_transcript
 import 'package:Kelivo/core/services/api/providers/openai/responses_api.dart';
 import 'package:Kelivo/core/services/api/providers/openai/responses_decoder.dart';
 import 'package:Kelivo/core/services/api/stream/sse_event.dart';
+import 'package:Kelivo/core/services/api/response_incomplete_exception.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_decoder.dart';
@@ -14,6 +15,128 @@ import 'package:flutter_test/flutter_test.dart';
 SseEvent _event(Map<String, dynamic> data) => SseEvent(data: jsonEncode(data));
 
 void main() {
+  group('final function arguments', () {
+    Map<String, dynamic> item(int index) => {
+      'type': 'function_call',
+      'id': 'fc$index',
+      'call_id': 'call$index',
+      'name': 'lookup',
+    };
+    late ResponsesStreamDecoder decoder;
+    late StreamChunkHandler handler;
+    setUp(() {
+      decoder = ResponsesStreamDecoder();
+      handler = StreamChunkHandler();
+    });
+    void accept(Map<String, dynamic> event) {
+      for (final chunk in decoder.accept(_event(event)).chunks) {
+        handler.handle(chunk);
+      }
+    }
+
+    void start(int index, String arguments) {
+      accept({
+        'type': 'response.output_item.added',
+        'output_index': index,
+        'item': item(index),
+      });
+      accept({
+        'type': 'response.function_call_arguments.delta',
+        'output_index': index,
+        'item_id': 'fc$index',
+        'delta': arguments,
+      });
+    }
+
+    test(
+      'a done event by item ID completes the matching card and execution input',
+      () {
+        start(0, '{"path":"a"}');
+        start(1, '{"path":');
+        accept({
+          'type': 'response.function_call_arguments.done',
+          'item_id': 'fc1',
+          'arguments': '{"path":"b"}',
+        });
+        accept({
+          'type': 'response.completed',
+          'response': {'status': 'completed'},
+        });
+        final calls = decoder.takeFunctionCalls();
+        expect(calls.map((call) => call.decodedArguments['path']), ['a', 'b']);
+        for (final call in calls) {
+          expect(
+            handler.toolPayload(call.seriesId)!['arguments'],
+            call.decodedArguments,
+          );
+        }
+      },
+    );
+    test('terminal order cannot swap the parameters of parallel tools', () {
+      start(0, '{"path":');
+      start(1, '{"path":');
+      accept({
+        'type': 'response.completed',
+        'response': {
+          'status': 'completed',
+          'output': [
+            for (final i in [1, 0])
+              {
+                ...item(i),
+                'arguments': jsonEncode({'path': i}),
+              },
+          ],
+        },
+      });
+      for (final call in decoder.takeFunctionCalls()) {
+        expect(call.decodedArguments, {'path': call.index});
+        expect(
+          handler.toolPayload(call.seriesId)!['arguments'],
+          call.decodedArguments,
+        );
+      }
+    });
+    test(
+      'arguments.done stops a flood without waiting for output_item.done',
+      () async {
+        for (var i = 0; i < 16; i++) {
+          start(i, '');
+          final result = decoder.acceptForReplay(
+            _event({
+              'type': 'response.function_call_arguments.done',
+              'item_id': 'fc$i',
+              'arguments': '{}',
+            }),
+          );
+          if (i < 15) {
+            await result;
+          } else {
+            await expectLater(result, throwsA(isA<ToolCallInterruption>()));
+          }
+        }
+      },
+    );
+    for (final finalFields in [
+      {'status': 'incomplete', 'arguments': '{}'},
+      {'arguments': '{"path":"unfin'},
+      {'arguments': '{"path":"other"}'},
+    ]) {
+      test('rejects an inconsistent terminal call $finalFields', () {
+        start(0, '{}');
+        accept({
+          'type': 'response.completed',
+          'response': {
+            'status': 'completed',
+            'output': [
+              {...item(0), ...finalFields},
+            ],
+          },
+        });
+        expect(decoder.takeFunctionCalls, throwsA(isA<ToolCallInterruption>()));
+      });
+    }
+  });
+
   test('empty summaries still emit one reasoning lifecycle per item', () {
     final decoder = ResponsesStreamDecoder();
     const item = {

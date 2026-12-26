@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import '../../../../models/token_usage.dart';
 import '../../../../utils/token_estimator.dart';
+import '../../generation/client_tool_guard.dart';
 import '../../stream/sse_event.dart';
 import '../../stream/stream_chunk.dart';
 import '../../stream/stream_chunk_decoder.dart';
@@ -38,6 +39,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
   final _reasoningEcho = StringBuffer();
   String get reasoningEcho => _reasoningEcho.toString();
   final _assistantContent = StringBuffer();
+  final _guard = StreamedToolGuard();
   String get assistantContent => _assistantContent.toString();
 
   /// The wire needs the unmodified assistant text only if tools actually ran.
@@ -72,8 +74,10 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
             }
           }
         }
+        if (chunk is ToolCallStart || chunk is ToolCallDelta) _guard.check();
         yield chunk;
       }
+      _guard.check();
       if (toolCalls.isNotEmpty) {
         if (file == null) {
           _assistantContent.write(small.toString());
@@ -236,7 +240,9 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
         final func = t['function'];
         if (func is! Map) continue;
         final name = (func['name'] ?? '').toString();
-        final argsStr = (func['arguments'] ?? '').toString();
+        final argsStr = func['arguments'] is Map
+            ? jsonEncode(func['arguments'])
+            : (func['arguments'] ?? '').toString();
         if (name.isEmpty) continue;
         final idx = toolCalls.length;
         final eventId = _toolSeriesId(idx, vendorId: id);
@@ -248,6 +254,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
         _assignToolIds(entry, eventId: eventId, vendorId: id);
         entry['name'] = name;
         entry['args'] = argsStr;
+        _guard.observe(idx, name, argsStr);
         if (extraContent != null) {
           entry['extra_content'] = extraContent;
         }
@@ -259,6 +266,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
             metadata: _metadataForExtraContent(extraContent),
           ),
         );
+        if (_guard.repeated) break;
       }
       if (rootToolCalls.isNotEmpty) {
         finishReason = 'tool_calls';
@@ -350,7 +358,11 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
       final rawName = func is Map ? func['name'] : null;
       final name = rawName is String ? rawName : null;
       final rawArgs = func is Map ? func['arguments'] : null;
-      final argsDelta = rawArgs is String ? rawArgs : null;
+      final argsDelta = rawArgs is Map
+          ? jsonEncode(rawArgs)
+          : rawArgs is String
+          ? rawArgs
+          : null;
       final extraContent = _extraContentOf(t);
       if (vendorId.isEmpty &&
           (name == null || name.isEmpty) &&
@@ -370,6 +382,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
       if (argsDelta != null && argsDelta.isNotEmpty) {
         entry['args'] = '${entry['args'] ?? ''}$argsDelta';
       }
+      _guard.observe(idx, entry['name'] as String, entry['args'] as String);
       final firstExtra = extraContent != null && entry['extra_content'] == null;
       if (firstExtra) {
         entry['extra_content'] = extraContent;
@@ -395,6 +408,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
       if (argsDelta != null && argsDelta.isNotEmpty) {
         chunks.add(ToolCallDelta(id: eventId, inputDelta: argsDelta));
       }
+      if (_guard.repeated) return;
     }
   }
 
@@ -421,7 +435,9 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
       final func = t['function'];
       if (func is! Map) continue;
       final name = (func['name'] ?? '').toString();
-      final argsStr = (func['arguments'] ?? '').toString();
+      final argsStr = func['arguments'] is Map
+          ? jsonEncode(func['arguments'])
+          : (func['arguments'] ?? '').toString();
       if (name.isEmpty) continue;
       final eventId = _toolSeriesId(idx, vendorId: id);
       final extraContent = _extraContentOf(t);
@@ -432,6 +448,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
       _assignToolIds(entry, eventId: eventId, vendorId: id);
       entry['name'] = name;
       entry['args'] = argsStr;
+      _guard.observe(idx, name, argsStr);
       if (extraContent != null) {
         entry['extra_content'] = extraContent;
       }
@@ -443,6 +460,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
           metadata: _metadataForExtraContent(extraContent),
         ),
       );
+      if (_guard.repeated) break;
     }
     if (raw.isNotEmpty) {
       finishReason ??= 'tool_calls';

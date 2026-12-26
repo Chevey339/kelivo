@@ -28,6 +28,7 @@ import '../../model_spec/model_spec_resolver.dart';
 import '../gemini_tool_config.dart';
 import '../reasoning/reasoning_dialects.dart';
 import '../generation/tool_loop_runner.dart';
+import '../response_incomplete_exception.dart';
 import '../google_service_account_auth.dart';
 import '../stream/sse_framing.dart';
 import '../stream/stream_chunk.dart';
@@ -864,8 +865,8 @@ Stream<StreamChunk> sendGoogleStream(
                   id: effectiveToolCallId(call['id'], 'fn', idx),
                   name: (call['name'] ?? '').toString(),
                   arguments:
-                      (call['args'] as Map?)?.cast<String, dynamic>() ??
-                      const <String, dynamic>{},
+                      googleFunctionArguments(call, finishReason) ??
+                      (throw ToolCallInterruption.invalidArguments()),
                   metadata: AppControlTranscript.googleMetadata(
                     fc.cast<String, dynamic>(),
                   ),
@@ -1324,6 +1325,9 @@ Stream<StreamChunk> sendGoogleStream(
           _throwIfGeminiStreamCandidateFailed(data);
           final start = decoder.roundModelParts.length;
           final decoded = decoder.accept(event);
+          if (decoder.invalidToolArguments) {
+            toolRound?.interrupt(ToolCallInterruption.invalidArguments());
+          }
           for (final part in decoder.roundModelParts.skip(start)) {
             if (part.containsKey('inlineData') ||
                 part.containsKey('inline_data')) {
@@ -1354,6 +1358,12 @@ Stream<StreamChunk> sendGoogleStream(
             yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
           }
           for (final chunk in decoded.chunks) {
+            if (toolRound?.interrupted == true &&
+                (chunk is ToolCallStart ||
+                    chunk is ToolCallDelta ||
+                    chunk is ToolCallEnd)) {
+              continue;
+            }
             yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
             if (chunk is ToolCallEnd &&
                 decoder.isClientFunctionCall(chunk.id) &&
@@ -1367,6 +1377,9 @@ Stream<StreamChunk> sendGoogleStream(
                     arguments: call.args,
                     metadata: AppControlTranscript.googleMetadata(call.part),
                   ),
+                  defer: !(call.part['functionCall'] as Map).containsKey(
+                    'args',
+                  ),
                 );
               }
             }
@@ -1377,6 +1390,9 @@ Stream<StreamChunk> sendGoogleStream(
           if (decoded.completed || decoder.canFinishNow) break;
         }
         if (toolRound != null) {
+          if (toolRound.hasDeferred && decoder.finishReason != 'STOP') {
+            toolRound.interrupt(ToolCallInterruption.invalidArguments());
+          }
           await for (final item in toolRound.finish()) {
             yield* reportToolResults([item]);
           }

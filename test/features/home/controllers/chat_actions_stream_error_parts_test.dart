@@ -2,9 +2,37 @@ import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_handler.dart';
 import 'package:Kelivo/features/home/controllers/chat_actions.dart';
+import 'package:Kelivo/features/home/services/assistant_tool_history.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'tool guard retains completed exchanges when the rest of a batch was stopped',
+    () {
+      final handler = StreamChunkHandler()
+        ..handle(const TextDelta(id: 'answer', text: 'Checking'))
+        ..handle(const ToolCallStart(id: 'done', toolName: 'write_file'))
+        ..handle(const ToolCallEnd('done'))
+        ..handle(const ToolCallStart(id: 'waiting', toolName: 'write_file'))
+        ..handle(const ToolCallEnd('waiting'))
+        ..handle(const ToolCallResult(id: 'done', output: 'saved'))
+        ..handle(const ToolCallStart(id: 'cut', toolName: 'write_file'))
+        ..handle(const ToolCallDelta(id: 'cut', inputDelta: '{"path":'));
+      final parts = ChatActions.assistantPartsForStreamError(
+        parts: handler.parts,
+        partialContent: 'Checking',
+        errorText: 'interrupted',
+        discardPendingTools: true,
+      );
+      expect(parts.whereType<ToolCallPart>(), hasLength(1));
+      final history = buildAssistantToolHistory(parts);
+      expect(history.messages, hasLength(2));
+      expect(history.messages.first['content'], 'Checking');
+      expect(history.messages.last['tool_call_id'], 'done');
+      expect(history.messages.last['content'], 'saved');
+    },
+  );
+
   test('stream error without text keeps reasoning, tool, and image parts', () {
     final handler = StreamChunkHandler();
     handler.handle(const ReasoningStart(id: 'r1'));
