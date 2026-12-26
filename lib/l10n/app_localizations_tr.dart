@@ -21632,4 +21632,81 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subagentSend => 'Talimat gönder';
+
+  @override
+  String get chatArchiveTitle => 'Arşivlenen sohbetler';
+
+  @override
+  String get chatArchiveAction => 'Arşivle';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sohbet arşivlendi',
+      one: '1 sohbet arşivlendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => 'Otomatik sil';
+
+  @override
+  String get chatArchiveForever => 'Sonsuza kadar sakla';
+
+  @override
+  String chatArchivePeriod(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days gün',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return 'Bu cihazda, sohbetler arşivlendikten $days gün sonra kalıcı olarak silinir. Bu, yedeklerden geri yüklenen sohbetleri de kapsar. Bu süreyi aşmış sohbetler şimdi silinecek.';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '$date tarihinde arşivlendi';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '$date tarihinde silinecek';
+  }
+
+  @override
+  String get chatArchiveRestore => 'Geri yükle';
+
+  @override
+  String get chatArchiveRestored => 'Sohbet geri yüklendi';
+
+  @override
+  String get chatArchiveDelete => 'Kalıcı olarak sil';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '“$title” ve tüm mesajları kalıcı olarak silinsin mi? Bu işlem geri alınamaz.';
+  }
+
+  @override
+  String get chatArchiveEmpty => 'Arşivlenmiş sohbet yok';
+
+  @override
+  String get chatArchiveFailed =>
+      'Arşiv güncellenemedi. Lütfen tekrar deneyin.';
+
+  @override
+  String get chatArchiveBusy =>
+      'Bu sohbetleri arşivlemeden önce yanıtların tamamlanmasını bekleyin.';
+
+  @override
+  String get chatArchiveOpenHint =>
+      'Bu sohbeti açmak için Ayarlar → Arşivlenmiş sohbetler bölümünde geri yükleyin.';
 }

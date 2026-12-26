@@ -1294,7 +1294,7 @@ class _HomePageState extends State<HomePage>
     try {
       await _chatReady;
       await WidgetsBinding.instance.endOfFrame;
-      if (!current()) return;
+      if (!mounted || serial != _chatNavigationSerial) return;
       switch (action) {
         case PrefillChatImage(:final path):
           if (await _controller.prefillCreationImage(path)) return;
@@ -1303,6 +1303,13 @@ class _HomePageState extends State<HomePage>
           :final messageId,
           :final selectVersion,
         ):
+          if (context.read<ChatService>().isArchived(conversationId)) {
+            showAppSnackBar(
+              context,
+              message: AppLocalizations.of(context)!.chatArchiveOpenHint,
+            );
+            return;
+          }
           if (await _controller.openMessageSource(
             selectVersion: selectVersion,
             conversationId: conversationId,

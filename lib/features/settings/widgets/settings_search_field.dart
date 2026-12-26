@@ -20,6 +20,7 @@ class SettingsSearchField extends StatelessWidget {
   const SettingsSearchField({
     super.key,
     this.controller,
+    this.hintText,
     this.focusNode,
     this.onChanged,
     this.onSubmitted,
@@ -29,6 +30,7 @@ class SettingsSearchField extends StatelessWidget {
   });
 
   final TextEditingController? controller;
+  final String? hintText;
   final FocusNode? focusNode;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -50,7 +52,7 @@ class SettingsSearchField extends StatelessWidget {
       curve: Curves.easeOut,
     ).transform(reveal);
     final placeholder = Text(
-      l10n.settingsSearchHint,
+      hintText ?? l10n.settingsSearchHint,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: hintStyle,
@@ -107,7 +109,8 @@ class SettingsSearchField extends StatelessWidget {
                                     // The surrounding field owns its height;
                                     // desktop compact density shifts the baseline.
                                     visualDensity: VisualDensity.standard,
-                                    hintText: l10n.settingsSearchHint,
+                                    hintText:
+                                        hintText ?? l10n.settingsSearchHint,
                                     hintStyle: hintStyle,
                                     isDense: true,
                                     filled: false,

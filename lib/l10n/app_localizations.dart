@@ -37042,6 +37042,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send instructions'**
   String get subagentSend;
+
+  /// Settings navigation entry and page title for chats removed from the regular lists and kept for restoration.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived chats'**
+  String get chatArchiveTitle;
+
+  /// Sidebar action that moves the selected chats into the archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get chatArchiveAction;
+
+  /// Snackbar after archiving one or more chats. Count is the number of chats archived.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Archived 1 chat} other{Archived {count} chats}}'**
+  String chatArchiveSuccess(int count);
+
+  /// Setting in Archived chats for permanently deleting archived chats after a period on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-delete'**
+  String get chatArchiveAutoDelete;
+
+  /// Default retention option in Archived chats. Automatic deletion is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep forever'**
+  String get chatArchiveForever;
+
+  /// Retention option in Archived chats. Days is the number of days from archiving until permanent deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, other{{days} days}}'**
+  String chatArchivePeriod(int days);
+
+  /// Warning when enabling or shortening automatic cleanup of archived chats. Days is the new retention period.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device, chats will be permanently deleted {days} days after you archive them. This includes chats restored from backups. Chats already past this limit will be deleted now.'**
+  String chatArchiveAutoDeleteConfirm(int days);
+
+  /// Subtitle for an archived chat kept indefinitely. Date is the localized date it was archived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived {date}'**
+  String chatArchiveArchivedOn(String date);
+
+  /// Subtitle or snackbar when auto-delete is enabled. Date is the localized permanent deletion date.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes {date}'**
+  String chatArchiveDeletesOn(String date);
+
+  /// Tooltip and accessible label for restoring an archived chat to its original assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get chatArchiveRestore;
+
+  /// Snackbar confirming that a chat is back in the normal chat list.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat restored'**
+  String get chatArchiveRestored;
+
+  /// Destructive action on the Archived chats page, also used to confirm irreversible deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get chatArchiveDelete;
+
+  /// Confirmation for permanent deletion of an archived chat. Title is the user-visible chat name.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete “{title}” and all its messages? This cannot be undone.'**
+  String chatArchiveDeleteConfirm(String title);
+
+  /// Empty state on the Archived chats page before a search.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived chats'**
+  String get chatArchiveEmpty;
+
+  /// Error shown if archiving, restoring, deleting or updating the archive settings fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the archive. Please try again.'**
+  String get chatArchiveFailed;
+
+  /// Sidebar warning when any chat selected for archiving is still generating a reply.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the replies to finish before archiving these chats.'**
+  String get chatArchiveBusy;
+
+  /// Shown when a link to a favorite, image or file points to an archived chat. The user must restore it before viewing the original message.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this chat in Settings → Archived chats to open it.'**
+  String get chatArchiveOpenHint;
 }
 
 class _AppLocalizationsDelegate

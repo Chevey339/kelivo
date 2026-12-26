@@ -34,6 +34,7 @@ import '../icons/lucide_adapter.dart' as lucide;
 import '../l10n/app_localizations.dart';
 import '../l10n/app_language.dart';
 import '../features/settings/pages/google_fonts_picker_page.dart';
+import '../features/settings/pages/chat_archive_page.dart';
 import '../features/settings/font_size_input.dart';
 import '../theme/app_font_weights.dart';
 import '../theme/palettes.dart';
@@ -154,6 +155,7 @@ enum _SettingsMenuItem {
   tts,
   networkProxy,
   backup,
+  archive,
   scheduledTasks,
   hotkeys,
   stats,
@@ -213,6 +215,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       SettingsSearchDestination.memory => _SettingsMenuItem.memory,
       SettingsSearchDestination.networkProxy => _SettingsMenuItem.networkProxy,
       SettingsSearchDestination.backup => _SettingsMenuItem.backup,
+      SettingsSearchDestination.archive => _SettingsMenuItem.archive,
       SettingsSearchDestination.scheduledTasks =>
         _SettingsMenuItem.scheduledTasks,
       SettingsSearchDestination.hotkeys => _SettingsMenuItem.hotkeys,
@@ -382,6 +385,11 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       );
                     case _SettingsMenuItem.backup:
                       return const DesktopBackupPane(key: ValueKey('backup'));
+                    case _SettingsMenuItem.archive:
+                      return const ChatArchivePage(
+                        key: ValueKey('archive'),
+                        embedded: true,
+                      );
                     case _SettingsMenuItem.scheduledTasks:
                       return DesktopScheduledTasksPane(
                         key: const ValueKey('scheduledTasks'),
@@ -497,6 +505,7 @@ class _SettingsMenu extends StatelessWidget {
         lucide.Lucide.Database,
         l10n.settingsPageBackup,
       ),
+      (_SettingsMenuItem.archive, LucideIcons.archive, l10n.chatArchiveTitle),
       (
         _SettingsMenuItem.scheduledTasks,
         LucideIcons.clock,

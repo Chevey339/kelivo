@@ -6150,5 +6150,22 @@
   "subagentContinuePrompt": "fbe08705298c28ae05187c09c2b1fad7b8174a81f7dadf2d252b2700024c949e",
   "subagentUsagePurpose": "2130cce95ef61497ccb6418362c24ea0a41d546625941212873809a87d74f6f5",
   "subagentQueueAhead": "b89a1e93145c53fbd295bde84cb72cd59422eb11f580a35a45f3f92584e19521",
-  "subagentSend": "f3c3e7db286c9e82a4e5f908257f447c4951fdcd14981f9bd99afa0d2397782e"
+  "subagentSend": "f3c3e7db286c9e82a4e5f908257f447c4951fdcd14981f9bd99afa0d2397782e",
+  "chatArchiveTitle": "1ee5d7f2cb2e3dc8d12b2d750584b0f5f87530988736dcb562f50e886cf79c18",
+  "chatArchiveAction": "47fbd7996d7bb7b786e83da2d5e29c021f5dd2d76a673366ca3a06d0d005ff7c",
+  "chatArchiveSuccess": "259d90e7a6996d46b521fb1ed5c4feeafd412e04406edef6cfae74043babf034",
+  "chatArchiveAutoDelete": "76624d54e7aedf6ce0338e44255a5ef07b7c8376c3527b197c7c8a11b7977341",
+  "chatArchiveForever": "242016eebaecc8fab79f36ec7bdd9598d79e2e9fc3c51cf3da1809aa89684422",
+  "chatArchivePeriod": "02e1ac04b8aa6eda1dea72f7ddf188c81a9219baf9899a5b265fe9fb36e378a9",
+  "chatArchiveAutoDeleteConfirm": "583daab1356c8b8304ba0f55ee3b4d2e2e24daf4ef6f4f639eba5dc26f8fa652",
+  "chatArchiveArchivedOn": "9d40aca318c85051c636b396d0cf5d9abef54daf711e5cbf49b19a5a4d5c6519",
+  "chatArchiveDeletesOn": "a5f22dd45004c88ad24687e48fd868f982cb8394c532328f6997e77a4f4cc397",
+  "chatArchiveRestore": "760ecab0f6ccd8b6c647d8fd8bde2ec966f93f741830d10d72ead592d875c897",
+  "chatArchiveRestored": "fd349b6983b36718a2fdd1d98d6352faca30068169cc3b7d48b8c5658c46f8c7",
+  "chatArchiveDelete": "145b130e25cc55ef8269541412e44cc80a29fd95073b3d79e5408bb331f41207",
+  "chatArchiveDeleteConfirm": "aff1109cf5173ddf74c4807822b263fc0beacf3d5d35348151cfa3deb5d171da",
+  "chatArchiveEmpty": "44d51ccbf2f5b36d18ac5c44e2d348a7782be830825ee73b3a2ff68e056039b1",
+  "chatArchiveFailed": "77b4503b74dfd6b281e7dcfcb0421707085f07d0f1b0a460eeb887fe18936f6c",
+  "chatArchiveBusy": "7ed60139f9f1dad7df9d7790f1a89a21ef8ca2c8588131ad215b5e351ce85d99",
+  "chatArchiveOpenHint": "75d2675e9a93b33da1c088c0f79eab1a222706e4e5945a353f20d0ca38a4dc05"
 }

@@ -6150,5 +6150,22 @@
   "subagentContinuePrompt": "d0eb7a2cba2de3d4994cabb9b0fee62920607d34567a9a7008cd1c58b8b589c1",
   "subagentUsagePurpose": "731e84297acecb703b7cdcc9aee539691c8fb21d4c2484a51e7f3c31eb4085a0",
   "subagentQueueAhead": "e2bf82e717d35e051db45463ee20244b655bb6f04320a0f3d4cd7f898c77679b",
-  "subagentSend": "3dd7a5e4adc080934083dadb6d02070ae71a6e42256da9f3aa237bf2d7be679d"
+  "subagentSend": "3dd7a5e4adc080934083dadb6d02070ae71a6e42256da9f3aa237bf2d7be679d",
+  "chatArchiveTitle": "507d189c187762304abf0e0fd9f18fb70f1e52a576a6c998ff40dd76cdd6c8e0",
+  "chatArchiveAction": "3561b65f34b98c8496f6d1899fe94ccb85be7acbd315d87607c118434a88bf24",
+  "chatArchiveSuccess": "0b2956c054addf64c856884bd5dd34cd6ff7448f11e9a482bfee4ca3ba0da6c8",
+  "chatArchiveAutoDelete": "72c19736a8c10c10ae493e0500f40ee383ae050e7789384cc164cb9653e209f2",
+  "chatArchiveForever": "25bf4288ef0319f2c99dafb0d0d36ec5399a70d5694fa888351703f971f7cc74",
+  "chatArchivePeriod": "5946b395b86cd7bbbf3b2c34a96832b572d25bf774f897380e798002a1af99b1",
+  "chatArchiveAutoDeleteConfirm": "4ae6e84759a970a859d6456df10fec61c93e392fdd72b26845ee30d8e9a30585",
+  "chatArchiveArchivedOn": "18f2772a699843cc9bf9c61e33fb061acee59c1ef945baace0abf9e44a66e3a8",
+  "chatArchiveDeletesOn": "5b41cf48a2a7ece0732bf1cc0424afec96c482b4e0b3cf96be0a4e241e50b6c7",
+  "chatArchiveRestore": "c194cb93ce7a5e4c86d5bbcfa0ad92fea034f50e446db791c56dc8ed46e422ad",
+  "chatArchiveRestored": "cbe5508bf99c53290a60804118442c1c0159969b409eff2d3a3891b5cee96176",
+  "chatArchiveDelete": "d0717226b90c798fca36e3cf573e41ba1b2f6fcdc8f19e4b9088ffbd5cddce52",
+  "chatArchiveDeleteConfirm": "7f7c68c8832eaa2c5e7fbfb36f46a2d10b7e5db725ca6dfdf2cb19e2498a5bca",
+  "chatArchiveEmpty": "3e61be46d75b5b139811812bc575cbfd34730ebcb60da37767dda880dc682365",
+  "chatArchiveFailed": "ccf8a704477d4dba64b446bc801f50f643ae53e3d81a22504f1ffe2d484e6e74",
+  "chatArchiveBusy": "ff486ee4e9ba8e4122dfbb885d2a0c837ef9fb4fc92e991adb1d244de7b89642",
+  "chatArchiveOpenHint": "03c853af980910ca2252e3dbe598813e253630af82a94ab24d4fe7ee98c1a7a5"
 }

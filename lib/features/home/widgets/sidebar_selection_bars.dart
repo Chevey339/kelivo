@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
@@ -117,6 +118,7 @@ class SidebarSelectionActionBar extends StatelessWidget {
     required this.allSelectedPinned,
     required this.onPin,
     required this.onMove,
+    required this.onArchive,
     required this.onDelete,
   });
 
@@ -124,6 +126,7 @@ class SidebarSelectionActionBar extends StatelessWidget {
   final bool allSelectedPinned;
   final VoidCallback onPin;
   final VoidCallback onMove;
+  final VoidCallback onArchive;
   final VoidCallback onDelete;
 
   @override
@@ -190,6 +193,16 @@ class SidebarSelectionActionBar extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _SidebarSelectionActionButton(
+                          icon: LucideIcons.archive,
+                          label: l10n.chatArchiveAction,
+                          color: cs.onSurface,
+                          onTap: enabled ? onArchive : null,
+                          dense: compact,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _SidebarSelectionActionButton(
                           icon: Lucide.Trash2,
                           label: l10n.sideDrawerSelectionDelete,
                           color: cs.error,
@@ -234,11 +247,13 @@ class _SidebarSelectionActionButton extends StatelessWidget {
     );
     final content = FittedBox(
       fit: BoxFit.scaleDown,
-      child: Row(
+      child: Flex(
+        direction: dense ? Axis.vertical : Axis.horizontal,
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, size: dense ? 16 : 18, color: color),
-          SizedBox(width: dense ? 4 : 6),
+          SizedBox(width: 6, height: dense ? 3 : 0),
           Text(
             label,
             style: TextStyle(
@@ -258,7 +273,7 @@ class _SidebarSelectionActionButton extends StatelessWidget {
       pressedBlendStrength: isDark ? 0.20 : 0.16,
       pressedScale: 0.98,
       padding: dense
-          ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
+          ? const EdgeInsets.symmetric(horizontal: 4, vertical: 6)
           : const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: onTap == null ? Opacity(opacity: 0.4, child: content) : content,
     );

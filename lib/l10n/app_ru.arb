@@ -6150,5 +6150,22 @@
   "subagentContinuePrompt": "Продолжи назначенную задачу с текущего места и верни свой вывод.",
   "subagentUsagePurpose": "Подзадача",
   "subagentQueueAhead": "В очереди · впереди {count}",
-  "subagentSend": "Отправить инструкции"
+  "subagentSend": "Отправить инструкции",
+  "chatArchiveTitle": "Архив чатов",
+  "chatArchiveAction": "В архив",
+  "chatArchiveSuccess": "{count, plural, one{В архив добавлен {count} чат} few{В архив добавлено {count} чата} many{В архив добавлено {count} чатов} other{В архив добавлено {count} чата}}",
+  "chatArchiveAutoDelete": "Автоудаление",
+  "chatArchiveForever": "Хранить всегда",
+  "chatArchivePeriod": "{days, plural, one{{days} день} few{{days} дня} many{{days} дней} other{{days} дня}}",
+  "chatArchiveAutoDeleteConfirm": "На этом устройстве чаты будут безвозвратно удалены через {days} дн. после архивации. Это касается и чатов, восстановленных из резервных копий. Чаты, у которых этот срок уже истёк, будут удалены сейчас.",
+  "chatArchiveArchivedOn": "В архиве с {date}",
+  "chatArchiveDeletesOn": "Удаление {date}",
+  "chatArchiveRestore": "Восстановить",
+  "chatArchiveRestored": "Чат восстановлен",
+  "chatArchiveDelete": "Удалить навсегда",
+  "chatArchiveDeleteConfirm": "Безвозвратно удалить «{title}» и все его сообщения? Это действие нельзя отменить.",
+  "chatArchiveEmpty": "Нет архивных чатов",
+  "chatArchiveFailed": "Не удалось обновить архив. Попробуйте ещё раз.",
+  "chatArchiveBusy": "Дождитесь завершения ответов, прежде чем архивировать эти чаты.",
+  "chatArchiveOpenHint": "Восстановите этот чат в разделе «Настройки → Архивные чаты», чтобы открыть его."
 }

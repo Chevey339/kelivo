@@ -20172,6 +20172,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subagentSend => '发送要求';
+
+  @override
+  String get chatArchiveTitle => '已归档对话';
+
+  @override
+  String get chatArchiveAction => '归档';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    return '已归档 $count 个对话';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => '自动删除';
+
+  @override
+  String get chatArchiveForever => '永久保留';
+
+  @override
+  String chatArchivePeriod(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return '这台设备会在对话归档 $days 天后永久删除它，包括从备份恢复的归档对话。已超过期限的对话将立即删除。';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '归档于 $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '将于 $date 删除';
+  }
+
+  @override
+  String get chatArchiveRestore => '恢复';
+
+  @override
+  String get chatArchiveRestored => '已恢复对话';
+
+  @override
+  String get chatArchiveDelete => '永久删除';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '确定永久删除“$title”及其全部消息吗？此操作无法撤销。';
+  }
+
+  @override
+  String get chatArchiveEmpty => '暂无已归档对话';
+
+  @override
+  String get chatArchiveFailed => '无法更新归档，请重试。';
+
+  @override
+  String get chatArchiveBusy => '请等对话回复完成后再归档。';
+
+  @override
+  String get chatArchiveOpenHint => '此对话已归档，请先在设置里的「已归档对话」中恢复。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -40342,6 +40405,69 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get subagentSend => '发送要求';
+
+  @override
+  String get chatArchiveTitle => '已归档对话';
+
+  @override
+  String get chatArchiveAction => '归档';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    return '已归档 $count 个对话';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => '自动删除';
+
+  @override
+  String get chatArchiveForever => '永久保留';
+
+  @override
+  String chatArchivePeriod(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return '这台设备会在对话归档 $days 天后永久删除它，包括从备份恢复的归档对话。已超过期限的对话将立即删除。';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '归档于 $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '将于 $date 删除';
+  }
+
+  @override
+  String get chatArchiveRestore => '恢复';
+
+  @override
+  String get chatArchiveRestored => '已恢复对话';
+
+  @override
+  String get chatArchiveDelete => '永久删除';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '确定永久删除“$title”及其全部消息吗？此操作无法撤销。';
+  }
+
+  @override
+  String get chatArchiveEmpty => '暂无已归档对话';
+
+  @override
+  String get chatArchiveFailed => '无法更新归档，请重试。';
+
+  @override
+  String get chatArchiveBusy => '请等对话回复完成后再归档。';
+
+  @override
+  String get chatArchiveOpenHint => '此对话已归档，请先在设置里的「已归档对话」中恢复。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -60658,4 +60784,72 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get subagentSend => '傳送指示';
+
+  @override
+  String get chatArchiveTitle => '已封存對話';
+
+  @override
+  String get chatArchiveAction => '封存';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已封存 $count 個對話',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => '自動刪除';
+
+  @override
+  String get chatArchiveForever => '永久保留';
+
+  @override
+  String chatArchivePeriod(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return '這台裝置會在對話封存 $days 天後永久刪除它，包括從備份還原的封存對話。已超過期限的對話將立即刪除。';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '封存於 $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '將於 $date 刪除';
+  }
+
+  @override
+  String get chatArchiveRestore => '還原';
+
+  @override
+  String get chatArchiveRestored => '已還原對話';
+
+  @override
+  String get chatArchiveDelete => '永久刪除';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '確定要永久刪除「$title」及其所有訊息嗎？此操作無法復原。';
+  }
+
+  @override
+  String get chatArchiveEmpty => '尚無已封存對話';
+
+  @override
+  String get chatArchiveFailed => '無法更新封存，請再試一次。';
+
+  @override
+  String get chatArchiveBusy => '請等待回覆完成後再封存這些對話。';
+
+  @override
+  String get chatArchiveOpenHint => '請先在設定 →「已封存對話」中還原此對話，才能開啟。';
 }

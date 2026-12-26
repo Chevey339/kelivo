@@ -39,6 +39,7 @@ enum SettingsSearchDestination {
   memory,
   networkProxy,
   backup,
+  archive,
   storage,
   scheduledTasks,
   hotkeys,
@@ -87,6 +88,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.memory => l.settingsPageMemory,
     SettingsSearchDestination.networkProxy => l.settingsPageNetworkProxy,
     SettingsSearchDestination.backup => l.settingsPageBackup,
+    SettingsSearchDestination.archive => l.chatArchiveTitle,
     SettingsSearchDestination.storage => l.settingsPageChatStorage,
     SettingsSearchDestination.scheduledTasks => l.scheduledTasksTitle,
     SettingsSearchDestination.hotkeys => l.settingsPageHotkeys,
@@ -128,6 +130,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.memory => LucideIcons.brain,
     SettingsSearchDestination.networkProxy => LucideIcons.ethernetPort,
     SettingsSearchDestination.backup => LucideIcons.database,
+    SettingsSearchDestination.archive => LucideIcons.archive,
     SettingsSearchDestination.storage => LucideIcons.hardDrive,
     SettingsSearchDestination.scheduledTasks => LucideIcons.clock,
     SettingsSearchDestination.hotkeys => LucideIcons.keyboard,
@@ -498,6 +501,13 @@ class SettingsSearchIndex {
       page: true,
       keywords:
           'backup restore export import webdav s3 cloud sync 备份 備份 恢复 還原 导入 匯入 导出 匯出 同步 快照',
+    );
+    add(
+      'archive',
+      SettingsSearchDestination.archive,
+      (l) => l.chatArchiveTitle,
+      page: true,
+      keywords: 'archive restore retention chats 归档 歸檔 恢复 還原 对话 對話 自动删除',
     );
     if (!desktop) {
       add(

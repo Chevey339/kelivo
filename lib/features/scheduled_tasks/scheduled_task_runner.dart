@@ -51,7 +51,9 @@ Future<Map<String, Object?>> runScheduledTask(
   if (assistant == null) throw StateError('assistant_missing');
   Conversation? targetConversation;
   if (task.mode != ScheduledTaskMode.newChat) {
-    targetConversation = chat.getConversation(task.conversationId ?? '');
+    targetConversation = chat.getCompleteConversation(
+      task.conversationId ?? '',
+    );
     if (targetConversation == null ||
         chat.isTemporaryConversation(targetConversation.id) ||
         targetConversation.assistantId != assistant.id) {
@@ -103,7 +105,7 @@ Future<Map<String, Object?>> runScheduledTask(
   }
   cancellation.check();
   if (targetConversation != null &&
-      chat.getConversation(targetConversation.id)?.assistantId !=
+      chat.getCompleteConversation(targetConversation.id)?.assistantId !=
           assistant.id) {
     throw StateError('conversation_missing');
   }

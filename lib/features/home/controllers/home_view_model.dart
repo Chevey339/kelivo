@@ -1380,7 +1380,7 @@ class HomeViewModel extends ChangeNotifier {
       providerKey: providerKey,
       modelId: modelId,
     );
-    if (updated != null) {
+    if (updated != null && currentConversation?.id == convo.id) {
       _chatController.updateCurrentConversation(updated);
       notifyListeners();
     }
@@ -2149,9 +2149,10 @@ class HomeViewModel extends ChangeNotifier {
   final Map<String, Object> _suggestionRequests = {};
 
   Future<void> _clearSuggestionsFor(String conversationId) async {
-    _suggestionRequests.remove(conversationId);
+    // A completed request may already have queued its write behind a send.
+    final pending = _suggestionRequests.remove(conversationId) != null;
     final convo = _chatService.getConversation(conversationId);
-    if (convo == null || convo.chatSuggestions.isEmpty) return;
+    if (convo == null || (!pending && convo.chatSuggestions.isEmpty)) return;
     await _chatService.clearConversationSuggestions(conversationId);
     if (currentConversation?.id == conversationId) {
       _chatController.updateCurrentConversation(

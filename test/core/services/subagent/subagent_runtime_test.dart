@@ -225,6 +225,8 @@ void main() {
       );
       final queued = runtime.job(id)!;
       expect(queued.status, SubagentStatus.queued);
+      expect(runtime.hasWorkFor({parent.id}), isTrue);
+      expect(runtime.hasWorkFor({'unrelated'}), isFalse);
       runtime.stop(id);
       await queued.done.future;
       expect((await run('next', resume: handle)).content, continued.content);

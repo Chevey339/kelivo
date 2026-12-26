@@ -77,6 +77,14 @@ class Conversation extends HiveObject {
   // legacy adapter must stay frozen, and Hive source data predates extras.
   final Map<String, dynamic> extras;
 
+  static const archiveKey = 'archivedAt';
+
+  /// A separate clock so archiving and restoring preserve the chat's order.
+  int? get archivedAtMillis => switch (extras[archiveKey]) {
+    final int value when value > 0 && value <= 8640000000000000 => value,
+    _ => null,
+  };
+
   /// The on-disk owner of /chat. Subtasks keep their own message history and
   /// tool permissions even when they share a file session with their parent.
   String get fileSessionId => fileSessionIdFor(id, extras);

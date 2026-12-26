@@ -100,6 +100,14 @@ void main() {
       );
     },
   );
+  test('a pending result cannot write into a newly archived target', () async {
+    await repo.setConversationArchive({
+      conversation.id,
+    }, DateTime.now().millisecondsSinceEpoch);
+    await expectLater(publish(), throwsStateError);
+    expect(await repo.getMessageCount(conversation.id), 0);
+  });
+
   test('deleted target is not recreated by a follow-up result', () async {
     conversation = Conversation(
       id: 'missing',

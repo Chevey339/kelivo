@@ -21512,4 +21512,81 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subagentSend => 'Send instructions';
+
+  @override
+  String get chatArchiveTitle => 'Archived chats';
+
+  @override
+  String get chatArchiveAction => 'Archive';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Archived $count chats',
+      one: 'Archived 1 chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => 'Auto-delete';
+
+  @override
+  String get chatArchiveForever => 'Keep forever';
+
+  @override
+  String chatArchivePeriod(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return 'On this device, chats will be permanently deleted $days days after you archive them. This includes chats restored from backups. Chats already past this limit will be deleted now.';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return 'Archived $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return 'Deletes $date';
+  }
+
+  @override
+  String get chatArchiveRestore => 'Restore';
+
+  @override
+  String get chatArchiveRestored => 'Chat restored';
+
+  @override
+  String get chatArchiveDelete => 'Delete permanently';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return 'Permanently delete “$title” and all its messages? This cannot be undone.';
+  }
+
+  @override
+  String get chatArchiveEmpty => 'No archived chats';
+
+  @override
+  String get chatArchiveFailed =>
+      'Could not update the archive. Please try again.';
+
+  @override
+  String get chatArchiveBusy =>
+      'Wait for the replies to finish before archiving these chats.';
+
+  @override
+  String get chatArchiveOpenHint =>
+      'Restore this chat in Settings → Archived chats to open it.';
 }

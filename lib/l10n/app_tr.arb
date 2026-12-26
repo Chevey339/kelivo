@@ -6150,5 +6150,22 @@
   "subagentContinuePrompt": "Atanan göreve mevcut çalışmadan devam et ve sonucunu döndür.",
   "subagentUsagePurpose": "Alt görev",
   "subagentQueueAhead": "Sırada · önünde {count} görev var",
-  "subagentSend": "Talimat gönder"
+  "subagentSend": "Talimat gönder",
+  "chatArchiveTitle": "Arşivlenen sohbetler",
+  "chatArchiveAction": "Arşivle",
+  "chatArchiveSuccess": "{count, plural, =1{1 sohbet arşivlendi} other{{count} sohbet arşivlendi}}",
+  "chatArchiveAutoDelete": "Otomatik sil",
+  "chatArchiveForever": "Sonsuza kadar sakla",
+  "chatArchivePeriod": "{days, plural, other{{days} gün}}",
+  "chatArchiveAutoDeleteConfirm": "Bu cihazda, sohbetler arşivlendikten {days} gün sonra kalıcı olarak silinir. Bu, yedeklerden geri yüklenen sohbetleri de kapsar. Bu süreyi aşmış sohbetler şimdi silinecek.",
+  "chatArchiveArchivedOn": "{date} tarihinde arşivlendi",
+  "chatArchiveDeletesOn": "{date} tarihinde silinecek",
+  "chatArchiveRestore": "Geri yükle",
+  "chatArchiveRestored": "Sohbet geri yüklendi",
+  "chatArchiveDelete": "Kalıcı olarak sil",
+  "chatArchiveDeleteConfirm": "“{title}” ve tüm mesajları kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
+  "chatArchiveEmpty": "Arşivlenmiş sohbet yok",
+  "chatArchiveFailed": "Arşiv güncellenemedi. Lütfen tekrar deneyin.",
+  "chatArchiveBusy": "Bu sohbetleri arşivlemeden önce yanıtların tamamlanmasını bekleyin.",
+  "chatArchiveOpenHint": "Bu sohbeti açmak için Ayarlar → Arşivlenmiş sohbetler bölümünde geri yükleyin."
 }

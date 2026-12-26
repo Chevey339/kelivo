@@ -255,6 +255,15 @@ final class MessageSearchIndex {
       MAX(${_groupVersion('MAX(v.version)')}))
   ''';
 
+  // Both interactive search and the assistant's chat_search apply this before
+  // LIMIT, including searches scoped to a single conversation.
+  static const unarchivedSql = r'''
+    (CASE WHEN json_valid(c.extras_json) THEN
+      json_type(c.extras_json, '$.archivedAt') = 'integer' AND
+      json_extract(c.extras_json, '$.archivedAt') BETWEEN 1 AND 8640000000000000
+    END) IS NOT TRUE
+  ''';
+
   static String _searchSql({required bool scoped}) =>
       '''
     WITH $tokensCte, matched AS (
@@ -279,6 +288,7 @@ final class MessageSearchIndex {
       AND (CASE WHEN json_valid(c.extras_json) THEN json_type(c.extras_json, '\$.subagent') END) IS NULL
       ${scoped ? 'AND (c.assistant_id IS NULL OR c.assistant_id IN (SELECT value FROM json_each(?)))' : ''}
       AND c.id NOT IN (SELECT value FROM json_each(?))
+      AND $unarchivedSql
       AND $_visibleRevisionSql
     ORDER BY m.timestamp DESC, m.id DESC
     LIMIT ?

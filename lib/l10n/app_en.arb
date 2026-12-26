@@ -27779,5 +27779,103 @@
   "subagentSend": "Send instructions",
   "@subagentSend": {
     "description": "Send button in the subtask transcript for steering or following up."
+  },
+  "chatArchiveTitle": "Archived chats",
+  "@chatArchiveTitle": {
+    "description": "Settings navigation entry and page title for chats removed from the regular lists and kept for restoration."
+  },
+  "chatArchiveAction": "Archive",
+  "@chatArchiveAction": {
+    "description": "Sidebar action that moves the selected chats into the archive."
+  },
+  "chatArchiveSuccess": "{count, plural, =1{Archived 1 chat} other{Archived {count} chats}}",
+  "@chatArchiveSuccess": {
+    "description": "Snackbar after archiving one or more chats. Count is the number of chats archived.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatArchiveAutoDelete": "Auto-delete",
+  "@chatArchiveAutoDelete": {
+    "description": "Setting in Archived chats for permanently deleting archived chats after a period on this device."
+  },
+  "chatArchiveForever": "Keep forever",
+  "@chatArchiveForever": {
+    "description": "Default retention option in Archived chats. Automatic deletion is disabled."
+  },
+  "chatArchivePeriod": "{days, plural, other{{days} days}}",
+  "@chatArchivePeriod": {
+    "description": "Retention option in Archived chats. Days is the number of days from archiving until permanent deletion.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "chatArchiveAutoDeleteConfirm": "On this device, chats will be permanently deleted {days} days after you archive them. This includes chats restored from backups. Chats already past this limit will be deleted now.",
+  "@chatArchiveAutoDeleteConfirm": {
+    "description": "Warning when enabling or shortening automatic cleanup of archived chats. Days is the new retention period.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "chatArchiveArchivedOn": "Archived {date}",
+  "@chatArchiveArchivedOn": {
+    "description": "Subtitle for an archived chat kept indefinitely. Date is the localized date it was archived.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatArchiveDeletesOn": "Deletes {date}",
+  "@chatArchiveDeletesOn": {
+    "description": "Subtitle or snackbar when auto-delete is enabled. Date is the localized permanent deletion date.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatArchiveRestore": "Restore",
+  "@chatArchiveRestore": {
+    "description": "Tooltip and accessible label for restoring an archived chat to its original assistant."
+  },
+  "chatArchiveRestored": "Chat restored",
+  "@chatArchiveRestored": {
+    "description": "Snackbar confirming that a chat is back in the normal chat list."
+  },
+  "chatArchiveDelete": "Delete permanently",
+  "@chatArchiveDelete": {
+    "description": "Destructive action on the Archived chats page, also used to confirm irreversible deletion."
+  },
+  "chatArchiveDeleteConfirm": "Permanently delete “{title}” and all its messages? This cannot be undone.",
+  "@chatArchiveDeleteConfirm": {
+    "description": "Confirmation for permanent deletion of an archived chat. Title is the user-visible chat name.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatArchiveEmpty": "No archived chats",
+  "@chatArchiveEmpty": {
+    "description": "Empty state on the Archived chats page before a search."
+  },
+  "chatArchiveFailed": "Could not update the archive. Please try again.",
+  "@chatArchiveFailed": {
+    "description": "Error shown if archiving, restoring, deleting or updating the archive settings fails."
+  },
+  "chatArchiveBusy": "Wait for the replies to finish before archiving these chats.",
+  "@chatArchiveBusy": {
+    "description": "Sidebar warning when any chat selected for archiving is still generating a reply."
+  },
+  "chatArchiveOpenHint": "Restore this chat in Settings → Archived chats to open it.",
+  "@chatArchiveOpenHint": {
+    "description": "Shown when a link to a favorite, image or file points to an archived chat. The user must restore it before viewing the original message."
   }
 }

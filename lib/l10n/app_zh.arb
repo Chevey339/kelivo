@@ -7546,5 +7546,22 @@
   "subagentContinuePrompt": "请从已有进度继续完成子任务，并交回结论。",
   "subagentUsagePurpose": "子任务",
   "subagentQueueAhead": "排队中 · 前面还有 {count} 个",
-  "subagentSend": "发送要求"
+  "subagentSend": "发送要求",
+  "chatArchiveTitle": "已归档对话",
+  "chatArchiveAction": "归档",
+  "chatArchiveSuccess": "已归档 {count} 个对话",
+  "chatArchiveAutoDelete": "自动删除",
+  "chatArchiveForever": "永久保留",
+  "chatArchivePeriod": "{days} 天",
+  "chatArchiveAutoDeleteConfirm": "这台设备会在对话归档 {days} 天后永久删除它，包括从备份恢复的归档对话。已超过期限的对话将立即删除。",
+  "chatArchiveArchivedOn": "归档于 {date}",
+  "chatArchiveDeletesOn": "将于 {date} 删除",
+  "chatArchiveRestore": "恢复",
+  "chatArchiveRestored": "已恢复对话",
+  "chatArchiveDelete": "永久删除",
+  "chatArchiveDeleteConfirm": "确定永久删除“{title}”及其全部消息吗？此操作无法撤销。",
+  "chatArchiveEmpty": "暂无已归档对话",
+  "chatArchiveFailed": "无法更新归档，请重试。",
+  "chatArchiveBusy": "请等对话回复完成后再归档。",
+  "chatArchiveOpenHint": "此对话已归档，请先在设置里的「已归档对话」中恢复。"
 }

@@ -21944,4 +21944,86 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subagentSend => 'Отправить инструкции';
+
+  @override
+  String get chatArchiveTitle => 'Архив чатов';
+
+  @override
+  String get chatArchiveAction => 'В архив';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'В архив добавлено $count чата',
+      many: 'В архив добавлено $count чатов',
+      few: 'В архив добавлено $count чата',
+      one: 'В архив добавлен $count чат',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => 'Автоудаление';
+
+  @override
+  String get chatArchiveForever => 'Хранить всегда';
+
+  @override
+  String chatArchivePeriod(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return 'На этом устройстве чаты будут безвозвратно удалены через $days дн. после архивации. Это касается и чатов, восстановленных из резервных копий. Чаты, у которых этот срок уже истёк, будут удалены сейчас.';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return 'В архиве с $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return 'Удаление $date';
+  }
+
+  @override
+  String get chatArchiveRestore => 'Восстановить';
+
+  @override
+  String get chatArchiveRestored => 'Чат восстановлен';
+
+  @override
+  String get chatArchiveDelete => 'Удалить навсегда';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return 'Безвозвратно удалить «$title» и все его сообщения? Это действие нельзя отменить.';
+  }
+
+  @override
+  String get chatArchiveEmpty => 'Нет архивных чатов';
+
+  @override
+  String get chatArchiveFailed =>
+      'Не удалось обновить архив. Попробуйте ещё раз.';
+
+  @override
+  String get chatArchiveBusy =>
+      'Дождитесь завершения ответов, прежде чем архивировать эти чаты.';
+
+  @override
+  String get chatArchiveOpenHint =>
+      'Восстановите этот чат в разделе «Настройки → Архивные чаты», чтобы открыть его.';
 }

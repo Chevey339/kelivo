@@ -20828,4 +20828,77 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get subagentSend => '지시 보내기';
+
+  @override
+  String get chatArchiveTitle => '보관된 대화';
+
+  @override
+  String get chatArchiveAction => '보관';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개의 대화를 보관했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => '자동 삭제';
+
+  @override
+  String get chatArchiveForever => '영구 보관';
+
+  @override
+  String chatArchivePeriod(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days일',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return '이 기기에서는 대화를 보관한 후 $days일이 지나면 영구 삭제합니다. 백업에서 복원된 대화도 포함됩니다. 이미 기간이 지난 대화는 지금 삭제됩니다.';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '$date에 보관됨';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '$date에 삭제됨';
+  }
+
+  @override
+  String get chatArchiveRestore => '복원';
+
+  @override
+  String get chatArchiveRestored => '대화를 복원했습니다';
+
+  @override
+  String get chatArchiveDelete => '영구 삭제';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '“$title” 및 모든 메시지를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.';
+  }
+
+  @override
+  String get chatArchiveEmpty => '보관된 대화가 없습니다';
+
+  @override
+  String get chatArchiveFailed => '보관을 업데이트할 수 없습니다. 다시 시도해 주세요.';
+
+  @override
+  String get chatArchiveBusy => '이 대화들을 보관하려면 답변이 완료될 때까지 기다려 주세요.';
+
+  @override
+  String get chatArchiveOpenHint => '이 대화를 열려면 설정 → 보관된 대화에서 복원하세요.';
 }

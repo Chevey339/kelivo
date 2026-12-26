@@ -15,6 +15,8 @@ import 'package:Kelivo/features/home/widgets/sidebar_selection_bars.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -168,6 +170,7 @@ void main() {
     bool embedded = true,
     bool showBottomBar = false,
     MessageFavoritesProvider? favorites,
+    FutureOr<void> Function({bool closeDrawer})? onNewConversation,
     FutureOr<void> Function(String id, {bool closeDrawer})?
     onSelectConversation,
   }) async {
@@ -194,6 +197,7 @@ void main() {
             desktopAssistantsOnly: desktopAssistantsOnly,
             showBottomBar: showBottomBar,
             onSelectConversation: onSelectConversation,
+            onNewConversation: onNewConversation,
           ),
         ),
       );
@@ -362,6 +366,92 @@ void main() {
         // The star left with its conversation, in the same transaction.
         expect(favorites.count, 0);
         expect(service.getConversation(alphaId), isNull);
+      });
+    },
+  );
+
+  Future<void> tapArchive(WidgetTester tester, _TestChatService service) async {
+    final before = service.notifyCount;
+    await tester.tap(find.text('Archive'));
+    await tester.pump(const Duration(milliseconds: 50));
+    for (var i = 0; i < 40 && service.notifyCount == before; i++) {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+    }
+    await tester.pumpAndSettle();
+    AppSnackBarManager().dismissAll();
+    await tester.pumpAndSettle();
+    expect(service.notifyCount, before + 1);
+  }
+
+  testWidgets(
+    'the chat menu archives the active chat and opens a new one',
+    (tester) async {
+      final service = createService();
+      await tester.runAsync(() async {
+        await service.init();
+        await service.createConversation(title: 'Alpha');
+      });
+      var opened = 0;
+      final desktop = defaultTargetPlatform == TargetPlatform.macOS;
+      await pumpDrawer(
+        tester,
+        service,
+        desktopTopicsOnly: desktop,
+        viewport: desktop ? const Size(1200, 900) : const Size(360, 740),
+        onNewConversation: ({closeDrawer = true}) {
+          opened++;
+        },
+      );
+      if (desktop) {
+        await tester.tap(find.text('Alpha'), buttons: kSecondaryMouseButton);
+      } else {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('haptic_feedback'),
+          (_) async => null,
+        );
+        await tester.longPress(find.text('Alpha'));
+      }
+      await tester.pumpAndSettle();
+      await tapArchive(tester, service);
+      expect(opened, 1);
+      expect(service.getArchivedConversations().single.title, 'Alpha');
+      expect(find.text('Alpha'), findsNothing);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
+    'multi-select archives chats once and leaves the active list intact',
+    (tester) async {
+      await asDesktop(() async {
+        final service = createService();
+        late final String alpha;
+        await tester.runAsync(() async {
+          await service.init();
+          alpha = (await service.createConversation(title: 'Alpha')).id;
+          await service.createConversation(title: 'Beta');
+          await service.createConversation(title: 'Gamma');
+        });
+        await pumpDrawer(tester, service);
+        SideDrawer.debugEnterSelectionMode!(alpha);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Beta'));
+        await tester.pumpAndSettle();
+        await tapArchive(tester, service);
+        expect(
+          service.getArchivedConversations().map((c) => c.title),
+          unorderedEquals(['Alpha', 'Beta']),
+        );
+        expect(find.byType(SidebarSelectionHeader), findsNothing);
+        expect(find.text('Alpha'), findsNothing);
+        expect(find.text('Beta'), findsNothing);
+        expect(find.text('Gamma'), findsOneWidget);
       });
     },
   );

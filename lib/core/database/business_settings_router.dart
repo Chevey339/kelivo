@@ -52,7 +52,10 @@ final class BusinessKeyRegistry {
   static const macosDockIconFollowsAppearanceKey =
       'macos_dock_icon_follows_appearance_v1';
 
+  static const archiveRetentionKey = 'chat_archive_retention_days_v1';
+
   static const localOnlyKeys = <String>{
+    archiveRetentionKey,
     'window_width_v1',
     'window_height_v1',
     'window_pos_x_v1',
