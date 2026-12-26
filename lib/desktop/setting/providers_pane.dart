@@ -3854,6 +3854,16 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                               key: ValueKey(
                                 'desktop-provider-custom-request-${widget.providerKey}',
                               ),
+                              conversationIdHeader: cfgNow.conversationIdHeader,
+                              onConversationIdHeaderChanged: (name) async {
+                                final old = spWatch.getProviderConfig(
+                                  widget.providerKey,
+                                );
+                                await spWatch.setProviderConfig(
+                                  widget.providerKey,
+                                  old.copyWith(conversationIdHeader: name),
+                                );
+                              },
                               headers: cfgNow.customHeaders,
                               body: cfgNow.customBody,
                               onHeadersChanged: (rows) async {

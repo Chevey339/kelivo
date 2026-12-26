@@ -82,7 +82,7 @@ Map<String, String> customHeaders(
   if (_isAihubmix(cfg) && cfg.aihubmixAppCodeEnabled == true) {
     automatic.putIfAbsent('APP-Code', () => _aihubmixAppCode);
   }
-  return CustomRequestMerger.mergeHeaders(
+  final headers = CustomRequestMerger.mergeHeaders(
     base: baseHeaders,
     assistant: assistantHeaders,
     providerAutomatic: automatic,
@@ -91,6 +91,19 @@ Map<String, String> customHeaders(
     ),
     model: ModelOverridePayloadParser.customHeaders(ov),
   );
+  final name = cfg.conversationIdHeader;
+  if (assistantHeaders != null && isConversationHeaderName(name)) {
+    final id = assistantHeaders['X-Conversation-Id']?.trim();
+    if (id != null && id.isNotEmpty) {
+      headers.removeWhere(
+        (key, _) =>
+            key.toLowerCase() == 'x-conversation-id' ||
+            key.toLowerCase() == name.toLowerCase(),
+      );
+      headers[name] = id;
+    }
+  }
+  return headers;
 }
 
 Map<String, dynamic> customBody(

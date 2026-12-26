@@ -8,6 +8,26 @@ const String _openRouterAppReferer = 'https://github.com/Chevey339/kelivo';
 const String _openRouterAppTitle = 'Kelivo';
 const String _openRouterAppCategories = 'general-chat';
 
+// Restrict overrides to simple extension names. Never replace transport or
+// credential headers with a conversation identifier.
+bool isConversationHeaderName(String name) =>
+    RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(name) &&
+    !const {
+      'authorization',
+      'proxy-authorization',
+      'cookie',
+      'set-cookie',
+      'host',
+      'content-length',
+      'content-type',
+      'transfer-encoding',
+      'connection',
+      'upgrade',
+      'x-api-key',
+      'api-key',
+      'x-goog-api-key',
+    }.contains(name.toLowerCase());
+
 /// Resolve once per generation, before retries and tool follow-up rounds.
 Map<String, String>? providerSessionHeaders(
   ProviderConfig config, {
@@ -15,8 +35,22 @@ Map<String, String>? providerSessionHeaders(
   Map<String, String>? extraHeaders,
 }) {
   final host = Uri.tryParse(config.baseUrl)?.host.toLowerCase();
+  final id = conversationId?.trim() ?? '';
+  if (id.isNotEmpty && isConversationHeaderName(config.conversationIdHeader)) {
+    // Keep the canonical key until the protected layer is merged.
+    extraHeaders = {
+      if (extraHeaders != null)
+        for (final entry in extraHeaders.entries)
+          if (entry.key.toLowerCase() != 'x-conversation-id')
+            entry.key: entry.value,
+      'X-Conversation-Id':
+          commandCodeSessionId(config, conversationId: conversationId) ??
+          (_isPrintableAscii(id)
+              ? id
+              : const Uuid().v5(Namespace.url.value, id)),
+    };
+  }
   if (config.isOAuth) {
-    final id = conversationId?.trim() ?? '';
     final session = id.isEmpty ? const Uuid().v4() : id;
     return {
       if (config.oauthProvider == OAuthProvider.chatgpt) ...{
@@ -31,7 +65,6 @@ Map<String, String>? providerSessionHeaders(
     };
   }
   if (host != 'opencode.ai') return extraHeaders;
-  final id = conversationId?.trim() ?? '';
   return {
     'x-opencode-session': id.isEmpty ? const Uuid().v4() : id,
     ...?extraHeaders,

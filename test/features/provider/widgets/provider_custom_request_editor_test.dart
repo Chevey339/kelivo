@@ -6,6 +6,33 @@ import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 
 void main() {
+  testWidgets('conversation header can be renamed and reset', (tester) async {
+    var name = '';
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ProviderCustomRequestEditor(
+              headers: const [],
+              body: const [],
+              onHeadersChanged: (_) async {},
+              onBodyChanged: (_) async {},
+              onConversationIdHeaderChanged: (value) => name = value,
+            ),
+          ),
+        ),
+      ),
+    );
+    final field = find.byKey(const ValueKey('provider-conversation-id-header'));
+    await tester.enterText(field, ' session_id ');
+    expect(name, 'session_id');
+    await tester.enterText(field, 'invalid header');
+    expect(name, 'session_id');
+    await tester.enterText(field, '');
+    expect(name, isEmpty);
+  });
   testWidgets('adds, edits, and removes provider request rows', (tester) async {
     var headers = <Map<String, String>>[];
     var body = <Map<String, String>>[];
