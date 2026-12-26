@@ -1134,6 +1134,20 @@ class RequestImageContext {
             SandboxPathResolver.dedupeKey(uri),
   );
 
+  /// Resolve the MIME of a local image reference before a provider filters it.
+  Future<String> localReferenceMime(String reference, String mime) async {
+    final image = _byHandle[referenceHandle(reference)];
+    if (image == null ||
+        _isUnavailable(image) ||
+        _isExcluded(image) ||
+        isRemoteOrDataUri(image.uri)) {
+      return mime;
+    }
+    final file = await _localAssetFile(image);
+    if (file == null) return mime;
+    return preferImageSignature(mime, await sniffMimeFromFile(file.path));
+  }
+
   Future<bool> canReferenceSnapshot(String reference, String uri) async {
     final image = _byHandle[referenceHandle(reference)];
     return !omitImages &&

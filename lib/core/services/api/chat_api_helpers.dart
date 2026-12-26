@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
@@ -377,32 +378,37 @@ Future<ParsedTextAndImages> parseTextAndImages(
   return ParsedTextAndImages(buf.toString().trim(), images);
 }
 
-Future<String> _encodeBase64File(String path, {bool withPrefix = false}) async {
-  final resolved = SandboxPathResolver.resolveForIo(path);
-  if (resolved == null) {
-    throw FileSystemException('rejected local path', path);
-  }
-  final file = File(resolved);
-  final b64 = await file.openRead().transform(base64.encoder).join();
-  if (withPrefix) {
-    final mime = mimeFromPath(resolved);
-    return 'data:$mime;base64,$b64';
-  }
-  return b64;
-}
-
-/// Like [_encodeBase64File], but returns null for missing/unreadable files
-/// so provider request builders can skip unavailable attachments.
+/// Return null for missing/unreadable files so request builders can skip them.
 Future<String?> tryEncodeBase64File(
   String path, {
   bool withPrefix = false,
+  String? explicitMime,
 }) async {
   try {
     final resolved = SandboxPathResolver.resolveForIo(path);
     if (resolved == null) return null;
     final file = File(resolved);
     if (!await file.exists()) return null;
-    return await _encodeBase64File(resolved, withPrefix: withPrefix);
+    var stream = file.openRead();
+    var mime = explicitMime?.trim() ?? '';
+    if (mime.isEmpty) mime = mimeFromPath(resolved);
+    if (withPrefix && isImageMime(mime)) {
+      // Inspect the first chunk already being encoded. Old imports may say
+      // PNG for HEIF, and pickers may preserve a HEIC name after transcoding.
+      var first = true;
+      stream = stream.map((chunk) {
+        if (first) {
+          first = false;
+          final detected = sniffMimeFromBytes(
+            chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
+          );
+          mime = preferImageSignature(mime, detected);
+        }
+        return chunk;
+      });
+    }
+    final b64 = await stream.transform(base64.encoder).join();
+    return withPrefix ? 'data:$mime;base64,$b64' : b64;
   } catch (_) {
     return null;
   }
@@ -668,17 +674,8 @@ List<InternalMediaRef> supplementalMediaRefs({
   return refs;
 }
 
-Future<String?> tryEncodeBase64DataUrl(
-  String path, {
-  String? explicitMime,
-}) async {
-  final b64 = await tryEncodeBase64File(path, withPrefix: false);
-  if (b64 == null) return null;
-  final mime = (explicitMime != null && explicitMime.trim().isNotEmpty)
-      ? explicitMime.trim()
-      : mimeFromPath(path);
-  return 'data:$mime;base64,$b64';
-}
+Future<String?> tryEncodeBase64DataUrl(String path, {String? explicitMime}) =>
+    tryEncodeBase64File(path, withPrefix: true, explicitMime: explicitMime);
 
 void logImageFallback({
   required String provider,

@@ -1548,9 +1548,7 @@ class _ChatInputBarState extends State<ChatInputBar>
       );
     }
     if (resetHistory) _resetInputHistory();
-    final config = context
-        .read<SettingsProvider>()
-        .resolveImageCompressConfig();
+    final settings = context.read<SettingsProvider>();
     final documents = [
       for (final doc in input.documents)
         DocumentAttachment(
@@ -1610,7 +1608,12 @@ class _ChatInputBarState extends State<ChatInputBar>
             _ImageProcessingTask(
               id: image.id,
               sourcePath: image.sourcePath ?? path,
-              config: config,
+              config: SettingsProvider.configFor(
+                image.quality ?? settings.imageUploadQuality,
+                custom:
+                    image.customQuality ?? settings.imageCompressCustomQuality,
+                includeTransparent: settings.imageCompressTransparentEnabled,
+              ),
               edits: image.edits,
               deleteSourceAfterProcessing: false,
               target: widget.mediaController?.capture(),

@@ -9720,7 +9720,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get imageSettingsPageFooter =>
-      '압축은 이미지를 추가할 때 수행되며, 이미 저장되었거나 전송된 이미지는 영향을 받지 않습니다. 압축된 이미지는 JPEG 파일로 전송됩니다.';
+      '이미지를 추가할 때 압축됩니다. 저장된 이미지는 변경되지 않습니다. 압축된 이미지는 JPEG 형식으로 저장됩니다. HEIC 및 HEIF 사진은 용량이 커질 수 있습니다. 형식을 유지하려면 원본을 선택하세요.';
 
   @override
   String get imageSettingsPageSendSectionTitle => '전송';
@@ -18072,6 +18072,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get imageEditorDiscard => '버리기';
+
+  @override
+  String get imageEditorHeifHint =>
+      '이미지 설정에서 원본을 선택한 다음 파일 선택기로 사진을 첨부하면 편집기를 건너뛸 수 있습니다. JPEG 또는 PNG 이미지도 첨부할 수 있습니다.';
 
   @override
   String get imageEditorProcessFailed => '이미지를 처리할 수 없습니다';

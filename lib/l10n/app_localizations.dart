@@ -17845,10 +17845,10 @@ abstract class AppLocalizations {
   /// **'When enabled, transparent PNG, GIF, and similar formats are compressed; transparent areas become white and animations keep only the first frame.'**
   String get imageSettingsPageCompressTransparentSubtitle;
 
-  /// Footer note under the quality section explaining compression happens on image add, existing images are unaffected, and compressed images are sent as JPEG.
+  /// Footer below upload image quality. Explain when JPEG compression applies, possible HEIC/HEIF size growth and the Original option for keeping the format. No placeholders.
   ///
   /// In en, this message translates to:
-  /// **'Compression happens when images are added. Previously saved or sent images are not affected. Compressed images are sent as JPEG files.'**
+  /// **'Compression applies when you add images. Saved images stay unchanged. Compressed images use JPEG. HEIC and HEIF photos may get larger. Choose Original to keep their format.'**
   String get imageSettingsPageFooter;
 
   /// Section header for image sending options on the image settings page.
@@ -32482,6 +32482,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discard'**
   String get imageEditorDiscard;
+
+  /// Recovery hint below the draft image editor error for HEIC and HEIF. Original is the upload quality option. Tell users to attach through the file picker to bypass automatic editing. No placeholders.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Original in image settings, then attach the photo with the file picker to skip the editor. You can also attach a JPEG or PNG.'**
+  String get imageEditorHeifHint;
 
   /// In the full-screen draft image editor: Couldn't process image control or status for editing draft image pixels.
   ///

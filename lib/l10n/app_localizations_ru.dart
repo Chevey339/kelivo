@@ -10167,7 +10167,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get imageSettingsPageFooter =>
-      'Сжатие выполняется при добавлении изображений. Ранее сохранённые или отправленные изображения не затрагиваются. Сжатые изображения отправляются как файлы JPEG.';
+      'Сжатие применяется при добавлении изображений. Уже сохранённые изображения не изменяются. Сжатые изображения преобразуются в JPEG. Фотографии HEIC и HEIF могут стать больше. Выберите «Оригинал», чтобы сохранить их формат.';
 
   @override
   String get imageSettingsPageSendSectionTitle => 'Отправка';
@@ -19003,6 +19003,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get imageEditorDiscard => 'Отменить изменения';
+
+  @override
+  String get imageEditorHeifHint =>
+      'Выберите «Оригинал» в настройках изображений и прикрепите фото через выбор файлов, чтобы пропустить редактор. Можно также прикрепить JPEG или PNG.';
 
   @override
   String get imageEditorProcessFailed => 'Не удалось обработать изображение';

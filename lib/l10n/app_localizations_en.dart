@@ -10012,7 +10012,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get imageSettingsPageFooter =>
-      'Compression happens when images are added. Previously saved or sent images are not affected. Compressed images are sent as JPEG files.';
+      'Compression applies when you add images. Saved images stay unchanged. Compressed images use JPEG. HEIC and HEIF photos may get larger. Choose Original to keep their format.';
 
   @override
   String get imageSettingsPageSendSectionTitle => 'Sending';
@@ -18660,6 +18660,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get imageEditorDiscard => 'Discard';
+
+  @override
+  String get imageEditorHeifHint =>
+      'Choose Original in image settings, then attach the photo with the file picker to skip the editor. You can also attach a JPEG or PNG.';
 
   @override
   String get imageEditorProcessFailed => 'Couldn\'t process image';

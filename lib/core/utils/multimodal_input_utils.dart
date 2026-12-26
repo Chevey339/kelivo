@@ -132,6 +132,8 @@ String inferMediaMimeFromSource(String source, {String fallbackMime = ''}) {
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
     return 'image/jpeg';
   }
+  if (lower.endsWith('.heic')) return 'image/heic';
+  if (lower.endsWith('.heif')) return 'image/heif';
   if (lower.endsWith('.png')) return 'image/png';
   if (lower.endsWith('.webp')) return 'image/webp';
   if (lower.endsWith('.gif')) return 'image/gif';
@@ -324,6 +326,17 @@ bool isRemoteOrDataUri(String uri) {
       lower.startsWith('https://');
 }
 
+/// Correct local HEIF labels in either direction without changing the bytes.
+String preferImageSignature(String mime, String? detected) {
+  if (detected != null &&
+      isImageMime(mime) &&
+      isImageMime(detected) &&
+      (isHeifFamilyMime(mime.toLowerCase()) || isHeifFamilyMime(detected))) {
+    return detected;
+  }
+  return mime;
+}
+
 /// Shared MIME inference used by legacy decoder and new create paths.
 /// The picker infers video/webm from the extension even for audio recordings.
 /// Correct that ambiguous type once when persisting the selected attachment.
@@ -333,10 +346,16 @@ Future<String?> inferAttachmentMime({
   String? fileName,
 }) async {
   final explicit = explicitMime?.trim();
-  if (explicit == 'video/webm' && !isRemoteOrDataUri(uri)) {
-    if (await sniffMimeFromFile(uri) == 'audio/webm') return 'audio/webm';
-  }
   if (explicit != null && explicit.isNotEmpty) {
+    if (!isRemoteOrDataUri(uri)) {
+      if (explicit == 'video/webm' &&
+          await sniffMimeFromFile(uri) == 'audio/webm') {
+        return 'audio/webm';
+      }
+      if (isImageMime(explicit)) {
+        return preferImageSignature(explicit, await sniffMimeFromFile(uri));
+      }
+    }
     return explicit;
   }
 
@@ -359,6 +378,8 @@ Future<String?> inferAttachmentMime({
   return null;
 }
 
+const mediaMimeHeaderBytes = 512;
+
 Future<String?> sniffMimeFromFile(String path) async {
   try {
     final resolved = SandboxPathResolver.resolveForIo(path);
@@ -369,7 +390,9 @@ Future<String?> sniffMimeFromFile(String path) async {
     try {
       final length = await raf.length();
       if (length <= 0) return null;
-      final toRead = length < 16 ? length : 16;
+      final toRead = length < mediaMimeHeaderBytes
+          ? length
+          : mediaMimeHeaderBytes;
       final bytes = await raf.read(toRead);
       if (bytes.length >= 4 &&
           ByteData.sublistView(bytes).getUint32(0) == 0x1a45dfa3 &&
@@ -443,6 +466,45 @@ bool _audioOnlyWebM(Uint8List bytes) {
   return scan(bytes.length, 0);
 }
 
+bool isHeifMime(String? mime) => mime == 'image/heic' || mime == 'image/heif';
+
+bool isHeifFamilyMime(String? mime) =>
+    isHeifMime(mime) ||
+    mime == 'image/heic-sequence' ||
+    mime == 'image/heif-sequence';
+
+/// ISO BMFF brands are confined to ftyp. The minor version is not a brand.
+/// A sequence or AVIF can also advertise compatibility with mif1 stills.
+String? _isoImageMime(Uint8List bytes) {
+  if (bytes.length < 16 || String.fromCharCodes(bytes, 4, 8) != 'ftyp') {
+    return null;
+  }
+  final size = ByteData.sublistView(bytes).getUint32(0);
+  if (size < 16 ||
+      size > bytes.length ||
+      size > mediaMimeHeaderBytes ||
+      size % 4 != 0) {
+    return null;
+  }
+  const heic = {'heic', 'heix', 'heim', 'heis'};
+  const sequences = {'hevc', 'hevx', 'hevm', 'hevs'};
+  final major = String.fromCharCodes(bytes, 8, 12);
+  if (!heic.contains(major) &&
+      !sequences.contains(major) &&
+      !const {'mif1', 'mif2', 'miaf', 'msf1', 'avif', 'avis'}.contains(major)) {
+    return null;
+  }
+  final brands = {
+    major,
+    for (var i = 16; i < size; i += 4) String.fromCharCodes(bytes, i, i + 4),
+  };
+  if (brands.contains('avif') || brands.contains('avis')) return 'image/avif';
+  if (brands.any(sequences.contains)) return 'image/heic-sequence';
+  if (brands.contains('msf1')) return 'image/heif-sequence';
+  if (brands.any(heic.contains)) return 'image/heic';
+  return brands.contains('mif1') ? 'image/heif' : null;
+}
+
 String? sniffMimeFromBytes(Uint8List bytes) {
   if (bytes.length >= 3 &&
       bytes[0] == 0xFF &&
@@ -482,5 +544,5 @@ String? sniffMimeFromBytes(Uint8List bytes) {
       bytes[3] == 0x46) {
     return 'application/pdf';
   }
-  return null;
+  return _isoImageMime(bytes);
 }
