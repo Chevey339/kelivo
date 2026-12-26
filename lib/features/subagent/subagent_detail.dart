@@ -255,8 +255,13 @@ class _SubagentDetailState extends State<SubagentDetail>
         ? 0.0
         : MediaQuery.paddingOf(context).bottom;
     final scaler = MediaQuery.textScalerOf(context);
+    final model = c.subagent?['selectedModel'] ?? c.chatModelId;
+    final identityLines = model is String && model.isNotEmpty ? 2 : 1;
     final headerHeight =
-        math.max(40.0, scaler.scale(15) * 1.35 + scaler.scale(12) * 1.35 + 2) +
+        math.max(
+          40.0,
+          scaler.scale(15) * 1.35 + scaler.scale(12) * 1.35 * identityLines + 2,
+        ) +
         12;
     final topInset = safeTop + headerHeight;
     final bottomInset = runtime == null
@@ -285,9 +290,7 @@ class _SubagentDetailState extends State<SubagentDetail>
             };
       final identity = [
         subagentName(context, c),
-        if ((c.subagent?['selectedModel'] ?? c.chatModelId)
-            case final String model when model.isNotEmpty)
-          model,
+        if (model is String && model.isNotEmpty) model,
       ].join(' · ');
       final header = Align(
         alignment: Alignment.topCenter,
@@ -345,7 +348,7 @@ class _SubagentDetailState extends State<SubagentDetail>
                                 TextSpan(text: ' · $identity'),
                               ],
                             ),
-                            maxLines: 1,
+                            maxLines: identityLines,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: cs.onSurfaceVariant,

@@ -129,16 +129,18 @@ void expectAbove(WidgetTester tester, Object upper, Object lower) {
 }
 
 class _PartialChildHistory extends ChatService {
-  _PartialChildHistory({this.brief = 'Original brief'});
+  _PartialChildHistory({this.brief = 'Original brief', this.model});
+  final String? model;
   final String brief;
-  final child = Conversation(
+  late final child = Conversation(
     id: 'child',
     title: 'Task',
-    extras: const {
+    extras: {
       'subagent': {
         'agent': 'general',
         'status': 'completed',
         'parent': 'parent',
+        if (model != null) 'selectedModel': model,
       },
     },
   );
@@ -489,7 +491,10 @@ void main() {
                     UserProvider(preferences: createBusinessTestPreferences()),
               ),
               ChangeNotifierProvider<ChatService>(
-                create: (_) => _PartialChildHistory(brief: brief),
+                create: (_) => _PartialChildHistory(
+                  brief: brief,
+                  model: 'a long model name including the provider',
+                ),
               ),
             ],
             child: const MarkdownWallpaperTestHost(
@@ -511,6 +516,11 @@ void main() {
         of: find.byType(SelectionArea),
         matching: find.text(brief),
       );
+      final identity = find.textContaining(
+        'a long model name including the provider',
+        findRichText: true,
+      );
+      expect(tester.getSize(identity).height, greaterThan(20));
       expectReadableOnWallpaper(tester, l.subagentBrief, Colors.black);
       expect(complete, findsNothing);
       await tester.tap(find.text(l.subagentBrief));
