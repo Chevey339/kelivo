@@ -149,7 +149,8 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
   double? _aspect;
   Size _viewport = Size.zero;
   Rect _fit = Rect.zero;
-  final Set<int> _pointers = {};
+  final _pointers = <int, ui.PointerDeviceKind>{};
+  PointerDownEvent? _pendingPointer;
   bool _dragging = false;
   bool _keyboardFramed = false;
   EditorImage get _image => _images[_index];
@@ -592,18 +593,73 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
     return null;
   }
 
+  bool _isPen(ui.PointerDeviceKind kind) =>
+      kind == ui.PointerDeviceKind.stylus ||
+      kind == ui.PointerDeviceKind.invertedStylus;
+
+  // Finish the other contact before this move reaches InteractiveViewer's
+  // recognizer. cancelPointer queues the cancel after the current event,
+  // which would still let one false pinch update through.
+  void _cancelPointerNow(int pointer) {
+    WidgetsBinding.instance.handlePointerEvent(
+      PointerCancelEvent(pointer: pointer),
+    );
+  }
+
+  void _discardPendingPointer() {
+    final pending = _pendingPointer;
+    if (pending == null) return;
+    _pendingPointer = null;
+    _cancelPointerNow(pending.pointer);
+  }
+
   void _pointerDown(PointerDownEvent e) {
-    _pointers.add(e.pointer);
-    if (_pointers.length > 1) {
-      if (_gestureBefore != null) {
-        setState(() {
-          _docs.addAll(_gestureBefore!);
-          _gestureBefore = null;
-          _start = null;
-        });
+    if (defaultTargetPlatform == TargetPlatform.windows &&
+        _pointers.isNotEmpty) {
+      const touch = ui.PointerDeviceKind.touch;
+      final active = _pointers.values.first;
+      final pending = _pendingPointer;
+      if ((active == touch && e.kind != touch) ||
+          (pending?.kind == touch && e.kind == ui.PointerDeviceKind.mouse)) {
+        // Drop promoted mouse events in both the editor and InteractiveViewer.
+        WidgetsBinding.instance.cancelPointer(e.pointer);
+        return;
       }
-      return;
+      if (pending?.kind == touch && e.kind == touch) {
+        // Both fingers are real. Let the viewer pinch even after a lost pen up.
+        _pendingPointer = null;
+        _cancelSinglePointer();
+        _pointers[pending!.pointer] = touch;
+      } else if (active != touch) {
+        _discardPendingPointer();
+        if (_isPen(active) && _gestureBefore != null && !_isPen(e.kind)) {
+          // A lone contact can be a palm or a spurious mouse down. Keep the
+          // pen stroke until a new drag or a second touch takes over.
+          _pendingPointer = e;
+          return;
+        }
+        _cancelSinglePointer();
+      }
     }
+    _beginPointer(e);
+  }
+
+  void _cancelSinglePointer() {
+    final pointer = _pointers.keys.single;
+    _pointers.clear();
+    _cancelPointerNow(pointer);
+  }
+
+  void _beginPointer(PointerDownEvent e) {
+    _pointers[e.pointer] = e.kind;
+    if (_gestureBefore != null) {
+      setState(() {
+        _docs.addAll(_gestureBefore!);
+        _gestureBefore = null;
+        _start = null;
+      });
+    }
+    if (_pointers.length > 1) return;
     if (_unavailable || _tool == null || _editingText != null || _saving) {
       return;
     }
@@ -635,7 +691,23 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
   }
 
   void _pointerMove(PointerMoveEvent e) {
+    final pending = _pendingPointer;
+    if (pending != null) {
+      if (e.pointer == pending.pointer) {
+        if (e.delta == Offset.zero) return;
+        if (e.synthesized) {
+          _discardPendingPointer();
+          return;
+        }
+        _pendingPointer = null;
+        _cancelSinglePointer();
+        _beginPointer(pending);
+      } else if (_pointers.containsKey(e.pointer)) {
+        _discardPendingPointer();
+      }
+    }
     if (_pointers.length != 1 ||
+        !_pointers.containsKey(e.pointer) ||
         _start == null ||
         _gestureBefore == null ||
         _unavailable) {
@@ -721,7 +793,12 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
   }
 
   void _pointerUp(PointerEvent e) {
-    _pointers.remove(e.pointer);
+    if (_pendingPointer?.pointer == e.pointer) {
+      _pendingPointer = null;
+      return;
+    }
+    if (_pointers.remove(e.pointer) == null) return;
+    _discardPendingPointer();
     final before = _gestureBefore;
     if (before == null || _start == null || _unavailable) return;
     if (e is PointerCancelEvent) {
