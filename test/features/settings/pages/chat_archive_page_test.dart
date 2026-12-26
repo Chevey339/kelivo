@@ -1,5 +1,6 @@
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/storage/attachment_file_lock.dart';
+import 'package:Kelivo/desktop/widgets/desktop_select_dropdown.dart';
 import 'package:Kelivo/features/settings/pages/chat_archive_page.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
@@ -68,7 +69,18 @@ void main() {
     tester,
   ) async {
     final chat = await open(tester);
-    expect(find.text('Keep forever'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Keep forever'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(find.byType(TextField)).dy -
+          tester.getBottomLeft(find.byType(AppBar)).dy,
+      lessThan(24),
+    );
     expect(find.text('Beta'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'ALp');
     await tester.pumpAndSettle();
@@ -117,6 +129,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(chat.archiveRetentionDays, 0);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('desktop retention menu opens below the header selector', (
+    tester,
+  ) async {
+    final chat = await open(tester, desktop: true);
+    final selector = find.byType(DesktopSelectDropdown<int>);
+    final button = tester.getRect(selector);
+    expect(
+      button.center.dy,
+      closeTo(tester.getCenter(find.text('Archived chats')).dy, 1),
+    );
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    final menu = tester.getRect(find.byType(SingleChildScrollView));
+    expect(menu.right, closeTo(button.right, 2));
+    expect(menu.top - button.bottom, inInclusiveRange(0, 16));
+    await tester.tap(find.text('7 days'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(chat.archiveRetentionDays, 0);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets(
     'desktop confirms permanent deletion and leaves other archived chats alone',

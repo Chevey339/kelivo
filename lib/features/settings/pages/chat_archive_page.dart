@@ -5,12 +5,12 @@ import 'package:provider/provider.dart';
 import '../../../core/models/conversation.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
-import '../../../desktop/menu_anchor.dart';
+import '../../../desktop/widgets/desktop_select_dropdown.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/responsive/screen_type_helper.dart';
-import '../../../shared/widgets/action_sheet.dart';
 import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/option_sheet.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
@@ -24,61 +24,32 @@ class ChatArchivePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
     final (_, days) = context.select<ChatService, (int, int)>(
       (chat) => (chat.conversationListRevision, chat.archiveRetentionDays),
     );
-    final body = _ArchiveList(
+    return _ArchiveView(
       chats: context.read<ChatService>().getArchivedConversations(),
       days: days,
-    );
-    if (embedded) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Text(
-              l.chatArchiveTitle,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: AppFontWeights.semibold,
-                color: cs.onSurface,
-              ),
-            ),
-          ),
-          Expanded(child: body),
-        ],
-      );
-    }
-    return Scaffold(
-      backgroundColor: cs.surface,
-      appBar: AppBar(
-        leading: IosIconButton(
-          icon: LucideIcons.arrowLeft,
-          size: 22,
-          minSize: 44,
-          tooltip: l.settingsPageBackButton,
-          onTap: () => Navigator.of(context).maybePop(),
-        ),
-        title: Text(l.chatArchiveTitle),
-      ),
-      body: SafeArea(top: false, child: body),
+      embedded: embedded,
     );
   }
 }
 
-class _ArchiveList extends StatefulWidget {
-  const _ArchiveList({required this.chats, required this.days});
+class _ArchiveView extends StatefulWidget {
+  const _ArchiveView({
+    required this.chats,
+    required this.days,
+    required this.embedded,
+  });
   final List<Conversation> chats;
   final int days;
+  final bool embedded;
 
   @override
-  State<_ArchiveList> createState() => _ArchiveListState();
+  State<_ArchiveView> createState() => _ArchiveViewState();
 }
 
-class _ArchiveListState extends State<_ArchiveList> {
+class _ArchiveViewState extends State<_ArchiveView> {
   final _search = TextEditingController();
 
   @override
@@ -157,37 +128,134 @@ class _ArchiveListState extends State<_ArchiveList> {
     );
   });
 
-  void _chooseRetention() {
+  Future<void> _setRetention(int days) async {
+    if (!mounted || days == widget.days) return;
     final l = AppLocalizations.of(context)!;
-    showAdaptiveActionMenu(
-      context,
-      title: l.chatArchiveAutoDelete,
-      anchor: DesktopMenuAnchor.positionOrCenter(context),
-      items: [
-        for (final days in ChatArchive.retentionOptions)
-          ActionSheetItem(
-            label: days == 0 ? l.chatArchiveForever : l.chatArchivePeriod(days),
-            checked: days == widget.days,
-            onTap: () async {
-              if (!mounted || days == widget.days) return;
-              if (days > 0 &&
-                  (widget.days == 0 || days < widget.days) &&
-                  !await _confirm(
-                    l.chatArchiveAutoDelete,
-                    l.chatArchiveAutoDeleteConfirm(days),
-                    MaterialLocalizations.of(context).okButtonLabel,
-                  )) {
-                return;
-              }
-              await _run((chat) => chat.setArchiveRetentionDays(days));
-            },
-          ),
-      ],
-    );
+    if (days > 0 &&
+        (widget.days == 0 || days < widget.days) &&
+        !await _confirm(
+          l.chatArchiveAutoDelete,
+          l.chatArchiveAutoDeleteConfirm(days),
+          MaterialLocalizations.of(context).okButtonLabel,
+        )) {
+      return;
+    }
+    await _run((chat) => chat.setArchiveRetentionDays(days));
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    String period(int value) =>
+        value == 0 ? l.chatArchiveForever : l.chatArchivePeriod(value);
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.chatArchiveTitle,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: AppFontWeights.semibold,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: l.chatArchiveAutoDelete,
+                  child: DesktopSelectDropdown<int>(
+                    compact: true,
+                    semanticLabel: l.chatArchiveAutoDelete,
+                    value: widget.days,
+                    options: [
+                      for (final days in ChatArchive.retentionOptions)
+                        DesktopSelectOption(value: days, label: period(days)),
+                    ],
+                    onSelected: _setRetention,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _body(context)),
+        ],
+      );
+    }
+    return Scaffold(
+      backgroundColor: cs.surface,
+      appBar: AppBar(
+        leading: IosIconButton(
+          icon: LucideIcons.arrowLeft,
+          size: 22,
+          minSize: 44,
+          tooltip: l.settingsPageBackButton,
+          onTap: () => Navigator.of(context).maybePop(),
+        ),
+        title: Text(
+          l.chatArchiveTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 10),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+              ),
+              child: IosIconButton(
+                minSize: 44,
+                color: cs.primary,
+                tooltip: l.chatArchiveAutoDelete,
+                builder: (color) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.clock, size: 15, color: color),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        period(widget.days),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: color,
+                          fontWeight: AppFontWeights.medium,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Icon(LucideIcons.chevronDown, size: 14, color: color),
+                  ],
+                ),
+                onTap: () async {
+                  final selected = await showOptionSheet<int>(
+                    context,
+                    title: l.chatArchiveAutoDelete,
+                    selected: widget.days,
+                    items: [
+                      for (final days in ChatArchive.retentionOptions)
+                        OptionSheetItem(value: days, label: period(days)),
+                    ],
+                  );
+                  if (selected != null) await _setRetention(selected);
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(top: false, child: _body(context)),
+    );
+  }
+
+  Widget _body(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final query = _search.text.trim().toLowerCase();
@@ -202,32 +270,14 @@ class _ArchiveListState extends State<_ArchiveList> {
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
-            child: Column(
-              children: [
-                SectionCard(
-                  child: IosNavRow(
-                    icon: LucideIcons.clock,
-                    label: l.chatArchiveAutoDelete,
-                    detailText: widget.days == 0
-                        ? l.chatArchiveForever
-                        : l.chatArchivePeriod(widget.days),
-                    trailing: Icon(
-                      LucideIcons.chevronsUpDown,
-                      size: 16,
-                      color: cs.onSurfaceVariant,
-                    ),
-                    onTap: _chooseRetention,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SettingsSearchField(
-                  controller: _search,
-                  hintText: l.localSnapshotSearchTitles,
-                  onChanged: (_) => setState(() {}),
-                  onClear: () => setState(_search.clear),
-                ),
-                const SizedBox(height: 12),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SettingsSearchField(
+                controller: _search,
+                hintText: l.localSnapshotSearchTitles,
+                onChanged: (_) => setState(() {}),
+                onClear: () => setState(_search.clear),
+              ),
             ),
           ),
           if (chats.isEmpty)
