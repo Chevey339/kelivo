@@ -4,6 +4,8 @@ import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
 
 import '../../../core/services/api/request_image_context.dart';
+import '../../../core/services/api/providers/google_gemini.dart'
+    show extractGeminiThoughtMeta, extractYouTubeUrls;
 import '../../../core/services/api/chat_api_helpers.dart'
     show apiModelId, builtInTools, customBody, mimeForInternalMediaRef;
 import '../../../core/services/api/gemini_tool_config.dart';
@@ -85,9 +87,11 @@ class ContextAssemblyPreview {
     this.mcpTools = const [],
     this.requestTools,
     this.imageContext,
+    this.youtubeEnabled = false,
   });
 
   final RequestImageContext? imageContext;
+  final bool youtubeEnabled;
   final String systemText;
   final String injectionsText;
   final String historyText;
@@ -125,6 +129,7 @@ class ContextAssemblyPreview {
     required Set<String> mcpToolNames,
     required List<ContextImageRef> images,
     RequestImageContext? imageContext,
+    bool youtubeEnabled = false,
   }) {
     final text = <ContextSource, StringBuffer>{};
     final references = <String>{};
@@ -193,6 +198,7 @@ class ContextAssemblyPreview {
     bool isMcp(Map<String, dynamic> tool) =>
         mcpToolNames.contains((tool['function'] as Map?)?['name']);
     return ContextAssemblyPreview(
+      youtubeEnabled: youtubeEnabled,
       apiMessages: apiMessages,
       referenceText: references.join('\n\n'),
       systemText: content([ContextSource.systemPrompt]),
@@ -268,6 +274,15 @@ typedef ContextEstimateMeasurement = ({
   ContextEstimateResult? measuredPrefix,
 });
 
+// Gemini attaches distinct YouTube links from the last real user input only.
+int _youtubeCount(List<Map<String, dynamic>> messages) {
+  final index = lastUserInputIndex(messages);
+  if (index < 0) return 0;
+  final text = messages[index]['content'];
+  if (text is! String) return 0;
+  return extractYouTubeUrls(extractGeminiThoughtMeta(text).cleanedText).length;
+}
+
 class ContextEstimateJob {
   ContextEstimateJob({
     required ContextAssemblyPreview preview,
@@ -283,10 +298,16 @@ class ContextEstimateJob {
        images = preview.images,
        // Videos travel as media refs, outside the image planner. Count them
        // separately so they never invalidate a matching image receipt.
+       _youtubeEnabled =
+           preview.youtubeEnabled &&
+           supportsVideoInput &&
+           kind == ProviderKind.google,
        videoCount = !supportsVideoInput
            ? 0
            : preview.apiMessages.fold<int>(
-               0,
+               preview.youtubeEnabled && kind == ProviderKind.google
+                   ? _youtubeCount(preview.apiMessages)
+                   : 0,
                (total, message) =>
                    total +
                    parseInternalMediaRefs(
@@ -327,6 +348,7 @@ class ContextEstimateJob {
   final List<Map<String, dynamic>> mcpTools;
   final ProviderKind kind;
   final bool supportsVideoInput;
+  final bool _youtubeEnabled;
   final int videoCount;
   final ({String id, String text})? measuredReply;
   final ContextEstimateBoundary? previousBoundary;
@@ -343,6 +365,12 @@ class ContextEstimateJob {
     if (length > 0 && length <= _messages.length) {
       final prefix = _messages.sublist(0, length);
       final tail = _messages.sublist(length);
+      // A newer user input removes the earlier turn's YouTube parts.
+      if (_youtubeEnabled &&
+          lastUserInputIndex(_messages) >= length &&
+          _youtubeCount(prefix) > 0) {
+        return (counts: call(), boundary: null, measuredPrefix: null);
+      }
       final tailOwners = {for (final m in tail) m[imageContextOwnerKey]}
         ..remove(null);
       final retainedImages = [
@@ -397,6 +425,7 @@ class ContextEstimateJob {
   }) {
     final preview = ContextAssemblyPreview.fromApiMessages(
       apiMessages: messages,
+      youtubeEnabled: _youtubeEnabled,
       tools: includeTools ? _requestTools : const [],
       mcpToolNames: {
         if (includeTools)

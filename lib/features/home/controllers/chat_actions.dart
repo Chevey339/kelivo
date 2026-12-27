@@ -2858,7 +2858,7 @@ class ChatActions {
         !identical(_streamingStates[state.messageId], state) ||
         !_activeAssistantMessages.isActive(ctx.assistantMessage);
     late RequestHistoryContext history;
-    Future<int?> estimate(
+    Future<RequestInputEstimate?> count(
       Map<String, dynamic> body, {
       Set<String> excluded = const {},
     }) async {
@@ -2866,11 +2866,18 @@ class ChatActions {
         final projected =
             await ctx.imageContext?.project(body, excludedOwners: excluded) ??
             body;
-        final tokens = await estimateRequestInputAsync(projected, kind);
-        return (tokens * history.calibration).ceil();
+        return await RequestInputEstimate.count(projected, kind);
       } catch (_) {
         return null;
       }
+    }
+
+    Future<int?> estimate(
+      Map<String, dynamic> body, {
+      Set<String> excluded = const {},
+    }) async {
+      final result = await count(body, excluded: excluded);
+      return result == null ? null : history.calibratedTokens(result);
     }
 
     Future<void> checkMode() async {
@@ -2941,14 +2948,15 @@ class ChatActions {
               body,
               budget.input * initial.triggerInputRatio / history.calibration,
             )) {
-          history.lastEstimatedTokens = 0;
+          history.setEstimate(null);
           if (chatService.contextCompression.noticeFor(id)?.kind ==
               CompressionNoticeKind.nearLimit) {
             chatService.contextCompression.clearNotice(id);
           }
           return null;
         }
-        var before = await estimate(body);
+        final raw = await count(body);
+        var before = raw == null ? null : history.calibratedTokens(raw);
         if (cancelled()) return null;
         final opaque = (input as List? ?? const []).whereType<Map>().any(
           (item) => item[nativeCompactionWireKey] == true,
@@ -2970,8 +2978,7 @@ class ChatActions {
             nativeAttempted) {
           return null;
         }
-        history.lastEstimatedTokens = ((before ?? 0) / history.calibration)
-            .ceil();
+        history.setEstimate(raw);
         if (opaque) {
           final measured = contextUsage?.snapshot(id);
           // A pre-compaction/stale estimate must not immediately trigger text

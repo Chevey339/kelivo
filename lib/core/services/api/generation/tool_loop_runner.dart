@@ -430,6 +430,7 @@ Stream<StreamChunk> runClientToolFollowUps({
   var calls = List<EmitToolCall>.from(initialCalls);
   while (calls.isNotEmpty) {
     final usage = usageOf?.call();
+    RequestHistoryContext.current?.recordToolRoundUsage(usage);
     final totalTokens = usage?.totalTokens ?? 0;
     final executed = <ExecutedClientTool>[];
     // Do not clear [emitCalls] after the first round. OpenAI non-stream
@@ -489,6 +490,7 @@ Stream<StreamChunk> runProviderToolRounds({
     final executed = <ExecutedClientTool>[];
     final execute = executeAfterRound && calls.isNotEmpty ? onToolCall : null;
     final usage = usageOf?.call();
+    RequestHistoryContext.current?.recordToolRoundUsage(usage);
     final totalTokens = usage?.totalTokens ?? 0;
     if (execute != null && emitCalls) {
       yield* emitToolCalls(calls, usage: usage, totalTokens: totalTokens);

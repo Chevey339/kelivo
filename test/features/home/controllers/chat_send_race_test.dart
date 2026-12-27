@@ -21,6 +21,7 @@ import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/core/models/compression_config.dart';
 import 'package:Kelivo/core/models/instruction_injection.dart';
 import 'package:Kelivo/core/services/api/generation/text_generation_result.dart';
+import 'package:Kelivo/core/services/api/request_token_estimate.dart';
 import 'package:Kelivo/core/models/context_operation.dart';
 import 'package:Kelivo/l10n/app_localizations_en.dart';
 import 'package:Kelivo/core/models/quote_ref.dart';
@@ -8391,6 +8392,157 @@ WHEN NEW.state = 'completed' BEGIN SELECT RAISE(ABORT, 'terminal write failed');
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final (stream, window) in [
+    (false, 32768),
+    (true, 32768),
+    (false, 18000),
+  ]) {
+    testWidgets(
+      'video usage with delayed tool text (stream=$stream, window=$window)',
+      (tester) async {
+        final controller = await pumpHarness(tester);
+        await tester.runAsync(() async {
+          await settings.disableTitleGeneration();
+          await settings.disableSuggestionGeneration();
+          await assistantProvider.updateAssistant(
+            assistantProvider.currentAssistant!.copyWith(
+              streamOutput: stream,
+              maxTokens: 2048,
+              localToolIds: [AskUserToolNames.askUser],
+            ),
+          );
+          final cfg = settings.getProviderConfig('SiliconFlow');
+          await settings.setProviderConfig(
+            cfg.id,
+            cfg.copyWith(
+              modelOverrides: {
+                'test-model': {
+                  'input': ['text', 'video'],
+                  'abilities': ['tool'],
+                  'contextWindow': window,
+                },
+              },
+            ),
+          );
+          await settings.setCompressionDefaults(
+            const CompressionConfig(mode: AutoCompressionMode.notify),
+          );
+          final conversation = await openConversation(controller);
+          final clip = File('${directory.path}/clip.mp4');
+          await clip.writeAsBytes(List.filled(48000, 0));
+          final sent = <Map<String, dynamic>>[];
+          apiOverride = (request, body) async {
+            sent.add(body);
+            final first = sent.length == 1;
+            final prompt = first ? 12000 : 14500;
+            final event = jsonEncode({
+              'choices': [
+                {
+                  'index': 0,
+                  stream ? 'delta' : 'message': {
+                    'role': 'assistant',
+                    'content': first ? '' : 'Done',
+                    if (first)
+                      'tool_calls': [
+                        {
+                          if (stream) 'index': 0,
+                          'id': 'video-ask-input',
+                          'type': 'function',
+                          'function': {
+                            'name': AskUserToolNames.askUser,
+                            'arguments': jsonEncode({
+                              'questions': [
+                                {'id': 'q1', 'question': 'What is the script?'},
+                              ],
+                            }),
+                          },
+                        },
+                      ],
+                  },
+                  'finish_reason': first ? 'tool_calls' : 'stop',
+                },
+              ],
+              'usage': {
+                'prompt_tokens': prompt,
+                'completion_tokens': 20,
+                'total_tokens': prompt + 20,
+              },
+            });
+            request.response.headers.contentType = stream
+                ? ContentType('text', 'event-stream')
+                : ContentType.json;
+            request.response.write(
+              stream ? 'data: $event\n\ndata: [DONE]\n\n' : event,
+            );
+            await request.response.close();
+          };
+          final sending = controller.sendMessage(
+            ChatInputData(
+              text: 'Describe this clip and ask me for the script now',
+              documents: [
+                DocumentAttachment(
+                  path: clip.path,
+                  fileName: 'clip.mp4',
+                  mime: 'video/mp4',
+                ),
+              ],
+            ),
+          );
+          await waitFor(
+            () => questions.pendingRequests.containsKey('video-ask-input'),
+            'video tool question',
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+          questions.answer('video-ask-input', {
+            'q1': AskUserAnswerValue.single(
+              value: 'This is the script. ' * 500,
+              custom: true,
+            ),
+          });
+          await sending;
+          await waitFor(
+            () => !controller.chatController.isConversationLoading(
+              conversation.id,
+            ),
+            'video continuation',
+          );
+          final notice = service.contextCompression.noticeFor(conversation.id);
+          expect(sent, hasLength(2));
+          for (final body in sent) {
+            expect(body['stream'] ?? false, stream);
+            expect(jsonEncode(body), contains('video_url'));
+          }
+          expect(
+            jsonEncode(sent.last),
+            contains(('This is the script. ' * 500).trim()),
+          );
+          final raw = sent.map(
+            (b) => estimateRequestInput(b, ProviderKind.openai),
+          );
+          final expected = 12000 + raw.last - raw.first;
+          final budget = CompressionInputBudget(window: window, output: 2048);
+          if (window == 32768) {
+            // A whole-request ratio would incorrectly trigger a warning.
+            expect(
+              budget.shouldTrigger(
+                (raw.last * 12000 / raw.first).ceil(),
+                settings.compressionDefaults,
+              ),
+              isTrue,
+            );
+            expect(notice, isNull);
+          } else {
+            expect(notice?.kind, CompressionNoticeKind.nearLimit);
+            expect(notice?.used, expected);
+          }
+        });
+        AppSnackBarManager().dismissAll();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   for (final mode in AutoCompressionMode.values) {
     testWidgets(

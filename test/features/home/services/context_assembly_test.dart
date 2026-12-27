@@ -31,6 +31,67 @@ Map<String, dynamic> tagged(
 
 void main() {
   test(
+    'Gemini counts only the last user’s enabled YouTube attachments',
+    () async {
+      const kind = ProviderKind.google;
+      const url = 'https://youtu.be/abcd1234XYZ?t=12345';
+      final messages = <Map<String, dynamic>>[
+        {
+          'role': 'user',
+          'content': 'old https://youtu.be/older',
+          imageContextOwnerKey: 'old',
+        },
+        {
+          'role': 'user',
+          'content': 'Watch $url and $url',
+          imageContextOwnerKey: 'u',
+        },
+        {'role': 'assistant', 'content': 'reply', imageContextOwnerKey: 'a'},
+      ];
+      ContextEstimateJob job({
+        bool youtube = true,
+        bool video = true,
+        ProviderKind provider = kind,
+        ContextEstimateBoundary? previous,
+      }) => ContextEstimateJob(
+        preview: ContextAssemblyPreview.fromApiMessages(
+          apiMessages: messages,
+          tools: const [],
+          mcpToolNames: const {},
+          images: const [],
+          youtubeEnabled: youtube,
+        ),
+        kind: provider,
+        supportsVideoInput: video,
+        previousBoundary: previous,
+        measuredReply: (id: 'a', text: 'reply'),
+        sentInput: ContextSentInput(
+          messages: messages.take(2).toList(),
+          tools: const [],
+          imageCount: 0,
+        ),
+      );
+      final allowance = estimateImageTokens(kind);
+      expect(job().call().attachments, allowance);
+      expect(job(youtube: false).call().attachments, 0);
+      expect(job(video: false).call().attachments, 0);
+      expect(job(provider: ProviderKind.openai).call().attachments, 0);
+      final receipt = job().measure();
+      expect(receipt.measuredPrefix?.attachments, allowance);
+      messages.add({
+        'role': 'user',
+        'content': 'next',
+        imageContextOwnerKey: 'next',
+      });
+      final next = job(previous: receipt.boundary).measure();
+      expect(next.boundary, isNull);
+      expect(next.counts.attachments, 0);
+      messages.add({'role': 'tool', 'content': url});
+      expect(job().call().attachments, 0);
+    },
+  );
+
+  test(
     'video allowance is counted once and only new clips extend a measured prefix',
     () {
       const kind = ProviderKind.openai;

@@ -2264,7 +2264,9 @@ class RequestImageContext {
         ? RequestHistoryContext.stripSources(_projectTools(amended, null))
         : await context.project(amended);
     declarations?.record(request, claudeOAuth: claudeOAuth);
-    return AppControlTranscript.request(request);
+    final wire = AppControlTranscript.request(request);
+    history?.verifyDispatch(wire);
+    return wire;
   }
 
   Map<String, dynamic> previewMessage(Map<String, dynamic> message) {
