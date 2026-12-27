@@ -897,6 +897,39 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('ambiguous HEIF alpha keeps text and source blocked on send', (
+    tester,
+  ) async {
+    final (media, text, _, sent) = await open(tester);
+    final bytes = File(
+      'test/fixtures/images/grid-alpha.heic',
+    ).readAsBytesSync();
+    final type = String.fromCharCodes(bytes).indexOf('auxC') + 8;
+    bytes.fillRange(type, bytes.indexOf(0, type), 0);
+    final file = File('${dir.path}/empty-type.heic')..writeAsBytesSync(bytes);
+    media.enqueueImages(
+      [file.path],
+      SettingsProvider.configFor(
+        ImageUploadQuality.balanced,
+        includeTransparent: true,
+      ),
+    );
+    await drain(
+      tester,
+      done: () => media.snapshotDraft(text.text).images.single.failed,
+    );
+    await tester.tap(find.byIcon(Lucide.ArrowUp));
+    await tester.pumpAndSettle();
+    expect(sent.value, 0);
+    final draft = media.snapshotDraft(text.text);
+    expect(draft.text, 'keep my draft');
+    expect(draft.images.single.failed, isTrue);
+    expect(File(draft.images.single.path).readAsBytesSync(), bytes);
+    expect(media.hasUnreadyImages, isTrue);
+    expect(media.snapshotInput(text.text).imagePaths, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'restoring pending HEIC respects the individual Original selection',
     (tester) async {

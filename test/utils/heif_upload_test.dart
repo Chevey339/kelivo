@@ -386,6 +386,125 @@ void main() {
     },
   );
 
+  test(
+    'uncertain HEIF alpha blocks preparation, retries and editor export',
+    () async {
+      final calls = _observe(real: linux);
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      final dir = Directory('${root.path}/draft');
+      final grid = await File('$_fixtures/grid-alpha.heic').readAsBytes();
+      const type = 'urn:mpeg:hevc:2015:auxid:1';
+      final start = String.fromCharCodes(grid).indexOf(type);
+      final digit = start + type.length - 1;
+      for (final bytes in [
+        Uint8List.fromList(grid)..fillRange(start, digit + 1, 0),
+        Uint8List.fromList(grid)..[digit] = 0,
+        Uint8List.fromList(grid)..[digit + 1] = 0x58,
+      ]) {
+        final file = await File('${root.path}/photo.heic').writeAsBytes(bytes);
+        for (final config in [_balanced, _optIn]) {
+          final failed = await ImageCompressor.prepareForEditing(
+            file.path,
+            dir,
+            config,
+          );
+          expect(failed!.image, isNull);
+          final source = failed.source.path;
+          expect(await File(source).readAsBytes(), bytes);
+          expect(
+            await ImageCompressor.compressToUploadDir(
+              source,
+              dir,
+              config,
+              reuseSourceInPlace: true,
+            ),
+            isNull,
+          );
+          await expectLater(
+            ImageEditRenderer.decode(source),
+            throwsFormatException,
+          );
+          final edited = await ImageEditRenderer.prepareDraft(
+            source,
+            dir,
+            config,
+            const ImageEditDocument(quarterTurns: 1),
+            reuseSourceInPlace: true,
+          );
+          expect(edited!.image, isNull);
+          final original = await ImageCompressor.compressToUploadDir(
+            source,
+            dir,
+            _original,
+            reuseSourceInPlace: true,
+          );
+          expect(original!.path, source);
+          expect(await File(original.path).readAsBytes(), bytes);
+        }
+        expect(await file.readAsBytes(), bytes);
+      }
+      expect(
+        dir.listSync().every((file) => file.path.endsWith('.heic')),
+        isTrue,
+      );
+      expect(calls, isEmpty);
+    },
+  );
+
+  test(
+    'invalid or conflicting auxiliary declarations never establish opacity',
+    () async {
+      final calls = _observe();
+      final grid = await File('$_fixtures/grid-alpha.heic').readAsBytes();
+      final marker = String.fromCharCodes(grid).indexOf('auxC');
+      final end = grid.indexOf(0, marker + 8);
+      final invalid = grid.sublist(marker - 4, end + 1)..[12] = 0;
+      for (final bytes in [
+        Uint8List.fromList(grid)..[marker + 3] = 0, // orphaned auxl
+        Uint8List.fromList(grid)..[marker + 4] = 1, // unsupported version
+        Uint8List.fromList(grid)
+          ..[marker - 1] = grid[marker - 1] - 1, // NUL outside the box
+        Uint8List.fromList(grid)..[marker - 4] = 1, // extends past the file
+        Uint8List.fromList(grid)..[end - 1] = 0x39, // unknown type
+        // A valid declaration cannot mask a later invalid item or track.
+        Uint8List.fromList([...grid, ...invalid]),
+        Uint8List.fromList([...grid, ...invalid])
+          ..[end - 1] = 0x32, // depth then empty
+        Uint8List.fromList([...grid, ...invalid])
+          ..setRange(grid.length + 4, grid.length + 8, 'auxi'.codeUnits),
+      ]) {
+        for (final config in [_balanced, _optIn]) {
+          await expectLater(
+            ImageCompressor.compressBytes(bytes, config),
+            throwsFormatException,
+          );
+        }
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, isEmpty);
+    },
+  );
+
+  test(
+    'depth maps and marker bytes in media do not block opaque photos',
+    () async {
+      final calls = _observe();
+      final photo = await File('$_fixtures/pair.heic').readAsBytes();
+      final media = String.fromCharCodes(photo).indexOf('mdat') + 4;
+      photo.setRange(media, media + 4, 'auxC'.codeUnits);
+      final depth = 'urn:mpeg:mpegB:cicp:systems:auxiliary:depth\x00'.codeUnits;
+      final header = ByteData(20)
+        ..setUint32(0, 1)
+        ..setUint64(8, 20 + depth.length);
+      final aux = header.buffer.asUint8List()..setRange(4, 8, 'auxC'.codeUnits);
+      final bytes = Uint8List.fromList([...photo, ...aux, ...depth]);
+      expect(await ImageCompressor.compressBytes(bytes, _balanced), isNotNull);
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, ['decode', 'encode 85 1568']);
+    },
+  );
+
   test('Linux sequence opt-in compresses only the blue first frame', () async {
     final calls = _observe(real: true);
     final bytes = await File('$_fixtures/sequence.heics').readAsBytes();

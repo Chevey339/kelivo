@@ -22,7 +22,7 @@ class HeifCodec {
     int maxLongEdge, {
     required bool includeTransparent,
   }) async {
-    final alpha = _declaresAlpha(bytes);
+    final alpha = _requiresAlpha(bytes);
     if (alpha && !includeTransparent) return null;
     return _compress(
       await decodePixels(bytes),
@@ -56,7 +56,7 @@ class HeifCodec {
     if (bytes.length > ToolImage.maxFileBytes) {
       throw const FormatException('HEIF file too large');
     }
-    final alpha = _declaresAlpha(bytes);
+    final alpha = _requiresAlpha(bytes);
     if (Platform.isLinux) {
       final pixels = await _decodeLinux(bytes, premultiply: true);
       if (alpha && !_hasTransparency(pixels.rgba)) throw _lostAlpha;
@@ -181,39 +181,77 @@ bool _hasTransparency(Uint8List rgba) {
   return false;
 }
 
-// Flutter exposes no source alpha flag. Look for the standard alpha type
-// on auxiliary items (auxC, including individual tiles) or tracks (auxi).
-// Depth and gain maps use different types. Never infer alpha from the mere
-// presence of auxiliary images or assume an opaque decode is trustworthy.
-bool _declaresAlpha(Uint8List bytes) {
-  const types = [
-    'urn:mpeg:hevc:2015:auxid:1\x00',
-    'urn:mpeg:avc:2015:auxid:1\x00',
-    'urn:mpeg:mpegB:cicp:systems:auxiliary:alpha\x00',
-  ];
-  for (
-    var i = bytes.indexOf(0x61);
-    i >= 0 && i + 8 < bytes.length;
-    i = bytes.indexOf(0x61, i + 1)
-  ) {
-    if (bytes[i + 1] != 0x75 ||
-        bytes[i + 2] != 0x78 ||
-        (bytes[i + 3] != 0x43 && bytes[i + 3] != 0x69)) {
-      continue;
+const _uncertainAlpha = FormatException('Uncertain HEIF source alpha');
+
+// Flutter exposes no source alpha flag. Check auxiliary items (auxC, including
+// tiles) and tracks (auxi) before trusting an opaque decode. An uncertain type
+// must throw, since a policy skip would make the original sendable.
+bool _requiresAlpha(Uint8List bytes) {
+  final data = ByteData.sublistView(bytes);
+
+  // Bound the type string to its own box, including extended-size headers.
+  ({int start, int end}) bounds(int offset, int limit) {
+    if (offset < 0 || offset + 8 > limit) throw _uncertainAlpha;
+    var size = data.getUint32(offset);
+    var header = 8;
+    if (size == 1) {
+      header = 16;
+      if (offset + header > limit) throw _uncertainAlpha;
+      size = data.getUint64(offset + 8);
     }
-    // The full box version and flags precede the NUL-terminated type.
-    final extended =
-        i >= 4 && ByteData.sublistView(bytes).getUint32(i - 4) == 1;
-    final start = i + (extended ? 16 : 8);
-    for (final type in types) {
-      final end = start + type.length;
-      if (end <= bytes.length &&
-          String.fromCharCodes(bytes, start, end) == type) {
-        return true;
+    if (size < header || size > limit - offset) throw _uncertainAlpha;
+    return (start: offset + header, end: offset + size);
+  }
+
+  var alpha = false;
+  var hasReference = false;
+  var hasType = false;
+  for (var offset = 0; offset < bytes.length;) {
+    // Compressed media can contain any byte pattern, including "auxC".
+    final media =
+        offset + 8 <= bytes.length &&
+        data.getUint32(offset + 4) == 0x6d646174; // mdat
+    if (media && data.getUint32(offset) == 0) break; // extends to EOF
+    final box = bounds(offset, bytes.length);
+    final first = offset + 4;
+    offset = box.end;
+    if (media) continue;
+    for (var i = first; i + 4 <= box.end; i++) {
+      if (bytes[i] != 0x61 || bytes[i + 1] != 0x75 || bytes[i + 2] != 0x78) {
+        continue;
       }
+      final marker = String.fromCharCodes(bytes, i, i + 4);
+      if (marker == 'auxl') hasReference = true;
+      if (marker != 'auxC' && marker != 'auxi') continue;
+      final aux = bounds(i - 4, box.end);
+      // FullBox version and flags must be zero. Do not borrow the NUL
+      // terminator from the next box or accept a prefix of a known type.
+      final start = aux.start + 4;
+      if (start >= aux.end || data.getUint32(aux.start) != 0) {
+        throw _uncertainAlpha;
+      }
+      final type = Uint8List.sublistView(bytes, start, aux.end);
+      final length = type.indexOf(0);
+      if (length <= 0 || length > 64) throw _uncertainAlpha;
+      switch (String.fromCharCodes(type, 0, length)) {
+        case 'urn:mpeg:hevc:2015:auxid:1':
+        case 'urn:mpeg:avc:2015:auxid:1':
+        case 'urn:mpeg:mpegB:cicp:systems:auxiliary:alpha':
+          alpha = true;
+        case 'urn:mpeg:hevc:2015:auxid:2':
+        case 'urn:mpeg:mpegB:cicp:systems:auxiliary:depth':
+        case 'urn:com:apple:photo:2020:aux:hdrgainmap':
+          break;
+        default:
+          throw _uncertainAlpha;
+      }
+      hasType = true;
+      // Skip the identifier itself ("auxiliary" also starts with "auxi").
+      i = start + length;
     }
   }
-  return false;
+  if (hasReference && !hasType) throw _uncertainAlpha;
+  return alpha;
 }
 
 void _checkSize(int width, int height) {
