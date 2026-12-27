@@ -149,7 +149,6 @@ class SettingsProvider extends ChangeNotifier {
     'Grok',
     'ByteDance',
     'fal',
-    'OpenCode Go',
   ];
   static const Set<String> _builtInProviderKeys = {
     ..._builtInProviderKeysInOrder,
@@ -8685,9 +8684,6 @@ class ProviderConfig {
     }
     if (k == 'replicate') return 'https://api.replicate.com/v1';
     if (k.contains('kelivoin')) return 'https://api.psycheas.top/v1';
-    if (k == 'opencode go') {
-      return 'https://opencode.ai/inference/go/v1';
-    }
     if (k.contains('openrouter')) return 'https://openrouter.ai/api/v1';
     if (k.contains('vercel')) return 'https://ai-gateway.vercel.sh/v1';
     if (k.contains('aihubmix')) return 'https://aihubmix.com/v1';
@@ -8735,7 +8731,7 @@ class ProviderConfig {
       if (s.contains('openai')) return true;
       if (s.contains('gemini') || s.contains('google')) return true;
       if (s.contains('silicon')) return true;
-      if (s.contains('openrouter') || s == 'opencode go') return true;
+      if (s.contains('openrouter')) return true;
       if (s.contains('kelivoin')) return true;
       if (s == 'sean ai') return true;
       return false; // others disabled by default

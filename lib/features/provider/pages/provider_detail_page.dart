@@ -659,7 +659,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
               providerKey: widget.keyName,
               displayName: widget.displayName,
               showManualResultWhenDisabled: true,
-              detailRow: true,
+              layout: ProviderBalanceLayout.detail,
             ),
             _ValueRow(
               _l.providerGroupsGroupLabel,

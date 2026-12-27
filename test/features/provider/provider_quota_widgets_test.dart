@@ -25,7 +25,7 @@ const _badge = ProviderBalanceBadge(
 const _row = ProviderBalanceBadge(
   providerKey: 'go',
   displayName: 'OpenCode Go',
-  detailRow: true,
+  layout: ProviderBalanceLayout.detail,
 );
 
 ProviderUsageSnapshot _usage({double weekly = 93}) => ProviderUsageSnapshot(

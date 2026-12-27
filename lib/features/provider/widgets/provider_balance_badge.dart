@@ -251,7 +251,8 @@ class _ErrorNote extends StatelessWidget {
   );
 }
 
-/// A compact picker value or the full-width row in provider details.
+enum ProviderBalanceLayout { compact, header, detail }
+
 class ProviderBalanceBadge extends StatelessWidget {
   const ProviderBalanceBadge({
     super.key,
@@ -261,7 +262,7 @@ class ProviderBalanceBadge extends StatelessWidget {
     this.color,
     this.iconSize,
     this.showManualResultWhenDisabled = false,
-    this.detailRow = false,
+    this.layout = ProviderBalanceLayout.compact,
     this.onSettings,
   });
 
@@ -271,7 +272,7 @@ class ProviderBalanceBadge extends StatelessWidget {
   final Color? color;
   final double? iconSize;
   final bool showManualResultWhenDisabled;
-  final bool detailRow;
+  final ProviderBalanceLayout layout;
   final VoidCallback? onSettings;
 
   @override
@@ -315,7 +316,9 @@ class ProviderBalanceBadge extends StatelessWidget {
     );
     if (!canQueryUsage(config) ||
         (!config.enabled && !showManualResultWhenDisabled)) {
-      if (!detailRow) return const SizedBox.shrink();
+      if (layout != ProviderBalanceLayout.detail) {
+        return const SizedBox.shrink();
+      }
       final detect =
           !config.balanceDisabled &&
           config.balanceMode == BalanceMode.automatic &&
@@ -341,30 +344,49 @@ class ProviderBalanceBadge extends StatelessWidget {
         builder: (context, state, _) {
           final usage = state.usage;
           final balance = usage?.balance;
-          if (!detailRow) {
+          if (layout != ProviderBalanceLayout.detail) {
             if (!config.enabled && usage == null && state.error == null) {
               return const SizedBox.shrink();
             }
             final w = usage?.tightest;
             final reset = w?.resetsAt;
-            final text = balance != null
-                ? l.searchServiceEditorUsageBalance(balance.display)
-                : w != null
-                ? [
-                    quotaLabel(l, w),
-                    quotaValue(l, w, settings.quotaRemaining, named: true),
-                    if (w.exhausted && reset != null)
-                      quotaReset(l, reset, absolute: true),
-                  ].join(' ')
-                : state.error != null
-                ? '!'
-                : usage == null
-                ? '…'
-                : l.oauthUsageDetails;
+            final header = layout == ProviderBalanceLayout.header;
+            final String text;
+            if (header) {
+              text = balance?.display ?? (state.error == null ? '~' : '!');
+            } else if (balance != null) {
+              text = l.searchServiceEditorUsageBalance(balance.display);
+            } else if (w != null) {
+              text = [
+                quotaLabel(l, w),
+                quotaValue(l, w, settings.quotaRemaining, named: true),
+                if (w.exhausted && reset != null)
+                  quotaReset(l, reset, absolute: true),
+              ].join(' ');
+            } else {
+              text = state.error != null
+                  ? '!'
+                  : usage == null
+                  ? '…'
+                  : l.oauthUsageDetails;
+            }
             final low = usage?.low == true;
+            final icon = switch (state) {
+              _ when low => LucideIcons.triangleAlert,
+              (error: != null, usage: != null, loading: _) => LucideIcons.clock,
+              _ when header => LucideIcons.coins,
+              _ => null,
+            };
             final fg = low
                 ? quotaWarningColor(context)
                 : color ?? cs.onSurfaceVariant;
+            final label = Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (style ?? Theme.of(context).textTheme.labelSmall)
+                  ?.copyWith(color: fg),
+            );
             final status = [
               quotaUpdated(l, state),
               if (state.error case final error?) quotaError(context, error),
@@ -379,25 +401,14 @@ class ProviderBalanceBadge extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (low || state.error != null && usage != null) ...[
-                      Icon(
-                        low ? LucideIcons.triangleAlert : LucideIcons.clock,
-                        size: iconSize ?? 12,
-                        color: fg,
-                      ),
+                    if (icon != null) ...[
+                      Icon(icon, size: iconSize ?? 12, color: fg),
                       const SizedBox(width: 4),
                     ],
                     Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          text,
-                          maxLines: 1,
-                          style:
-                              (style ?? Theme.of(context).textTheme.labelSmall)
-                                  ?.copyWith(color: fg),
-                        ),
-                      ),
+                      child: header
+                          ? label
+                          : FittedBox(fit: BoxFit.scaleDown, child: label),
                     ),
                   ],
                 ),

@@ -7,6 +7,8 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/desktop/desktop_settings_page.dart';
 import 'package:Kelivo/features/provider/pages/provider_detail_page.dart';
+import 'package:Kelivo/features/provider/widgets/provider_balance_badge.dart';
+import 'package:Kelivo/features/provider/widgets/quota_usage.dart';
 import 'package:Kelivo/features/provider/widgets/provider_test_details.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -144,6 +146,82 @@ Future<void> _tapFailingRequest(WidgetTester tester, Finder target) async {
 Finder _row(int index) => find.byKey(ValueKey('model-${_models[index]}'));
 
 void main() {
+  testWidgets('desktop keeps a failed custom balance in the header', (
+    tester,
+  ) async {
+    final (settings, _) = await _mount(tester, desktop: true);
+    await settings.setProviderConfig(
+      _id,
+      settings.getProviderConfig(_id).copyWith(balanceMode: BalanceMode.custom),
+    );
+    settings.balanceRefresh.forProvider(_id).value = (
+      usage: null,
+      loading: false,
+      error: 'HTTP 404',
+    );
+    await tester.pump();
+    expect(find.text('Quota and balance'), findsNothing);
+    expect(find.textContaining('HTTP 404'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ProviderBalanceBadge),
+        matching: find.byIcon(Lucide.Coins),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getCenter(find.text('!')).dy,
+      closeTo(tester.getCenter(find.text('My relay')).dy, 1),
+    );
+
+    await tester.tap(find.text('!'));
+    await tester.pump();
+    expect(find.byType(ProviderQuotaDetail), findsOneWidget);
+    expect(find.textContaining('HTTP 404'), findsOneWidget);
+    expect(find.byType(QuotaRefreshButton), findsOneWidget);
+  });
+
+  testWidgets('desktop expands only automatic subscription quotas', (
+    tester,
+  ) async {
+    final (settings, _) = await _mount(tester, desktop: true);
+    final cfg = settings.getProviderConfig(_id);
+    final go = cfg.copyWith(baseUrl: 'https://opencode.ai/inference/go/v1');
+    final entry = settings.balanceRefresh.forProvider(_id);
+    await settings.setProviderConfig(_id, go);
+    entry.acceptDetection(
+      ProviderUsageSnapshot(
+        windows: const [ProviderUsageWindow(id: 'weekly', usedPercent: 37)],
+        fetchedAt: DateTime.now(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProviderBalanceBadge), findsOneWidget);
+    expect(find.byType(QuotaWindows), findsOneWidget);
+    expect(find.text('37%'), findsOneWidget);
+
+    for (final balance in [
+      go.copyWith(balanceMode: BalanceMode.custom),
+      cfg.copyWith(balanceMode: BalanceMode.sub2api),
+      cfg.copyWith(baseUrl: 'https://api.deepseek.com/v1'),
+    ]) {
+      await settings.setProviderConfig(_id, balance);
+      entry.acceptDetection(
+        ProviderUsageSnapshot(
+          balance: const ProviderBalance(12.34, 'CNY'),
+          fetchedAt: DateTime.now(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderBalanceBadge), findsOneWidget);
+      expect(find.byType(QuotaWindows), findsNothing);
+      expect(
+        tester.getCenter(find.text('¥12.34')).dy,
+        closeTo(tester.getCenter(find.text('My relay')).dy, 1),
+      );
+    }
+  });
+
   testWidgets('quota and group arrows line up before a key is entered', (
     tester,
   ) async {

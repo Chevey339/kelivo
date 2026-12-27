@@ -389,7 +389,6 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
       (name: 'Grok', key: 'Grok'),
       (name: l10n.providersPageByteDanceName, key: 'ByteDance'),
       (name: 'fal', key: 'fal'),
-      (name: 'OpenCode Go', key: 'OpenCode Go'),
     ];
 
     final cfgs = settings.providerConfigs;
@@ -1345,19 +1344,26 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
 
     if (cfg.isOAuth) return _buildOAuthDetails(context, cfg, groups);
 
+    final subscription =
+        cfg.balanceMode == BalanceMode.automatic &&
+        cfg.quotaVendor?.subscription == true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ..._buildHeader(context, cfg),
+        ..._buildHeader(
+          context,
+          cfg,
+          showBalance: cfg.balanceEnabled && !subscription,
+        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
-              if (cfg.balanceEnabled) ...[
+              if (cfg.balanceEnabled && subscription) ...[
                 ProviderBalanceBadge(
                   providerKey: widget.providerKey,
                   displayName: widget.displayName,
-                  detailRow: true,
+                  layout: ProviderBalanceLayout.detail,
                   showManualResultWhenDisabled: true,
                   onSettings: () => _showProviderSettingsDialog(context),
                 ),
@@ -2253,7 +2259,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     );
   }
 
-  List<Widget> _buildHeader(BuildContext context, ProviderConfig cfg) {
+  List<Widget> _buildHeader(
+    BuildContext context,
+    ProviderConfig cfg, {
+    bool showBalance = false,
+  }) {
     final cs = Theme.of(context).colorScheme;
     final sp = context.read<SettingsProvider>();
     return [
@@ -2310,6 +2320,23 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                         providerKey: widget.providerKey,
                       ),
                     ),
+                    if (showBalance) ...[
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 120),
+                        child: ProviderBalanceBadge(
+                          providerKey: widget.providerKey,
+                          displayName: widget.displayName,
+                          layout: ProviderBalanceLayout.header,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: AppFontWeights.emphasis,
+                          ),
+                          color: cs.primary,
+                          iconSize: 14,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
