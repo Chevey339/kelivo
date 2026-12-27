@@ -312,8 +312,9 @@ class ModelSpecResolver {
     String? name,
     Object? raw,
   ) {
+    // Keep saved non-chat types dormant while the chat-only profile is on.
     final ov = raw is Map
-        ? ModelSpecOverride.fromJson(raw)
+        ? ModelSpecOverride.fromJson(raw).copyWith(clearType: true)
         : const ModelSpecOverride();
     final info = cfg.llamaModel(ov.apiModelId ?? key);
     final runtime = info?.runtime;

@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:Kelivo/core/models/api_keys.dart';
+import 'package:Kelivo/core/providers/model_provider.dart' show ProviderManager;
+import 'package:Kelivo/core/services/api/response_speed.dart';
+import 'package:Kelivo/core/services/provider_key_testing.dart';
 import 'package:Kelivo/core/models/auto_retry_options.dart';
 import 'package:Kelivo/core/services/api_key_manager.dart';
 import 'package:Kelivo/core/models/compress_context_options.dart';
@@ -78,6 +82,478 @@ const _prompt = [
 ];
 
 void main() {
+  for (final batch in [false, true]) {
+    test(
+      'credential probe keeps its logical route and private metadata, batch=$batch',
+      () async {
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        addTearDown(settings.dispose);
+        await settings.loaded;
+        final requests = <String>[];
+        final posts = <String>[];
+        final server = await _server((req) async {
+          final key = req.headers.value('authorization')!.split(' ').last;
+          requests.add(key);
+          if (key == 'bad') {
+            req.response.statusCode = 401;
+            return {};
+          }
+          if (key == 'named') expect(req.headers.value('x-route'), 'named');
+          if (req.method == 'GET') {
+            return req.uri.path.endsWith('props')
+                ? {'model_alias': 'worker'}
+                : _list('worker', 512);
+          }
+          final body = jsonDecode(await utf8.decoder.bind(req).join());
+          expect(body['model'], 'worker');
+          posts.add(key);
+          return _reply;
+        });
+        final cfg = server.copyWith(
+          multiKeyEnabled: true,
+          keyGroups: const [
+            ApiKeyGroup(id: 'g', name: 'Group'),
+            ApiKeyGroup(id: 'off', name: 'Off', enabled: false),
+          ],
+          apiKeys: [
+            ApiKeyConfig.create('default'),
+            ApiKeyConfig.create('named', groupId: 'g'),
+            if (batch) ApiKeyConfig.create('bad', groupId: 'g'),
+            ApiKeyConfig.create('disabled', groupId: 'off'),
+          ],
+          modelOverrides: const {
+            'alias': {
+              'apiModelId': 'worker',
+              'keyGroupId': 'g',
+              'headers': [
+                {'name': 'X-Route', 'value': 'named'},
+              ],
+            },
+            'other': {'apiModelId': 'worker', 'keyGroupId': 'off'},
+          },
+        );
+        await settings.setProviderConfig(cfg.id, cfg);
+        expect(await cfg.llamaCatalog!.refresh(cfg), true);
+        final original = cfg.llamaCatalog!.entries;
+        expect(requests, everyElement('default'));
+        requests.clear();
+        expect(
+          await testKeysInGroups(
+            settings,
+            cfg.id,
+            batch ? cfg.apiKeys! : [cfg.apiKeys![1]],
+            'alias',
+          ),
+          isEmpty,
+        );
+        expect(posts, batch ? ['default', 'named'] : ['named']);
+        expect(requests, isNot(contains('disabled')));
+        if (!batch) expect(requests, everyElement('named'));
+        expect(cfg.llamaCatalog!.entries, same(original));
+        final after = settings.getProviderConfig(cfg.id);
+        expect(after.apiKeys![1].status, ApiKeyStatus.active);
+        expect(after.apiKeys![1].usage.successfulRequests, 1);
+        expect(after.apiKeys!.last.usage.totalRequests, 0);
+        if (batch) expect(after.apiKeys![2].status, ApiKeyStatus.error);
+        expect(
+          await ChatApiService.generateText(
+            config: after,
+            modelId: 'alias',
+            prompt: 'hello',
+          ),
+          'ok',
+        );
+        expect(posts.last, 'named');
+      },
+    );
+  }
+
+  test(
+    'unselectable or overridden credentials never fail a local probe',
+    () async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      var requests = 0;
+      final cfg =
+          (await _server((req) {
+            requests++;
+            return req.uri.path.endsWith('props')
+                ? {'model_alias': 'worker'}
+                : _list('worker');
+          })).copyWith(
+            multiKeyEnabled: true,
+            keyGroups: const [ApiKeyGroup(id: 'g', name: 'Group')],
+            apiKeys: [
+              ApiKeyConfig.create('default'),
+              ApiKeyConfig.create('', groupId: 'g'),
+              ApiKeyConfig.create('other', groupId: 'g'),
+            ],
+            modelOverrides: const {
+              'worker': {
+                'keyGroupId': 'g',
+                'headers': [
+                  {'name': 'authorization', 'value': 'Token override'},
+                ],
+              },
+            },
+          );
+      await settings.setProviderConfig(cfg.id, cfg);
+      await cfg.llamaCatalog!.refresh(cfg);
+      requests = 0;
+      final skipped = <String>[];
+      final missing = await testKeysInGroups(
+        settings,
+        cfg.id,
+        cfg.apiKeys!.skip(1),
+        'worker',
+        onSkipped: (group, reason) => skipped.add(group.id),
+      );
+      expect(missing, isEmpty);
+      expect(skipped, ['g', 'g']);
+      expect(requests, 0);
+      for (final key in settings.getProviderConfig(cfg.id).apiKeys!) {
+        expect(key.usage.totalRequests, 0);
+        expect(key.status, ApiKeyStatus.active);
+      }
+    },
+  );
+
+  test(
+    'only the owner retires catalogs on connection change or disposal',
+    () async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
+      final cfg = await _server((req) async {
+        if (req.method == 'GET') {
+          return req.uri.path.endsWith('props')
+              ? {'model_alias': 'worker'}
+              : _list('worker');
+        }
+        await req.drain<void>();
+        return _reply;
+      });
+      await settings.setProviderConfig(cfg.id, cfg);
+      await cfg.llamaCatalog!.refresh(cfg);
+      settings.copyWith(searchEnabled: true).dispose();
+      expect(cfg.llamaCatalog!.retired, false);
+      expect(
+        await ChatApiService.generateText(
+          config: cfg,
+          modelId: 'worker',
+          prompt: 'hello',
+        ),
+        'ok',
+      );
+      final changed = cfg.copyWith(apiKey: 'new');
+      await settings.setProviderConfig(cfg.id, changed);
+      expect(cfg.llamaCatalog!.retired, true);
+      expect(changed.llamaCatalog!.retired, false);
+      settings.dispose();
+      expect(changed.llamaCatalog!.retired, true);
+    },
+  );
+
+  test(
+    'non-chat overrides remain dormant across a native model edit',
+    () async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      String? actual, reported;
+      final cfg =
+          (await _server((req) async {
+            if (req.method == 'GET') {
+              return req.uri.path.endsWith('props')
+                  ? {
+                      'model_alias': 'worker',
+                      'modalities': {'video': true, 'vision': true},
+                    }
+                  : _list('worker');
+            }
+            actual = req.uri.path;
+            await req.drain<void>();
+            return _reply;
+          })).copyWith(
+            modelOverrides: const {
+              'worker': {'type': 'embedding'},
+              'picture': {'apiModelId': 'worker', 'type': 'image'},
+              'movie': {'apiModelId': 'worker', 'type': 'video'},
+            },
+          );
+      await settings.setProviderConfig(cfg.id, cfg);
+      await cfg.llamaCatalog!.refresh(cfg);
+      for (final key in cfg.models) {
+        final spec = ModelSpecResolver.instance.spec(cfg, key);
+        expect(spec.type, ModelType.chat);
+        expect(spec.supportsImageInput, true);
+        expect(spec.supportsVideoInput, true);
+      }
+      await ProviderManager.testConnection(
+        cfg,
+        'worker',
+        onRequestUrl: (url) => reported = Uri.parse(url).path,
+      );
+      expect(reported, '/relay/v1/chat/completions');
+      expect(actual, reported);
+      final editor = ModelSpecFormController(
+        config: cfg,
+        modelKey: 'worker',
+        isNew: false,
+      );
+      addTearDown(editor.dispose);
+      editor.setType(ModelType.video);
+      expect(editor.spec.type, ModelType.chat);
+      editor.setDisplayName('Local worker');
+      expect(await editor.save(settings), true);
+      final generic = settings
+          .getProviderConfig(cfg.id)
+          .copyWith(llamaCpp: false);
+      expect(
+        ModelSpecResolver.instance.spec(generic, 'worker').isEmbedding,
+        true,
+      );
+      expect(
+        ProviderManager.connectionTestUrl(generic, 'worker'),
+        endsWith('/embeddings'),
+      );
+    },
+  );
+
+  test(
+    'local aliases inherit no hosted tiers and honor explicit settings',
+    () async {
+      const id = 'gpt-5.4';
+      final tiers = <Object?>[];
+      final cfg = await _server((req) async {
+        if (req.method == 'GET') {
+          return req.uri.path.endsWith('props')
+              ? {'model_alias': id}
+              : _list(id);
+        }
+        tiers.add(
+          jsonDecode(await utf8.decoder.bind(req).join())['service_tier'],
+        );
+        return _reply;
+      });
+      final chat = Conversation(
+        title: 'chat',
+        messageIds: [],
+        extras: ConversationResponseSpeed.updateExtras(
+          {},
+          cfg.id,
+          id,
+          ResponseSpeed.fast,
+        ),
+      );
+      expect(
+        ResponseSpeedCapabilities.resolve(cfg, id).supports(ResponseSpeed.fast),
+        false,
+      );
+      expect(
+        ResponseSpeedCapabilities.resolve(
+          cfg.copyWith(llamaCpp: false),
+          id,
+        ).supports(ResponseSpeed.fast),
+        true,
+      );
+      for (final config in [
+        cfg,
+        cfg.copyWith(
+          customBody: const [
+            {'key': 'service_tier', 'value': 'custom'},
+          ],
+        ),
+        cfg.copyWith(
+          modelOverrides: const {
+            id: {
+              'responseSpeedTiers': ['fast'],
+            },
+          },
+        ),
+      ]) {
+        await ChatApiService.sendMessageStream(
+          config: config,
+          modelId: id,
+          messages: _prompt,
+          stream: false,
+          serviceTier: ConversationResponseSpeed.requestTier(chat, config, id),
+        ).drain<void>();
+      }
+      expect(tiers, [null, 'custom', 'priority']);
+    },
+  );
+
+  for (final stream in [false, true]) {
+    for (final (scenario, failure, expectedTools) in [
+      ('compatible', null, 1),
+      ('replacement', LlamaCppFailure.unavailable, 0),
+      ('capabilities', LlamaCppFailure.changed, 0),
+      ('tiny', LlamaCppFailure.contextLimit, 0),
+      ('unknown', LlamaCppFailure.changed, 0),
+      ('unverified', LlamaCppFailure.changed, 0),
+      ('changed training', LlamaCppFailure.changed, 0),
+      ('output', LlamaCppFailure.contextLimit, 0),
+      ('large result', LlamaCppFailure.contextLimit, 1),
+      ('runtime changed', LlamaCppFailure.changed, 1),
+      ('cancel', null, 0),
+    ]) {
+      test('router tool autoload $scenario stream=$stream', () async {
+        final posts = <Map>[];
+        final postKeys = <String?>[];
+        var calls = 0;
+        final started = Completer<void>();
+        final release = Completer<void>();
+        final server = await _server((req) async {
+          final loaded = posts.isNotEmpty;
+          if (req.method == 'GET') {
+            if (req.uri.path.endsWith('props')) {
+              return {
+                'role': 'router',
+                if (scenario != 'unverified') 'models_autoload': true,
+              };
+            }
+            if (loaded && scenario == 'cancel') {
+              started.complete();
+              await release.future;
+            }
+            if (loaded) {
+              expect(req.headers.value('authorization'), postKeys.first);
+            }
+            return {
+              'data': [
+                {
+                  'id': loaded && scenario == 'replacement'
+                      ? 'other'
+                      : 'worker',
+                  'status': {'value': loaded ? 'loaded' : 'unloaded'},
+                  'meta': {
+                    if (scenario == 'changed training')
+                      'n_ctx_train': loaded ? 8192 : 4096,
+                    if (loaded && scenario != 'unknown')
+                      'n_ctx': scenario == 'tiny'
+                          ? 64
+                          : scenario == 'runtime changed' && calls > 0
+                          ? 8192
+                          : 4096,
+                  },
+                  if (loaded && scenario == 'capabilities')
+                    'architecture': {
+                      'input_modalities': ['text', 'image'],
+                    },
+                },
+              ],
+            };
+          }
+          postKeys.add(req.headers.value('authorization'));
+          posts.add(jsonDecode(await utf8.decoder.bind(req).join()) as Map);
+          final frame = {
+            'choices': [
+              {
+                'index': 0,
+                stream ? 'delta' : 'message': {
+                  'role': 'assistant',
+                  'content': loaded ? 'ok' : '',
+                  if (!loaded)
+                    'tool_calls': [
+                      {
+                        'index': 0,
+                        'id': 'call',
+                        'type': 'function',
+                        'function': {'name': 'lookup', 'arguments': '{}'},
+                      },
+                    ],
+                },
+                'finish_reason': loaded ? 'stop' : 'tool_calls',
+              },
+            ],
+          };
+          if (!stream) return frame;
+          req.response.headers.contentType = ContentType(
+            'text',
+            'event-stream',
+          );
+          req.response.write('data: ${jsonEncode(frame)}\n\ndata: [DONE]\n\n');
+          return null;
+        });
+        final config = server.copyWith(
+          multiKeyEnabled: true,
+          apiKeys: [
+            ApiKeyConfig.create('first'),
+            ApiKeyConfig.create('second'),
+          ],
+          modelOverrides: const {
+            'alias': {
+              'apiModelId': 'worker',
+              'abilities': ['tool', 'reasoning'],
+              'reasoning': {
+                'dialect': 'custom',
+                'canDisable': true,
+                'customPatches': {
+                  'off': {'model': 'other', 'reasoning_effort': 'none'},
+                },
+              },
+            },
+          },
+        );
+        final run = ChatApiService.sendMessageStream(
+          config: config,
+          modelId: 'alias',
+          messages: _prompt,
+          stream: stream,
+          requestId: 'router',
+          reasoning: ReasoningRequest.off,
+          maxTokens: scenario == 'output' ? 4096 : null,
+          tools: const [
+            {
+              'type': 'function',
+              'function': {
+                'name': 'lookup',
+                'parameters': {'type': 'object'},
+              },
+            },
+          ],
+          onToolCall: (name, args, {toolCallId}) async {
+            calls++;
+            return scenario == 'large result' ? 'abcdefgh ' * 5000 : 'result';
+          },
+        ).drain<void>();
+        if (scenario == 'cancel') {
+          await started.future.timeout(const Duration(seconds: 5));
+          ChatApiService.cancelRequest('router');
+          release.complete();
+          await expectLater(
+            run,
+            throwsA(
+              isA<http.ClientException>().having(
+                (e) => e.message,
+                'reason',
+                'cancelled',
+              ),
+            ),
+          );
+        } else if (failure != null) {
+          await expectLater(run, throwsA(failure));
+        } else {
+          await run;
+        }
+        expect(calls, expectedTools);
+        expect(posts.length, scenario == 'compatible' ? 2 : 1);
+        for (final body in posts) {
+          expect(body['model'], 'worker');
+          expect(body['reasoning_effort'], 'none');
+        }
+        if (posts.length == 2) {
+          expect(postKeys.last, postKeys.first);
+          final result = (posts.last['messages'] as List).last;
+          expect(result['role'], 'tool');
+          expect(result['content'], 'result');
+          expect(result['tool_call_id'], 'call');
+        }
+      });
+    }
+  }
+
   for (final (type, message, missing, overflow) in [
     (
       'invalid_request_error',
@@ -418,9 +894,8 @@ void main() {
       video = false;
       await expectLater(
         ChatApiService.sendMessageStream(
-          config: cfg,
+          config: cfg.copyWith(preparedLlamaModel: prepared),
           modelId: 'worker',
-          preparedLlamaModel: prepared,
           messages: _prompt,
           stream: false,
         ).drain<void>(),

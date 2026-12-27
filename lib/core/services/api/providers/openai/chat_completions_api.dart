@@ -34,6 +34,7 @@ import '../../stream/stream_chunk.dart';
 import '../../stream/stream_chunk_emit.dart';
 import '../../stream/stream_chunk_ids.dart';
 import 'chat_completions_decoder.dart';
+import 'llamacpp_chat_client.dart';
 import 'openai_tool_transcript.dart';
 import 'reasoning_details_replay.dart';
 import 'openai_request_shaping.dart';
@@ -890,21 +891,31 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
   dynamic reasoningDetails() =>
       lastRound == null ? firstReasoningDetails : lastRound!.reasoningDetails;
 
+  Map<String, dynamic> assistantMessage(List<EmitToolCall> calls) =>
+      _buildAssistantToolCallMessage(
+        calls: openaiToolCallMaps(calls),
+        content: assistantContent(),
+        reasoningContent: needsReasoningEcho ? reasoningEcho() : null,
+        reasoningField: spec.reasoning.replayField.wireName,
+        includeEmptyReasoningContent: needsReasoningEcho,
+        reasoningDetails: reasoningDetails(),
+      );
+  final calls = clientToolCallsFromChatAcc(firstToolAcc);
+  final route = client is LlamaCppChatClient
+      ? await client.prepareToolContinuation(
+          initialRequest,
+          spec,
+          assistantMessage(calls),
+        )
+      : null;
   yield* runClientToolFollowUps(
     reasoningDetailsOf: reasoningDetails,
-    initialCalls: clientToolCallsFromChatAcc(firstToolAcc),
+    initialCalls: calls,
     onToolCall: onToolCall,
     append: (executed) {
       currentMessages = [
         ...currentMessages,
-        _buildAssistantToolCallMessage(
-          calls: openaiToolCallMaps([for (final item in executed) item.call]),
-          content: assistantContent(),
-          reasoningContent: needsReasoningEcho ? reasoningEcho() : null,
-          reasoningField: spec.reasoning.replayField.wireName,
-          includeEmptyReasoningContent: needsReasoningEcho,
-          reasoningDetails: reasoningDetails(),
-        ),
+        assistantMessage([for (final item in executed) item.call]),
         ...openaiToolResultMessages(executed),
       ];
     },
@@ -958,16 +969,17 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
       );
       final req2 = http.Request('POST', url);
       req2.headers.addAll(
-        customHeaders(
-          config,
-          modelId,
-          baseHeaders: <String, String>{
-            'Authorization': 'Bearer ${apiKeyForRequest(config, modelId)}',
-            'Content-Type': 'application/json',
-            'Accept': 'text/event-stream',
-          },
-          assistantHeaders: extraHeaders,
-        ),
+        route ??
+            customHeaders(
+              config,
+              modelId,
+              baseHeaders: <String, String>{
+                'Authorization': 'Bearer ${apiKeyForRequest(config, modelId)}',
+                'Content-Type': 'application/json',
+                'Accept': 'text/event-stream',
+              },
+              assistantHeaders: extraHeaders,
+            ),
       );
       req2.body = await RequestImageContext.encodeBody(body2);
       lastRequest = req2;
@@ -1090,6 +1102,13 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
 
   yield* emitToolRoundOutput();
 
+  final route = client is LlamaCppChatClient
+      ? await client.prepareToolContinuation(
+          initialRequest,
+          spec,
+          openaiFirstChoiceMessage(firstObj)!,
+        )
+      : null;
   yield* runClientToolFollowUps(
     reasoningDetailsOf: () => mergeReasoningDetails(
       openaiFirstChoiceMessage(lastObj)?['reasoning_details'],
@@ -1121,16 +1140,17 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
       usage = null;
       final req = http.Request('POST', url);
       req.headers.addAll(
-        customHeaders(
-          config,
-          modelId,
-          baseHeaders: <String, String>{
-            'Authorization': 'Bearer ${apiKeyForRequest(config, modelId)}',
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          },
-          assistantHeaders: extraHeaders,
-        ),
+        route ??
+            customHeaders(
+              config,
+              modelId,
+              baseHeaders: <String, String>{
+                'Authorization': 'Bearer ${apiKeyForRequest(config, modelId)}',
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+              assistantHeaders: extraHeaders,
+            ),
       );
       final reqBody = Map<String, dynamic>.from(requestBody);
       reqBody['messages'] = await buildOpenAIChatCompletionMessages(

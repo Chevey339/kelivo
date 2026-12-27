@@ -396,7 +396,6 @@ class ChatApiService {
     AutoRetryOptions? retryOverride,
     RequestImageContext? imageContext,
     RequestHistoryContext? historyContext,
-    LlamaCppModel? preparedLlamaModel,
     RequestToolDeclarations? toolDeclarations,
     Duration? requestTimeout,
     void Function()? onRequestDispatched,
@@ -446,7 +445,7 @@ class ChatApiService {
       final nativeTransport =
           nativeHistory || historyContext?.nativeCompression == true;
       if (nativeTransport) requireNativeTransport(config);
-      preparedLlamaModel = config.preparedLlamaModel ?? preparedLlamaModel;
+      final preparedLlamaModel = config.preparedLlamaModel;
       if (config.llamaCatalog case final catalog?) {
         final model = await catalog.prepare(
           config,

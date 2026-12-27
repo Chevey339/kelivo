@@ -1,13 +1,18 @@
-import '../../../network/inline_response.dart';
-import '../../../network/provider_http_exception.dart';
+import 'dart:convert';
+import 'dart:math' show max, min;
+
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:http/http.dart' as http;
 
+import '../../../../models/compression_config.dart';
 import '../../../../models/model_spec.dart';
 import '../../../../providers/settings_provider.dart';
 import '../../../../utils/provider_url.dart';
 import '../../../model_spec/llamacpp_discovery.dart';
+import '../../../network/inline_response.dart';
+import '../../../network/provider_http_exception.dart';
 import '../../reasoning/reasoning_dialects.dart';
+import '../../request_token_estimate.dart';
 
 /// Prepare the override layer shared by the initial request and tool rounds.
 /// llama.cpp merges template kwargs with server defaults. A false switch
@@ -75,8 +80,63 @@ class LlamaCppChatClient extends http.BaseClient {
 
   final http.Client _inner;
   final ProviderConfig _config;
-  final LlamaCppModel _model;
+  LlamaCppModel _model;
+  ModelSpec? _autoloadSpec;
   final CancelToken _cancel;
+
+  // The tool loop owns the result and retry policy. Before it runs the
+  // first tool, pin this turn to the worker and route that produced the call.
+  Future<Map<String, String>?> prepareToolContinuation(
+    http.Request initial,
+    ModelSpec spec,
+    Map<String, dynamic> assistant,
+  ) async {
+    if (!_model.unloaded) return null;
+    final live = await _config.llamaCatalog!.validateModel(
+      _config,
+      _model.id,
+      initial.headers,
+      cancelToken: _cancel,
+    );
+    if (_cancel.isCancelled) throw _cancel.cancelError!;
+    if (!_model.canAutoloadTo(live)) throw LlamaCppFailure.changed;
+    _model = live;
+    _autoloadSpec = spec;
+    _checkBudget(initial, spec, assistant: assistant);
+    return initial.headers;
+  }
+
+  // Check the known transcript before executing tools, then the actual
+  // encoded continuation including results after history and media shaping.
+  void _checkBudget(
+    http.BaseRequest request,
+    ModelSpec spec, {
+    Map<String, dynamic>? assistant,
+  }) {
+    if (request is! http.Request) throw LlamaCppFailure.invalid;
+    final body =
+        jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>;
+    if (body['model'] != _model.id || body['messages'] is! List) {
+      throw LlamaCppFailure.invalid;
+    }
+    if (assistant != null) (body['messages'] as List).add(assistant);
+    final runtime = _model.runtime!;
+    final window = min(runtime, spec.contextWindow ?? runtime);
+    // Without an explicit generation cap, leave a quarter of small windows
+    // for the reply instead of reserving the entire window for output.
+    final predict = int.tryParse('${body['n_predict']}') ?? 0;
+    final reserve = normalizedRequestOutputReserve(
+      body,
+      spec.maxOutput ?? window ~/ 4,
+    );
+    final budget = CompressionInputBudget(
+      window: window,
+      output: max(predict, reserve),
+    );
+    if (estimateRequestInput(body, ProviderKind.openai) > budget.input) {
+      throw LlamaCppFailure.contextLimit;
+    }
+  }
 
   @override
   void close() => _inner.close();
@@ -100,6 +160,7 @@ class LlamaCppChatClient extends http.BaseClient {
       cancelToken: _cancel,
     );
     if (_cancel.isCancelled) throw _cancel.cancelError!;
+    if (_autoloadSpec case final spec?) _checkBudget(request, spec);
     final response = await _inner.send(request);
     final status = response.statusCode;
     if (status >= 200 && status < 300) return response;

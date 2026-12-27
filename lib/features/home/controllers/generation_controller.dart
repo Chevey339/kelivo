@@ -127,7 +127,6 @@ class GenerationController {
       providerKey,
       modelId,
       hasBuiltInSearch,
-      isToolModel: preparedProvider == null ? isToolModel : null,
       preparedProvider: preparedProvider,
       delegationModels: delegationModels,
       mcpRouteSnapshot: mcpRouteSnapshot,

@@ -83,6 +83,7 @@ class LlamaCppModel {
     final caps = _map(props['chat_template_caps']);
     final modalities = _map(props['modalities']);
     final state = _facts.state;
+    _autoload = router && autoload == true;
     available =
         !_facts.failed &&
         !const ['incomplete', 'downloading', 'failed'].contains(state) &&
@@ -154,7 +155,9 @@ class LlamaCppModel {
 
   final _Facts _facts;
   final String id;
-  late final bool available;
+  late final bool available, _autoload;
+  bool get unloaded =>
+      _facts.state == 'unloaded' || _facts.state == 'downloaded';
   late final int? runtime, training;
   late final bool? vision, audio, video, tools, toolCalls, reasoningEffort;
   late final List<ReasoningLevel> efforts;
@@ -163,8 +166,26 @@ class LlamaCppModel {
 
   // A refresh can replace the object without changing how a request is built.
   bool sameRequestAs(LlamaCppModel other) =>
-      id == other.id &&
       runtime == other.runtime &&
+      unloaded == other.unloaded &&
+      (!unloaded || _autoload == other._autoload) &&
+      training == other.training &&
+      _sameCapabilities(other);
+
+  // Only an explicitly autoloading router may supply a previously unknown
+  // window after the first successful POST. A known window cannot change.
+  bool canAutoloadTo(LlamaCppModel live) =>
+      unloaded &&
+      _autoload &&
+      live._autoload &&
+      live._facts.state == 'loaded' &&
+      live.runtime != null &&
+      live.available &&
+      (training == null || training == live.training) &&
+      _sameCapabilities(live);
+
+  bool _sameCapabilities(LlamaCppModel other) =>
+      id == other.id &&
       vision == other.vision &&
       video == other.video &&
       supportsTools == other.supportsTools &&
@@ -184,6 +205,7 @@ enum LlamaCppFailure implements Exception {
   loading,
   invalid,
   unavailable,
+  contextLimit,
   changed;
 
   @override
@@ -193,6 +215,13 @@ enum LlamaCppFailure implements Exception {
 /// One volatile session per configured connection. Never serialized or shared
 /// across endpoints. Retiring a session also invalidates pending sends.
 class LlamaCppCatalog {
+  LlamaCppCatalog() : _probeHeaders = null;
+
+  // A single-key connection test has no default group to discover with.
+  // Its private catalog follows the selected logical route, even on refresh.
+  LlamaCppCatalog.forProbe(this._probeHeaders);
+  final Map<String, String>? _probeHeaders;
+
   CancelToken? _cancel;
   final _privateReads = <LlamaCppCatalog>{};
   bool _retired = false;
@@ -287,12 +316,7 @@ class LlamaCppCatalog {
     // runtime limits before shaping the next request.
     final cached = entries[id];
     final needsRefresh =
-        stale ||
-        busy ||
-        cached == null ||
-        !cached.available ||
-        cached._facts.state == 'unloaded' ||
-        cached._facts.state == 'downloaded';
+        stale || busy || cached == null || !cached.available || cached.unloaded;
     if (needsRefresh && !await refresh(config, cancelToken: cancelToken)) {
       throw failure ?? LlamaCppFailure.changed;
     }
@@ -311,7 +335,7 @@ class LlamaCppCatalog {
 
   /// Request-specific credentials or routing headers can select a different
   /// catalog. Validate them in isolation without replacing the provider rows.
-  Future<void> validateModel(
+  Future<LlamaCppModel> validateModel(
     ProviderConfig config,
     String id,
     Map<String, String> headers, {
@@ -349,6 +373,7 @@ class LlamaCppCatalog {
       if (prepared != null && !prepared.sameRequestAs(live)) {
         throw LlamaCppFailure.changed;
       }
+      return live;
     } finally {
       if (!same) {
         _privateReads.remove(scope);
@@ -376,6 +401,7 @@ class LlamaCppCatalog {
       final root = base.substring(0, base.length - 3);
       final headers =
           requestHeaders ??
+          _probeHeaders ??
           _headers(
             config,
             ApiKeyManager().effectiveKeyForProvider(config).trim(),
@@ -472,6 +498,9 @@ class LlamaCppCatalog {
       _enriched = DateTime.now();
       failure = null;
       return true;
+    } on KeyGroupUnavailable {
+      failure = LlamaCppFailure.invalid;
+      return false;
     } catch (error) {
       if (!retired) {
         failure = error is LlamaCppFailure

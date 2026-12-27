@@ -1477,7 +1477,7 @@ void main() {
                 .discoveredWorkspaceTools,
             true,
           );
-          expect(request.preparedLlamaModel!.runtime, 8192);
+          expect(request.preparedProvider!.preparedLlamaModel!.runtime, 8192);
         }
         expect(posted, hasLength(2));
         expect(

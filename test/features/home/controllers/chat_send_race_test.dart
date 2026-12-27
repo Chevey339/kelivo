@@ -156,6 +156,8 @@ class _GatedChatRepository extends ChatDatabaseRepository {
     });
   }
 
+  Completer<void>? reasoningWriteHold;
+  final reasoningWriteStarted = Completer<String>();
   String? holdResumeWriteFor;
   final resumeWriteStarted = Completer<void>();
   final releaseResumeWrite = Completer<void>();
@@ -179,6 +181,10 @@ class _GatedChatRepository extends ChatDatabaseRepository {
     int? reasoningTokens,
     int? cacheWriteTokens,
   }) async {
+    if (reasoningStartAt != null && !reasoningWriteStarted.isCompleted) {
+      reasoningWriteStarted.complete(messageId);
+      await reasoningWriteHold?.future;
+    }
     if (messageId == holdResumeWriteFor && isStreaming == true) {
       holdResumeWriteFor = null;
       resumeWriteStarted.complete();
@@ -542,6 +548,9 @@ void main() {
   Future<void> Function(HttpRequest, Map<String, dynamic>)? apiOverride;
 
   Future<void> handleApiRequest(HttpRequest request) async {
+    if (request.method == 'GET' && apiOverride != null) {
+      return apiOverride!(request, {});
+    }
     final body =
         jsonDecode(await utf8.decoder.bind(request).join())
             as Map<String, dynamic>;
@@ -8739,6 +8748,151 @@ WHEN NEW.state = 'completed' BEGIN SELECT RAISE(ABORT, 'terminal write failed');
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final regenerate in [false, true]) {
+    for (final duringWrite in [false, true]) {
+      testWidgets(
+        'stop protects reasoning during preparation, regenerate=$regenerate write=$duringWrite',
+        (tester) async {
+          final controller = await pumpHarness(tester);
+          await tester.runAsync(() async {
+            await settings.disableTitleGeneration();
+            await settings.disableSuggestionGeneration();
+            final cfg = settings.getProviderConfig('SiliconFlow');
+            await settings.setProviderConfig(
+              cfg.id,
+              cfg.copyWith(
+                modelOverrides: const {
+                  'test-model': {
+                    'abilities': ['reasoning'],
+                    'reasoning': {
+                      'dialect': 'openaiReasoningEffort',
+                      'levels': ['low', 'high'],
+                    },
+                  },
+                },
+              ),
+            );
+            final conversation = await openConversation(controller);
+            ChatMessage? user;
+            if (regenerate) {
+              user = await service.addMessage(
+                conversationId: conversation.id,
+                role: 'user',
+                content: 'question',
+              );
+              await controller.chatController.setCurrentConversationAndLoad(
+                conversation,
+              );
+            }
+            final hold = Completer<void>();
+            if (duringWrite) {
+              repository.reasoningWriteHold = hold;
+            } else {
+              repository.compression.readHold = hold;
+            }
+            var requests = 0;
+            apiOverride = (request, body) async {
+              requests++;
+              await compressionReply(request);
+            };
+            final sending = user == null
+                ? controller.sendMessage(ChatInputData(text: 'question'))
+                : controller.regenerateAtMessage(user);
+            if (!duringWrite) await repository.compression.readEntered.future;
+            final id = await repository.reasoningWriteStarted.future.timeout(
+              const Duration(seconds: 5),
+            );
+            var stopped = false;
+            final stop = controller.cancelStreaming().then(
+              (_) => stopped = true,
+            );
+            if (duringWrite) {
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+              expect(stopped, isFalse);
+              hold.complete();
+            }
+            await stop;
+            final terminal = (await repository.getMessage(id))!;
+            if (!duringWrite) hold.complete();
+            await sending;
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            final released = (await repository.getMessage(id))!;
+            expect(terminal.isStreaming, isFalse);
+            expect(released.reasoningStartAt, terminal.reasoningStartAt);
+            expect(released.reasoningFinishedAt, terminal.reasoningFinishedAt);
+            expect(released.content, terminal.content);
+            expect(released.isStreaming, isFalse);
+            expect(requests, 0);
+          });
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
+  for (final stop in [false, true]) {
+    testWidgets('cold llama.cpp reasoning waits for discovery, stop=$stop', (
+      tester,
+    ) async {
+      final controller = await pumpHarness(tester);
+      await tester.runAsync(() async {
+        await settings.disableTitleGeneration();
+        await settings.disableSuggestionGeneration();
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        var posts = 0;
+        apiOverride = (request, body) async {
+          if (request.method == 'POST') {
+            posts++;
+            await compressionReply(request);
+            return;
+          }
+          if (!entered.isCompleted) entered.complete();
+          await release.future;
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(
+            jsonEncode(
+              request.uri.path.endsWith('props')
+                  ? {
+                      'model_alias': 'test-model',
+                      'chat_template_caps': {
+                        'reasoning_effort_levels': ['low', 'high'],
+                      },
+                    }
+                  : {
+                      'data': [
+                        {'id': 'test-model'},
+                      ],
+                    },
+            ),
+          );
+          await request.response.close();
+        };
+        final conversation = await openConversation(controller);
+        final cfg = settings
+            .getProviderConfig('SiliconFlow')
+            .copyWith(llamaCpp: true);
+        await settings.setProviderConfig(cfg.id, cfg);
+        final sending = controller.sendMessage(ChatInputData(text: 'question'));
+        await entered.future.timeout(const Duration(seconds: 5));
+        expect(repository.reasoningWriteStarted.isCompleted, isFalse);
+        if (stop) await controller.cancelStreaming();
+        release.complete();
+        await sending;
+        await waitFor(
+          () =>
+              !cfg.llamaCatalog!.busy &&
+              !controller.chatController.isConversationLoading(conversation.id),
+          'discovery and generation',
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(repository.reasoningWriteStarted.isCompleted, !stop);
+        expect(posts, stop ? 0 : 1);
+      });
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('stop during compression settings read never sends a request', (
     tester,

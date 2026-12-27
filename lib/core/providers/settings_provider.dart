@@ -811,7 +811,7 @@ class SettingsProvider extends ChangeNotifier {
     this.onProviderModelsRetired,
     Stream<String>? mediaOutputsSaved,
     this.backupPasswordStore = const BackupSecurePasswordStore(),
-  }) {
+  }) : _ownsProviderCatalogs = true {
     _mediaBalanceSubscription = mediaOutputsSaved?.listen(
       refreshBalanceAfterReply,
     );
@@ -821,7 +821,8 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   SettingsProvider._withoutLoad(this._preferences)
-    : backupPasswordStore = const BackupSecurePasswordStore(),
+    : _ownsProviderCatalogs = false,
+      backupPasswordStore = const BackupSecurePasswordStore(),
       onProviderModelsRetired = null,
       _loaded = Future<void>.value();
 
@@ -845,6 +846,8 @@ class SettingsProvider extends ChangeNotifier {
           preferences.getBool(_backupEncryptionEnabledKey) ?? false;
   }
 
+  // Lightweight settings drafts borrow the live provider configurations.
+  final bool _ownsProviderCatalogs;
   final BusinessPreferences _preferences;
   final Future<void> Function(String providerKey)? onProviderModelsRetired;
   late final Future<void> _loaded;
@@ -3863,8 +3866,10 @@ class SettingsProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    for (final config in _providerConfigs.values) {
-      config.llamaCatalog?.retire();
+    if (_ownsProviderCatalogs) {
+      for (final config in _providerConfigs.values) {
+        config.llamaCatalog?.retire();
+      }
     }
     _pendingStixLoad = null;
     unawaited(_mediaBalanceSubscription?.cancel());
@@ -8444,6 +8449,7 @@ class ProviderConfig {
     bool llamaCpp = false,
     this.preparedLlamaModel,
     ProviderConfig? previous,
+    Map<String, String>? llamaProbeHeaders,
     this.disabledModels = const {},
     this.modelOverrides = const {},
     this.defaultContextWindow,
@@ -8481,6 +8487,8 @@ class ProviderConfig {
   }) : useResponseApi = llamaCpp ? false : useResponseApi {
     llamaCatalog = !llamaCpp || isOAuth || kind != ProviderKind.openai
         ? null
+        : llamaProbeHeaders != null
+        ? LlamaCppCatalog.forProbe(llamaProbeHeaders)
         : previous != null && previous.isLlamaCpp && _sameConnection(previous)
         ? previous.llamaCatalog
         : LlamaCppCatalog();
@@ -8579,6 +8587,7 @@ class ProviderConfig {
     String? serviceAccountJson,
     bool? llamaCpp,
     LlamaCppModel? preparedLlamaModel,
+    Map<String, String>? llamaProbeHeaders,
     List<String>? models,
     Set<String>? disabledModels,
     Map<String, dynamic>? modelOverrides,
@@ -8645,6 +8654,7 @@ class ProviderConfig {
     projectId: projectId ?? this.projectId,
     serviceAccountJson: serviceAccountJson ?? this.serviceAccountJson,
     previous: this,
+    llamaProbeHeaders: llamaProbeHeaders,
     llamaCpp: llamaCpp ?? isLlamaCpp,
     preparedLlamaModel: preparedLlamaModel ?? this.preparedLlamaModel,
     models: isLlamaCpp ? _models : models ?? _models,

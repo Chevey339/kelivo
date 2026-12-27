@@ -101,7 +101,10 @@ class RequestQuirksSection extends StatelessWidget {
           value: overridden,
           onChanged: (value) => controller.setResponseSpeedTiers(
             value
-                ? ResponseSpeedCapabilities.defaultTiersFor(spec.upstreamId)
+                ? ResponseSpeedCapabilities.defaultTiersFor(
+                    spec.upstreamId,
+                    config: controller.config,
+                  )
                 : null,
           ),
           semanticLabel: l10n.modelSpecFormResponseSpeedTiers,

@@ -1,6 +1,9 @@
 import '../models/api_keys.dart';
 import '../providers/model_provider.dart';
 import '../providers/settings_provider.dart';
+import 'api/chat_api_helpers.dart';
+import 'api_key_manager.dart';
+import 'model_spec/llamacpp_discovery.dart';
 import 'model_spec/model_spec_resolver.dart';
 import 'model_override_payload_parser.dart';
 
@@ -15,6 +18,7 @@ List<Object?> connectionTestSettings(ProviderConfig cfg, String modelId) {
     cfg.apiKey,
     cfg.baseUrl,
     cfg.kind,
+    cfg.isLlamaCpp,
     cfg.chatPath,
     cfg.useResponseApi,
     cfg.multiKeyEnabled,
@@ -63,8 +67,9 @@ Future<Set<ApiKeyGroup>> testKeysInGroups(
   SettingsProvider settings,
   String providerId,
   Iterable<ApiKeyConfig> keys,
-  String preferred,
-) async {
+  String preferred, {
+  void Function(ApiKeyGroup group, LlamaCppFailure? failure)? onSkipped,
+}) async {
   final cfg = settings.getProviderConfig(providerId);
   final targets = {
     for (final k in keys)
@@ -102,7 +107,7 @@ Future<Set<ApiKeyGroup>> testKeysInGroups(
       missing.add(group);
       continue;
     }
-    if (!identical(live, cfg) &&
+    if ((live.isLlamaCpp || !identical(live, cfg)) &&
         (!live.isModelEnabled(id) ||
             live.modelGroupId(id) != key.groupId ||
             live.apiKeys?.any(
@@ -117,11 +122,35 @@ Future<Set<ApiKeyGroup>> testKeysInGroups(
     }
     var ok = false;
     try {
-      await ProviderManager.testConnection(
-        live.copyWith(apiKeys: [key.copyWith(status: ApiKeyStatus.active)]),
-        id,
+      var probe = live.copyWith(
+        apiKeys: [key.copyWith(status: ApiKeyStatus.active)],
       );
+      if (probe.isLlamaCpp) {
+        final auth = 'Bearer ${apiKeyForRequest(probe, id)}';
+        final headers = customHeaders(
+          probe,
+          id,
+          baseHeaders: {'Authorization': auth},
+        );
+        // A custom Authorization override would test a different credential.
+        if (!headers.entries.any(
+          (e) => e.key.toLowerCase() == 'authorization' && e.value == auth,
+        )) {
+          throw KeyGroupUnavailable(group.name);
+        }
+        probe = probe.copyWith(llamaProbeHeaders: headers);
+      }
+      await ProviderManager.testConnection(probe, id);
       ok = true;
+    } on KeyGroupUnavailable {
+      onSkipped?.call(group, null);
+      continue;
+    } on LlamaCppFailure catch (failure) {
+      if (failure != LlamaCppFailure.connection &&
+          failure != LlamaCppFailure.unauthorized) {
+        onSkipped?.call(group, failure);
+        continue;
+      }
     } catch (_) {}
     final now = DateTime.now().millisecondsSinceEpoch;
     results[key.id] = key.copyWith(

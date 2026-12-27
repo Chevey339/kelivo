@@ -790,6 +790,7 @@ class ChatActions {
   }
 
   final Map<String, Future<void>> _terminalOperations = {};
+  final Map<String, Future<void>> _reasoningWrites = {};
   final Map<String, LatestWinsCheckpointWriter<_StreamingCheckpoint>>
   _checkpointWriters =
       <String, LatestWinsCheckpointWriter<_StreamingCheckpoint>>{};
@@ -1043,6 +1044,11 @@ class ChatActions {
     final cursor = _generationCheckpointCursors[message.id];
     final toolEvents = _copyToolEvents(message.id);
     Future<void> writeFinal() async {
+      // Stop can race with the timestamp write even before streaming starts.
+      // Its caller handles errors. The terminal snapshot must be written last.
+      if (_reasoningWrites[message.id] case final write?) {
+        await write.catchError((Object _) {});
+      }
       // A transition can be committed before its revision reaches this isolate.
       if (cursor?.pendingTransition case final transition?) await transition;
       final checkpointSeq =
@@ -1163,6 +1169,62 @@ class ChatActions {
       }
     }
   });
+
+  // Ordinary providers know their capabilities before history assembly.
+  // Only a cold llama.cpp catalog needs preparation to resolve reasoning.
+  Future<
+    ({
+      PreparedGeneration prepared,
+      bool supportsReasoning,
+      bool enableReasoning,
+    })?
+  >
+  _prepareGeneration({
+    required ChatMessage message,
+    required SettingsProvider settings,
+    required String providerKey,
+    required String modelId,
+    required Assistant? assistant,
+    required Future<PreparedGeneration> Function() prepare,
+  }) async {
+    bool active() =>
+        !_generationBlocked &&
+        !isStopping(message.conversationId) &&
+        _activeAssistantMessages.isActive(message);
+    if (!active()) return null;
+    final config = settings.getProviderConfig(providerKey);
+    PreparedGeneration? prepared;
+    if (config.isLlamaCpp) {
+      prepared = await prepare();
+      if (!active()) return null;
+    }
+    final (:supportsReasoning, :enableReasoning) = _reasoningFor(
+      settings,
+      prepared?.preparedProvider ?? config,
+      modelId,
+      assistant,
+    );
+    if (enableReasoning) {
+      final write = messageGenerationService.initializeReasoningState(
+        messageId: message.id,
+        enableReasoning: enableReasoning,
+      );
+      _reasoningWrites[message.id] = write;
+      try {
+        await write;
+      } finally {
+        _reasoningWrites.remove(message.id);
+      }
+      if (!active()) return null;
+    }
+    prepared ??= await prepare();
+    if (!active()) return null;
+    return (
+      prepared: prepared,
+      supportsReasoning: supportsReasoning,
+      enableReasoning: enableReasoning,
+    );
+  }
 
   ({bool supportsReasoning, bool enableReasoning}) _reasoningFor(
     SettingsProvider settings,
@@ -1827,38 +1889,38 @@ class ChatActions {
         userMessage,
         assistantMessage,
       ];
-      final prepared = await messageGenerationService
-          .prepareApiMessagesWithInjections(
-            unattended: scheduled,
-            messages: apiContextMessages,
-            versionSelections:
-                chatController.currentConversation?.id == conversation.id
-                ? _versionSelections
-                : (chatService.getConversation(conversation.id) ?? conversation)
-                      .versionSelections,
-            currentConversation: conversation.copyWith(truncateIndex: -1),
-            settings: settings,
-            assistant: assistant,
-            assistantId: assistantId,
-            providerKey: providerKey,
-            modelId: modelId,
-            approvalService: approvalService,
-            askUserService: askUserService,
-            processingMessageId: assistantMessage.id,
-            requiredAttachmentMessageId: userMessage.id,
-          );
-
-      // Build user image paths
-      final (:supportsReasoning, :enableReasoning) = _reasoningFor(
-        settings,
-        prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
-        modelId,
-        assistant,
+      final generation = await _prepareGeneration(
+        message: assistantMessage,
+        settings: settings,
+        providerKey: providerKey,
+        modelId: modelId,
+        assistant: assistant,
+        prepare: () =>
+            messageGenerationService.prepareApiMessagesWithInjections(
+              unattended: scheduled,
+              messages: apiContextMessages,
+              versionSelections:
+                  chatController.currentConversation?.id == conversation.id
+                  ? _versionSelections
+                  : (chatService.getConversation(conversation.id) ??
+                            conversation)
+                        .versionSelections,
+              currentConversation: conversation.copyWith(truncateIndex: -1),
+              settings: settings,
+              assistant: assistant,
+              assistantId: assistantId,
+              providerKey: providerKey,
+              modelId: modelId,
+              approvalService: approvalService,
+              askUserService: askUserService,
+              processingMessageId: assistantMessage.id,
+              requiredAttachmentMessageId: userMessage.id,
+            ),
       );
-      await messageGenerationService.initializeReasoningState(
-        messageId: assistantMessage.id,
-        enableReasoning: enableReasoning,
-      );
+      if (generation == null) {
+        return;
+      }
+      final (:prepared, :supportsReasoning, :enableReasoning) = generation;
       final userImagePaths = messageGenerationService.buildUserImagePaths(
         input: input,
         lastUserImagePaths: prepared.lastUserImagePaths,
@@ -2291,34 +2353,36 @@ class ChatActions {
         );
 
         // Prepare API messages
-        final prepared = await messageGenerationService
-            .prepareApiMessagesWithInjections(
-              unattended: scheduled,
-              messages: regenerationMessages,
-              omitImages: omitImages,
-              versionSelections: regenerationVersionSelections,
-              currentConversation: conversation.copyWith(truncateIndex: -1),
-              settings: settings,
-              assistant: assistant,
-              assistantId: assistantId,
-              providerKey: providerKey,
-              modelId: modelId,
-              approvalService: regenApprovalService,
-              askUserService: regenAskUserService,
-              processingMessageId: assistantMessage.id,
-            );
-
-        // Build user image paths
-        final (:supportsReasoning, :enableReasoning) = _reasoningFor(
-          settings,
-          prepared.preparedProvider ?? settings.getProviderConfig(providerKey),
-          modelId,
-          assistant,
+        final generation = await _prepareGeneration(
+          message: assistantMessage,
+          settings: settings,
+          providerKey: providerKey,
+          modelId: modelId,
+          assistant: assistant,
+          prepare: () =>
+              messageGenerationService.prepareApiMessagesWithInjections(
+                unattended: scheduled,
+                messages: regenerationMessages,
+                omitImages: omitImages,
+                versionSelections: regenerationVersionSelections,
+                currentConversation: conversation.copyWith(truncateIndex: -1),
+                settings: settings,
+                assistant: assistant,
+                assistantId: assistantId,
+                providerKey: providerKey,
+                modelId: modelId,
+                approvalService: regenApprovalService,
+                askUserService: regenAskUserService,
+                processingMessageId: assistantMessage.id,
+              ),
         );
-        await messageGenerationService.initializeReasoningState(
-          messageId: assistantMessage.id,
-          enableReasoning: enableReasoning,
-        );
+        if (generation == null) {
+          return ChatActionResult.success(
+            assistantMessage,
+            generationRunId: begin.runId,
+          );
+        }
+        final (:prepared, :supportsReasoning, :enableReasoning) = generation;
         final userImagePaths = messageGenerationService.buildUserImagePaths(
           input: null,
           lastUserImagePaths: prepared.lastUserImagePaths,

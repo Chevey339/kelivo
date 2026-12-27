@@ -7,6 +7,7 @@ String llamaCppError(AppLocalizations l, LlamaCppFailure failure) =>
       LlamaCppFailure.loading => l.llamaCppLoading,
       LlamaCppFailure.invalid => l.llamaCppInvalid,
       LlamaCppFailure.unavailable => l.llamaCppUnavailable,
+      LlamaCppFailure.contextLimit => l.compressionCarryOverBudget,
       LlamaCppFailure.changed => l.llamaCppChanged,
       LlamaCppFailure.connection =>
         '${l.modelFetchFailed}. ${l.modelFetchFailureHint}',

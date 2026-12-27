@@ -125,7 +125,6 @@ class PreparedGeneration {
   final int? contextUsageRevision;
   final RequestImageContext? imageContext;
   final ProviderConfig? preparedProvider;
-  LlamaCppModel? get preparedLlamaModel => preparedProvider?.preparedLlamaModel;
 
   PreparedGeneration({
     required this.apiMessages,
