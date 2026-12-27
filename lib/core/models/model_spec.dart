@@ -6,6 +6,25 @@ import 'time_pricing.dart';
 /// A configured provider and its logical model ID, before upstream overrides.
 typedef ModelRoute = ({String providerKey, String modelId});
 
+/// Wire format for a chat request. A missing override follows the provider.
+enum ChatProtocol {
+  openai('Chat', 'OpenAI Chat Completions'),
+  responses('Responses', 'OpenAI Responses'),
+  anthropic('Claude', 'Claude Messages'),
+  gemini('Gemini', 'Gemini');
+
+  const ChatProtocol(this.tag, this.label);
+  final String tag, label;
+
+  static ChatProtocol? parse(Object? value) => switch (value) {
+    'openai' => openai,
+    'responses' => responses,
+    'anthropic' => anthropic,
+    'gemini' => gemini,
+    _ => null,
+  };
+}
+
 enum ModelType {
   chat,
   embedding,
@@ -840,6 +859,8 @@ class ModelSpec {
 @immutable
 class ModelSpecOverride {
   static const Set<String> _knownKeys = {
+    'apiProtocol',
+    'keyGroupId',
     'apiModelId',
     'api_model_id',
     'name',
@@ -863,6 +884,8 @@ class ModelSpecOverride {
     'responseSpeedTiers',
   };
 
+  final ChatProtocol? apiProtocol;
+  final String keyGroupId;
   final String? apiModelId;
   final String? displayName;
   final ModelType? type;
@@ -886,6 +909,8 @@ class ModelSpecOverride {
   final Map<String, dynamic> extra;
 
   const ModelSpecOverride({
+    this.apiProtocol,
+    this.keyGroupId = '',
     this.apiModelId,
     this.displayName,
     this.type,
@@ -908,6 +933,8 @@ class ModelSpecOverride {
   });
 
   bool get isEmpty =>
+      apiProtocol == null &&
+      keyGroupId.isEmpty &&
       apiModelId == null &&
       displayName == null &&
       type == null &&
@@ -929,6 +956,9 @@ class ModelSpecOverride {
       extra.isEmpty;
 
   ModelSpecOverride copyWith({
+    ChatProtocol? apiProtocol,
+    bool clearApiProtocol = false,
+    String? keyGroupId,
     String? apiModelId,
     bool clearApiModelId = false,
     String? displayName,
@@ -968,6 +998,8 @@ class ModelSpecOverride {
     Map<String, dynamic>? extra,
   }) {
     return ModelSpecOverride(
+      apiProtocol: clearApiProtocol ? null : apiProtocol ?? this.apiProtocol,
+      keyGroupId: keyGroupId ?? this.keyGroupId,
       apiModelId: clearApiModelId ? null : (apiModelId ?? this.apiModelId),
       displayName: clearDisplayName ? null : (displayName ?? this.displayName),
       type: clearType ? null : (type ?? this.type),
@@ -1018,6 +1050,8 @@ class ModelSpecOverride {
     };
 
     return ModelSpecOverride(
+      apiProtocol: ChatProtocol.parse(map['apiProtocol']),
+      keyGroupId: _asNonEmptyString(map['keyGroupId']) ?? '',
       apiModelId: readApiModelId(map),
       displayName: readDisplayName(map),
       type: _parseType(map['type'] ?? map['t']),
@@ -1044,6 +1078,8 @@ class ModelSpecOverride {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      if (apiProtocol != null) 'apiProtocol': apiProtocol!.name,
+      if (keyGroupId.isNotEmpty) 'keyGroupId': keyGroupId,
       if (apiModelId != null) 'apiModelId': apiModelId,
       if (displayName != null) 'name': displayName,
       if (type != null) 'type': type!.name,
@@ -1181,6 +1217,8 @@ class ModelSpecOverride {
     return identical(this, other) ||
         (other is ModelSpecOverride &&
             runtimeType == other.runtimeType &&
+            apiProtocol == other.apiProtocol &&
+            keyGroupId == other.keyGroupId &&
             apiModelId == other.apiModelId &&
             displayName == other.displayName &&
             type == other.type &&
@@ -1204,6 +1242,8 @@ class ModelSpecOverride {
 
   @override
   int get hashCode => Object.hash(
+    apiProtocol,
+    keyGroupId,
     apiModelId,
     displayName,
     type,

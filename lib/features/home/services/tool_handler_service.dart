@@ -490,7 +490,9 @@ class ToolHandlerService {
 
     if (tools.isEmpty) return [];
 
-    final providerCfg = settings.getProviderConfig(providerKey);
+    final providerCfg = settings
+        .getProviderConfig(providerKey)
+        .forModelProtocol(model.spec.id);
     final providerKind = ProviderConfig.classify(
       providerCfg.id,
       explicitType: providerCfg.providerType,

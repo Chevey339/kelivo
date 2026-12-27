@@ -19,6 +19,7 @@ class KimiFormulaSearch {
   static Future<List<Map<String, dynamic>>> fetchTools({
     required http.Client client,
     required ProviderConfig config,
+    required String apiKey,
     String formulaUri = defaultFormulaUri,
   }) async {
     final base = _baseUri(config);
@@ -26,7 +27,7 @@ class KimiFormulaSearch {
     final resp = await client.get(
       uri,
       headers: {
-        'Authorization': 'Bearer ${config.apiKey}',
+        'Authorization': 'Bearer $apiKey',
         'Content-Type': 'application/json',
       },
     );
@@ -46,6 +47,7 @@ class KimiFormulaSearch {
   static Future<String> executeFiber({
     required http.Client client,
     required ProviderConfig config,
+    required String apiKey,
     required String name,
     required String arguments,
     String formulaUri = defaultFormulaUri,
@@ -55,7 +57,7 @@ class KimiFormulaSearch {
     final resp = await client.post(
       uri,
       headers: {
-        'Authorization': 'Bearer ${config.apiKey}',
+        'Authorization': 'Bearer $apiKey',
         'Content-Type': 'application/json',
       },
       body: jsonEncode({'name': name, 'arguments': arguments}),

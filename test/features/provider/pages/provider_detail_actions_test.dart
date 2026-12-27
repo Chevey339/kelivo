@@ -799,12 +799,17 @@ void main() {
     'desktop test result remains next to Test after closing the dialog',
     (tester) async {
       const name = 'My Writer';
+      Map<String, dynamic> model(String displayName) => {
+        'name': displayName,
+        if (displayName != name) 'apiModelId': _models.first,
+        'headers': [
+          {'name': 'x-test', 'value': 'same'},
+        ],
+      };
       final (settings, _) = await _mount(
         tester,
         desktop: true,
-        modelOverrides: {
-          _models.first: {'name': name},
-        },
+        modelOverrides: {_models.first: model(name)},
       );
       await _tap(tester, find.byTooltip('Test'));
       await _tap(tester, find.text('Select Model'));
@@ -824,11 +829,7 @@ void main() {
         _id,
         settings
             .getProviderConfig(_id)
-            .copyWith(
-              modelOverrides: {
-                _models.first: {'name': 'Renamed'},
-              },
-            ),
+            .copyWith(modelOverrides: {_models.first: model('Renamed')}),
       );
       await tester.pumpAndSettle();
       expect(find.text('Renamed'), findsNWidgets(2));
@@ -837,6 +838,18 @@ void main() {
         tester.getCenter(find.text('Test failed')).dy,
         closeTo(tester.getCenter(find.text('Test')).dy, 3),
       );
+      await settings.setProviderConfig(
+        _id,
+        settings
+            .getProviderConfig(_id)
+            .copyWith(
+              modelOverrides: {
+                _models.first: {...model('Renamed'), 'apiProtocol': 'gemini'},
+              },
+            ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Test failed'), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );

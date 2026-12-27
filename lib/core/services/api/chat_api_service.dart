@@ -123,6 +123,7 @@ class ChatApiService {
         _whenCancelled(token).then((_) => throw StateError('cancelled')),
       ]);
       check();
+      config = config.forModelProtocol(modelId);
       validateNativeCompactionScope(messages, config);
       config = nativeResponsesConfig(config);
       final projected = await prepareNativeCompactionBody(
@@ -333,7 +334,8 @@ class ChatApiService {
             'sampling',
             'contextWindow',
             'maxOutput',
-            'oauthProtocol',
+            'apiProtocol',
+            'keyGroupId',
           ])
             if (override.containsKey(key)) key: override[key],
           'builtInTools': <String>[],
@@ -400,7 +402,7 @@ class ChatApiService {
     final sessionToken = CancelToken();
     final meter = UsageRecorder.instance.isAttached
         ? _usageMeter(
-            config,
+            config.forModelProtocol(modelId),
             modelId,
             messages,
             attribution,
@@ -435,6 +437,7 @@ class ChatApiService {
       ]);
       checkRequestTimeout(sessionToken);
       if (sessionToken.isCancelled) return;
+      config = config.forModelProtocol(modelId);
       if (textOnly) {
         config = _textOnlyConfig(config, modelId);
       } else if (builtInToolMode == BuiltInToolMode.none) {
@@ -444,7 +447,6 @@ class ChatApiService {
         config = _withoutBuiltInTools(config, modelId);
       }
       if (config.oauthProvider == OAuthProvider.chatgpt) stream = true;
-      config = config.forModelProtocol(modelId);
       final nativeHistory = hasNativeCompaction(messages);
       final nativeTransport =
           nativeHistory || historyContext?.nativeCompression == true;
@@ -649,7 +651,7 @@ class ChatApiService {
       price: () => resolveUsagePrice(
         ModelSpecResolver.instance.spec(config, modelId).pricing,
         claude: config.kind == ProviderKind.claude,
-        priceRate: config.priceRate,
+        priceRate: config.priceRateForModel(modelId),
         topUpRate: config.topUpRate,
         topUpCurrency: config.topUpCurrency,
         currency: UsageRecorder.instance.currency,
@@ -835,9 +837,7 @@ class ChatApiService {
         );
       } else if (kind == ProviderKind.google) {
         final isVertex = config.vertexAI == true;
-        final isVertexClaude =
-            isVertex && modelId.toLowerCase().startsWith('claude-');
-        if (isVertexClaude) {
+        if (config.isVertexClaude(modelId)) {
           yield* sendGoogleVertexClaudeStream(
             client: client,
             config: config,

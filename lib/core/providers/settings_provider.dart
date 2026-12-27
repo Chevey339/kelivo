@@ -36,6 +36,7 @@ import '../services/logging/context_logger.dart';
 import '../services/logging/flutter_logger.dart';
 import '../services/learning_mode_store.dart';
 import '../models/api_keys.dart';
+import '../utils/provider_url.dart';
 import '../models/avatar_config.dart';
 import '../models/backup.dart';
 import '../models/backup_encryption_algorithm.dart';
@@ -6031,8 +6032,8 @@ Requirements:
     if (config == null || modelId.isEmpty) return null;
     return resolveUsagePrice(
       ModelSpecResolver.instance.spec(config, modelId).pricing,
-      claude: config.kind == ProviderKind.claude,
-      priceRate: config.priceRate,
+      claude: config.forModelProtocol(modelId).kind == ProviderKind.claude,
+      priceRate: config.priceRateForModel(modelId),
       topUpRate: config.topUpRate,
       topUpCurrency: config.topUpCurrency,
       currency: usageCurrency,
@@ -8126,10 +8127,13 @@ class ProviderConfig {
   // Keep user choices separate from the catalog refreshed by OAuth discovery.
   // Retain disabled IDs even if a model temporarily disappears from that catalog.
   final Set<String> disabledModels;
-  Iterable<String> get enabledModels =>
-      models.where((id) => !disabledModels.contains(id));
+  Iterable<String> get enabledModels => models.where(
+    (id) => !disabledModels.contains(id) && isModelGroupEnabled(id),
+  );
   bool isModelEnabled(String modelId) =>
-      models.contains(modelId) && !disabledModels.contains(modelId);
+      models.contains(modelId) &&
+      !disabledModels.contains(modelId) &&
+      isModelGroupEnabled(modelId);
   // Per-model overrides (by logical model key).
   // Each entry may point to an upstream/vendor model id via `apiModelId` so that
   // multiple logical models can share the same backend model with different params.
@@ -8152,6 +8156,7 @@ class ProviderConfig {
       route.useResponseApi,
       route.location,
       route.projectId,
+      if (modelGroupId(modelId).isNotEmpty) modelGroupId(modelId),
       upstream,
     ]);
   }
@@ -8197,6 +8202,64 @@ class ProviderConfig {
   // Multi-key mode
   final bool? multiKeyEnabled; // default false
   final List<ApiKeyConfig>? apiKeys; // when enabled
+  final List<ApiKeyGroup> keyGroups;
+  final String? dismissedKeySplit;
+  late final Map<String, ApiKeyGroup> groupsById = {
+    '': const ApiKeyGroup(),
+    for (final group in keyGroups) group.id: group,
+  };
+  bool get hasKeyGroups => multiKeyEnabled == true && groupsById.length > 1;
+  bool get showKeyGroupSettings =>
+      hasKeyGroups ||
+      keyGroups.any(
+        (g) =>
+            g.id.isEmpty &&
+            (!g.enabled || g.name.isNotEmpty || g.priceRate != null),
+      );
+
+  String modelGroupId(String modelId) {
+    final raw = modelOverrides[modelId];
+    return raw is Map && raw['keyGroupId'] is String
+        ? raw['keyGroupId'] as String
+        : '';
+  }
+
+  bool isModelGroupEnabled(String modelId) {
+    if (keyGroups.isEmpty && modelOverrides.isEmpty) return true;
+    final id = modelGroupId(modelId);
+    if (multiKeyEnabled != true) return id.isEmpty;
+    return groupsById[id]?.enabled == true;
+  }
+
+  String? modelGroupName(String modelId) {
+    if (!hasKeyGroups) return null;
+    final id = modelGroupId(modelId);
+    return id.isEmpty ? null : groupsById[id]?.name;
+  }
+
+  double priceRateForModel(String modelId) =>
+      multiKeyEnabled != true || keyGroups.isEmpty
+      ? priceRate
+      : groupsById[modelGroupId(modelId)]?.priceRate ?? priceRate;
+
+  bool isVertexClaude(String modelId) =>
+      vertexAI == true &&
+      googleRequestModelId(
+        this,
+        upstreamId(modelId),
+      ).toLowerCase().startsWith('claude-');
+
+  String upstreamId(String modelId) {
+    final raw = modelOverrides[modelId];
+    return raw is Map
+        ? ModelSpecOverride.readApiModelId(raw) ?? modelId
+        : modelId;
+  }
+
+  // Request-only origin. A model-specific wire format must never change
+  // which /models catalog supplies its capabilities and prices.
+  final ({ProviderKind kind, String baseUrl})? modelListOrigin;
+
   final KeyManagementConfig? keyManagement;
   // AIhubmix promo header opt-in
   final bool? aihubmixAppCodeEnabled;
@@ -8302,6 +8365,9 @@ class ProviderConfig {
     this.avatarMonochrome = false,
     this.multiKeyEnabled,
     this.apiKeys,
+    this.keyGroups = const [],
+    this.dismissedKeySplit,
+    this.modelListOrigin,
     this.keyManagement,
     this.aihubmixAppCodeEnabled,
     this.balanceMode = BalanceMode.automatic,
@@ -8320,14 +8386,67 @@ class ProviderConfig {
   // Sentinel for copyWith nullability control (allow explicit null set)
   static const Object _sentinel = Object();
 
-  /// Resolve a model's wire protocol before assembling history or sending it.
-  ProviderConfig forModelProtocol(String modelId) {
-    if (oauthProvider == OAuthProvider.kimi &&
-        (modelOverrides[modelId] as Map?)?['oauthProtocol'] == 'anthropic' &&
-        providerType != ProviderKind.claude) {
-      return copyWith(providerType: ProviderKind.claude);
+  bool get supportsChatProtocols =>
+      !isOAuth && !(kind == ProviderKind.google && vertexAI == true) && !isFal;
+
+  late final int differentProtocolCount = models.where((id) {
+    final protocol = modelProtocol(id);
+    return protocol != null && protocol != defaultProtocol;
+  }).length;
+  late final bool hasClaudeModels =
+      supportsChatProtocols &&
+      models.any((id) => modelProtocol(id) == ChatProtocol.anthropic);
+
+  ChatProtocol get defaultProtocol => switch (kind) {
+    ProviderKind.openai =>
+      useResponseApi == true ? ChatProtocol.responses : ChatProtocol.openai,
+    ProviderKind.claude => ChatProtocol.anthropic,
+    ProviderKind.google => ChatProtocol.gemini,
+  };
+
+  ChatProtocol? modelProtocol(String modelId) {
+    final raw = modelOverrides[modelId];
+    if (raw is! Map || raw['apiProtocol'] == null) return null;
+    final protocol = ChatProtocol.parse(raw['apiProtocol']);
+    if (oauthProvider == OAuthProvider.kimi) return protocol;
+    if (!supportsChatProtocols ||
+        (raw['type'] != null && raw['type'] != 'chat')) {
+      return null;
     }
-    return this;
+    return protocol;
+  }
+
+  /// Resolve once per protocol, sharing the immutable models, keys and options.
+  /// The common case (no override) returns the original config untouched.
+  ProviderConfig forModelProtocol(String modelId) =>
+      forProtocol(modelProtocol(modelId));
+
+  late final _protocolRoutes = <ChatProtocol, ProviderConfig>{};
+
+  ProviderConfig forProtocol(ChatProtocol? protocol) {
+    if (protocol == null || protocol == defaultProtocol) return this;
+    if (oauthProvider == OAuthProvider.kimi) {
+      return protocol == ChatProtocol.anthropic
+          ? copyWith(providerType: ProviderKind.claude)
+          : this;
+    }
+    if (!supportsChatProtocols) return this;
+    return _protocolRoutes[protocol] ??= _protocolRoute(protocol);
+  }
+
+  ProviderConfig _protocolRoute(ChatProtocol protocol) {
+    final target = switch (protocol) {
+      ChatProtocol.openai || ChatProtocol.responses => ProviderKind.openai,
+      ChatProtocol.anthropic => ProviderKind.claude,
+      ChatProtocol.gemini => ProviderKind.google,
+    };
+    return copyWith(
+      providerType: target,
+      vertexAI: false,
+      useResponseApi: protocol == ChatProtocol.responses,
+      baseUrl: protocolBaseUrl(baseUrl, target),
+      modelListOrigin: (kind: kind, baseUrl: baseUrl),
+    );
   }
 
   ProviderConfig copyWith({
@@ -8371,6 +8490,9 @@ class ProviderConfig {
     bool? avatarMonochrome,
     bool? multiKeyEnabled,
     List<ApiKeyConfig>? apiKeys,
+    List<ApiKeyGroup>? keyGroups,
+    String? dismissedKeySplit,
+    ({ProviderKind kind, String baseUrl})? modelListOrigin,
     KeyManagementConfig? keyManagement,
     bool? aihubmixAppCodeEnabled,
     BalanceMode? balanceMode,
@@ -8439,6 +8561,9 @@ class ProviderConfig {
     avatarMonochrome: avatarMonochrome ?? this.avatarMonochrome,
     multiKeyEnabled: multiKeyEnabled ?? this.multiKeyEnabled,
     apiKeys: apiKeys ?? this.apiKeys,
+    keyGroups: keyGroups ?? this.keyGroups,
+    dismissedKeySplit: dismissedKeySplit ?? this.dismissedKeySplit,
+    modelListOrigin: modelListOrigin ?? this.modelListOrigin,
     keyManagement: keyManagement ?? this.keyManagement,
     aihubmixAppCodeEnabled:
         aihubmixAppCodeEnabled ?? this.aihubmixAppCodeEnabled,
@@ -8510,6 +8635,9 @@ class ProviderConfig {
     'avatarValue': avatarValue,
     'avatarMonochrome': avatarMonochrome,
     'multiKeyEnabled': multiKeyEnabled,
+    if (keyGroups.isNotEmpty)
+      'keyGroups': [for (final group in keyGroups) group.toJson()],
+    if (dismissedKeySplit != null) 'dismissedKeySplit': dismissedKeySplit,
     'apiKeys': apiKeys?.map((e) => e.toJson()).toList(),
     'keyManagement': keyManagement?.toJson(),
     'aihubmixAppCodeEnabled': aihubmixAppCodeEnabled,
@@ -8605,6 +8733,13 @@ class ProviderConfig {
     avatarValue: json['avatarValue'] as String?,
     avatarMonochrome: json['avatarMonochrome'] == true,
     multiKeyEnabled: json['multiKeyEnabled'] as bool?,
+    keyGroups:
+        (json['keyGroups'] as List?)
+            ?.whereType<Map>()
+            .map(ApiKeyGroup.fromJson)
+            .toList() ??
+        const [],
+    dismissedKeySplit: json['dismissedKeySplit'] as String?,
     apiKeys: (json['apiKeys'] as List?)
         ?.whereType<Map>()
         .map((e) => ApiKeyConfig.fromJson(e.cast<String, dynamic>()))

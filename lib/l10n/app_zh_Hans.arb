@@ -7682,5 +7682,126 @@
   "chatArchiveEmpty": "暂无已归档对话",
   "chatArchiveFailed": "无法更新归档，请重试。",
   "chatArchiveBusy": "请等对话回复完成后再归档。",
-  "chatArchiveOpenHint": "此对话已归档，请先在设置里的「已归档对话」中恢复。"
+  "chatArchiveOpenHint": "此对话已归档，请先在设置里的「已归档对话」中恢复。",
+  "modelApiProtocol": "接口协议",
+  "modelProtocolAuto": "自动 · 跟随供应商",
+  "modelProtocolHint": "默认跟随供应商。同一个地址还提供别的接口时，可以只给这个模型换一种。",
+  "modelProtocolSupported": "中转站支持",
+  "modelProtocolSupportHint": "中转站声明的接口不一定适用于当前 Key 分组，请以连接测试为准。",
+  "modelProtocolFromRelay": "按中转站声明设置",
+  "modelProtocolApplied": "{count} 个模型已按中转站声明设置接口",
+  "@modelProtocolApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolUpdated": "已修改 {count} 个模型的接口",
+  "@modelProtocolUpdated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolDefaultHint": "这是默认接口。个别模型需要别的接口时，可以在模型设置里单独指定。",
+  "modelProtocolDifferent": "这是默认接口，已有 {count} 个模型使用其他接口。",
+  "@modelProtocolDifferent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolFailure": "这个模型单独指定了 {protocol} 接口，请确认当前地址支持该接口。",
+  "@modelProtocolFailure": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "modelProtocolReset": "改回自动",
+  "modelProtocolUrl": "请求地址",
+  "keyGroupTitle": "Key 分组",
+  "keyGroupDefault": "默认分组",
+  "keyGroupNew": "新建分组",
+  "keyGroupSettings": "分组设置",
+  "keyGroupName": "分组名称",
+  "keyGroupRateHint": "只影响费用统计。不填就用供应商的倍率。",
+  "keyGroupEnabled": "启用此分组",
+  "keyGroupEnabledHint": "关掉后，它的模型不出现在选模型的列表里。",
+  "keyGroupHint": "同一分组的 Key 轮换使用。价格不同的 Key 请放进不同分组，不会混用。",
+  "keyGroupSummary": "{models} 个模型 · {keys} 个 Key",
+  "@keyGroupSummary": {
+    "placeholders": {
+      "models": {
+        "type": "int"
+      },
+      "keys": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupInUse": "删除分组前请先移走或删除组里的 Key 和模型。当前有 {count} 个模型在用它。",
+  "@keyGroupInUse": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupNoModel": "请先给「{group}」添加模型，再检测这个分组的 Key。",
+  "@keyGroupNoModel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupUnavailable": "「{group}」没有可用的 Key，请检查分组和 Key 状态。",
+  "@keyGroupUnavailable": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupAll": "全部分组",
+  "keyGroupSearch": "搜索模型、供应商或分组",
+  "keyGroupFetchFailed": "没获取到「{group}」的模型列表，所以下面没有它。",
+  "@keyGroupFetchFailed": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupKept": "你之前添加的 {count} 个还在，可以照常使用。",
+  "@keyGroupKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupSplitTitle": "这些 Key 要分成 {count} 组吗？",
+  "@keyGroupSplitTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupSplitHint": "「{group}」里的 Key 能用的模型不一样，混在一起轮换可能时好时坏。分开后，已添加的模型会归到第一个匹配的分组。",
+  "@keyGroupSplitHint": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupSplit": "分开",
+  "keyGroupKeep": "先不分"
 }

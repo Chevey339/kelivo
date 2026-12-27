@@ -549,7 +549,11 @@ class ModelSpecResolver {
           ? SpecSource.guess
           : SpecSource.catalog;
     }
-    final discovered = _ollama.lookup(cfg, upstreamId);
+    final discovered = _ollama.lookup(
+      cfg,
+      upstreamId,
+      groupId: cfg.modelGroupId(modelKey),
+    );
     if (discovered != null) {
       base = discovered.applyTo(base);
       if (base.type == ModelType.chat) {
@@ -649,6 +653,7 @@ class ModelSpecResolver {
   static int _fingerprint(ProviderConfig cfg, String? displayName) {
     return Object.hash(
       cfg.baseUrl,
+      cfg.modelListOrigin,
       cfg.defaultContextWindow,
       cfg.learnedContextWindows,
       cfg.providerType,

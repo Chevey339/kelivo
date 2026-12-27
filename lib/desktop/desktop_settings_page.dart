@@ -1,5 +1,6 @@
 import '../features/chat/widgets/compression_settings_page.dart';
 import '../features/provider/widgets/provider_pricing_form.dart';
+import '../features/provider/widgets/key_group_forms.dart';
 import '../features/provider/widgets/request_budget_settings.dart';
 import '../features/home/widgets/model_icon.dart';
 import '../core/models/avatar_config.dart';
@@ -7,7 +8,9 @@ import '../features/provider/widgets/avatar_input_dialog.dart';
 import '../core/utils/provider_url.dart';
 import '../features/provider/utils/provider_model_search.dart';
 import '../features/provider/utils/provider_test_failure.dart';
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import '../features/provider/widgets/provider_test_details.dart';
+import '../features/provider/widgets/model_protocol.dart';
 import '../features/provider/utils/provider_url_editor.dart';
 import '../features/provider/widgets/provider_input_row.dart';
 import '../features/provider/widgets/fal_catalog_notice.dart';

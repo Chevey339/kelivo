@@ -21857,4 +21857,174 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get chatArchiveOpenHint =>
       'Bu sohbeti açmak için Ayarlar → Arşivlenmiş sohbetler bölümünde geri yükleyin.';
+
+  @override
+  String get modelApiProtocol => 'API protokolü';
+
+  @override
+  String get modelProtocolAuto => 'Otomatik · Sağlayıcıyı takip et';
+
+  @override
+  String get modelProtocolHint =>
+      'Başka bir API seçmezseniz sağlayıcı varsayılanı kullanılır. Aynı adreste başka bir API de sunuluyorsa yalnızca bu model için farklı bir API seçebilirsiniz.';
+
+  @override
+  String get modelProtocolSupported => 'Aktarma sunucusu destekliyor';
+
+  @override
+  String get modelProtocolSupportHint =>
+      'Aktarma sunucusunun bildirdiği API\'ler anahtar grubunuza bağlı olabilir. Kullanmadan önce bağlantıyı test edin.';
+
+  @override
+  String get modelProtocolFromRelay =>
+      'Aktarma sunucusunun bildirimlerini kullan';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count modelin API\'si aktarma bildirimlerine göre ayarlandı',
+      one: 'Bir modelin API\'si aktarma bildirimine göre ayarlandı',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count modelin API\'si güncellendi',
+      one: 'Bir modelin API\'si güncellendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      'Bu varsayılan API\'dir. Her modelin ayarlarından farklı bir API seçebilirsiniz.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count model farklı bir API kullanıyor.',
+      one: 'Bir model farklı bir API kullanıyor.',
+    );
+    return 'Bu varsayılan API\'dir. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return 'Bu model özel bir $protocol API\'si kullanıyor. Adresin bu API\'yi desteklediğinden emin olun.';
+  }
+
+  @override
+  String get modelProtocolReset => 'Otomatiğe geri dön';
+
+  @override
+  String get modelProtocolUrl => 'İstek URL\'si';
+
+  @override
+  String get keyGroupTitle => 'Anahtar grubu';
+
+  @override
+  String get keyGroupDefault => 'Varsayılan grup';
+
+  @override
+  String get keyGroupNew => 'Yeni grup';
+
+  @override
+  String get keyGroupSettings => 'Grup ayarları';
+
+  @override
+  String get keyGroupName => 'Grup adı';
+
+  @override
+  String get keyGroupRateHint =>
+      'Yalnızca maliyet tahminlerini etkiler. Sağlayıcı oranını kullanmak için boş bırakın.';
+
+  @override
+  String get keyGroupEnabled => 'Grubu etkinleştir';
+
+  @override
+  String get keyGroupEnabledHint =>
+      'Kapalıyken bu grubun modelleri model seçicide görünmez.';
+
+  @override
+  String get keyGroupHint =>
+      'Anahtarlar grup içinde sırayla kullanılır. Fiyatları farklı anahtarları ayrı gruplara koyun.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models model',
+      one: '1 model',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys anahtar',
+      one: '1 anahtar',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return 'Bu grubu silmeden önce anahtarları ve modelleri taşıyın veya kaldırın. Kullanan modeller: $count.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return 'Anahtarlarını test etmeden önce $group grubuna bir model ekleyin.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '$group grubunda kullanılabilir API anahtarı yok. Grubu ve anahtarlarını kontrol edin.';
+  }
+
+  @override
+  String get keyGroupAll => 'Tüm gruplar';
+
+  @override
+  String get keyGroupSearch => 'Model, sağlayıcı veya anahtar grubu ara';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '$group grubunun model listesi yüklenemedi, bu yüzden aşağıda görünmüyor.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Daha önce eklediğiniz $count modeli kullanmaya devam edebilirsiniz.',
+      one: 'Daha önce eklediğiniz modeli kullanmaya devam edebilirsiniz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return 'Bu anahtarlar $count gruba ayrılsın mı?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '$group grubundaki anahtarlar farklı model listeleri döndürdü. Bunları birlikte sırayla kullanmak hatalara yol açabilir. Mevcut modeller ilk eşleşen gruba taşınır.';
+  }
+
+  @override
+  String get keyGroupSplit => 'Anahtarları ayır';
+
+  @override
+  String get keyGroupKeep => 'Birlikte tut';
 }

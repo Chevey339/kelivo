@@ -21736,4 +21736,172 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chatArchiveOpenHint =>
       'Restore this chat in Settings → Archived chats to open it.';
+
+  @override
+  String get modelApiProtocol => 'API protocol';
+
+  @override
+  String get modelProtocolAuto => 'Auto · Follow provider';
+
+  @override
+  String get modelProtocolHint =>
+      'Uses the provider default unless you select another API at the same address.';
+
+  @override
+  String get modelProtocolSupported => 'Listed by relay';
+
+  @override
+  String get modelProtocolSupportHint =>
+      'Listed APIs may depend on your key group. Check the connection before use.';
+
+  @override
+  String get modelProtocolFromRelay => 'Use the relay’s declarations';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Set the API for $count models using relay declarations',
+      one: 'Set the API for one model using the relay’s declaration',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Updated the API for $count models',
+      one: 'Updated the API for one model',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      'This is the default API. You can choose a different API in each model’s settings.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models use a different API.',
+      one: 'One model uses a different API.',
+    );
+    return 'This is the default API. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return 'This model uses a custom $protocol API. Check that the address supports it.';
+  }
+
+  @override
+  String get modelProtocolReset => 'Switch back to Auto';
+
+  @override
+  String get modelProtocolUrl => 'Request URL';
+
+  @override
+  String get keyGroupTitle => 'Key group';
+
+  @override
+  String get keyGroupDefault => 'Default group';
+
+  @override
+  String get keyGroupNew => 'New group';
+
+  @override
+  String get keyGroupSettings => 'Group settings';
+
+  @override
+  String get keyGroupName => 'Group name';
+
+  @override
+  String get keyGroupRateHint =>
+      'Only affects cost estimates. Leave blank to use the provider rate.';
+
+  @override
+  String get keyGroupEnabled => 'Enable group';
+
+  @override
+  String get keyGroupEnabledHint =>
+      'When off, this group’s models are hidden in the model picker.';
+
+  @override
+  String get keyGroupHint =>
+      'Keys rotate within a group. Put keys with different prices in separate groups.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models models',
+      one: '1 model',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys keys',
+      one: '1 key',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return 'Move or remove the keys and models before deleting this group. Models using it: $count.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return 'Add a model to $group before testing its keys.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return 'No available API key in $group. Check the group and its keys.';
+  }
+
+  @override
+  String get keyGroupAll => 'All groups';
+
+  @override
+  String get keyGroupSearch => 'Search models, providers or key groups';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return 'Couldn’t load the model list for $group, so it’s missing below.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can still use the $count models you added earlier.',
+      one: 'You can still use the model you added earlier.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return 'Split these keys into $count groups?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return 'Keys in $group returned different model lists. Rotating them together can cause failures. Existing models will go to the first matching group.';
+  }
+
+  @override
+  String get keyGroupSplit => 'Split keys';
+
+  @override
+  String get keyGroupKeep => 'Keep together';
 }

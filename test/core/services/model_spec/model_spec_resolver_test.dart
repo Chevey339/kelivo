@@ -57,7 +57,7 @@ void main() {
           oauthProvider: OAuthProvider.kimi,
           modelOverrides: const {
             'alias': {
-              'oauthProtocol': 'anthropic',
+              'apiProtocol': 'anthropic',
               'apiModelId': 'kimi-for-coding',
             },
           },
@@ -899,8 +899,8 @@ void main() {
         final config = _openai().copyWith(
           oauthProvider: OAuthProvider.kimi,
           modelOverrides: {
-            'kimi-for-coding': {'oauthProtocol': 'anthropic'},
-            'kimi-k2.5': {'oauthProtocol': 'openai'},
+            'kimi-for-coding': {'apiProtocol': 'anthropic'},
+            'kimi-k2.5': {'apiProtocol': 'openai'},
           },
         );
         expect(
@@ -913,7 +913,11 @@ void main() {
         final ordinary = _openai().copyWith(
           modelOverrides: config.modelOverrides,
         );
-        expect(ordinary.forModelProtocol('kimi-for-coding'), same(ordinary));
+        expect(
+          ordinary.forModelProtocol('kimi-for-coding').kind,
+          ProviderKind.claude,
+        );
+        expect(ordinary.forModelProtocol('unknown'), same(ordinary));
       },
     );
 

@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../icons/lucide_adapter.dart';
-import '../../../core/providers/model_provider.dart';
+import '../widgets/key_group_forms.dart';
 import '../../../core/models/api_keys.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../model/widgets/model_select_sheet.dart';
 import '../../../shared/widgets/ios_switch.dart';
-import '../../../shared/widgets/ios_tile_button.dart';
 import '../../../core/services/haptics.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
@@ -157,7 +156,16 @@ class _MultiKeyManagerPageState extends State<MultiKeyManagerPage> {
             ],
           ),
           const SizedBox(height: 12),
-          _keysList(context, apiKeys),
+          if (cfg.showKeyGroupSettings)
+            for (final group in cfg.groupsById.values) ...[
+              KeyGroupHeader(config: cfg, group: group, desktop: false),
+              _keysList(
+                context,
+                apiKeys.where((k) => k.groupId == group.id).toList(),
+              ),
+            ]
+          else
+            _keysList(context, apiKeys),
         ],
       ),
     );
@@ -459,6 +467,10 @@ class _MultiKeyManagerPageState extends State<MultiKeyManagerPage> {
         final cur = List<ApiKeyConfig>.from(
           latest.apiKeys ?? const <ApiKeyConfig>[],
         );
+        if (!latest.groupsById.containsKey(removed.groupId) ||
+            cur.any((k) => k.key == removed.key)) {
+          return;
+        }
         final insertIndex = idx <= cur.length ? idx : cur.length;
         cur.insert(insertIndex, removed);
         await settings.setProviderConfig(
@@ -477,118 +489,34 @@ class _MultiKeyManagerPageState extends State<MultiKeyManagerPage> {
   }
 
   Future<void> _editKey(ApiKeyConfig k) async {
-    final settings = context.read<SettingsProvider>();
-    final l10n = AppLocalizations.of(context)!;
-    final updated = await _showEditKeySheet(k);
-    if (updated == null) {
-      return;
-    }
-    // Optional: prevent duplicate keys if key changed
-    final cfg = settings.getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
-    final list = List<ApiKeyConfig>.from(cfg.apiKeys ?? const <ApiKeyConfig>[]);
-    final duplicate = list.any(
-      (e) => e.id != k.id && e.key.trim() == updated.key.trim(),
-    );
-    if (duplicate) {
-      if (!mounted) {
-        return;
-      }
-      showAppSnackBar(
-        context,
-        message: l10n.multiKeyPageDuplicateKeyWarning,
-        type: NotificationType.warning,
-      );
-      return;
-    }
-    await _updateKey(updated);
+    await editProviderKeys(context, widget.providerKey, desktop: false, key: k);
   }
 
   Future<void> _onAddKeys() async {
-    final l10n = AppLocalizations.of(context)!;
-    final settings = context.read<SettingsProvider>();
-    final added = await _showAddKeysSheet();
-    if (added == null) {
-      return;
-    }
-    final cfg = settings.getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
-    final existing = (cfg.apiKeys ?? const <ApiKeyConfig>[]);
-    final existingSet = existing.map((e) => e.key.trim()).toSet();
-    final unique = <String>[];
-    for (final k in added) {
-      if (k.isEmpty) continue;
-      if (!existingSet.contains(k)) unique.add(k);
-    }
-    if (unique.isEmpty) {
-      if (!mounted) {
-        return;
-      }
-      showAppSnackBar(context, message: l10n.multiKeyPageImportedSnackbar(0));
-      return;
-    }
-    final newKeys = [
-      ...existing,
-      for (final s in unique) ApiKeyConfig.create(s),
-    ];
-    await settings.setProviderConfig(
-      widget.providerKey,
-      cfg.copyWith(apiKeys: newKeys, multiKeyEnabled: true),
-    );
-    if (!mounted) return;
-    showAppSnackBar(
+    final added = await editProviderKeys(
       context,
-      message: l10n.multiKeyPageImportedSnackbar(unique.length),
-      type: NotificationType.success,
+      widget.providerKey,
+      desktop: false,
     );
-
-    // Auto-detect imported keys
-    await _detectOnly(keys: unique);
+    if (!mounted || added == null || added.isEmpty) return;
+    await testProviderKeys(
+      context,
+      widget.providerKey,
+      added,
+      _detectModelId ?? '',
+    );
   }
 
   Future<void> _onTestSingleKey(ApiKeyConfig key) async {
     if (_detecting || _testingKeyId != null) return;
-    final settings = context.read<SettingsProvider>();
-    final cfg = settings.getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
-    final models = cfg.models;
-    if (_detectModelId == null) {
-      if (models.isEmpty) {
-        if (!mounted) return;
-        showAppSnackBar(
-          context,
-          message: AppLocalizations.of(context)!.multiKeyPagePleaseAddModel,
-          type: NotificationType.warning,
-        );
-        return;
-      }
-      _detectModelId = models.first;
-    }
     setState(() => _testingKeyId = key.id);
     try {
-      final list = List<ApiKeyConfig>.from(
-        cfg.apiKeys ?? const <ApiKeyConfig>[],
-      );
-      final toTest = list.where((e) => e.id == key.id).toList();
-      await _testKeysAndSave(list, toTest, _detectModelId!);
+      await testProviderKeys(context, widget.providerKey, [
+        key,
+      ], _detectModelId ?? '');
     } finally {
       if (mounted) setState(() => _testingKeyId = null);
     }
-  }
-
-  List<String> _splitKeys(String raw) {
-    final s = raw.replaceAll(',', ' ').trim();
-    return s
-        .split(RegExp(r'\s+'))
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
   }
 
   Future<void> _onDetect() async {
@@ -598,22 +526,14 @@ class _MultiKeyManagerPageState extends State<MultiKeyManagerPage> {
       widget.providerKey,
       defaultName: widget.providerDisplayName,
     );
-    final models = cfg.models;
-    if (_detectModelId == null) {
-      if (models.isEmpty) {
-        if (!mounted) return;
-        showAppSnackBar(
-          context,
-          message: AppLocalizations.of(context)!.multiKeyPagePleaseAddModel,
-          type: NotificationType.warning,
-        );
-        return;
-      }
-      _detectModelId = models.first;
-    }
     setState(() => _detecting = true);
     try {
-      await _detectAllForModel(_detectModelId!);
+      await testProviderKeys(
+        context,
+        widget.providerKey,
+        cfg.apiKeys ?? const [],
+        _detectModelId ?? '',
+      );
     } finally {
       if (mounted) setState(() => _detecting = false);
     }
@@ -626,7 +546,7 @@ class _MultiKeyManagerPageState extends State<MultiKeyManagerPage> {
       initialProviderKey: _detectModelId == null ? null : widget.providerKey,
       initialModelId: _detectModelId,
     );
-    if (sel != null) {
+    if (mounted && sel != null) {
       setState(() => _detectModelId = sel.modelId);
     }
   }
@@ -783,396 +703,6 @@ class _MultiKeyManagerPageState extends State<MultiKeyManagerPage> {
         widget.providerKey,
         old.copyWith(keyManagement: km),
       );
-    }
-  }
-
-  Future<List<String>?> _showAddKeysSheet() async {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final inputCtrl = TextEditingController();
-    final result = await showModalBottomSheet<List<String>?>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.overlaySurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 12,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: cs.onSurface.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 36,
-                  child: Stack(
-                    children: [
-                      Align(
-                        alignment: Alignment.center,
-                        child: Text(
-                          l10n.multiKeyPageAdd,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: AppFontWeights.semibold,
-                          ),
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _TactileIconButton(
-                          icon: Lucide.X,
-                          color: cs.onSurface,
-                          onTap: () => Navigator.of(ctx).maybePop(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: inputCtrl,
-                  minLines: 3,
-                  maxLines: 6,
-                  decoration: InputDecoration(
-                    hintText: l10n.multiKeyPageAddHint,
-                    filled: true,
-                    fillColor: context.appColors.surfaceCard,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.primary.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: IosTileButton(
-                    label: l10n.multiKeyPageAdd,
-                    icon: Lucide.Plus,
-                    backgroundColor: cs.primary,
-                    onTap: () =>
-                        Navigator.of(ctx).pop(_splitKeys(inputCtrl.text)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    return result;
-  }
-
-  Future<ApiKeyConfig?> _showEditKeySheet(ApiKeyConfig k) async {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final aliasCtrl = TextEditingController(text: k.name ?? '');
-    final keyCtrl = TextEditingController(text: k.key);
-    final priCtrl = TextEditingController(text: k.priority.toString());
-    final updated = await showModalBottomSheet<ApiKeyConfig?>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.overlaySurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 12,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: cs.onSurface.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 36,
-                  child: Stack(
-                    children: [
-                      Align(
-                        alignment: Alignment.center,
-                        child: Text(
-                          l10n.multiKeyPageEdit,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: AppFontWeights.semibold,
-                          ),
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _TactileIconButton(
-                          icon: Lucide.X,
-                          color: cs.onSurface,
-                          onTap: () => Navigator.of(ctx).maybePop(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: aliasCtrl,
-                  decoration: InputDecoration(
-                    hintText: l10n.multiKeyPageAlias,
-                    filled: true,
-                    fillColor: context.appColors.surfaceCard,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.primary.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: keyCtrl,
-                  decoration: InputDecoration(
-                    hintText: l10n.multiKeyPageKey,
-                    filled: true,
-                    fillColor: context.appColors.surfaceCard,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.primary.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: priCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: l10n.multiKeyPagePriority,
-                    filled: true,
-                    fillColor: context.appColors.surfaceCard,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: cs.primary.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: IosTileButton(
-                    label: l10n.multiKeyPageSave,
-                    icon: Lucide.Check,
-                    backgroundColor: cs.primary,
-                    onTap: () {
-                      final p = int.tryParse(priCtrl.text.trim()) ?? k.priority;
-                      final clamped = p.clamp(1, 10);
-                      Navigator.of(ctx).pop(
-                        k.copyWith(
-                          name: aliasCtrl.text.trim().isEmpty
-                              ? null
-                              : aliasCtrl.text.trim(),
-                          key: keyCtrl.text.trim(),
-                          priority: clamped,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    return updated;
-  }
-
-  Future<void> _detectOnly({required List<String> keys}) async {
-    final cfg = context.read<SettingsProvider>().getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
-    final models = cfg.models;
-    if (_detectModelId == null) {
-      if (models.isEmpty) {
-        showAppSnackBar(
-          context,
-          message: AppLocalizations.of(context)!.multiKeyPagePleaseAddModel,
-          type: NotificationType.warning,
-        );
-        return;
-      }
-      _detectModelId = models.first;
-    }
-    final list = List<ApiKeyConfig>.from(cfg.apiKeys ?? const <ApiKeyConfig>[]);
-    final toTest = list.where((e) => keys.contains(e.key)).toList();
-    await _testKeysAndSave(list, toTest, _detectModelId!);
-  }
-
-  Future<void> _detectAllForModel(String modelId) async {
-    final settings = context.read<SettingsProvider>();
-    final cfg = settings.getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
-    final list = List<ApiKeyConfig>.from(cfg.apiKeys ?? const <ApiKeyConfig>[]);
-    await _testKeysAndSave(list, list, modelId);
-  }
-
-  Future<void> _testKeysAndSave(
-    List<ApiKeyConfig> fullList,
-    List<ApiKeyConfig> toTest,
-    String modelId,
-  ) async {
-    final settings = context.read<SettingsProvider>();
-    final base = settings.getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
-    final out = List<ApiKeyConfig>.from(fullList);
-    for (int i = 0; i < toTest.length; i++) {
-      final k = toTest[i];
-      final ok = await _testSingleKey(base, modelId, k);
-      final idx = out.indexWhere((e) => e.id == k.id);
-      if (idx >= 0) {
-        out[idx] = k.copyWith(
-          status: ok ? ApiKeyStatus.active : ApiKeyStatus.error,
-          usage: k.usage.copyWith(
-            totalRequests: k.usage.totalRequests + 1,
-            successfulRequests: k.usage.successfulRequests + (ok ? 1 : 0),
-            failedRequests: k.usage.failedRequests + (ok ? 0 : 1),
-            consecutiveFailures: ok ? 0 : (k.usage.consecutiveFailures + 1),
-            lastUsed: DateTime.now().millisecondsSinceEpoch,
-          ),
-          lastError: ok ? null : 'Test failed',
-          updatedAt: DateTime.now().millisecondsSinceEpoch,
-        );
-      }
-      // Small delay between tests for UX
-      await Future.delayed(const Duration(milliseconds: 120));
-    }
-    await settings.setProviderConfig(
-      widget.providerKey,
-      base.copyWith(apiKeys: out),
-    );
-  }
-
-  Future<bool> _testSingleKey(
-    ProviderConfig baseCfg,
-    String modelId,
-    ApiKeyConfig key,
-  ) async {
-    try {
-      final cfg2 = baseCfg.copyWith(
-        apiKey: key.key,
-        multiKeyEnabled: false,
-        apiKeys: const [],
-      );
-      await ProviderManager.testConnection(cfg2, modelId);
-      return true;
-    } catch (_) {
-      return false;
     }
   }
 }

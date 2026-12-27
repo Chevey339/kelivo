@@ -703,7 +703,7 @@ void main() {
       models: ['grok-4.20-0309-reasoning', 'grok-4.20-0309-non-reasoning'],
       modelOverrides: {
         'grok-4.20-0309-reasoning': {
-          'oauthProtocol': 'openai',
+          'apiProtocol': 'openai',
           'abilities': ['tool', 'reasoning'],
           'reasoning': {
             'dialect': 'openaiResponsesReasoning',
@@ -1155,7 +1155,7 @@ void main() {
   }
 
   const anthropicMetadata = <String, dynamic>{
-    'oauthProtocol': 'anthropic',
+    'apiProtocol': 'anthropic',
     'reasoning': {
       'dialect': 'anthropicBudget',
       'levels': ['low', 'medium', 'high'],
@@ -1163,7 +1163,7 @@ void main() {
     },
   };
   const openaiMetadata = <String, dynamic>{
-    'oauthProtocol': 'openai',
+    'apiProtocol': 'openai',
     'reasoning': {
       'dialect': 'kimiThinking',
       'levels': ['low', 'high'],
@@ -1181,7 +1181,7 @@ void main() {
   for (final desktop in [false, true]) {
     for (final metadata in [anthropicMetadata, openaiMetadata]) {
       testWidgets(
-        'model Confirm preserves ${metadata['oauthProtocol']} OAuth metadata desktop=$desktop',
+        'model Confirm preserves ${metadata['apiProtocol']} OAuth metadata desktop=$desktop',
         (tester) async {
           await openModelEditor(tester, desktop: desktop, metadata: metadata);
           await confirmModelEditor(tester, desktop: desktop);

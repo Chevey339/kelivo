@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/models/provider_oauth.dart';
+import 'package:Kelivo/core/models/api_keys.dart';
+import 'package:Kelivo/features/home/utils/model_display_helper.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/models/model_spec.dart';
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
@@ -278,6 +280,66 @@ Future<void> _dismissModelSelector(WidgetTester tester) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final twoLine in [false, true]) {
+    testWidgets(
+      'key group search selects the logical route and hides disabled favorites twoLine=$twoLine',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(twoLine ? 390 : 1080, 840);
+        addTearDown(tester.view.reset);
+        final settings = await _settingsForRail(1);
+        addTearDown(settings.dispose);
+        const provider = 'p-0';
+        final cfg =
+            _providerConfig(provider, 'Relay', [
+              'writer',
+              'writer#2',
+              'writer#3',
+            ]).copyWith(
+              multiKeyEnabled: true,
+              keyGroups: const [
+                ApiKeyGroup(id: 'sale', name: 'Economy'),
+                ApiKeyGroup(id: 'off', name: 'Offline', enabled: false),
+              ],
+              modelOverrides: const {
+                'writer#2': {
+                  'name': 'writer',
+                  'apiModelId': 'writer',
+                  'keyGroupId': 'sale',
+                },
+                'writer#3': {
+                  'name': 'hidden',
+                  'apiModelId': 'writer',
+                  'keyGroupId': 'off',
+                },
+              },
+            );
+        await settings.setProviderConfig(provider, cfg);
+        await settings.togglePinModel(provider, 'writer#3');
+        await settings.setMobileModelSelectorTwoLine(twoLine);
+        await settings.setCurrentModel(provider, 'writer#2');
+        expect(getModelDisplayInfo(settings).modelDisplay, 'writer | Economy');
+        ModelSelection? picked;
+        await _pumpModelSelector(
+          tester,
+          settings: settings,
+          onSelected: (v) => picked = v,
+        );
+        expect(find.textContaining('hidden', findRichText: true), findsNothing);
+        await tester.enterText(find.byType(EditableText).first, 'economy');
+        await tester.pumpAndSettle();
+        final label = find.textContaining('Economy', findRichText: true);
+        expect(label, findsOneWidget);
+        await tester.tap(label);
+        await tester.pumpAndSettle();
+        expect(picked?.modelId, 'writer#2');
+      },
+      variant: TargetPlatformVariant.only(
+        twoLine ? TargetPlatform.iOS : TargetPlatform.macOS,
+      ),
+    );
+  }
 
   testWidgets(
     'multi-select limits choices without remeasuring the catalog or reordering favorites',

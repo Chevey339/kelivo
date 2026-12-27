@@ -835,6 +835,62 @@ void main() {
     },
   );
 
+  test(
+    'model protocol and key groups round trip without exposing credentials',
+    () async {
+      await run(
+        'provider add --name Relay --base-url https://example.test/v1 --multi-key true',
+      );
+      final group = await run(
+        'provider key-group add --name Economy --provider Relay --price-rate 0.5',
+      );
+      expect(data(group)['status'], 'done', reason: group.content);
+      final key = await run(
+        'provider key add --provider Relay --name Second --api-key test-secret --key-group Economy',
+      );
+      expect(data(key)['status'], 'done');
+      final add = await run(
+        'provider models add Relay --model alias --upstream writer --key-group Economy',
+      );
+      expect(data(add)['status'], 'done', reason: add.content);
+      final update = await run(
+        'provider models set Relay --model alias --protocol anthropic',
+      );
+      expect(data(update)['status'], 'done', reason: update.content);
+      ProviderConfig config() =>
+          settings.providerConfigs.values.firstWhere((c) => c.name == 'Relay');
+      expect(config().forModelProtocol('alias').kind, ProviderKind.claude);
+      expect(config().priceRateForModel('alias'), 0.5);
+      expect(config().modelGroupId('alias'), config().apiKeys!.single.groupId);
+      expect(
+        (await run('provider models show Relay --model alias')).content,
+        contains('anthropic'),
+      );
+      expect(
+        (await run('provider key show Second --provider Relay')).content,
+        isNot(contains('test-secret')),
+      );
+      await undo(update);
+      expect(config().modelProtocol('alias'), isNull);
+      expect(config().upstreamId('alias'), 'writer');
+      for (final command in [
+        'provider key-group remove Economy --provider Relay',
+        'provider key-group set Economy --provider Relay --price-rate -1',
+        'provider models set Relay --model alias --key-group unknown',
+        'provider models set Relay --model alias --protocol invalid',
+      ]) {
+        expect(
+          data(await run(command, full: true))['status'],
+          'error',
+          reason: command,
+        );
+      }
+      await run('provider key-group disable Economy --provider Relay');
+      expect(config().enabledModels, isEmpty);
+      expect(config().models, contains('alias'));
+    },
+  );
+
   test('workspace import/export refuses unbound and escaping paths', () async {
     final temp = await Directory.systemTemp.createTemp('kelivo-control-files');
     addTearDown(() => temp.delete(recursive: true));

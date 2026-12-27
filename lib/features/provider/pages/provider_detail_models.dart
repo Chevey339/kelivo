@@ -197,7 +197,12 @@ class _ModelCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _title(context, model.displayName),
+                  _title(
+                    context,
+                    result == false
+                        ? modelRouteLabel(config, modelId)
+                        : model.displayName,
+                  ),
                   const SizedBox(height: 4),
                   SizedBox(
                     height: 20,
@@ -222,6 +227,7 @@ class _ModelCard extends StatelessWidget {
                                 model: mediaCapsuleModel(config, model),
                                 mobile: true,
                                 selected: selected,
+                                trailing: modelRouteTags(config, modelId),
                               ),
                             ),
                       alignment: AlignmentDirectional.centerStart,
@@ -406,6 +412,7 @@ class _ModelDock extends StatelessWidget {
     required this.failed,
     required this.onDelete,
     required this.onDeleteFailed,
+    required this.onProtocol,
     required this.onDetect,
     required this.completed,
     required this.total,
@@ -416,6 +423,7 @@ class _ModelDock extends StatelessWidget {
   final bool searching, stream;
   final ValueChanged<bool> onStream;
   final int selected, failed, completed, total;
+  final VoidCallback? onProtocol;
   final VoidCallback onSearch,
       onCancel,
       onAdd,
@@ -584,20 +592,21 @@ class _ModelDock extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 50),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        l.providerDetailStream,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: AppFontWeights.medium,
-                          color: cs.onSurfaceVariant,
+                  if (onProtocol == null || !hasFailed || !compact)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 50),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          l.providerDetailStream,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: AppFontWeights.medium,
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   const SizedBox(width: 8),
                   IosSwitch(
                     value: stream,
@@ -608,6 +617,15 @@ class _ModelDock extends StatelessWidget {
                 ],
               ),
             ),
+            if (onProtocol != null) ...[
+              const SizedBox(width: 8),
+              _Pill(
+                icon: LucideIcons.plug,
+                inset: 10,
+                tooltip: l.modelApiProtocol,
+                onTap: onProtocol,
+              ),
+            ],
             _reveal(
               context,
               hasFailed,

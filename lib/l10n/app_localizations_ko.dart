@@ -21043,4 +21043,168 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatArchiveOpenHint => '이 대화를 열려면 설정 → 보관된 대화에서 복원하세요.';
+
+  @override
+  String get modelApiProtocol => 'API 프로토콜';
+
+  @override
+  String get modelProtocolAuto => '자동 · 공급자 따르기';
+
+  @override
+  String get modelProtocolHint => '다른 API를 같은 주소에서 선택하지 않는 한 공급자 기본값을 사용합니다.';
+
+  @override
+  String get modelProtocolSupported => '중계 서버 지원';
+
+  @override
+  String get modelProtocolSupportHint =>
+      '표시된 API는 키 그룹에 따라 다를 수 있습니다. 사용 전에 연결을 확인하세요.';
+
+  @override
+  String get modelProtocolFromRelay => '중계 서버 선언에 따름';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '릴레이 선언을 사용하여 $count개 모델의 API를 설정했습니다',
+      one: '릴레이 선언을 사용하여 모델 하나의 API를 설정했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 모델의 API를 업데이트했습니다',
+      one: '모델 하나의 API를 업데이트했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      '기본 API입니다. 각 모델 설정에서 다른 API를 선택할 수 있습니다.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 모델이 다른 API를 사용합니다.',
+      one: '모델 하나가 다른 API를 사용합니다.',
+    );
+    return '기본 API입니다. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return '이 모델은 사용자 지정 $protocol API를 사용합니다. 주소가 이를 지원하는지 확인하세요.';
+  }
+
+  @override
+  String get modelProtocolReset => '자동으로 되돌리기';
+
+  @override
+  String get modelProtocolUrl => '요청 URL';
+
+  @override
+  String get keyGroupTitle => '키 그룹';
+
+  @override
+  String get keyGroupDefault => '기본 그룹';
+
+  @override
+  String get keyGroupNew => '새 그룹';
+
+  @override
+  String get keyGroupSettings => '그룹 설정';
+
+  @override
+  String get keyGroupName => '그룹 이름';
+
+  @override
+  String get keyGroupRateHint => '비용 추정에만 영향을 줍니다. 비워 두면 공급자 배율을 사용합니다.';
+
+  @override
+  String get keyGroupEnabled => '그룹 활성화';
+
+  @override
+  String get keyGroupEnabledHint => '끄면 이 그룹의 모델이 모델 선택 목록에 표시되지 않습니다.';
+
+  @override
+  String get keyGroupHint => '키는 그룹 내에서 순환 사용됩니다. 가격이 다른 키는 별도 그룹에 넣으세요.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '모델 $models개',
+      one: '모델 1개',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '키 $keys개',
+      one: '키 1개',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return '이 그룹을 삭제하기 전에 키와 모델을 옮기거나 삭제하세요. 사용 중인 모델: $count개.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return '키를 테스트하기 전에 $group에 모델을 추가하세요.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '$group에 사용 가능한 API 키가 없습니다. 그룹과 키 상태를 확인하세요.';
+  }
+
+  @override
+  String get keyGroupAll => '모든 그룹';
+
+  @override
+  String get keyGroupSearch => '모델, 공급자 또는 키 그룹 검색';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '$group의 모델 목록을 불러오지 못해 아래에 표시되지 않습니다.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '이전에 추가한 $count개 모델은 계속 사용할 수 있습니다.',
+      one: '이전에 추가한 모델은 계속 사용할 수 있습니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return '이 키를 $count개 그룹으로 나눌까요?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '$group의 키가 서로 다른 모델 목록을 반환했습니다. 함께 순환하면 오류가 발생할 수 있습니다. 기존 모델은 첫 번째로 일치하는 그룹으로 이동합니다.';
+  }
+
+  @override
+  String get keyGroupSplit => '키 나누기';
+
+  @override
+  String get keyGroupKeep => '함께 유지';
 }

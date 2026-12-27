@@ -15,6 +15,8 @@ import 'package:Kelivo/features/provider/widgets/provider_avatar.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
+import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/shared/widgets/model_tag_wrap.dart';
 
@@ -414,6 +416,33 @@ void main() {
       expect(find.byIcon(Lucide.Trash2), findsWidgets);
       expect(tester.takeException(), isNull);
     },
+  );
+
+  testWidgets(
+    'bulk protocol action applies and undoes only the selected protocol',
+    (tester) async {
+      addTearDown(tester.view.reset);
+      await _pumpSelectedToolbar(tester, width: 360);
+      final settings = tester
+          .element(find.byType(ProviderDetailPage))
+          .read<SettingsProvider>();
+      await tester.tap(find.byIcon(LucideIcons.plug).hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Claude Messages'));
+      await tester.pumpAndSettle();
+      final cfg = settings.getProviderConfig('TestProvider');
+      expect(cfg.hasClaudeModels, isTrue);
+      expect(cfg.differentProtocolCount, 2);
+      expect(find.text('Claude'), findsNWidgets(2));
+      AppSnackBarManager().activeToasts.first.notification.onAction!();
+      AppSnackBarManager().dismissAll();
+      await tester.pumpAndSettle();
+      expect(
+        settings.getProviderConfig('TestProvider').differentProtocolCount,
+        0,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
   testWidgets('model selection toolbar does not overflow on narrow phones', (

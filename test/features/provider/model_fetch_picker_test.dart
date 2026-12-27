@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:Kelivo/core/providers/model_provider.dart';
+import 'package:Kelivo/core/models/api_keys.dart';
+import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/desktop/model_fetch_dialog.dart';
 import 'package:Kelivo/core/services/model_spec/model_list_metadata_cache.dart';
@@ -130,6 +132,152 @@ class _OffscreenModel extends ModelSpec {
 }
 
 void main() {
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'fetch selects duplicate upstream by group and auto-fills only new entries desktop=$desktop',
+      (tester) async {
+        final settings = await _settings();
+        addTearDown(settings.dispose);
+        const model = 'claude-sonnet';
+        final cfg = settings
+            .getProviderConfig(_pk)
+            .copyWith(
+              baseUrl: 'https://relay.test/v1',
+              models: const [model, 'old'],
+              modelOverrides: const {
+                'old': {'keyGroupId': 'offline'},
+              },
+              multiKeyEnabled: true,
+              apiKeys: [
+                ApiKeyConfig.create('one'),
+                ApiKeyConfig.create('two', groupId: 'sale'),
+                ApiKeyConfig.create('three', groupId: 'offline'),
+              ],
+              keyGroups: const [
+                ApiKeyGroup(id: 'sale', name: 'Economy'),
+                ApiKeyGroup(id: 'offline', name: 'Offline'),
+              ],
+            );
+        await settings.setProviderConfig(_pk, cfg);
+        await (await ModelListMetadataCache.instance.startRefresh(cfg))([
+          (
+            id: model,
+            json: {
+              'supported_endpoint_types': ['openai', 'anthropic'],
+            },
+          ),
+        ]);
+        await _pump(
+          tester,
+          settings,
+          desktop,
+          fetch: (single) async {
+            if (single.apiKey == 'three') throw const HttpException('503');
+            return [ModelSpec(id: model, displayName: 'Sonnet')];
+          },
+        );
+        expect(_model(model), findsOneWidget);
+        expect(_model('$model#2'), findsOneWidget);
+        expect(find.textContaining('model list for Offline'), findsOneWidget);
+        await tester.ensureVisible(find.text('Economy').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Economy').first);
+        await tester.pumpAndSettle();
+        expect(_model(model), findsNothing);
+        await tester.tap(_model('$model#2'));
+        await tester.pumpAndSettle();
+        final saved = settings.getProviderConfig(_pk);
+        expect(saved.models, [model, 'old', '$model#2']);
+        expect(saved.modelGroupId('$model#2'), 'sale');
+        expect(saved.upstreamId('$model#2'), model);
+        expect(saved.modelProtocol(model), isNull);
+        expect(saved.modelProtocol('$model#2'), ChatProtocol.anthropic);
+        expect(saved.modelGroupId('old'), 'offline');
+        AppSnackBarManager().activeToasts.first.notification.onAction!();
+        AppSnackBarManager().dismissAll();
+        await tester.pumpAndSettle();
+        expect(
+          settings.getProviderConfig(_pk).modelProtocol('$model#2'),
+          isNull,
+        );
+        expect(
+          settings.getProviderConfig(_pk).modelGroupId('$model#2'),
+          'sale',
+        );
+        await tester.tap(_model('$model#2'));
+        await tester.pumpAndSettle();
+        expect(_ids(settings), [model, 'old']);
+      },
+    );
+  }
+
+  testWidgets('an external alias cannot be removed by a stale group row', (
+    tester,
+  ) async {
+    final settings = await _settings();
+    addTearDown(settings.dispose);
+    final cfg = settings
+        .getProviderConfig(_pk)
+        .copyWith(
+          models: const ['m'],
+          multiKeyEnabled: true,
+          keyGroups: const [ApiKeyGroup(id: 'b', name: 'B')],
+          apiKeys: [
+            ApiKeyConfig.create('a'),
+            ApiKeyConfig.create('b', groupId: 'b'),
+          ],
+        );
+    await settings.setProviderConfig(_pk, cfg);
+    await _pump(
+      tester,
+      settings,
+      true,
+      fetch: (_) async => [ModelSpec(id: 'm', displayName: 'M')],
+    );
+    expect(_model('m#2'), findsOneWidget);
+    await settings.setProviderConfig(
+      _pk,
+      cfg.copyWith(
+        models: const ['m', 'm#2'],
+        modelOverrides: const {
+          'm#2': {'apiModelId': 'external'},
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_model('m#3'));
+    await tester.pumpAndSettle();
+    expect(_ids(settings), ['m', 'm#2', 'm#3']);
+    expect(settings.getProviderConfig(_pk).modelGroupId('m#3'), 'b');
+  });
+
+  testWidgets('the first fetch can add to an unpersisted built-in preset', (
+    tester,
+  ) async {
+    final settings = await _settings();
+    addTearDown(settings.dispose);
+    const key = 'OpenRouter';
+    if (settings.providerConfigs.containsKey(key)) {
+      await settings.removeProviderConfig(key);
+    }
+    expect(settings.providerConfigs.containsKey(key), isFalse);
+    await tester.pumpWidget(
+      _app(
+        settings,
+        ModelFetchPicker(
+          providerKey: key,
+          providerDisplayName: key,
+          desktop: true,
+          fetch: (_) async => [ModelSpec(id: 'new-model', displayName: 'New')],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_model('new-model'));
+    await tester.pumpAndSettle();
+    expect(settings.getProviderConfig(key).models, contains('new-model'));
+  });
+
   for (final native in [true, false]) {
     testWidgets(
       'the vision filter uses ModelScope reference settings on a ${native ? "native host" : "relay"}',

@@ -16,6 +16,20 @@ void main() {
           'assets/app_control/manual/${topic.replaceAll(" ", "-")}.md',
         ),
     };
+    final commands = RegExp(r'`(kelivo provider [^`]+)`')
+        .allMatches(pages['provider-routing']!)
+        .map((m) => AppCommand.parse({'command': m.group(1)}));
+    expect(commands.map((c) => c.spec.action), [
+      'show',
+      'set',
+      'list',
+      'add',
+      'set',
+      'set',
+      'fetch',
+      'add',
+    ]);
+    expect(commands.last.options['key-group'], 'Economy');
     const parser = MarkdownParser();
     final limits = RegExp(r'`(kelivo settings set subagent [^`]+)`')
         .allMatches(pages['subagent']!)

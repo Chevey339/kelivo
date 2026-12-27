@@ -290,7 +290,8 @@ class ProviderBalanceService {
       // rotation alone. Prefer the first active key at the highest priority.
       ApiKeyConfig? selected;
       for (final key in config.apiKeys ?? const <ApiKeyConfig>[]) {
-        if (key.isEnabled &&
+        if (config.groupsById[key.groupId]?.enabled == true &&
+            key.isEnabled &&
             key.status == ApiKeyStatus.active &&
             (selected == null || key.priority < selected.priority)) {
           selected = key;

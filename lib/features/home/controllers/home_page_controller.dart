@@ -36,6 +36,7 @@ import '../../../core/models/quick_phrase.dart';
 import '../../../core/models/assistant_regex.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../provider/widgets/model_protocol.dart';
 import '../../../core/providers/mcp_provider.dart';
 import '../../../core/providers/tts_provider.dart';
 import '../../../core/providers/quick_phrase_provider.dart';
@@ -984,6 +985,18 @@ class HomePageController extends ChangeNotifier {
           failedMessage: message,
           originalParts: originalParts,
         ),
+      );
+    };
+    _viewModel.onProtocolError = (providerId, modelId, protocol, error) {
+      final l = AppLocalizations.of(_context)!;
+      final settings = _context.read<SettingsProvider>();
+      showAppSnackBar(
+        _context,
+        message: '${l.modelProtocolFailure(protocol.tag)}\n$error',
+        type: NotificationType.error,
+        actionLabel: l.modelProtocolReset,
+        onAction: () =>
+            resetModelProtocol(settings, providerId, modelId, protocol),
       );
     };
     _viewModel.onError = (error) {

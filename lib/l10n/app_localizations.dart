@@ -37378,6 +37378,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore this chat in Settings → Archived chats to open it.'**
   String get chatArchiveOpenHint;
+
+  /// Basic model settings and the provider bulk edit action. Wire format for chat requests.
+  ///
+  /// In en, this message translates to:
+  /// **'API protocol'**
+  String get modelApiProtocol;
+
+  /// Protocol picker option to use the provider default.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto · Follow provider'**
+  String get modelProtocolAuto;
+
+  /// Explanation under API protocol in basic model settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the provider default unless you select another API at the same address.'**
+  String get modelProtocolHint;
+
+  /// Badge for an API declared by the relay server in its model list.
+  ///
+  /// In en, this message translates to:
+  /// **'Listed by relay'**
+  String get modelProtocolSupported;
+
+  /// Footer of model protocol picker about relay claims.
+  ///
+  /// In en, this message translates to:
+  /// **'Listed APIs may depend on your key group. Check the connection before use.'**
+  String get modelProtocolSupportHint;
+
+  /// Batch protocol action. Only applies to models with a declared native API.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the relay’s declarations'**
+  String get modelProtocolFromRelay;
+
+  /// Undo notice after setting protocols from model list. count is the number changed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Set the API for one model using the relay’s declaration} other{Set the API for {count} models using relay declarations}}'**
+  String modelProtocolApplied(int count);
+
+  /// Undo notice after manual batch protocol change. count is the number changed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Updated the API for one model} other{Updated the API for {count} models}}'**
+  String modelProtocolUpdated(int count);
+
+  /// Provider connection settings explanation when no protocol differs.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the default API. You can choose a different API in each model’s settings.'**
+  String get modelProtocolDefaultHint;
+
+  /// Provider connection settings, count is the number of models using another protocol.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the default API. {count, plural, =1{One model uses a different API.} other{{count} models use a different API.}}'**
+  String modelProtocolDifferent(int count);
+
+  /// Connection test failure next to reset. protocol is an API name.
+  ///
+  /// In en, this message translates to:
+  /// **'This model uses a custom {protocol} API. Check that the address supports it.'**
+  String modelProtocolFailure(String protocol);
+
+  /// Action to clear the model API protocol override after a connection failure.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch back to Auto'**
+  String get modelProtocolReset;
+
+  /// Label before the resolved URL in the model editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Request URL'**
+  String get modelProtocolUrl;
+
+  /// Group of API keys used for this model or key, in settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Key group'**
+  String get keyGroupTitle;
+
+  /// Label for keys and models without a custom key group.
+  ///
+  /// In en, this message translates to:
+  /// **'Default group'**
+  String get keyGroupDefault;
+
+  /// Action in the API key editor to create another group.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get keyGroupNew;
+
+  /// Title for editing the name, price and availability of a group of API keys.
+  ///
+  /// In en, this message translates to:
+  /// **'Group settings'**
+  String get keyGroupSettings;
+
+  /// Text field in the API key group editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get keyGroupName;
+
+  /// Help below the price multiplier field in API key group settings. An empty value inherits the provider rate.
+  ///
+  /// In en, this message translates to:
+  /// **'Only affects cost estimates. Leave blank to use the provider rate.'**
+  String get keyGroupRateHint;
+
+  /// Switch in API key group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable group'**
+  String get keyGroupEnabled;
+
+  /// Help for the API key group enabled switch.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, this group’s models are hidden in the model picker.'**
+  String get keyGroupEnabledHint;
+
+  /// Help below the group selector when adding API keys.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys rotate within a group. Put keys with different prices in separate groups.'**
+  String get keyGroupHint;
+
+  /// API key group header. models counts configured models, keys counts keys in this group.
+  ///
+  /// In en, this message translates to:
+  /// **'{models, plural, =1{1 model} other{{models} models}} · {keys, plural, =1{1 key} other{{keys} keys}}'**
+  String keyGroupSummary(int models, int keys);
+
+  /// Deletion unavailable in API key group editor. count is the model count.
+  ///
+  /// In en, this message translates to:
+  /// **'Move or remove the keys and models before deleting this group. Models using it: {count}.'**
+  String keyGroupInUse(int count);
+
+  /// Key test skipped. group names the API key group without a model.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a model to {group} before testing its keys.'**
+  String keyGroupNoModel(String group);
+
+  /// Request error. group names the selected API key group.
+  ///
+  /// In en, this message translates to:
+  /// **'No available API key in {group}. Check the group and its keys.'**
+  String keyGroupUnavailable(String group);
+
+  /// Filter in model discovery that shows every API key group.
+  ///
+  /// In en, this message translates to:
+  /// **'All groups'**
+  String get keyGroupAll;
+
+  /// Model selector search hint for providers with API key groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models, providers or key groups'**
+  String get keyGroupSearch;
+
+  /// Model discovery partial failure. group names the missing API key group.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the model list for {group}, so it’s missing below.'**
+  String keyGroupFetchFailed(String group);
+
+  /// Partial failure detail in discovery. count is the number of previously added models still available.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You can still use the model you added earlier.} other{You can still use the {count} models you added earlier.}}'**
+  String keyGroupKept(int count);
+
+  /// Suggestion in model discovery. count is the number of different model lists.
+  ///
+  /// In en, this message translates to:
+  /// **'Split these keys into {count} groups?'**
+  String keyGroupSplitTitle(int count);
+
+  /// Explanation of a proposed split. group is the current API key group name.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys in {group} returned different model lists. Rotating them together can cause failures. Existing models will go to the first matching group.'**
+  String keyGroupSplitHint(String group);
+
+  /// Accept suggested API key grouping in model discovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Split keys'**
+  String get keyGroupSplit;
+
+  /// Decline suggested API key grouping until the keys change.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep together'**
+  String get keyGroupKeep;
 }
 
 class _AppLocalizationsDelegate

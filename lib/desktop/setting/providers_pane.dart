@@ -1077,7 +1077,9 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   final Set<String> _pendingModels = {};
   int _providerScopedStateEpoch = 0;
 
-  ({String model, int ms, ProviderTestFailure? failure})? _lastTest;
+  ({String model, int ms, ProviderTestFailure? failure, int route})? _lastTest;
+  int _testRoute(ProviderConfig cfg, String id) =>
+      const DeepCollectionEquality().hash(connectionTestSettings(cfg, id));
   int _testRun = 0;
 
   // Persistent controllers for provider top inputs (desktop)
@@ -1248,74 +1250,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     _proxyUserCtrl.dispose();
     _proxyPassCtrl.dispose();
     super.dispose();
-  }
-
-  Future<String?> _inputDialog(
-    BuildContext context, {
-    required String title,
-    required String hint,
-  }) async {
-    final ctrl = TextEditingController();
-    String? result;
-    await showDialog<String>(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => Dialog(
-        backgroundColor: context.overlaySurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: AppFontWeights.emphasis,
-                        ),
-                      ),
-                    ),
-                    _IconBtn(
-                      icon: lucide.Lucide.X,
-                      onTap: () => Navigator.of(ctx).maybePop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: ctrl,
-                  autofocus: true,
-                  style: TextStyle(fontSize: 13),
-                  decoration: _inputDecoration(ctx).copyWith(hintText: hint),
-                  onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: _DeskIosButton(
-                    label: AppLocalizations.of(
-                      context,
-                    )!.assistantEditEmojiDialogSave,
-                    filled: true,
-                    dense: true,
-                    onTap: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ).then((v) => result = v);
-    return (result ?? '').trim().isEmpty ? null : result!.trim();
   }
 
   @override
@@ -1565,7 +1499,8 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                         bold: true,
                       ),
                     ),
-                    if (_lastTest case final result?) ...[
+                    if (_lastTest case final result?
+                        when result.route == _testRoute(cfg, result.model)) ...[
                       Flexible(
                         flex: 4,
                         child: _lastTestResult(context, cfg, result),
@@ -2034,6 +1969,27 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                         ),
                       ),
                       const SizedBox(width: 6),
+                      if (!_isDetecting &&
+                          cfg.supportsChatProtocols &&
+                          _selectedModels.any(
+                            (id) =>
+                                ModelSpecResolver.instance.spec(cfg, id).type ==
+                                ModelType.chat,
+                          ))
+                        Builder(
+                          builder: (anchor) => Tooltip(
+                            message: l10n.modelApiProtocol,
+                            child: _IconBtn(
+                              icon: LucideIcons.plug,
+                              onTap: () => showBatchProtocols(
+                                anchor,
+                                cfg,
+                                _selectedModels,
+                                onApplied: _exitSelectionMode,
+                              ),
+                            ),
+                          ),
+                        ),
                       Tooltip(
                         message: l10n.providerDetailPageUseStreamingLabel,
                         child: GestureDetector(
@@ -3144,6 +3100,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                     ],
                                   ),
                                 ),
+                              ProtocolHint(cfgNow),
                               if (supportsClaudePromptCaching) ...[
                                 const SizedBox(height: 4),
                                 row(
@@ -3694,7 +3651,8 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   }
 
   bool _supportsClaudePromptCaching(ProviderConfig cfg, ProviderKind kind) {
-    return kind == ProviderKind.claude ||
+    return cfg.hasClaudeModels ||
+        kind == ProviderKind.claude ||
         (kind == ProviderKind.openai && _isOpenRouter(cfg));
   }
 
@@ -3736,69 +3694,10 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                 : widget.providerKey,
             initialModelId: detectModelId,
           );
-          if (sel != null) {
+          if (sel != null && dctx.mounted) {
             detectModelId = sel.modelId;
             setDRef?.call(() {});
           }
-        }
-
-        Future<void> testSingleKey(
-          ProviderConfig baseCfg,
-          String modelId,
-          ApiKeyConfig key,
-        ) async {
-          // Force using the specific key by disabling multi-key selection
-          final cfg2 = baseCfg.copyWith(
-            apiKey: key.key,
-            multiKeyEnabled: false,
-            apiKeys: const [],
-          );
-          await ProviderManager.testConnection(cfg2, modelId);
-        }
-
-        Future<void> testKeysAndSave(
-          BuildContext dctx,
-          List<ApiKeyConfig> fullList,
-          List<ApiKeyConfig> toTest,
-          String modelId,
-        ) async {
-          final settings = dctx.read<SettingsProvider>();
-          final base = settings.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final out = List<ApiKeyConfig>.from(fullList);
-          for (int i = 0; i < toTest.length; i++) {
-            final k = toTest[i];
-            bool ok = true;
-            try {
-              await testSingleKey(base, modelId, k);
-            } catch (_) {
-              ok = false;
-            }
-            final idx = out.indexWhere((e) => e.id == k.id);
-            if (idx >= 0) {
-              out[idx] = k.copyWith(
-                status: ok ? ApiKeyStatus.active : ApiKeyStatus.error,
-                usage: k.usage.copyWith(
-                  totalRequests: k.usage.totalRequests + 1,
-                  successfulRequests: k.usage.successfulRequests + (ok ? 1 : 0),
-                  failedRequests: k.usage.failedRequests + (ok ? 0 : 1),
-                  consecutiveFailures: ok
-                      ? 0
-                      : (k.usage.consecutiveFailures + 1),
-                  lastUsed: DateTime.now().millisecondsSinceEpoch,
-                ),
-                lastError: ok ? null : 'Test failed',
-                updatedAt: DateTime.now().millisecondsSinceEpoch,
-              );
-            }
-            await Future.delayed(const Duration(milliseconds: 120));
-          }
-          await settings.setProviderConfig(
-            widget.providerKey,
-            base.copyWith(apiKeys: out),
-          );
         }
 
         Future<void> detectAll(BuildContext dctx) async {
@@ -3808,86 +3707,35 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
             widget.providerKey,
             defaultName: widget.displayName,
           );
-          final models = cfgX.models;
-          if (detectModelId == null) {
-            if (models.isEmpty) {
-              showAppSnackBar(
-                dctx,
-                message: AppLocalizations.of(dctx)!.multiKeyPagePleaseAddModel,
-                type: NotificationType.warning,
-              );
-              return;
-            }
-            detectModelId = models.first;
-          }
           detecting = true;
           setDRef?.call(() {});
           try {
             final list = List<ApiKeyConfig>.from(
               cfgX.apiKeys ?? const <ApiKeyConfig>[],
             );
-            await testKeysAndSave(dctx, list, list, detectModelId!);
+            await testProviderKeys(
+              dctx,
+              widget.providerKey,
+              list,
+              detectModelId ?? '',
+            );
           } finally {
             detecting = false;
-            setDRef?.call(() {});
+            if (dctx.mounted) setDRef?.call(() {});
           }
-        }
-
-        Future<void> detectOnly(BuildContext dctx, List<String> keys) async {
-          final settings = dctx.read<SettingsProvider>();
-          final cfgX = settings.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final models = cfgX.models;
-          if (detectModelId == null) {
-            if (models.isEmpty) {
-              showAppSnackBar(
-                dctx,
-                message: AppLocalizations.of(dctx)!.multiKeyPagePleaseAddModel,
-                type: NotificationType.warning,
-              );
-              return;
-            }
-            detectModelId = models.first;
-          }
-          final list = List<ApiKeyConfig>.from(
-            cfgX.apiKeys ?? const <ApiKeyConfig>[],
-          );
-          final toTest = list.where((e) => keys.contains(e.key)).toList();
-          await testKeysAndSave(dctx, list, toTest, detectModelId!);
         }
 
         Future<void> detectOne(BuildContext dctx, ApiKeyConfig key) async {
           if (detecting || testingKeyId != null) return;
-          final settings = dctx.read<SettingsProvider>();
-          final cfgX = settings.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final models = cfgX.models;
-          if (detectModelId == null) {
-            if (models.isEmpty) {
-              showAppSnackBar(
-                dctx,
-                message: AppLocalizations.of(dctx)!.multiKeyPagePleaseAddModel,
-                type: NotificationType.warning,
-              );
-              return;
-            }
-            detectModelId = models.first;
-          }
           testingKeyId = key.id;
           setDRef?.call(() {});
           try {
-            final list = List<ApiKeyConfig>.from(
-              cfgX.apiKeys ?? const <ApiKeyConfig>[],
-            );
-            final toTest = list.where((e) => e.id == key.id).toList();
-            await testKeysAndSave(dctx, list, toTest, detectModelId!);
+            await testProviderKeys(dctx, widget.providerKey, [
+              key,
+            ], detectModelId ?? '');
           } finally {
             testingKeyId = null;
-            setDRef?.call(() {});
+            if (dctx.mounted) setDRef?.call(() {});
           }
         }
 
@@ -3941,181 +3789,21 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
           setDRef?.call(() {});
         }
 
-        Future<ApiKeyConfig?> showEditKeyDialog(
-          BuildContext dctx,
-          ApiKeyConfig k,
-        ) async {
-          final cs2 = Theme.of(dctx).colorScheme;
-          final l10n2 = AppLocalizations.of(dctx)!;
-          final aliasCtrl = TextEditingController(text: k.name ?? '');
-          final keyCtrl = TextEditingController(text: k.key);
-          final priCtrl = TextEditingController(text: k.priority.toString());
-          final res = await showDialog<ApiKeyConfig?>(
-            context: dctx,
-            barrierDismissible: true,
-            builder: (c2) => Dialog(
-              backgroundColor: cs2.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 24,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: StatefulBuilder(
-                  builder: (cc, setCC) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          height: 44,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    l10n2.multiKeyPageEdit,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: AppFontWeights.emphasis,
-                                    ),
-                                  ),
-                                ),
-                                _IconBtn(
-                                  icon: lucide.Lucide.X,
-                                  onTap: () => Navigator.of(c2).maybePop(),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Divider(
-                          height: 1,
-                          thickness: 0.5,
-                          color: cs2.outlineVariant.withValues(alpha: 0.12),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _sectionLabel(cc, l10n2.multiKeyPageAlias),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: aliasCtrl,
-                                style: TextStyle(fontSize: 13),
-                                decoration: _inputDecoration(cc),
-                              ),
-                              const SizedBox(height: 12),
-                              _sectionLabel(cc, l10n2.multiKeyPageKey),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: keyCtrl,
-                                style: TextStyle(fontSize: 13),
-                                decoration: _inputDecoration(cc),
-                              ),
-                              const SizedBox(height: 12),
-                              _sectionLabel(cc, l10n2.multiKeyPagePriority),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: priCtrl,
-                                style: TextStyle(fontSize: 13),
-                                decoration: _inputDecoration(
-                                  cc,
-                                ).copyWith(hintText: '1-10'),
-                              ),
-                              const SizedBox(height: 14),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: _DeskIosButton(
-                                  label: l10n2.multiKeyPageEdit,
-                                  filled: true,
-                                  onTap: () {
-                                    final p =
-                                        int.tryParse(priCtrl.text.trim()) ??
-                                        k.priority;
-                                    final clamped = p.clamp(1, 10);
-                                    Navigator.of(c2).pop(
-                                      k.copyWith(
-                                        name: aliasCtrl.text.trim().isEmpty
-                                            ? null
-                                            : aliasCtrl.text.trim(),
-                                        key: keyCtrl.text.trim(),
-                                        priority: clamped,
-                                        updatedAt: DateTime.now()
-                                            .millisecondsSinceEpoch,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          );
-          return res;
-        }
-
-        // Define addKeys now that helpers are in scope
         Future<void> addKeys(BuildContext c) async {
-          final text = await _inputDialog(
+          final added = await editProviderKeys(
             c,
-            title: l10n.multiKeyPageAdd,
-            hint: l10n.multiKeyPageAddHint,
-          );
-          if (text == null || text.trim().isEmpty) return;
-          final parts = text
-              .split(RegExp(r'[\s,]+'))
-              .map((e) => e.trim())
-              .where((e) => e.isNotEmpty)
-              .toList();
-          if (parts.isEmpty) return;
-          final existing =
-              sp
-                  .getProviderConfig(
-                    widget.providerKey,
-                    defaultName: widget.displayName,
-                  )
-                  .apiKeys ??
-              const <ApiKeyConfig>[];
-          final existingSet = existing.map((e) => e.key.trim()).toSet();
-          final list = List<ApiKeyConfig>.from(existing);
-          final uniqueAdded = <String>[];
-          for (final k in parts) {
-            if (!existingSet.contains(k)) {
-              list.add(ApiKeyConfig.create(k));
-              uniqueAdded.add(k);
-            }
-          }
-          final old = sp.getProviderConfig(
             widget.providerKey,
-            defaultName: widget.displayName,
+            desktop: true,
           );
-          await sp.setProviderConfig(
+          if (!c.mounted || added == null || added.isEmpty) return;
+          setDRef?.call(() {});
+          await testProviderKeys(
+            c,
             widget.providerKey,
-            old.copyWith(apiKeys: list, multiKeyEnabled: true),
+            added,
+            detectModelId ?? '',
           );
-          if (!c.mounted) return;
-          if (uniqueAdded.isNotEmpty) {
-            showAppSnackBar(
-              c,
-              message: l10n.multiKeyPageImportedSnackbar(uniqueAdded.length),
-              type: NotificationType.success,
-            );
-            await detectOnly(c, uniqueAdded);
-          } else {
-            showAppSnackBar(c, message: l10n.multiKeyPageImportedSnackbar(0));
-          }
+          if (c.mounted) setDRef?.call(() {});
         }
 
         return Dialog(
@@ -4228,7 +3916,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                               value: currentStrat,
                               onChanged: (s) async {
                                 await saveStrategy(s);
-                                setD(() {});
+                                if (dctx.mounted) setD(() {});
                               },
                             ),
                           ),
@@ -4243,117 +3931,122 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                           controller: listCtrl,
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           children: [
-                            _DesktopIosSectionCard(
-                              children: [
-                                if (keyList.isEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        AppLocalizations.of(
-                                          context,
-                                        )!.multiKeyPageNoKeys,
+                            for (final group in cfg2.groupsById.values)
+                              Builder(
+                                builder: (_) {
+                                  final groupKeys = keyList
+                                      .where((key) => key.groupId == group.id)
+                                      .toList();
+                                  return Column(
+                                    children: [
+                                      if (cfg2.showKeyGroupSettings)
+                                        KeyGroupHeader(
+                                          config: cfg2,
+                                          group: group,
+                                          desktop: true,
+                                          onChanged: () => setD(() {}),
+                                        ),
+                                      _DesktopIosSectionCard(
+                                        children: [
+                                          if (groupKeys.isEmpty)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: 14,
+                                                  ),
+                                              child: Center(
+                                                child: Text(
+                                                  AppLocalizations.of(
+                                                    context,
+                                                  )!.multiKeyPageNoKeys,
+                                                ),
+                                              ),
+                                            )
+                                          else
+                                            for (final item in groupKeys)
+                                              _DesktopKeyRow(
+                                                keyConfig: item,
+                                                showDivider: false,
+                                                onToggle: (v) async {
+                                                  final old = sp
+                                                      .getProviderConfig(
+                                                        widget.providerKey,
+                                                        defaultName:
+                                                            widget.displayName,
+                                                      );
+                                                  final list =
+                                                      List<ApiKeyConfig>.from(
+                                                        old.apiKeys ??
+                                                            const <
+                                                              ApiKeyConfig
+                                                            >[],
+                                                      );
+                                                  final idx = list.indexWhere(
+                                                    (e) => e.id == item.id,
+                                                  );
+                                                  if (idx >= 0) {
+                                                    list[idx] = item.copyWith(
+                                                      isEnabled: v,
+                                                      updatedAt: DateTime.now()
+                                                          .millisecondsSinceEpoch,
+                                                    );
+                                                  }
+                                                  await sp.setProviderConfig(
+                                                    widget.providerKey,
+                                                    old.copyWith(apiKeys: list),
+                                                  );
+                                                  if (dctx.mounted) setD(() {});
+                                                },
+                                                onEdit: () async {
+                                                  await editProviderKeys(
+                                                    dctx,
+                                                    widget.providerKey,
+                                                    desktop: true,
+                                                    key: item,
+                                                  );
+                                                  if (dctx.mounted) setD(() {});
+                                                },
+                                                onTest: () =>
+                                                    detectOne(dctx, item),
+                                                testing:
+                                                    testingKeyId == item.id,
+                                                onDelete: () async {
+                                                  final old = sp
+                                                      .getProviderConfig(
+                                                        widget.providerKey,
+                                                        defaultName:
+                                                            widget.displayName,
+                                                      );
+                                                  final list =
+                                                      List<ApiKeyConfig>.from(
+                                                        old.apiKeys ??
+                                                            const <
+                                                              ApiKeyConfig
+                                                            >[],
+                                                      );
+                                                  final idx = list.indexWhere(
+                                                    (e) => e.id == item.id,
+                                                  );
+                                                  if (idx >= 0) {
+                                                    list.removeAt(idx);
+                                                    await sp.setProviderConfig(
+                                                      widget.providerKey,
+                                                      old.copyWith(
+                                                        apiKeys: list,
+                                                      ),
+                                                    );
+                                                    if (dctx.mounted) {
+                                                      setD(() {});
+                                                    }
+                                                  }
+                                                },
+                                              ),
+                                        ],
                                       ),
-                                    ),
-                                  )
-                                else
-                                  for (int i = 0; i < keyList.length; i++)
-                                    _DesktopKeyRow(
-                                      keyConfig: keyList[i],
-                                      showDivider: false,
-                                      onToggle: (v) async {
-                                        final old = sp.getProviderConfig(
-                                          widget.providerKey,
-                                          defaultName: widget.displayName,
-                                        );
-                                        final list = List<ApiKeyConfig>.from(
-                                          old.apiKeys ?? const <ApiKeyConfig>[],
-                                        );
-                                        final idx = list.indexWhere(
-                                          (e) => e.id == keyList[i].id,
-                                        );
-                                        if (idx >= 0) {
-                                          list[idx] = keyList[i].copyWith(
-                                            isEnabled: v,
-                                            updatedAt: DateTime.now()
-                                                .millisecondsSinceEpoch,
-                                          );
-                                        }
-                                        await sp.setProviderConfig(
-                                          widget.providerKey,
-                                          old.copyWith(apiKeys: list),
-                                        );
-                                        setD(() {});
-                                      },
-                                      onEdit: () async {
-                                        final updated = await showEditKeyDialog(
-                                          dctx,
-                                          keyList[i],
-                                        );
-                                        if (updated == null) return;
-                                        if (!dctx.mounted) return;
-                                        // Prevent duplicate keys
-                                        final latest = sp.getProviderConfig(
-                                          widget.providerKey,
-                                          defaultName: widget.displayName,
-                                        );
-                                        final list = List<ApiKeyConfig>.from(
-                                          latest.apiKeys ??
-                                              const <ApiKeyConfig>[],
-                                        );
-                                        final dup = list.any(
-                                          (e) =>
-                                              e.id != keyList[i].id &&
-                                              e.key.trim() ==
-                                                  updated.key.trim(),
-                                        );
-                                        if (dup) {
-                                          showAppSnackBar(
-                                            dctx,
-                                            message: AppLocalizations.of(
-                                              dctx,
-                                            )!.multiKeyPageDuplicateKeyWarning,
-                                            type: NotificationType.warning,
-                                          );
-                                          return;
-                                        }
-                                        final idx = list.indexWhere(
-                                          (e) => e.id == keyList[i].id,
-                                        );
-                                        if (idx >= 0) list[idx] = updated;
-                                        await sp.setProviderConfig(
-                                          widget.providerKey,
-                                          latest.copyWith(apiKeys: list),
-                                        );
-                                        setD(() {});
-                                      },
-                                      onTest: () => detectOne(dctx, keyList[i]),
-                                      testing: testingKeyId == keyList[i].id,
-                                      onDelete: () async {
-                                        final old = sp.getProviderConfig(
-                                          widget.providerKey,
-                                          defaultName: widget.displayName,
-                                        );
-                                        final list = List<ApiKeyConfig>.from(
-                                          old.apiKeys ?? const <ApiKeyConfig>[],
-                                        );
-                                        final idx = list.indexWhere(
-                                          (e) => e.id == keyList[i].id,
-                                        );
-                                        if (idx >= 0) {
-                                          list.removeAt(idx);
-                                          await sp.setProviderConfig(
-                                            widget.providerKey,
-                                            old.copyWith(apiKeys: list),
-                                          );
-                                          setD(() {});
-                                        }
-                                      },
-                                    ),
-                              ],
-                            ),
+                                    ],
+                                  );
+                                },
+                              ),
                           ],
                         ),
                       ),
@@ -4399,11 +4092,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   Widget _lastTestResult(
     BuildContext context,
     ProviderConfig cfg,
-    ({String model, int ms, ProviderTestFailure? failure}) result,
+    ({String model, int ms, ProviderTestFailure? failure, int route}) result,
   ) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final name = ModelSpecResolver.instance.spec(cfg, result.model).displayName;
+    final name = modelRouteLabel(cfg, result.model);
     final failure = result.failure;
     final status = failure == null
         ? l10n.providerDetailPageTestSuccessMessage
@@ -4542,6 +4235,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
           if (model == null || !mounted || widget.providerKey != provider) {
             return;
           }
+          final labels = AppLocalizations.of(ctx);
+          final route = _testRoute(
+            _settings.getProviderConfig(provider),
+            model,
+          );
           final run = ++_testRun;
           bool current() => mounted && run == _testRun;
           final stopwatch = Stopwatch()..start();
@@ -4577,12 +4275,17 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
           } catch (e) {
             if (!current()) return;
             state = _TestState.error;
-            failure = ProviderTestFailure(e);
+            failure = ProviderTestFailure(e, labels);
           } finally {
             stopwatch.stop();
           }
           setState(
-            () => _lastTest = (model: model, ms: latencyMs, failure: failure),
+            () => _lastTest = (
+              model: model,
+              ms: latencyMs,
+              failure: failure,
+              route: route,
+            ),
           );
           if (ctx.mounted) (ctx).markNeedsBuild();
         }
@@ -4594,7 +4297,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
         );
         final modelName = modelId == null
             ? l10n.providerDetailPageSelectModelButton
-            : ModelSpecResolver.instance.spec(testConfig, modelId).displayName;
+            : modelRouteLabel(testConfig, modelId);
         final canTest = modelId != null && state != _TestState.loading;
         String message;
         Color color;
@@ -4744,6 +4447,18 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                   : AppFontWeights.semibold,
                             ),
                           ),
+                        ),
+                      if (state == _TestState.error && modelId != null)
+                        ProtocolFailureHint(
+                          testConfig,
+                          modelId,
+                          onReset: () {
+                            if (mounted) this.setState(() => _lastTest = null);
+                            setState(() {
+                              state = _TestState.idle;
+                              failure = null;
+                            });
+                          },
                         ),
                       if (state != _TestState.idle)
                         ProviderTestDetails(
@@ -5142,7 +4857,10 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
         if (mounted && detectionEpoch == _providerScopedStateEpoch) {
           setState(() {
             _detectionResults[modelId] = false;
-            _detectionErrorMessages[modelId] = e.toString();
+            _detectionErrorMessages[modelId] = ProviderTestFailure(
+              e,
+              AppLocalizations.of(context),
+            ).inlineReason;
           });
         }
       }
@@ -6945,9 +6663,24 @@ class _ModelRow extends StatelessWidget {
                 builder: (context, constraints) => Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        info.displayName,
-                        style: TextStyle(fontSize: 13.5),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isSelectionMode
+                                ? modelRouteLabel(cfg, modelId)
+                                : info.displayName,
+                            style: const TextStyle(fontSize: 13.5),
+                          ),
+                          if (detectionResult == false &&
+                              detectionErrorMessage != null)
+                            Text(
+                              detectionErrorMessage!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: cs.error),
+                            ),
+                        ],
                       ),
                     ),
                     if (!isSelectionMode) ...[
@@ -6960,6 +6693,7 @@ class _ModelRow extends StatelessWidget {
                         ),
                         child: ModelCapsulesRow.providerList(
                           model: mediaCapsuleModel(cfg, info),
+                          trailing: modelRouteTags(cfg, modelId),
                           mobile: false,
                         ),
                       ),

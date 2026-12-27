@@ -109,6 +109,7 @@ Stream<StreamChunk> sendOpenAIStream(
     }
   }
 
+  final requestKey = apiKeyForRequest(config, modelId);
   // Kimi K3 Formula web-search: fetch tool decls, then fiber-execute calls.
   // Only names actually inserted after duplicate resolution are dispatched.
   final formulaToolNames = <String>{};
@@ -134,6 +135,7 @@ Stream<StreamChunk> sendOpenAIStream(
       builtInSearchEnabled) {
     try {
       kimiFormulaTools = await KimiFormulaSearch.fetchTools(
+        apiKey: requestKey,
         client: client,
         config: config,
       );
@@ -148,6 +150,7 @@ Stream<StreamChunk> sendOpenAIStream(
   }) async {
     if (formulaToolNames.contains(name)) {
       return KimiFormulaSearch.executeFiber(
+        apiKey: requestKey,
         client: client,
         config: config,
         name: name,
@@ -170,7 +173,7 @@ Stream<StreamChunk> sendOpenAIStream(
     config,
     modelId,
     baseHeaders: <String, String>{
-      'Authorization': 'Bearer ${apiKeyForRequest(config, modelId)}',
+      'Authorization': 'Bearer $requestKey',
       'Content-Type': 'application/json',
       'Accept': stream ? 'text/event-stream' : 'application/json',
     },

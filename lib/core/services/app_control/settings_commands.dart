@@ -447,6 +447,8 @@ extension _SettingsCommands on AppControlService {
   Future<String> _manual(String path) async {
     await settings.loaded;
     final flags = switch (path) {
+      'provider-routing' =>
+        'Configured providers: ${settings.providerConfigs.length}',
       'subagent' => 'Calling assistant ID: $assistantId.',
       'regex' =>
         'Current assistant regex rules: ${assistants.getById(assistantId)?.regexRules.length ?? 0}',

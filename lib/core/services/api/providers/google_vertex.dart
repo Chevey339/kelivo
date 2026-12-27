@@ -95,14 +95,15 @@ bool shouldAttachVertexMediaAuth(Uri uri) {
 Stream<List<int>> downloadGoogleMedia(
   http.Client client,
   ProviderConfig config,
-  String url,
-) async* {
+  String url, {
+  String? modelId,
+}) async* {
   final uri = Uri.parse(url);
   final req = http.Request('GET', uri);
   // Attach Vertex auth only for allowlisted Google media hosts.
   if (config.vertexAI == true && shouldAttachVertexMediaAuth(uri)) {
     try {
-      final token = await maybeVertexAccessToken(config);
+      final token = await maybeVertexAccessToken(config, modelId: modelId);
       if (token != null && token.isNotEmpty) {
         req.headers['Authorization'] = 'Bearer $token';
       }
@@ -124,12 +125,17 @@ Stream<List<int>> downloadGoogleMedia(
 }
 
 // Returns OAuth token for Vertex AI when serviceAccountJson is configured; otherwise null.
-Future<String?> maybeVertexAccessToken(ProviderConfig cfg) async {
+Future<String?> maybeVertexAccessToken(
+  ProviderConfig cfg, {
+  String? modelId,
+}) async {
   if (cfg.vertexAI == true) {
     final jsonStr = (cfg.serviceAccountJson ?? '').trim();
     if (jsonStr.isEmpty) {
       // Fallback: some users may paste a temporary OAuth token into apiKey
-      final key = effectiveApiKey(cfg);
+      final key = modelId == null
+          ? effectiveApiKey(cfg)
+          : apiKeyForRequest(cfg, modelId);
       return key.isEmpty ? null : key;
     }
     try {
@@ -166,7 +172,7 @@ Stream<StreamChunk> sendGoogleVertexClaudeStream({
   );
 
   final requestHeaders = <String, String>{'Content-Type': 'application/json'};
-  final token = await maybeVertexAccessToken(config);
+  final token = await maybeVertexAccessToken(config, modelId: modelId);
   if (token != null && token.isNotEmpty) {
     requestHeaders['Authorization'] = 'Bearer $token';
   }
@@ -220,6 +226,7 @@ Stream<StreamChunk> sendGoogleVertexClaudeStream({
       client,
       config,
       url,
+      modelId: modelId,
     ).transform(base64.encoder).join(),
   );
   final initialMessages = await history.build(nonSystemMessages);

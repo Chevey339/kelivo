@@ -293,9 +293,9 @@ enum _PickerRowLayout {
           ),
           TextSpan(text: name.substring(match.end)),
         ],
-        if (favorite && !twoLine)
+        if (model.suffix(favorite) case final suffix? when !twoLine)
           TextSpan(
-            text: ' | ${model.providerName}',
+            text: ' | $suffix',
             style: TextStyle(
               fontSize: 11,
               color: context._faint,

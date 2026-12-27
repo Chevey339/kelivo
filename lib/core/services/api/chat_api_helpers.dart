@@ -49,7 +49,7 @@ String apiModelId(ProviderConfig cfg, String modelId) {
 }
 
 String apiKeyForRequest(ProviderConfig cfg, String modelId) {
-  return effectiveApiKey(cfg).trim();
+  return ApiKeyManager().effectiveKeyForProvider(cfg, modelId: modelId).trim();
 }
 
 String effectiveApiKey(ProviderConfig cfg) {

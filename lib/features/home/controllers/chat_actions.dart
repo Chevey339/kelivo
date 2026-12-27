@@ -48,6 +48,8 @@ import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/services/api/chat_api_service.dart';
+import '../../../core/services/api_key_manager.dart';
+import '../../../core/services/network/provider_http_exception.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
 import '../../../core/services/api/providers/claude/claude_history.dart';
 import '../../../core/services/api/reasoning/reasoning_selection.dart';
@@ -4198,7 +4200,12 @@ class ChatActions {
       assistantHeaders: state.ctx.extraHeaders,
     );
     var errorText = oauthFailure ? '' : e.toString();
-    if (e is ImageContextBudgetException && contextProvider.mounted) {
+    if (e is KeyGroupUnavailable && contextProvider.mounted) {
+      final l = AppLocalizations.of(contextProvider)!;
+      errorText = l.keyGroupUnavailable(
+        e.group.isEmpty ? l.keyGroupDefault : e.group,
+      );
+    } else if (e is ImageContextBudgetException && contextProvider.mounted) {
       errorText = formatImageContextBudgetError(
         e,
         AppLocalizations.of(contextProvider)!,
@@ -4360,7 +4367,21 @@ class ChatActions {
             } else {
               if (chatService.getConversation(conversationId)?.subagent ==
                   null) {
-                onStreamError?.call(errorText);
+                final ctx = state.ctx;
+                final protocol = ctx.config.modelProtocol(ctx.modelId);
+                if (e is ProviderHttpException &&
+                    ctx.config.supportsChatProtocols &&
+                    protocol != null &&
+                    viewModel.onProtocolError != null) {
+                  viewModel.onProtocolError!(
+                    ctx.providerKey,
+                    ctx.modelId,
+                    protocol,
+                    errorText,
+                  );
+                } else {
+                  onStreamError?.call(errorText);
+                }
               }
             }
           }

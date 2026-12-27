@@ -17,7 +17,6 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/services/logging/flutter_logger.dart';
-import '../../../core/services/model_override_payload_parser.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../core/utils/provider_url.dart';
 import '../../../icons/lucide_adapter.dart';
@@ -53,6 +52,8 @@ import '../widgets/provider_icon_picker.dart';
 import '../widgets/provider_input_row.dart';
 import '../widgets/provider_sponsor_card.dart';
 import '../widgets/provider_test_details.dart';
+import '../widgets/model_protocol.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 import '../widgets/share_provider_sheet.dart';
 import 'multi_key_manager_page.dart';
 import 'provider_more_page.dart';
@@ -195,6 +196,8 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     _cfg = next;
     if (previous.enabled != next.enabled ||
         previous.models != next.models ||
+        previous.keyGroups != next.keyGroups ||
+        previous.multiKeyEnabled != next.multiKeyEnabled ||
         previous.disabledModels != next.disabledModels ||
         previous.modelOverrides != next.modelOverrides ||
         previous.kind != next.kind ||
@@ -208,8 +211,8 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     if (_test != _TestState.idle &&
         _test != _TestState.stale &&
         !const DeepCollectionEquality().equals(
-          _testRequestSettings(previous),
-          _testRequestSettings(next),
+          connectionTestSettings(previous, _testModel!),
+          connectionTestSettings(next, _testModel!),
         )) {
       _markStale();
     }
@@ -823,6 +826,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                 ),
               _interfaceOptions(),
             ]),
+            ProtocolHint(_cfg),
           ],
           _heading(context, _l.providerDetailTestHeading),
           _testCard(),
@@ -1194,7 +1198,8 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   }
 
   bool get _supportsClaudePromptCaching {
-    return _kind == ProviderKind.claude ||
+    return _cfg.hasClaudeModels ||
+        _kind == ProviderKind.claude ||
         (_kind == ProviderKind.openai && _isOpenRouter);
   }
 
@@ -1369,46 +1374,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     }
   }
 
-  // Ignore cosmetic edits and changes to unrelated models. Invalidate both
-  // in-flight and completed tests when their request settings change.
-  List<Object?> _testRequestSettings(ProviderConfig cfg) {
-    final model = ModelOverridePayloadParser.modelOverride(
-      cfg.modelOverrides,
-      _testModel!,
-    );
-    return [
-      cfg.apiKey,
-      cfg.baseUrl,
-      cfg.kind,
-      cfg.chatPath,
-      cfg.useResponseApi,
-      cfg.multiKeyEnabled,
-      cfg.apiKeys,
-      cfg.keyManagement,
-      cfg.vertexAI,
-      cfg.projectId,
-      cfg.location,
-      cfg.serviceAccountJson,
-      cfg.promptCacheKeyEnabled,
-      cfg.aihubmixAppCodeEnabled,
-      cfg.claudePromptCachingEnabled,
-      cfg.claudePromptCachingTtl,
-      cfg.proxyEnabled,
-      cfg.proxyType,
-      cfg.proxyHost,
-      cfg.proxyPort,
-      cfg.proxyUsername,
-      cfg.proxyPassword,
-      cfg.customHeaders,
-      cfg.customBody,
-      model['type'],
-      model['apiModelId'] ?? model['api_model_id'],
-      model['oauthProtocol'],
-      model['headers'],
-      model['body'],
-    ];
-  }
-
   void _onBaseDraft() {
     if (_baseEditor.dirty &&
         _test != _TestState.idle &&
@@ -1492,7 +1457,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       if (!mounted || run != _testRun) return;
       setState(() {
         _test = _TestState.error;
-        _failure = ProviderTestFailure(error);
+        _failure = ProviderTestFailure(error, _l);
       });
     } finally {
       watch.stop();
@@ -1628,6 +1593,24 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
               ],
             ),
           ),
+          if (_test == _TestState.success || _test == _TestState.error)
+            Padding(
+              padding: _rowPadding,
+              child: Text(
+                Uri.tryParse(_requestUrl)?.path ?? _requestUrl,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  color: _cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          if (_test == _TestState.error && modelId != null)
+            ProtocolFailureHint(
+              _cfg,
+              modelId,
+              onReset: () => setState(_resetTest),
+            ),
           _reveal(
             context,
             _test == _TestState.error,
@@ -1677,7 +1660,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         value: Text(
           modelId == null
               ? _l.providerDetailPageSelectModelButton
-              : ModelSpecResolver.instance.spec(_cfg, modelId).displayName,
+              : modelRouteLabel(_cfg, modelId),
         ),
         onTap: busy ? null : _pickTestModel,
       ),
@@ -1910,6 +1893,20 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
               failed: failed.length,
               onDelete: () => _removeModels({..._selectedModels}),
               onDeleteFailed: () => _removeModels(failed),
+              onProtocol:
+                  cfg.supportsChatProtocols &&
+                      _selectedModels.any(
+                        (id) =>
+                            ModelSpecResolver.instance.spec(cfg, id).type ==
+                            ModelType.chat,
+                      )
+                  ? () => showBatchProtocols(
+                      context,
+                      cfg,
+                      _selectedModels,
+                      onApplied: _exitSelectionMode,
+                    )
+                  : null,
               onDetect: _startDetection,
               completed: _completed,
               total: _total,
@@ -2248,7 +2245,8 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
           useStream: _detectUseStream,
         );
       } catch (error) {
-        failure = ProviderTestFailure(error);
+        if (!mounted) return;
+        failure = ProviderTestFailure(error, _l);
       }
       if (!mounted || run != _detectionRun) return;
       setState(() {

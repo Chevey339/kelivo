@@ -258,7 +258,7 @@ Stream<StreamChunk> sendClaudeStream(
     config,
     modelId,
     baseHeaders: <String, String>{
-      'x-api-key': effectiveApiKey(config),
+      'x-api-key': apiKeyForRequest(config, modelId),
       'anthropic-version': '2023-06-01',
       'Content-Type': 'application/json',
       'Accept': stream ? 'text/event-stream' : 'application/json',

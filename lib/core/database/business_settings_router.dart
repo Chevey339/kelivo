@@ -711,7 +711,13 @@ final class BusinessSettingsRouter {
             'claudePromptCachingEnabled',
           },
           numbers: const {'priceRate', 'topUpRate'},
-          lists: const {'models', 'apiKeys', 'customHeaders', 'customBody'},
+          lists: const {
+            'models',
+            'keyGroups',
+            'apiKeys',
+            'customHeaders',
+            'customBody',
+          },
           objectLists: const {'balanceHeaders'},
           maps: const {
             'modelOverrides',
@@ -1005,11 +1011,24 @@ final class BusinessSettingsRouter {
         throw const FormatException('Invalid OAuth credentials');
       }
     }
+    for (final group in _mappedObjects(payload['keyGroups'])) {
+      _validateKnownFields(
+        kind,
+        group,
+        strings: const {'id', 'name'},
+        booleans: const {'enabled'},
+      );
+      final rate = group['priceRate'];
+      if (group['id'] is! String ||
+          (rate != null && (rate is! num || !rate.isFinite || rate < 0))) {
+        throw const FormatException('Invalid API key group');
+      }
+    }
     for (final child in _mappedObjects(payload['apiKeys'])) {
       _validateKnownFields(
         kind,
         child,
-        strings: const {'id', 'key', 'name', 'status', 'lastError'},
+        strings: const {'id', 'key', 'name', 'groupId', 'status', 'lastError'},
         booleans: const {'isEnabled'},
         integers: const {
           'priority',

@@ -72,11 +72,13 @@ class ModelCapsulesRow extends StatelessWidget {
     required ModelSpec model,
     required bool mobile,
     bool selected = false,
+    Widget? trailing,
   }) : this._compact(
          key: key,
          model: model,
          mobile: mobile,
          providerList: true,
+         trailing: trailing,
          selected: selected,
        );
 

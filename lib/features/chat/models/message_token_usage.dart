@@ -243,8 +243,8 @@ class MessageTokenUsage {
       window: spec.contextWindow,
       price: resolveUsagePrice(
         spec.pricing,
-        claude: config.kind == ProviderKind.claude,
-        priceRate: config.priceRate,
+        claude: config.forModelProtocol(model).kind == ProviderKind.claude,
+        priceRate: config.priceRateForModel(model),
         topUpRate: config.topUpRate,
         topUpCurrency: config.topUpCurrency,
         currency: settings.usageCurrency,
