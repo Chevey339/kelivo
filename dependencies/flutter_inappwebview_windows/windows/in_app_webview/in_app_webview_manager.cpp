@@ -168,8 +168,10 @@ namespace flutter_inappwebview_plugin
 
     RECT bounds;
     GetClientRect(plugin->registrar->GetView()->GetNativeWindow(), &bounds);
-    auto hwnd = CreateWindowEx(0, windowClass_.lpszClassName, L"", 0, 0,
-      0, bounds.right - bounds.left, bounds.bottom - bounds.top,
+    // An owned top-level HWND can leave WebView2 hit targets on the desktop
+    // when Flutter is minimized. Keep the texture host inside the Flutter view.
+    auto hwnd = CreateWindowEx(0, windowClass_.lpszClassName, L"", WS_CHILD | WS_CLIPSIBLINGS,
+      0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top,
       plugin->registrar->GetView()->GetNativeWindow(), nullptr, windowClass_.hInstance, nullptr);
     if (!hwnd) {
       reportInitializationError(result_.get(), HRESULT_FROM_WIN32(GetLastError()), "CreateWindowEx(InAppWebView)");

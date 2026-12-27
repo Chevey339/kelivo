@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:drift/native.dart';
+import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +19,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:provider/provider.dart';
+import 'package:win32/win32.dart' as win32;
 import 'package:window_manager/window_manager.dart';
 
 import 'package:Kelivo/core/database/app_database.dart';
@@ -247,19 +250,28 @@ ${request.uri.path == '/bridge' ? "window.flutter_inappwebview.callHandler('prob
         ),
       );
 
-      Future<void> verifyThumbnail(String phase) async {
-        final bytes = await engines[tab.id]!.thumbnail();
+      Future<void> verifyCapture(
+        String phase, {
+        bool screenshot = false,
+      }) async {
+        final bytes = screenshot
+            ? await browser.captureScreenshot(tabId: tab.id)
+            : await engines[tab.id]!.thumbnail();
+        final kind = screenshot ? 'screenshot' : 'thumbnail';
         expect(bytes, isNotNull);
         final codec = await ui.instantiateImageCodec(bytes!);
         final frame = await codec.getNextFrame();
         try {
           checks.add({
-            'name': '$phase thumbnail dimensions',
+            'name': '$phase $kind dimensions',
             'width': frame.image.width,
             'height': frame.image.height,
             'bytes': bytes.length,
           });
-          expect(frame.image.width, inInclusiveRange(430, 440));
+          expect(
+            frame.image.width,
+            screenshot ? equals(1280) : inInclusiveRange(430, 440),
+          );
           expect(frame.image.height, greaterThan(40));
           final pixels = (await frame.image.toByteData())!;
           expect(
@@ -273,7 +285,7 @@ ${request.uri.path == '/bridge' ? "window.flutter_inappwebview.callHandler('prob
         final report = Platform.environment['KELIVO_BROWSER_PROBE_REPORT'];
         if (report != null) {
           await File(
-            '${File(report).parent.path}/$phase-thumbnail.jpg',
+            '${File(report).parent.path}/$phase-$kind.${screenshot ? 'png' : 'jpg'}',
           ).writeAsBytes(bytes);
         }
       }
@@ -313,7 +325,7 @@ ${request.uri.path == '/bridge' ? "window.flutter_inappwebview.callHandler('prob
       });
       await check(
         'headless thumbnail is bounded',
-        () => verifyThumbnail('headless'),
+        () => verifyCapture('headless'),
       );
       await js(
         'window.__probeIdentity = "retained"; document.getElementById("input").value = "unsent input"; scrollTo(0, 400)',
@@ -340,14 +352,72 @@ ${request.uri.path == '/bridge' ? "window.flutter_inappwebview.callHandler('prob
       await js('scrollTo(0, 0)');
       await check(
         'visible thumbnail is bounded',
-        () => verifyThumbnail('visible'),
+        () => verifyCapture('visible'),
+      );
+      await check(
+        'minimizing releases desktop input and keeps captures live',
+        () async {
+          final window = await windowManager.getId();
+          final rect = tester.getRect(find.byType(InAppWebView));
+          final scale = tester.view.devicePixelRatio;
+          await using((arena) async {
+            int child(int parent, String name) => win32.FindWindowEx(
+              parent,
+              0,
+              name.toNativeUtf16(allocator: arena),
+              nullptr,
+            );
+            final flutter = child(window, 'FLUTTERVIEW');
+            expect(flutter, isNonZero);
+            // The initially headless view must stay in the Flutter child tree
+            // after transfer, even when its composition controller is rendering.
+            final host = child(flutter, 'HeadlessInAppWebView');
+            expect(host, isNonZero);
+            final point = arena<win32.POINT>();
+            point.ref
+              ..x = (rect.center.dx * scale).round()
+              ..y = (rect.center.dy * scale).round();
+            expect(win32.ClientToScreen(flutter, point), isNonZero);
+            int hitOwner() => win32.GetAncestor(
+              win32.WindowFromPoint(point.ref),
+              win32.GA_ROOTOWNER,
+            );
+            bool desktopReleased() {
+              final owner = hitOwner();
+              return owner != 0 && owner != window;
+            }
+
+            expect(hitOwner(), window);
+            try {
+              await windowManager.minimize();
+              await waitUntil(() => win32.IsIconic(window) != 0);
+              await waitUntil(desktopReleased);
+              // A hidden controller can defer CapturePreview until restore,
+              // blocking every subsequent request in the per-view queue.
+              await Future.wait([
+                verifyCapture('minimized-1', screenshot: true),
+                verifyCapture('minimized-2', screenshot: true),
+              ]).timeout(const Duration(seconds: 8));
+              expect(win32.IsIconic(window), isNonZero);
+              expect(desktopReleased(), isTrue);
+            } finally {
+              await windowManager.restore();
+              await waitUntil(() => win32.IsIconic(window) == 0);
+              await windowManager.focus();
+            }
+            await waitUntil(() => hitOwner() == window);
+          });
+          await nextFrame();
+          expect(await js('window.__probeIdentity'), 'retained');
+          await verifyCapture('restored');
+        },
       );
       await check('detach and reattach preserve the same document', () async {
         await mount(
           const MaterialApp(home: Scaffold(body: Text('Back in chat'))),
         );
         expect(await js('window.__probeIdentity'), 'retained');
-        await verifyThumbnail('detached');
+        await verifyCapture('detached');
         await mount(browserPage());
         await engines[tab.id]!.viewReady.timeout(const Duration(seconds: 5));
         expect(await js('window.__probeIdentity'), 'retained');
