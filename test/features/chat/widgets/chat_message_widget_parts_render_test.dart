@@ -40,6 +40,7 @@ import 'package:Kelivo/shared/widgets/app_text_selection_toolbar.dart';
 import 'package:Kelivo/features/chat/widgets/quote_source_anchor.dart';
 import 'package:markstream/markstream.dart' show MarkstreamSelectionScope;
 import 'package:Kelivo/features/chat/widgets/timeline_projection.dart';
+import 'package:Kelivo/features/chat/widgets/token_detail_popup.dart';
 import 'package:Kelivo/features/chat/widgets/token_display_widget.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart';
 import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
@@ -129,16 +130,21 @@ void expectAbove(WidgetTester tester, Object upper, Object lower) {
 }
 
 class _PartialChildHistory extends ChatService {
-  _PartialChildHistory({this.brief = 'Original brief'});
+  _PartialChildHistory({
+    this.brief = 'Original brief',
+    this.taskUsage = const {},
+  });
   final String brief;
-  final child = Conversation(
+  final Map<String, int> taskUsage;
+  late final child = Conversation(
     id: 'child',
     title: 'Task',
-    extras: const {
+    extras: {
       'subagent': {
         'agent': 'general',
         'status': 'completed',
         'parent': 'parent',
+        ...taskUsage,
       },
     },
   );
@@ -191,7 +197,163 @@ class _PartialChildHistory extends ChatService {
   }
 }
 
+Widget _subtaskDetail(ChatService chat, {Key? key, bool panel = false}) =>
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ChatService>.value(value: chat),
+        ChangeNotifierProvider(
+          create: (_) =>
+              UserProvider(preferences: createBusinessTestPreferences()),
+        ),
+        ChangeNotifierProvider(
+          create: (_) =>
+              AssistantProvider(preferences: createBusinessTestPreferences()),
+        ),
+      ],
+      child: SubagentDetail(key: key, childId: 'child', panel: panel),
+    );
+
 void main() {
+  for (final panel in [false, true]) {
+    testWidgets(
+      'subtask reply footers inherit the app font and show only their own usage: panel=$panel',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 800);
+        addTearDown(tester.view.reset);
+        const font = 'Configured app font';
+        final chat = _PartialChildHistory(
+          taskUsage: const {'tokens': 670, 'durationMs': 12000},
+        )..warm = true;
+        addTearDown(chat.dispose);
+        chat.messages.insert(
+          1,
+          ChatMessage(
+            role: 'assistant',
+            conversationId: 'child',
+            content: 'First answer',
+            totalTokens: 35,
+          ),
+        );
+        chat.messages.add(
+          ChatMessage(
+            role: 'assistant',
+            conversationId: 'child',
+            content: 'Second answer',
+            timestamp: DateTime(2026, 12, 15, 15, 37),
+            totalTokens: 635,
+            promptTokens: 545,
+            completionTokens: 90,
+            durationMs: 9000,
+            requestCount: 2,
+            finishUsage: const TokenUsage(
+              promptTokens: 305,
+              completionTokens: 45,
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          _buildHarness(
+            fontFamily: font,
+            child: _subtaskDetail(chat, panel: panel),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final context = tester.element(find.byType(SubagentDetail));
+        final settings = context.read<SettingsProvider>();
+        final time = MaterialLocalizations.of(context).formatTimeOfDay(
+          const TimeOfDay(hour: 15, minute: 37),
+          alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+        );
+        expect(find.text('35 tokens'), findsOneWidget);
+        expect(find.text('670 tokens'), findsNothing);
+        expect(find.byType(TokenDisplayWidget), findsNWidgets(2));
+        for (final text in [time, '350 tokens']) {
+          final paragraph = renderedParagraphsWith(text, exact: true).last;
+          expect(paragraph.text.style?.fontFamily, font);
+        }
+        expect(
+          tester.getTopRight(find.text('350 tokens')).dx,
+          closeTo(344, .1),
+        );
+
+        await settings.setShowTotalTokens(true);
+        await settings.setTokenFooterPlacement(TokenFooterPlacement.below);
+        await tester.pumpAndSettle();
+        final label = find.text('635 tokens');
+        expect(label, findsOneWidget);
+        expectAbove(tester, find.text(time).last, label);
+        expect(tester.getTopLeft(label).dx, closeTo(16, .1));
+        await tester.tap(label);
+        await tester.pumpAndSettle();
+        expect(find.byType(TokenDetailPopup), findsOneWidget);
+        expect(find.text('Last request'), findsOneWidget);
+        expect(find.text('Whole turn'), findsOneWidget);
+        expect(find.text('10.0 tok/s'), findsOneWidget);
+
+        await settings.setShowTokenStats(false);
+        await tester.pumpAndSettle();
+        expect(find.byType(TokenDetailPopup), findsNothing);
+        expect(find.byType(TokenDisplayWidget), findsNothing);
+        expect(find.text(time), findsWidgets);
+        expect(find.byTooltip('Copy'), findsNWidgets(3));
+
+        await settings.toggleTokenFooterItem(TokenFooterItem.duration);
+        await settings.setShowTokenStats(true);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('9.0s'), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(
+        panel ? TargetPlatform.macOS : TargetPlatform.android,
+      ),
+    );
+  }
+
+  testWidgets('steering a subtask finalizes usage at the page boundary', (
+    tester,
+  ) async {
+    const pageSize = ChatService.defaultHistoryPageSize;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, pageSize * 120.0);
+    addTearDown(tester.view.reset);
+    final chat = _PartialChildHistory();
+    addTearDown(chat.dispose);
+    chat.messages[1] = chat.messages[1].copyWith(totalTokens: 42);
+    while (chat.messages.length < pageSize - 1) {
+      chat.appendReply('No usage reported');
+    }
+    chat.messages.add(
+      ChatMessage(
+        role: 'assistant',
+        conversationId: 'child',
+        content: 'In progress',
+        isStreaming: true,
+        totalTokens: 20,
+      ),
+    );
+    await tester.pumpWidget(_buildHarness(child: _subtaskDetail(chat)));
+    await tester.pump();
+    expect(find.byType(ChatMessageWidget), findsNWidgets(pageSize - 1));
+    expect(find.byType(TokenDisplayWidget), findsNothing);
+    expect(find.byTooltip('Copy'), findsNWidgets(pageSize - 2));
+
+    // Steering saves the interrupted reply and starts the next turn without
+    // changing the task status in between.
+    chat.messages.last = chat.messages.last.copyWith(isStreaming: false);
+    chat.messages.add(
+      ChatMessage(
+        role: 'user',
+        conversationId: 'child',
+        content: 'Change of plan',
+      ),
+    );
+    chat.appendReply('Next answer');
+    await tester.pumpAndSettle();
+    expect(find.text('20 tokens'), findsOneWidget);
+    expect(find.byType(TokenDisplayWidget), findsOneWidget);
+    expect(find.byTooltip('Copy'), findsNWidgets(pageSize + 1));
+  });
+
   testWidgets(
     'opening a long subtask reads only visible pages and reopens immediately from a complete cache',
     (tester) async {
@@ -199,23 +361,8 @@ void main() {
       for (var i = 0; i < 125; i++) {
         chat.appendReply('Report paragraph $i.');
       }
-      Widget page(Key key) => _buildHarness(
-        child: MultiProvider(
-          providers: [
-            ChangeNotifierProvider<ChatService>.value(value: chat),
-            ChangeNotifierProvider(
-              create: (_) =>
-                  UserProvider(preferences: createBusinessTestPreferences()),
-            ),
-            ChangeNotifierProvider(
-              create: (_) => AssistantProvider(
-                preferences: createBusinessTestPreferences(),
-              ),
-            ),
-          ],
-          child: SubagentDetail(key: key, childId: 'child'),
-        ),
-      );
+      Widget page(Key key) =>
+          _buildHarness(child: _subtaskDetail(chat, key: key));
       await tester.pumpWidget(page(const ValueKey('cold')));
       await tester.pumpAndSettle();
       expect(chat.pageReads, [(0, ChatService.defaultHistoryPageSize)]);

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:Kelivo/core/database/usage_ledger_repository.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/models/context_price_tier.dart';
+import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/model_spec.dart';
 import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/utils/model_cost.dart';
@@ -90,6 +91,17 @@ class _PopupLedger extends Fake implements UsageLedgerRepository {
 
 class _ChatWithPopupLedger extends ChatService {
   final ledger = _PopupLedger();
+
+  @override
+  Conversation? getConversation(String id) => id == 'subtask'
+      ? Conversation(
+          id: id,
+          title: 'Subtask',
+          extras: const {
+            'subagent': {'parent': 'displayed-topic'},
+          },
+        )
+      : null;
 
   @override
   Future<UsageLedgerRepository> usageLedger() async => ledger;
@@ -302,6 +314,10 @@ void main() {
     expect(find.text(r'$0.75'), findsOneWidget);
     expect(find.text('286,540'), findsOneWidget);
     expect(chat.ledger.backfills, 1);
+
+    await show('subtask');
+    expect(chat.ledger.reads.last, 'displayed-topic');
+    expect(find.text('286,540'), findsOneWidget);
   });
 
   for (final top in [32.0, 830.0]) {
