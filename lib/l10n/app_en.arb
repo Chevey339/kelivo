@@ -2525,6 +2525,220 @@
   "@providerDetailDisabled": {
     "description": "Provider details. Status under the provider name when disabled."
   },
+  "providerQuotaTitle": "Quota and balance",
+  "@providerQuotaTitle": {
+    "description": "Provider detail entry, statistics card and query settings page title. Quota is the subscription allowance, balance is money."
+  },
+  "providerQuotaSubscription": "Subscription quota",
+  "@providerQuotaSubscription": {
+    "description": "Title above subscription allowance windows on provider and account cards."
+  },
+  "providerQuotaEnable": "Check quota and balance",
+  "@providerQuotaEnable": {
+    "description": "Per-provider switch for usage lookup and low quota reminders."
+  },
+  "providerQuotaEnableHint": "Show in the model picker and warn in chat when low.",
+  "@providerQuotaEnableHint": {
+    "description": "Subtitle of the query switch describing where results appear."
+  },
+  "providerQuotaMethod": "Query method",
+  "@providerQuotaMethod": {
+    "description": "Provider query settings row for choosing automatic detection or a custom request."
+  },
+  "providerQuotaAutomatic": "Automatic · {provider}",
+  "@providerQuotaAutomatic": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    },
+    "description": "Query method for a recognized service. provider is the official service name or detected relay type."
+  },
+  "providerQuotaCustom": "Custom request",
+  "@providerQuotaCustom": {
+    "description": "Query method for manually specifying an endpoint, headers and response path."
+  },
+  "providerQuotaHost": "Recognized by API Base URL. The query sends the API key only to {host}.",
+  "@providerQuotaHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    },
+    "description": "Provider settings privacy hint. host is the fixed HTTPS host receiving the query."
+  },
+  "providerQuotaSameHost": "Use HTTPS and the same host as the API Base URL.",
+  "@providerQuotaSameHost": {
+    "description": "Validation message when a balance request would send credentials outside the configured provider."
+  },
+  "providerQuotaDetect": "Detect once",
+  "@providerQuotaDetect": {
+    "description": "Action in relay settings to try known usage endpoints once."
+  },
+  "providerQuotaUnknown": "Check whether this relay supports balance queries.",
+  "@providerQuotaUnknown": {
+    "description": "Invitation on unknown provider cards before any relay probes have been made."
+  },
+  "providerQuotaRelay": "The relay reports this balance. Check its dashboard for details.",
+  "@providerQuotaRelay": {
+    "description": "Footnote under a detected relay balance."
+  },
+  "providerQuotaNoApi": "No supported query endpoint found.",
+  "@providerQuotaNoApi": {
+    "description": "Relay detection returned no usable endpoint."
+  },
+  "providerQuotaVisit": "Open dashboard",
+  "@providerQuotaVisit": {
+    "description": "Opens the provider website from quota details."
+  },
+  "providerQuotaInvalidKey": "Invalid API key. Check your key.",
+  "@providerQuotaInvalidKey": {
+    "description": "Usage lookup failed because the API key was rejected."
+  },
+  "providerQuotaNoSubscription": "This key has no OpenCode Go subscription.",
+  "@providerQuotaNoSubscription": {
+    "description": "Message specific to a forbidden request for OpenCode Go usage."
+  },
+  "providerQuotaOffline": "Could not connect. Will update when back online.",
+  "@providerQuotaOffline": {
+    "description": "Offline status below the last known provider usage."
+  },
+  "providerQuotaInvalidResponse": "Could not read usage. The API response may have changed.",
+  "@providerQuotaInvalidResponse": {
+    "description": "Shown when a provider response cannot be parsed safely."
+  },
+  "providerQuotaAt": "Data from {time}",
+  "@providerQuotaAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    },
+    "description": "Stale reading timestamp after a failed refresh. time is the local date or time."
+  },
+  "providerQuotaJustNow": "Just updated",
+  "@providerQuotaJustNow": {
+    "description": "Status when provider data was refreshed within the last minute."
+  },
+  "providerQuotaUsed": "Used",
+  "@providerQuotaUsed": {
+    "description": "Plain text toggle on the quota card when showing the amount already consumed."
+  },
+  "providerQuotaRemaining": "Remaining",
+  "@providerQuotaRemaining": {
+    "description": "Plain text toggle on the quota card when showing the unused allowance."
+  },
+  "providerQuotaWeek": "Weekly",
+  "@providerQuotaWeek": {
+    "description": "Short label on the weekly subscription window."
+  },
+  "providerQuotaMonth": "Monthly",
+  "@providerQuotaMonth": {
+    "description": "Short label on the monthly subscription window."
+  },
+  "providerQuotaHours": "{count}h",
+  "@providerQuotaHours": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    },
+    "description": "Short quota window label. count is a number of hours."
+  },
+  "providerQuotaNotStarted": "Timer not started",
+  "@providerQuotaNotStarted": {
+    "description": "The rolling allowance starts only with the first request."
+  },
+  "providerQuotaResets": "Resets {time}",
+  "@providerQuotaResets": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    },
+    "description": "Quota reset at local time. time is a clock time, weekday plus time or date."
+  },
+  "providerQuotaInMinutes": "Resets in {minutes} min",
+  "@providerQuotaInMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    },
+    "description": "Relative quota reset. minutes is time remaining in minutes."
+  },
+  "providerQuotaInHours": "Resets in {hours}h {minutes}m",
+  "@providerQuotaInHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    },
+    "description": "Relative quota reset. hours and minutes form a local countdown."
+  },
+  "providerQuotaDue": "Reset pending",
+  "@providerQuotaDue": {
+    "description": "The last reported quota reset has passed and the next result is not available yet."
+  },
+  "providerQuotaExhausted": "Used up",
+  "@providerQuotaExhausted": {
+    "description": "Short value for a fully consumed quota window."
+  },
+  "providerQuotaTopUp": "Paid {amount}",
+  "@providerQuotaTopUp": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    },
+    "description": "Paid part of a balance, with amount including the currency symbol."
+  },
+  "providerQuotaGift": "Bonus {amount}",
+  "@providerQuotaGift": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    },
+    "description": "Promotional part of a balance, with amount including the currency symbol."
+  },
+  "providerQuotaSwitch": "Switch model",
+  "@providerQuotaSwitch": {
+    "description": "Chat warning action that opens model selection without sending anything."
+  },
+  "providerQuotaContinue": "Switch model and retry",
+  "@providerQuotaContinue": {
+    "description": "Quota failure card action. The user selects a model before resending the original question."
+  },
+  "providerQuotaEmpty": "{provider} is out of quota",
+  "@providerQuotaEmpty": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    },
+    "description": "Failed response card title. provider names the service that rejected the request."
+  },
+  "providerQuotaInsufficient": "Insufficient balance on {provider}",
+  "@providerQuotaInsufficient": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    },
+    "description": "Failed response card title. provider is the service that requires a top-up."
+  },
+  "providerQuotaTryLater": "Try again later or choose another model.",
+  "@providerQuotaTryLater": {
+    "description": "Quota failure card when no reliable reset time is known."
+  },
+  "providerQuotaRaw": "Original error",
+  "@providerQuotaRaw": {
+    "description": "Expandable section containing the original error on a quota failure card."
+  },
   "providerDetailBalanceOff": "Off",
   "@providerDetailBalanceOff": {
     "description": "Provider details. Value on the account balance row when balance queries are disabled."

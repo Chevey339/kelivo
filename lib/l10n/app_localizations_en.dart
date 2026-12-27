@@ -4771,6 +4771,153 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerDetailDisabled => 'Disabled';
 
   @override
+  String get providerQuotaTitle => 'Quota and balance';
+
+  @override
+  String get providerQuotaSubscription => 'Subscription quota';
+
+  @override
+  String get providerQuotaEnable => 'Check quota and balance';
+
+  @override
+  String get providerQuotaEnableHint =>
+      'Show in the model picker and warn in chat when low.';
+
+  @override
+  String get providerQuotaMethod => 'Query method';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return 'Automatic · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => 'Custom request';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'Recognized by API Base URL. The query sends the API key only to $host.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'Use HTTPS and the same host as the API Base URL.';
+
+  @override
+  String get providerQuotaDetect => 'Detect once';
+
+  @override
+  String get providerQuotaUnknown =>
+      'Check whether this relay supports balance queries.';
+
+  @override
+  String get providerQuotaRelay =>
+      'The relay reports this balance. Check its dashboard for details.';
+
+  @override
+  String get providerQuotaNoApi => 'No supported query endpoint found.';
+
+  @override
+  String get providerQuotaVisit => 'Open dashboard';
+
+  @override
+  String get providerQuotaInvalidKey => 'Invalid API key. Check your key.';
+
+  @override
+  String get providerQuotaNoSubscription =>
+      'This key has no OpenCode Go subscription.';
+
+  @override
+  String get providerQuotaOffline =>
+      'Could not connect. Will update when back online.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      'Could not read usage. The API response may have changed.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return 'Data from $time';
+  }
+
+  @override
+  String get providerQuotaJustNow => 'Just updated';
+
+  @override
+  String get providerQuotaUsed => 'Used';
+
+  @override
+  String get providerQuotaRemaining => 'Remaining';
+
+  @override
+  String get providerQuotaWeek => 'Weekly';
+
+  @override
+  String get providerQuotaMonth => 'Monthly';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '${count}h';
+  }
+
+  @override
+  String get providerQuotaNotStarted => 'Timer not started';
+
+  @override
+  String providerQuotaResets(String time) {
+    return 'Resets $time';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return 'Resets in $minutes min';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return 'Resets in ${hours}h ${minutes}m';
+  }
+
+  @override
+  String get providerQuotaDue => 'Reset pending';
+
+  @override
+  String get providerQuotaExhausted => 'Used up';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return 'Paid $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return 'Bonus $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => 'Switch model';
+
+  @override
+  String get providerQuotaContinue => 'Switch model and retry';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider is out of quota';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return 'Insufficient balance on $provider';
+  }
+
+  @override
+  String get providerQuotaTryLater =>
+      'Try again later or choose another model.';
+
+  @override
+  String get providerQuotaRaw => 'Original error';
+
+  @override
   String get providerDetailBalanceOff => 'Off';
 
   @override

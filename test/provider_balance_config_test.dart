@@ -10,10 +10,34 @@ import 'support/business_test_harness.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
+    'the shared display preference persists and is validated in backups',
+    () async {
+      final harness = await createBusinessTestHarness();
+      final settings = SettingsProvider(harness.preferences);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      expect(settings.quotaRemaining, isFalse);
+      await settings.setQuotaRemaining(true);
+      final reloaded = SettingsProvider(
+        BusinessPreferences(harness.repository),
+      );
+      addTearDown(reloaded.dispose);
+      await reloaded.loaded;
+      expect(reloaded.quotaRemaining, isTrue);
+      expect(
+        () => BusinessSettingsRouter.normalizeAndRoute({
+          BusinessKeyRegistry.quotaRemainingKey: 'false',
+        }),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test(
     'balance request settings round trip and clear independently of chat',
     () {
       final config = ProviderConfig.defaultsFor('OpenAI').copyWith(
-        balanceEnabled: true,
+        balanceMode: BalanceMode.custom,
         balanceApiPath: 'https://balance.example.test/account',
         balanceResultPath: 'usd_balance',
         balanceMethod: 'POST',
@@ -87,6 +111,7 @@ void main() {
 
   test('rejects malformed balance settings before restoring a snapshot', () {
     for (final invalid in <Map<String, Object?>>[
+      {'balanceMode': 'unknown'},
       {'balanceMethod': 1},
       {'balanceMethod': 'DELETE'},
       {'balanceRefreshInterval': -1},

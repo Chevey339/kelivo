@@ -239,6 +239,11 @@ void main() {
     expect(settings.providerConfigs, isNot(contains('Tensdaq')));
     expect(settings.providersOrder, isNot(contains('Tensdaq')));
     expect(SettingsProvider.isBuiltInProvider('砂糖酒馆'), isTrue);
+    final go = settings.getProviderConfig('OpenCode Go');
+    expect(go.enabled, isTrue);
+    expect(go.apiKey, isEmpty);
+    expect(go.quotaVendor, QuotaVendor.openCode);
+    expect(go.balanceEnabled, isTrue);
     expect(SettingsProvider.isBuiltInProvider('LAYSO AI'), isTrue);
     expect(
       settings.providersOrder.skipWhile((key) => key != 'AIhubmix').take(4),
@@ -507,6 +512,7 @@ void main() {
         '砂糖酒馆',
         'Vercel',
         'fal',
+        'OpenCode Go',
       ];
       await repository.replaceSnapshot(
         BusinessSettingsRouter.normalizeAndRoute({

@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 
+import 'package:Kelivo/core/models/provider_usage.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
@@ -15,6 +13,10 @@ import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
 import '../../../support/business_test_harness.dart';
 
 class _Chat extends ChatService {
@@ -145,18 +147,21 @@ void main() {
     'a disabled provider still shows its manual balance when queries are on',
     (tester) async {
       final (settings, _) = await _mount(tester, config: true);
-      expect(find.text('Off'), findsOneWidget);
+      expect(find.text('Detect once'), findsOneWidget);
       final cfg = settings.getProviderConfig(_id);
       await settings.setProviderConfig(
         _id,
-        cfg.copyWith(enabled: false, balanceEnabled: true),
+        cfg.copyWith(enabled: false, balanceMode: BalanceMode.custom),
       );
       await tester.pumpAndSettle();
       expect(find.text('Off'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       settings.balanceRefresh.forProvider(_id).value = (
-        balance: '12.34',
-        updatedAt: DateTime(2026),
+        usage: ProviderUsageSnapshot(
+          balance: const ProviderBalance.custom('12.34'),
+          fetchedAt: DateTime(2026),
+        ),
+        loading: false,
         error: null,
       );
       await tester.pumpAndSettle();

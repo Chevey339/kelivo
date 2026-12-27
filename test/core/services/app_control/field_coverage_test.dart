@@ -62,6 +62,7 @@ void main() {
       'avatarType',
       'avatarValue',
       'avatarMonochrome',
+      'balanceMode',
       'balanceEnabled',
       'balanceApiPath',
       'balanceResultPath',

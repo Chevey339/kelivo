@@ -26,6 +26,7 @@ import 'package:markstream/markstream.dart' show SelectableSpanAdapter;
 import 'tool_permission_widgets.dart';
 import '../../provider/widgets/oauth_message_recovery.dart';
 import 'response_truncation_notice.dart';
+import 'quota_notice.dart';
 import 'dart:async';
 import '../../../core/models/chat_input_data.dart';
 import 'dart:collection';
@@ -1425,6 +1426,7 @@ class ChatMessageWidget extends StatefulWidget {
   /// Message content, tool interactions and copying use the normal renderer.
   final bool embeddedTranscript;
   final VoidCallback? onRegenerate;
+  final VoidCallback? onSwitchModelAndRetry;
   final VoidCallback? onRetryWithoutImages;
   final VoidCallback? onResend;
   final VoidCallback? onCopy;
@@ -1501,6 +1503,7 @@ class ChatMessageWidget extends StatefulWidget {
     this.showTokenStats = true,
     this.embeddedTranscript = false,
     this.onRegenerate,
+    this.onSwitchModelAndRetry,
     this.onRetryWithoutImages,
     this.onResend,
     this.onCopy,
@@ -4322,6 +4325,20 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
             for (final error
                 in widget.message.parts.whereType<ProviderAuthErrorPart>())
               OAuthMessageRecovery(error: error),
+            for (final failure
+                in widget.message.parts.whereType<ProviderQuotaErrorPart>())
+              QuotaErrorCard(
+                failure: failure,
+                onSwitch:
+                    widget.onSwitchModelAndRetry == null ||
+                        widget.message.isStreaming
+                    ? null
+                    : () => _confirmRegeneration(widget.onSwitchModelAndRetry!),
+                onRetry:
+                    widget.onRegenerate == null || widget.message.isStreaming
+                    ? null
+                    : () => _confirmRegeneration(widget.onRegenerate!),
+              ),
             for (final truncation
                 in widget.message.parts.whereType<ResponseTruncationPart>())
               ResponseTruncationNotice(

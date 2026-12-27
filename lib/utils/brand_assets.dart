@@ -125,6 +125,7 @@ class BrandAssets {
         MapEntry(RegExp(r'firecrawl'), 'firecrawl-color.svg'),
         MapEntry(RegExp(r'tinyfish'), 'tinyfish-color.svg'),
         MapEntry(RegExp(r'fish.?audio|fishaudio'), 'fish-audio.svg'),
+        MapEntry(RegExp(r'opencode'), 'opencode.svg'),
         MapEntry(RegExp(r'openrouter'), 'openrouter.svg'),
         MapEntry(RegExp(r'vercel'), 'vercel.svg'),
         MapEntry(RegExp(r'metaso|秘塔'), 'metaso-color.svg'),
@@ -270,6 +271,11 @@ class BrandAssets {
       id: 'fal',
       label: 'fal',
       asset: 'assets/icons/fal-color.svg',
+    ),
+    BrandIconOption(
+      id: 'opencode',
+      label: 'OpenCode',
+      asset: 'assets/icons/opencode.svg',
     ),
     BrandIconOption(
       id: 'siliconflow',
@@ -560,6 +566,7 @@ class BrandAssets {
 
   static const Set<String> _darkAdaptiveAssets = <String>{
     'openai.svg',
+    'opencode.svg',
     'krea.svg',
     'flux.svg',
     'anthropic.svg',

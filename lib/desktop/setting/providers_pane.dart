@@ -389,6 +389,7 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
       (name: 'Grok', key: 'Grok'),
       (name: l10n.providersPageByteDanceName, key: 'ByteDance'),
       (name: 'fal', key: 'fal'),
+      (name: 'OpenCode Go', key: 'OpenCode Go'),
     ];
 
     final cfgs = settings.providerConfigs;
@@ -1090,16 +1091,12 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   final TextEditingController _projectIdCtrl = TextEditingController();
   final TextEditingController _saJsonCtrl = TextEditingController();
   final TextEditingController _apiPathCtrl = TextEditingController();
-  final TextEditingController _balanceApiPathCtrl = TextEditingController();
-  final TextEditingController _balanceResultPathCtrl = TextEditingController();
-  final TextEditingController _balanceBodyCtrl = TextEditingController();
   final TextEditingController _providerSettingsNameCtrl =
       TextEditingController();
   final TextEditingController _proxyHostCtrl = TextEditingController();
   final TextEditingController _proxyPortCtrl = TextEditingController();
   final TextEditingController _proxyUserCtrl = TextEditingController();
   final TextEditingController _proxyPassCtrl = TextEditingController();
-  bool _balanceLoading = false;
 
   void _syncCtrl(TextEditingController c, String newText) {
     final v = c.value;
@@ -1128,25 +1125,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     _syncCtrl(_locationCtrl, cfg.location ?? '');
     _syncCtrl(_projectIdCtrl, cfg.projectId ?? '');
     _syncCtrl(_saJsonCtrl, cfg.serviceAccountJson ?? '');
-    _syncCtrl(_balanceBodyCtrl, cfg.balanceBody);
-    _syncCtrl(
-      _balanceApiPathCtrl,
-      cfg.balanceApiPath ??
-          ProviderConfig.defaultsFor(
-            widget.providerKey,
-            displayName: widget.displayName,
-          ).balanceApiPath ??
-          '/credits',
-    );
-    _syncCtrl(
-      _balanceResultPathCtrl,
-      cfg.balanceResultPath ??
-          ProviderConfig.defaultsFor(
-            widget.providerKey,
-            displayName: widget.displayName,
-          ).balanceResultPath ??
-          'data.total_usage',
-    );
   }
 
   void _syncProviderSettingsControllersFromConfig(ProviderConfig cfg) {
@@ -1265,9 +1243,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     _projectIdCtrl.dispose();
     _saJsonCtrl.dispose();
     _apiPathCtrl.dispose();
-    _balanceApiPathCtrl.dispose();
-    _balanceResultPathCtrl.dispose();
-    _balanceBodyCtrl.dispose();
     _providerSettingsNameCtrl.dispose();
     _proxyHostCtrl.dispose();
     _proxyPortCtrl.dispose();
@@ -1378,6 +1353,16 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
+              if (cfg.balanceEnabled) ...[
+                ProviderBalanceBadge(
+                  providerKey: widget.providerKey,
+                  displayName: widget.displayName,
+                  detailRow: true,
+                  showManualResultWhenDisabled: true,
+                  onSettings: () => _showProviderSettingsDialog(context),
+                ),
+                const SizedBox(height: 10),
+              ],
               // Partner info banners
               if (widget.providerKey.toLowerCase() == 'siliconflow') ...[
                 Container(
@@ -2325,21 +2310,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                         providerKey: widget.providerKey,
                       ),
                     ),
-                    if (cfg.balanceEnabled == true) ...[
-                      const SizedBox(width: 8),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 120),
-                        child: ProviderBalanceBadge(
-                          providerKey: widget.providerKey,
-                          displayName: widget.displayName,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: AppFontWeights.emphasis,
-                          ),
-                          color: cs.primary,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -2536,91 +2506,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     );
   }
 
-  void _syncControllerText(TextEditingController controller, String value) {
-    if (controller.text == value) return;
-    controller.value = TextEditingValue(
-      text: value,
-      selection: TextSelection.collapsed(offset: value.length),
-    );
-  }
-
-  Future<void> _resetProviderBalance(String providerKey) async {
-    if (!mounted || providerKey != widget.providerKey) return;
-
-    final defaults = ProviderConfig.defaultsFor(
-      providerKey,
-      displayName: widget.displayName,
-    );
-    final apiPath = defaults.balanceApiPath ?? '';
-    final resultPath = defaults.balanceResultPath ?? '';
-    _syncControllerText(_balanceBodyCtrl, defaults.balanceBody);
-    _syncControllerText(_balanceApiPathCtrl, apiPath);
-    _syncControllerText(_balanceResultPathCtrl, resultPath);
-    final settings = context.read<SettingsProvider>();
-    final old = settings.getProviderConfig(
-      providerKey,
-      defaultName: widget.displayName,
-    );
-    await settings.setProviderConfig(
-      providerKey,
-      old.copyWith(
-        balanceEnabled: defaults.balanceEnabled ?? false,
-        balanceApiPath: apiPath.trim(),
-        balanceResultPath: resultPath.trim(),
-        balanceMethod: defaults.balanceMethod,
-        balanceHeaders: defaults.balanceHeaders,
-        balanceBody: defaults.balanceBody,
-        balanceRefreshInterval: null,
-        balanceRefreshOnReply: null,
-      ),
-    );
-  }
-
-  Future<void> _queryProviderBalance(BuildContext context) async {
-    if (_balanceLoading) return;
-    final sp = context.read<SettingsProvider>();
-    final l10n = AppLocalizations.of(context)!;
-    final providerKey = widget.providerKey;
-    setState(() {
-      _balanceLoading = true;
-    });
-    try {
-      final old = sp.getProviderConfig(
-        providerKey,
-        defaultName: widget.displayName,
-      );
-      final updated = old.copyWith(
-        balanceApiPath: _balanceApiPathCtrl.text.trim(),
-        balanceResultPath: _balanceResultPathCtrl.text.trim(),
-        balanceBody: _balanceBodyCtrl.text,
-      );
-      await sp.setProviderConfig(providerKey, updated);
-      if (!mounted || !context.mounted || providerKey != widget.providerKey) {
-        return;
-      }
-      final value = await sp.balanceRefresh.forProvider(providerKey).query();
-      if (!mounted || providerKey != widget.providerKey) return;
-      if (context.mounted) {
-        showAppSnackBar(
-          context,
-          message: l10n.providerDetailPageBalanceResult(value),
-          type: NotificationType.success,
-        );
-      }
-    } catch (e) {
-      if (!mounted || providerKey != widget.providerKey) return;
-      if (context.mounted) {
-        showAppSnackBar(
-          context,
-          message: l10n.providerDetailPageBalanceError(e.toString()),
-          type: NotificationType.error,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _balanceLoading = false);
-    }
-  }
-
   InputDecoration _proxyInputDecoration(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return InputDecoration(
@@ -2690,33 +2575,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                   providerKey,
                   defaultName: widget.displayName,
                 );
-                // IME-friendly sync: avoid overwriting while composing
-                void syncCtrl(TextEditingController ctrl, String text) {
-                  final v = ctrl.value;
-                  if (v.composing.isValid) return;
-                  if (ctrl.text != text) {
-                    ctrl.value = TextEditingValue(
-                      text: text,
-                      selection: TextSelection.collapsed(offset: text.length),
-                    );
-                  }
-                }
-
-                final balanceDefaults = ProviderConfig.defaultsFor(
-                  widget.providerKey,
-                  displayName: widget.displayName,
-                );
-                syncCtrl(_balanceBodyCtrl, cfgNow.balanceBody);
-                syncCtrl(
-                  _balanceApiPathCtrl,
-                  cfgNow.balanceApiPath ?? balanceDefaults.balanceApiPath ?? '',
-                );
-                syncCtrl(
-                  _balanceResultPathCtrl,
-                  cfgNow.balanceResultPath ??
-                      balanceDefaults.balanceResultPath ??
-                      '',
-                );
                 final kindNow =
                     cfgNow.providerType ??
                     ProviderConfig.classify(
@@ -2726,7 +2584,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                 final multiNow = cfgNow.multiKeyEnabled ?? false;
                 final respNow = cfgNow.useResponseApi ?? false;
                 final vertexNow = cfgNow.vertexAI ?? false;
-                final balanceEnabledNow = cfgNow.balanceEnabled ?? false;
+
                 final proxyEnabledNow = cfgNow.proxyEnabled ?? false;
                 final proxyTypeNow = ProviderConfig.resolveProxyType(
                   cfgNow.proxyType,
@@ -3216,223 +3074,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                 ),
                                 const SizedBox(height: 4),
                               ],
-                              row(
-                                l10n.providerDetailPageBalanceInfo,
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: IosSwitch(
-                                    key: const ValueKey(
-                                      'provider-balance-enabled',
-                                    ),
-                                    value: balanceEnabledNow,
-                                    onChanged: (v) async {
-                                      final old = spWatch.getProviderConfig(
-                                        widget.providerKey,
-                                        defaultName: widget.displayName,
-                                      );
-                                      await spWatch.setProviderConfig(
-                                        widget.providerKey,
-                                        old.copyWith(balanceEnabled: v),
-                                      );
-                                      if (mounted) setState(() {});
-                                    },
-                                  ),
-                                ),
-                              ),
-                              ProviderBalanceRefreshSettings(
-                                providerKey: widget.providerKey,
+                              ProviderBalanceForm(
+                                key: ValueKey(providerKey),
+                                providerKey: providerKey,
                                 providerDisplayName: widget.displayName,
                                 desktopRow: row,
-                              ),
-                              AnimatedCrossFade(
-                                firstChild: const SizedBox.shrink(),
-                                secondChild: Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (!cfgNow.isFal)
-                                        row(
-                                          l10n.providerDetailPageBalanceApiPathLabel,
-                                          TextField(
-                                            key: const ValueKey(
-                                              'provider-balance-api-path',
-                                            ),
-                                            controller: _balanceApiPathCtrl,
-                                            style: TextStyle(fontSize: 13),
-                                            decoration: _proxyInputDecoration(
-                                              ctx,
-                                            ),
-                                            onChanged: (_) async {
-                                              if (_balanceApiPathCtrl
-                                                  .value
-                                                  .composing
-                                                  .isValid) {
-                                                return;
-                                              }
-                                              final old = spWatch
-                                                  .getProviderConfig(
-                                                    widget.providerKey,
-                                                    defaultName:
-                                                        widget.displayName,
-                                                  );
-                                              await spWatch.setProviderConfig(
-                                                widget.providerKey,
-                                                old.copyWith(
-                                                  balanceApiPath:
-                                                      _balanceApiPathCtrl.text
-                                                          .trim(),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      const SizedBox(height: 12),
-                                      ProviderBalanceRequestEditor(
-                                        fal: cfgNow.isFal,
-                                        method: cfgNow.balanceMethod,
-                                        headers: cfgNow.balanceHeaders,
-                                        bodyController: _balanceBodyCtrl,
-                                        onMethodChanged: (value) async {
-                                          final old = spWatch.getProviderConfig(
-                                            widget.providerKey,
-                                          );
-                                          await spWatch.setProviderConfig(
-                                            widget.providerKey,
-                                            old.copyWith(balanceMethod: value),
-                                          );
-                                        },
-                                        onHeadersChanged: (headers) async {
-                                          final old = spWatch.getProviderConfig(
-                                            widget.providerKey,
-                                          );
-                                          await spWatch.setProviderConfig(
-                                            widget.providerKey,
-                                            old.copyWith(
-                                              balanceHeaders: headers,
-                                            ),
-                                          );
-                                        },
-                                        onBodyChanged: (_) async {
-                                          final old = spWatch.getProviderConfig(
-                                            widget.providerKey,
-                                          );
-                                          await spWatch.setProviderConfig(
-                                            widget.providerKey,
-                                            old.copyWith(
-                                              balanceBody:
-                                                  _balanceBodyCtrl.text,
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                      const SizedBox(height: 4),
-                                      if (!cfgNow.isFal)
-                                        row(
-                                          l10n.providerDetailPageBalanceResultPathLabel,
-                                          TextField(
-                                            key: const ValueKey(
-                                              'provider-balance-result-path',
-                                            ),
-                                            controller: _balanceResultPathCtrl,
-                                            style: TextStyle(fontSize: 13),
-                                            decoration:
-                                                _proxyInputDecoration(
-                                                  ctx,
-                                                ).copyWith(
-                                                  helperText: l10n
-                                                      .providerDetailPageBalanceResultPathHint(
-                                                        'data.quota / 500000',
-                                                      ),
-                                                  helperMaxLines: 3,
-                                                ),
-                                            onChanged: (_) async {
-                                              if (_balanceResultPathCtrl
-                                                  .value
-                                                  .composing
-                                                  .isValid) {
-                                                return;
-                                              }
-                                              final old = spWatch
-                                                  .getProviderConfig(
-                                                    widget.providerKey,
-                                                    defaultName:
-                                                        widget.displayName,
-                                                  );
-                                              await spWatch.setProviderConfig(
-                                                widget.providerKey,
-                                                old.copyWith(
-                                                  balanceResultPath:
-                                                      _balanceResultPathCtrl
-                                                          .text
-                                                          .trim(),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      const SizedBox(height: 4),
-                                      row(
-                                        l10n.providerDetailPageBalanceTitle,
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.end,
-                                          children: [
-                                            Flexible(
-                                              child: Align(
-                                                alignment:
-                                                    Alignment.centerRight,
-                                                child: ConstrainedBox(
-                                                  constraints:
-                                                      const BoxConstraints(
-                                                        minWidth: 72,
-                                                        maxWidth: 120,
-                                                      ),
-                                                  child: ProviderBalanceBadge(
-                                                    providerKey:
-                                                        widget.providerKey,
-                                                    displayName:
-                                                        widget.displayName,
-                                                    color: cs.primary,
-                                                    showManualResultWhenDisabled:
-                                                        true,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Tooltip(
-                                              message: _balanceLoading
-                                                  ? l10n.providerDetailPageBalanceQuerying
-                                                  : l10n.providerDetailPageBalanceQueryButton,
-                                              child: _IconBtn(
-                                                icon: _balanceLoading
-                                                    ? lucide.Lucide.Loader
-                                                    : lucide.Lucide.RefreshCw,
-                                                color: cs.primary,
-                                                onTap: () =>
-                                                    _queryProviderBalance(
-                                                      context,
-                                                    ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      ProviderBalanceResetButton(
-                                        onConfirmed: () =>
-                                            _resetProviderBalance(providerKey),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                crossFadeState: balanceEnabledNow
-                                    ? CrossFadeState.showSecond
-                                    : CrossFadeState.showFirst,
-                                duration: const Duration(milliseconds: 180),
-                                sizeCurve: Curves.easeOutCubic,
                               ),
                               const SizedBox(height: 4),
                               if (_isAihubmix(cfgNow))

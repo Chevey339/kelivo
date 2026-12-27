@@ -294,12 +294,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('Used 62%'), findsOneWidget);
+        expect(find.text('62%'), findsOneWidget);
         expect(find.text('Available usage resets: 2'), findsOneWidget);
         expect(find.text('—'), findsOneWidget);
         await tester.tap(find.text('Usage details'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Resets'), findsOneWidget);
+        expect(find.textContaining('Reset'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await snapshot(tester, key, 'oauth-account-${brightness.name}');
       },
@@ -678,7 +678,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('account@example.com'), findsOneWidget);
-      expect(find.text('Used 62%'), findsOneWidget);
+      expect(find.text('62%'), findsOneWidget);
       expect(find.text('API Key'), findsNothing);
       expect(tester.takeException(), isNull);
       await snapshot(

@@ -4558,6 +4558,145 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerDetailDisabled => '已停用';
 
   @override
+  String get providerQuotaTitle => '额度与余额';
+
+  @override
+  String get providerQuotaSubscription => '订阅额度';
+
+  @override
+  String get providerQuotaEnable => '查询额度与余额';
+
+  @override
+  String get providerQuotaEnableHint => '显示在模型选择器，快用完时在对话里提醒。';
+
+  @override
+  String get providerQuotaMethod => '查询方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自动 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自定义查询';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根据 API Base URL 自动识别。查询时 API Key 只发给 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '请使用 HTTPS，域名需与 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '检测一次';
+
+  @override
+  String get providerQuotaUnknown => '还不知道这个中转站能不能查';
+
+  @override
+  String get providerQuotaRelay => '数字由中转站提供，以它的后台为准。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支持的查询接口';
+
+  @override
+  String get providerQuotaVisit => '打开控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 无效，请检查密钥。';
+
+  @override
+  String get providerQuotaNoSubscription => '这个 Key 没有 OpenCode Go 订阅。';
+
+  @override
+  String get providerQuotaOffline => '没连上网络，联网后自动更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '无法读取额度或余额，接口返回格式可能已变更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的数据';
+  }
+
+  @override
+  String get providerQuotaJustNow => '刚刚更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩余';
+
+  @override
+  String get providerQuotaWeek => '本周';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小时';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '还没开始计时';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢复';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分钟后恢复';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小时 $minutes 分后恢复';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '充值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '赠送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '换模型';
+
+  @override
+  String get providerQuotaContinue => '换个模型继续';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 额度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 余额不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '请稍后重试，或换个模型继续。';
+
+  @override
+  String get providerQuotaRaw => '报错原文';
+
+  @override
   String get providerDetailBalanceOff => '未开启';
 
   @override
@@ -24789,6 +24928,145 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get providerDetailDisabled => '已停用';
+
+  @override
+  String get providerQuotaTitle => '额度与余额';
+
+  @override
+  String get providerQuotaSubscription => '订阅额度';
+
+  @override
+  String get providerQuotaEnable => '查询额度与余额';
+
+  @override
+  String get providerQuotaEnableHint => '显示在模型选择器，快用完时在对话里提醒。';
+
+  @override
+  String get providerQuotaMethod => '查询方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自动 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自定义查询';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根据 API Base URL 自动识别。查询时 API Key 只发给 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '请使用 HTTPS，域名需与 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '检测一次';
+
+  @override
+  String get providerQuotaUnknown => '还不知道这个中转站能不能查';
+
+  @override
+  String get providerQuotaRelay => '数字由中转站提供，以它的后台为准。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支持的查询接口';
+
+  @override
+  String get providerQuotaVisit => '打开控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 无效，请检查密钥。';
+
+  @override
+  String get providerQuotaNoSubscription => '这个 Key 没有 OpenCode Go 订阅。';
+
+  @override
+  String get providerQuotaOffline => '没连上网络，联网后自动更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '无法读取额度或余额，接口返回格式可能已变更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的数据';
+  }
+
+  @override
+  String get providerQuotaJustNow => '刚刚更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩余';
+
+  @override
+  String get providerQuotaWeek => '本周';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小时';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '还没开始计时';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢复';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分钟后恢复';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小时 $minutes 分后恢复';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '充值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '赠送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '换模型';
+
+  @override
+  String get providerQuotaContinue => '换个模型继续';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 额度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 余额不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '请稍后重试，或换个模型继续。';
+
+  @override
+  String get providerQuotaRaw => '报错原文';
 
   @override
   String get providerDetailBalanceOff => '未开启';
@@ -45048,6 +45326,145 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get providerDetailDisabled => '已停用';
+
+  @override
+  String get providerQuotaTitle => '額度與餘額';
+
+  @override
+  String get providerQuotaSubscription => '訂閱額度';
+
+  @override
+  String get providerQuotaEnable => '查詢額度與餘額';
+
+  @override
+  String get providerQuotaEnableHint => '顯示在模型選擇器，快用完時在對話裡提醒。';
+
+  @override
+  String get providerQuotaMethod => '查詢方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自動 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自訂查詢';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根據 API Base URL 自動識別。查詢時 API Key 只會傳給 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '請使用 HTTPS，網域需與 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '偵測一次';
+
+  @override
+  String get providerQuotaUnknown => '還不知道這個中轉站能不能查';
+
+  @override
+  String get providerQuotaRelay => '數字由中轉站提供，以它的後台為準。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支援的查詢介面';
+
+  @override
+  String get providerQuotaVisit => '開啟控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 無效，請檢查金鑰。';
+
+  @override
+  String get providerQuotaNoSubscription => '這個 Key 沒有 OpenCode Go 訂閱。';
+
+  @override
+  String get providerQuotaOffline => '沒連上網路，連線後自動更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '無法讀取額度或餘額，介面回傳格式可能已變更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的資料';
+  }
+
+  @override
+  String get providerQuotaJustNow => '剛剛更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩餘';
+
+  @override
+  String get providerQuotaWeek => '本週';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小時';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '還沒開始計時';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢復';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分鐘後恢復';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小時 $minutes 分後恢復';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '儲值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '贈送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '換模型';
+
+  @override
+  String get providerQuotaContinue => '換個模型繼續';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 額度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 餘額不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '請稍後重試，或換個模型繼續。';
+
+  @override
+  String get providerQuotaRaw => '報錯原文';
 
   @override
   String get providerDetailBalanceOff => '未開啟';

@@ -19,7 +19,7 @@ ProviderConfig _providerConfig(
     apiKey: 'balance-key',
     baseUrl: baseUrl,
     providerType: kind,
-    balanceEnabled: true,
+    balanceMode: BalanceMode.custom,
     balanceApiPath: '/credits',
     balanceResultPath: 'data.total_credits - data.total_usage',
   );
@@ -177,9 +177,10 @@ void main() {
     test(
       'fal uses account billing, handles empty credit and accepts a separate billing key',
       () async {
-        final official = ProviderConfig.defaultsFor(
-          'fal',
-        ).copyWith(apiKey: 'inference-fixture', balanceEnabled: true);
+        final official = ProviderConfig.defaultsFor('fal').copyWith(
+          apiKey: 'inference-fixture',
+          balanceMode: BalanceMode.custom,
+        );
         expect(
           ProviderBalanceService.balanceUri(official).toString(),
           'https://api.fal.ai/v1/account/billing?expand=credits',
@@ -331,7 +332,7 @@ void main() {
             _providerConfig(
               'https://example.test/v1',
               kind: kind,
-            ).copyWith(balanceEnabled: false),
+            ).copyWith(balanceDisabled: true),
           ),
           throwsA(
             isA<ProviderBalanceException>().having(
@@ -359,20 +360,20 @@ void main() {
         expect(aihubmix.balanceEnabled, isFalse);
         expect(aihubmix.balanceApiPath, '/user/balance');
         expect(aihubmix.balanceResultPath, 'balance_infos[0].total_balance');
-        expect(openRouter.balanceEnabled, isFalse);
+        expect(openRouter.balanceEnabled, isTrue);
         expect(openRouter.balanceApiPath, '/credits');
         expect(
           openRouter.balanceResultPath,
           'data.total_credits - data.total_usage',
         );
-        expect(siliconFlow.balanceEnabled, isFalse);
+        expect(siliconFlow.balanceEnabled, isTrue);
         expect(vercel.balanceEnabled, isFalse);
         expect(vercel.balanceApiPath, '/credits');
         expect(vercel.balanceResultPath, 'balance');
-        expect(deepSeek.balanceEnabled, isFalse);
+        expect(deepSeek.balanceEnabled, isTrue);
         expect(deepSeek.balanceApiPath, '/user/balance');
         expect(deepSeek.balanceResultPath, 'balance_infos[0].total_balance');
-        expect(moonshot.balanceEnabled, isFalse);
+        expect(moonshot.balanceEnabled, isTrue);
         expect(moonshot.balanceApiPath, '/users/me/balance');
         expect(moonshot.balanceResultPath, 'data.available_balance');
       },

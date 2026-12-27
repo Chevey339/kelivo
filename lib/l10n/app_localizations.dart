@@ -8623,6 +8623,240 @@ abstract class AppLocalizations {
   /// **'Disabled'**
   String get providerDetailDisabled;
 
+  /// Provider detail entry, statistics card and query settings page title. Quota is the subscription allowance, balance is money.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota and balance'**
+  String get providerQuotaTitle;
+
+  /// Title above subscription allowance windows on provider and account cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription quota'**
+  String get providerQuotaSubscription;
+
+  /// Per-provider switch for usage lookup and low quota reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Check quota and balance'**
+  String get providerQuotaEnable;
+
+  /// Subtitle of the query switch describing where results appear.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the model picker and warn in chat when low.'**
+  String get providerQuotaEnableHint;
+
+  /// Provider query settings row for choosing automatic detection or a custom request.
+  ///
+  /// In en, this message translates to:
+  /// **'Query method'**
+  String get providerQuotaMethod;
+
+  /// Query method for a recognized service. provider is the official service name or detected relay type.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic · {provider}'**
+  String providerQuotaAutomatic(String provider);
+
+  /// Query method for manually specifying an endpoint, headers and response path.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom request'**
+  String get providerQuotaCustom;
+
+  /// Provider settings privacy hint. host is the fixed HTTPS host receiving the query.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognized by API Base URL. The query sends the API key only to {host}.'**
+  String providerQuotaHost(String host);
+
+  /// Validation message when a balance request would send credentials outside the configured provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Use HTTPS and the same host as the API Base URL.'**
+  String get providerQuotaSameHost;
+
+  /// Action in relay settings to try known usage endpoints once.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect once'**
+  String get providerQuotaDetect;
+
+  /// Invitation on unknown provider cards before any relay probes have been made.
+  ///
+  /// In en, this message translates to:
+  /// **'Check whether this relay supports balance queries.'**
+  String get providerQuotaUnknown;
+
+  /// Footnote under a detected relay balance.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay reports this balance. Check its dashboard for details.'**
+  String get providerQuotaRelay;
+
+  /// Relay detection returned no usable endpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'No supported query endpoint found.'**
+  String get providerQuotaNoApi;
+
+  /// Opens the provider website from quota details.
+  ///
+  /// In en, this message translates to:
+  /// **'Open dashboard'**
+  String get providerQuotaVisit;
+
+  /// Usage lookup failed because the API key was rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid API key. Check your key.'**
+  String get providerQuotaInvalidKey;
+
+  /// Message specific to a forbidden request for OpenCode Go usage.
+  ///
+  /// In en, this message translates to:
+  /// **'This key has no OpenCode Go subscription.'**
+  String get providerQuotaNoSubscription;
+
+  /// Offline status below the last known provider usage.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect. Will update when back online.'**
+  String get providerQuotaOffline;
+
+  /// Shown when a provider response cannot be parsed safely.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read usage. The API response may have changed.'**
+  String get providerQuotaInvalidResponse;
+
+  /// Stale reading timestamp after a failed refresh. time is the local date or time.
+  ///
+  /// In en, this message translates to:
+  /// **'Data from {time}'**
+  String providerQuotaAt(String time);
+
+  /// Status when provider data was refreshed within the last minute.
+  ///
+  /// In en, this message translates to:
+  /// **'Just updated'**
+  String get providerQuotaJustNow;
+
+  /// Plain text toggle on the quota card when showing the amount already consumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get providerQuotaUsed;
+
+  /// Plain text toggle on the quota card when showing the unused allowance.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get providerQuotaRemaining;
+
+  /// Short label on the weekly subscription window.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get providerQuotaWeek;
+
+  /// Short label on the monthly subscription window.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get providerQuotaMonth;
+
+  /// Short quota window label. count is a number of hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}h'**
+  String providerQuotaHours(String count);
+
+  /// The rolling allowance starts only with the first request.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer not started'**
+  String get providerQuotaNotStarted;
+
+  /// Quota reset at local time. time is a clock time, weekday plus time or date.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets {time}'**
+  String providerQuotaResets(String time);
+
+  /// Relative quota reset. minutes is time remaining in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets in {minutes} min'**
+  String providerQuotaInMinutes(String minutes);
+
+  /// Relative quota reset. hours and minutes form a local countdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets in {hours}h {minutes}m'**
+  String providerQuotaInHours(String hours, String minutes);
+
+  /// The last reported quota reset has passed and the next result is not available yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset pending'**
+  String get providerQuotaDue;
+
+  /// Short value for a fully consumed quota window.
+  ///
+  /// In en, this message translates to:
+  /// **'Used up'**
+  String get providerQuotaExhausted;
+
+  /// Paid part of a balance, with amount including the currency symbol.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid {amount}'**
+  String providerQuotaTopUp(String amount);
+
+  /// Promotional part of a balance, with amount including the currency symbol.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus {amount}'**
+  String providerQuotaGift(String amount);
+
+  /// Chat warning action that opens model selection without sending anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch model'**
+  String get providerQuotaSwitch;
+
+  /// Quota failure card action. The user selects a model before resending the original question.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch model and retry'**
+  String get providerQuotaContinue;
+
+  /// Failed response card title. provider names the service that rejected the request.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} is out of quota'**
+  String providerQuotaEmpty(String provider);
+
+  /// Failed response card title. provider is the service that requires a top-up.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient balance on {provider}'**
+  String providerQuotaInsufficient(String provider);
+
+  /// Quota failure card when no reliable reset time is known.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again later or choose another model.'**
+  String get providerQuotaTryLater;
+
+  /// Expandable section containing the original error on a quota failure card.
+  ///
+  /// In en, this message translates to:
+  /// **'Original error'**
+  String get providerQuotaRaw;
+
   /// Provider details. Value on the account balance row when balance queries are disabled.
   ///
   /// In en, this message translates to:

@@ -96,6 +96,13 @@ void main() {
       r'Example: `([^`]+)`',
     ).firstMatch(pages['message-style']!)!.group(1)!;
     expect(AppCommand.parse({'command': sample}).options['radius'], 18);
+    final quota = RegExp(
+      r'`(kelivo settings set display [^`]+)`',
+    ).firstMatch(pages['message-style']!)!.group(1)!;
+    expect(
+      AppCommand.parse({'command': quota}).options['quota-remaining'],
+      true,
+    );
     for (final lang in ['mermaid', 'svg', 'plantuml']) {
       final fence = '```$lang\ngraph LR\n```';
       expect((parser.parse(fence).children.single as CodeBlockNode).info, lang);

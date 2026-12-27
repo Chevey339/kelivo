@@ -231,6 +231,7 @@ class MessageListView extends StatefulWidget {
     this.removingSlotIds = const <String>{},
     this.onVersionChange,
     this.onRegenerateMessage,
+    this.onSwitchModelAndRetry,
     this.onRetryWithoutImages,
     this.onSetContextStart,
     this.onResendMessage,
@@ -340,6 +341,7 @@ class MessageListView extends StatefulWidget {
   // Callbacks
   final OnVersionChange? onVersionChange;
   final OnRegenerateMessage? onRegenerateMessage;
+  final OnRegenerateMessage? onSwitchModelAndRetry;
   final OnRegenerateMessage? onRetryWithoutImages;
   final ValueChanged<ChatMessage>? onSetContextStart;
   final OnResendMessage? onResendMessage;
@@ -2859,6 +2861,9 @@ class _MessageListViewState extends State<MessageListView> {
       onRegenerate: message.role == 'assistant'
           ? () => widget.onRegenerateMessage?.call(message)
           : null,
+      onSwitchModelAndRetry: widget.onSwitchModelAndRetry == null
+          ? null
+          : () => widget.onSwitchModelAndRetry!(message),
       onRetryWithoutImages: widget.onRetryWithoutImages == null
           ? null
           : () => widget.onRetryWithoutImages!(message),

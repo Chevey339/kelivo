@@ -55,7 +55,6 @@ import '../widgets/provider_sponsor_card.dart';
 import '../widgets/provider_test_details.dart';
 import '../widgets/share_provider_sheet.dart';
 import 'multi_key_manager_page.dart';
-import 'provider_balance_page.dart';
 import 'provider_more_page.dart';
 
 part 'provider_detail_models.dart';
@@ -656,22 +655,11 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
           ProviderSponsorCard(providerKey: widget.keyName, inline: true),
           _Card([
             _identity(fixed),
-            _ValueRow(
-              _l.providerDetailPageBalanceTitle,
-              value: ProviderBalanceBadge(
-                providerKey: widget.keyName,
-                displayName: widget.displayName,
-                showManualResultWhenDisabled: true,
-                detailRow: true,
-              ),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ProviderBalancePage(
-                    providerKey: widget.keyName,
-                    providerDisplayName: widget.displayName,
-                  ),
-                ),
-              ),
+            ProviderBalanceBadge(
+              providerKey: widget.keyName,
+              displayName: widget.displayName,
+              showManualResultWhenDisabled: true,
+              detailRow: true,
             ),
             _ValueRow(
               _l.providerGroupsGroupLabel,

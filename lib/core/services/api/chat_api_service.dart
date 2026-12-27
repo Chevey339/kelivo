@@ -39,6 +39,7 @@ import '../model_override_payload_parser.dart';
 import '../model_spec/model_spec_resolver.dart';
 import 'builtin_tools.dart';
 import 'chat_api_helpers.dart';
+import '../quota/exhaustion.dart';
 import 'provider_request_headers.dart';
 import 'providers/claude_official.dart';
 import 'providers/google_gemini.dart';
@@ -518,6 +519,7 @@ class ChatApiService {
           isCancelled: () => sessionToken.isCancelled,
           cancelled: _whenCancelled(sessionToken),
           shouldRetry: (error) =>
+              !knownQuotaFailure(error) &&
               !isCompressionCapacityError(error) &&
               shouldRetryError(
                 error,

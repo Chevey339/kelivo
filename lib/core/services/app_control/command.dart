@@ -507,6 +507,10 @@ const settingFields = {
   'compression-model': ControlOption(
     'Compression model as provider-id::model-id. Empty clears it.',
   ),
+  'quota-remaining': ControlOption(
+    'Show remaining instead of used subscription quota across the app. Balances always show available funds.',
+    kind: ValueKind.boolean,
+  ),
   'user-avatar': ControlOption(
     'Show the user avatar in chat.',
     kind: ValueKind.boolean,

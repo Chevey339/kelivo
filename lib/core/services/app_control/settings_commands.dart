@@ -48,6 +48,7 @@ extension _SettingsCommands on AppControlService {
         'compression-model': s.compressModelKey,
       },
       'display': {
+        'quota-remaining': s.quotaRemaining,
         'user-avatar': s.showUserAvatar,
         'assistant-avatar': s.showModelIcon,
         'user-time': s.showUserTimestamp,
@@ -86,6 +87,8 @@ extension _SettingsCommands on AppControlService {
             await s.setSubagentConcurrency(e.value);
           case 'max-requests':
             await s.setSubagentMaxRequests(e.value);
+          case 'quota-remaining':
+            await s.setQuotaRemaining(e.value);
           case 'user-avatar':
             await s.setShowUserAvatar(e.value);
           case 'assistant-avatar':

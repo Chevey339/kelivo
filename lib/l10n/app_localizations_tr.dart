@@ -4806,6 +4806,154 @@ class AppLocalizationsTr extends AppLocalizations {
   String get providerDetailDisabled => 'Devre dışı';
 
   @override
+  String get providerQuotaTitle => 'Kota ve bakiye';
+
+  @override
+  String get providerQuotaSubscription => 'Abonelik kotası';
+
+  @override
+  String get providerQuotaEnable => 'Kota ve bakiyeyi sorgula';
+
+  @override
+  String get providerQuotaEnableHint =>
+      'Model seçicide göster ve az kaldığında sohbette uyar.';
+
+  @override
+  String get providerQuotaMethod => 'Sorgulama yöntemi';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return 'Otomatik · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => 'Özel istek';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'API Base URL\'den tanınır. Sorgu, API anahtarını yalnızca $host adresine gönderir.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'HTTPS kullanın ve alan adı API Base URL ile aynı olsun.';
+
+  @override
+  String get providerQuotaDetect => 'Bir kez algıla';
+
+  @override
+  String get providerQuotaUnknown =>
+      'Bu aktarma servisinin bakiye sorgusunu destekleyip desteklemediğini kontrol edin.';
+
+  @override
+  String get providerQuotaRelay =>
+      'Bu bakiyeyi aktarma servisi bildirir. Ayrıntılar için panelini kontrol edin.';
+
+  @override
+  String get providerQuotaNoApi => 'Desteklenen sorgu uç noktası bulunamadı.';
+
+  @override
+  String get providerQuotaVisit => 'Paneli aç';
+
+  @override
+  String get providerQuotaInvalidKey =>
+      'Geçersiz API anahtarı. Anahtarınızı kontrol edin.';
+
+  @override
+  String get providerQuotaNoSubscription =>
+      'Bu anahtarın OpenCode Go aboneliği yok.';
+
+  @override
+  String get providerQuotaOffline =>
+      'Bağlantı kurulamadı. Çevrimiçi olunca güncellenecek.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      'Kullanım okunamadı. API yanıtı değişmiş olabilir.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time verileri';
+  }
+
+  @override
+  String get providerQuotaJustNow => 'Az önce güncellendi';
+
+  @override
+  String get providerQuotaUsed => 'Kullanılan';
+
+  @override
+  String get providerQuotaRemaining => 'Kalan';
+
+  @override
+  String get providerQuotaWeek => 'Haftalık';
+
+  @override
+  String get providerQuotaMonth => 'Aylık';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count sa';
+  }
+
+  @override
+  String get providerQuotaNotStarted => 'Sayaç başlamadı';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time sıfırlanır';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes dk sonra sıfırlanır';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours sa $minutes dk sonra sıfırlanır';
+  }
+
+  @override
+  String get providerQuotaDue => 'Sıfırlama bekleniyor';
+
+  @override
+  String get providerQuotaExhausted => 'Tükendi';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return 'Ödenen $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return 'Bonus $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => 'Model değiştir';
+
+  @override
+  String get providerQuotaContinue => 'Model değiştir ve yeniden dene';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider kotası tükendi';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider bakiyesi yetersiz';
+  }
+
+  @override
+  String get providerQuotaTryLater =>
+      'Daha sonra tekrar deneyin veya başka bir model seçin.';
+
+  @override
+  String get providerQuotaRaw => 'Orijinal hata';
+
+  @override
   String get providerDetailBalanceOff => 'Kapalı';
 
   @override

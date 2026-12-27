@@ -4649,6 +4649,148 @@ class AppLocalizationsKo extends AppLocalizations {
   String get providerDetailDisabled => '사용 안 함';
 
   @override
+  String get providerQuotaTitle => '할당량 및 잔액';
+
+  @override
+  String get providerQuotaSubscription => '구독 할당량';
+
+  @override
+  String get providerQuotaEnable => '할당량 및 잔액 조회';
+
+  @override
+  String get providerQuotaEnableHint => '모델 선택기에 표시하고, 거의 다 쓰면 대화에서 알려줍니다.';
+
+  @override
+  String get providerQuotaMethod => '조회 방식';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '자동 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '사용자 지정 요청';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'API Base URL로 자동 인식합니다. 조회 시 API 키는 $host에만 전송됩니다.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'HTTPS를 사용하고, 도메인은 API Base URL과 같아야 합니다.';
+
+  @override
+  String get providerQuotaDetect => '한 번 감지';
+
+  @override
+  String get providerQuotaUnknown => '이 중계 서비스가 잔액 조회를 지원하는지 확인해 보세요.';
+
+  @override
+  String get providerQuotaRelay =>
+      '이 잔액은 중계 서비스에서 제공합니다. 자세한 내용은 해당 대시보드를 확인하세요.';
+
+  @override
+  String get providerQuotaNoApi => '지원되는 조회 엔드포인트를 찾지 못했습니다.';
+
+  @override
+  String get providerQuotaVisit => '대시보드 열기';
+
+  @override
+  String get providerQuotaInvalidKey => 'API 키가 유효하지 않습니다. 키를 확인하세요.';
+
+  @override
+  String get providerQuotaNoSubscription => '이 키에는 OpenCode Go 구독이 없습니다.';
+
+  @override
+  String get providerQuotaOffline => '연결하지 못했습니다. 온라인이 되면 자동으로 업데이트됩니다.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      '할당량 또는 잔액을 읽을 수 없습니다. API 응답 형식이 변경되었을 수 있습니다.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 기준 데이터';
+  }
+
+  @override
+  String get providerQuotaJustNow => '방금 업데이트됨';
+
+  @override
+  String get providerQuotaUsed => '사용량';
+
+  @override
+  String get providerQuotaRemaining => '남은 양';
+
+  @override
+  String get providerQuotaWeek => '이번 주';
+
+  @override
+  String get providerQuotaMonth => '이번 달';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count시간';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '아직 시작되지 않음';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time에 초기화';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes분 후 초기화';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours시간 $minutes분 후 초기화';
+  }
+
+  @override
+  String get providerQuotaDue => '업데이트 대기 중';
+
+  @override
+  String get providerQuotaExhausted => '모두 사용';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '충전 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '보너스 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '모델 변경';
+
+  @override
+  String get providerQuotaContinue => '모델 변경 후 계속';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 할당량이 모두 소진되었습니다';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 잔액이 부족합니다';
+  }
+
+  @override
+  String get providerQuotaTryLater => '잠시 후 다시 시도하거나 다른 모델을 선택하세요.';
+
+  @override
+  String get providerQuotaRaw => '원본 오류';
+
+  @override
   String get providerDetailBalanceOff => '꺼짐';
 
   @override

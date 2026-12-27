@@ -157,7 +157,7 @@ void main() {
                 apiKey: 'test-key',
                 baseUrl: 'https://example.test/v1',
                 providerType: kind,
-                balanceEnabled: true,
+                balanceMode: BalanceMode.custom,
                 customHeaders: const [
                   {'name': 'X-Chat', 'value': 'chat-only'},
                 ],

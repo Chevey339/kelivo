@@ -1682,6 +1682,125 @@
   "providerDetailChangeAvatar": "更换头像",
   "providerDetailEnabled": "已启用",
   "providerDetailDisabled": "已停用",
+  "providerQuotaTitle": "额度与余额",
+  "providerQuotaSubscription": "订阅额度",
+  "providerQuotaEnable": "查询额度与余额",
+  "providerQuotaEnableHint": "显示在模型选择器，快用完时在对话里提醒。",
+  "providerQuotaMethod": "查询方式",
+  "providerQuotaAutomatic": "自动 · {provider}",
+  "@providerQuotaAutomatic": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaCustom": "自定义查询",
+  "providerQuotaHost": "根据 API Base URL 自动识别。查询时 API Key 只发给 {host}。",
+  "@providerQuotaHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaSameHost": "请使用 HTTPS，域名需与 API Base URL 一致。",
+  "providerQuotaDetect": "检测一次",
+  "providerQuotaUnknown": "还不知道这个中转站能不能查",
+  "providerQuotaRelay": "数字由中转站提供，以它的后台为准。",
+  "providerQuotaNoApi": "未找到支持的查询接口",
+  "providerQuotaVisit": "打开控制台",
+  "providerQuotaInvalidKey": "API Key 无效，请检查密钥。",
+  "providerQuotaNoSubscription": "这个 Key 没有 OpenCode Go 订阅。",
+  "providerQuotaOffline": "没连上网络，联网后自动更新。",
+  "providerQuotaInvalidResponse": "无法读取额度或余额，接口返回格式可能已变更。",
+  "providerQuotaAt": "{time} 的数据",
+  "@providerQuotaAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaJustNow": "刚刚更新",
+  "providerQuotaUsed": "已用",
+  "providerQuotaRemaining": "剩余",
+  "providerQuotaWeek": "本周",
+  "providerQuotaMonth": "本月",
+  "providerQuotaHours": "{count} 小时",
+  "@providerQuotaHours": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaNotStarted": "还没开始计时",
+  "providerQuotaResets": "{time} 恢复",
+  "@providerQuotaResets": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInMinutes": "{minutes} 分钟后恢复",
+  "@providerQuotaInMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInHours": "{hours} 小时 {minutes} 分后恢复",
+  "@providerQuotaInHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaDue": "等待更新",
+  "providerQuotaExhausted": "已用完",
+  "providerQuotaTopUp": "充值 {amount}",
+  "@providerQuotaTopUp": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaGift": "赠送 {amount}",
+  "@providerQuotaGift": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaSwitch": "换模型",
+  "providerQuotaContinue": "换个模型继续",
+  "providerQuotaEmpty": "{provider} 额度已用完",
+  "@providerQuotaEmpty": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInsufficient": "{provider} 余额不足",
+  "@providerQuotaInsufficient": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaTryLater": "请稍后重试，或换个模型继续。",
+  "providerQuotaRaw": "报错原文",
   "providerDetailBalanceOff": "未开启",
   "providerDetailBalanceFailed": "查询失败",
   "providerDetailConnection": "连接",

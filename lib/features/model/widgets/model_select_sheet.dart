@@ -251,6 +251,7 @@ Future<ModelSelection?> showModelSelectorWithCurrentChatFallback(
 Future<void> showModelSelectSheet(
   BuildContext context, {
   required HomePageController controller,
+  Future<void> Function()? onSelected,
 }) async {
   final settings = context.read<SettingsProvider>();
   final assistantProvider = context.read<AssistantProvider>();
@@ -280,8 +281,11 @@ Future<void> showModelSelectSheet(
         conversation?.chatModelProvider != null &&
         conversation?.chatModelId != null,
   );
-  if (sel == null) return;
-
+  if (sel == null ||
+      !context.mounted ||
+      controller.currentConversation?.id != conversation?.id) {
+    return;
+  }
   if (!perChat) {
     if (assistant == null) return;
     await assistantProvider.updateAssistant(
@@ -290,13 +294,16 @@ Future<void> showModelSelectSheet(
         chatModelId: sel.modelId,
       ),
     );
-    return;
+  } else {
+    await controller.setConversationModel(
+      providerKey: sel.isInherit ? null : sel.providerKey,
+      modelId: sel.isInherit ? null : sel.modelId,
+    );
   }
-
-  await controller.setConversationModel(
-    providerKey: sel.isInherit ? null : sel.providerKey,
-    modelId: sel.isInherit ? null : sel.modelId,
-  );
+  if (context.mounted &&
+      controller.currentConversation?.id == conversation?.id) {
+    await onSelected?.call();
+  }
 }
 
 class _ModelPicker extends StatefulWidget {

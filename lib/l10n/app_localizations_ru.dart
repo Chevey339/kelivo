@@ -4835,6 +4835,153 @@ class AppLocalizationsRu extends AppLocalizations {
   String get providerDetailDisabled => 'Отключён';
 
   @override
+  String get providerQuotaTitle => 'Квота и баланс';
+
+  @override
+  String get providerQuotaSubscription => 'Квота подписки';
+
+  @override
+  String get providerQuotaEnable => 'Проверять квоту и баланс';
+
+  @override
+  String get providerQuotaEnableHint =>
+      'Показывать в выборе модели и предупреждать в чате при низком остатке.';
+
+  @override
+  String get providerQuotaMethod => 'Способ запроса';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return 'Автоматически · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => 'Свой запрос';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'Определяется по API Base URL. При запросе API-ключ отправляется только на $host.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'Используйте HTTPS и тот же хост, что и в API Base URL.';
+
+  @override
+  String get providerQuotaDetect => 'Проверить один раз';
+
+  @override
+  String get providerQuotaUnknown =>
+      'Проверьте, поддерживает ли этот провайдер запрос баланса.';
+
+  @override
+  String get providerQuotaRelay =>
+      'Баланс предоставлен провайдером. Подробности — в его панели управления.';
+
+  @override
+  String get providerQuotaNoApi => 'Поддерживаемый эндпоинт запроса не найден.';
+
+  @override
+  String get providerQuotaVisit => 'Открыть панель';
+
+  @override
+  String get providerQuotaInvalidKey => 'Неверный API-ключ. Проверьте ключ.';
+
+  @override
+  String get providerQuotaNoSubscription =>
+      'У этого ключа нет подписки OpenCode Go.';
+
+  @override
+  String get providerQuotaOffline =>
+      'Не удалось подключиться. Обновится при появлении сети.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      'Не удалось прочитать данные об использовании. Возможно, формат ответа API изменился.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return 'Данные на $time';
+  }
+
+  @override
+  String get providerQuotaJustNow => 'Только что обновлено';
+
+  @override
+  String get providerQuotaUsed => 'Использовано';
+
+  @override
+  String get providerQuotaRemaining => 'Осталось';
+
+  @override
+  String get providerQuotaWeek => 'Неделя';
+
+  @override
+  String get providerQuotaMonth => 'Месяц';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count ч';
+  }
+
+  @override
+  String get providerQuotaNotStarted => 'Отсчёт не начат';
+
+  @override
+  String providerQuotaResets(String time) {
+    return 'Сброс $time';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return 'Сброс через $minutes мин';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return 'Сброс через $hours ч $minutes мин';
+  }
+
+  @override
+  String get providerQuotaDue => 'Ожидается обновление';
+
+  @override
+  String get providerQuotaExhausted => 'Исчерпано';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return 'Оплачено $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return 'Бонус $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => 'Сменить модель';
+
+  @override
+  String get providerQuotaContinue => 'Сменить модель и повторить';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return 'У $provider закончилась квота';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return 'Недостаточно средств на $provider';
+  }
+
+  @override
+  String get providerQuotaTryLater =>
+      'Повторите позже или выберите другую модель.';
+
+  @override
+  String get providerQuotaRaw => 'Исходная ошибка';
+
+  @override
   String get providerDetailBalanceOff => 'Выкл.';
 
   @override
