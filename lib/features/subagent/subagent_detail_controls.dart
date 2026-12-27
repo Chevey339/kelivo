@@ -231,7 +231,7 @@ class _TranscriptMessageFooter extends StatelessWidget {
         children: [
           Flexible(
             child: DefaultTextStyle(
-              style: TextStyle(
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
                 color: cs.onSurfaceVariant,
                 fontSize: 11.5,
                 height: 1.4,
@@ -246,6 +246,13 @@ class _TranscriptMessageFooter extends StatelessWidget {
                     Tooltip(
                       message: '${local.formatFullDate(when)} $time',
                       child: Text(time),
+                    ),
+                  // Reply speed needs its own output count and duration.
+                  // The task totals below also include earlier replies.
+                  if (message.role == 'assistant' &&
+                      message.totalTokens != null)
+                    TokenDisplayWidget(
+                      data: MessageTokenUsage.fromMessage(message),
                     ),
                   if (duration > 0)
                     Row(
