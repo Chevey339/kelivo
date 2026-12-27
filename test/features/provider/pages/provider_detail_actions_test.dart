@@ -11,6 +11,7 @@ import 'package:Kelivo/features/provider/widgets/provider_test_details.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
+import 'package:Kelivo/shared/widgets/ios_settings_rows.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:flutter/material.dart';
@@ -143,6 +144,29 @@ Future<void> _tapFailingRequest(WidgetTester tester, Finder target) async {
 Finder _row(int index) => find.byKey(ValueKey('model-${_models[index]}'));
 
 void main() {
+  testWidgets('quota and group arrows line up before a key is entered', (
+    tester,
+  ) async {
+    final (settings, _) = await _mount(tester, config: true, width: 430);
+    await settings.setProviderConfig(
+      _id,
+      settings
+          .getProviderConfig(_id)
+          .copyWith(apiKey: '', baseUrl: 'https://opencode.ai/inference/go/v1'),
+    );
+    await tester.pumpAndSettle();
+
+    double arrowX(String label) => tester
+        .getCenter(
+          find.descendant(
+            of: find.widgetWithText(IosNavRow, label),
+            matching: find.byIcon(Lucide.ChevronRight),
+          ),
+        )
+        .dx;
+    expect(arrowX('Quota and balance'), closeTo(arrowX('Group'), 0.01));
+  });
+
   testWidgets(
     'a disabled provider still shows its manual balance when queries are on',
     (tester) async {

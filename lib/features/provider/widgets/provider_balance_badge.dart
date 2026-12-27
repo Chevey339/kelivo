@@ -299,10 +299,10 @@ class ProviderBalanceBadge extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 8, 10),
       trailing: Flexible(
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Flexible(child: value),
-            const SizedBox(width: 8),
+            const SizedBox(width: 12),
             Icon(
               LucideIcons.chevronRight,
               size: 16,
