@@ -5070,6 +5070,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerDetailPageShowTooltip => 'Show';
 
   @override
+  String get providerDetailPageCopyApiKey => 'Copy API key';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed =>
+      'Could not copy the API key. Please try again.';
+
+  @override
   String get providerDetailPageApiPathLabel => 'API Path';
 
   @override

@@ -1845,6 +1845,8 @@
   "providerSponsorXinyunDescription": "机房自部署模型，致力AI情感陪伴，最强共情能力的模型deepseek v3.2-wj超越gemini",
   "providerDetailPageHideTooltip": "隐藏",
   "providerDetailPageShowTooltip": "显示",
+  "providerDetailPageCopyApiKey": "复制 API Key",
+  "providerDetailPageCopyApiKeyFailed": "无法复制 API Key，请重试。",
   "providerDetailPageApiPathLabel": "API 路径",
   "providerDetailPageResponseApiTitle": "Response API (/responses)",
   "providerDetailPagePromptCacheKeyTitle": "发送会话缓存键",

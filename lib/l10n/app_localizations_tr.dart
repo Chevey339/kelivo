@@ -5108,6 +5108,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get providerDetailPageShowTooltip => 'Göster';
 
   @override
+  String get providerDetailPageCopyApiKey => 'API anahtarını kopyala';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed =>
+      'API anahtarı kopyalanamadı. Lütfen tekrar deneyin.';
+
+  @override
   String get providerDetailPageApiPathLabel => 'API Yolu';
 
   @override

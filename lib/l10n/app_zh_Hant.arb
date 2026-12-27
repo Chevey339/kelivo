@@ -1500,6 +1500,8 @@
   "providerSponsorXinyunDescription": "機房自部署模型，致力 AI 情感陪伴，最強共情能力的模型 deepseek v3.2-wj 超越 gemini",
   "providerDetailPageHideTooltip": "隱藏",
   "providerDetailPageShowTooltip": "顯示",
+  "providerDetailPageCopyApiKey": "複製 API Key",
+  "providerDetailPageCopyApiKeyFailed": "無法複製 API Key，請重試。",
   "providerDetailPageApiPathLabel": "API 路徑",
   "providerDetailPageResponseApiTitle": "Response API (/responses)",
   "providerDetailPagePromptCacheKeyTitle": "傳送對話快取鍵",

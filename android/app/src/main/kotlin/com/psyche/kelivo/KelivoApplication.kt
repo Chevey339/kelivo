@@ -9,6 +9,7 @@ import com.psyche.kelivo.input.CursorAnchorPlugin
 import com.psyche.kelivo.input.NativeMessageInputPlugin
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugin.common.MethodChannel
 
 /** One Dart isolate and database owner per process, independent of its UI. */
 class KelivoApplication : Application() {
@@ -35,6 +36,7 @@ class KelivoApplication : Application() {
         FlutterEngine(this, engineArgs).also { engine ->
             val messenger = engine.dartExecutor.binaryMessenger
             safeLaunch.configure(messenger)
+            MethodChannel(messenger, "app.clipboard").setMethodCallHandler(ClipboardHandler(this))
             cursorAnchors = CursorAnchorPlugin(messenger)
             messageInput = NativeMessageInputPlugin(this, messenger, cursorAnchors)
             backgroundRuntime.configure(messenger)

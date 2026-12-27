@@ -16,7 +16,9 @@ import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/shared/widgets/ios_settings_rows.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -474,6 +476,147 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     },
   );
+
+  group('mobile API key', () {
+    const platforms = TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    });
+    final row = find.byKey(const ValueKey('provider-key'));
+    final field = find.descendant(of: row, matching: find.byType(TextField));
+    final copy = find.byTooltip('Copy API key');
+    const androidClipboard = MethodChannel('app.clipboard');
+
+    testWidgets('receives the second tap while the keyboard opens', (
+      tester,
+    ) async {
+      await _mount(tester, config: true);
+      await _tap(tester, find.byTooltip('Show'));
+      final point = tester.getCenter(field);
+      await tester.tapAt(point);
+      await tester.pump();
+      for (final height in [80.0, 160.0, 240.0, 300.0, 334.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: height);
+        await tester.pump(const Duration(milliseconds: 24));
+      }
+      await tester.tapAt(point);
+      await tester.pumpAndSettle();
+      final editor = tester.widget<TextField>(field);
+      expect(editor.focusNode!.hasFocus, isTrue);
+      expect(editor.controller!.selection.isCollapsed, isFalse);
+      expect(tester.getCenter(field), point);
+      expect(tester.testTextInput.isVisible, isTrue);
+    }, variant: platforms);
+
+    testWidgets('stays visible above the keyboard on a short screen', (
+      tester,
+    ) async {
+      await _mount(tester, config: true, width: 320);
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(field);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(row).dy, greaterThan(56));
+      expect(tester.getBottomRight(row).dy, lessThanOrEqualTo(278));
+    });
+
+    testWidgets(
+      'blocks page swipes only while focused and keeps tab buttons working',
+      (tester) async {
+        await _mount(tester, config: true);
+        final pages = tester
+            .widget<PageView>(find.byType(PageView))
+            .controller!;
+        final focus = tester.widget<TextField>(field).focusNode!;
+        final start = tester.getCenter(field) + const Offset(80, 15);
+        Future<void> swipe() async {
+          await tester.dragFrom(start, const Offset(-260, 0));
+          await tester.pumpAndSettle();
+        }
+
+        await _tap(tester, field);
+        await swipe();
+        expect(pages.page, 0);
+        expect(focus.hasFocus, isTrue);
+        await tester.tapAt(const Offset(8, 200));
+        await tester.pumpAndSettle();
+        expect(focus.hasFocus, isFalse);
+        await swipe();
+        expect(pages.page, 1);
+        await _tap(tester, find.text('Config'));
+        await _tap(tester, field);
+        await _tap(tester, find.text('Models'));
+        expect(pages.page, 1);
+        expect(tester.testTextInput.isVisible, isFalse);
+      },
+      variant: platforms,
+    );
+
+    testWidgets(
+      'copies the whole current key without changing focus or visibility',
+      (tester) async {
+        await _mount(tester, config: true, width: 320);
+        final writes = <String>[];
+        final messenger = tester.binding.defaultBinaryMessenger;
+        final android = defaultTargetPlatform == TargetPlatform.android;
+        final channel = android ? androidClipboard : SystemChannels.platform;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (android) {
+            expect(call.method, 'setSensitiveText');
+            writes.add(call.arguments as String);
+            return true;
+          }
+          if (call.method == 'Clipboard.setData') {
+            writes.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await _tap(tester, copy);
+        expect(writes, ['sk-example-fake-key-ZZ42']);
+        expect(tester.widget<TextField>(field).obscureText, isTrue);
+        expect(tester.testTextInput.isVisible, isFalse);
+        expect(
+          find.text('Copied to clipboard'),
+          android ? findsNothing : findsOneWidget,
+        );
+
+        await _tap(tester, find.byTooltip('Show'));
+        await tester.enterText(field, '  sk-updated-key  ');
+        const selection = TextSelection(baseOffset: 5, extentOffset: 12);
+        tester.widget<TextField>(field).controller!.selection = selection;
+        await tester.pumpAndSettle();
+        await _tap(tester, copy);
+        expect(writes.last, 'sk-updated-key');
+        final editor = tester.widget<TextField>(field);
+        expect(editor.controller!.selection, selection);
+        expect(editor.focusNode!.hasFocus, isTrue);
+        expect(editor.obscureText, isFalse);
+        await tester.enterText(field, '');
+        await tester.pumpAndSettle();
+        expect(copy, findsNothing);
+      },
+      variant: platforms,
+    );
+
+    testWidgets('reports clipboard errors without exposing the key', (
+      tester,
+    ) async {
+      await _mount(tester, config: true);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(androidClipboard, (call) async {
+        throw PlatformException(code: 'denied', message: '${call.arguments}');
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(androidClipboard, null),
+      );
+      await _tap(tester, copy);
+      final toast = AppSnackBarManager().activeToasts.single.notification;
+      expect(toast.type, NotificationType.error);
+      expect(toast.message, 'Could not copy the API key. Please try again.');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  });
 
   testWidgets(
     'the keyboard leaves the connection card visible while editing the key',

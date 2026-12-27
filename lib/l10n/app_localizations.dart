@@ -9121,6 +9121,18 @@ abstract class AppLocalizations {
   /// **'Show'**
   String get providerDetailPageShowTooltip;
 
+  /// Tooltip and accessibility label for the copy button beside the eye on the mobile provider details page. Copies the entire API key to the clipboard even when it is hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy API key'**
+  String get providerDetailPageCopyApiKey;
+
+  /// Error notification on the mobile provider details page when the clipboard cannot accept the API key. Never display the key itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not copy the API key. Please try again.'**
+  String get providerDetailPageCopyApiKeyFailed;
+
   /// Label for the input field specifying the provider's API path.
   ///
   /// In en, this message translates to:

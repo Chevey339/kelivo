@@ -5135,6 +5135,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get providerDetailPageShowTooltip => 'Показать';
 
   @override
+  String get providerDetailPageCopyApiKey => 'Копировать API-ключ';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed =>
+      'Не удалось скопировать API-ключ. Попробуйте ещё раз.';
+
+  @override
   String get providerDetailPageApiPathLabel => 'Путь API';
 
   @override

@@ -4843,6 +4843,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerDetailPageShowTooltip => '显示';
 
   @override
+  String get providerDetailPageCopyApiKey => '复制 API Key';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed => '无法复制 API Key，请重试。';
+
+  @override
   String get providerDetailPageApiPathLabel => 'API 路径';
 
   @override
@@ -25339,6 +25345,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get providerDetailPageShowTooltip => '显示';
+
+  @override
+  String get providerDetailPageCopyApiKey => '复制 API Key';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed => '无法复制 API Key，请重试。';
 
   @override
   String get providerDetailPageApiPathLabel => 'API 路径';
@@ -45863,6 +45875,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get providerDetailPageShowTooltip => '顯示';
+
+  @override
+  String get providerDetailPageCopyApiKey => '複製 API Key';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed => '無法複製 API Key，請重試。';
 
   @override
   String get providerDetailPageApiPathLabel => 'API 路徑';

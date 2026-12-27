@@ -4937,6 +4937,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get providerDetailPageShowTooltip => '표시';
 
   @override
+  String get providerDetailPageCopyApiKey => 'API 키 복사';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed =>
+      'API 키를 복사할 수 없습니다. 다시 시도해 주세요.';
+
+  @override
   String get providerDetailPageApiPathLabel => 'API 경로';
 
   @override

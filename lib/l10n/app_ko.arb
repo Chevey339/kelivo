@@ -1500,6 +1500,8 @@
   "providerSponsorXinyunDescription": "芯云는 AI 정서적 동반을 위해 모델을 자체 호스팅합니다. 가장 공감 능력이 뛰어난 모델인 deepseek v3.2-wj는 정서적 동반에서 Gemini를 능가합니다.",
   "providerDetailPageHideTooltip": "숨기기",
   "providerDetailPageShowTooltip": "표시",
+  "providerDetailPageCopyApiKey": "API 키 복사",
+  "providerDetailPageCopyApiKeyFailed": "API 키를 복사할 수 없습니다. 다시 시도해 주세요.",
   "providerDetailPageApiPathLabel": "API 경로",
   "providerDetailPageResponseApiTitle": "Response API (/responses)",
   "providerDetailPagePromptCacheKeyTitle": "대화 캐시 키 전송",
