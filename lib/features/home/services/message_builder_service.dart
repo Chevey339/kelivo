@@ -13,6 +13,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import '../../../core/database/chat_database_repository.dart';
+import '../../../core/models/todo_list.dart';
+import '../../../core/services/todo/todo_prompts.dart';
 import '../../../core/models/assistant.dart';
 import '../../../core/models/chat_input_data.dart';
 import '../../../core/models/chat_message.dart';
@@ -2319,6 +2321,39 @@ class MessageBuilderService {
         source: ContextSource.searchPrompt,
       );
     }
+  }
+
+  /// Inject the task-list (todo_write) prompt and the current active list.
+  void injectTodoPrompt(
+    List<Map<String, dynamic>> apiMessages, {
+    required Assistant? assistant,
+    required Conversation? conversation,
+    required bool zh,
+  }) {
+    if (assistant == null || !assistant.todoEnabled) return;
+    if (conversation == null) return;
+    if (conversation.extras['subagent'] != null) return;
+    final custom = assistant.todoPrompt.trim();
+    final prompt = custom.isNotEmpty
+        ? custom
+        : TodoPrompts.defaultPrompt(zh: zh);
+    if (prompt.isEmpty) return;
+    final reminder = todoReminderText(
+      TodoState.fromExtras(conversation.extras),
+    );
+    final cancelNote = (conversation.extras[todoCancelNoteExtraKey] ?? '')
+        .toString()
+        .trim();
+    final parts = <String>[
+      prompt,
+      if (reminder.isNotEmpty) reminder,
+      if (cancelNote.isNotEmpty) cancelNote,
+    ];
+    appendToSystemMessage(
+      apiMessages,
+      parts.join('\n\n'),
+      source: ContextSource.systemPrompt,
+    );
   }
 
   /// Inject instruction injection prompts into apiMessages.

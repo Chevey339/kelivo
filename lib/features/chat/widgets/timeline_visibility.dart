@@ -57,8 +57,12 @@ bool isTimelineToolVisible({
   required bool showToolCards,
   required bool pendingApproval,
   bool filterBuiltinSearch = true,
+  bool todoDone = false,
 }) {
   if (toolName == LocalToolNames.generateImage) return false;
+  // 待办清单：进度在输入框上方的胶囊里，对话流只在清单全部完成时落一张
+  // 「已完成清单」卡（todoDone），其余 todo_write 调用不画工具步骤。
+  if (toolName == LocalToolNames.todoWrite) return todoDone;
   if (filterBuiltinSearch && !toolCreatesTimelineCard(toolName)) return false;
   if (showToolCards) return true;
   if (toolName == LocalToolNames.askUser || toolName == 'delegate') return true;

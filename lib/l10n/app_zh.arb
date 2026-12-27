@@ -7563,5 +7563,19 @@
   "chatArchiveEmpty": "暂无已归档对话",
   "chatArchiveFailed": "无法更新归档，请重试。",
   "chatArchiveBusy": "请等对话回复完成后再归档。",
-  "chatArchiveOpenHint": "此对话已归档，请先在设置里的「已归档对话」中恢复。"
+  "chatArchiveOpenHint": "此对话已归档，请先在设置里的「已归档对话」中恢复。",
+  "todoLocalToolTitle": "任务清单",
+  "todoLocalToolHelp": "多步任务时由模型维护待办清单，输入框上方显示进度。",
+  "todoPromptSettings": "任务清单提示词",
+  "todoPromptDialogTitle": "任务清单提示词",
+  "todoPromptDialogHint": "留空使用默认提示词；支持纯文本与 Markdown。",
+  "todoPromptDialogPlaceholder": "输入任务清单提示词…",
+  "todoPromptReset": "恢复默认",
+  "todoPromptCancel": "取消",
+  "todoPromptSave": "保存",
+  "todoCapsuleUntitled": "任务清单",
+  "todoCapsuleWaiting": "等待开始",
+  "todoCapsuleCancel": "取消清单",
+  "todoDoneCardTitle": "已完成清单",
+  "todoItemUnit": "项"
 }

@@ -75,6 +75,13 @@ class Assistant {
   final bool availableAsSubagent;
   final String subagentDescription;
   final List<String> localToolIds; // enabled local tool IDs
+
+  /// 任务清单（todo_write）：默认开启；关闭后不注入提示词、不提供工具、不显示胶囊。
+  final bool todoEnabled;
+
+  /// 任务清单的自定义提示词（空串 = 使用内置默认提示词）。
+  final String todoPrompt;
+
   /// Generation defaults keyed by provider and image model, separate from Creation drafts.
   final Map<String, Map<String, String>> imageToolDefaults;
 
@@ -153,6 +160,8 @@ class Assistant {
     this.availableAsSubagent = false,
     this.subagentDescription = '',
     this.localToolIds = const <String>[],
+    this.todoEnabled = true,
+    this.todoPrompt = '',
     this.imageToolDefaults = const {},
     this.defaultWorkspaceId,
     this.defaultWorkspaceSetup = DefaultWorkspaceSetup.automatic,
@@ -212,6 +221,8 @@ class Assistant {
     bool? availableAsSubagent,
     String? subagentDescription,
     List<String>? localToolIds,
+    bool? todoEnabled,
+    String? todoPrompt,
     Map<String, Map<String, String>>? imageToolDefaults,
     String? defaultWorkspaceId,
     DefaultWorkspaceSetup? defaultWorkspaceSetup,
@@ -284,6 +295,8 @@ class Assistant {
       availableAsSubagent: availableAsSubagent ?? this.availableAsSubagent,
       subagentDescription: subagentDescription ?? this.subagentDescription,
       localToolIds: localToolIds ?? this.localToolIds,
+      todoEnabled: todoEnabled ?? this.todoEnabled,
+      todoPrompt: todoPrompt ?? this.todoPrompt,
       imageToolDefaults: imageToolDefaults ?? this.imageToolDefaults,
       defaultWorkspaceId: clearDefaultWorkspaceId
           ? null
@@ -366,6 +379,8 @@ class Assistant {
     'availableAsSubagent': availableAsSubagent,
     'subagentDescription': subagentDescription,
     'localToolIds': localToolIds,
+    'todoEnabled': todoEnabled,
+    'todoPrompt': todoPrompt,
     'imageToolDefaults': imageToolDefaults,
     'defaultWorkspaceId': defaultWorkspaceId,
     'defaultWorkspaceSetup': defaultWorkspaceSetup.name,
@@ -445,6 +460,8 @@ class Assistant {
         .toString(),
     localToolIds:
         (json['localToolIds'] as List?)?.cast<String>() ?? const <String>[],
+    todoEnabled: json['todoEnabled'] as bool? ?? true,
+    todoPrompt: json['todoPrompt'] as String? ?? '',
     imageToolDefaults: {
       if (json['imageToolDefaults'] case final Map models)
         for (final entry in models.entries)

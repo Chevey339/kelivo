@@ -97,6 +97,15 @@ abstract final class BuiltInToolCatalog {
         ),
       );
     }
+    out.add(
+      BuiltInToolCatalogEntry(
+        name: LocalToolNames.todoWrite,
+        defaultDefinition: LocalToolsService.definitionFor(
+          LocalToolNames.todoWrite,
+        ),
+        group: BuiltInToolGroup.local,
+      ),
+    );
     for (final definition in WorkspaceToolsService.definitions()) {
       if (_toolName(definition) == ViewImageTool.name) continue;
       out.add(

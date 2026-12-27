@@ -20901,4 +20901,48 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatArchiveOpenHint => '이 대화를 열려면 설정 → 보관된 대화에서 복원하세요.';
+
+  @override
+  String get todoLocalToolTitle => '작업 목록';
+
+  @override
+  String get todoLocalToolHelp =>
+      '여러 단계 작업에서 모델이 할 일 목록을 유지하고 입력창 위에 진행 상황을 표시합니다.';
+
+  @override
+  String get todoPromptSettings => '작업 목록 프롬프트';
+
+  @override
+  String get todoPromptDialogTitle => '작업 목록 프롬프트';
+
+  @override
+  String get todoPromptDialogHint =>
+      '비워 두면 기본 프롬프트를 사용합니다. 일반 텍스트와 Markdown을 지원합니다.';
+
+  @override
+  String get todoPromptDialogPlaceholder => '작업 목록 프롬프트 입력…';
+
+  @override
+  String get todoPromptReset => '기본값으로 재설정';
+
+  @override
+  String get todoPromptCancel => '취소';
+
+  @override
+  String get todoPromptSave => '저장';
+
+  @override
+  String get todoCapsuleUntitled => '작업 목록';
+
+  @override
+  String get todoCapsuleWaiting => '시작 대기';
+
+  @override
+  String get todoCapsuleCancel => '목록 취소';
+
+  @override
+  String get todoDoneCardTitle => '완료된 목록';
+
+  @override
+  String get todoItemUnit => '개 항목';
 }

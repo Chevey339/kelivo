@@ -6167,5 +6167,19 @@
   "chatArchiveEmpty": "보관된 대화가 없습니다",
   "chatArchiveFailed": "보관을 업데이트할 수 없습니다. 다시 시도해 주세요.",
   "chatArchiveBusy": "이 대화들을 보관하려면 답변이 완료될 때까지 기다려 주세요.",
-  "chatArchiveOpenHint": "이 대화를 열려면 설정 → 보관된 대화에서 복원하세요."
+  "chatArchiveOpenHint": "이 대화를 열려면 설정 → 보관된 대화에서 복원하세요.",
+  "todoLocalToolTitle": "작업 목록",
+  "todoLocalToolHelp": "여러 단계 작업에서 모델이 할 일 목록을 유지하고 입력창 위에 진행 상황을 표시합니다.",
+  "todoPromptSettings": "작업 목록 프롬프트",
+  "todoPromptDialogTitle": "작업 목록 프롬프트",
+  "todoPromptDialogHint": "비워 두면 기본 프롬프트를 사용합니다. 일반 텍스트와 Markdown을 지원합니다.",
+  "todoPromptDialogPlaceholder": "작업 목록 프롬프트 입력…",
+  "todoPromptReset": "기본값으로 재설정",
+  "todoPromptCancel": "취소",
+  "todoPromptSave": "저장",
+  "todoCapsuleUntitled": "작업 목록",
+  "todoCapsuleWaiting": "시작 대기",
+  "todoCapsuleCancel": "목록 취소",
+  "todoDoneCardTitle": "완료된 목록",
+  "todoItemUnit": "개 항목"
 }

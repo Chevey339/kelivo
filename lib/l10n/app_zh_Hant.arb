@@ -6167,5 +6167,19 @@
   "chatArchiveEmpty": "尚無已封存對話",
   "chatArchiveFailed": "無法更新封存，請再試一次。",
   "chatArchiveBusy": "請等待回覆完成後再封存這些對話。",
-  "chatArchiveOpenHint": "請先在設定 →「已封存對話」中還原此對話，才能開啟。"
+  "chatArchiveOpenHint": "請先在設定 →「已封存對話」中還原此對話，才能開啟。",
+  "todoLocalToolTitle": "任務清單",
+  "todoLocalToolHelp": "多步任務時由模型維護待辦清單，輸入框上方顯示進度。",
+  "todoPromptSettings": "任務清單提示詞",
+  "todoPromptDialogTitle": "任務清單提示詞",
+  "todoPromptDialogHint": "留空使用預設提示詞；支援純文字與 Markdown。",
+  "todoPromptDialogPlaceholder": "輸入任務清單提示詞…",
+  "todoPromptReset": "恢復預設",
+  "todoPromptCancel": "取消",
+  "todoPromptSave": "儲存",
+  "todoCapsuleUntitled": "任務清單",
+  "todoCapsuleWaiting": "等待開始",
+  "todoCapsuleCancel": "取消清單",
+  "todoDoneCardTitle": "已完成清單",
+  "todoItemUnit": "項"
 }

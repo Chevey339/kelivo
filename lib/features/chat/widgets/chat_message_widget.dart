@@ -5,6 +5,7 @@ import '../../../core/utils/token_format.dart';
 import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/subagent/subagent_runtime.dart';
 import '../../../core/models/conversation.dart';
+import '../../../core/models/todo_list.dart';
 import '../../../core/services/app_control/command.dart';
 import '../../../core/services/app_control/app_control_service.dart';
 import '../../../core/services/api/stream/stream_chunk.dart'
@@ -98,6 +99,7 @@ import 'quote_interaction_scope.dart';
 import 'package:Kelivo/shared/widgets/app_selection_area.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/scroll_layout_anchor.dart';
+import '../../../shared/widgets/todo_style.dart';
 import '../../../shared/widgets/audio_clip_player.dart';
 import '../../../core/utils/multimodal_input_utils.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -119,6 +121,7 @@ import '../../../utils/platform_utils.dart';
 import '../../home/services/ask_user_interaction_service.dart';
 import '../../home/services/local_tool_labels.dart';
 import '../../home/services/local_tools_service.dart';
+import 'todo_list_card.dart';
 import '../../home/services/tool_approval_service.dart';
 import '../utils/assistant_paragraph_splitter.dart';
 import '../utils/thinking_tag_parser.dart';
@@ -644,6 +647,7 @@ IconData? _localToolIconFor(String name, Map<String, dynamic> args) {
     LocalToolNames.remindersQuery => Lucide.ListTodo,
     LocalToolNames.remindersCreate => Lucide.ListPlus,
     LocalToolNames.remindersComplete => Lucide.CheckCircle,
+    LocalToolNames.todoWrite => TodoStyle.featureIcon,
     _ => null,
   };
 }
@@ -685,6 +689,7 @@ String? _localToolTitleFor(
       l10n.assistantEditLocalToolRemindersCreateTitle,
     LocalToolNames.remindersComplete =>
       l10n.assistantEditLocalToolRemindersCompleteTitle,
+    LocalToolNames.todoWrite => l10n.todoLocalToolTitle,
     _ => null,
   };
 }
@@ -5377,6 +5382,7 @@ bool _shouldShowToolCard(
     showToolCards: visible,
     pendingApproval: pendingApproval,
     filterBuiltinSearch: false,
+    todoDone: part.metadata?['todoDone'] != null,
   );
 }
 
@@ -5420,6 +5426,7 @@ List<_TimelineStepData> _visibleChatTimelineSteps(
                     conversationId: conversationId,
                   ) !=
                   null,
+              todoDone: step.tool!.metadata?['todoDone'] != null,
             ))
         step,
   ];
@@ -7652,6 +7659,27 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
   }
 
   Widget _buildStep(BuildContext context, {WorkspaceStepView? workspace}) {
+    final partMeta = widget.part.metadata;
+    final todoDone =
+        widget.part.toolName == LocalToolNames.todoWrite && partMeta != null
+        ? partMeta['todoDone']
+        : null;
+    if (todoDone is Map) {
+      final items = <TodoItem>[];
+      final rawItems = todoDone['items'];
+      if (rawItems is List) {
+        for (final raw in rawItems) {
+          final item = TodoItem.fromJson(raw);
+          if (item != null) items.add(item);
+        }
+      }
+      if (items.isNotEmpty) {
+        return TodoListCard(
+          title: (todoDone['title'] ?? '').toString(),
+          items: items,
+        );
+      }
+    }
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final fg = chatSurfaceForegroundPalette(context);

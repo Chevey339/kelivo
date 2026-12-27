@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart' show sha256;
 
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
+import '../../../core/models/todo_list.dart';
 import '../../../core/models/assistant.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/providers/assistant_provider.dart';
@@ -322,6 +323,7 @@ class ToolHandlerService {
   static bool _restrictedInSubtask(String name) =>
       name == Delegation.name ||
       name == LocalToolNames.askUser ||
+      name == LocalToolNames.todoWrite ||
       name == LocalToolNames.textToSpeech ||
       MemoryTools.writeToolNames.contains(name) ||
       MemoryTools.legacyToolNames.contains(name);
@@ -1028,6 +1030,28 @@ class ToolHandlerService {
             }
           }
 
+          // Todo list (todo_write): 只写会话 extras 的待办状态，无任何副作用。
+          if (name == LocalToolNames.todoWrite) {
+            final current = assistant == null
+                ? null
+                : assistantProvider.getById(assistant.id);
+            if (current == null || !current.todoEnabled) {
+              return _toolError(
+                error: 'permission_denied',
+                message: 'Task list is disabled for this assistant.',
+                tool: name,
+              );
+            }
+            if (conversationId == null) {
+              return _toolError(
+                error: 'permission_denied',
+                message: 'Task list requires a conversation.',
+                tool: name,
+              );
+            }
+            return _handleTodoWrite(conversationId, toolCallId ?? '', args);
+          }
+
           // Local tools
           final localResult = await LocalToolsService.tryHandleToolCall(
             name,
@@ -1129,6 +1153,71 @@ class ToolHandlerService {
         metadata: {...?client.metadata, 'toolPermission': 'fullAccess'},
       );
     };
+  }
+
+  /// Handle todo_write: 只写会话 extras 的待办状态，无任何副作用。
+  Future<ClientToolResult> _handleTodoWrite(
+    String conversationId,
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async {
+    final chat = contextProvider.read<ChatService>();
+    final conversation = chat.getConversation(conversationId);
+    if (conversation == null) {
+      return ClientToolResult(
+        _toolError(
+          error: 'conversation_not_found',
+          message: 'Conversation not found.',
+          tool: LocalToolNames.todoWrite,
+        ),
+      );
+    }
+    final state = TodoState.fromExtras(conversation.extras);
+    final result = applyTodoWrite(
+      state,
+      toolCallId,
+      args,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+    if (result is TodoApplyError) {
+      return ClientToolResult(
+        _toolError(
+          error: 'invalid_arguments',
+          message: result.message,
+          tool: LocalToolNames.todoWrite,
+        ),
+      );
+    }
+    if (result is TodoApplyCancel) {
+      final listId = result.listId;
+      if (listId != null) {
+        await chat.updateConversationExtras(conversationId, (extras) {
+          final next = Map<String, dynamic>.of(extras);
+          next[todoStateExtraKey] = result.state.toJson();
+          next.remove(todoCancelNoteExtraKey);
+          return next;
+        });
+      }
+      return ClientToolResult(listId == null ? '当前没有进行中的清单。' : '清单已取消。');
+    }
+    final applied = result as TodoApplyEntry;
+    await chat.updateConversationExtras(conversationId, (extras) {
+      final next = Map<String, dynamic>.of(extras);
+      next[todoStateExtraKey] = applied.state.toJson();
+      next.remove(todoCancelNoteExtraKey);
+      return next;
+    });
+    final entry = applied.entry;
+    return ClientToolResult(
+      todoResultText(entry),
+      metadata: {
+        if (entry.done)
+          'todoDone': {
+            'title': entry.title,
+            'items': entry.items.map((x) => x.toJson()).toList(),
+          },
+      },
+    );
   }
 
   /// Handle memory tool calls (§10).

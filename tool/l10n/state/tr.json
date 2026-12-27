@@ -6167,5 +6167,19 @@
   "chatArchiveEmpty": "a47e2014ca2e3e819de5da4623eeeac255ae30fe59275a4228548296168f2d60",
   "chatArchiveFailed": "2a1e9192277cc823659a5a62eb55047092669ab3a0fa5a9500220813cf9414cb",
   "chatArchiveBusy": "ee4773b30e4e5ac9e175eae526f5e2cf334fc405a35b700fcbd4195842ce52d2",
-  "chatArchiveOpenHint": "9d9e7212c5604f6835c099864ab7cdaa864b2eb89579773afa5d747730745ee8"
+  "chatArchiveOpenHint": "9d9e7212c5604f6835c099864ab7cdaa864b2eb89579773afa5d747730745ee8",
+  "todoLocalToolTitle": "8305c12bb4ef85a8283b060aabba2677f1ef4234e68a1b894b6aa6d90994c80a",
+  "todoLocalToolHelp": "ad3e08500c8dde56cf8837bfbf4bd81e32144c8d28a1a649feabf825e671c054",
+  "todoPromptSettings": "44e830440ba3fe2015e983e80e36328e0bfaa0539665abb5b96da0c19b28b3ca",
+  "todoPromptDialogTitle": "67b106f3486acf6c13a9174d6c49371ed856e1f8b9d789455c1a3b46314c5fff",
+  "todoPromptDialogHint": "3dd51e07a1f680832addc5a5d3375cf8765437be79a22218a28344e91d8fab9a",
+  "todoPromptDialogPlaceholder": "e22e32104f08ea5ecebb6413d9c4e88ef16f33cdab19e35d2b4cb992cec8469d",
+  "todoPromptReset": "e8874e9a09a4a8aa5b546d9cf7535f2d195e7ba7f83bfd00f046d1ebca07de67",
+  "todoPromptCancel": "23d60c7d5dab2517355adb875c466e48c4c136c9b97ff9ea056dc82915929e52",
+  "todoPromptSave": "9f4c71e517ae3ac81bfc067f6198b922de94c7dab244790eeb724bc7b3f05e46",
+  "todoCapsuleUntitled": "941b8846087e1499d814b608a0308aecb8c813ce47338a8d3b7f86e814dd972b",
+  "todoCapsuleWaiting": "fa67bfafaaf7e77327692fa1ab5b94d5ade5152aa1e58e72ce1ef24594617714",
+  "todoCapsuleCancel": "4cff830fe098a034d2e3da6c928ad71fa57969da7670168574173f12d38a2955",
+  "todoDoneCardTitle": "134cb86cb73376d93cea27248a4d93e457c2c082fa81a07c76288d0920cef32f",
+  "todoItemUnit": "663023b50dc2b1366a510c45b44b14e240a8dc60d4fc2e3e4a8045034a99b4db"
 }

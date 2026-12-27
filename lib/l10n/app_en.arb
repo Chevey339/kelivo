@@ -27877,5 +27877,61 @@
   "chatArchiveOpenHint": "Restore this chat in Settings → Archived chats to open it.",
   "@chatArchiveOpenHint": {
     "description": "Shown when a link to a favorite, image or file points to an archived chat. The user must restore it before viewing the original message."
+  },
+  "todoLocalToolTitle": "Task list",
+  "@todoLocalToolTitle": {
+    "description": "Assistant local tool name and chat tools menu label for todo_write."
+  },
+  "todoLocalToolHelp": "The model keeps a task checklist for multi-step work and shows progress above the input box.",
+  "@todoLocalToolHelp": {
+    "description": "Assistant local tools tab subtitle for the todo_write task list switch."
+  },
+  "todoPromptSettings": "Task list prompt",
+  "@todoPromptSettings": {
+    "description": "Tooltip and settings label for editing the task list prompt."
+  },
+  "todoPromptDialogTitle": "Task list prompt",
+  "@todoPromptDialogTitle": {
+    "description": "Title of the dialog that edits the task list prompt."
+  },
+  "todoPromptDialogHint": "Leave empty to use the default prompt. Plain text and Markdown are supported.",
+  "@todoPromptDialogHint": {
+    "description": "Hint in the task list prompt editor dialog."
+  },
+  "todoPromptDialogPlaceholder": "Enter the task list prompt…",
+  "@todoPromptDialogPlaceholder": {
+    "description": "Placeholder for the task list prompt text field."
+  },
+  "todoPromptReset": "Reset to default",
+  "@todoPromptReset": {
+    "description": "Button that clears the custom task list prompt and restores the default."
+  },
+  "todoPromptCancel": "Cancel",
+  "@todoPromptCancel": {
+    "description": "Cancel button in the task list prompt dialog."
+  },
+  "todoPromptSave": "Save",
+  "@todoPromptSave": {
+    "description": "Save button in the task list prompt dialog."
+  },
+  "todoCapsuleUntitled": "Task list",
+  "@todoCapsuleUntitled": {
+    "description": "Fallback title for a task list without a title."
+  },
+  "todoCapsuleWaiting": "Waiting",
+  "@todoCapsuleWaiting": {
+    "description": "Prefix shown in the task list capsule when no item is in progress yet."
+  },
+  "todoCapsuleCancel": "Cancel list",
+  "@todoCapsuleCancel": {
+    "description": "Button that cancels the current task list."
+  },
+  "todoDoneCardTitle": "Completed list",
+  "@todoDoneCardTitle": {
+    "description": "Title of the completed task list card in the chat timeline."
+  },
+  "todoItemUnit": "items",
+  "@todoItemUnit": {
+    "description": "Unit label for the number of items in a task list."
   }
 }

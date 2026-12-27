@@ -67,6 +67,18 @@ class _LocalToolsTab extends StatelessWidget {
         SectionCard(
           children: [
             _LocalToolRow(
+              icon: TodoStyle.featureIcon,
+              title: l10n.todoLocalToolTitle,
+              subtitle: l10n.todoLocalToolHelp,
+              enabled: assistant.todoEnabled,
+              onOpenSettings: () => showTodoToolSettings(context, assistantId),
+              settingsLabel: l10n.todoPromptSettings,
+              onChanged: (value) => context
+                  .read<AssistantProvider>()
+                  .updateAssistant(assistant.copyWith(todoEnabled: value)),
+            ),
+            _iosDivider(context),
+            _LocalToolRow(
               icon: Lucide.Palette,
               title: l10n.creationLocalToolTitle,
               subtitle: l10n.creationLocalToolHelp,

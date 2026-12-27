@@ -40,6 +40,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../core/services/logging/context_logger.dart';
 import '../../../core/services/logging/context_log_models.dart';
 import '../../../core/services/memory/memory_block_builder.dart';
+import '../../../core/services/memory/memory_prompts.dart';
 import '../../../core/services/memory/memory_profile_history.dart';
 import '../../../core/services/skills/skills_service.dart';
 import '../../../core/services/workspace/workspace_runtime.dart';
@@ -326,6 +327,12 @@ class MessageGenerationService {
       settings,
       assistant,
       hasBuiltInSearch,
+    );
+    messageBuilderService.injectTodoPrompt(
+      apiMessages,
+      assistant: assistant,
+      conversation: promptConversation,
+      zh: settings.resolvedMemoryPromptLang == MemoryPromptLang.zh,
     );
     await messageBuilderService.injectInstructionPrompts(
       apiMessages,
