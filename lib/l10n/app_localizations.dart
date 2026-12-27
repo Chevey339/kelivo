@@ -7345,6 +7345,72 @@ abstract class AppLocalizations {
   /// **'Not added'**
   String get modelFetchNotAdded;
 
+  /// Label for the effective per-request context window in tokens on a llama.cpp provider model row.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime context'**
+  String get llamaCppRuntimeContext;
+
+  /// Label for the original training context length in tokens on a llama.cpp model row. This is separate from the live server limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Training context'**
+  String get llamaCppTrainingContext;
+
+  /// Heading above generation parameters reported by the llama.cpp server on the provider model row.
+  ///
+  /// In en, this message translates to:
+  /// **'Server defaults'**
+  String get llamaCppServerDefaults;
+
+  /// Capability label on a llama.cpp provider model row. Indicates whether the server template accepts the reasoning effort parameter.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning effort'**
+  String get llamaCppReasoningEffort;
+
+  /// Chat error after llama.cpp discovery finds that the selected model has disappeared. The user must choose a replacement.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected model is no longer available. Choose another model to continue.'**
+  String get llamaCppUnavailable;
+
+  /// Chat error and compression settings hint when a llama.cpp connection cannot use Responses compaction. Explains how to choose text summaries or recover an existing opaque history. No placeholders.
+  ///
+  /// In en, this message translates to:
+  /// **'llama.cpp does not support OpenAI server-side compression. Turn it off in context compression settings to use a text summary. For existing server-side history, switch back to the original connection or undo compression where the originals are available.'**
+  String get llamaCppNativeCompression;
+
+  /// Shown in chat and provider details when the llama.cpp server or active model changes during a request.
+  ///
+  /// In en, this message translates to:
+  /// **'The server changed during discovery. Refresh the models and try again.'**
+  String get llamaCppChanged;
+
+  /// Provider model list notice when optional llama.cpp server properties are unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Models are available, but some server settings could not be retrieved.'**
+  String get llamaCppPartial;
+
+  /// Provider discovery or chat error when llama.cpp returns HTTP 503.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is starting or loading a model. Try again shortly.'**
+  String get llamaCppLoading;
+
+  /// Provider discovery or chat error for an invalid endpoint or malformed llama.cpp catalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid server URL or model list. Check the llama.cpp endpoint.'**
+  String get llamaCppInvalid;
+
+  /// Hint below the server URL when creating a llama.cpp provider. The url placeholder is an example LAN address including scheme and port.
+  ///
+  /// In en, this message translates to:
+  /// **'On another device, use the server’s LAN address, such as {url}.'**
+  String llamaCppServerHint(String url);
+
   /// Refresh action and retry button in the provider model discovery picker.
   ///
   /// In en, this message translates to:

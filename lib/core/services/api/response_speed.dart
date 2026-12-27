@@ -80,7 +80,8 @@ class ResponseSpeedCapabilities {
     final override = resolved.override.responseSpeedTiers;
     final model = _modelName(resolved.spec.upstreamId);
     if (!_usesChatRequest(config, resolved.spec) ||
-        (override == null && !_openAIModel.hasMatch(model))) {
+        (override == null &&
+            (config.isLlamaCpp || !_openAIModel.hasMatch(model)))) {
       return const ResponseSpeedCapabilities({}, supportedProvider: false);
     }
     final declared = override ?? _defaultTiers(model);
@@ -99,8 +100,11 @@ class ResponseSpeedCapabilities {
     );
   }
 
-  static List<ResponseSpeed> defaultTiersFor(String upstreamModelId) =>
-      _defaultTiers(_modelName(upstreamModelId));
+  static List<ResponseSpeed> defaultTiersFor(
+    String upstreamModelId, {
+    required ProviderConfig config,
+  }) =>
+      config.isLlamaCpp ? const [] : _defaultTiers(_modelName(upstreamModelId));
 
   static String _modelName(String id) => id.split('/').last.toLowerCase();
 
@@ -221,8 +225,9 @@ class ConversationResponseSpeed {
     // A relay alias can lose all tiers when its declaration is reset to
     // inherited. Its saved choice still needs to fall back to Standard.
     if (!capabilities.supportedProvider &&
-        !(ResponseSpeedCapabilities._isPublicOpenAIProvider(config) &&
-            ResponseSpeedCapabilities._usesChatRequest(
+        (config.isLlamaCpp ||
+            !ResponseSpeedCapabilities._isPublicOpenAIProvider(config) ||
+            !ResponseSpeedCapabilities._usesChatRequest(
               config,
               ModelSpecResolver.instance.spec(config, modelId),
             ))) {

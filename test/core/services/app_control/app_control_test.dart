@@ -213,6 +213,25 @@ void main() {
     }
   });
 
+  test('llama.cpp is an explicit managed catalog with an optional key', () async {
+    final add = await run(
+      'provider add --name Local --type llamacpp --enabled false --base-url http://127.0.0.1:8080/relay',
+    );
+    expect(data(add)['status'], 'done', reason: add.content);
+    final config = settings.getProviderConfig(data(add)['id']);
+    expect(config.isLlamaCpp, isTrue);
+    expect(config.baseUrl, 'http://127.0.0.1:8080/relay/v1');
+    expect((await run('provider show Local')).content, contains('llamacpp'));
+    expect(
+      data(
+        await run(
+          'provider add --name Bad --type llamacpp --base-url https://local.test/?token=bad',
+        ),
+      )['status'],
+      'error',
+    );
+  });
+
   test(
     'write-only provider keys, stale approvals, immutable undo evidence',
     () async {

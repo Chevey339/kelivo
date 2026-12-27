@@ -1,3 +1,5 @@
+import '../model_spec/llamacpp_discovery.dart';
+import 'providers/openai/llamacpp_chat_client.dart';
 import 'request_tool_declarations.dart';
 import 'providers/openai/native_compaction.dart';
 import 'providers/openai/responses_request.dart';
@@ -124,6 +126,7 @@ class ChatApiService {
       ]);
       check();
       config = config.forModelProtocol(modelId);
+      requireNativeTransport(config);
       validateNativeCompactionScope(messages, config);
       config = nativeResponsesConfig(config);
       final projected = await prepareNativeCompactionBody(
@@ -438,6 +441,27 @@ class ChatApiService {
       checkRequestTimeout(sessionToken);
       if (sessionToken.isCancelled) return;
       config = config.forModelProtocol(modelId);
+      final nativeHistory = hasNativeCompaction(messages);
+      final nativeTransport =
+          nativeHistory || historyContext?.nativeCompression == true;
+      if (nativeTransport) requireNativeTransport(config);
+      final preparedLlamaModel = config.preparedLlamaModel;
+      if (config.llamaCatalog case final catalog?) {
+        final model = await catalog.prepare(
+          config,
+          apiModelId(config, modelId),
+          cancelToken: sessionToken,
+        );
+        if (preparedLlamaModel != null &&
+            !preparedLlamaModel.sameRequestAs(model)) {
+          throw LlamaCppFailure.changed;
+        }
+        config = config.copyWith(preparedLlamaModel: model);
+        checkRequestTimeout(sessionToken);
+        if (sessionToken.isCancelled) return;
+      } else if (preparedLlamaModel != null) {
+        throw LlamaCppFailure.changed;
+      }
       if (textOnly) {
         config = _textOnlyConfig(config, modelId);
       } else if (builtInToolMode == BuiltInToolMode.none) {
@@ -447,9 +471,6 @@ class ChatApiService {
         config = _withoutBuiltInTools(config, modelId);
       }
       if (config.oauthProvider == OAuthProvider.chatgpt) stream = true;
-      final nativeHistory = hasNativeCompaction(messages);
-      final nativeTransport =
-          nativeHistory || historyContext?.nativeCompression == true;
       if (nativeTransport) {
         validateNativeCompactionScope(messages, config);
         config = nativeResponsesConfig(config);
@@ -744,6 +765,9 @@ class ChatApiService {
         providerHttpClient(
           config,
           cancelToken: cancelToken,
+          logMode: config.isLlamaCpp
+              ? HttpLogMode.disabled
+              : HttpLogMode.standard,
           onRequestDispatched: onRequestDispatched == null
               ? null
               : (request) {
@@ -757,7 +781,16 @@ class ChatApiService {
       codexTurnState: codexTurnState,
       cancelToken: cancelToken,
     );
-    final client = withCommandCodeSession(authenticated, commandCodeSession);
+    final transport = withCommandCodeSession(authenticated, commandCodeSession);
+    final preparedLlamaModel = config.preparedLlamaModel;
+    final client = preparedLlamaModel == null
+        ? transport
+        : LlamaCppChatClient(
+            transport,
+            config,
+            preparedLlamaModel,
+            cancelToken,
+          );
     try {
       if (useZhipuLayoutParsing) {
         yield* sendZhipuLayoutParsingStream(

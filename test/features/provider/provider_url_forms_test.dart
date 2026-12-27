@@ -527,6 +527,63 @@ void main() {
   });
   for (final desktop in [false, true]) {
     final platform = desktop ? 'desktop' : 'mobile';
+    formTest('$platform adds an independent llama.cpp profile', (tester) async {
+      final settings = await mount(tester, desktop, adding: true);
+      final tab = find.text('llama.cpp').first;
+      await tester.ensureVisible(tab);
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+      expect(find.text('API Path'), findsNothing);
+      final l = AppLocalizations.of(tester.element(baseField))!;
+      final name = providerField(l.addProviderSheetNameLabel);
+      await tester.enterText(name, 'Local lab');
+      expect(
+        tester
+            .widget<TextField>(
+              providerField(l.searchServicesDialogApiKeyOptional),
+            )
+            .obscureText,
+        isTrue,
+      );
+      await edit(tester, 'http://[::1]:8099/relay/v1/chat/completions');
+      await blur(tester);
+      final add = find.text('Add').last;
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      final config = settings.getProviderConfig(settings.providersOrder.first);
+      expect(config.name, 'Local lab');
+      expect(config.kind, ProviderKind.openai);
+      expect(config.isLlamaCpp, isTrue);
+      expect(config.baseUrl, 'http://[::1]:8099/relay/v1');
+      expect(config.apiKey, isEmpty);
+      expect(config.useResponseApi, isFalse);
+      await settings.removeProviderConfig(config.id);
+    });
+
+    formTest(
+      '$platform edits a llama.cpp endpoint without accepting URL credentials',
+      (tester) async {
+        final settings = await mount(tester, desktop);
+        final config = settings.getProviderConfig('Relay');
+        await settings.setProviderConfig(
+          'Relay',
+          config.copyWith(llamaCpp: true, enabled: false),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('API Path'), findsNothing);
+        await edit(tester, 'http://name:password@server:8080');
+        await blur(tester);
+        expect(settings.getProviderConfig('Relay').baseUrl, config.baseUrl);
+        await edit(tester, 'http://localhost:9000/prefix/');
+        await blur(tester);
+        final updated = settings.getProviderConfig('Relay');
+        expect(updated.baseUrl, 'http://localhost:9000/prefix/v1');
+        expect(updated.isLlamaCpp, true);
+        expect(updated.apiKey, config.apiKey);
+      },
+    );
+
     formTest('$platform LAYSO AI links to signup and restores its API URL', (
       tester,
     ) async {

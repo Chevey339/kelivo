@@ -113,7 +113,9 @@ class ApiKeyManager {
       }
       throw KeyGroupUnavailable(provider.groupsById[groupId]?.name ?? groupId);
     }
-    if (provider.apiKey.trim().isNotEmpty) return provider.apiKey;
+    if (provider.isLlamaCpp || provider.apiKey.trim().isNotEmpty) {
+      return provider.apiKey;
+    }
     final uri = Uri.tryParse(provider.baseUrl);
     if (uri == null || uri.scheme != 'https' || uri.port != 443) {
       return provider.apiKey;

@@ -4039,6 +4039,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelFetchNotAdded => 'Not added';
 
   @override
+  String get llamaCppRuntimeContext => 'Runtime context';
+
+  @override
+  String get llamaCppTrainingContext => 'Training context';
+
+  @override
+  String get llamaCppServerDefaults => 'Server defaults';
+
+  @override
+  String get llamaCppReasoningEffort => 'Reasoning effort';
+
+  @override
+  String get llamaCppUnavailable =>
+      'The selected model is no longer available. Choose another model to continue.';
+
+  @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp does not support OpenAI server-side compression. Turn it off in context compression settings to use a text summary. For existing server-side history, switch back to the original connection or undo compression where the originals are available.';
+
+  @override
+  String get llamaCppChanged =>
+      'The server changed during discovery. Refresh the models and try again.';
+
+  @override
+  String get llamaCppPartial =>
+      'Models are available, but some server settings could not be retrieved.';
+
+  @override
+  String get llamaCppLoading =>
+      'The server is starting or loading a model. Try again shortly.';
+
+  @override
+  String get llamaCppInvalid =>
+      'Invalid server URL or model list. Check the llama.cpp endpoint.';
+
+  @override
+  String llamaCppServerHint(String url) {
+    return 'On another device, use the server’s LAN address, such as $url.';
+  }
+
+  @override
   String get modelFetchRefresh => 'Fetch again';
 
   @override

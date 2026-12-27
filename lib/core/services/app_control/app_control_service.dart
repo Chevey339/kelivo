@@ -1,3 +1,4 @@
+import '../model_spec/llamacpp_discovery.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

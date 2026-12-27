@@ -226,6 +226,9 @@ String compressionErrorLabel(
   if (code == 'native_compaction_input_overridden') {
     return local(l10n.compressionNativeInputOverride);
   }
+  if (code == 'native_compaction_llamacpp') {
+    return l10n.llamaCppNativeCompression;
+  }
   if (code == 'native_compaction_unavailable') {
     return l10n.compressionNativeHint;
   }
@@ -318,7 +321,8 @@ CompressionRecoveryTarget? compressionRecoveryTarget(
         ? CompressionRecoveryTarget.model
         : null;
   }
-  if (reason == 'native_compaction_unavailable' ||
+  if (reason == 'native_compaction_llamacpp' ||
+      reason == 'native_compaction_unavailable' ||
       reason == 'native_compaction_originals_unavailable') {
     return CompressionRecoveryTarget.nativeMode;
   }

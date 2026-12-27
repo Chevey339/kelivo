@@ -4093,6 +4093,47 @@ class AppLocalizationsRu extends AppLocalizations {
   String get modelFetchNotAdded => 'Не добавлено';
 
   @override
+  String get llamaCppRuntimeContext => 'Контекст выполнения';
+
+  @override
+  String get llamaCppTrainingContext => 'Контекст обучения';
+
+  @override
+  String get llamaCppServerDefaults => 'Настройки сервера по умолчанию';
+
+  @override
+  String get llamaCppReasoningEffort => 'Интенсивность рассуждений';
+
+  @override
+  String get llamaCppUnavailable =>
+      'Выбранная модель больше недоступна. Выберите другую модель, чтобы продолжить.';
+
+  @override
+  String get llamaCppNativeCompression =>
+      'llama.cpp не поддерживает серверное сжатие OpenAI. Отключите его в настройках сжатия контекста, чтобы использовать текстовое резюме. Если история уже сжата на сервере, вернитесь к исходному подключению или отмените сжатие, если исходные сообщения доступны.';
+
+  @override
+  String get llamaCppChanged =>
+      'Сервер изменился во время обнаружения. Обновите список моделей и попробуйте снова.';
+
+  @override
+  String get llamaCppPartial =>
+      'Модели доступны, но некоторые настройки сервера не удалось получить.';
+
+  @override
+  String get llamaCppLoading =>
+      'Сервер запускается или загружает модель. Попробуйте снова через некоторое время.';
+
+  @override
+  String get llamaCppInvalid =>
+      'Недействительный URL сервера или список моделей. Проверьте конечную точку llama.cpp.';
+
+  @override
+  String llamaCppServerHint(String url) {
+    return 'На другом устройстве используйте LAN-адрес сервера, например $url.';
+  }
+
+  @override
   String get modelFetchRefresh => 'Получить снова';
 
   @override

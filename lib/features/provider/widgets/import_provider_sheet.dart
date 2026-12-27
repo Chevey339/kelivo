@@ -1,3 +1,4 @@
+import '../../../core/services/model_spec/llamacpp_discovery.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -182,6 +183,24 @@ _ImportResult _decodeSingle(BuildContext context, String s) {
     return candidate;
   }
 
+  if (type == 'llamacpp') {
+    final base = llamaCppBaseUrl(baseUrl);
+    if (base == null) throw const FormatException('llama.cpp URL');
+    final display = name.isEmpty ? 'llama.cpp' : name;
+    final key = uniqueKey('llama.cpp', display);
+    return _ImportResult(
+      key,
+      ProviderConfig(
+        id: key,
+        name: display,
+        enabled: true,
+        baseUrl: base,
+        apiKey: apiKey,
+        providerType: ProviderKind.openai,
+        llamaCpp: true,
+      ),
+    );
+  }
   if (type == 'openai') {
     final key = uniqueKey('OpenAI', name.isEmpty ? 'OpenAI' : name);
     final cfg = ProviderConfig(

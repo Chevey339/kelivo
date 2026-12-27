@@ -364,7 +364,14 @@ class _ChoiceRow extends StatelessWidget {
     final title = Text(label, style: style);
     final scaler = MediaQuery.textScalerOf(context);
     final control = SizedBox(
-      width: (choices.length == 3 ? 204 : 130) * scaler.scale(13) / 13,
+      width:
+          (choices.length == 4
+              ? 296
+              : choices.length == 3
+              ? 204
+              : 130) *
+          scaler.scale(13) /
+          13,
       child: SlidingSegmentedTabs(
         tabs: [for (final label in choices) SegmentedTab(label: label)],
         index: index,

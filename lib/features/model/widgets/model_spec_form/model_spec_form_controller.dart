@@ -475,6 +475,7 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   void setType(ModelType type) {
+    if (_config.isLlamaCpp) return;
     final reset =
         type != ModelType.chat &&
         _config.supportsChatProtocols &&
@@ -851,6 +852,11 @@ class ModelSpecFormController extends ChangeNotifier {
 
   bool get _validModelId {
     final id = apiModelIdController.text.trim();
+    if (!isNew &&
+        id.length == 1 &&
+        config.llamaCatalog?.entries.containsKey(id) == true) {
+      return true;
+    }
     return id.length >= 2 && (!config.isFal || isFalEndpointId(id));
   }
 
@@ -1173,6 +1179,11 @@ class ModelSpecFormController extends ChangeNotifier {
     required Object? previous,
   }) {
     final json = Map<String, dynamic>.from(draft.toJson());
+    if (currentConfig.isLlamaCpp &&
+        previous is Map &&
+        previous.containsKey('type')) {
+      json['type'] = previous['type'];
+    }
     if (_reasoningTouched && !spec.reasoning.canDisable) {
       final patches = json['reasoning']?['customPatches'] as Map?;
       patches?.remove(ReasoningLevel.off.name);

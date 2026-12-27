@@ -27,7 +27,7 @@ String encodeProviderConfig(ProviderConfig cfg) {
       type = 'claude';
       break;
     case ProviderKind.openai:
-      type = 'openai';
+      type = cfg.isLlamaCpp ? 'llamacpp' : 'openai';
   }
   final map = <String, dynamic>{
     'type': type,

@@ -2,12 +2,16 @@ import 'package:flutter/widgets.dart';
 
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/utils/provider_url.dart';
+import '../../../core/services/model_spec/llamacpp_discovery.dart';
 
 /// Shared draft/commit state for all provider URL fields. Drafts never replace
 /// a saved URL until they have passed validation and been committed.
 class ProviderUrlEditor extends ChangeNotifier {
-  ProviderUrlEditor(this.controller, {this.autoVersionDisabled = false})
-    : _acceptedText = controller.text {
+  ProviderUrlEditor(
+    this.controller, {
+    this.autoVersionDisabled = false,
+    this.llamaCpp = false,
+  }) : _acceptedText = controller.text {
     controller.addListener(_onEdit);
   }
 
@@ -16,6 +20,7 @@ class ProviderUrlEditor extends ChangeNotifier {
   String? _autoAddedBare;
   String? _autoAddedValue;
   bool autoVersionDisabled;
+  bool llamaCpp;
   bool _writing = false;
   bool _showValidation = false;
   List<NormalizeNote> notes = const [];
@@ -36,6 +41,17 @@ class ProviderUrlEditor extends ChangeNotifier {
           _autoAddedBare;
 
   NormalizeResult preview(ProviderKind kind) {
+    if (llamaCpp) {
+      final base = llamaCppBaseUrl(controller.text);
+      return NormalizeResult(
+        value: base ?? controller.text,
+        error: base != null
+            ? null
+            : controller.text.trim().isEmpty
+            ? UrlError.empty
+            : UrlError.invalid,
+      );
+    }
     final result = normalizeBaseUrl(
       controller.text,
       kind,
@@ -61,8 +77,8 @@ class ProviderUrlEditor extends ChangeNotifier {
       notifyListeners();
       return result;
     }
-    if (dirty) {
-      if (_removedAutoVersion(kind)) autoVersionDisabled = true;
+    if (dirty || llamaCpp) {
+      if (!llamaCpp && _removedAutoVersion(kind)) autoVersionDisabled = true;
       if (result.notes.contains(NormalizeNote.addedVersion)) {
         _autoAddedBare = normalizeBaseUrl(
           controller.text,
@@ -94,6 +110,7 @@ class ProviderUrlEditor extends ChangeNotifier {
   }
 
   void sync(ProviderConfig config) {
+    llamaCpp = config.isLlamaCpp;
     if (dirty) return;
     autoVersionDisabled = config.isFal || config.autoVersionDisabled;
     if (_acceptedText != config.baseUrl) _write(config.baseUrl);

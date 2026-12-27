@@ -55,6 +55,7 @@ class _PickerModel {
     this.spec, {
     required this.pinned,
     required this.favoriteOnly,
+    required this.stale,
     this.group,
   });
   final String providerKey, providerName, id;
@@ -65,7 +66,7 @@ class _PickerModel {
   }
 
   final ModelSpec spec;
-  final bool pinned, favoriteOnly;
+  final bool pinned, favoriteOnly, stale;
   ModelRoute get route => (providerKey: providerKey, modelId: id);
   String get key => '$providerKey::$id';
 
@@ -126,6 +127,7 @@ List<_PickerModel> _pickerModels(
       if (cfg.disabledModels.contains(id) || !cfg.isModelGroupEnabled(id)) {
         continue;
       }
+      if (cfg.isLlamaCpp && !enabled.contains(id)) continue;
       final spec = ModelSpecResolver.instance.spec(cfg, id);
       if (slot == null) {
         if (spec.type != ModelType.chat &&
@@ -148,6 +150,7 @@ List<_PickerModel> _pickerModels(
           mediaCapsuleModel(cfg, spec),
           pinned: settings.isModelPinned(key, id),
           favoriteOnly: !enabled.contains(id),
+          stale: cfg.llamaCatalog?.failure != null,
           group: cfg.modelGroupName(id),
         ),
       );

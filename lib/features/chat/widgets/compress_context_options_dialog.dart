@@ -890,6 +890,9 @@ class _CompressContextOptionsDialogState
         modelSpec?.spec.displayName ??
         modelId ??
         l10n.compressContextModelUnset;
+    final llamaCpp =
+        chatModel.providerKey != null &&
+        settings.getProviderConfig(chatModel.providerKey!).isLlamaCpp;
     final codex = provider?.oauthProvider == OAuthProvider.chatgpt;
     if (_sourcesOpen) {
       _ensureCarryPreview(codex, chatModel.providerKey, chatModel.modelId);
@@ -904,6 +907,7 @@ class _CompressContextOptionsDialogState
     );
 
     final canRun =
+        !(llamaCpp && _native) &&
         _configLoaded &&
         !_saving &&
         _carryReady &&
@@ -956,11 +960,17 @@ class _CompressContextOptionsDialogState
                       CompressionRecoveryTarget.nativeMode,
                       CompressionMethodRow(
                         native: _native,
-                        onChanged: _configLoaded && !_previewing && !_saving
+                        onChanged:
+                            (!llamaCpp || _native) &&
+                                _configLoaded &&
+                                !_previewing &&
+                                !_saving
                             ? _setNative
                             : null,
                       ),
                     ),
+                    if (llamaCpp && _native)
+                      Text(l10n.llamaCppNativeCompression, style: hintStyle),
                     if (!_native)
                       _recoverySetting(
                         CompressionRecoveryTarget.template,

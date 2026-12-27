@@ -18,6 +18,7 @@ import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../media/widgets/creation_controls.dart';
+import '../utils/llamacpp_error.dart';
 
 String keyGroupLabel(AppLocalizations l, ApiKeyGroup group) =>
     group.name.isEmpty ? l.keyGroupDefault : group.name;
@@ -679,13 +680,30 @@ Future<void> testProviderKeys(
 ) async {
   final settings = context.read<SettingsProvider>();
   final l = AppLocalizations.of(context)!;
-  final missing = await testKeysInGroups(settings, providerId, keys, preferred);
-  if (missing.isNotEmpty && context.mounted) {
+  final warnings = <String>{};
+  final missing = await testKeysInGroups(
+    settings,
+    providerId,
+    keys,
+    preferred,
+    onSkipped: (group, failure) {
+      final label = keyGroupLabel(l, group);
+      warnings.add(
+        failure == null
+            ? l.keyGroupUnavailable(label)
+            : '$label · ${llamaCppError(l, failure)}',
+      );
+    },
+  );
+  if (missing.isNotEmpty) {
+    warnings.add(
+      l.keyGroupNoModel(missing.map((g) => keyGroupLabel(l, g)).join(', ')),
+    );
+  }
+  if (warnings.isNotEmpty && context.mounted) {
     showAppSnackBar(
       context,
-      message: l.keyGroupNoModel(
-        missing.map((g) => keyGroupLabel(l, g)).join(', '),
-      ),
+      message: warnings.join('\n'),
       type: NotificationType.warning,
     );
   }

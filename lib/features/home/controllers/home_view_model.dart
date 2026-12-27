@@ -1499,6 +1499,7 @@ class HomeViewModel extends ChangeNotifier {
       final config =
           activeGeneration?.config ??
           settings.getProviderConfig(provider).forModelProtocol(model);
+      requireNativeTransport(config);
       Future<ContextAssemblyPreview> prepare(CompressionSelection selection) =>
           _messageGenerationService.previewContextAssembly(
             conversationId: conversationId,

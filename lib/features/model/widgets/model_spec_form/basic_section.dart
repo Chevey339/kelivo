@@ -126,39 +126,41 @@ class BasicSection extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            SpecFieldHeader(
-              label: l10n.modelDetailSheetModelTypeLabel,
-              source:
-                  media &&
-                      controller.hasMediaModelData &&
-                      !controller.isOverridden(ModelSpecField.type)
-                  ? SpecSource.catalog
-                  : controller.sourceOf(ModelSpecField.type),
-              overridden: controller.isOverridden(ModelSpecField.type),
-              onReset: () => controller.reset(ModelSpecField.type),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              child: SlidingSegmentedTabs(
-                tabs: [
-                  for (final type in types)
-                    SegmentedTab(
-                      label: switch (type) {
-                        ModelType.chat => l10n.modelDetailSheetChatType,
-                        ModelType.embedding =>
-                          l10n.modelDetailSheetEmbeddingType,
-                        ModelType.image => l10n.modelSpecFormImageType,
-                        ModelType.video => l10n.modelSpecFormVideoMode,
-                        ModelType.decision => l10n.modelTypeDecision,
-                        ModelType.other =>
-                          l10n.providerDetailPageOtherModelsGroupTitle,
-                      },
-                    ),
-                ],
-                index: types.indexOf(spec.type),
-                onChanged: (index) => controller.setType(types[index]),
+            if (!controller.config.isLlamaCpp) ...[
+              SpecFieldHeader(
+                label: l10n.modelDetailSheetModelTypeLabel,
+                source:
+                    media &&
+                        controller.hasMediaModelData &&
+                        !controller.isOverridden(ModelSpecField.type)
+                    ? SpecSource.catalog
+                    : controller.sourceOf(ModelSpecField.type),
+                overridden: controller.isOverridden(ModelSpecField.type),
+                onReset: () => controller.reset(ModelSpecField.type),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                child: SlidingSegmentedTabs(
+                  tabs: [
+                    for (final type in types)
+                      SegmentedTab(
+                        label: switch (type) {
+                          ModelType.chat => l10n.modelDetailSheetChatType,
+                          ModelType.embedding =>
+                            l10n.modelDetailSheetEmbeddingType,
+                          ModelType.image => l10n.modelSpecFormImageType,
+                          ModelType.video => l10n.modelSpecFormVideoMode,
+                          ModelType.decision => l10n.modelTypeDecision,
+                          ModelType.other =>
+                            l10n.providerDetailPageOtherModelsGroupTitle,
+                        },
+                      ),
+                  ],
+                  index: types.indexOf(spec.type),
+                  onChanged: (index) => controller.setType(types[index]),
+                ),
+              ),
+            ],
             ModelRouteFields(controller: controller, desktop: desktop),
             if (media)
               Padding(

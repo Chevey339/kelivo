@@ -2055,6 +2055,56 @@
   "@modelFetchNotAdded": {
     "description": "Filter chip for fetched models not yet in this provider’s configured model list."
   },
+  "llamaCppRuntimeContext": "Runtime context",
+  "@llamaCppRuntimeContext": {
+    "description": "Label for the effective per-request context window in tokens on a llama.cpp provider model row."
+  },
+  "llamaCppTrainingContext": "Training context",
+  "@llamaCppTrainingContext": {
+    "description": "Label for the original training context length in tokens on a llama.cpp model row. This is separate from the live server limit."
+  },
+  "llamaCppServerDefaults": "Server defaults",
+  "@llamaCppServerDefaults": {
+    "description": "Heading above generation parameters reported by the llama.cpp server on the provider model row."
+  },
+  "llamaCppReasoningEffort": "Reasoning effort",
+  "@llamaCppReasoningEffort": {
+    "description": "Capability label on a llama.cpp provider model row. Indicates whether the server template accepts the reasoning effort parameter."
+  },
+  "llamaCppUnavailable": "The selected model is no longer available. Choose another model to continue.",
+  "@llamaCppUnavailable": {
+    "description": "Chat error after llama.cpp discovery finds that the selected model has disappeared. The user must choose a replacement."
+  },
+  "llamaCppNativeCompression": "llama.cpp does not support OpenAI server-side compression. Turn it off in context compression settings to use a text summary. For existing server-side history, switch back to the original connection or undo compression where the originals are available.",
+  "@llamaCppNativeCompression": {
+    "description": "Chat error and compression settings hint when a llama.cpp connection cannot use Responses compaction. Explains how to choose text summaries or recover an existing opaque history. No placeholders."
+  },
+  "llamaCppChanged": "The server changed during discovery. Refresh the models and try again.",
+  "@llamaCppChanged": {
+    "description": "Shown in chat and provider details when the llama.cpp server or active model changes during a request."
+  },
+  "llamaCppPartial": "Models are available, but some server settings could not be retrieved.",
+  "@llamaCppPartial": {
+    "description": "Provider model list notice when optional llama.cpp server properties are unavailable."
+  },
+  "llamaCppLoading": "The server is starting or loading a model. Try again shortly.",
+  "@llamaCppLoading": {
+    "description": "Provider discovery or chat error when llama.cpp returns HTTP 503."
+  },
+  "llamaCppInvalid": "Invalid server URL or model list. Check the llama.cpp endpoint.",
+  "@llamaCppInvalid": {
+    "description": "Provider discovery or chat error for an invalid endpoint or malformed llama.cpp catalog."
+  },
+  "llamaCppServerHint": "On another device, use the server’s LAN address, such as {url}.",
+  "@llamaCppServerHint": {
+    "description": "Hint below the server URL when creating a llama.cpp provider. The url placeholder is an example LAN address including scheme and port.",
+    "placeholders": {
+      "url": {
+        "type": "String",
+        "example": "http://192.168.1.10:8080"
+      }
+    }
+  },
   "modelFetchRefresh": "Fetch again",
   "@modelFetchRefresh": {
     "description": "Refresh action and retry button in the provider model discovery picker."

@@ -80,6 +80,7 @@ class _PackedGenerationService extends MessageGenerationService {
     String? requiredAttachmentMessageId,
     bool syncWorkspaceAttachments = true,
     bool discoverWorkspaceTools = false,
+    ProviderConfig? preparedProvider,
     bool persistWorldBookActivation = true,
     void Function(int before, int after)? onWorldBookActivationPersisted,
   }) async => packed;
