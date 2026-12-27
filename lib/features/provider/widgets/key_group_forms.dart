@@ -39,6 +39,69 @@ class KeyGroupPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    if (!desktop && allowNew) {
+      final cs = Theme.of(context).colorScheme;
+      Widget choice(String? id, String label) {
+        final selected = value == id;
+        return Semantics(
+          button: true,
+          selected: selected,
+          child: IosCardPress(
+            onTap: () => onChanged(id),
+            focusable: true,
+            baseColor: selected
+                ? cs.primary.withValues(alpha: .1)
+                : context.appColors.surfaceCardFill,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? cs.primary.withValues(alpha: .45)
+                  : Colors.transparent,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            hitTestPadding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (id == null) ...[
+                  Icon(
+                    LucideIcons.plus,
+                    size: 15,
+                    color: selected ? cs.primary : cs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: AppFontWeights.medium,
+                      color: selected ? cs.primary : cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      return Wrap(
+        spacing: 8,
+        children: [
+          for (final group in config.groupsById.values)
+            choice(
+              group.id,
+              [
+                keyGroupLabel(l, group),
+                if (!group.enabled) l.multiKeyPageStatusDisabled,
+              ].join(' · '),
+            ),
+          choice(null, l.keyGroupNew),
+        ],
+      );
+    }
     final options = [
       for (final group in config.groupsById.values)
         DesktopSelectOption<String?>(
@@ -258,22 +321,33 @@ class _KeyFormState extends State<_KeyForm> {
           enableSuggestions: false,
           onChanged: (_) => setState(() {}),
         ),
-        const SizedBox(height: 12),
-        Text(
-          l.keyGroupTitle,
-          style: TextStyle(fontSize: 13, fontWeight: AppFontWeights.medium),
+        const SizedBox(height: 16),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l.keyGroupTitle,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: AppFontWeights.semibold,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: .85),
+              ),
+            ),
+            SizedBox(height: widget.desktop ? 6 : 2),
+            KeyGroupPicker(
+              config: widget.config,
+              desktop: widget.desktop,
+              value: _group,
+              allowNew: true,
+              onChanged: (id) => setState(() => _group = id),
+            ),
+            if (_group == null)
+              _field(l.keyGroupName, _name, onChanged: (_) => setState(() {})),
+            _hint(context, l.keyGroupHint),
+          ],
         ),
-        const SizedBox(height: 6),
-        KeyGroupPicker(
-          config: widget.config,
-          desktop: widget.desktop,
-          value: _group,
-          allowNew: true,
-          onChanged: (id) => setState(() => _group = id),
-        ),
-        if (_group == null)
-          _field(l.keyGroupName, _name, onChanged: (_) => setState(() {})),
-        _hint(context, l.keyGroupHint),
         if (!adding)
           _field(
             l.multiKeyPagePriority,
@@ -332,25 +406,39 @@ class KeyGroupHeader extends StatelessWidget {
     required this.config,
     required this.group,
     required this.desktop,
-    this.onChanged,
+    required this.modelCount,
+    required this.keyCount,
   });
   final ProviderConfig config;
   final ApiKeyGroup group;
   final bool desktop;
-  final VoidCallback? onChanged;
+  final int modelCount, keyCount;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    final count = config.models
-        .where((m) => config.modelGroupId(m) == group.id)
-        .length;
-    final keys =
-        config.apiKeys?.where((k) => k.groupId == group.id).length ?? 0;
+    final cs = Theme.of(context).colorScheme;
+    final rate = group.priceRate ?? config.priceRate;
+    final title = Text(
+      keyGroupLabel(l, group),
+      style: TextStyle(
+        fontSize: desktop ? 14 : 15,
+        fontWeight: AppFontWeights.semibold,
+        color: group.enabled ? cs.onSurface : cs.onSurfaceVariant,
+      ),
+    );
+    final detail = Text(
+      [
+        l.keyGroupSummary(modelCount, keyCount),
+        if (group.priceRate != null || rate != 1) '× $rate',
+        if (!group.enabled) l.multiKeyPageStatusDisabled,
+      ].join(' · '),
+      style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: .6)),
+    );
     return IosCardPress(
       onTap: () async {
         final settings = context.read<SettingsProvider>();
-        final changed = await showAdaptiveForm<bool>(
+        await showAdaptiveForm<void>(
           context,
           desktop: desktop,
           builder: (_) => _GroupForm(
@@ -360,39 +448,43 @@ class KeyGroupHeader extends StatelessWidget {
             settings: settings,
           ),
         );
-        if (changed == true && context.mounted) onChanged?.call();
       },
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      focusable: true,
+      baseColor: Colors.transparent,
+      borderRadius: BorderRadius.vertical(
+        top: const Radius.circular(12),
+        bottom: keyCount == 0 ? const Radius.circular(12) : Radius.zero,
+      ),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        14,
+        desktop ? 12 : 10,
+        desktop ? 16 : 18,
+        desktop ? 12 : 10,
+      ),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  keyGroupLabel(l, group),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: AppFontWeights.semibold,
+            child: desktop
+                ? Wrap(
+                    spacing: 12,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [title, detail],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [title, detail],
                   ),
-                ),
-                Text(
-                  [
-                    l.keyGroupSummary(count, keys),
-                    '× ${group.priceRate ?? config.priceRate}',
-                    if (!group.enabled) l.multiKeyPageStatusDisabled,
-                  ].join(' · '),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
           ),
+          const SizedBox(width: 8),
           Tooltip(
             message: l.keyGroupSettings,
-            child: const Icon(LucideIcons.settings2, size: 16),
+            child: Icon(
+              LucideIcons.settings2,
+              size: desktop ? 16 : 18,
+              color: cs.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -466,7 +558,7 @@ class _GroupFormState extends State<_GroupForm> {
         cfg.id,
         current.copyWith(keyGroups: groups),
       );
-      if (context.mounted) Navigator.pop(context, true);
+      if (context.mounted) Navigator.pop(context);
     }
 
     return AdaptiveForm(
