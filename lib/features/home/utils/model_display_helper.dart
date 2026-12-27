@@ -107,6 +107,10 @@ ModelDisplayInfo getModelDisplayInfo(
     }
   }
 
+  if (cfg.modelGroupName(modelId) case final group?) {
+    modelDisplay = '$modelDisplay | $group';
+  }
+
   return ModelDisplayInfo(
     providerName: providerName,
     modelDisplay: modelDisplay,

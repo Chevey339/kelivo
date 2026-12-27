@@ -197,7 +197,7 @@ class MediaRequestLog {
 }
 
 class MediaContext {
-  const MediaContext({
+  MediaContext({
     required this.provider,
     required this.client,
     required this.apiKey,
@@ -216,6 +216,16 @@ class MediaContext {
   final Future<void> Function(Duration) delay;
   final MediaRequestLog? log;
   final MediaUsageMeter? meter;
+
+  // Only the current generation's automatic retries reuse successful uploads.
+  late final _uploads = <String, String>{};
+  Future<String> uploadReference(
+    MediaReference ref,
+    Future<String> Function() upload,
+  ) async {
+    if (ref.isVideoLink) return ref.path;
+    return _uploads[ref.path] ??= await upload();
+  }
 
   Uri endpoint(String path, {String? base}) {
     final root = Uri.parse(base ?? provider.baseUrl);
@@ -237,6 +247,10 @@ class MediaContext {
   String nativeBase(String apiPath) {
     final uri = Uri.parse(provider.baseUrl);
     final root = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    // Ark Agent Plan already serves the v3 API at its own base path.
+    if (apiPath == 'api/v3' && root.endsWith('/api/plan/v3')) {
+      return uri.replace(path: root).toString();
+    }
     final prefix = root.replaceFirst(
       RegExp(
         r'/(?:api/v2/apps/protocols/compatible-mode/v1|compatible-mode/v1|v1beta/openai|api/v[13]|v1beta|v1)$',
@@ -536,18 +550,31 @@ MediaFailure mediaHttpFailure(http.StreamedResponse response, String body) {
 Future<String> mediaReferenceDataUri(MediaReference reference) =>
     _encodeMediaReference(reference, withMimePrefix: true);
 
-Future<String> mediaReferenceBase64(MediaReference reference) =>
-    _encodeMediaReference(reference, withMimePrefix: false);
+Future<String> mediaReferenceBase64(
+  MediaReference reference, {
+  int? maxBytes,
+}) =>
+    _encodeMediaReference(reference, withMimePrefix: false, maxBytes: maxBytes);
 
 Future<String> _encodeMediaReference(
   MediaReference reference, {
   required bool withMimePrefix,
+  int? maxBytes,
 }) async {
+  if (reference.isVideo) {
+    throw const MediaFailure(MediaFailureKind.parameters, 'Expected an image');
+  }
   final path = SandboxPathResolver.resolveForIo(reference.path);
   if (path == null) {
     throw const MediaFailure(
       MediaFailureKind.parameters,
       'Reference file unavailable',
+    );
+  }
+  if (maxBytes != null && await File(path).length() > maxBytes) {
+    throw const MediaFailure(
+      MediaFailureKind.referenceTooLarge,
+      'Reference image exceeds the provider limit',
     );
   }
   return compute(_encodeReference, (path: path, prefix: withMimePrefix));

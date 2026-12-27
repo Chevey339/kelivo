@@ -37,6 +37,7 @@ void main() {
       await settings.setMobileBackground(
         settings.mobileBackground.copyWith(
           androidEnabled: true,
+          continuedProcessingEnabled: true,
           locationEnabled: true,
           overlayIconKind: 'emoji',
           overlayIconValue: '🐱',
@@ -53,6 +54,7 @@ void main() {
       expect(reloaded.mobileBackground.androidEnabled, isTrue);
       expect(reloaded.mobileBackground.locationEnabled, isTrue);
       expect(reloaded.mobileBackground.iosEnabled, isFalse);
+      expect(reloaded.mobileBackground.continuedProcessingEnabled, isTrue);
       expect(reloaded.mobileBackground.notificationsEnabled, isFalse);
       expect(reloaded.mobileBackground.backgroundSpeechEnabled, isFalse);
       expect(reloaded.mobileBackground.overlayIconValue, '🐱');

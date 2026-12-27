@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../models/model_spec.dart';
 import '../../models/provider_oauth.dart';
 import '../../providers/settings_provider.dart';
+import 'model_defaults_guesser.dart';
 
 /// Provider wire defaults, including model-specific endpoint requirements.
 @immutable
@@ -192,6 +193,11 @@ class VendorDefaults {
         host == 'api.moonshot.ai' ||
         host == 'api.moonshot.cn') {
       dialect = ReasoningDialect.kimiThinking;
+    } else if (kind == ProviderKind.openai &&
+        modelId != null &&
+        ModelDefaultsGuesser.isGeminiHelium(modelId)) {
+      // Google's OpenAI-compatible endpoint takes reasoning_effort.
+      dialect = protocolDefault;
     }
 
     return VendorDefaults(

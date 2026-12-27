@@ -347,7 +347,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String storageSpaceDeleteUploadsConfirmMessage(int count) {
-    return 'Delete $count items and their associated conversation attachment copies? These attachments will no longer be available in chat history.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected attachments',
+      one: '$count selected attachment',
+    );
+    return 'Delete $_temp0 and their chat copies? All affected chats will keep their text and mark these attachments as deleted. Attachments needed by other features will be kept.';
   }
 
   @override
@@ -2675,6 +2681,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageMoreSheetRenderWebView => 'Render Web View';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => 'Regenerate Speech';
+
+  @override
+  String get ttsNoReadableText =>
+      'There’s no text to read aloud in this reply.';
+
+  @override
   String get messageMoreSheetNotImplemented => 'Not yet implemented';
 
   @override
@@ -4178,6 +4191,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelSpecFormAudioMode => 'Audio';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return 'Send audio to $host?';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      'When you use this model, audio attachments from the current message and chat history will be sent to this third-party provider. This experimental feature may not work and may cost extra. Enable it only if you trust the provider.';
+
+  @override
   String get modelSpecFormVideoMode => 'Video';
 
   @override
@@ -4487,6 +4509,148 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use a different positive whole number for each threshold. Enter non-negative input and output prices for every tier, including the base price.';
 
   @override
+  String get timePricingTitle => 'Time-based pricing';
+
+  @override
+  String get timePricingEnabled => 'Enable time-based pricing';
+
+  @override
+  String timePricingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count periods',
+      one: '1 period',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingZone => 'Billing time zone';
+
+  @override
+  String get timePricingLocal => 'Device time zone';
+
+  @override
+  String get timePricingBeijing => 'Beijing';
+
+  @override
+  String get timePricingSearch => 'Search cities or time zones';
+
+  @override
+  String get timePricingPeriods => 'Pricing periods';
+
+  @override
+  String get timePricingAdd => 'Add period';
+
+  @override
+  String get timePricingEdit => 'Edit period';
+
+  @override
+  String get timePricingRemove => 'Delete period';
+
+  @override
+  String get timePricingRemoved => 'Period deleted';
+
+  @override
+  String get timePricingInactive =>
+      'All requests use the regular price. Turning this off keeps your periods.';
+
+  @override
+  String get timePricingHint =>
+      'The time each request is sent determines its rate. Outside these periods and on excluded dates, regular prices apply.';
+
+  @override
+  String get timePricingEmpty =>
+      'Add at least one period or turn off time-based pricing.';
+
+  @override
+  String get timePricingExcluded => 'Excluded dates';
+
+  @override
+  String get timePricingExcludeHint =>
+      'Select dates to charge the regular price all day, such as public holidays.';
+
+  @override
+  String timePricingDates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingStart => 'Start time';
+
+  @override
+  String get timePricingEnd => 'End time';
+
+  @override
+  String get timePricingNoZones => 'No matching time zones';
+
+  @override
+  String get timePricingNextDay => 'Next day';
+
+  @override
+  String get timePricingNightHint =>
+      'Choose the days on which the period starts. It ends the following day.';
+
+  @override
+  String get timePricingWeekdays => 'Mon–Fri';
+
+  @override
+  String get timePricingWeekend => 'Sat–Sun';
+
+  @override
+  String get timePricingFactor => 'Price multiplier';
+
+  @override
+  String get timePricingFactorHint =>
+      'Use 2 for twice the regular price or 0.5 for half price.';
+
+  @override
+  String get timePricingInvalidFactor => 'Enter a non-negative multiplier.';
+
+  @override
+  String get timePricingSelectDay => 'Select at least one day.';
+
+  @override
+  String get timePricingEqualTimes => 'Start and end times must differ.';
+
+  @override
+  String timePricingOverlap(String period) {
+    return 'Overlaps $period. Change the time or days.';
+  }
+
+  @override
+  String get timePricingPreview => 'Cost preview';
+
+  @override
+  String get timePricingTime => 'Request time';
+
+  @override
+  String get timePricingRegular => 'Regular price';
+
+  @override
+  String get timePricingMissing => 'Set a model price to preview the cost.';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return '$input in · $output out';
+  }
+
+  @override
+  String get timePricingInvalidTokens =>
+      'Use whole, non-negative token counts. Cache hits cannot exceed input.';
+
+  @override
+  String get timePricingSampleHint =>
+      'This preview uses the model’s listed prices. It sends no requests and does not affect usage statistics.';
+
+  @override
   String get tokenUsagePriceTier => 'Pricing tier';
 
   @override
@@ -4605,6 +4769,153 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerDetailDisabled => 'Disabled';
+
+  @override
+  String get providerQuotaTitle => 'Quota and balance';
+
+  @override
+  String get providerQuotaSubscription => 'Subscription quota';
+
+  @override
+  String get providerQuotaEnable => 'Check quota and balance';
+
+  @override
+  String get providerQuotaEnableHint =>
+      'Show in the model picker and warn in chat when low.';
+
+  @override
+  String get providerQuotaMethod => 'Query method';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return 'Automatic · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => 'Custom request';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'Recognized by API Base URL. The query sends the API key only to $host.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'Use HTTPS and the same host as the API Base URL.';
+
+  @override
+  String get providerQuotaDetect => 'Detect once';
+
+  @override
+  String get providerQuotaUnknown =>
+      'Check whether this relay supports balance queries.';
+
+  @override
+  String get providerQuotaRelay =>
+      'The relay reports this balance. Check its dashboard for details.';
+
+  @override
+  String get providerQuotaNoApi => 'No supported query endpoint found.';
+
+  @override
+  String get providerQuotaVisit => 'Open dashboard';
+
+  @override
+  String get providerQuotaInvalidKey => 'Invalid API key. Check your key.';
+
+  @override
+  String get providerQuotaNoSubscription =>
+      'This key has no OpenCode Go subscription.';
+
+  @override
+  String get providerQuotaOffline =>
+      'Could not connect. Will update when back online.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      'Could not read usage. The API response may have changed.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return 'Data from $time';
+  }
+
+  @override
+  String get providerQuotaJustNow => 'Just updated';
+
+  @override
+  String get providerQuotaUsed => 'Used';
+
+  @override
+  String get providerQuotaRemaining => 'Remaining';
+
+  @override
+  String get providerQuotaWeek => 'Weekly';
+
+  @override
+  String get providerQuotaMonth => 'Monthly';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '${count}h';
+  }
+
+  @override
+  String get providerQuotaNotStarted => 'Timer not started';
+
+  @override
+  String providerQuotaResets(String time) {
+    return 'Resets $time';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return 'Resets in $minutes min';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return 'Resets in ${hours}h ${minutes}m';
+  }
+
+  @override
+  String get providerQuotaDue => 'Reset pending';
+
+  @override
+  String get providerQuotaExhausted => 'Used up';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return 'Paid $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return 'Bonus $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => 'Switch model';
+
+  @override
+  String get providerQuotaContinue => 'Switch model and retry';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider is out of quota';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return 'Insufficient balance on $provider';
+  }
+
+  @override
+  String get providerQuotaTryLater =>
+      'Try again later or choose another model.';
+
+  @override
+  String get providerQuotaRaw => 'Original error';
 
   @override
   String get providerDetailBalanceOff => 'Off';
@@ -4757,6 +5068,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerDetailPageShowTooltip => 'Show';
+
+  @override
+  String get providerDetailPageCopyApiKey => 'Copy API key';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed =>
+      'Could not copy the API key. Please try again.';
 
   @override
   String get providerDetailPageApiPathLabel => 'API Path';
@@ -5926,6 +6244,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'When off, thinking-process cards are hidden in chat.';
 
   @override
+  String get displaySettingsShowThinkingTranslation =>
+      'Show thinking translation button';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      'Show a translate button after each thinking step. Only tapping it sends that step to the translation model.';
+
+  @override
+  String get reasoningTranslationStart => 'Translate this thinking step';
+
+  @override
+  String get reasoningTranslationCollapse => 'Hide translation';
+
+  @override
+  String get reasoningTranslationExpand => 'Show translation';
+
+  @override
+  String get reasoningTranslationRetry => 'Translate again';
+
+  @override
   String get displaySettingsPageShowToolCardsTitle => 'Show Tool Cards';
 
   @override
@@ -6879,6 +7217,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Replay generated network audio without requesting the TTS service again.';
 
   @override
+  String get ttsSettingsRegenerateSpeechTitle => 'Show “Regenerate Speech”';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      'Add this action to the menu on assistant replies. Regenerating speech requests new audio from the TTS service and may incur charges.';
+
+  @override
   String get ttsSettingsTextSelectionSection => 'Text Selection';
 
   @override
@@ -6932,6 +7277,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ttsFloatingReplayTooltip => 'Replay';
+
+  @override
+  String get ttsFloatingInterrupted =>
+      'Read-aloud stopped. Tap Retry to continue from this section.';
 
   @override
   String get ttsFloatingRewind15Tooltip => 'Back 15 seconds';
@@ -7502,6 +7851,47 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantEditLocalToolCalendarCreateSubtitle =>
       'Create calendar events on this device with your confirmation, requires the calendar permission.';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateTitle => 'Edit Event';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateSubtitle =>
+      'Edit one-time events with calendar access. Full Access allows automatic edits.';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteTitle => 'Delete Event';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteSubtitle =>
+      'Delete one-time events with calendar access. You must confirm each deletion.';
+
+  @override
+  String get calendarApprovalTitle => 'Title';
+
+  @override
+  String get calendarApprovalDescription => 'Notes';
+
+  @override
+  String get calendarApprovalLocation => 'Location';
+
+  @override
+  String get calendarApprovalStart => 'Start';
+
+  @override
+  String get calendarApprovalEnd => 'End';
+
+  @override
+  String get calendarApprovalAllDay => 'All day';
+
+  @override
+  String get calendarApprovalTimed => 'Timed';
+
+  @override
+  String get calendarApprovalReminders => 'Reminders (minutes before start)';
+
+  @override
+  String get calendarApprovalEndExclusive => 'End date excluded';
 
   @override
   String get assistantEditLocalToolLocationTitle => 'Current Location';
@@ -9312,7 +9702,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get worldBookEntryKeywordsLabel => 'Keywords';
 
   @override
-  String get worldBookEntryKeywordsHint => 'Type a keyword and tap + to add.';
+  String get worldBookEntryKeywordsHint =>
+      'Separate keywords with commas, then press + or Enter to add them.';
+
+  @override
+  String get worldBookEntryRegexHint =>
+      'Press + or Enter to add one pattern. Commas stay in the pattern.';
 
   @override
   String get worldBookEntryKeywordInputHint => 'Type a keyword';
@@ -12738,6 +13133,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backgroundIosEnabledDetail =>
       'Request time to finish current tasks. Enable location or silent audio separately for additional background support.';
+
+  @override
+  String get backgroundContinuedProcessing => 'Continued background processing';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      'Ask iOS to keep chats and tool calls running when you leave the app. You can stop them from the system progress card. iOS decides how long they can run.';
 
   @override
   String get backgroundNotifications => 'Task notifications';
@@ -18112,18 +18514,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'Delete this image from this device? The chats listed below will keep their messages, but the image will no longer be available to view or send.';
 
   @override
-  String get storageAttachmentImageRetained =>
-      'The image was kept. Its usage changed or it is still needed by another feature.';
+  String get storageAttachmentRetained =>
+      'The attachment was kept. Its usage changed or another feature still needs it.';
 
   @override
   String get storageAttachmentImageDeleted => 'Image deleted';
+
+  @override
+  String get storageAttachmentFileDeleted => 'File deleted';
+
+  @override
+  String get storageAttachmentDeleting => 'Deleting attachments…';
+
+  @override
+  String get storageAttachmentFilesCleanupHint =>
+      'Select files to delete them, including chat attachments. Use “Clean unused” to keep all files in use.';
 
   @override
   String get storageAttachmentImagesCleanupHint =>
       'Select photos to delete. Tap a chat name below a photo to view its original message.';
 
   @override
-  String get storageImagesShowUsage => 'Usage details';
+  String get storageAttachmentShowUsage => 'Usage details';
 
   @override
   String storageImagesConfirmRemoval(int count, int chats) {
@@ -18145,19 +18557,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String storageImagesKeptCount(int count) {
+  String storageFilesConfirmRemoval(int count, int chats) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count selected images will be kept.',
-      one: '$count selected image will be kept.',
+      other: '$count local files',
+      one: '$count local file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '$chats chats will keep the filenames and show “File deleted”.',
+      one: '$chats chat will keep the filenames and show “File deleted”.',
+      zero: 'No chats use these files.',
+    );
+    return 'Delete $_temp0? $_temp1';
+  }
+
+  @override
+  String storageAttachmentKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected attachments will be kept.',
+      one: '$count selected attachment will be kept.',
     );
     return '$_temp0';
   }
 
   @override
-  String get storageAttachmentImageCopiesPending =>
-      'Image deleted. Kelivo will retry cleaning up its conversation copies.';
+  String get storageAttachmentCopiesPending =>
+      'Attachments deleted. Kelivo will retry cleaning up their chat copies.';
 
   @override
   String get storageAttachmentImageFrozen =>
@@ -18872,6 +19302,82 @@ class AppLocalizationsEn extends AppLocalizations {
       'Describe what to create. Sending the first prompt starts a topic for the result and later edits.';
 
   @override
+  String get creationReferenceMedia => 'References';
+
+  @override
+  String get creationAddMedia => 'Add reference';
+
+  @override
+  String get creationReferenceVideo => 'Reference video';
+
+  @override
+  String get creationPickVideo => 'Choose video';
+
+  @override
+  String get creationUseVideo => 'Use as reference video';
+
+  @override
+  String get creationVideoLink => 'Video URL';
+
+  @override
+  String get creationVideoLinkOrAsset => 'Video URL or asset ID';
+
+  @override
+  String get creationVideoLinkHint =>
+      'Only sent to this provider. Enter the link again to retry.';
+
+  @override
+  String creationVideoReenter(int index) {
+    return 'Re-enter video $index';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return 'Up to $count videos · ${seconds}s total';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return 'MP4 or MOV, $min–${max}s per clip, up to $size MB each.';
+  }
+
+  @override
+  String get creationVideoUnsupported =>
+      'Remove the video or switch to a model that accepts it.';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return 'Input and output videos can total up to ${seconds}s.';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => 'Drop to add references';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '$count references kept';
+  }
+
+  @override
+  String get creationRecentVideos => 'Recent videos';
+
+  @override
+  String get creationMediaUse => 'Reference mode';
+
+  @override
+  String get creationVideoLinkRequired => 'Use a video URL for this model.';
+
+  @override
+  String get creationVideoLinkMissing => 'Video link not saved';
+
+  @override
+  String get creationRecentVideosEmpty => 'No recent videos';
+
+  @override
+  String get creationVideoDifferentProvider =>
+      'Remove the video link or switch back to the provider where you added it.';
+
+  @override
   String get creationAddReference => 'Add reference image';
 
   @override
@@ -18914,7 +19420,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creationVideoReferenceLimitHelp =>
-      'Set to zero to hide reference image mode for this video model.';
+      'Set to zero to disable reference images for this video model.';
 
   @override
   String creationKeptImageCount(int count) {
@@ -20950,7 +21456,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolApprovalFullAccessScope =>
-      'Approves pending requests for the parent chat and all its subtasks.';
+      'Approves pending requests in the parent chat and its subtasks, except calendar deletions.';
 
   @override
   String get appControlSubagentLimit =>
@@ -21160,4 +21666,249 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subagentSend => 'Send instructions';
+
+  @override
+  String get chatArchiveTitle => 'Archived chats';
+
+  @override
+  String get chatArchiveAction => 'Archive';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Archived $count chats',
+      one: 'Archived 1 chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => 'Auto-delete';
+
+  @override
+  String get chatArchiveForever => 'Keep forever';
+
+  @override
+  String chatArchivePeriod(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return 'On this device, chats will be permanently deleted $days days after you archive them. This includes chats restored from backups. Chats already past this limit will be deleted now.';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return 'Archived $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return 'Deletes $date';
+  }
+
+  @override
+  String get chatArchiveRestore => 'Restore';
+
+  @override
+  String get chatArchiveRestored => 'Chat restored';
+
+  @override
+  String get chatArchiveDelete => 'Delete permanently';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return 'Permanently delete “$title” and all its messages? This cannot be undone.';
+  }
+
+  @override
+  String get chatArchiveEmpty => 'No archived chats';
+
+  @override
+  String get chatArchiveFailed =>
+      'Could not update the archive. Please try again.';
+
+  @override
+  String get chatArchiveBusy =>
+      'Wait for the replies to finish before archiving these chats.';
+
+  @override
+  String get chatArchiveOpenHint =>
+      'Restore this chat in Settings → Archived chats to open it.';
+
+  @override
+  String get modelApiProtocol => 'API protocol';
+
+  @override
+  String get modelProtocolAuto => 'Auto · Follow provider';
+
+  @override
+  String get modelProtocolHint =>
+      'Uses the provider default unless you select another API at the same address.';
+
+  @override
+  String get modelProtocolSupported => 'Listed by relay';
+
+  @override
+  String get modelProtocolSupportHint =>
+      'Listed APIs may depend on your key group. Check the connection before use.';
+
+  @override
+  String get modelProtocolFromRelay => 'Use the relay’s declarations';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Set the API for $count models using relay declarations',
+      one: 'Set the API for one model using the relay’s declaration',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Updated the API for $count models',
+      one: 'Updated the API for one model',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      'This is the default API. You can choose a different API in each model’s settings.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models use a different API.',
+      one: 'One model uses a different API.',
+    );
+    return 'This is the default API. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return 'This model uses a custom $protocol API. Check that the address supports it.';
+  }
+
+  @override
+  String get modelProtocolReset => 'Switch back to Auto';
+
+  @override
+  String get modelProtocolUrl => 'Request URL';
+
+  @override
+  String get keyGroupTitle => 'Key group';
+
+  @override
+  String get keyGroupDefault => 'Default group';
+
+  @override
+  String get keyGroupNew => 'New group';
+
+  @override
+  String get keyGroupSettings => 'Group settings';
+
+  @override
+  String get keyGroupName => 'Group name';
+
+  @override
+  String get keyGroupRateHint =>
+      'Only affects cost estimates. Leave blank to use the provider rate.';
+
+  @override
+  String get keyGroupEnabled => 'Enable group';
+
+  @override
+  String get keyGroupEnabledHint =>
+      'When off, this group’s models are hidden in the model picker.';
+
+  @override
+  String get keyGroupHint =>
+      'Keys rotate within a group. Put keys with different prices in separate groups.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models models',
+      one: '1 model',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys keys',
+      one: '1 key',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return 'Move or remove the keys and models before deleting this group. Models using it: $count.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return 'Add a model to $group before testing its keys.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return 'No available API key in $group. Check the group and its keys.';
+  }
+
+  @override
+  String get keyGroupAll => 'All groups';
+
+  @override
+  String get keyGroupSearch => 'Search models, providers or key groups';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return 'Couldn’t load the model list for $group, so it’s missing below.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can still use the $count models you added earlier.',
+      one: 'You can still use the model you added earlier.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return 'Split these keys into $count groups?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return 'Keys in $group returned different model lists. Rotating them together can cause failures. Existing models will go to the first matching group.';
+  }
+
+  @override
+  String get keyGroupSplit => 'Split keys';
+
+  @override
+  String get keyGroupKeep => 'Keep together';
 }

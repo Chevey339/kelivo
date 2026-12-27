@@ -22,6 +22,7 @@ import '../../database/business_preferences.dart';
 import '../../database/business_restore_service.dart';
 import '../../database/business_settings_router.dart';
 import '../../database/app_database.dart';
+import '../../database/attachment_lookup_index.dart';
 import '../../database/message_search_index.dart';
 import '../../database/message_timeline_index.dart';
 import '../../database/chat_database_repository.dart';
@@ -3692,6 +3693,7 @@ class DataSync {
       // index pages without another VACUUM of the snapshot.
       await database.transaction(() async {
         for (final sql in const [
+          ...AttachmentLookupIndex.discardStatements,
           ...MessageTimelineIndex.discardStatements,
           ...MessageSearchIndex.discardStatements,
         ]) {

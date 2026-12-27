@@ -55,29 +55,6 @@ Widget voiceServiceDragProxy(
   );
 }
 
-/// iOS-style section card that can wrap a [SliverReorderableList].
-class VoiceServiceCardSliver extends StatelessWidget {
-  const VoiceServiceCardSliver({super.key, required this.sliver});
-
-  final Widget sliver;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return DecoratedSliver(
-      decoration: BoxDecoration(
-        color: colors.surfaceCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.hairline, width: 0.6),
-      ),
-      sliver: SliverPadding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        sliver: sliver,
-      ),
-    );
-  }
-}
-
 /// Shared visual vocabulary for the TTS and ASR halves of Voice Services.
 ///
 /// These controls intentionally mirror the compact settings surfaces already

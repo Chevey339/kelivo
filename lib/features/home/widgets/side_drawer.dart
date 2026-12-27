@@ -366,6 +366,11 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             },
           ),
           DesktopContextMenuItem(
+            icon: LucideIcons.archive,
+            label: l10n.chatArchiveAction,
+            onTap: () => _archiveChats({chat.id}),
+          ),
+          DesktopContextMenuItem(
             icon: Lucide.Trash2,
             label: l10n.sideDrawerMenuDelete,
             danger: true,
@@ -579,6 +584,11 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                       },
                     ),
                     row(
+                      icon: LucideIcons.archive,
+                      label: l10n.chatArchiveAction,
+                      action: () => _archiveChats({chat.id}),
+                    ),
+                    row(
                       icon: Lucide.Trash,
                       label: l10n.sideDrawerMenuDelete,
                       color: Theme.of(context).colorScheme.error,
@@ -744,6 +754,51 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
         _selectedConversationIds.addAll(ids);
       }
     });
+  }
+
+  Future<void> _archiveChats(Set<String> ids) async {
+    if (!mounted || ids.isEmpty) return;
+    final service = context.read<ChatService>();
+    final l10n = AppLocalizations.of(context)!;
+    if (widget.loadingConversationIds.any(ids.contains) ||
+        ChatActions.current?.subagents.hasWorkFor(ids) == true) {
+      showAppSnackBar(context, message: l10n.chatArchiveBusy);
+      return;
+    }
+    try {
+      final count = await service.archiveConversations(ids);
+      if (!mounted) return;
+      if (count == 0) {
+        showAppSnackBar(context, message: l10n.chatArchiveBusy);
+        return;
+      }
+      _exitSelectionMode();
+      final days = service.archiveRetentionDays;
+      final expiry = DateTime.now().add(Duration(days: days));
+      final date = MaterialLocalizations.of(context).formatMediumDate(expiry);
+      showAppSnackBar(
+        context,
+        message: [
+          l10n.chatArchiveSuccess(count),
+          if (days > 0) l10n.chatArchiveDeletesOn(date),
+        ].join(' · '),
+        type: NotificationType.success,
+      );
+      if (service.currentConversationId == null) {
+        _handlePostDeleteNavigation(
+          chatService: service,
+          deletingCurrent: true,
+          nextConversationId: _nextRecentConversationExcluding(service, ids),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        message: l10n.chatArchiveFailed,
+        type: NotificationType.error,
+      );
+    }
   }
 
   Future<void> _deleteSelected() async {
@@ -1572,6 +1627,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
             allSelectedPinned: allSelectedPinned,
             onPin: _pinSelected,
             onMove: _moveSelected,
+            onArchive: () => _archiveChats(_selectedConversationIds.toSet()),
             onDelete: _deleteSelected,
           );
     final footer = AnimatedSwitcher(

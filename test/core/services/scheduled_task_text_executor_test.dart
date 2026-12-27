@@ -386,7 +386,7 @@ void main() {
                 {'name': 'X-Model-Key', 'value': 'oauth-model-key'},
               ],
               'builtInTools': ['search', 'code_interpreter'],
-              'oauthProtocol': scenario.protocol,
+              'apiProtocol': scenario.protocol,
               if (scenario.provider == OAuthProvider.kimi &&
                   scenario.protocol == 'openai') ...{
                 'abilities': ['reasoning'],

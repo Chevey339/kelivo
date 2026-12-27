@@ -57,7 +57,7 @@ void main() {
           oauthProvider: OAuthProvider.kimi,
           modelOverrides: const {
             'alias': {
-              'oauthProtocol': 'anthropic',
+              'apiProtocol': 'anthropic',
               'apiModelId': 'kimi-for-coding',
             },
           },
@@ -899,8 +899,8 @@ void main() {
         final config = _openai().copyWith(
           oauthProvider: OAuthProvider.kimi,
           modelOverrides: {
-            'kimi-for-coding': {'oauthProtocol': 'anthropic'},
-            'kimi-k2.5': {'oauthProtocol': 'openai'},
+            'kimi-for-coding': {'apiProtocol': 'anthropic'},
+            'kimi-k2.5': {'apiProtocol': 'openai'},
           },
         );
         expect(
@@ -913,7 +913,11 @@ void main() {
         final ordinary = _openai().copyWith(
           modelOverrides: config.modelOverrides,
         );
-        expect(ordinary.forModelProtocol('kimi-for-coding'), same(ordinary));
+        expect(
+          ordinary.forModelProtocol('kimi-for-coding').kind,
+          ProviderKind.claude,
+        );
+        expect(ordinary.forModelProtocol('unknown'), same(ordinary));
       },
     );
 
@@ -993,6 +997,41 @@ void main() {
         );
       },
     );
+
+    test('Helium sends thinking levels in the selected API format', () {
+      const request = ReasoningRequest(ReasoningLevel.xhigh);
+      final compatible = _openai().copyWith(
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      );
+      expect(
+        applyReasoning(
+          {},
+          resolver.spec(compatible, 'gemini-helium'),
+          request,
+          transport: ReasoningTransport.chatCompletions,
+        ),
+        {'reasoning_effort': 'xhigh'},
+      );
+      final router = _openai().copyWith(
+        baseUrl: 'https://openrouter.ai/api/v1',
+      );
+      expect(
+        resolver.spec(router, 'google/gemini-helium').reasoning.dialect,
+        ReasoningDialect.openrouterReasoning,
+      );
+    });
+
+    test('catalog and native Helium requests agree on tagged IDs', () {
+      for (final id in ['[times] gemini-helium', 'gemini-helium[1m]']) {
+        final resolved = resolver.resolve(_google(), id);
+        expect(resolved.catalog?.model.id, 'gemini-helium');
+        expect(
+          resolved.spec.reasoning.dialect,
+          ReasoningDialect.geminiThinkingLevel,
+        );
+        expect(resolved.spec.reasoning.defaultLevel, ReasoningLevel.high);
+      }
+    });
 
     test(
       'gemini-3-pro-preview keeps guesser levels when options are empty',
@@ -1388,6 +1427,7 @@ ModelCatalogData _catalogData() {
       'google': _provider(
         'google',
         models: [
+          _model('gemini-helium', reasoning: true, tool: true),
           _model(
             'gemini-2.5-pro',
             reasoning: true,

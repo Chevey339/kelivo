@@ -170,11 +170,6 @@ class _OAuthLoginPanelState extends State<OAuthLoginPanel> {
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }
-    try {
-      await _service.fetchUsage(config);
-    } catch (_) {
-      /* Usage can be retried from the account page. */
-    }
   }
 
   @override

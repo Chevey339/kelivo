@@ -16,6 +16,22 @@ void main() {
           'assets/app_control/manual/${topic.replaceAll(" ", "-")}.md',
         ),
     };
+    final commands = RegExp(r'`(kelivo provider [^`]+)`')
+        .allMatches(pages['provider-routing']!)
+        .map((m) => AppCommand.parse({'command': m.group(1)}));
+    expect(commands.map((c) => c.spec.action), [
+      'show',
+      'set',
+      'list',
+      'add',
+      'set',
+      'set',
+      'fetch',
+      'add',
+      'set',
+    ]);
+    expect(commands.last.options, {'model': 'writer', 'key-group': 'Economy'});
+    expect(commands.elementAt(7).options['key-group'], 'Economy');
     const parser = MarkdownParser();
     final limits = RegExp(r'`(kelivo settings set subagent [^`]+)`')
         .allMatches(pages['subagent']!)
@@ -96,6 +112,13 @@ void main() {
       r'Example: `([^`]+)`',
     ).firstMatch(pages['message-style']!)!.group(1)!;
     expect(AppCommand.parse({'command': sample}).options['radius'], 18);
+    final quota = RegExp(
+      r'`(kelivo settings set display [^`]+)`',
+    ).firstMatch(pages['message-style']!)!.group(1)!;
+    expect(
+      AppCommand.parse({'command': quota}).options['quota-remaining'],
+      true,
+    );
     for (final lang in ['mermaid', 'svg', 'plantuml']) {
       final fence = '```$lang\ngraph LR\n```';
       expect((parser.parse(fence).children.single as CodeBlockNode).info, lang);

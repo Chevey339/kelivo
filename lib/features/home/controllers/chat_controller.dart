@@ -126,7 +126,7 @@ class ChatController extends ChangeNotifier {
   void _syncCurrentConversationWithService() {
     final conversation = _currentConversation;
     if (conversation == null) return;
-    if (_chatService.getConversation(conversation.id) != null) return;
+    if (_chatService.getCompleteConversation(conversation.id) != null) return;
     _clearCurrentConversationState();
     notifyListeners();
   }

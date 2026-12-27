@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../chat_api_helpers.dart';
+import '../../generation/client_tool_guard.dart';
 import '../../generation/tool_loop_runner.dart';
 import '../../stream/stream_chunk_emit.dart';
 
@@ -27,18 +28,11 @@ List<EmitToolCall> clientToolCallsFromChatAcc(Map<dynamic, dynamic> toolAcc) {
         ? seriesId
         : effectiveToolCallId(raw['id'], 'call', key);
     final name = (raw['name'] ?? '').toString();
-    Map<String, dynamic> arguments;
-    try {
-      arguments = (jsonDecode((raw['args'] ?? '{}').toString()) as Map)
-          .cast<String, dynamic>();
-    } catch (_) {
-      arguments = <String, dynamic>{};
-    }
     calls.add(
       emitToolCall(
         id: id,
         name: name,
-        arguments: arguments,
+        arguments: requireToolArguments(raw['args']),
         metadata: openaiMetadataForExtraContent(
           raw['extra_content'] ??
               _openaiExtraContentFromMetadata(raw['metadata']),

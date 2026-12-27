@@ -173,6 +173,16 @@ class MediaGenerationRunner extends ChangeNotifier {
     if (caps == null ||
         !provider.enabled ||
         !provider.enabledModels.contains(request.modelId) ||
+        (request.inputVideos.isNotEmpty &&
+            (request.mode != MediaMode.video ||
+                hasFrames ||
+                caps.requiresFirstFrame ||
+                caps.videoReferences == null ||
+                caps.videoReferences!.validate(
+                      request.inputVideos,
+                      outputSeconds: request.durationSec,
+                    ) !=
+                    null)) ||
         request.count < 1 ||
         request.count > maxCount ||
         (layers != null &&
@@ -401,6 +411,7 @@ class MediaGenerationRunner extends ChangeNotifier {
   Future<MediaGenerationTicket?> retry(
     String id,
     ProviderConfig provider, {
+    List<String> videoLinks = const [],
     bool Function()? canRetry,
   }) async {
     await initialized;
@@ -425,7 +436,7 @@ class MediaGenerationRunner extends ChangeNotifier {
           return null;
         }
         final existing = await repository.itemsForBatch(id);
-        final saved = MediaRequest.fromBatch(batch);
+        final saved = MediaRequest.fromBatch(batch, videoLinks: videoLinks);
         final falState = FalBatchState.fromParameters(batch.paramsJson);
         var request = saved;
         if (existing.isEmpty &&

@@ -35,7 +35,8 @@ Map<String, String>? providerSessionHeaders(
   Map<String, String>? extraHeaders,
 }) {
   final host = Uri.tryParse(config.baseUrl)?.host.toLowerCase();
-  final id = conversationId?.trim() ?? '';
+  final raw = conversationId ?? '';
+  final id = raw.trim();
   if (id.isNotEmpty && isConversationHeaderName(config.conversationIdHeader)) {
     // Keep the canonical key until the protected layer is merged.
     extraHeaders = {
@@ -45,9 +46,9 @@ Map<String, String>? providerSessionHeaders(
             entry.key: entry.value,
       'X-Conversation-Id':
           commandCodeSessionId(config, conversationId: conversationId) ??
-          (_isPrintableAscii(id)
+          (id == raw && _isPrintableAscii(id)
               ? id
-              : const Uuid().v5(Namespace.url.value, id)),
+              : const Uuid().v5(Namespace.url.value, raw)),
     };
   }
   if (config.isOAuth) {

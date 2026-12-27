@@ -27,10 +27,20 @@ void main() {
     );
     final field = find.byKey(const ValueKey('provider-conversation-id-header'));
     await tester.enterText(field, ' session_id ');
+    expect(name, isEmpty);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
     expect(name, 'session_id');
-    await tester.enterText(field, 'invalid header');
+    const reserved = 'Authorization';
+    for (var i = 1; i <= reserved.length; i++) {
+      await tester.enterText(field, reserved.substring(0, i));
+    }
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
     expect(name, 'session_id');
     await tester.enterText(field, '');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
     expect(name, isEmpty);
   });
   testWidgets('adds, edits, and removes provider request rows', (tester) async {

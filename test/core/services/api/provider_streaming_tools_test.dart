@@ -6,15 +6,23 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/core/services/api/providers/claude/claude_history.dart';
 import 'package:Kelivo/core/services/api/providers/claude_official.dart';
 import 'package:Kelivo/core/services/api/providers/google_common.dart';
+import 'package:Kelivo/core/services/api/response_incomplete_exception.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 
 String _event(Map<String, dynamic> data) => 'data: ${jsonEncode(data)}\n\n';
 
 /// The events of one streamed tool call. [closed] is false for relays that
 /// never send a `content_block_stop`.
-String _call(String transport, int index, String name, {bool closed = true}) {
+String _call(
+  String transport,
+  int index,
+  String name, {
+  bool closed = true,
+  String? id,
+}) {
   if (transport == 'gemini') {
     return _event({
       'candidates': [
@@ -37,7 +45,7 @@ String _call(String transport, int index, String name, {bool closed = true}) {
       'index': index,
       'content_block': {
         'type': 'tool_use',
-        'id': 'call-$name',
+        'id': id ?? 'call-$name',
         'name': name,
         'input': {},
       },
@@ -130,6 +138,12 @@ class _Turn {
     });
   }
 
+  _Turn.json(this.transport, List<Map> replies) {
+    client = MockClient(
+      (request) async => http.Response(jsonEncode(replies[requests++]), 200),
+    );
+  }
+
   final String transport;
   late final MockClient client;
   final _body = StreamController<List<int>>();
@@ -138,7 +152,7 @@ class _Turn {
   void send(String events) => _body.add(utf8.encode(events));
   Future<void> close() => _body.close();
 
-  Stream<StreamChunk> run(ToolCallHandler onToolCall) {
+  Stream<StreamChunk> run(ToolCallHandler onToolCall, {bool stream = true}) {
     final config = ProviderConfig(
       id: 'Test',
       enabled: true,
@@ -161,7 +175,7 @@ class _Turn {
       const [
         {'role': 'user', 'content': 'go'},
       ],
-      stream: true,
+      stream: stream,
       tools: [
         for (final name in ['read_file', 'list_dir', 'write_file'])
           {
@@ -189,6 +203,233 @@ typedef ToolCallHandler =
 
 void main() {
   for (final transport in ['claude', 'vertex', 'gemini']) {
+    test(
+      '$transport: cuts repeated calls before the response ends and retains results',
+      () async {
+        final turn = _Turn(transport);
+        addTearDown(turn.client.close);
+        addTearDown(turn.close);
+        final started = <String>[];
+        final results = <String>[];
+        final done = turn
+            .run((name, args, {toolCallId}) async {
+              started.add(toolCallId!);
+              return 'saved';
+            })
+            .forEach((chunk) {
+              if (chunk is ToolCallResult) results.add(chunk.id);
+            });
+        final stopped = expectLater(
+          done.timeout(const Duration(seconds: 3)),
+          throwsA(isA<ResponseIncompleteException>()),
+        );
+        turn.send(_start(transport));
+        for (var i = 0; i < 17; i++) {
+          turn.send(_call(transport, i, 'write_file', id: 'id-$i'));
+        }
+        await stopped;
+        expect(started, hasLength(15));
+        expect(results, started);
+        expect(turn.requests, 1);
+      },
+    );
+
+    if (transport == 'gemini') {
+      for (final reason in ['MAX_TOKENS', 'STOP', 'EOF']) {
+        test(
+          'Gemini waits for $reason before accepting omitted arguments',
+          () async {
+            final turn = _Turn(transport);
+            addTearDown(turn.client.close);
+            var runs = 0;
+            final errors = <Object>[];
+            final done = turn
+                .run((name, args, {toolCallId}) async {
+                  runs++;
+                  return 'ok';
+                })
+                .handleError((Object e) => errors.add(e))
+                .drain<void>();
+            // A leading STOP is not a completion of the subsequent call.
+            turn.send(_end(transport));
+            turn.send(
+              _event({
+                'candidates': [
+                  {
+                    'content': {
+                      'parts': [
+                        {
+                          'functionCall': {'name': 'list_dir'},
+                        },
+                      ],
+                    },
+                  },
+                ],
+              }),
+            );
+            await pumpEventQueue();
+            expect(runs, 0);
+            if (reason != 'EOF') {
+              turn.send(
+                _event({
+                  'candidates': [
+                    {'finishReason': reason},
+                  ],
+                }),
+              );
+            }
+            await turn.close();
+            await done;
+            expect(runs, reason == 'STOP' ? 1 : 0);
+            if (reason == 'STOP') {
+              expect(errors, isEmpty);
+            } else {
+              expect(errors.single, isA<ToolCallInterruption>());
+            }
+          },
+        );
+      }
+      for (final stream in [true, false]) {
+        test(
+          'Gemini preserves text and rejects null tool arguments at the token limit, stream=$stream',
+          () async {
+            final response = {
+              'candidates': [
+                {
+                  'finishReason': 'MAX_TOKENS',
+                  'content': {
+                    'parts': [
+                      {'text': 'progress'},
+                      {
+                        'functionCall': {'name': 'write_file', 'args': null},
+                      },
+                    ],
+                  },
+                },
+              ],
+            };
+            final turn = stream
+                ? _Turn(transport)
+                : _Turn.json(transport, [response]);
+            addTearDown(turn.client.close);
+            final text = StringBuffer();
+            var runs = 0;
+            final done = turn
+                .run((_, _, {toolCallId}) async {
+                  runs++;
+                  return 'saved';
+                }, stream: stream)
+                .forEach((chunk) {
+                  if (chunk is TextDelta) text.write(chunk.text);
+                });
+            final stopped = expectLater(
+              done,
+              throwsA(isA<ToolCallInterruption>()),
+            );
+            if (stream) {
+              turn.send(_event(response));
+              await turn.close();
+            }
+            await stopped;
+            expect(text.toString(), 'progress');
+            expect(runs, 0);
+            expect(turn.requests, 1);
+          },
+        );
+      }
+    }
+    if (transport != 'gemini') {
+      test(
+        '$transport: rejected JSON follow-up never enters the native history',
+        () async {
+          Map reply(int count) => {
+            'content': [
+              for (var i = 0; i < count; i++)
+                {
+                  'type': 'tool_use',
+                  'id': 'c$count-$i',
+                  'name': 'write_file',
+                  'input': {},
+                },
+            ],
+            'stop_reason': 'tool_use',
+          };
+          final turn = _Turn.json(transport, [reply(1), reply(16)]);
+          addTearDown(turn.client.close);
+          final artifacts = <String>[];
+          final started = <String>[];
+          final done = turn
+              .run((name, args, {toolCallId}) async {
+                started.add(toolCallId!);
+                return 'saved';
+              }, stream: false)
+              .forEach((chunk) {
+                if (chunk is ProviderArtifact &&
+                    chunk.kind == claudeTurnArtifactKind) {
+                  artifacts.add(chunk.payload);
+                }
+              });
+          await expectLater(done, throwsA(isA<ToolCallInterruption>()));
+          expect(started, ['c1-0']);
+          expect(turn.requests, 2);
+          expect(
+            decodeClaudeTurn(artifacts.single)!.single.single['id'],
+            'c1-0',
+          );
+        },
+      );
+
+      for (final closed in [true, false]) {
+        test(
+          '$transport: truncated tool JSON never becomes an empty call, closed=$closed',
+          () async {
+            final turn = _Turn(transport);
+            addTearDown(turn.client.close);
+            final executed = <String>[];
+            final results = <String>[];
+            final done = turn
+                .run((name, args, {toolCallId}) async {
+                  executed.add(name);
+                  return 'saved';
+                })
+                .forEach((chunk) {
+                  if (chunk is ToolCallResult) results.add(chunk.id);
+                });
+            final stopped = expectLater(
+              done,
+              throwsA(isA<ResponseIncompleteException>()),
+            );
+            turn.send(
+              _start(transport) +
+                  _call(transport, 0, 'read_file') +
+                  _call(transport, 1, 'write_file', closed: false) +
+                  _event({
+                    'type': 'content_block_delta',
+                    'index': 1,
+                    'delta': {
+                      'type': 'input_json_delta',
+                      'partial_json': '{"path":"unfin',
+                    },
+                  }) +
+                  (closed
+                      ? _event({'type': 'content_block_stop', 'index': 1})
+                      : '') +
+                  _event({
+                    'type': 'message_delta',
+                    'delta': {'stop_reason': 'max_tokens'},
+                  }) +
+                  _event({'type': 'message_stop'}),
+            );
+            await turn.close();
+            await stopped;
+            expect(executed, ['read_file']);
+            expect(results, ['call-read_file']);
+            expect(turn.requests, 1);
+          },
+        );
+      }
+    }
+
     test(
       '$transport: a failed reply starts no tool that was waiting',
       () async {

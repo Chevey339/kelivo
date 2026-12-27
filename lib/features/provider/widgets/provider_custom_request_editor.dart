@@ -107,29 +107,9 @@ class ProviderCustomRequestEditor extends StatelessWidget {
           const SizedBox(height: 16),
         ],
         if (showHeadersSection && onConversationIdHeaderChanged != null) ...[
-          TextFormField(
-            key: const ValueKey('provider-conversation-id-header'),
-            initialValue: conversationIdHeader,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: InputDecoration(
-              labelText:
-                  '${l10n.assistantEditHeaderNameLabel} · X-Conversation-Id',
-              hintText: 'X-Conversation-Id',
-            ),
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            validator: (value) {
-              final name = value?.trim() ?? '';
-              return name.isEmpty || isConversationHeaderName(name)
-                  ? null
-                  : l10n.workspaceFilesInvalidName;
-            },
-            onChanged: (value) {
-              final name = value.trim();
-              if (name.isEmpty || isConversationHeaderName(name)) {
-                onConversationIdHeaderChanged!(name);
-              }
-            },
+          _ConversationHeaderField(
+            initialName: conversationIdHeader,
+            onSaved: onConversationIdHeaderChanged!,
           ),
           const SizedBox(height: 16),
         ],
@@ -182,6 +162,62 @@ class ProviderCustomRequestEditor extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+class _ConversationHeaderField extends StatefulWidget {
+  const _ConversationHeaderField({
+    required this.initialName,
+    required this.onSaved,
+  });
+  final String initialName;
+  final ValueChanged<String> onSaved;
+
+  @override
+  State<_ConversationHeaderField> createState() =>
+      _ConversationHeaderFieldState();
+}
+
+class _ConversationHeaderFieldState extends State<_ConversationHeaderField> {
+  String? _draft;
+
+  void _commit() {
+    final name = _draft?.trim();
+    if (name == null || (name.isNotEmpty && !isConversationHeaderName(name))) {
+      return;
+    }
+    _draft = null;
+    widget.onSaved(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Focus(
+      onFocusChange: (focused) {
+        if (!focused) _commit();
+      },
+      child: TextFormField(
+        key: const ValueKey('provider-conversation-id-header'),
+        initialValue: widget.initialName,
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: InputDecoration(
+          labelText: '${l10n.assistantEditHeaderNameLabel} · X-Conversation-Id',
+          hintText: 'X-Conversation-Id',
+        ),
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        validator: (value) {
+          final name = value?.trim() ?? '';
+          return name.isEmpty || isConversationHeaderName(name)
+              ? null
+              : l10n.workspaceFilesInvalidName;
+        },
+        onTapOutside: (_) => FocusScope.of(context).unfocus(),
+        onChanged: (value) => _draft = value,
+        onFieldSubmitted: (_) => _commit(),
+      ),
     );
   }
 }

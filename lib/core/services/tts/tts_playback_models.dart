@@ -28,7 +28,11 @@ class TtsPlaybackState {
       status == TtsPlaybackStatus.playing ||
       status == TtsPlaybackStatus.paused;
 
-  bool get isPlayerVisible => isActive || status == TtsPlaybackStatus.ended;
+  bool get canRetry =>
+      status == TtsPlaybackStatus.error && usingNetwork && totalChunks > 0;
+
+  bool get isPlayerVisible =>
+      isActive || status == TtsPlaybackStatus.ended || canRetry;
 
   double get progress {
     if (duration <= Duration.zero) return 0;

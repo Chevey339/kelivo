@@ -71,4 +71,28 @@ void main() {
       );
     },
   );
+
+  test('Seedance keeps the Agent Plan URL for the whole task', () async {
+    const model = 'doubao-seedance-2.5';
+    const base = 'https://relay.example.test/ark/api/plan/v3';
+    const tasks = '$base/contents/generations/tasks';
+    final provider = videoProvider('$base/?route=cn', model);
+    final requests = <String>[];
+    final client = MockClient((request) async {
+      requests.add('${request.method} ${request.url}');
+      if (request.method == 'POST') return videoJson({'id': 'task-1'});
+      return videoJson({
+        'status': 'succeeded',
+        'content': {'video_url': 'https://delivery.test/movie.mp4'},
+      });
+    });
+    final events = await const ArkVideoAdapter()
+        .generate(videoContext(provider, client), videoRequest(model))
+        .toList();
+    expect(requests, ['POST $tasks?route=cn', 'GET $tasks/task-1?route=cn']);
+    expect(
+      events.whereType<MediaTaskAccepted>().single.cancelUrl,
+      Uri.parse('$tasks/task-1?route=cn'),
+    );
+  });
 }

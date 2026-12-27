@@ -44,7 +44,8 @@ Path zones:
 cwd: /workspace/editorial
 The current tool definitions and workspace path permissions take precedence over descriptions of tool availability or path access in installed skills.
 
-Cite files as [name](kelivo://workspace/rel/path), outputs as kelivo://chat/outputs/x.txt, images as ![alt](kelivo://workspace/plot.png). Percent-encode each path segment (spaces, non-ASCII); raw UTF-8 is also accepted. Shell results do not list written files: link or embed any file a command produced for the user.
+Cite files as [name](kelivo://workspace/rel/path), outputs as kelivo://chat/outputs/x.txt, images as ![alt](kelivo://workspace/plot.png). Percent-encode path segments or use raw UTF-8. Shell results omit written files. Link or embed files created for the user.
+If view_image returns a Snapshot URL, reuse it in ![alt](URL).
 
 Engine: Linux (PRoot); check /etc/os-release for distro
 </workspace>

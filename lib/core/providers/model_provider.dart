@@ -1,3 +1,4 @@
+import 'package:uuid/uuid.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import '../utils/provider_url.dart';
 import '../services/auth/provider_oauth_service.dart';
@@ -10,7 +11,8 @@ import 'settings_provider.dart';
 import '../services/network/provider_http_client.dart';
 import '../services/api_key_manager.dart';
 import '../services/api/provider_request_headers.dart';
-import '../services/api/chat_api_helpers.dart' show throwIfInBandStreamError;
+import '../services/api/chat_api_helpers.dart'
+    show customHeaders, throwIfInBandStreamError;
 import '../services/api/stream/sse_framing.dart';
 import '../services/model_override_payload_parser.dart';
 import '../services/custom_request_merger.dart';
@@ -33,6 +35,7 @@ abstract class BaseProvider {
   Future<List<ModelSpec>> listModels(
     ProviderConfig cfg, {
     CancelToken? cancelToken,
+    ModelListRefresh? onRows,
   });
 }
 
@@ -99,6 +102,7 @@ class OpenAIProvider extends BaseProvider {
   Future<List<ModelSpec>> listModels(
     ProviderConfig cfg, {
     CancelToken? cancelToken,
+    ModelListRefresh? onRows,
   }) async {
     if (cfg.isFal) {
       final client = providerHttpClient(
@@ -113,7 +117,8 @@ class OpenAIProvider extends BaseProvider {
         client.close();
       }
     }
-    final replaceMetadata = await _resolver.startModelListRefresh(cfg);
+    final replaceMetadata =
+        onRows ?? await _resolver.startModelListRefresh(cfg);
     if (ReplicateMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
       await replaceMetadata(const []);
       return [
@@ -197,9 +202,10 @@ class ClaudeProvider extends BaseProvider {
   Future<List<ModelSpec>> listModels(
     ProviderConfig cfg, {
     CancelToken? cancelToken,
+    ModelListRefresh? onRows,
   }) async {
     final resolver = ModelSpecResolver.instance;
-    final replaceMetadata = await resolver.startModelListRefresh(cfg);
+    final replaceMetadata = onRows ?? await resolver.startModelListRefresh(cfg);
     final key = ProviderManager._effectiveApiKey(cfg);
     final client = providerHttpClient(cfg, cancelToken: cancelToken);
     try {
@@ -261,9 +267,10 @@ class GoogleProvider extends BaseProvider {
   Future<List<ModelSpec>> listModels(
     ProviderConfig cfg, {
     CancelToken? cancelToken,
+    ModelListRefresh? onRows,
   }) async {
     final resolver = ModelSpecResolver.instance;
-    final replaceMetadata = await resolver.startModelListRefresh(cfg);
+    final replaceMetadata = onRows ?? await resolver.startModelListRefresh(cfg);
     final client = providerHttpClient(cfg, cancelToken: cancelToken);
     try {
       final url = _buildUrl(cfg);
@@ -343,6 +350,10 @@ class GoogleProvider extends BaseProvider {
             queryParameters: {...base.queryParameters, 'pageToken': next},
           );
         }
+        // A partial page cannot prove that two keys have different access.
+        if (!complete && onRows != null) {
+          throw failure ?? const FormatException('Incomplete model list.');
+        }
         if (complete) await replaceMetadata(rows.values);
         for (final row in rows.values) {
           if (cfg.vertexAI == true &&
@@ -378,6 +389,7 @@ class GoogleProvider extends BaseProvider {
         failure = error;
       }
 
+      if (failure != null && onRows != null) throw failure;
       // Vertex listModels only returns Gemini under publishers/google.
       // Merge Anthropic ids from the models.dev Vertex Anthropic catalog.
       if (cfg.vertexAI == true) {
@@ -406,8 +418,8 @@ class GoogleProvider extends BaseProvider {
 }
 
 class ProviderManager {
-  static String _effectiveApiKey(ProviderConfig cfg) {
-    return ApiKeyManager().effectiveKeyForProvider(cfg);
+  static String _effectiveApiKey(ProviderConfig cfg, [String? modelId]) {
+    return ApiKeyManager().effectiveKeyForProvider(cfg, modelId: modelId);
   }
 
   // Per-model override helpers (duplicated logic from ChatApiService)
@@ -425,6 +437,16 @@ class ProviderManager {
     ProviderConfig cfg,
     String modelId,
   ) {
+    if (isConversationHeaderName(cfg.conversationIdHeader)) {
+      return customHeaders(
+        cfg,
+        modelId,
+        assistantHeaders: providerSessionHeaders(
+          cfg,
+          conversationId: const Uuid().v4(),
+        ),
+      );
+    }
     final ov = _modelOverride(cfg, modelId);
     return CustomRequestMerger.mergeHeaders(
       providerAutomatic: providerDefaultHeaders(cfg),
@@ -557,11 +579,7 @@ class ProviderManager {
     }
     cfg = await ProviderOAuthService.instance.resolve(cfg);
     if (cfg.oauthProvider == OAuthProvider.chatgpt) useStream = true;
-    if (cfg.oauthProvider == OAuthProvider.kimi &&
-        (cfg.modelOverrides[modelId] as Map?)?['oauthProtocol'] ==
-            'anthropic') {
-      cfg = cfg.copyWith(providerType: ProviderKind.claude);
-    }
+    cfg = cfg.forModelProtocol(modelId);
     final kind = ProviderConfig.classify(
       cfg.id,
       explicitType: cfg.providerType,
@@ -606,11 +624,12 @@ class ProviderManager {
         final extra = _customBody(cfg, modelId);
         CustomRequestMerger.applyBody(body, extra);
         // Merge custom headers overrides
-        final apiKey = _effectiveApiKey(cfg);
+        final apiKey = _effectiveApiKey(cfg, modelId);
         final headers = <String, String>{
           'Authorization': 'Bearer $apiKey',
           'Content-Type': 'application/json',
-          ...?providerSessionHeaders(cfg),
+          if (!isConversationHeaderName(cfg.conversationIdHeader))
+            ...?providerSessionHeaders(cfg),
         };
         headers.addAll(_customHeaders(cfg, modelId));
         final res = await client.post(
@@ -662,7 +681,7 @@ class ProviderManager {
           );
         }
         final headers = <String, String>{
-          'x-api-key': _effectiveApiKey(cfg),
+          'x-api-key': _effectiveApiKey(cfg, modelId),
           'anthropic-version': ClaudeProvider.anthropicVersion,
           'Content-Type': 'application/json',
         };
@@ -702,9 +721,7 @@ class ProviderManager {
           modelId: upstreamId,
           stream: useStream,
         );
-        final isVertexClaude =
-            cfg.vertexAI == true &&
-            upstreamId.toLowerCase().startsWith('claude-');
+        final isVertexClaude = cfg.isVertexClaude(modelId);
         final wantsImageOutput = ModelSpecResolver.instance
             .spec(cfg, modelId)
             .output
@@ -733,7 +750,7 @@ class ProviderManager {
                   },
               };
         final headers = <String, String>{'Content-Type': 'application/json'};
-        final effectiveKey = _effectiveApiKey(cfg);
+        final effectiveKey = _effectiveApiKey(cfg, modelId);
         if (cfg.vertexAI == true) {
           final jsonStr = (cfg.serviceAccountJson ?? '').trim();
           if (jsonStr.isNotEmpty) {

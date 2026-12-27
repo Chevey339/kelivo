@@ -122,19 +122,13 @@ _Parsed _imageExportPartsFromMessage(
   String? textOverride,
 }) {
   final images = <ImagePart>[];
-  final docs = <_DocRef>[];
+  final docs = <FilePart>[];
   for (final part in message.parts) {
     if (part is ImagePart) {
       final uri = part.uri.trim();
       if (uri.isNotEmpty) images.add(part);
     } else if (part is FilePart) {
-      docs.add(
-        _DocRef(
-          path: part.uri,
-          fileName: part.name,
-          mime: part.mime ?? 'application/octet-stream',
-        ),
-      );
+      docs.add(part);
     }
   }
   final text = (textOverride ?? message.content).trim();
@@ -147,7 +141,7 @@ Future<void> _writeExportBlocks(
   required bool includeThinking,
   required bool includeTools,
   required String thinkingLabel,
-  required String deletedImageLabel,
+  required AppLocalizations l10n,
   required String Function(int) quoteMarker,
   required bool markdown,
   UiMessageText? uiText,
@@ -207,18 +201,14 @@ Future<void> _writeExportBlocks(
         buf.writeln(body);
         buf.writeln('');
       case ImagePart() when part == ImagePart.deleted:
-        buf.writeln(deletedImageLabel);
+        buf.writeln(l10n.storageAttachmentImageDeleted);
         buf.writeln('');
       case ImagePart(:final uri):
         final trimmed = uri.trim();
         if (trimmed.isEmpty) continue;
         await writeImage(trimmed);
-      case FilePart(:final name, :final mime):
-        if (markdown) {
-          buf.writeln('- $name  `(${mime ?? 'application/octet-stream'})`');
-        } else {
-          buf.writeln('- $name (${mime ?? 'application/octet-stream'})');
-        }
+      case FilePart():
+        buf.writeln(_exportFileLabel(part, l10n, markdown: markdown));
       case ReasoningPart(:final text):
         if (!includeThinking || text.trim().isEmpty) continue;
         wroteReasoningPart = true;
@@ -290,9 +280,7 @@ Future<String> exportMessageBlocksForTesting(
     includeThinking: showThinkingAndToolCards,
     includeTools: showThinkingAndToolCards,
     thinkingLabel: 'Thinking',
-    deletedImageLabel: lookupAppLocalizations(
-      locale,
-    ).storageAttachmentImageDeleted,
+    l10n: lookupAppLocalizations(locale),
     quoteMarker: lookupAppLocalizations(locale).selectionQuoteMarker,
     markdown: markdown,
     uiText: uiText,
@@ -950,7 +938,7 @@ Future<void> exportChatMessagesMarkdown(
         includeThinking: includeThinking,
         includeTools: showThinkingAndToolCards,
         thinkingLabel: thinkingLabel,
-        deletedImageLabel: l10n.storageAttachmentImageDeleted,
+        l10n: l10n,
         quoteMarker: l10n.selectionQuoteMarker,
         uiText: captures.projections[msg.id],
         markdown: true,
@@ -1081,7 +1069,7 @@ Future<void> exportChatMessagesTxt(
         includeThinking: includeThinking,
         includeTools: showThinkingAndToolCards,
         thinkingLabel: thinkingLabel,
-        deletedImageLabel: l10n.storageAttachmentImageDeleted,
+        l10n: l10n,
         quoteMarker: l10n.selectionQuoteMarker,
         uiText: captures.projections[msg.id],
         markdown: false,
@@ -2799,7 +2787,10 @@ class _ExportedBubble extends StatelessWidget {
       mdText.writeln('\n$label\n');
     }
     for (final d in parsed.docs) {
-      mdText.writeln('\n- ${d.fileName}  `(${d.mime})`');
+      mdText.writeln();
+      mdText.writeln(
+        _exportFileLabel(d, AppLocalizations.of(context)!, markdown: true),
+      );
     }
     final source = mdText.toString();
     final Widget contentWidget = source.trim().isNotEmpty
@@ -3001,17 +2992,21 @@ Future<void> _runWithExportingOverlay(
 class _Parsed {
   final String text;
   final List<ImagePart> images;
-  final List<_DocRef> docs;
+  final List<FilePart> docs;
   _Parsed(this.text, this.images, this.docs);
 }
 
-/// Display-only document ref (fileName/MIME). If future code reads [path],
-/// resolve via [SandboxPathResolver.fix] first — it may be a kelivo-file URI.
-class _DocRef {
-  final String path;
-  final String fileName;
-  final String mime;
-  _DocRef({required this.path, required this.fileName, required this.mime});
+String _exportFileLabel(
+  FilePart file,
+  AppLocalizations l10n, {
+  required bool markdown,
+}) {
+  final description = file.isDeleted
+      ? l10n.storageAttachmentFileDeleted
+      : file.mime ?? 'application/octet-stream';
+  return markdown
+      ? '- ${file.name}  `($description)`'
+      : '- ${file.name} ($description)';
 }
 
 class _ExportOptionTile extends StatelessWidget {

@@ -18,7 +18,9 @@ final class WorkspacePlugin: NSObject, FlutterStreamHandler {
   private var pendingEvents: [[String: Any]] = []
   private var lastInstallProgressAt: CFAbsoluteTime = 0
   private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
-  private var backgroundTaskLock = NSLock()
+  // The UIKit assertion is shared by all overlapping execs on the main queue.
+  private var backgroundUsers = 0
+  private var continuedProcessingActive = false
   private let directories: WorkspaceDirectoryAccess
   private var externalMounts: [[String: Any]] = []
   private var externalMountsApplied = false
@@ -438,51 +440,52 @@ final class WorkspacePlugin: NSObject, FlutterStreamHandler {
   }
 
   private func beginBackgroundTask(result: @escaping FlutterResult) {
-    #if targetEnvironment(simulator)
-    // Simulator expiration handlers fire almost immediately and would cancel
-    // in-flight execs (timeout/cancel tests, long apk, etc.).
-    result(nil)
-    #else
-    DispatchQueue.main.async { [weak self] in
-      guard let self else { return }
-      self.backgroundTaskLock.lock()
-      if self.backgroundTask == .invalid {
-        self.backgroundTask = UIApplication.shared.beginBackgroundTask(
-          withName: "KelivoWorkspace"
-        ) { [weak self] in
-          self?.expireBackgroundTask()
-        }
-      }
-      self.backgroundTaskLock.unlock()
+    DispatchQueue.main.async {
+      self.backgroundUsers += 1
+      self.updateBackgroundTask()
       result(nil)
     }
-    #endif
   }
 
   private func endBackgroundTask(result: @escaping FlutterResult) {
-    #if targetEnvironment(simulator)
-    result(nil)
-    #else
-    DispatchQueue.main.async { [weak self] in
-      self?.finishBackgroundTask()
+    DispatchQueue.main.async {
+      self.backgroundUsers = max(0, self.backgroundUsers - 1)
+      if self.backgroundUsers == 0 { self.finishBackgroundTask() }
       result(nil)
+    }
+  }
+
+  @MainActor
+  func setContinuedProcessingActive(_ active: Bool) {
+    continuedProcessingActive = active
+    updateBackgroundTask()
+  }
+
+  @MainActor
+  private func updateBackgroundTask() {
+    // Release the short assertion only once the chat's system task is running.
+    // If the user disables continued processing mid-command, take it back.
+    guard backgroundUsers > 0, !continuedProcessingActive else {
+      finishBackgroundTask()
+      return
+    }
+    #if !targetEnvironment(simulator)
+    // The simulator expires UIKit assertions almost immediately.
+    guard backgroundTask == .invalid else { return }
+    backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "KelivoWorkspace") { [weak self] in
+      guard let self, !self.continuedProcessingActive else { return }
+      KelivoISHExecutor.cancelAllInterrupted(true)
+      self.finishBackgroundTask()
     }
     #endif
   }
 
-  private func expireBackgroundTask() {
-    KelivoISHExecutor.cancelAllInterrupted(true)
-    finishBackgroundTask()
-  }
-
+  @MainActor
   private func finishBackgroundTask() {
-    backgroundTaskLock.lock()
+    guard backgroundTask != .invalid else { return }
     let task = backgroundTask
     backgroundTask = .invalid
-    backgroundTaskLock.unlock()
-    if task != .invalid {
-      UIApplication.shared.endBackgroundTask(task)
-    }
+    UIApplication.shared.endBackgroundTask(task)
   }
 
   private func ensureBooted() -> FlutterError? {

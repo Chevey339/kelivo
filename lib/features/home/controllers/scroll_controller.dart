@@ -109,6 +109,16 @@ class ChatAutoFollowScrollController extends ScrollController {
   }
 
   @override
+  void attach(ScrollPosition position) {
+    // Flutter can reuse the position when draft restoration replaces a
+    // controller with another of the same type. Follow the current owner.
+    if (position is _AutoFollowScrollPosition) {
+      position.controller = this;
+    }
+    super.attach(position);
+  }
+
+  @override
   ScrollPosition createScrollPosition(
     ScrollPhysics physics,
     ScrollContext context,
@@ -134,7 +144,7 @@ class _AutoFollowScrollPosition extends ScrollPositionWithSingleContext
     required this.controller,
   });
 
-  final ChatAutoFollowScrollController controller;
+  ChatAutoFollowScrollController controller;
 
   bool get _bottomRequestActive =>
       controller._positionAtBottomDuringLayout &&

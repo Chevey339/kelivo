@@ -44,6 +44,7 @@ class _FetchControls extends StatelessWidget {
     required this.allFolded,
     required this.onFold,
     required this.onRefresh,
+    required this.keyGroups,
   });
   final bool desktop, loading, allFolded;
   final String providerKey, providerName;
@@ -56,6 +57,7 @@ class _FetchControls extends StatelessWidget {
   final ValueChanged<_FetchFilter> onFilter;
   final VoidCallback onClear, onRefresh;
   final VoidCallback? onFold;
+  final Widget? keyGroups;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +142,7 @@ class _FetchControls extends StatelessWidget {
               ? const EdgeInsets.fromLTRB(14, 4, 14, 6)
               : const EdgeInsets.fromLTRB(12, 6, 12, 4),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
@@ -225,15 +228,34 @@ class _FetchControls extends StatelessWidget {
                 ],
               ),
               SizedBox(height: desktop ? 8 : 6),
-              SizedBox(
-                width: double.infinity,
-                child: _FilterStrip(
-                  desktop: desktop,
-                  filter: filter,
-                  counts: counts,
-                  onFilter: onFilter,
-                ),
+              _FilterStrip(
+                desktop: desktop,
+                wrap: desktop,
+                children: [
+                  for (final f in _FetchFilter.values)
+                    _FilterChip(
+                      key: ValueKey('fetch-filter-${f.name}'),
+                      desktop: desktop,
+                      label: f.label(l),
+                      count: counts[f],
+                      selected: filter == f,
+                      onTap: () => onFilter(f),
+                      reasoning: f == _FetchFilter.reasoning,
+                      icon: switch (f) {
+                        _FetchFilter.vision => LucideIcons.eye,
+                        _FetchFilter.embedding => LucideIcons.binary,
+                        _FetchFilter.image => LucideIcons.image,
+                        _FetchFilter.video => LucideIcons.video,
+                        _FetchFilter.decision => LucideIcons.gitBranch,
+                        _ => null,
+                      },
+                    ),
+                ],
               ),
+              if (keyGroups case final groups?) ...[
+                if (desktop) const SizedBox(height: 6),
+                groups,
+              ],
             ],
           ),
         ),
@@ -242,108 +264,121 @@ class _FetchControls extends StatelessWidget {
   }
 }
 
-class _FilterStrip extends StatelessWidget {
-  const _FilterStrip({
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    super.key,
     required this.desktop,
-    required this.filter,
-    required this.counts,
-    required this.onFilter,
+    required this.selected,
+    required this.label,
+    required this.count,
+    required this.onTap,
+    this.icon,
+    this.reasoning = false,
+    this.warning = false,
   });
-  final bool desktop;
-  final _FetchFilter filter;
-  final Map<_FetchFilter, int> counts;
-  final ValueChanged<_FetchFilter> onFilter;
+
+  final bool desktop, selected, reasoning, warning;
+  final String label;
+  final int? count;
+  final IconData? icon;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    Widget chip(_FetchFilter f) {
-      final selected = filter == f,
-          color = filter == f ? context._accent : context._muted;
-      final icon = switch (f) {
-        _FetchFilter.reasoning => SvgPicture.asset(
-          'assets/icons/deepthink.svg',
-          width: 12,
-          height: 12,
-          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        ),
-        _FetchFilter.vision => Icon(LucideIcons.eye, size: 12, color: color),
-        _FetchFilter.embedding => Icon(
-          LucideIcons.binary,
-          size: 12,
-          color: color,
-        ),
-        _FetchFilter.image => Icon(LucideIcons.image, size: 12, color: color),
-        _FetchFilter.video => Icon(LucideIcons.video, size: 12, color: color),
-        _FetchFilter.decision => Icon(
-          LucideIcons.gitBranch,
-          size: 12,
-          color: color,
-        ),
-        _ => null,
-      };
-      return Semantics(
-        button: true,
-        selected: selected,
-        child: IosCardPress(
-          key: ValueKey('fetch-filter-${f.name}'),
-          haptics: false,
-          onTap: () => onFilter(f),
-          baseColor: Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: desktop ? 0 : 6),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: desktop ? 10 : 9),
-              constraints: const BoxConstraints(minHeight: 28),
-              decoration: BoxDecoration(
-                color: selected ? context._accentFill : null,
-                borderRadius: BorderRadius.circular(8),
+    final color = warning
+        ? context._dark
+              ? context.appColors.warning
+              : context.appColors.onWarningContainer
+        : selected
+        ? context._accent
+        : context._muted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: IosCardPress(
+        haptics: false,
+        onTap: onTap,
+        baseColor: !selected
+            ? Colors.transparent
+            : warning
+            ? context.appColors.warning.withValues(alpha: .12)
+            : context._accentFill,
+        borderRadius: BorderRadius.circular(8),
+        hitTestPadding: desktop
+            ? null
+            : const EdgeInsets.symmetric(vertical: 6),
+        padding: EdgeInsets.symmetric(horizontal: desktop ? 7 : 9),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 28),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              if (warning)
+                Icon(
+                  LucideIcons.circleAlert,
+                  size: 12,
+                  color: context.appColors.warning,
+                )
+              else if (reasoning)
+                SvgPicture.asset(
+                  'assets/icons/deepthink.svg',
+                  width: 12,
+                  height: 12,
+                  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                )
+              else if (icon != null)
+                Icon(icon, size: 12, color: color),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: selected
+                      ? AppFontWeights.semibold
+                      : AppFontWeights.medium,
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: desktop ? 5 : 4,
-                children: [
-                  ?icon,
-                  Text(
-                    f.label(l),
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: selected
-                          ? AppFontWeights.semibold
-                          : AppFontWeights.medium,
-                    ),
+              if (count != null)
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    color: color.withValues(alpha: color.a * .72),
+                    fontSize: 11,
+                    fontFeatures: _digits,
                   ),
-                  Text(
-                    '${counts[f]}',
-                    style: TextStyle(
-                      color: color.withValues(alpha: color.a * .72),
-                      fontSize: 11,
-                      fontFeatures: _digits,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
+            ],
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
+}
 
-    final chips = [for (final f in _FetchFilter.values) chip(f)];
+class _FilterStrip extends StatelessWidget {
+  const _FilterStrip({
+    required this.desktop,
+    required this.children,
+    this.wrap = false,
+  });
+  final bool desktop, wrap;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = desktop ? 2.0 : 4.0;
     final strip = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: EdgeInsetsDirectional.only(end: desktop ? 0 : 16),
-      child: Row(spacing: 4, children: chips),
+      child: Row(spacing: spacing, children: children),
     );
     if (desktop) {
-      // Typical desktop panels can show the extra filters in a second row.
-      // Keep the list usable in narrow windows and at large text sizes.
+      if (!wrap) return strip;
       return LayoutBuilder(
         builder: (context, bounds) =>
             bounds.maxWidth >= 40 * MediaQuery.textScalerOf(context).scale(12)
-            ? Wrap(spacing: 4, runSpacing: 4, children: chips)
+            ? Wrap(spacing: spacing, runSpacing: 4, children: children)
             : strip,
       );
     }
@@ -356,6 +391,124 @@ class _FilterStrip extends StatelessWidget {
         stops: [(1 - 18 / math.max(1, rect.width)).clamp(0, 1), 1],
       ).createShader(rect, textDirection: Directionality.of(context)),
       child: strip,
+    );
+  }
+}
+
+enum _GroupIssue { noKey, fetch }
+
+class _KeyGroupFilters extends StatelessWidget {
+  const _KeyGroupFilters({
+    required this.desktop,
+    required this.config,
+    required this.counts,
+    required this.issues,
+    required this.selected,
+    required this.onSelected,
+    required this.onRetry,
+  });
+
+  final bool desktop;
+  final ProviderConfig config;
+  final Map<String, int> counts;
+  final Map<String, _GroupIssue> issues;
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final groups = config.groupsById.values.where((g) => g.enabled);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FilterStrip(
+          desktop: desktop,
+          children: [
+            _FilterChip(
+              key: const ValueKey('fetch-keys-all'),
+              desktop: desktop,
+              label: l.keyGroupAll,
+              count: counts.values.fold<int>(0, (sum, count) => sum + count),
+              selected: selected == null,
+              onTap: () => onSelected(null),
+              icon: LucideIcons.keyRound,
+            ),
+            for (final group in groups)
+              _FilterChip(
+                key: ValueKey(('fetch-keys', group.id)),
+                desktop: desktop,
+                label: keyGroupLabel(l, group),
+                count: issues.containsKey(group.id)
+                    ? null
+                    : counts[group.id] ?? 0,
+                selected: selected == group.id,
+                onTap: () => onSelected(group.id),
+                warning: issues.containsKey(group.id),
+              ),
+          ],
+        ),
+        for (final group in groups)
+          if (issues[group.id] case final issue?
+              when selected == null || selected == group.id)
+            _notice(context, group.id, keyGroupLabel(l, group), issue),
+      ],
+    );
+  }
+
+  Widget _notice(
+    BuildContext context,
+    String id,
+    String label,
+    _GroupIssue issue,
+  ) {
+    final l = AppLocalizations.of(context)!;
+    final warning = context.appColors.warning;
+    final missing = issue == _GroupIssue.noKey;
+    final count = missing
+        ? 0
+        : config.models.where((m) => config.modelGroupId(m) == id).length;
+    return Container(
+      margin: EdgeInsets.only(top: desktop ? 8 : 2, bottom: 2),
+      padding: missing
+          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+          : const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
+      constraints: const BoxConstraints(minHeight: 36),
+      decoration: BoxDecoration(
+        color: warning.withValues(alpha: context._dark ? .09 : .08),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        spacing: 8,
+        children: [
+          Icon(LucideIcons.circleAlert, size: 15, color: warning),
+          Expanded(
+            child: Text(
+              missing
+                  ? l.keyGroupUnavailable(label)
+                  : [
+                      l.keyGroupFetchFailed(label),
+                      if (count > 0) l.keyGroupKept(count),
+                    ].join(' '),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: context._ink.withValues(alpha: .8),
+              ),
+            ),
+          ),
+          if (!missing)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 112),
+              child: IosTextButton(
+                label: l.modelFetchRefresh,
+                fontSize: 12.5,
+                onPressed: onRetry,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+export 'provider_usage.dart';
+
 enum OAuthProvider { chatgpt, grok, kimi, claude }
 
 const grokComposerFastModelId = 'grok-composer-2.5-fast';
@@ -156,63 +158,6 @@ Map<String, dynamic> oauthTokenClaims(String token) {
   } catch (_) {
     return const {};
   }
-}
-
-class ProviderUsageWindow {
-  const ProviderUsageWindow({
-    required this.id,
-    this.label,
-    this.usedPercent,
-    this.used,
-    this.limit,
-    this.remaining,
-    this.resetsAt,
-    this.duration,
-    this.unit,
-    this.advisory = false,
-  });
-  final String id;
-  final String? label;
-  final double? usedPercent;
-  final double? used;
-  final double? limit;
-  final double? remaining;
-  final DateTime? resetsAt;
-  final Duration? duration;
-  final String? unit;
-  final bool advisory;
-}
-
-class ProviderUsageSnapshot {
-  const ProviderUsageSnapshot({
-    required this.windows,
-    required this.fetchedAt,
-    this.plan,
-    this.allowed,
-    this.limitReached,
-    this.resetCredits,
-  });
-  final List<ProviderUsageWindow> windows;
-  final DateTime fetchedAt;
-  final String? plan;
-  final bool? allowed;
-  final bool? limitReached;
-  final int? resetCredits;
-
-  ProviderUsageSnapshot withPlan(String plan) => ProviderUsageSnapshot(
-    windows: windows,
-    fetchedAt: fetchedAt,
-    plan: plan,
-    allowed: allowed,
-    limitReached: limitReached,
-    resetCredits: resetCredits,
-  );
-
-  bool get hasData =>
-      windows.isNotEmpty ||
-      allowed != null ||
-      limitReached != null ||
-      resetCredits != null;
 }
 
 enum ProviderOAuthFailure {

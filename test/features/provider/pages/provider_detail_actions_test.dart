@@ -1,20 +1,26 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 
+import 'package:Kelivo/core/models/provider_usage.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/desktop/desktop_settings_page.dart';
 import 'package:Kelivo/features/provider/pages/provider_detail_page.dart';
+import 'package:Kelivo/features/provider/widgets/provider_balance_badge.dart';
+import 'package:Kelivo/features/provider/widgets/quota_usage.dart';
 import 'package:Kelivo/features/provider/widgets/provider_test_details.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
+import 'package:Kelivo/shared/widgets/ios_settings_rows.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
 import '../../../support/business_test_harness.dart';
 
 class _Chat extends ChatService {
@@ -141,22 +147,124 @@ Future<void> _tapFailingRequest(WidgetTester tester, Finder target) async {
 Finder _row(int index) => find.byKey(ValueKey('model-${_models[index]}'));
 
 void main() {
+  testWidgets('desktop keeps a failed custom balance in the header', (
+    tester,
+  ) async {
+    final (settings, _) = await _mount(tester, desktop: true);
+    await settings.setProviderConfig(
+      _id,
+      settings.getProviderConfig(_id).copyWith(balanceMode: BalanceMode.custom),
+    );
+    settings.balanceRefresh.forProvider(_id).value = (
+      usage: null,
+      loading: false,
+      error: 'HTTP 404',
+    );
+    await tester.pump();
+    expect(find.text('Quota and balance'), findsNothing);
+    expect(find.textContaining('HTTP 404'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ProviderBalanceBadge),
+        matching: find.byIcon(Lucide.Coins),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getCenter(find.text('!')).dy,
+      closeTo(tester.getCenter(find.text('My relay')).dy, 1),
+    );
+
+    await tester.tap(find.text('!'));
+    await tester.pump();
+    expect(find.byType(ProviderQuotaDetail), findsOneWidget);
+    expect(find.textContaining('HTTP 404'), findsOneWidget);
+    expect(find.byType(QuotaRefreshButton), findsOneWidget);
+  });
+
+  testWidgets('desktop expands only automatic subscription quotas', (
+    tester,
+  ) async {
+    final (settings, _) = await _mount(tester, desktop: true);
+    final cfg = settings.getProviderConfig(_id);
+    final go = cfg.copyWith(baseUrl: 'https://opencode.ai/inference/go/v1');
+    final entry = settings.balanceRefresh.forProvider(_id);
+    await settings.setProviderConfig(_id, go);
+    entry.acceptDetection(
+      ProviderUsageSnapshot(
+        windows: const [ProviderUsageWindow(id: 'weekly', usedPercent: 37)],
+        fetchedAt: DateTime.now(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProviderBalanceBadge), findsOneWidget);
+    expect(find.byType(QuotaWindows), findsOneWidget);
+    expect(find.text('37%'), findsOneWidget);
+
+    for (final balance in [
+      go.copyWith(balanceMode: BalanceMode.custom),
+      cfg.copyWith(balanceMode: BalanceMode.sub2api),
+      cfg.copyWith(baseUrl: 'https://api.deepseek.com/v1'),
+    ]) {
+      await settings.setProviderConfig(_id, balance);
+      entry.acceptDetection(
+        ProviderUsageSnapshot(
+          balance: const ProviderBalance(12.34, 'CNY'),
+          fetchedAt: DateTime.now(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderBalanceBadge), findsOneWidget);
+      expect(find.byType(QuotaWindows), findsNothing);
+      expect(
+        tester.getCenter(find.text('¥12.34')).dy,
+        closeTo(tester.getCenter(find.text('My relay')).dy, 1),
+      );
+    }
+  });
+
+  testWidgets('quota and group arrows line up before a key is entered', (
+    tester,
+  ) async {
+    final (settings, _) = await _mount(tester, config: true, width: 430);
+    await settings.setProviderConfig(
+      _id,
+      settings
+          .getProviderConfig(_id)
+          .copyWith(apiKey: '', baseUrl: 'https://opencode.ai/inference/go/v1'),
+    );
+    await tester.pumpAndSettle();
+
+    double arrowX(String label) => tester
+        .getCenter(
+          find.descendant(
+            of: find.widgetWithText(IosNavRow, label),
+            matching: find.byIcon(Lucide.ChevronRight),
+          ),
+        )
+        .dx;
+    expect(arrowX('Quota and balance'), closeTo(arrowX('Group'), 0.01));
+  });
+
   testWidgets(
     'a disabled provider still shows its manual balance when queries are on',
     (tester) async {
       final (settings, _) = await _mount(tester, config: true);
-      expect(find.text('Off'), findsOneWidget);
+      expect(find.text('Detect once'), findsOneWidget);
       final cfg = settings.getProviderConfig(_id);
       await settings.setProviderConfig(
         _id,
-        cfg.copyWith(enabled: false, balanceEnabled: true),
+        cfg.copyWith(enabled: false, balanceMode: BalanceMode.custom),
       );
       await tester.pumpAndSettle();
       expect(find.text('Off'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       settings.balanceRefresh.forProvider(_id).value = (
-        balance: '12.34',
-        updatedAt: DateTime(2026),
+        usage: ProviderUsageSnapshot(
+          balance: const ProviderBalance.custom('12.34'),
+          fetchedAt: DateTime(2026),
+        ),
+        loading: false,
         error: null,
       );
       await tester.pumpAndSettle();
@@ -367,6 +475,138 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     },
   );
+
+  group('mobile API key', () {
+    const platforms = TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    });
+    final row = find.byKey(const ValueKey('provider-key'));
+    final field = find.descendant(of: row, matching: find.byType(TextField));
+    final copy = find.byTooltip('Copy API key');
+    const channel = SystemChannels.platform;
+
+    testWidgets('receives the second tap while the keyboard opens', (
+      tester,
+    ) async {
+      await _mount(tester, config: true);
+      await _tap(tester, find.byTooltip('Show'));
+      final point = tester.getCenter(field);
+      await tester.tapAt(point);
+      await tester.pump();
+      for (final height in [80.0, 160.0, 240.0, 300.0, 334.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: height);
+        await tester.pump(const Duration(milliseconds: 24));
+      }
+      await tester.tapAt(point);
+      await tester.pumpAndSettle();
+      final editor = tester.widget<TextField>(field);
+      expect(editor.focusNode!.hasFocus, isTrue);
+      expect(editor.controller!.selection.isCollapsed, isFalse);
+      expect(tester.getCenter(field), point);
+      expect(tester.testTextInput.isVisible, isTrue);
+    }, variant: platforms);
+
+    testWidgets('stays visible above the keyboard on a short screen', (
+      tester,
+    ) async {
+      await _mount(tester, config: true, width: 320);
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(field);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(row).dy, greaterThan(56));
+      expect(tester.getBottomRight(row).dy, lessThanOrEqualTo(278));
+    });
+
+    testWidgets(
+      'blocks page swipes only while focused and keeps tab buttons working',
+      (tester) async {
+        await _mount(tester, config: true);
+        final pages = tester
+            .widget<PageView>(find.byType(PageView))
+            .controller!;
+        final focus = tester.widget<TextField>(field).focusNode!;
+        final start = tester.getCenter(field) + const Offset(80, 15);
+        Future<void> swipe() async {
+          await tester.dragFrom(start, const Offset(-260, 0));
+          await tester.pumpAndSettle();
+        }
+
+        await _tap(tester, field);
+        await swipe();
+        expect(pages.page, 0);
+        expect(focus.hasFocus, isTrue);
+        await tester.tapAt(const Offset(8, 200));
+        await tester.pumpAndSettle();
+        expect(focus.hasFocus, isFalse);
+        await swipe();
+        expect(pages.page, 1);
+        await _tap(tester, find.text('Config'));
+        await _tap(tester, field);
+        await _tap(tester, find.text('Models'));
+        expect(pages.page, 1);
+        expect(tester.testTextInput.isVisible, isFalse);
+      },
+      variant: platforms,
+    );
+
+    testWidgets(
+      'copies the whole current key without changing focus or visibility',
+      (tester) async {
+        await _mount(tester, config: true, width: 320);
+        final writes = <String>[];
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            writes.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await _tap(tester, copy);
+        expect(writes, ['sk-example-fake-key-ZZ42']);
+        expect(tester.widget<TextField>(field).obscureText, isTrue);
+        expect(tester.testTextInput.isVisible, isFalse);
+        expect(find.text('Copied to clipboard'), findsOneWidget);
+
+        await _tap(tester, find.byTooltip('Show'));
+        await tester.enterText(field, '  sk-updated-key  ');
+        const selection = TextSelection(baseOffset: 5, extentOffset: 12);
+        tester.widget<TextField>(field).controller!.selection = selection;
+        await tester.pumpAndSettle();
+        await _tap(tester, copy);
+        expect(writes.last, 'sk-updated-key');
+        final editor = tester.widget<TextField>(field);
+        expect(editor.controller!.selection, selection);
+        expect(editor.focusNode!.hasFocus, isTrue);
+        expect(editor.obscureText, isFalse);
+        await tester.enterText(field, '');
+        await tester.pumpAndSettle();
+        expect(copy, findsNothing);
+      },
+      variant: platforms,
+    );
+
+    testWidgets('reports clipboard errors without exposing the key', (
+      tester,
+    ) async {
+      await _mount(tester, config: true);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'denied', message: '${call.arguments}');
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await _tap(tester, copy);
+      final toast = AppSnackBarManager().activeToasts.single.notification;
+      expect(toast.type, NotificationType.error);
+      expect(toast.message, 'Could not copy the API key. Please try again.');
+    }, variant: platforms);
+  });
 
   testWidgets(
     'the keyboard leaves the connection card visible while editing the key',
@@ -692,12 +932,17 @@ void main() {
     'desktop test result remains next to Test after closing the dialog',
     (tester) async {
       const name = 'My Writer';
+      Map<String, dynamic> model(String displayName) => {
+        'name': displayName,
+        if (displayName != name) 'apiModelId': _models.first,
+        'headers': [
+          {'name': 'x-test', 'value': 'same'},
+        ],
+      };
       final (settings, _) = await _mount(
         tester,
         desktop: true,
-        modelOverrides: {
-          _models.first: {'name': name},
-        },
+        modelOverrides: {_models.first: model(name)},
       );
       await _tap(tester, find.byTooltip('Test'));
       await _tap(tester, find.text('Select Model'));
@@ -717,11 +962,7 @@ void main() {
         _id,
         settings
             .getProviderConfig(_id)
-            .copyWith(
-              modelOverrides: {
-                _models.first: {'name': 'Renamed'},
-              },
-            ),
+            .copyWith(modelOverrides: {_models.first: model('Renamed')}),
       );
       await tester.pumpAndSettle();
       expect(find.text('Renamed'), findsNWidgets(2));
@@ -730,6 +971,18 @@ void main() {
         tester.getCenter(find.text('Test failed')).dy,
         closeTo(tester.getCenter(find.text('Test')).dy, 3),
       );
+      await settings.setProviderConfig(
+        _id,
+        settings
+            .getProviderConfig(_id)
+            .copyWith(
+              modelOverrides: {
+                _models.first: {...model('Renamed'), 'apiProtocol': 'gemini'},
+              },
+            ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Test failed'), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );

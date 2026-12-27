@@ -1,18 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../core/models/model_spec.dart';
-import '../../../core/providers/settings_provider.dart';
-import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../l10n/app_localizations.dart';
 import '../utils/provider_test_failure.dart';
-
-/// The provider-scoped picker and connection tests support chat and embeddings.
-Iterable<String> connectionTestModels(ProviderConfig config) {
-  if (!config.enabled) return const [];
-  return config.enabledModels.where((id) {
-    final type = ModelSpecResolver.instance.spec(config, id).type;
-    return type == ModelType.chat || type == ModelType.embedding;
-  });
-}
+export '../../../core/services/provider_key_testing.dart'
+    show connectionTestModels, connectionTestSettings;
 
 class ProviderTestDetails extends StatelessWidget {
   const ProviderTestDetails({

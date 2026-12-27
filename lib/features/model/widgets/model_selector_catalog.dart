@@ -55,8 +55,15 @@ class _PickerModel {
     this.spec, {
     required this.pinned,
     required this.favoriteOnly,
+    this.group,
   });
   final String providerKey, providerName, id;
+  final String? group;
+  String? suffix(bool favorite) {
+    if (!favorite) return group;
+    return group == null ? providerName : '$providerName · $group';
+  }
+
   final ModelSpec spec;
   final bool pinned, favoriteOnly;
   ModelRoute get route => (providerKey: providerKey, modelId: id);
@@ -70,7 +77,8 @@ class _PickerModel {
       spec.displayName.toLowerCase().contains(q) ||
       id.toLowerCase().contains(q) ||
       spec.upstreamId.toLowerCase().contains(q) ||
-      providerName.toLowerCase().contains(q);
+      providerName.toLowerCase().contains(q) ||
+      group?.toLowerCase().contains(q) == true;
 }
 
 List<_PickerModel> _pickerModels(
@@ -115,7 +123,9 @@ List<_PickerModel> _pickerModels(
     if (enabled.isEmpty) continue;
     final providerModels = <_PickerModel>[];
     for (final id in {...enabled, ...?pinnedIds[key]}) {
-      if (cfg.disabledModels.contains(id)) continue;
+      if (cfg.disabledModels.contains(id) || !cfg.isModelGroupEnabled(id)) {
+        continue;
+      }
       final spec = ModelSpecResolver.instance.spec(cfg, id);
       if (slot == null) {
         if (spec.type != ModelType.chat &&
@@ -138,6 +148,7 @@ List<_PickerModel> _pickerModels(
           mediaCapsuleModel(cfg, spec),
           pinned: settings.isModelPinned(key, id),
           favoriteOnly: !enabled.contains(id),
+          group: cfg.modelGroupName(id),
         ),
       );
     }

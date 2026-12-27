@@ -25,6 +25,7 @@ typedef _PendingKey = ({String scope, String toolCallId});
 class ToolApprovalRequest {
   final String toolCallId;
   final String toolName;
+  final bool allowFullAccess;
   final Map<String, dynamic> arguments;
   final String? conversationId;
   final String? workspaceId;
@@ -36,6 +37,7 @@ class ToolApprovalRequest {
   ToolApprovalRequest({
     required this.toolCallId,
     required this.toolName,
+    this.allowFullAccess = true,
     required this.arguments,
     this.conversationId,
     this.workspaceId,
@@ -130,6 +132,7 @@ class ToolApprovalService extends ChangeNotifier {
   Future<ToolApprovalResult> requestApproval({
     required String toolCallId,
     required String toolName,
+    bool allowFullAccess = true,
     required Map<String, dynamic> arguments,
     String? conversationId,
     String? workspaceId,
@@ -140,12 +143,16 @@ class ToolApprovalService extends ChangeNotifier {
     final key = _storageKey(conversationId, toolCallId);
     final existing = _pending[key];
     if (existing != null) {
+      if (!allowFullAccess || !existing.allowFullAccess) {
+        return Future.value(ToolApprovalResult.denied('call_id_conflict'));
+      }
       return existing.future;
     }
     final completer = Completer<ToolApprovalResult>();
     _pending[key] = ToolApprovalRequest(
       toolCallId: toolCallId,
       toolName: toolName,
+      allowFullAccess: allowFullAccess,
       arguments: arguments,
       conversationId: _storedConversationId(conversationId),
       workspaceId: workspaceId,
@@ -185,6 +192,7 @@ class ToolApprovalService extends ChangeNotifier {
       final stale =
           (req.workspaceId != null && req.workspaceId != workspaceId) ||
           (req.assistantId != null && req.assistantId != assistantId);
+      if (!stale && !req.allowFullAccess) continue;
       _pending.remove(entry.key);
       if (!req._completer.isCompleted) {
         req._completer.complete(

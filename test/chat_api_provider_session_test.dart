@@ -92,8 +92,9 @@ const _reply = {
 };
 
 Future<List<({String path, HttpHeaders headers})>> _captureRequests(
-  Future<void> Function() send,
-) async {
+  Future<void> Function() send, {
+  bool requireSession = false,
+}) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   addTearDown(() => server.close(force: true));
   final requests = <({String path, HttpHeaders headers})>[];
@@ -101,6 +102,9 @@ Future<List<({String path, HttpHeaders headers})>> _captureRequests(
     requests.add((path: request.uri.path, headers: request.headers));
     await request.drain<void>();
     request.response.headers.contentType = ContentType.json;
+    if (requireSession && (request.headers.value('session_id') ?? '').isEmpty) {
+      request.response.statusCode = 400;
+    }
     request.response.write(jsonEncode(_reply));
     await request.response.close();
   });
@@ -130,7 +134,7 @@ void main() {
     for (final id in ['one', 'two']) {
       final extra = providerSessionHeaders(
         cfg,
-        conversationId: ' $id ',
+        conversationId: id,
         extraHeaders: const {'x-conversation-id': 'old', 'X-Test': 'keep'},
       );
       expect(customHeaders(cfg, 'm', assistantHeaders: extra), {
@@ -144,6 +148,58 @@ void main() {
       isEmpty,
     );
   });
+
+  test('imported IDs retain significant whitespace in the stable mapping', () {
+    final cfg = _config(
+      baseUrl: 'https://example.com/v1',
+    ).copyWith(conversationIdHeader: 'session_id');
+    String mapped(String id) =>
+        providerSessionHeaders(cfg, conversationId: id)!['X-Conversation-Id']!;
+    for (final id in ['chat-a', '中文']) {
+      expect(mapped('$id '), isNot(mapped(id)));
+      expect(mapped('$id '), mapped('$id '));
+      expect(mapped('$id '), hasLength(36));
+    }
+  });
+
+  test(
+    'text connection probes satisfy a mandatory session header gateway',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final requests = await _captureRequests(() async {
+        for (final route in [
+          (kind: ProviderKind.openai, responses: false),
+          (kind: ProviderKind.openai, responses: true),
+          (kind: ProviderKind.claude, responses: false),
+        ]) {
+          final cfg =
+              _config(
+                baseUrl: 'https://example.com/v1',
+                kind: route.kind,
+                responses: route.responses,
+              ).copyWith(
+                conversationIdHeader: 'session_id',
+                customHeaders: [
+                  {'name': 'SESSION_ID', 'value': 'fixed'},
+                ],
+                modelOverrides: {
+                  'test-model': {
+                    'headers': [
+                      {'name': 'Session_Id', 'value': 'stale'},
+                    ],
+                  },
+                },
+              );
+          for (var i = 0; i < 2; i++) {
+            await ProviderManager.testConnection(cfg, 'test-model');
+          }
+        }
+      }, requireSession: true);
+      final ids = requests.map((r) => r.headers.value('session_id')).toSet();
+      expect(ids, hasLength(6));
+      expect(ids, everyElement(hasLength(36)));
+    },
+  );
 
   test('invalid or reserved names leave the standard header intact', () {
     for (final name in ['Authorization', 'Host', 'bad name', 'x\r\nInjected']) {
