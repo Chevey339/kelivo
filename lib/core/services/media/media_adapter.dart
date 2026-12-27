@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../providers/settings_provider.dart';
+import '../../utils/multimodal_input_utils.dart';
 import '../api/chat_api_helpers.dart';
 import '../auth/provider_oauth_service.dart';
 import '../custom_request_merger.dart';
@@ -537,6 +538,10 @@ MediaFailure mediaHttpFailure(http.StreamedResponse response, String body) {
   );
 }
 
+/// Previously stored originals may have a PNG extension despite HEIF bytes.
+Future<String> mediaReferenceMime(String path) async =>
+    preferImageSignature(mimeFromPath(path), await sniffMimeFromFile(path));
+
 Future<String> mediaReferenceDataUri(MediaReference reference) =>
     _encodeMediaReference(reference, withMimePrefix: true);
 
@@ -583,7 +588,7 @@ Future<String> _encodeReference(({String path, bool prefix}) data) async {
     data.path,
   ).openRead().transform(base64.encoder).join();
   return data.prefix
-      ? 'data:${mimeFromPath(data.path)};base64,$encoded'
+      ? 'data:${await mediaReferenceMime(data.path)};base64,$encoded'
       : encoded;
 }
 

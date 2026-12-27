@@ -163,6 +163,16 @@ class AppDirectories {
       case 'image/jpeg':
       case 'image/jpg':
         return 'jpg';
+      case 'image/heic':
+        return 'heic';
+      case 'image/heif':
+        return 'heif';
+      case 'image/heic-sequence':
+        return 'heics';
+      case 'image/heif-sequence':
+        return 'heifs';
+      case 'image/avif':
+        return 'avif';
       case 'image/gif':
         return 'gif';
       case 'image/svg+xml':

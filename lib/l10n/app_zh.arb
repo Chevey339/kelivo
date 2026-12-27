@@ -4716,6 +4716,7 @@
   "incomingShareMoveFailed": "无法切换对话，草稿已保留。",
   "attachmentEncodingUnrecognized": "「{name}」无法识别这个文本的编码，可以另存为 UTF-8 后重发",
   "attachmentEncodingUnrecognizedShort": "无法识别编码",
+  "attachmentClaudeHeif": "Claude 不支持 HEIC 或 HEIF。请开启图片压缩，必要时也开启透明图片和动图压缩，或改为添加 JPEG 或 PNG 图片。",
   "attachmentNotText": "「{name}」这个文件不是文本，暂不支持",
   "attachmentNotTextShort": "不是文本",
   "attachmentTruncatedNotice": "文件过大，只读取了前 {count} 字，建议拆分后再发送",

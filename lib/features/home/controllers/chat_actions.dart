@@ -1623,7 +1623,7 @@ class ChatActions {
       // A queued turn can start under a different model/workspace from the
       // one on its composer card. Validate the route this generation captured
       // before inserting either message. Cached local texts need only a stat.
-      if (input.documents.isNotEmpty) {
+      if (input.documents.isNotEmpty || input.imagePaths.isNotEmpty) {
         ComposerDocumentRoute routeNow() => resolveComposerDocumentRoute(
           contextProvider,
           conversation:
@@ -1637,7 +1637,7 @@ class ChatActions {
           AttachmentReadError? failure;
           try {
             await route.validate(
-              input.documents,
+              input,
               messageGenerationService.messageBuilderService.documentCache,
             );
           } on AttachmentReadError catch (e) {

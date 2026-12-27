@@ -15,7 +15,14 @@ class DocumentText {
   final int count;
 }
 
-enum AttachmentProblem { encoding, notText, tooLarge, missing, workspace }
+enum AttachmentProblem {
+  encoding,
+  notText,
+  tooLarge,
+  missing,
+  workspace,
+  claudeHeif,
+}
 
 class AttachmentReadError implements Exception {
   const AttachmentReadError(this.problem, this.name);

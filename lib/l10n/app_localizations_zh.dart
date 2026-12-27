@@ -12052,6 +12052,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attachmentEncodingUnrecognizedShort => '无法识别编码';
 
   @override
+  String get attachmentClaudeHeif =>
+      'Claude 不支持 HEIC 或 HEIF。请开启图片压缩，必要时也开启透明图片和动图压缩，或改为添加 JPEG 或 PNG 图片。';
+
+  @override
   String attachmentNotText(String name) {
     return '「$name」这个文件不是文本，暂不支持';
   }
@@ -32148,6 +32152,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get attachmentEncodingUnrecognizedShort => '无法识别编码';
+
+  @override
+  String get attachmentClaudeHeif =>
+      'Claude 不支持 HEIC 或 HEIF。请开启图片压缩，必要时也开启透明图片和动图压缩，或改为添加 JPEG 或 PNG 图片。';
 
   @override
   String attachmentNotText(String name) {
@@ -52284,6 +52292,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get attachmentEncodingUnrecognizedShort => '無法辨識編碼';
+
+  @override
+  String get attachmentClaudeHeif =>
+      'Claude 不支援 HEIC 或 HEIF。請啟用圖片壓縮（必要時也包含透明圖片和動畫圖片），或改為附加 JPEG 或 PNG。';
 
   @override
   String attachmentNotText(String name) {

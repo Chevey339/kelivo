@@ -134,6 +134,9 @@ String inferMediaMimeFromSource(String source, {String fallbackMime = ''}) {
   }
   if (lower.endsWith('.heic')) return 'image/heic';
   if (lower.endsWith('.heif')) return 'image/heif';
+  if (lower.endsWith('.heics')) return 'image/heic-sequence';
+  if (lower.endsWith('.heifs')) return 'image/heif-sequence';
+  if (lower.endsWith('.avif')) return 'image/avif';
   if (lower.endsWith('.png')) return 'image/png';
   if (lower.endsWith('.webp')) return 'image/webp';
   if (lower.endsWith('.gif')) return 'image/gif';

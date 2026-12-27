@@ -4,7 +4,6 @@ import 'package:http_parser/http_parser.dart';
 
 import '../../../../utils/sandbox_path_resolver.dart';
 import '../../../providers/settings_provider.dart';
-import '../../api/chat_api_helpers.dart';
 import '../../api/stream/stream_chunk.dart' show mimeTypeFromImageUri;
 import '../media_adapter.dart';
 import '../media_polling.dart';
@@ -44,7 +43,7 @@ class ReplicateMediaAdapter implements MediaAdapter {
       await http.MultipartFile.fromPath(
         'content',
         path,
-        contentType: MediaType.parse(mimeFromPath(path)),
+        contentType: MediaType.parse(await mediaReferenceMime(path)),
       ),
     );
     final data = await readMediaJson(

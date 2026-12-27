@@ -12271,6 +12271,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get attachmentEncodingUnrecognizedShort => '인코딩 인식 불가';
 
   @override
+  String get attachmentClaudeHeif =>
+      'Claude는 HEIC 또는 HEIF를 지원하지 않습니다. 이미지 압축을 활성화하세요. 필요한 경우 투명 이미지와 애니메이션 이미지 압축도 활성화하거나 JPEG 또는 PNG를 첨부하세요.';
+
+  @override
   String attachmentNotText(String name) {
     return '“$name”은(는) 텍스트 파일이 아니므로 여기에서 사용할 수 없습니다.';
   }

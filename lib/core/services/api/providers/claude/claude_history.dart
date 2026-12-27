@@ -1,3 +1,6 @@
+import '../../../../providers/settings_provider.dart';
+import '../../../../utils/provider_url.dart' show googleRequestModelId;
+import '../../../chat/text_file_decoder.dart';
 import '../../../app_control/transcript.dart';
 import '../../request_history_context.dart';
 import '../../request_image_context.dart';
@@ -701,7 +704,7 @@ class ClaudeHistory {
           mime = preferImageSignature(mime, await sniffMimeFromFile(source));
         } else if (RequestImageContext.current case final context?
             when inline) {
-          mime = await context.localReferenceMime(source, mime);
+          mime = await context.localReferenceMime(source, mime) ?? mime;
         }
       }
       if (!isClaudeSupportedImageMime(mime)) {
@@ -782,6 +785,33 @@ class ClaudeHistory {
       );
     }
     return (text: text, images: images);
+  }
+}
+
+bool usesClaudeMessages(ProviderConfig config, String modelId) =>
+    config.kind == ProviderKind.claude ||
+    (config.kind == ProviderKind.google &&
+        config.vertexAI == true &&
+        googleRequestModelId(
+          config,
+          apiModelId(config, modelId),
+        ).toLowerCase().startsWith('claude-'));
+
+/// Check only the current attachments. History can contain originals sent
+/// through a different protocol and must remain replayable.
+Future<void> validateClaudeImages(
+  Iterable<String> paths, {
+  RequestImageContext? context,
+}) async {
+  if (context?.omitImages == true) return;
+  for (final path in paths) {
+    final mime =
+        context != null && RequestImageContext.referenceHandle(path) != null
+        ? await context.localReferenceMime(path, mimeFromDataUrl(path))
+        : await inferAttachmentMime(uri: path);
+    if (isHeifFamilyMime(mime)) {
+      throw const AttachmentReadError(AttachmentProblem.claudeHeif, '');
+    }
   }
 }
 

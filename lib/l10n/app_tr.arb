@@ -3713,6 +3713,7 @@
   "incomingShareMoveFailed": "Sohbetler arasında geçiş yapılamadı. Taslağınız korundu.",
   "attachmentEncodingUnrecognized": "“{name}” dosyasının metin kodlaması tanınamadı. UTF-8 olarak kaydedip yeniden gönderin.",
   "attachmentEncodingUnrecognizedShort": "Kodlama tanınamadı",
+  "attachmentClaudeHeif": "Claude HEIC veya HEIF kabul etmiyor. Gerekirse şeffaf ve hareketli görseller de dahil olmak üzere görsel sıkıştırmayı etkinleştirin ya da JPEG veya PNG ekleyin.",
   "attachmentNotText": "“{name}” bir metin dosyası değil, bu yüzden burada kullanılamaz.",
   "attachmentNotTextShort": "Metin dosyası değil",
   "attachmentTruncatedNotice": "Bu dosya çok büyük, bu yüzden yalnızca ilk {count} karakter okundu. Kalanına ihtiyacınız varsa dosyayı bölüp yeniden gönderin.",

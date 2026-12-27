@@ -1827,7 +1827,7 @@ class HomePageController extends ChangeNotifier {
     if (input.isEmpty) {
       return ChatInputSubmissionResult.rejected;
     }
-    if (input.documents.isNotEmpty) {
+    if (input.documents.isNotEmpty || input.imagePaths.isNotEmpty) {
       final owner =
           input.draftSubmission?.conversationId ?? currentConversation?.id;
       final submissionConversation = owner == null
@@ -1853,10 +1853,7 @@ class HomePageController extends ChangeNotifier {
           serial == _composerSwitch &&
           submissionConversation?.id == currentConversation?.id;
       try {
-        await route.validate(
-          input.documents,
-          _messageBuilderService.documentCache,
-        );
+        await route.validate(input, _messageBuilderService.documentCache);
       } on AttachmentReadError catch (error) {
         if (_context.mounted && stillVisible()) {
           showAppSnackBar(

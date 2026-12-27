@@ -3713,6 +3713,7 @@
   "incomingShareMoveFailed": "대화를 전환하지 못했습니다. 초안은 유지되었습니다.",
   "attachmentEncodingUnrecognized": "“{name}”의 텍스트 인코딩을 인식할 수 없습니다. UTF-8로 저장한 후 다시 보내 주세요.",
   "attachmentEncodingUnrecognizedShort": "인코딩 인식 불가",
+  "attachmentClaudeHeif": "Claude는 HEIC 또는 HEIF를 지원하지 않습니다. 이미지 압축을 활성화하세요. 필요한 경우 투명 이미지와 애니메이션 이미지 압축도 활성화하거나 JPEG 또는 PNG를 첨부하세요.",
   "attachmentNotText": "“{name}”은(는) 텍스트 파일이 아니므로 여기에서 사용할 수 없습니다.",
   "attachmentNotTextShort": "텍스트 파일 아님",
   "attachmentTruncatedNotice": "파일이 너무 커서 처음 {count}자만 읽었습니다. 나머지가 필요하면 파일을 나눠서 다시 보내 주세요.",

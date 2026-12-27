@@ -78,7 +78,7 @@ class OpenAiVideosAdapter implements MediaAdapter {
         await http.MultipartFile.fromPath(
           'input_reference',
           path,
-          contentType: MediaType.parse(mimeFromPath(path)),
+          contentType: MediaType.parse(await mediaReferenceMime(path)),
         ),
       );
     }

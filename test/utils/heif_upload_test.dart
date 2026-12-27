@@ -22,6 +22,7 @@ import 'package:Kelivo/core/services/api/chat_api_helpers.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/tool_image.dart';
+import 'package:Kelivo/core/services/chat/text_file_decoder.dart';
 import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
 import 'package:Kelivo/features/chat/utils/image_edit_renderer.dart';
 import 'package:Kelivo/features/home/services/message_generation_service.dart';
@@ -35,6 +36,10 @@ import '../support/storage_images_test_fixture.dart';
 const _fixtures = 'test/fixtures/images';
 const _linux = bool.fromEnvironment('TEST_HEIF_LINUX_DECODER');
 final _original = SettingsProvider.configFor(ImageUploadQuality.original);
+final _optIn = SettingsProvider.configFor(
+  ImageUploadQuality.balanced,
+  includeTransparent: true,
+);
 final _balanced = SettingsProvider.configFor(ImageUploadQuality.balanced);
 
 Uint8List _ftyp(String major, List<String> brands) => Uint8List.fromList([
@@ -72,14 +77,10 @@ class _CountingCodec extends HeifCodec {
   final bool real;
 
   @override
-  Future<Uint8List> convert(Uint8List bytes, int quality, int maxLongEdge) {
+  Future<HeifPixels> decodePixels(Uint8List bytes) async {
     events.send('decode');
-    if (real) return super.convert(bytes, quality, maxLongEdge);
-    return compress(
-      (width: 16, height: 8, rgba: _pattern().getBytes()),
-      quality,
-      maxLongEdge,
-    );
+    if (real) return super.decodePixels(bytes);
+    return (width: 16, height: 8, rgba: _pattern().getBytes());
   }
 
   @override
@@ -227,11 +228,7 @@ void main() {
       final root = await Directory.systemTemp.createTemp();
       addTearDown(() => root.delete(recursive: true));
       final dir = Directory('${root.path}/uploads');
-      for (final bytes in [
-        _ftyp('heic', []),
-        _ftyp('msf1', ['mif1']),
-        Uint8List(5),
-      ]) {
+      for (final bytes in [_ftyp('heic', []), Uint8List(5)]) {
         final file = await File('${root.path}/broken.heic').writeAsBytes(bytes);
         final failed = await ImageEditRenderer.prepareDraft(
           file.path,
@@ -323,6 +320,158 @@ void main() {
   );
 
   test(
+    'alpha and sequences without opt-in bypass decoding and preserve MIME',
+    () async {
+      final calls = _observe();
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      for (final (name, mime) in [
+        ('grid-alpha.heic', 'image/heic'),
+        ('partial-alpha.heic', 'image/heic'),
+        ('sequence.heics', 'image/heic-sequence'),
+      ]) {
+        final original = await File('$_fixtures/$name').readAsBytes();
+        final input = await File(
+          '${root.path}/photo.png',
+        ).writeAsBytes(original);
+        for (final config in [_balanced, _original]) {
+          final prepared = await ImageCompressor.prepareForEditing(
+            input.path,
+            Directory('${root.path}/draft'),
+            config,
+          );
+          final output = File(prepared!.image!.path);
+          expect(output.path, prepared.source.path);
+          expect(await output.readAsBytes(), original);
+          expect(mimeFromPath(output.path), mime);
+          expect(
+            UriData.parse(
+              (await tryEncodeBase64DataUrl(output.path))!,
+            ).mimeType,
+            mime,
+          );
+        }
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, isEmpty);
+    },
+  );
+
+  test(
+    'an opaque decode of declared alpha fails before JPEG and Original recovers',
+    () async {
+      final calls = _observe();
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      for (final name in ['grid-alpha', 'partial-alpha']) {
+        final photo = File('$_fixtures/$name.heic').absolute;
+        final original = await photo.readAsBytes();
+        final draft = await ImageCompressor.prepareForEditing(
+          photo.path,
+          root,
+          _optIn,
+        );
+        expect(draft!.image, isNull);
+        final retry = await ImageCompressor.compressToUploadDir(
+          draft.source.path,
+          root,
+          _original,
+          reuseSourceInPlace: true,
+        );
+        expect(await File(retry!.path).readAsBytes(), original);
+        expect(await photo.readAsBytes(), original);
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, ['decode', 'decode']);
+    },
+  );
+
+  test('Linux sequence opt-in compresses only the blue first frame', () async {
+    final calls = _observe(real: true);
+    final bytes = await File('$_fixtures/sequence.heics').readAsBytes();
+    final jpeg = await ImageCompressor.compressBytes(bytes, _optIn);
+    final image = img.decodeJpg(jpeg!)!;
+    expect((image.width, image.height), (96, 96));
+    expect(image.getPixel(40, 40).b, greaterThan(220));
+    expect(calls, ['decode', 'encode 85 1568']);
+  }, skip: !linux);
+
+  test(
+    'platform alpha is composited correctly or the draft remains recoverable',
+    () async {
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      for (final name in ['grid-alpha', 'partial-alpha']) {
+        final photo = File('$_fixtures/$name.heic').absolute;
+        final draft = await ImageCompressor.prepareForEditing(
+          photo.path,
+          root,
+          _optIn,
+        );
+        expect(
+          await File(draft!.source.path).readAsBytes(),
+          await photo.readAsBytes(),
+        );
+        if (draft.image == null) {
+          expect(
+            Platform.isMacOS,
+            isTrue,
+            reason: 'libheif must preserve alpha',
+          );
+          final recovered = await ImageCompressor.compressToUploadDir(
+            draft.source.path,
+            root,
+            _original,
+            reuseSourceInPlace: true,
+          );
+          expect(
+            await File(recovered!.path).readAsBytes(),
+            await photo.readAsBytes(),
+          );
+          continue;
+        }
+        final image = img.decodeJpg(
+          await File(draft.image!.path).readAsBytes(),
+        )!;
+        if (name == 'grid-alpha') {
+          expect((image.width, image.height), (192, 96));
+          expect(image.getPixel(40, 40).r, lessThan(40));
+          expect(image.getPixel(40, 40).b, greaterThan(200));
+          final transparent = image.getPixel(150, 40);
+          expect(
+            [transparent.r, transparent.g, transparent.b],
+            [255, 255, 255],
+          );
+        } else {
+          final pixel = image.getPixel(0, 0);
+          expect(pixel.r, closeTo(202, 3));
+          expect(pixel.g, closeTo(177, 3));
+          expect(pixel.b, closeTo(152, 3));
+        }
+      }
+    },
+    skip: !linux && !Platform.isMacOS,
+  );
+
+  test(
+    'editing transparent HEIF without opt-in preserves alpha as PNG',
+    () async {
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      final result = await ImageEditRenderer.prepareDraft(
+        '$_fixtures/partial-alpha.heic',
+        root,
+        _balanced,
+        const ImageEditDocument(quarterTurns: 1),
+      );
+      expect(result!.image!.path, endsWith('.png'));
+      final png = img.decodePng(await File(result.image!.path).readAsBytes())!;
+      expect(png.getPixel(0, 0).a, 128);
+    },
+    skip: !linux,
+  );
+
+  test(
     'Linux decoder preserves orientation, crop and alpha of the primary still',
     () async {
       Future<img.Image> jpeg(String name, ImageCompressConfig config) async =>
@@ -348,16 +497,12 @@ void main() {
       expect(cropped.getPixel(40, 40).b, greaterThan(200));
       expect(cropped.getPixel(160, 40).r, greaterThan(200));
 
-      final grid = await jpeg('grid-alpha', _balanced);
-      expect((grid.width, grid.height), (192, 96));
-      expect(grid.getPixel(40, 40).r, lessThan(40));
-      expect(grid.getPixel(40, 40).b, greaterThan(200));
-      final transparent = grid.getPixel(150, 40);
-      expect([transparent.r, transparent.g, transparent.b], [255, 255, 255]);
-
       final resized = await jpeg(
         'resize-alpha',
-        SettingsProvider.configFor(ImageUploadQuality.saver),
+        SettingsProvider.configFor(
+          ImageUploadQuality.saver,
+          includeTransparent: true,
+        ),
       );
       expect((resized.width, resized.height), (1024, 8));
       final sample = resized.getPixel(512, 4);
@@ -385,14 +530,14 @@ void main() {
   );
 
   for (final name in ['pair', 'grid']) {
-    test('Linux $name HEIC becomes a larger JPEG with both halves', () async {
+    test('Opaque $name HEIC becomes a larger JPEG with both halves', () async {
       final bytes = await File('$_fixtures/$name.heic').readAsBytes();
       expect(bytes.length, lessThan(ImageCompressor.kMinBytesToCompress));
       final jpeg = await ImageCompressor.compressBytes(bytes, _balanced);
       expect(jpeg!.length, greaterThan(bytes.length));
       expect(jpeg.take(3), [255, 216, 255]);
       _colors(img.decodeJpg(jpeg)!);
-    }, skip: !linux);
+    }, skip: !linux && !Platform.isMacOS);
   }
 
   test(
@@ -427,7 +572,7 @@ void main() {
   );
 
   test(
-    'Claude filters stale local image hints using the actual bytes',
+    'Claude blocks new HEIC before dispatch but replays older images by content',
     () async {
       final root = await Directory.systemTemp.createTemp();
       addTearDown(() => root.delete(recursive: true));
@@ -472,7 +617,94 @@ void main() {
           },
         },
       );
+      final pair = File('$_fixtures/pair.heic').absolute;
       for (final withContext in [false, true]) {
+        for (final prompt in ['describe', '']) {
+          final messages = <Map<String, dynamic>>[
+            {'role': 'user', 'content': prompt, imageContextOwnerKey: user.id},
+          ];
+          final context = withContext
+              ? RequestImageContext(
+                  settings: const ImageContextSettings(),
+                  images: RequestImageContext.collect([user]),
+                  latestUserId: user.id,
+                )
+              : null;
+          final paths = [pair.path];
+          final prepared = await context?.prepareMessages(
+            messages,
+            paths,
+            parseMarkdownImages: false,
+            allowRemoteImages: false,
+          );
+          var dispatched = false;
+          final before = requests.length;
+          await expectLater(
+            ChatApiService.sendMessageStream(
+              config: config,
+              modelId: 'm',
+              messages: messages,
+              stream: false,
+              imageContext: context,
+              userImagePaths: prepared ?? paths,
+              onRequestDispatched: () => dispatched = true,
+            ).drain<void>(),
+            throwsA(
+              isA<AttachmentReadError>().having(
+                (e) => e.problem,
+                'reason',
+                AttachmentProblem.claudeHeif,
+              ),
+            ),
+          );
+          expect(dispatched, isFalse);
+          expect(requests, hasLength(before));
+        }
+        final refs = <Map<String, dynamic>>[
+          {
+            'role': 'user',
+            'content': 'describe',
+            imageContextOwnerKey: user.id,
+            multimodalInternalMediaPathsKey: [
+              {'uri': photo.path, 'mime': 'image/jpeg'},
+            ],
+          },
+        ];
+        final images = RequestImageContext.collect([user]);
+        final excluded = withContext
+            ? RequestImageContext(
+                settings: ImageContextSettings(
+                  excluded: {images.first.exclusionKey},
+                ),
+                images: images,
+                latestUserId: user.id,
+              )
+            : null;
+        await excluded?.prepareMessages(
+          refs,
+          [],
+          parseMarkdownImages: false,
+          allowRemoteImages: false,
+        );
+        final send = ChatApiService.sendMessageStream(
+          config: config,
+          modelId: 'm',
+          messages: refs,
+          imageContext: excluded,
+          stream: false,
+        ).drain<void>();
+        if (excluded == null) {
+          await expectLater(send, throwsA(isA<AttachmentReadError>()));
+        } else {
+          await send;
+          expect(excluded.lastRequestImageCount, 0);
+          expect(
+            jsonEncode(requests.last),
+            isNot(contains(base64Encode(heic))),
+          );
+        }
+        // A previous HEIC must not block a follow-up. A JPEG with a
+        // misleading HEIC filename must still be included.
         final messages = <Map<String, dynamic>>[
           {
             'role': 'user',
@@ -483,18 +715,19 @@ void main() {
               {'uri': pickerOutput.path, 'mime': 'image/heic'},
             ],
           },
+          {'role': 'assistant', 'content': 'ok'},
+          {'role': 'user', 'content': 'continue', imageContextOwnerKey: 'next'},
         ];
         final imageContext = withContext
             ? RequestImageContext(
                 settings: const ImageContextSettings(),
                 images: RequestImageContext.collect([user]),
-                latestUserId: user.id,
+                latestUserId: 'next',
               )
             : null;
-        final paths = [photo.path, pickerOutput.path];
-        final prepared = await imageContext?.prepareMessages(
+        await imageContext?.prepareMessages(
           messages,
-          paths,
+          [],
           parseMarkdownImages: false,
           allowRemoteImages: false,
         );
@@ -503,7 +736,6 @@ void main() {
           modelId: 'm',
           messages: messages,
           stream: false,
-          userImagePaths: prepared ?? paths,
           imageContext: imageContext,
         ).drain<void>();
         final content = requests.last['messages'].first['content'] as List;
@@ -512,6 +744,7 @@ void main() {
         expect(base64Decode(image['source']['data']), jpeg);
         expect(imageContext?.lastRequestImageCount, withContext ? 1 : null);
       }
+      expect(requests, hasLength(3));
       expect(await photo.readAsBytes(), heic);
       expect(await pickerOutput.readAsBytes(), jpeg);
     },

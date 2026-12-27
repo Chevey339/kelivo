@@ -3713,6 +3713,7 @@
   "incomingShareMoveFailed": "2c2a39101c9777bd2845c9742209b23fcd34c6b847565132be4f89b277ac8edc",
   "attachmentEncodingUnrecognized": "857c7db12596a7087fcfa1d79db595b1fe5216d9b0a9b9d2b5fc9b3a87ba7ed0",
   "attachmentEncodingUnrecognizedShort": "2b0ae2e0f5a6ad584ac499a95c4efd34d44d50b42f6b7da5b5a54ea3536ca925",
+  "attachmentClaudeHeif": "44bcf607fad9a887b45ee28e8814486b9fc19608d390dbd6218cbdb2ec319e1b",
   "attachmentNotText": "3931a10febd9aa31eb2d07ea132ccb8a66634739e00f578b2366617e09ad08cc",
   "attachmentNotTextShort": "a80fe088f5c58f0d2933551c84cbbb568e4c60a4569ec00a95f5007567809d14",
   "attachmentTruncatedNotice": "ed97b8e1e0be12351314a40aab127cc87a344f1482c6be610d67de8fc00f59ec",

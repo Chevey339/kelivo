@@ -4121,8 +4121,7 @@ class _ChatInputBarState extends State<ChatInputBar>
         lower.endsWith('.gif') ||
         lower.endsWith('.webp') ||
         lower.endsWith('.bmp') ||
-        lower.endsWith('.heic') ||
-        lower.endsWith('.heif');
+        isHeifFamilyMime(inferMediaMimeFromSource(lower));
   }
 
   Future<void> _enqueueClipboardImages(List<String> srcPaths) async {

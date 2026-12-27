@@ -12651,6 +12651,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachmentEncodingUnrecognizedShort => 'Encoding unrecognized';
 
   @override
+  String get attachmentClaudeHeif =>
+      'Claude can’t accept HEIC or HEIF. Enable image compression, including transparent and animated images if needed, or attach a JPEG or PNG.';
+
+  @override
   String attachmentNotText(String name) {
     return '“$name” isn’t a text file, so it can’t be used here.';
   }

@@ -3713,6 +3713,7 @@
   "incomingShareMoveFailed": "無法切換對話，草稿已保留。",
   "attachmentEncodingUnrecognized": "無法辨識「{name}」的文字編碼。請另存為 UTF-8 後重新傳送。",
   "attachmentEncodingUnrecognizedShort": "無法辨識編碼",
+  "attachmentClaudeHeif": "Claude 不支援 HEIC 或 HEIF。請啟用圖片壓縮（必要時也包含透明圖片和動畫圖片），或改為附加 JPEG 或 PNG。",
   "attachmentNotText": "「{name}」不是文字檔，因此無法在此使用。",
   "attachmentNotTextShort": "不是文字檔",
   "attachmentTruncatedNotice": "檔案過大，僅讀取了前 {count} 個字元。如需其餘內容，請拆分後重新傳送。",

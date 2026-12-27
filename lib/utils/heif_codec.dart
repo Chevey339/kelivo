@@ -9,53 +9,76 @@ import 'package:downsize/downsize.dart';
 import 'package:image/image.dart' as img;
 
 import '../core/services/tool_image.dart';
+import '../core/utils/multimodal_input_utils.dart';
 
 /// Decode only at import or explicit edit. Keep the same pixel limits for
 /// editor previews and final exports, including tiled primary images.
 class HeifCodec {
   const HeifCodec();
 
-  Future<Uint8List> convert(
+  Future<Uint8List?> convert(
     Uint8List bytes,
     int quality,
-    int maxLongEdge,
-  ) async {
-    if (Platform.isLinux) {
-      return compress(await _decodeLinux(bytes), quality, maxLongEdge);
-    }
+    int maxLongEdge, {
+    required bool includeTransparent,
+  }) async {
+    final alpha = _declaresAlpha(bytes);
+    if (alpha && !includeTransparent) return null;
+    return _compress(
+      await decodePixels(bytes),
+      quality,
+      maxLongEdge,
+      includeTransparent: includeTransparent,
+      expectsAlpha: alpha,
+    );
+  }
+
+  Future<HeifPixels> decodePixels(Uint8List bytes) async {
+    if (Platform.isLinux) return _decodeLinux(bytes);
     final image = await _decodeBuffer(
       await ui.ImmutableBuffer.fromUint8List(bytes),
     );
     try {
-      return await jpeg(image, quality, maxLongEdge);
+      return await _pixels(image);
     } finally {
       image.dispose();
     }
   }
 
   Future<ui.Image> decode(File file, {int? maxEdge}) async {
-    if (await file.length() > ToolImage.maxFileBytes) {
+    final handle = await file.open();
+    final Uint8List bytes;
+    try {
+      bytes = await handle.read(ToolImage.maxFileBytes + 1);
+    } finally {
+      await handle.close();
+    }
+    if (bytes.length > ToolImage.maxFileBytes) {
       throw const FormatException('HEIF file too large');
     }
+    final alpha = _declaresAlpha(bytes);
     if (Platform.isLinux) {
-      final handle = await file.open();
-      final Uint8List bytes;
-      try {
-        bytes = await handle.read(ToolImage.maxFileBytes + 1);
-      } finally {
-        await handle.close();
-      }
       final pixels = await _decodeLinux(bytes, premultiply: true);
+      if (alpha && !_hasTransparency(pixels.rgba)) throw _lostAlpha;
       return _decodeBuffer(
         await ui.ImmutableBuffer.fromUint8List(pixels.rgba),
         raw: pixels,
         maxEdge: maxEdge,
       );
     }
-    return _decodeBuffer(
-      await ui.ImmutableBuffer.fromFilePath(file.path),
+    final image = await _decodeBuffer(
+      await ui.ImmutableBuffer.fromUint8List(bytes),
       maxEdge: maxEdge,
     );
+    try {
+      if (alpha && !_hasTransparency((await _pixels(image)).rgba)) {
+        throw _lostAlpha;
+      }
+      return image;
+    } catch (_) {
+      image.dispose();
+      rethrow;
+    }
   }
 
   Future<ui.Image> _decodeBuffer(
@@ -81,7 +104,7 @@ class HeifCodec {
         targetWidth: math.max(1, (descriptor.width * scale).round()),
         targetHeight: math.max(1, (descriptor.height * scale).round()),
       );
-      if (codec.frameCount != 1) throw const FormatException('HEIF sequence');
+      // Sequence uploads require opt-in upstream. Like GIF, keep frame zero.
       return (await codec.getNextFrame()).image;
     } finally {
       codec?.dispose();
@@ -90,21 +113,43 @@ class HeifCodec {
     }
   }
 
-  Future<Uint8List> jpeg(ui.Image image, int quality, int maxLongEdge) async {
+  Future<HeifPixels> _pixels(ui.Image image) async {
     final bytes = await image.toByteData(
       format: ui.ImageByteFormat.rawStraightRgba,
     );
     if (bytes == null) throw const FormatException('Missing HEIF pixels');
-    final pixels = (
+    return (
       width: image.width,
       height: image.height,
       rgba: Uint8List.sublistView(bytes),
     );
-    return compress(pixels, quality, maxLongEdge);
   }
 
-  Future<Uint8List> compress(HeifPixels pixels, int quality, int maxLongEdge) =>
-      Isolate.run(() => encode(pixels, quality, maxLongEdge));
+  Future<Uint8List?> jpeg(
+    ui.Image image,
+    int quality,
+    int maxLongEdge, {
+    required bool includeTransparent,
+  }) async {
+    return _compress(
+      await _pixels(image),
+      quality,
+      maxLongEdge,
+      includeTransparent: includeTransparent,
+    );
+  }
+
+  Future<Uint8List?> _compress(
+    HeifPixels pixels,
+    int quality,
+    int maxLongEdge, {
+    required bool includeTransparent,
+    bool expectsAlpha = false,
+  }) => Isolate.run(() {
+    if (expectsAlpha && !_hasTransparency(pixels.rgba)) throw _lostAlpha;
+    if (!includeTransparent && _hasTransparency(pixels.rgba)) return null;
+    return encode(pixels, quality, maxLongEdge);
+  });
 
   Uint8List encode(HeifPixels pixels, int quality, int maxLongEdge) {
     final image = img.Image.fromBytes(
@@ -126,6 +171,50 @@ class HeifCodec {
 }
 
 typedef HeifPixels = ({int width, int height, Uint8List rgba});
+
+const _lostAlpha = FormatException('HEIF decoder lost source alpha');
+
+bool _hasTransparency(Uint8List rgba) {
+  for (var i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] != 255) return true;
+  }
+  return false;
+}
+
+// Flutter exposes no source alpha flag. Look for the standard alpha type
+// on auxiliary items (auxC, including individual tiles) or tracks (auxi).
+// Depth and gain maps use different types. Never infer alpha from the mere
+// presence of auxiliary images or assume an opaque decode is trustworthy.
+bool _declaresAlpha(Uint8List bytes) {
+  const types = [
+    'urn:mpeg:hevc:2015:auxid:1\x00',
+    'urn:mpeg:avc:2015:auxid:1\x00',
+    'urn:mpeg:mpegB:cicp:systems:auxiliary:alpha\x00',
+  ];
+  for (
+    var i = bytes.indexOf(0x61);
+    i >= 0 && i + 8 < bytes.length;
+    i = bytes.indexOf(0x61, i + 1)
+  ) {
+    if (bytes[i + 1] != 0x75 ||
+        bytes[i + 2] != 0x78 ||
+        (bytes[i + 3] != 0x43 && bytes[i + 3] != 0x69)) {
+      continue;
+    }
+    // The full box version and flags precede the NUL-terminated type.
+    final extended =
+        i >= 4 && ByteData.sublistView(bytes).getUint32(i - 4) == 1;
+    final start = i + (extended ? 16 : 8);
+    for (final type in types) {
+      final end = start + type.length;
+      if (end <= bytes.length &&
+          String.fromCharCodes(bytes, start, end) == type) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 void _checkSize(int width, int height) {
   if (width <= 0 ||
@@ -161,8 +250,12 @@ Future<HeifPixels> _decodeLinux(
         '-limit', 'map', '0',
         '-limit', 'disk', '0',
         '-limit', 'list-length', '2',
-        '-define', 'heic:primary-image=true',
-        'HEIC:-',
+        if (isHeifMime(sniffMimeFromBytes(input))) ...[
+          '-define',
+          'heic:primary-image=true',
+          'HEIC:-',
+        ] else
+          'HEIC:-[0]',
         '-colorspace', 'sRGB',
         '-type', 'TrueColorAlpha',
         // Flutter's raw descriptor expects premultiplied RGBA. Downsize

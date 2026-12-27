@@ -1127,44 +1127,46 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
   Widget _stage(bool typing) {
     if (_failed.contains(_image.id)) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(LucideIcons.imageOff, color: Colors.white54, size: 40),
-            const SizedBox(height: 16),
-            Text(
-              _l.imageEditorProcessFailed,
-              style: const TextStyle(color: Colors.white70),
-            ),
-            if (isHeifMime(
-              inferMediaMimeFromSource(_image.sourcePath ?? _image.path),
-            ))
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
-                ),
-                child: Text(
-                  _l.imageEditorHeifHint,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
-                ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(LucideIcons.imageOff, color: Colors.white54, size: 40),
+              const SizedBox(height: 16),
+              Text(
+                _l.imageEditorProcessFailed,
+                style: const TextStyle(color: Colors.white70),
               ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _button(_l.imageEditorRemove, _remove),
-                const SizedBox(width: 12),
-                _button(
-                  _l.imageEditorRetry,
-                  _loading.contains(_image.id) ? null : _retry,
-                  fill: const Color(0x29ffffff),
-                  busy: _loading.contains(_image.id),
+              if (isHeifFamilyMime(
+                inferMediaMimeFromSource(_image.sourcePath ?? _image.path),
+              ))
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  child: Text(
+                    _l.imageEditorHeifHint,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                 ),
-              ],
-            ),
-          ],
+              const SizedBox(height: 16),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _button(_l.imageEditorRemove, _remove),
+                  const SizedBox(width: 12),
+                  _button(
+                    _l.imageEditorRetry,
+                    _loading.contains(_image.id) ? null : _retry,
+                    fill: const Color(0x29ffffff),
+                    busy: _loading.contains(_image.id),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     }

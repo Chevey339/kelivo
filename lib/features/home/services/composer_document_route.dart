@@ -12,6 +12,7 @@ import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/mcp_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/workspace_provider.dart';
+import '../../../core/services/api/providers/claude/claude_history.dart';
 import '../../../core/services/api/builtin_tools.dart' show BuiltInToolsHelper;
 import '../../../core/services/mcp/mcp_tool_service.dart';
 import '../../../core/services/chat/document_text_extractor.dart';
@@ -20,6 +21,7 @@ import '../../../core/utils/multimodal_input_utils.dart';
 import 'built_in_tool_names.dart';
 
 typedef ComposerDocumentRoute = ({
+  bool claudeImages,
   bool workspaceBound,
   bool workspaceFiles,
   bool nativePdf,
@@ -27,6 +29,7 @@ typedef ComposerDocumentRoute = ({
   int textLimitBytes,
 });
 const regularDocumentRoute = (
+  claudeImages: false,
   workspaceBound: false,
   workspaceFiles: false,
   nativePdf: false,
@@ -99,6 +102,10 @@ ComposerDocumentRoute resolveComposerDocumentRoute(
     }
   }
   return (
+    claudeImages:
+        cfg != null &&
+        !settings.ocrActive &&
+        usesClaudeMessages(cfg, model.modelId!),
     workspaceBound: workspace != null,
     workspaceFiles:
         workspace != null &&
@@ -113,10 +120,17 @@ ComposerDocumentRoute resolveComposerDocumentRoute(
 
 extension ComposerDocumentRouting on ComposerDocumentRoute {
   Future<void> validate(
-    Iterable<DocumentAttachment> documents,
+    ChatInputData input,
     DocumentExtractionCache cache,
   ) async {
-    for (final file in documents) {
+    if (claudeImages) {
+      await validateClaudeImages([
+        ...input.imagePaths,
+        for (final file in input.documents)
+          if (isImageMime(resolveDocumentAttachmentMime(file))) file.path,
+      ]);
+    }
+    for (final file in input.documents) {
       if (!needsLocalText(file)) continue;
       try {
         await cache.preview(file, textLimitBytes: textLimitBytes);

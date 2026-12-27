@@ -12841,6 +12841,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get attachmentEncodingUnrecognizedShort => 'Кодировка не распознана';
 
   @override
+  String get attachmentClaudeHeif =>
+      'Claude не поддерживает HEIC или HEIF. Включите сжатие изображений, при необходимости — в том числе прозрачных и анимированных, или прикрепите JPEG или PNG.';
+
+  @override
   String attachmentNotText(String name) {
     return '«$name» — не текстовый файл, поэтому его нельзя использовать здесь.';
   }

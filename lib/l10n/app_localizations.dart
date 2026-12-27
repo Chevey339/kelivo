@@ -22407,6 +22407,12 @@ abstract class AppLocalizations {
   /// **'Encoding unrecognized'**
   String get attachmentEncodingUnrecognizedShort;
 
+  /// Chat attachment warning before sending an unsupported HEIC or HEIF photo through the Claude protocol. Suggest enabling compression or choosing another file. No placeholders.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude can’t accept HEIC or HEIF. Enable image compression, including transparent and animated images if needed, or attach a JPEG or PNG.'**
+  String get attachmentClaudeHeif;
+
   /// Detailed composer or generation error for a binary attachment. {name} is the displayed file name.
   ///
   /// In en, this message translates to:

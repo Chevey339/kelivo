@@ -12740,6 +12740,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get attachmentEncodingUnrecognizedShort => 'Kodlama tanınamadı';
 
   @override
+  String get attachmentClaudeHeif =>
+      'Claude HEIC veya HEIF kabul etmiyor. Gerekirse şeffaf ve hareketli görseller de dahil olmak üzere görsel sıkıştırmayı etkinleştirin ya da JPEG veya PNG ekleyin.';
+
+  @override
   String attachmentNotText(String name) {
     return '“$name” bir metin dosyası değil, bu yüzden burada kullanılamaz.';
   }

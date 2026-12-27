@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../core/services/tool_image.dart';
 import '../core/utils/multimodal_input_utils.dart';
+import 'app_directories.dart';
 import 'heif_codec.dart';
 import 'svg_image_provider.dart';
 import 'upload_dedupe.dart';
@@ -41,7 +42,7 @@ class ImageCompressor {
       final length = await handle.length();
       if (length > ToolImage.maxFileBytes) {
         final header = await handle.read(mediaMimeHeaderBytes);
-        if (_requiresJpeg(header, file.path)) {
+        if (_isHeifSource(header, file.path)) {
           throw const FormatException('HEIF file too large');
         }
         await handle.setPosition(0);
@@ -143,7 +144,7 @@ class ImageCompressor {
       debugPrint('[ImageCompressor] Failed to compress $srcPath: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (originalBytes != null &&
-          !(config.enabled && _requiresJpeg(originalBytes, srcPath))) {
+          !(config.enabled && _isHeifSource(originalBytes, srcPath))) {
         try {
           return await _writeToUploadDir(
             srcPath,
@@ -165,7 +166,7 @@ class ImageCompressor {
       p.equals(File(path).absolute.parent.path, directory.absolute.path);
 
   /// Use the same single JPEG pass for a rendered HEIF edit as for import.
-  static Future<UploadWrite> storeHeifEdit(
+  static Future<UploadWrite?> storeHeifEdit(
     ui.Image image,
     Directory directory,
     ImageCompressConfig config,
@@ -174,7 +175,9 @@ class ImageCompressor {
       image,
       config.quality,
       config.maxLongEdge,
+      includeTransparent: config.includeTransparent,
     );
+    if (bytes == null) return null;
     return _writeToUploadDir(
       'edit_${DateTime.now().microsecondsSinceEpoch}.jpg',
       directory,
@@ -200,26 +203,32 @@ class ImageCompressor {
     );
   }
 
-  static bool _requiresJpeg(Uint8List bytes, String? path) {
+  static bool _isHeifSource(Uint8List bytes, String? path) {
     final mime =
         sniffMimeFromBytes(bytes) ?? inferMediaMimeFromSource(path ?? '');
     return isHeifFamilyMime(mime);
   }
 
-  /// Ordinary compression is optional. For HEIF even a tiny source or a
-  /// larger JPEG must be converted, and a failed conversion must propagate.
+  /// Eligible HEIF photos bypass the size thresholds. A policy skip keeps
+  /// the original, whereas a failed conversion must propagate to the draft.
   static Future<Uint8List?> compressBytes(
     Uint8List bytes,
     ImageCompressConfig config, {
     String? sourcePath,
   }) async {
     if (!config.enabled) return null;
-    if (_requiresJpeg(bytes, sourcePath)) {
-      if (!isHeifMime(sniffMimeFromBytes(bytes)) ||
-          bytes.length > ToolImage.maxFileBytes) {
+    if (_isHeifSource(bytes, sourcePath)) {
+      final mime = sniffMimeFromBytes(bytes);
+      if (!isHeifFamilyMime(mime) || bytes.length > ToolImage.maxFileBytes) {
         throw const FormatException('Unsupported HEIF image');
       }
-      return heifCodec.convert(bytes, config.quality, config.maxLongEdge);
+      if (!isHeifMime(mime) && !config.includeTransparent) return null;
+      return heifCodec.convert(
+        bytes,
+        config.quality,
+        config.maxLongEdge,
+        includeTransparent: config.includeTransparent,
+      );
     }
     if (bytes.lengthInBytes < kMinBytesToCompress) {
       return null;
@@ -258,8 +267,8 @@ class ImageCompressor {
       final mime = sniffMimeFromBytes(bytes);
       final heifName = isHeifFamilyMime(inferMediaMimeFromSource(originalName));
       final extension = switch (mime) {
-        'image/heic' => '.heic',
-        'image/heif' => '.heif',
+        final mime? when isHeifFamilyMime(mime) =>
+          '.${AppDirectories.extFromMime(mime)}',
         'image/jpeg' when heifName => '.jpg',
         'image/png' when heifName => '.png',
         _ => null,

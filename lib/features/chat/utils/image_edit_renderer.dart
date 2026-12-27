@@ -64,7 +64,7 @@ class ImageEditRenderer {
   );
 
   static Future<ui.Image> decode(String path, {int? maxEdge}) async {
-    if (isHeifMime(await sniffMimeFromFile(path))) {
+    if (isHeifFamilyMime(await sniffMimeFromFile(path))) {
       return const HeifCodec().decode(File(path), maxEdge: maxEdge);
     }
     return _decodePlatform(path, maxEdge);
@@ -156,7 +156,7 @@ class ImageEditRenderer {
       return result;
     }
     final detected = await sniffMimeFromFile(sourcePath);
-    final heif = isHeifMime(detected);
+    final heif = isHeifFamilyMime(detected);
     if (config.enabled &&
         !heif &&
         isHeifFamilyMime(detected ?? inferMediaMimeFromSource(sourcePath))) {
@@ -185,22 +185,31 @@ class ImageEditRenderer {
       ).paint(Canvas(recorder), Size(width.toDouble(), height.toDouble()));
       picture = recorder.endRecording();
       rendered = await picture.toImage(width, height);
-      if (heif && config.enabled) {
-        return await ImageCompressor.storeHeifEdit(rendered, directory, config);
+      if (heif &&
+          config.enabled &&
+          (isHeifMime(detected) || config.includeTransparent)) {
+        final jpeg = await ImageCompressor.storeHeifEdit(
+          rendered,
+          directory,
+          config,
+        );
+        if (jpeg != null) return jpeg;
+        // An explicit edit must be saved, but flattening was not requested.
+        // Fall through to the same lossless PNG path as transparent artwork.
       }
       final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) {
         throw const FileSystemException('Image encoding failed');
       }
       var bytes = data.buffer.asUint8List();
-      final jpeg =
-          heif ||
-          [
-            '.jpg',
-            '.jpeg',
-            '.heic',
-            '.heif',
-          ].contains(p.extension(sourcePath).toLowerCase());
+      final jpeg = heif
+          ? !config.enabled
+          : [
+              '.jpg',
+              '.jpeg',
+              '.heic',
+              '.heif',
+            ].contains(p.extension(sourcePath).toLowerCase());
       bytes = await compute(jpeg ? _encodeJpeg : _encodePng, bytes);
       return await ImageCompressor.storeEncodedImage(
         'edit_${DateTime.now().microsecondsSinceEpoch}.${jpeg ? 'jpg' : 'png'}',

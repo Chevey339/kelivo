@@ -468,6 +468,7 @@ void main() {
       await tester.pump();
       expect(find.text('「稿.txt」无法识别这个文本的编码，可以另存为 UTF-8 后重发'), findsOneWidget);
       await mount((
+        claudeImages: false,
         workspaceBound: true,
         workspaceFiles: true,
         nativePdf: false,
@@ -489,6 +490,7 @@ void main() {
       await _waitForAttachment(tester, () => _sendEnabled(tester));
       expect(find.text('将只发送开头'), findsNothing);
       await mount((
+        claudeImages: false,
         workspaceBound: false,
         workspaceFiles: false,
         nativePdf: false,

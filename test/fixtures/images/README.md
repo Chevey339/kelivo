@@ -12,6 +12,14 @@ under a transparent half. `resize-alpha.heic` alternates opaque white and
 transparent black columns. `partial-alpha.heic` contains a uniform
 half-transparent color for the editor's premultiplied pixel path.
 
+`sequence.heics` is a two-frame sequence of solid 96×96 blue and yellow
+images made with `heif-enc -S`. With compression of transparent and animated
+images enabled, only the first frame should be sent.
+
+On macOS run `flutter test test/utils/heif_upload_test.dart test/core/services/media/heif_reference_test.dart`
+to exercise the platform decoder and generation store. With opt-in enabled,
+a decoder that discards auxiliary alpha must produce a recoverable failure.
+
 Run the Linux pixel tests with ImageMagick 7 and its HEIC (libheif) delegate
 available on PATH.
 

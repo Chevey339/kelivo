@@ -6743,6 +6743,10 @@
   "@attachmentEncodingUnrecognizedShort": {
     "description": "Short error label on a composer attachment card when its text encoding cannot be recognized."
   },
+  "attachmentClaudeHeif": "Claude can’t accept HEIC or HEIF. Enable image compression, including transparent and animated images if needed, or attach a JPEG or PNG.",
+  "@attachmentClaudeHeif": {
+    "description": "Chat attachment warning before sending an unsupported HEIC or HEIF photo through the Claude protocol. Suggest enabling compression or choosing another file. No placeholders."
+  },
   "attachmentNotText": "“{name}” isn’t a text file, so it can’t be used here.",
   "@attachmentNotText": {
     "description": "Detailed composer or generation error for a binary attachment. {name} is the displayed file name.",

@@ -50,6 +50,8 @@ class FileUploadService {
     'bmp',
     'heic',
     'heif',
+    'heics',
+    'heifs',
     'mp4',
     'avi',
     'mkv',
@@ -157,6 +159,8 @@ class FileUploadService {
             'bmp',
             'heic',
             'heif',
+            'heics',
+            'heifs',
           ],
         );
         if (res == null || res.files.isEmpty) return;
@@ -297,8 +301,7 @@ class FileUploadService {
         lower.endsWith('.gif') ||
         lower.endsWith('.webp') ||
         lower.endsWith('.bmp') ||
-        lower.endsWith('.heic') ||
-        lower.endsWith('.heif');
+        isHeifFamilyMime(inferMediaMimeFromSource(lower));
   }
 
   /// 选取文件（图片、视频、文档等）

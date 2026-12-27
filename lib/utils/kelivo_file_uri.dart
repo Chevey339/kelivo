@@ -98,6 +98,11 @@ final class KelivoFileUri {
       '.jpg',
       '.jpeg',
       '.gif',
+      '.heic',
+      '.heif',
+      '.heics',
+      '.heifs',
+      '.avif',
       '.webp',
       '.svg',
     }.contains(ext)) {
