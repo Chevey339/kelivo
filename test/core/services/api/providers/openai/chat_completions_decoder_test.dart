@@ -1085,6 +1085,54 @@ void main() {
     );
   });
 
+  test('parallel tool calls that all report index 0 keep separate slots', () {
+    // Gemini's OpenAI-compatible stream sends each parallel call as its own
+    // chunk, every one with index 0 and a distinct id.
+    final decoder = ChatCompletionsStreamDecoder();
+    Map<String, dynamic> call(String id, String name, String args) => {
+      'tool_calls': [
+        {
+          'index': 0,
+          'id': id,
+          'type': 'function',
+          'function': {'name': name, 'arguments': args},
+        },
+      ],
+    };
+    final chunks = <StreamChunk>[
+      ...decoder
+          .accept(
+            _event(
+              _choice(delta: call('call_a', 'get_weather', '{"city":"Cairo"}')),
+            ),
+          )
+          .chunks,
+      ...decoder
+          .accept(
+            _event(
+              _choice(
+                delta: call('call_b', 'get_time', '{"tz":"Africa/Cairo"}'),
+                finishReason: 'tool_calls',
+              ),
+            ),
+          )
+          .chunks,
+    ];
+
+    expect(decoder.toolCalls.length, 2);
+    final calls = decoder.toolCalls.values.toList();
+    expect(calls[0]['id'], 'call_a');
+    expect(calls[0]['name'], 'get_weather');
+    expect(calls[0]['args'], '{"city":"Cairo"}');
+    expect(calls[1]['id'], 'call_b');
+    expect(calls[1]['name'], 'get_time');
+    expect(calls[1]['args'], '{"tz":"Africa/Cairo"}');
+    expect(chunks.whereType<ToolCallStart>().map((c) => c.id).toList(), [
+      'call_a',
+      'call_b',
+    ]);
+  });
+
   test('null streamed tool index uses the fallback slot', () {
     final decoder = ChatCompletionsStreamDecoder();
     final result = decoder.accept(
