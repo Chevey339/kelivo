@@ -204,6 +204,9 @@ namespace flutter_inappwebview_plugin
     const std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
     uint64_t pageFrameEpoch_ = 0;
     mutable std::shared_ptr<ScreenshotQueue> screenshotQueue_;
+    std::optional<int> visibilityDelegate_;
+    bool hostVisible_ = true;
+    mutable bool paused_ = false;
     float scaleFactor_ = 1.0;
     POINT lastCursorPos_ = { 0, 0 };
     VirtualKeyState virtualKeys_;
