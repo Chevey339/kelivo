@@ -16,7 +16,6 @@ import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/shared/widgets/ios_settings_rows.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -485,7 +484,7 @@ void main() {
     final row = find.byKey(const ValueKey('provider-key'));
     final field = find.descendant(of: row, matching: find.byType(TextField));
     final copy = find.byTooltip('Copy API key');
-    const androidClipboard = MethodChannel('app.clipboard');
+    const channel = SystemChannels.platform;
 
     testWidgets('receives the second tap while the keyboard opens', (
       tester,
@@ -559,14 +558,7 @@ void main() {
         await _mount(tester, config: true, width: 320);
         final writes = <String>[];
         final messenger = tester.binding.defaultBinaryMessenger;
-        final android = defaultTargetPlatform == TargetPlatform.android;
-        final channel = android ? androidClipboard : SystemChannels.platform;
         messenger.setMockMethodCallHandler(channel, (call) async {
-          if (android) {
-            expect(call.method, 'setSensitiveText');
-            writes.add(call.arguments as String);
-            return true;
-          }
           if (call.method == 'Clipboard.setData') {
             writes.add((call.arguments as Map)['text'] as String);
           }
@@ -577,10 +569,7 @@ void main() {
         expect(writes, ['sk-example-fake-key-ZZ42']);
         expect(tester.widget<TextField>(field).obscureText, isTrue);
         expect(tester.testTextInput.isVisible, isFalse);
-        expect(
-          find.text('Copied to clipboard'),
-          android ? findsNothing : findsOneWidget,
-        );
+        expect(find.text('Copied to clipboard'), findsOneWidget);
 
         await _tap(tester, find.byTooltip('Show'));
         await tester.enterText(field, '  sk-updated-key  ');
@@ -605,17 +594,18 @@ void main() {
     ) async {
       await _mount(tester, config: true);
       final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(androidClipboard, (call) async {
-        throw PlatformException(code: 'denied', message: '${call.arguments}');
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'denied', message: '${call.arguments}');
+        }
+        return null;
       });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(androidClipboard, null),
-      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       await _tap(tester, copy);
       final toast = AppSnackBarManager().activeToasts.single.notification;
       expect(toast.type, NotificationType.error);
       expect(toast.message, 'Could not copy the API key. Please try again.');
-    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+    }, variant: platforms);
   });
 
   testWidgets(

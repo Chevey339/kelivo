@@ -5,7 +5,6 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -647,17 +646,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     final key = _keyCtrl.text.trim();
     if (key.isEmpty) return;
     try {
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        // Flutter's plain-text clipboard cannot mark the preview as sensitive.
-        const clipboard = MethodChannel('app.clipboard');
-        final systemFeedback = await clipboard.invokeMethod<bool>(
-          'setSensitiveText',
-          key,
-        );
-        if (systemFeedback == true) return;
-      } else {
-        await Clipboard.setData(ClipboardData(text: key));
-      }
+      await Clipboard.setData(ClipboardData(text: key));
     } catch (_) {
       if (!mounted) return;
       showAppSnackBar(
