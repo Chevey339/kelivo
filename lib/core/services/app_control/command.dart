@@ -507,6 +507,10 @@ const settingFields = {
   'compression-model': ControlOption(
     'Compression model as provider-id::model-id. Empty clears it.',
   ),
+  'quota-remaining': ControlOption(
+    'Show remaining instead of used subscription quota across the app. Balances always show available funds.',
+    kind: ValueKind.boolean,
+  ),
   'user-avatar': ControlOption(
     'Show the user avatar in chat.',
     kind: ValueKind.boolean,
@@ -600,7 +604,13 @@ Iterable<CommandSpec> _resource(
   }
 }
 
+const keyGroupOption = ControlOption(
+  'Existing key group name or id. Use default for the implicit group.',
+  key: 'groupId',
+);
+
 const manualTopics = [
+  'provider-routing',
   'subagent',
   'rendering',
   'rendering math',
@@ -621,22 +631,57 @@ final commandSpecs = [
     actions: 'list',
     scope: {'provider': const ControlOption('Parent provider name or id.')},
   ),
-  for (final a in ['fetch', 'add', 'remove', 'enable', 'disable'])
+  for (final a in [
+    'fetch',
+    'show',
+    'add',
+    'set',
+    'remove',
+    'enable',
+    'disable',
+  ])
     CommandSpec(
       'provider models',
       a,
       target: true,
-      readOnly: a == 'fetch',
+      readOnly: a == 'fetch' || a == 'show',
       options: {
         if (a != 'fetch')
-          'model': const ControlOption('Model id in this provider.'),
+          'model': const ControlOption('Logical model id in this provider.'),
+        if (a == 'add')
+          'upstream': const ControlOption(
+            'Upstream model ID when adding a separate logical entry.',
+          ),
+        if (a == 'set' || a == 'add') ...{
+          'protocol': const ControlOption(
+            'Chat API. Auto follows the provider.',
+            kind: ValueKind.choice,
+            values: ['auto', 'openai', 'responses', 'anthropic', 'gemini'],
+          ),
+          'key-group': keyGroupOption,
+        },
       },
       help:
-          'Target is the provider name or id. Fetch discovers available models without enabling them.',
+          'Target is the provider name or id. Fetch discovers models by key group without enabling them. See kelivo help provider-routing.',
     ),
+  ..._resource(
+    'provider key-group',
+    {
+      'name': nameOption,
+      'enabled': enabledOption,
+      'price-rate': const ControlOption(
+        'Price multiplier 0–1000 or inherit for the provider rate.',
+        key: 'priceRate',
+      ),
+    },
+    scope: {'provider': const ControlOption('Parent provider name or id.')},
+    help:
+        'Keys rotate only within their group. A disabled group hides its models and blocks requests.',
+  ),
   ..._resource(
     'provider key',
     {
+      'key-group': keyGroupOption,
       'name': nameOption,
       'api-key': secretOption,
       'enabled': enabledOption,
@@ -1082,7 +1127,7 @@ class AppCommand {
       );
 
       final primary = switch (object) {
-        'provider key' => access(
+        'provider key' || 'provider key-group' => access(
           'provider',
           options['provider'],
           writing: false,
@@ -1131,7 +1176,8 @@ class AppCommand {
         ),
       };
       final accesses = [primary];
-      if (object == 'provider key' ||
+      if (object == 'provider key-group' ||
+          object == 'provider key' ||
           object == 'assistant regex' ||
           object == 'worldbook entry') {
         final mayReorder =
@@ -1151,6 +1197,11 @@ class AppCommand {
             creating: add,
             renamed: action == 'set' ? options['name'] : null,
           ),
+        );
+      }
+      if (object == 'provider models' || object == 'provider key') {
+        accesses.add(
+          access('provider key-group', null, writing: false, parent: primary),
         );
       }
       if (object == 'provider models') {

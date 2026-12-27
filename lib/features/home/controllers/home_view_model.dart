@@ -24,6 +24,7 @@ import '../../../core/models/conversation.dart';
 import '../../../core/services/chat/context_compression_service.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/models/model_spec.dart' show ChatProtocol;
 import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/logging/flutter_logger.dart';
@@ -261,7 +262,7 @@ class HomeViewModel extends ChangeNotifier {
       preview: preview,
       kind: ProviderConfig.classify(
         model.providerKey!,
-        explicitType: config.providerType,
+        explicitType: config.forModelProtocol(model.modelId!).providerType,
       ),
     );
     final estimate = await Isolate.run(job.call);
@@ -367,6 +368,13 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Called when an error occurs (UI should show snackbar).
   void Function(String error)? onError;
+  void Function(
+    String providerId,
+    String modelId,
+    ChatProtocol protocol,
+    String error,
+  )?
+  onProtocolError;
   void Function(
     ChatMessage message,
     String error,
@@ -1489,7 +1497,8 @@ class HomeViewModel extends ChangeNotifier {
       final model = chatModel.modelId;
       if (provider == null || model == null) throw StateError('no_model');
       final config =
-          activeGeneration?.config ?? settings.getProviderConfig(provider);
+          activeGeneration?.config ??
+          settings.getProviderConfig(provider).forModelProtocol(model);
       Future<ContextAssemblyPreview> prepare(CompressionSelection selection) =>
           _messageGenerationService.previewContextAssembly(
             conversationId: conversationId,
@@ -1505,7 +1514,10 @@ class HomeViewModel extends ChangeNotifier {
       final scope = nativeCompactionScope(config);
       bool cancelled() =>
           (isCancelled?.call() ?? false) ||
-          nativeCompactionScope(settings.getProviderConfig(provider)) != scope;
+          nativeCompactionScope(
+                settings.getProviderConfig(provider).forModelProtocol(model),
+              ) !=
+              scope;
       return CompressionRequest(
         options: options,
         codex: config.oauthProvider == OAuthProvider.chatgpt,
@@ -1565,8 +1577,12 @@ class HomeViewModel extends ChangeNotifier {
     final provider = model.providerKey;
     final modelId = model.modelId;
     if (provider == null || modelId == null) throw StateError('no_model');
-    final config = settings.getProviderConfig(provider);
-    if (!config.enabled || config.disabledModels.contains(modelId)) {
+    final config = settings
+        .getProviderConfig(provider)
+        .forModelProtocol(modelId);
+    if (!config.enabled ||
+        config.disabledModels.contains(modelId) ||
+        !config.isModelGroupEnabled(modelId)) {
       throw StateError('no_model');
     }
     if (preferences.providerId != null &&
@@ -1618,7 +1634,9 @@ class HomeViewModel extends ChangeNotifier {
               chatModel.providerKey!,
               explicitType:
                   (activeGeneration?.config ??
-                          settings.getProviderConfig(chatModel.providerKey!))
+                          settings
+                              .getProviderConfig(chatModel.providerKey!)
+                              .forModelProtocol(chatModel.modelId!))
                       .providerType,
             ),
       model: '$provider / $modelId',

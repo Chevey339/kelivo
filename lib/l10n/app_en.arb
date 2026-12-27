@@ -2525,6 +2525,220 @@
   "@providerDetailDisabled": {
     "description": "Provider details. Status under the provider name when disabled."
   },
+  "providerQuotaTitle": "Quota and balance",
+  "@providerQuotaTitle": {
+    "description": "Provider detail entry, statistics card and query settings page title. Quota is the subscription allowance, balance is money."
+  },
+  "providerQuotaSubscription": "Subscription quota",
+  "@providerQuotaSubscription": {
+    "description": "Title above subscription allowance windows on provider and account cards."
+  },
+  "providerQuotaEnable": "Check quota and balance",
+  "@providerQuotaEnable": {
+    "description": "Per-provider switch for usage lookup and low quota reminders."
+  },
+  "providerQuotaEnableHint": "Show in the model picker and warn in chat when low.",
+  "@providerQuotaEnableHint": {
+    "description": "Subtitle of the query switch describing where results appear."
+  },
+  "providerQuotaMethod": "Query method",
+  "@providerQuotaMethod": {
+    "description": "Provider query settings row for choosing automatic detection or a custom request."
+  },
+  "providerQuotaAutomatic": "Automatic · {provider}",
+  "@providerQuotaAutomatic": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    },
+    "description": "Query method for a recognized service. provider is the official service name or detected relay type."
+  },
+  "providerQuotaCustom": "Custom request",
+  "@providerQuotaCustom": {
+    "description": "Query method for manually specifying an endpoint, headers and response path."
+  },
+  "providerQuotaHost": "Recognized by API Base URL. The query sends the API key only to {host}.",
+  "@providerQuotaHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    },
+    "description": "Provider settings privacy hint. host is the fixed HTTPS host receiving the query."
+  },
+  "providerQuotaSameHost": "Use HTTPS and the same host as the API Base URL.",
+  "@providerQuotaSameHost": {
+    "description": "Validation message when a balance request would send credentials outside the configured provider."
+  },
+  "providerQuotaDetect": "Detect once",
+  "@providerQuotaDetect": {
+    "description": "Action in relay settings to try known usage endpoints once."
+  },
+  "providerQuotaUnknown": "Check whether this relay supports balance queries.",
+  "@providerQuotaUnknown": {
+    "description": "Invitation on unknown provider cards before any relay probes have been made."
+  },
+  "providerQuotaRelay": "The relay reports this balance. Check its dashboard for details.",
+  "@providerQuotaRelay": {
+    "description": "Footnote under a detected relay balance."
+  },
+  "providerQuotaNoApi": "No supported query endpoint found.",
+  "@providerQuotaNoApi": {
+    "description": "Relay detection returned no usable endpoint."
+  },
+  "providerQuotaVisit": "Open dashboard",
+  "@providerQuotaVisit": {
+    "description": "Opens the provider website from quota details."
+  },
+  "providerQuotaInvalidKey": "Invalid API key. Check your key.",
+  "@providerQuotaInvalidKey": {
+    "description": "Usage lookup failed because the API key was rejected."
+  },
+  "providerQuotaNoSubscription": "This key has no OpenCode Go subscription.",
+  "@providerQuotaNoSubscription": {
+    "description": "Message specific to a forbidden request for OpenCode Go usage."
+  },
+  "providerQuotaOffline": "Could not connect. Will update when back online.",
+  "@providerQuotaOffline": {
+    "description": "Offline status below the last known provider usage."
+  },
+  "providerQuotaInvalidResponse": "Could not read usage. The API response may have changed.",
+  "@providerQuotaInvalidResponse": {
+    "description": "Shown when a provider response cannot be parsed safely."
+  },
+  "providerQuotaAt": "Data from {time}",
+  "@providerQuotaAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    },
+    "description": "Stale reading timestamp after a failed refresh. time is the local date or time."
+  },
+  "providerQuotaJustNow": "Just updated",
+  "@providerQuotaJustNow": {
+    "description": "Status when provider data was refreshed within the last minute."
+  },
+  "providerQuotaUsed": "Used",
+  "@providerQuotaUsed": {
+    "description": "Plain text toggle on the quota card when showing the amount already consumed."
+  },
+  "providerQuotaRemaining": "Remaining",
+  "@providerQuotaRemaining": {
+    "description": "Plain text toggle on the quota card when showing the unused allowance."
+  },
+  "providerQuotaWeek": "Weekly",
+  "@providerQuotaWeek": {
+    "description": "Short label on the weekly subscription window."
+  },
+  "providerQuotaMonth": "Monthly",
+  "@providerQuotaMonth": {
+    "description": "Short label on the monthly subscription window."
+  },
+  "providerQuotaHours": "{count}h",
+  "@providerQuotaHours": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    },
+    "description": "Short quota window label. count is a number of hours."
+  },
+  "providerQuotaNotStarted": "Timer not started",
+  "@providerQuotaNotStarted": {
+    "description": "The rolling allowance starts only with the first request."
+  },
+  "providerQuotaResets": "Resets {time}",
+  "@providerQuotaResets": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    },
+    "description": "Quota reset at local time. time is a clock time, weekday plus time or date."
+  },
+  "providerQuotaInMinutes": "Resets in {minutes} min",
+  "@providerQuotaInMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    },
+    "description": "Relative quota reset. minutes is time remaining in minutes."
+  },
+  "providerQuotaInHours": "Resets in {hours}h {minutes}m",
+  "@providerQuotaInHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    },
+    "description": "Relative quota reset. hours and minutes form a local countdown."
+  },
+  "providerQuotaDue": "Reset pending",
+  "@providerQuotaDue": {
+    "description": "The last reported quota reset has passed and the next result is not available yet."
+  },
+  "providerQuotaExhausted": "Used up",
+  "@providerQuotaExhausted": {
+    "description": "Short value for a fully consumed quota window."
+  },
+  "providerQuotaTopUp": "Paid {amount}",
+  "@providerQuotaTopUp": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    },
+    "description": "Paid part of a balance, with amount including the currency symbol."
+  },
+  "providerQuotaGift": "Bonus {amount}",
+  "@providerQuotaGift": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    },
+    "description": "Promotional part of a balance, with amount including the currency symbol."
+  },
+  "providerQuotaSwitch": "Switch model",
+  "@providerQuotaSwitch": {
+    "description": "Chat warning action that opens model selection without sending anything."
+  },
+  "providerQuotaContinue": "Switch model and retry",
+  "@providerQuotaContinue": {
+    "description": "Quota failure card action. The user selects a model before resending the original question."
+  },
+  "providerQuotaEmpty": "{provider} is out of quota",
+  "@providerQuotaEmpty": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    },
+    "description": "Failed response card title. provider names the service that rejected the request."
+  },
+  "providerQuotaInsufficient": "Insufficient balance on {provider}",
+  "@providerQuotaInsufficient": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    },
+    "description": "Failed response card title. provider is the service that requires a top-up."
+  },
+  "providerQuotaTryLater": "Try again later or choose another model.",
+  "@providerQuotaTryLater": {
+    "description": "Quota failure card when no reliable reset time is known."
+  },
+  "providerQuotaRaw": "Original error",
+  "@providerQuotaRaw": {
+    "description": "Expandable section containing the original error on a quota failure card."
+  },
   "providerDetailBalanceOff": "Off",
   "@providerDetailBalanceOff": {
     "description": "Provider details. Value on the account balance row when balance queries are disabled."
@@ -27614,7 +27828,11 @@
   "subagentGroupWorking": "{count, plural, =1{1 subtask} other{{count} subtasks}}",
   "@subagentGroupWorking": {
     "description": "Title of the delegation step while some subtasks are still running, queued or awaiting approval.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "@subagentDescription": {
     "description": "Field label for the short description that helps a parent choose a subagent."
@@ -27646,7 +27864,11 @@
   "subagentModelChoicesCount": "{count, plural, =0{None} other{{count} selected}}",
   "@subagentModelChoicesCount": {
     "description": "Value on the model picker row in delegation settings. {count} is the number of selected, available chat models for explicit overrides. Zero means overrides are disabled.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "modelSelectSheetClearSelection": "Clear",
   "@modelSelectSheetClearSelection": {
@@ -27689,7 +27911,11 @@
   "subagentFailedCount": "{count, plural, =1{1 failed} other{{count} failed}}",
   "@subagentFailedCount": {
     "description": "Status at the right of the delegation timeline header when some subtasks failed. Count is the number of failed subtasks.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "@subagentFailed": {
     "description": "Subtask row status after an unsuccessful model request."
@@ -27877,6 +28103,205 @@
   "chatArchiveOpenHint": "Restore this chat in Settings → Archived chats to open it.",
   "@chatArchiveOpenHint": {
     "description": "Shown when a link to a favorite, image or file points to an archived chat. The user must restore it before viewing the original message."
+  },
+  "modelApiProtocol": "API protocol",
+  "@modelApiProtocol": {
+    "description": "Basic model settings and the provider bulk edit action. Wire format for chat requests."
+  },
+  "modelProtocolAuto": "Auto · Follow provider",
+  "@modelProtocolAuto": {
+    "description": "Protocol picker option to use the provider default."
+  },
+  "modelProtocolHint": "Uses the provider default unless you select another API at the same address.",
+  "@modelProtocolHint": {
+    "description": "Explanation under API protocol in basic model settings."
+  },
+  "modelProtocolSupported": "Listed by relay",
+  "@modelProtocolSupported": {
+    "description": "Badge for an API declared by the relay server in its model list."
+  },
+  "modelProtocolSupportHint": "Listed APIs may depend on your key group. Check the connection before use.",
+  "@modelProtocolSupportHint": {
+    "description": "Footer of model protocol picker about relay claims."
+  },
+  "modelProtocolFromRelay": "Use the relay’s declarations",
+  "@modelProtocolFromRelay": {
+    "description": "Batch protocol action. Only applies to models with a declared native API."
+  },
+  "modelProtocolApplied": "{count, plural, =1{Set the API for one model using the relay’s declaration} other{Set the API for {count} models using relay declarations}}",
+  "@modelProtocolApplied": {
+    "description": "Undo notice after setting protocols from model list. count is the number changed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolUpdated": "{count, plural, =1{Updated the API for one model} other{Updated the API for {count} models}}",
+  "@modelProtocolUpdated": {
+    "description": "Undo notice after manual batch protocol change. count is the number changed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolDefaultHint": "This is the default API. You can choose a different API in each model’s settings.",
+  "@modelProtocolDefaultHint": {
+    "description": "Provider connection settings explanation when no protocol differs."
+  },
+  "modelProtocolDifferent": "This is the default API. {count, plural, =1{One model uses a different API.} other{{count} models use a different API.}}",
+  "@modelProtocolDifferent": {
+    "description": "Provider connection settings, count is the number of models using another protocol.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolFailure": "This model uses a custom {protocol} API. Check that the address supports it.",
+  "@modelProtocolFailure": {
+    "description": "Connection test failure next to reset. protocol is an API name.",
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "modelProtocolReset": "Switch back to Auto",
+  "@modelProtocolReset": {
+    "description": "Action to clear the model API protocol override after a connection failure."
+  },
+  "modelProtocolUrl": "Request URL",
+  "@modelProtocolUrl": {
+    "description": "Label before the resolved URL in the model editor."
+  },
+  "keyGroupTitle": "Key group",
+  "@keyGroupTitle": {
+    "description": "Group of API keys used for this model or key, in settings."
+  },
+  "keyGroupDefault": "Default group",
+  "@keyGroupDefault": {
+    "description": "Label for keys and models without a custom key group."
+  },
+  "keyGroupNew": "New group",
+  "@keyGroupNew": {
+    "description": "Action in the API key editor to create another group."
+  },
+  "keyGroupSettings": "Group settings",
+  "@keyGroupSettings": {
+    "description": "Title for editing the name, price and availability of a group of API keys."
+  },
+  "keyGroupName": "Group name",
+  "@keyGroupName": {
+    "description": "Text field in the API key group editor."
+  },
+  "keyGroupRateHint": "Only affects cost estimates. Leave blank to use the provider rate.",
+  "@keyGroupRateHint": {
+    "description": "Help below the price multiplier field in API key group settings. An empty value inherits the provider rate."
+  },
+  "keyGroupEnabled": "Enable group",
+  "@keyGroupEnabled": {
+    "description": "Switch in API key group settings."
+  },
+  "keyGroupEnabledHint": "When off, this group’s models are hidden in the model picker.",
+  "@keyGroupEnabledHint": {
+    "description": "Help for the API key group enabled switch."
+  },
+  "keyGroupHint": "Keys rotate within a group. Put keys with different prices in separate groups.",
+  "@keyGroupHint": {
+    "description": "Help below the group selector when adding API keys."
+  },
+  "keyGroupSummary": "{models, plural, =1{1 model} other{{models} models}} · {keys, plural, =1{1 key} other{{keys} keys}}",
+  "@keyGroupSummary": {
+    "description": "API key group header. models counts configured models, keys counts keys in this group.",
+    "placeholders": {
+      "models": {
+        "type": "int"
+      },
+      "keys": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupInUse": "Move or remove the keys and models before deleting this group. Models using it: {count}.",
+  "@keyGroupInUse": {
+    "description": "Deletion unavailable in API key group editor. count is the model count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupNoModel": "Add a model to {group} before testing its keys.",
+  "@keyGroupNoModel": {
+    "description": "Key test skipped. group names the API key group without a model.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupUnavailable": "No available API key in {group}. Check the group and its keys.",
+  "@keyGroupUnavailable": {
+    "description": "Request error. group names the selected API key group.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupAll": "All groups",
+  "@keyGroupAll": {
+    "description": "Filter in model discovery that shows every API key group."
+  },
+  "keyGroupSearch": "Search models, providers or key groups",
+  "@keyGroupSearch": {
+    "description": "Model selector search hint for providers with API key groups."
+  },
+  "keyGroupFetchFailed": "Couldn’t load the model list for {group}, so it’s missing below.",
+  "@keyGroupFetchFailed": {
+    "description": "Model discovery partial failure. group names the missing API key group.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupKept": "{count, plural, =1{You can still use the model you added earlier.} other{You can still use the {count} models you added earlier.}}",
+  "@keyGroupKept": {
+    "description": "Partial failure detail in discovery. count is the number of previously added models still available.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupSplitTitle": "Split these keys into {count} groups?",
+  "@keyGroupSplitTitle": {
+    "description": "Suggestion in model discovery. count is the number of different model lists.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupSplitHint": "Keys in {group} returned different model lists. Rotating them together can cause failures. Existing models will go to the first matching group.",
+  "@keyGroupSplitHint": {
+    "description": "Explanation of a proposed split. group is the current API key group name.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupSplit": "Split keys",
+  "@keyGroupSplit": {
+    "description": "Accept suggested API key grouping in model discovery."
+  },
+  "keyGroupKeep": "Keep together",
+  "@keyGroupKeep": {
+    "description": "Decline suggested API key grouping until the keys change."
   },
   "todoLocalToolTitle": "Task list",
   "@todoLocalToolTitle": {

@@ -4558,6 +4558,145 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerDetailDisabled => '已停用';
 
   @override
+  String get providerQuotaTitle => '额度与余额';
+
+  @override
+  String get providerQuotaSubscription => '订阅额度';
+
+  @override
+  String get providerQuotaEnable => '查询额度与余额';
+
+  @override
+  String get providerQuotaEnableHint => '显示在模型选择器，快用完时在对话里提醒。';
+
+  @override
+  String get providerQuotaMethod => '查询方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自动 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自定义查询';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根据 API Base URL 自动识别。查询时 API Key 只发给 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '请使用 HTTPS，域名需与 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '检测一次';
+
+  @override
+  String get providerQuotaUnknown => '还不知道这个中转站能不能查';
+
+  @override
+  String get providerQuotaRelay => '数字由中转站提供，以它的后台为准。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支持的查询接口';
+
+  @override
+  String get providerQuotaVisit => '打开控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 无效，请检查密钥。';
+
+  @override
+  String get providerQuotaNoSubscription => '这个 Key 没有 OpenCode Go 订阅。';
+
+  @override
+  String get providerQuotaOffline => '没连上网络，联网后自动更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '无法读取额度或余额，接口返回格式可能已变更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的数据';
+  }
+
+  @override
+  String get providerQuotaJustNow => '刚刚更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩余';
+
+  @override
+  String get providerQuotaWeek => '本周';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小时';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '还没开始计时';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢复';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分钟后恢复';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小时 $minutes 分后恢复';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '充值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '赠送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '换模型';
+
+  @override
+  String get providerQuotaContinue => '换个模型继续';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 额度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 余额不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '请稍后重试，或换个模型继续。';
+
+  @override
+  String get providerQuotaRaw => '报错原文';
+
+  @override
   String get providerDetailBalanceOff => '未开启';
 
   @override
@@ -20238,45 +20377,158 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoLocalToolTitle => '任务清单';
-
   @override
   String get todoLocalToolHelp => '多步任务时由模型维护待办清单，输入框上方显示进度。';
-
   @override
   String get todoPromptSettings => '任务清单提示词';
-
   @override
   String get todoPromptDialogTitle => '任务清单提示词';
-
   @override
   String get todoPromptDialogHint => '留空使用默认提示词；支持纯文本与 Markdown。';
-
   @override
   String get todoPromptDialogPlaceholder => '输入任务清单提示词…';
-
   @override
   String get todoPromptReset => '恢复默认';
-
   @override
   String get todoPromptCancel => '取消';
-
   @override
   String get todoPromptSave => '保存';
-
   @override
   String get todoCapsuleUntitled => '任务清单';
-
   @override
   String get todoCapsuleWaiting => '等待开始';
-
   @override
   String get todoCapsuleCancel => '取消清单';
-
   @override
   String get todoDoneCardTitle => '已完成清单';
-
   @override
   String get todoItemUnit => '项';
+
+  @override
+  String get modelApiProtocol => '接口协议';
+
+  @override
+  String get modelProtocolAuto => '自动 · 跟随供应商';
+
+  @override
+  String get modelProtocolHint => '默认跟随供应商。同一个地址还提供别的接口时，可以只给这个模型换一种。';
+
+  @override
+  String get modelProtocolSupported => '中转站支持';
+
+  @override
+  String get modelProtocolSupportHint => '中转站声明的接口不一定适用于当前 Key 分组，请以连接测试为准。';
+
+  @override
+  String get modelProtocolFromRelay => '按中转站声明设置';
+
+  @override
+  String modelProtocolApplied(int count) {
+    return '$count 个模型已按中转站声明设置接口';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    return '已修改 $count 个模型的接口';
+  }
+
+  @override
+  String get modelProtocolDefaultHint => '这是默认接口。个别模型需要别的接口时，可以在模型设置里单独指定。';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    return '这是默认接口，已有 $count 个模型使用其他接口。';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return '这个模型单独指定了 $protocol 接口，请确认当前地址支持该接口。';
+  }
+
+  @override
+  String get modelProtocolReset => '改回自动';
+
+  @override
+  String get modelProtocolUrl => '请求地址';
+
+  @override
+  String get keyGroupTitle => 'Key 分组';
+
+  @override
+  String get keyGroupDefault => '默认分组';
+
+  @override
+  String get keyGroupNew => '新建分组';
+
+  @override
+  String get keyGroupSettings => '分组设置';
+
+  @override
+  String get keyGroupName => '分组名称';
+
+  @override
+  String get keyGroupRateHint => '只影响费用统计。不填就用供应商的倍率。';
+
+  @override
+  String get keyGroupEnabled => '启用此分组';
+
+  @override
+  String get keyGroupEnabledHint => '关掉后，它的模型不出现在选模型的列表里。';
+
+  @override
+  String get keyGroupHint => '同一分组的 Key 轮换使用。价格不同的 Key 请放进不同分组，不会混用。';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    return '$models 个模型 · $keys 个 Key';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return '删除分组前请先移走或删除组里的 Key 和模型。当前有 $count 个模型在用它。';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return '请先给「$group」添加模型，再检测这个分组的 Key。';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '「$group」没有可用的 Key，请检查分组和 Key 状态。';
+  }
+
+  @override
+  String get keyGroupAll => '全部分组';
+
+  @override
+  String get keyGroupSearch => '搜索模型、供应商或分组';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '没获取到「$group」的模型列表，所以下面没有它。';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    return '你之前添加的 $count 个还在，可以照常使用。';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return '这些 Key 要分成 $count 组吗？';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '「$group」里的 Key 能用的模型不一样，混在一起轮换可能时好时坏。分开后，已添加的模型会归到第一个匹配的分组。';
+  }
+
+  @override
+  String get keyGroupSplit => '分开';
+
+  @override
+  String get keyGroupKeep => '先不分';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -24833,6 +25085,145 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get providerDetailDisabled => '已停用';
 
   @override
+  String get providerQuotaTitle => '额度与余额';
+
+  @override
+  String get providerQuotaSubscription => '订阅额度';
+
+  @override
+  String get providerQuotaEnable => '查询额度与余额';
+
+  @override
+  String get providerQuotaEnableHint => '显示在模型选择器，快用完时在对话里提醒。';
+
+  @override
+  String get providerQuotaMethod => '查询方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自动 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自定义查询';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根据 API Base URL 自动识别。查询时 API Key 只发给 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '请使用 HTTPS，域名需与 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '检测一次';
+
+  @override
+  String get providerQuotaUnknown => '还不知道这个中转站能不能查';
+
+  @override
+  String get providerQuotaRelay => '数字由中转站提供，以它的后台为准。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支持的查询接口';
+
+  @override
+  String get providerQuotaVisit => '打开控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 无效，请检查密钥。';
+
+  @override
+  String get providerQuotaNoSubscription => '这个 Key 没有 OpenCode Go 订阅。';
+
+  @override
+  String get providerQuotaOffline => '没连上网络，联网后自动更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '无法读取额度或余额，接口返回格式可能已变更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的数据';
+  }
+
+  @override
+  String get providerQuotaJustNow => '刚刚更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩余';
+
+  @override
+  String get providerQuotaWeek => '本周';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小时';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '还没开始计时';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢复';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分钟后恢复';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小时 $minutes 分后恢复';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '充值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '赠送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '换模型';
+
+  @override
+  String get providerQuotaContinue => '换个模型继续';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 额度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 余额不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '请稍后重试，或换个模型继续。';
+
+  @override
+  String get providerQuotaRaw => '报错原文';
+
+  @override
   String get providerDetailBalanceOff => '未开启';
 
   @override
@@ -40513,45 +40904,158 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get todoLocalToolTitle => '任务清单';
-
   @override
   String get todoLocalToolHelp => '多步任务时由模型维护待办清单，输入框上方显示进度。';
-
   @override
   String get todoPromptSettings => '任务清单提示词';
-
   @override
   String get todoPromptDialogTitle => '任务清单提示词';
-
   @override
   String get todoPromptDialogHint => '留空使用默认提示词；支持纯文本与 Markdown。';
-
   @override
   String get todoPromptDialogPlaceholder => '输入任务清单提示词…';
-
   @override
   String get todoPromptReset => '恢复默认';
-
   @override
   String get todoPromptCancel => '取消';
-
   @override
   String get todoPromptSave => '保存';
-
   @override
   String get todoCapsuleUntitled => '任务清单';
-
   @override
   String get todoCapsuleWaiting => '等待开始';
-
   @override
   String get todoCapsuleCancel => '取消清单';
-
   @override
   String get todoDoneCardTitle => '已完成清单';
-
   @override
   String get todoItemUnit => '项';
+
+  @override
+  String get modelApiProtocol => '接口协议';
+
+  @override
+  String get modelProtocolAuto => '自动 · 跟随供应商';
+
+  @override
+  String get modelProtocolHint => '默认跟随供应商。同一个地址还提供别的接口时，可以只给这个模型换一种。';
+
+  @override
+  String get modelProtocolSupported => '中转站支持';
+
+  @override
+  String get modelProtocolSupportHint => '中转站声明的接口不一定适用于当前 Key 分组，请以连接测试为准。';
+
+  @override
+  String get modelProtocolFromRelay => '按中转站声明设置';
+
+  @override
+  String modelProtocolApplied(int count) {
+    return '$count 个模型已按中转站声明设置接口';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    return '已修改 $count 个模型的接口';
+  }
+
+  @override
+  String get modelProtocolDefaultHint => '这是默认接口。个别模型需要别的接口时，可以在模型设置里单独指定。';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    return '这是默认接口，已有 $count 个模型使用其他接口。';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return '这个模型单独指定了 $protocol 接口，请确认当前地址支持该接口。';
+  }
+
+  @override
+  String get modelProtocolReset => '改回自动';
+
+  @override
+  String get modelProtocolUrl => '请求地址';
+
+  @override
+  String get keyGroupTitle => 'Key 分组';
+
+  @override
+  String get keyGroupDefault => '默认分组';
+
+  @override
+  String get keyGroupNew => '新建分组';
+
+  @override
+  String get keyGroupSettings => '分组设置';
+
+  @override
+  String get keyGroupName => '分组名称';
+
+  @override
+  String get keyGroupRateHint => '只影响费用统计。不填就用供应商的倍率。';
+
+  @override
+  String get keyGroupEnabled => '启用此分组';
+
+  @override
+  String get keyGroupEnabledHint => '关掉后，它的模型不出现在选模型的列表里。';
+
+  @override
+  String get keyGroupHint => '同一分组的 Key 轮换使用。价格不同的 Key 请放进不同分组，不会混用。';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    return '$models 个模型 · $keys 个 Key';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return '删除分组前请先移走或删除组里的 Key 和模型。当前有 $count 个模型在用它。';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return '请先给「$group」添加模型，再检测这个分组的 Key。';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '「$group」没有可用的 Key，请检查分组和 Key 状态。';
+  }
+
+  @override
+  String get keyGroupAll => '全部分组';
+
+  @override
+  String get keyGroupSearch => '搜索模型、供应商或分组';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '没获取到「$group」的模型列表，所以下面没有它。';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    return '你之前添加的 $count 个还在，可以照常使用。';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return '这些 Key 要分成 $count 组吗？';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '「$group」里的 Key 能用的模型不一样，混在一起轮换可能时好时坏。分开后，已添加的模型会归到第一个匹配的分组。';
+  }
+
+  @override
+  String get keyGroupSplit => '分开';
+
+  @override
+  String get keyGroupKeep => '先不分';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -45132,6 +45636,145 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get providerDetailDisabled => '已停用';
+
+  @override
+  String get providerQuotaTitle => '額度與餘額';
+
+  @override
+  String get providerQuotaSubscription => '訂閱額度';
+
+  @override
+  String get providerQuotaEnable => '查詢額度與餘額';
+
+  @override
+  String get providerQuotaEnableHint => '顯示在模型選擇器，快用完時在對話裡提醒。';
+
+  @override
+  String get providerQuotaMethod => '查詢方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自動 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自訂查詢';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根據 API Base URL 自動識別。查詢時 API Key 只會傳給 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '請使用 HTTPS，網域需與 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '偵測一次';
+
+  @override
+  String get providerQuotaUnknown => '還不知道這個中轉站能不能查';
+
+  @override
+  String get providerQuotaRelay => '數字由中轉站提供，以它的後台為準。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支援的查詢介面';
+
+  @override
+  String get providerQuotaVisit => '開啟控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 無效，請檢查金鑰。';
+
+  @override
+  String get providerQuotaNoSubscription => '這個 Key 沒有 OpenCode Go 訂閱。';
+
+  @override
+  String get providerQuotaOffline => '沒連上網路，連線後自動更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '無法讀取額度或餘額，介面回傳格式可能已變更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的資料';
+  }
+
+  @override
+  String get providerQuotaJustNow => '剛剛更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩餘';
+
+  @override
+  String get providerQuotaWeek => '本週';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小時';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '還沒開始計時';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢復';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分鐘後恢復';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小時 $minutes 分後恢復';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '儲值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '贈送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '換模型';
+
+  @override
+  String get providerQuotaContinue => '換個模型繼續';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 額度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 餘額不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '請稍後重試，或換個模型繼續。';
+
+  @override
+  String get providerQuotaRaw => '報錯原文';
 
   @override
   String get providerDetailBalanceOff => '未開啟';
@@ -60939,43 +61582,194 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get todoLocalToolTitle => '任務清單';
-
   @override
   String get todoLocalToolHelp => '多步任務時由模型維護待辦清單，輸入框上方顯示進度。';
-
   @override
   String get todoPromptSettings => '任務清單提示詞';
-
   @override
   String get todoPromptDialogTitle => '任務清單提示詞';
-
   @override
   String get todoPromptDialogHint => '留空使用預設提示詞；支援純文字與 Markdown。';
-
   @override
   String get todoPromptDialogPlaceholder => '輸入任務清單提示詞…';
-
   @override
   String get todoPromptReset => '恢復預設';
-
   @override
   String get todoPromptCancel => '取消';
-
   @override
   String get todoPromptSave => '儲存';
-
   @override
   String get todoCapsuleUntitled => '任務清單';
-
   @override
   String get todoCapsuleWaiting => '等待開始';
-
   @override
   String get todoCapsuleCancel => '取消清單';
-
   @override
   String get todoDoneCardTitle => '已完成清單';
-
   @override
   String get todoItemUnit => '項';
+
+  @override
+  String get modelApiProtocol => 'API 協定';
+
+  @override
+  String get modelProtocolAuto => '自動 · 跟隨供應商';
+
+  @override
+  String get modelProtocolHint => '預設跟隨供應商。同一個位址還提供其他 API 時，可以只給這個模型換一種。';
+
+  @override
+  String get modelProtocolSupported => '中轉站支援';
+
+  @override
+  String get modelProtocolSupportHint =>
+      '中轉站聲明的 API 不一定適用於目前的 Key 分組，請以連線測試為準。';
+
+  @override
+  String get modelProtocolFromRelay => '依中轉站聲明設定';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已按中轉站宣告為 $count 個模型設定 API',
+      one: '已按中轉站宣告為 1 個模型設定 API',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已更新 $count 個模型的 API',
+      one: '已更新 1 個模型的 API',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      '這是預設 API。個別模型需要其他 API 時，可以在模型設定裡單獨指定。';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '有 $count 個模型使用不同的 API。',
+      one: '有 1 個模型使用不同的 API。',
+    );
+    return '這是預設 API。$_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return '這個模型單獨指定了 $protocol API，請確認目前位址支援該 API。';
+  }
+
+  @override
+  String get modelProtocolReset => '改回自動';
+
+  @override
+  String get modelProtocolUrl => '請求位址';
+
+  @override
+  String get keyGroupTitle => 'Key 分組';
+
+  @override
+  String get keyGroupDefault => '預設分組';
+
+  @override
+  String get keyGroupNew => '新增分組';
+
+  @override
+  String get keyGroupSettings => '分組設定';
+
+  @override
+  String get keyGroupName => '分組名稱';
+
+  @override
+  String get keyGroupRateHint => '僅影響費用估算。留空則使用供應商的倍率。';
+
+  @override
+  String get keyGroupEnabled => '啟用此分組';
+
+  @override
+  String get keyGroupEnabledHint => '關閉後，它的模型不會出現在選模型的清單裡。';
+
+  @override
+  String get keyGroupHint => '同一分組的 Key 輪換使用。價格不同的 Key 請放進不同分組，不會混用。';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models 個模型',
+      one: '1 個模型',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys 個 Key',
+      one: '1 個 Key',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return '刪除分組前請先移走或刪除組裡的 Key 和模型。目前有 $count 個模型在使用它。';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return '請先為「$group」新增模型，再檢測這個分組的 Key。';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '「$group」沒有可用的 Key，請檢查分組和 Key 狀態。';
+  }
+
+  @override
+  String get keyGroupAll => '全部分組';
+
+  @override
+  String get keyGroupSearch => '搜尋模型、供應商或分組';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '沒取得「$group」的模型清單，所以下面沒有它。';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '你先前新增的 $count 個模型仍可使用。',
+      one: '你先前新增的模型仍可使用。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return '這些 Key 要分成 $count 組嗎？';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '「$group」裡的 Key 能用的模型不一樣，混在一起輪換可能時好時壞。分開後，已新增的模型會歸到第一個符合的分組。';
+  }
+
+  @override
+  String get keyGroupSplit => '分開';
+
+  @override
+  String get keyGroupKeep => '先不分';
 }

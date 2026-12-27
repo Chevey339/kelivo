@@ -595,7 +595,7 @@ class _FetchModelContent extends StatelessWidget {
       highlight,
     );
     final id = _label(
-      model.id,
+      model.upstreamId,
       TextStyle(
         fontSize: 11,
         height: 14 / 11,
@@ -604,7 +604,9 @@ class _FetchModelContent extends StatelessWidget {
       ),
       highlight,
     );
-    final showId = model.id != model.displayName;
+    final showId =
+        model.upstreamId != model.displayName &&
+        !model.displayName.startsWith('${model.upstreamId} | ');
     final text = desktop
         ? Text.rich(
             TextSpan(

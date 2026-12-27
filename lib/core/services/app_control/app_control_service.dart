@@ -40,6 +40,7 @@ import '../logging/context_log_tail_reader.dart';
 import '../logging/log_redactor.dart';
 import '../logging/reverse_log_reader.dart';
 import '../model_spec/model_spec_resolver.dart';
+import '../model_spec/provider_model_catalog.dart';
 import '../scheduled_tasks_service.dart';
 import '../search/search_service.dart';
 import '../skills/skills_service.dart';
@@ -68,7 +69,7 @@ class AppControlService {
     this.workspace,
     this.openPage,
     this.fileToolEnabled,
-    this.fetchModels = ProviderManager.listModels,
+    this.fetchModels,
   });
   final T Function<T>() read;
   final String assistantId, conversationId;
@@ -77,7 +78,7 @@ class AppControlService {
   final Future<List<ModelSpec>> Function(
     ProviderConfig, {
     CancelToken? cancelToken,
-  })
+  })?
   fetchModels;
   final void Function(String)? openPage;
   final bool Function(String)? fileToolEnabled;
@@ -108,7 +109,8 @@ class AppControlService {
               .entries
               .map((e) => (e.id, e.name)),
         _ => _resourceFor(domain, {
-          if (domain == 'provider key') 'provider': parent,
+          if (domain == 'provider key' || domain == 'provider key-group')
+            'provider': parent,
           if (domain == 'assistant regex' &&
               parent != null &&
               parent.isNotEmpty)
@@ -249,6 +251,7 @@ class AppControlService {
   }) => switch (object) {
     'provider' => _providers(),
     'provider key' => _providerKeys(scope['provider']),
+    'provider key-group' => _keyGroups(scope['provider']),
     'provider models' => _models(scope['provider'] ?? target),
     'mcp' => _servers(),
     'worldbook' => _worldBooks(),

@@ -48,6 +48,7 @@ dependencies:
   provider: ^6.0.5
   collection: ^1.19.1
   clock: ^1.1.2
+  pool: ^1.5.3
   connectivity_plus: ^6.1.5
   visibility_detector: ^0.4.0+2
   dynamic_color: ^1.8.1

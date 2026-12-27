@@ -4835,6 +4835,153 @@ class AppLocalizationsRu extends AppLocalizations {
   String get providerDetailDisabled => 'Отключён';
 
   @override
+  String get providerQuotaTitle => 'Квота и баланс';
+
+  @override
+  String get providerQuotaSubscription => 'Квота подписки';
+
+  @override
+  String get providerQuotaEnable => 'Проверять квоту и баланс';
+
+  @override
+  String get providerQuotaEnableHint =>
+      'Показывать в выборе модели и предупреждать в чате при низком остатке.';
+
+  @override
+  String get providerQuotaMethod => 'Способ запроса';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return 'Автоматически · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => 'Свой запрос';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'Определяется по API Base URL. При запросе API-ключ отправляется только на $host.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'Используйте HTTPS и тот же хост, что и в API Base URL.';
+
+  @override
+  String get providerQuotaDetect => 'Проверить один раз';
+
+  @override
+  String get providerQuotaUnknown =>
+      'Проверьте, поддерживает ли этот провайдер запрос баланса.';
+
+  @override
+  String get providerQuotaRelay =>
+      'Баланс предоставлен провайдером. Подробности — в его панели управления.';
+
+  @override
+  String get providerQuotaNoApi => 'Поддерживаемый эндпоинт запроса не найден.';
+
+  @override
+  String get providerQuotaVisit => 'Открыть панель';
+
+  @override
+  String get providerQuotaInvalidKey => 'Неверный API-ключ. Проверьте ключ.';
+
+  @override
+  String get providerQuotaNoSubscription =>
+      'У этого ключа нет подписки OpenCode Go.';
+
+  @override
+  String get providerQuotaOffline =>
+      'Не удалось подключиться. Обновится при появлении сети.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      'Не удалось прочитать данные об использовании. Возможно, формат ответа API изменился.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return 'Данные на $time';
+  }
+
+  @override
+  String get providerQuotaJustNow => 'Только что обновлено';
+
+  @override
+  String get providerQuotaUsed => 'Использовано';
+
+  @override
+  String get providerQuotaRemaining => 'Осталось';
+
+  @override
+  String get providerQuotaWeek => 'Неделя';
+
+  @override
+  String get providerQuotaMonth => 'Месяц';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count ч';
+  }
+
+  @override
+  String get providerQuotaNotStarted => 'Отсчёт не начат';
+
+  @override
+  String providerQuotaResets(String time) {
+    return 'Сброс $time';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return 'Сброс через $minutes мин';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return 'Сброс через $hours ч $minutes мин';
+  }
+
+  @override
+  String get providerQuotaDue => 'Ожидается обновление';
+
+  @override
+  String get providerQuotaExhausted => 'Исчерпано';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return 'Оплачено $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return 'Бонус $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => 'Сменить модель';
+
+  @override
+  String get providerQuotaContinue => 'Сменить модель и повторить';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return 'У $provider закончилась квота';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return 'Недостаточно средств на $provider';
+  }
+
+  @override
+  String get providerQuotaTryLater =>
+      'Повторите позже или выберите другую модель.';
+
+  @override
+  String get providerQuotaRaw => 'Исходная ошибка';
+
+  @override
   String get providerDetailBalanceOff => 'Выкл.';
 
   @override
@@ -22028,46 +22175,208 @@ class AppLocalizationsRu extends AppLocalizations {
       'Восстановите этот чат в разделе «Настройки → Архивные чаты», чтобы открыть его.';
 
   @override
-  String get todoLocalToolTitle => 'Список задач';
+  String get modelApiProtocol => 'Протокол API';
 
+  @override
+  String get modelProtocolAuto => 'Авто · как у провайдера';
+
+  @override
+  String get modelProtocolHint =>
+      'Используется протокол провайдера по умолчанию, если вы не выберете другой API по тому же адресу.';
+
+  @override
+  String get modelProtocolSupported => 'Поддерживается ретранслятором';
+
+  @override
+  String get modelProtocolSupportHint =>
+      'Указанные API могут зависеть от группы вашего ключа. Проверьте подключение перед использованием.';
+
+  @override
+  String get modelProtocolFromRelay => 'Использовать данные ретранслятора';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Интерфейс задан для моделей ($count) по объявлениям ретранслятора',
+      one: 'Интерфейс задан для одной модели по объявлению ретранслятора',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Интерфейс обновлён для моделей ($count)',
+      one: 'Интерфейс обновлён для одной модели',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      'Это API по умолчанию. В настройках каждой модели можно выбрать другой API.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Модели ($count) используют другой интерфейс.',
+      one: 'Одна модель использует другой интерфейс.',
+    );
+    return 'Это интерфейс по умолчанию. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return 'Для этой модели задан отдельный API $protocol. Убедитесь, что текущий адрес его поддерживает.';
+  }
+
+  @override
+  String get modelProtocolReset => 'Вернуть «Авто»';
+
+  @override
+  String get modelProtocolUrl => 'URL запроса';
+
+  @override
+  String get keyGroupTitle => 'Группа ключей';
+
+  @override
+  String get keyGroupDefault => 'Группа по умолчанию';
+
+  @override
+  String get keyGroupNew => 'Новая группа';
+
+  @override
+  String get keyGroupSettings => 'Настройки группы';
+
+  @override
+  String get keyGroupName => 'Название группы';
+
+  @override
+  String get keyGroupRateHint =>
+      'Влияет только на оценку стоимости. Оставьте пустым, чтобы использовать тариф провайдера.';
+
+  @override
+  String get keyGroupEnabled => 'Включить группу';
+
+  @override
+  String get keyGroupEnabledHint =>
+      'Если выключено, модели этой группы скрыты в списке выбора моделей.';
+
+  @override
+  String get keyGroupHint =>
+      'Ключи в группе используются по очереди. Ключи с разными ценами помещайте в отдельные группы.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models модели',
+      many: '$models моделей',
+      few: '$models модели',
+      one: '1 модель',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys ключа',
+      many: '$keys ключей',
+      few: '$keys ключа',
+      one: '1 ключ',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return 'Перед удалением группы переместите или удалите её ключи и модели. Моделей, использующих её: $count.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return 'Добавьте модель в «$group», прежде чем проверять её ключи.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return 'В группе «$group» нет доступного ключа API. Проверьте группу и её ключи.';
+  }
+
+  @override
+  String get keyGroupAll => 'Все группы';
+
+  @override
+  String get keyGroupSearch => 'Поиск моделей, провайдеров или групп ключей';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return 'Не удалось загрузить список моделей для «$group», поэтому её нет ниже.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавленные ранее модели ($count) по-прежнему доступны.',
+      many: 'Добавленные ранее модели ($count) по-прежнему доступны.',
+      few: 'Добавленные ранее модели ($count) по-прежнему доступны.',
+      one: 'Добавленная ранее модель по-прежнему доступна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return 'Разделить эти ключи на группы ($count)?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return 'Ключи в группе «$group» возвращают разные списки моделей. При чередовании это может вызывать сбои. Существующие модели будут отнесены к первой подходящей группе.';
+  }
+
+  @override
+  String get keyGroupSplit => 'Разделить ключи';
+
+  @override
+  String get keyGroupKeep => 'Оставить вместе';
+
+  @override
+  String get todoLocalToolTitle => 'Список задач';
   @override
   String get todoLocalToolHelp =>
       'Модель ведёт список задач для многошаговой работы и показывает прогресс над полем ввода.';
-
   @override
   String get todoPromptSettings => 'Промпт списка задач';
-
   @override
   String get todoPromptDialogTitle => 'Промпт списка задач';
-
   @override
   String get todoPromptDialogHint =>
       'Оставьте пустым, чтобы использовать промпт по умолчанию. Поддерживаются обычный текст и Markdown.';
-
   @override
   String get todoPromptDialogPlaceholder => 'Введите промпт списка задач…';
-
   @override
   String get todoPromptReset => 'Сбросить по умолчанию';
-
   @override
   String get todoPromptCancel => 'Отмена';
-
   @override
   String get todoPromptSave => 'Сохранить';
-
   @override
   String get todoCapsuleUntitled => 'Список задач';
-
   @override
   String get todoCapsuleWaiting => 'Ожидание';
-
   @override
   String get todoCapsuleCancel => 'Отменить список';
-
   @override
   String get todoDoneCardTitle => 'Выполненный список';
-
   @override
   String get todoItemUnit => 'пунктов';
 }

@@ -1,5 +1,6 @@
 import '../features/chat/widgets/compression_settings_page.dart';
 import '../features/provider/widgets/provider_pricing_form.dart';
+import '../features/provider/pages/multi_key_manager_page.dart';
 import '../features/provider/widgets/request_budget_settings.dart';
 import '../features/home/widgets/model_icon.dart';
 import '../core/models/avatar_config.dart';
@@ -7,7 +8,9 @@ import '../features/provider/widgets/avatar_input_dialog.dart';
 import '../core/utils/provider_url.dart';
 import '../features/provider/utils/provider_model_search.dart';
 import '../features/provider/utils/provider_test_failure.dart';
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import '../features/provider/widgets/provider_test_details.dart';
+import '../features/provider/widgets/model_protocol.dart';
 import '../features/provider/utils/provider_url_editor.dart';
 import '../features/provider/widgets/provider_input_row.dart';
 import '../features/provider/widgets/fal_catalog_notice.dart';
@@ -73,7 +76,6 @@ import '../features/model/widgets/model_select_sheet.dart'
     show showModelSelector;
 import 'dart:async';
 import '../shared/widgets/model_tag_wrap.dart';
-import '../core/models/api_keys.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'desktop_context_menu.dart';
@@ -111,9 +113,7 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import '../features/provider/widgets/provider_avatar.dart';
 import '../features/provider/widgets/provider_balance_badge.dart';
-import '../features/provider/widgets/provider_balance_refresh_settings.dart';
-import '../features/provider/widgets/provider_balance_request_editor.dart';
-import '../features/provider/widgets/provider_balance_reset_button.dart';
+import '../features/provider/pages/provider_balance_page.dart';
 import '../features/provider/widgets/provider_custom_request_editor.dart';
 import '../features/provider/widgets/share_provider_sheet.dart'
     show encodeProviderConfig;

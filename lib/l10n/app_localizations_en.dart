@@ -4771,6 +4771,153 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerDetailDisabled => 'Disabled';
 
   @override
+  String get providerQuotaTitle => 'Quota and balance';
+
+  @override
+  String get providerQuotaSubscription => 'Subscription quota';
+
+  @override
+  String get providerQuotaEnable => 'Check quota and balance';
+
+  @override
+  String get providerQuotaEnableHint =>
+      'Show in the model picker and warn in chat when low.';
+
+  @override
+  String get providerQuotaMethod => 'Query method';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return 'Automatic · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => 'Custom request';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'Recognized by API Base URL. The query sends the API key only to $host.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'Use HTTPS and the same host as the API Base URL.';
+
+  @override
+  String get providerQuotaDetect => 'Detect once';
+
+  @override
+  String get providerQuotaUnknown =>
+      'Check whether this relay supports balance queries.';
+
+  @override
+  String get providerQuotaRelay =>
+      'The relay reports this balance. Check its dashboard for details.';
+
+  @override
+  String get providerQuotaNoApi => 'No supported query endpoint found.';
+
+  @override
+  String get providerQuotaVisit => 'Open dashboard';
+
+  @override
+  String get providerQuotaInvalidKey => 'Invalid API key. Check your key.';
+
+  @override
+  String get providerQuotaNoSubscription =>
+      'This key has no OpenCode Go subscription.';
+
+  @override
+  String get providerQuotaOffline =>
+      'Could not connect. Will update when back online.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      'Could not read usage. The API response may have changed.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return 'Data from $time';
+  }
+
+  @override
+  String get providerQuotaJustNow => 'Just updated';
+
+  @override
+  String get providerQuotaUsed => 'Used';
+
+  @override
+  String get providerQuotaRemaining => 'Remaining';
+
+  @override
+  String get providerQuotaWeek => 'Weekly';
+
+  @override
+  String get providerQuotaMonth => 'Monthly';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '${count}h';
+  }
+
+  @override
+  String get providerQuotaNotStarted => 'Timer not started';
+
+  @override
+  String providerQuotaResets(String time) {
+    return 'Resets $time';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return 'Resets in $minutes min';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return 'Resets in ${hours}h ${minutes}m';
+  }
+
+  @override
+  String get providerQuotaDue => 'Reset pending';
+
+  @override
+  String get providerQuotaExhausted => 'Used up';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return 'Paid $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return 'Bonus $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => 'Switch model';
+
+  @override
+  String get providerQuotaContinue => 'Switch model and retry';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider is out of quota';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return 'Insufficient balance on $provider';
+  }
+
+  @override
+  String get providerQuotaTryLater =>
+      'Try again later or choose another model.';
+
+  @override
+  String get providerQuotaRaw => 'Original error';
+
+  @override
   String get providerDetailBalanceOff => 'Off';
 
   @override
@@ -21591,46 +21738,201 @@ class AppLocalizationsEn extends AppLocalizations {
       'Restore this chat in Settings → Archived chats to open it.';
 
   @override
-  String get todoLocalToolTitle => 'Task list';
+  String get modelApiProtocol => 'API protocol';
 
+  @override
+  String get modelProtocolAuto => 'Auto · Follow provider';
+
+  @override
+  String get modelProtocolHint =>
+      'Uses the provider default unless you select another API at the same address.';
+
+  @override
+  String get modelProtocolSupported => 'Listed by relay';
+
+  @override
+  String get modelProtocolSupportHint =>
+      'Listed APIs may depend on your key group. Check the connection before use.';
+
+  @override
+  String get modelProtocolFromRelay => 'Use the relay’s declarations';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Set the API for $count models using relay declarations',
+      one: 'Set the API for one model using the relay’s declaration',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Updated the API for $count models',
+      one: 'Updated the API for one model',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      'This is the default API. You can choose a different API in each model’s settings.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models use a different API.',
+      one: 'One model uses a different API.',
+    );
+    return 'This is the default API. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return 'This model uses a custom $protocol API. Check that the address supports it.';
+  }
+
+  @override
+  String get modelProtocolReset => 'Switch back to Auto';
+
+  @override
+  String get modelProtocolUrl => 'Request URL';
+
+  @override
+  String get keyGroupTitle => 'Key group';
+
+  @override
+  String get keyGroupDefault => 'Default group';
+
+  @override
+  String get keyGroupNew => 'New group';
+
+  @override
+  String get keyGroupSettings => 'Group settings';
+
+  @override
+  String get keyGroupName => 'Group name';
+
+  @override
+  String get keyGroupRateHint =>
+      'Only affects cost estimates. Leave blank to use the provider rate.';
+
+  @override
+  String get keyGroupEnabled => 'Enable group';
+
+  @override
+  String get keyGroupEnabledHint =>
+      'When off, this group’s models are hidden in the model picker.';
+
+  @override
+  String get keyGroupHint =>
+      'Keys rotate within a group. Put keys with different prices in separate groups.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models models',
+      one: '1 model',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys keys',
+      one: '1 key',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return 'Move or remove the keys and models before deleting this group. Models using it: $count.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return 'Add a model to $group before testing its keys.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return 'No available API key in $group. Check the group and its keys.';
+  }
+
+  @override
+  String get keyGroupAll => 'All groups';
+
+  @override
+  String get keyGroupSearch => 'Search models, providers or key groups';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return 'Couldn’t load the model list for $group, so it’s missing below.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can still use the $count models you added earlier.',
+      one: 'You can still use the model you added earlier.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return 'Split these keys into $count groups?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return 'Keys in $group returned different model lists. Rotating them together can cause failures. Existing models will go to the first matching group.';
+  }
+
+  @override
+  String get keyGroupSplit => 'Split keys';
+
+  @override
+  String get keyGroupKeep => 'Keep together';
+
+  @override
+  String get todoLocalToolTitle => 'Task list';
   @override
   String get todoLocalToolHelp =>
       'The model keeps a task checklist for multi-step work and shows progress above the input box.';
-
   @override
   String get todoPromptSettings => 'Task list prompt';
-
   @override
   String get todoPromptDialogTitle => 'Task list prompt';
-
   @override
   String get todoPromptDialogHint =>
       'Leave empty to use the default prompt. Plain text and Markdown are supported.';
-
   @override
   String get todoPromptDialogPlaceholder => 'Enter the task list prompt…';
-
   @override
   String get todoPromptReset => 'Reset to default';
-
   @override
   String get todoPromptCancel => 'Cancel';
-
   @override
   String get todoPromptSave => 'Save';
-
   @override
   String get todoCapsuleUntitled => 'Task list';
-
   @override
   String get todoCapsuleWaiting => 'Waiting';
-
   @override
   String get todoCapsuleCancel => 'Cancel list';
-
   @override
   String get todoDoneCardTitle => 'Completed list';
-
   @override
   String get todoItemUnit => 'items';
 }

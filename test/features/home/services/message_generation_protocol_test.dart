@@ -98,7 +98,7 @@ void main() {
         providerType: ProviderKind.openai,
         oauthProvider: OAuthProvider.kimi,
         modelOverrides: {
-          model: {'oauthProtocol': 'anthropic'},
+          model: {'apiProtocol': 'anthropic'},
         },
       );
       const rejected = {

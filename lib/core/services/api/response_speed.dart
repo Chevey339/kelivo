@@ -55,6 +55,7 @@ class ResponseSpeedCapabilities {
     ProviderConfig config,
     String modelId,
   ) {
+    config = config.forModelProtocol(modelId);
     if (config.oauthProvider == OAuthProvider.chatgpt) {
       final override = config.modelOverrides[modelId];
       final credentials = config.oauthCredentials;
@@ -215,6 +216,7 @@ class ConversationResponseSpeed {
   ) {
     final speed = selected(conversation, config.id, modelId);
     if (speed == null) return null;
+    config = config.forModelProtocol(modelId);
     final capabilities = ResponseSpeedCapabilities.resolve(config, modelId);
     // A relay alias can lose all tiers when its declaration is reset to
     // inherited. Its saved choice still needs to fall back to Standard.

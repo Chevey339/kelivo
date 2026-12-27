@@ -148,7 +148,7 @@ void main() {
           enabled: true,
           apiKey: 'key',
           baseUrl: 'https://example.test',
-          balanceEnabled: true,
+          balanceMode: BalanceMode.custom,
         ),
       );
     });
@@ -219,7 +219,7 @@ void main() {
             apiKey: 'key',
             baseUrl: 'https://example.test/v1',
             providerType: ProviderKind.openai,
-            balanceEnabled: true,
+            balanceMode: BalanceMode.custom,
           ),
         );
       });

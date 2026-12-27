@@ -36,6 +36,7 @@ import '../services/logging/context_logger.dart';
 import '../services/logging/flutter_logger.dart';
 import '../services/learning_mode_store.dart';
 import '../models/api_keys.dart';
+import '../utils/provider_url.dart';
 import '../models/avatar_config.dart';
 import '../models/backup.dart';
 import '../models/backup_encryption_algorithm.dart';
@@ -43,6 +44,8 @@ import '../models/compress_context_options.dart';
 import '../models/auto_retry_options.dart';
 import '../models/provider_group.dart';
 import '../models/provider_balance_refresh_interval.dart';
+import '../models/provider_quota_source.dart';
+export '../models/provider_quota_source.dart';
 import '../services/haptics.dart';
 import '../services/api/retry_policy.dart';
 import '../services/screen_wakelock.dart';
@@ -675,6 +678,16 @@ class SettingsProvider extends ChangeNotifier {
   Map<String, ProviderConfig> get providerConfigs =>
       Map.unmodifiable(_providerConfigs);
   static const _defaultBalanceRefreshOnReply = true;
+  bool _quotaRemaining = false;
+  bool get quotaRemaining => _quotaRemaining;
+
+  Future<void> setQuotaRemaining(bool value) async {
+    if (_quotaRemaining == value) return;
+    _quotaRemaining = value;
+    notifyListeners();
+    await _preferences.setBool(BusinessKeyRegistry.quotaRemainingKey, value);
+  }
+
   int _balanceRefreshInterval = 0;
   bool _balanceRefreshOnReply = _defaultBalanceRefreshOnReply;
   int get balanceRefreshInterval => _balanceRefreshInterval;
@@ -693,7 +706,7 @@ class SettingsProvider extends ChangeNotifier {
   void refreshBalanceAfterReply(String providerKey) {
     final config = getProviderConfig(providerKey);
     if (config.enabled &&
-        config.balanceEnabled == true &&
+        config.balanceEnabled &&
         balanceRefreshOnReplyFor(config)) {
       balanceRefresh.replyFinished(providerKey);
     }
@@ -858,6 +871,8 @@ class SettingsProvider extends ChangeNotifier {
     _useDynamicColor = prefs.getBool(_useDynamicColorKey) ?? true;
     _loadCustomThemes(prefs);
     final cfgStr = prefs.getString(_providerConfigsKey);
+    _quotaRemaining =
+        prefs.getBool(BusinessKeyRegistry.quotaRemainingKey) ?? false;
     _balanceRefreshInterval =
         prefs.getInt(BusinessKeyRegistry.balanceRefreshIntervalKey) ?? 0;
     _balanceRefreshOnReply =
@@ -4372,6 +4387,7 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> removeProviderConfig(String key) async {
     final removed = _providerConfigs.remove(key);
+    _balanceRefresh?.remove(key);
     if (removed == null) return;
     final clearMetadata = ModelListMetadataCache.instance.clearProvider(
       removed.id,
@@ -6016,8 +6032,8 @@ Requirements:
     if (config == null || modelId.isEmpty) return null;
     return resolveUsagePrice(
       ModelSpecResolver.instance.spec(config, modelId).pricing,
-      claude: config.kind == ProviderKind.claude,
-      priceRate: config.priceRate,
+      claude: config.forModelProtocol(modelId).kind == ProviderKind.claude,
+      priceRate: config.priceRateForModel(modelId),
       topUpRate: config.topUpRate,
       topUpCurrency: config.topUpCurrency,
       currency: usageCurrency,
@@ -7638,6 +7654,7 @@ Requirements:
     copy._customThemes = _customThemes;
     copy._selectedCustomThemeId = _selectedCustomThemeId;
     copy._providerConfigs = _providerConfigs;
+    copy._quotaRemaining = _quotaRemaining;
     copy._balanceRefreshInterval = _balanceRefreshInterval;
     copy._balanceRefreshOnReply = _balanceRefreshOnReply;
     copy._pinnedModels.addAll(_pinnedModels);
@@ -8110,10 +8127,13 @@ class ProviderConfig {
   // Keep user choices separate from the catalog refreshed by OAuth discovery.
   // Retain disabled IDs even if a model temporarily disappears from that catalog.
   final Set<String> disabledModels;
-  Iterable<String> get enabledModels =>
-      models.where((id) => !disabledModels.contains(id));
+  Iterable<String> get enabledModels => models.where(
+    (id) => !disabledModels.contains(id) && isModelGroupEnabled(id),
+  );
   bool isModelEnabled(String modelId) =>
-      models.contains(modelId) && !disabledModels.contains(modelId);
+      models.contains(modelId) &&
+      !disabledModels.contains(modelId) &&
+      isModelGroupEnabled(modelId);
   // Per-model overrides (by logical model key).
   // Each entry may point to an upstream/vendor model id via `apiModelId` so that
   // multiple logical models can share the same backend model with different params.
@@ -8136,6 +8156,7 @@ class ProviderConfig {
       route.useResponseApi,
       route.location,
       route.projectId,
+      if (modelGroupId(modelId).isNotEmpty) modelGroupId(modelId),
       upstream,
     ]);
   }
@@ -8181,11 +8202,76 @@ class ProviderConfig {
   // Multi-key mode
   final bool? multiKeyEnabled; // default false
   final List<ApiKeyConfig>? apiKeys; // when enabled
+  final List<ApiKeyGroup> keyGroups;
+  final String? dismissedKeySplit;
+  late final Map<String, ApiKeyGroup> groupsById = {
+    '': const ApiKeyGroup(),
+    for (final group in keyGroups) group.id: group,
+  };
+  bool get hasKeyGroups => multiKeyEnabled == true && groupsById.length > 1;
+  bool get showKeyGroupSettings =>
+      hasKeyGroups ||
+      keyGroups.any(
+        (g) =>
+            g.id.isEmpty &&
+            (!g.enabled || g.name.isNotEmpty || g.priceRate != null),
+      );
+
+  String modelGroupId(String modelId) {
+    final raw = modelOverrides[modelId];
+    return raw is Map && raw['keyGroupId'] is String
+        ? raw['keyGroupId'] as String
+        : '';
+  }
+
+  bool isModelGroupEnabled(String modelId) {
+    if (keyGroups.isEmpty && modelOverrides.isEmpty) return true;
+    final id = modelGroupId(modelId);
+    if (multiKeyEnabled != true) return id.isEmpty;
+    return groupsById[id]?.enabled == true;
+  }
+
+  String? modelGroupName(String modelId) {
+    if (!hasKeyGroups) return null;
+    final id = modelGroupId(modelId);
+    return id.isEmpty ? null : groupsById[id]?.name;
+  }
+
+  double priceRateForModel(String modelId) =>
+      multiKeyEnabled != true || keyGroups.isEmpty
+      ? priceRate
+      : groupsById[modelGroupId(modelId)]?.priceRate ?? priceRate;
+
+  bool isVertexClaude(String modelId) =>
+      vertexAI == true &&
+      googleRequestModelId(
+        this,
+        upstreamId(modelId),
+      ).toLowerCase().startsWith('claude-');
+
+  String upstreamId(String modelId) {
+    final raw = modelOverrides[modelId];
+    return raw is Map
+        ? ModelSpecOverride.readApiModelId(raw) ?? modelId
+        : modelId;
+  }
+
+  // Request-only origin. A model-specific wire format must never change
+  // which /models catalog supplies its capabilities and prices.
+  final ({ProviderKind kind, String baseUrl})? modelListOrigin;
+
   final KeyManagementConfig? keyManagement;
   // AIhubmix promo header opt-in
   final bool? aihubmixAppCodeEnabled;
   // Provider account balance query, independent of the chat API format.
-  final bool? balanceEnabled;
+  final BalanceMode balanceMode;
+  final bool balanceDisabled;
+  late final QuotaVendor? quotaVendor = isOAuth || isFal
+      ? null
+      : QuotaVendor.match(baseUrl);
+  bool get balanceEnabled =>
+      !balanceDisabled &&
+      (balanceMode != BalanceMode.automatic || isOAuth || quotaVendor != null);
   final String? balanceApiPath;
   final String? balanceResultPath;
   final String balanceMethod;
@@ -8279,9 +8365,13 @@ class ProviderConfig {
     this.avatarMonochrome = false,
     this.multiKeyEnabled,
     this.apiKeys,
+    this.keyGroups = const [],
+    this.dismissedKeySplit,
+    this.modelListOrigin,
     this.keyManagement,
     this.aihubmixAppCodeEnabled,
-    this.balanceEnabled,
+    this.balanceMode = BalanceMode.automatic,
+    this.balanceDisabled = false,
     this.balanceApiPath,
     this.balanceResultPath,
     this.balanceMethod = 'GET',
@@ -8296,14 +8386,67 @@ class ProviderConfig {
   // Sentinel for copyWith nullability control (allow explicit null set)
   static const Object _sentinel = Object();
 
-  /// Resolve a model's wire protocol before assembling history or sending it.
-  ProviderConfig forModelProtocol(String modelId) {
-    if (oauthProvider == OAuthProvider.kimi &&
-        (modelOverrides[modelId] as Map?)?['oauthProtocol'] == 'anthropic' &&
-        providerType != ProviderKind.claude) {
-      return copyWith(providerType: ProviderKind.claude);
+  bool get supportsChatProtocols =>
+      !isOAuth && !(kind == ProviderKind.google && vertexAI == true) && !isFal;
+
+  late final int differentProtocolCount = models.where((id) {
+    final protocol = modelProtocol(id);
+    return protocol != null && protocol != defaultProtocol;
+  }).length;
+  late final bool hasClaudeModels =
+      supportsChatProtocols &&
+      models.any((id) => modelProtocol(id) == ChatProtocol.anthropic);
+
+  ChatProtocol get defaultProtocol => switch (kind) {
+    ProviderKind.openai =>
+      useResponseApi == true ? ChatProtocol.responses : ChatProtocol.openai,
+    ProviderKind.claude => ChatProtocol.anthropic,
+    ProviderKind.google => ChatProtocol.gemini,
+  };
+
+  ChatProtocol? modelProtocol(String modelId) {
+    final raw = modelOverrides[modelId];
+    if (raw is! Map || raw['apiProtocol'] == null) return null;
+    final protocol = ChatProtocol.parse(raw['apiProtocol']);
+    if (oauthProvider == OAuthProvider.kimi) return protocol;
+    if (!supportsChatProtocols ||
+        (raw['type'] != null && raw['type'] != 'chat')) {
+      return null;
     }
-    return this;
+    return protocol;
+  }
+
+  /// Resolve once per protocol, sharing the immutable models, keys and options.
+  /// The common case (no override) returns the original config untouched.
+  ProviderConfig forModelProtocol(String modelId) =>
+      forProtocol(modelProtocol(modelId));
+
+  late final _protocolRoutes = <ChatProtocol, ProviderConfig>{};
+
+  ProviderConfig forProtocol(ChatProtocol? protocol) {
+    if (protocol == null || protocol == defaultProtocol) return this;
+    if (oauthProvider == OAuthProvider.kimi) {
+      return protocol == ChatProtocol.anthropic
+          ? copyWith(providerType: ProviderKind.claude)
+          : this;
+    }
+    if (!supportsChatProtocols) return this;
+    return _protocolRoutes[protocol] ??= _protocolRoute(protocol);
+  }
+
+  ProviderConfig _protocolRoute(ChatProtocol protocol) {
+    final target = switch (protocol) {
+      ChatProtocol.openai || ChatProtocol.responses => ProviderKind.openai,
+      ChatProtocol.anthropic => ProviderKind.claude,
+      ChatProtocol.gemini => ProviderKind.google,
+    };
+    return copyWith(
+      providerType: target,
+      vertexAI: false,
+      useResponseApi: protocol == ChatProtocol.responses,
+      baseUrl: protocolBaseUrl(baseUrl, target),
+      modelListOrigin: (kind: kind, baseUrl: baseUrl),
+    );
   }
 
   ProviderConfig copyWith({
@@ -8347,9 +8490,13 @@ class ProviderConfig {
     bool? avatarMonochrome,
     bool? multiKeyEnabled,
     List<ApiKeyConfig>? apiKeys,
+    List<ApiKeyGroup>? keyGroups,
+    String? dismissedKeySplit,
+    ({ProviderKind kind, String baseUrl})? modelListOrigin,
     KeyManagementConfig? keyManagement,
     bool? aihubmixAppCodeEnabled,
-    bool? balanceEnabled,
+    BalanceMode? balanceMode,
+    bool? balanceDisabled,
     String? balanceApiPath,
     String? balanceResultPath,
     String? balanceMethod,
@@ -8414,10 +8561,18 @@ class ProviderConfig {
     avatarMonochrome: avatarMonochrome ?? this.avatarMonochrome,
     multiKeyEnabled: multiKeyEnabled ?? this.multiKeyEnabled,
     apiKeys: apiKeys ?? this.apiKeys,
+    keyGroups: keyGroups ?? this.keyGroups,
+    dismissedKeySplit: dismissedKeySplit ?? this.dismissedKeySplit,
+    modelListOrigin: modelListOrigin ?? this.modelListOrigin,
     keyManagement: keyManagement ?? this.keyManagement,
     aihubmixAppCodeEnabled:
         aihubmixAppCodeEnabled ?? this.aihubmixAppCodeEnabled,
-    balanceEnabled: balanceEnabled ?? this.balanceEnabled,
+    balanceDisabled: balanceDisabled ?? this.balanceDisabled,
+    balanceMode:
+        balanceMode ??
+        (this.balanceMode.relay && baseUrl != null && baseUrl != this.baseUrl
+            ? BalanceMode.automatic
+            : this.balanceMode),
     balanceApiPath: balanceApiPath ?? this.balanceApiPath,
     balanceResultPath: balanceResultPath ?? this.balanceResultPath,
     balanceMethod: balanceMethod ?? this.balanceMethod,
@@ -8480,10 +8635,14 @@ class ProviderConfig {
     'avatarValue': avatarValue,
     'avatarMonochrome': avatarMonochrome,
     'multiKeyEnabled': multiKeyEnabled,
+    if (keyGroups.isNotEmpty)
+      'keyGroups': [for (final group in keyGroups) group.toJson()],
+    if (dismissedKeySplit != null) 'dismissedKeySplit': dismissedKeySplit,
     'apiKeys': apiKeys?.map((e) => e.toJson()).toList(),
     'keyManagement': keyManagement?.toJson(),
     'aihubmixAppCodeEnabled': aihubmixAppCodeEnabled,
-    'balanceEnabled': balanceEnabled,
+    'balanceMode': balanceMode.name,
+    'balanceEnabled': !balanceDisabled,
     'balanceApiPath': balanceApiPath,
     'balanceResultPath': balanceResultPath,
     'balanceMethod': balanceMethod,
@@ -8574,6 +8733,13 @@ class ProviderConfig {
     avatarValue: json['avatarValue'] as String?,
     avatarMonochrome: json['avatarMonochrome'] == true,
     multiKeyEnabled: json['multiKeyEnabled'] as bool?,
+    keyGroups:
+        (json['keyGroups'] as List?)
+            ?.whereType<Map>()
+            .map(ApiKeyGroup.fromJson)
+            .toList() ??
+        const [],
+    dismissedKeySplit: json['dismissedKeySplit'] as String?,
     apiKeys: (json['apiKeys'] as List?)
         ?.whereType<Map>()
         .map((e) => ApiKeyConfig.fromJson(e.cast<String, dynamic>()))
@@ -8582,7 +8748,14 @@ class ProviderConfig {
       (json['keyManagement'] as Map?)?.cast<String, dynamic>(),
     ),
     aihubmixAppCodeEnabled: json['aihubmixAppCodeEnabled'] as bool?,
-    balanceEnabled: json['balanceEnabled'] as bool?,
+    balanceDisabled:
+        json['balanceMode'] != null && json['balanceEnabled'] == false,
+    // Only an enabled legacy query was an opt-in to a custom request.
+    balanceMode: json['balanceMode'] == null
+        ? (json['balanceEnabled'] == true
+              ? BalanceMode.custom
+              : BalanceMode.automatic)
+        : BalanceMode.values.byName(json['balanceMode'] as String),
     balanceApiPath: json['balanceApiPath'] as String?,
     balanceResultPath: json['balanceResultPath'] as String?,
     balanceMethod: json['balanceMethod'] as String? ?? 'GET',
@@ -8701,6 +8874,17 @@ class ProviderConfig {
 
     final kind = classify(key);
     final lowerKey = key.toLowerCase();
+    final base = _defaultBase(key);
+    final (balancePath, resultPath) = switch (Uri.parse(base).host) {
+      'api.muteki.site' => ('/usage', 'remaining'),
+      'aihubmix.com' ||
+      'api.deepseek.com' => ('/user/balance', 'balance_infos[0].total_balance'),
+      'openrouter.ai' => ('/credits', 'data.total_credits - data.total_usage'),
+      'api.moonshot.cn' => ('/users/me/balance', 'data.available_balance'),
+      'api.siliconflow.cn' => ('/user/info', 'data.totalBalance'),
+      'ai-gateway.vercel.sh' => ('/credits', 'balance'),
+      _ => ('/credits', 'data.total_usage'),
+    };
     switch (kind) {
       case ProviderKind.google:
         return ProviderConfig(
@@ -8708,7 +8892,7 @@ class ProviderConfig {
           enabled: defaultEnabled(key),
           name: displayName ?? key,
           apiKey: '',
-          baseUrl: _defaultBase(key),
+          baseUrl: base,
           providerType: ProviderKind.google,
           vertexAI: false,
           location: '',
@@ -8725,7 +8909,6 @@ class ProviderConfig {
           apiKeys: const [],
           keyManagement: const KeyManagementConfig(),
           aihubmixAppCodeEnabled: false,
-          balanceEnabled: false,
           balanceApiPath: '/credits',
           balanceResultPath: 'data.total_usage',
           claudePromptCachingEnabled: false,
@@ -8736,7 +8919,7 @@ class ProviderConfig {
           enabled: defaultEnabled(key),
           name: displayName ?? key,
           apiKey: '',
-          baseUrl: _defaultBase(key),
+          baseUrl: base,
           providerType: ProviderKind.claude,
           models: const [],
           modelOverrides: const {},
@@ -8749,7 +8932,6 @@ class ProviderConfig {
           apiKeys: const [],
           keyManagement: const KeyManagementConfig(),
           aihubmixAppCodeEnabled: false,
-          balanceEnabled: false,
           balanceApiPath: '/credits',
           balanceResultPath: 'data.total_usage',
           claudePromptCachingEnabled: false,
@@ -8762,7 +8944,7 @@ class ProviderConfig {
             enabled: defaultEnabled(key),
             name: displayName ?? key,
             apiKey: '',
-            baseUrl: _defaultBase(key),
+            baseUrl: base,
             providerType: ProviderKind.openai,
             chatPath: '/chat/completions',
             useResponseApi: false,
@@ -8805,9 +8987,8 @@ class ProviderConfig {
             apiKeys: const [],
             keyManagement: const KeyManagementConfig(),
             aihubmixAppCodeEnabled: false,
-            balanceEnabled: false,
-            balanceApiPath: _defaultBalanceApiPath(key),
-            balanceResultPath: _defaultBalanceResultPath(key),
+            balanceApiPath: balancePath,
+            balanceResultPath: resultPath,
             claudePromptCachingEnabled: false,
           );
         }
@@ -8817,7 +8998,7 @@ class ProviderConfig {
           name:
               displayName ?? (lowerKey == 'vercel' ? 'Vercel AI Gateway' : key),
           apiKey: '',
-          baseUrl: _defaultBase(key),
+          baseUrl: base,
           providerType: ProviderKind.openai,
           chatPath: '/chat/completions',
           useResponseApi: lowerKey == 'marucode',
@@ -8857,39 +9038,13 @@ class ProviderConfig {
           apiKeys: const [],
           keyManagement: const KeyManagementConfig(),
           aihubmixAppCodeEnabled: lowerKey.contains('aihubmix'),
-          balanceEnabled: lowerKey == 'marucode',
-          balanceApiPath: _defaultBalanceApiPath(key),
-          balanceResultPath: _defaultBalanceResultPath(key),
+          balanceMode: lowerKey == 'marucode'
+              ? BalanceMode.custom
+              : BalanceMode.automatic,
+          balanceApiPath: balancePath,
+          balanceResultPath: resultPath,
           claudePromptCachingEnabled: false,
         );
     }
-  }
-
-  static String _defaultBalanceApiPath(String key) {
-    final k = key.toLowerCase();
-    if (k == 'marucode') return '/usage';
-    if (k.contains('aihubmix')) return '/user/balance';
-    if (k.contains('deepseek')) return '/user/balance';
-    if (k.contains('openrouter')) return '/credits';
-    if (k.contains('vercel')) return '/credits';
-    if (RegExp(r'kimi|moonshot|月之暗面').hasMatch(k)) {
-      return '/users/me/balance';
-    }
-    return '/credits';
-  }
-
-  static String _defaultBalanceResultPath(String key) {
-    final k = key.toLowerCase();
-    if (k == 'marucode') return 'remaining';
-    if (k.contains('aihubmix')) return 'balance_infos[0].total_balance';
-    if (k.contains('deepseek')) return 'balance_infos[0].total_balance';
-    if (k.contains('openrouter')) {
-      return 'data.total_credits - data.total_usage';
-    }
-    if (k.contains('vercel')) return 'balance';
-    if (RegExp(r'kimi|moonshot|月之暗面').hasMatch(k)) {
-      return 'data.available_balance';
-    }
-    return 'data.total_usage';
   }
 }

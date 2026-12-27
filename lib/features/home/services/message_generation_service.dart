@@ -771,9 +771,7 @@ class MessageGenerationService {
     final spec = ModelSpecResolver.instance.spec(cfg, modelId);
     final remoteImages =
         (kind == ProviderKind.openai && spec.remoteImageUrls) ||
-        (kind == ProviderKind.google &&
-            cfg.vertexAI == true &&
-            modelId.toLowerCase().startsWith('claude-'));
+        (kind == ProviderKind.google && cfg.isVertexClaude(modelId));
     return RequestImageContext(
       settings: imageSettings,
       ownsCreationImage: (uri) async =>
@@ -1333,6 +1331,9 @@ class MessageGenerationService {
     bool scheduledPreview = true,
   }) {
     final bool ocrActive = settings.ocrActive;
+    final config = settings
+        .getProviderConfig(providerKey)
+        .forModelProtocol(modelId);
 
     return stream_ctrl.GenerationContext(
       assistantMessage: assistantMessage,
@@ -1351,7 +1352,7 @@ class MessageGenerationService {
       modelId: modelId,
       assistant: assistant,
       settings: settings,
-      config: settings.getProviderConfig(providerKey),
+      config: config,
       toolDefs: prepared.toolDefs,
       delegationModels: prepared.delegationModels,
       onToolCall: prepared.onToolCall,
@@ -1362,7 +1363,7 @@ class MessageGenerationService {
       extraBody: generationController.buildCustomBody(assistant),
       serviceTier: ConversationResponseSpeed.requestTier(
         chatService.getConversation(assistantMessage.conversationId),
-        settings.getProviderConfig(providerKey),
+        config,
         modelId,
       ),
       supportsReasoning: supportsReasoning,

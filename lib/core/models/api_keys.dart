@@ -1,4 +1,36 @@
 import 'dart:math';
+import 'package:uuid/uuid.dart';
+
+/// The implicit default group always uses the empty ID, including on old keys.
+class ApiKeyGroup {
+  const ApiKeyGroup({
+    this.id = '',
+    this.name = '',
+    this.priceRate,
+    this.enabled = true,
+  });
+  factory ApiKeyGroup.create(String name) =>
+      ApiKeyGroup(id: const Uuid().v4(), name: name.trim());
+
+  final String id;
+  final String name;
+  final double? priceRate;
+  final bool enabled;
+
+  factory ApiKeyGroup.fromJson(Map json) => ApiKeyGroup(
+    id: json['id'] as String,
+    name: json['name'] as String? ?? '',
+    enabled: json['enabled'] != false,
+    priceRate: (json['priceRate'] as num?)?.toDouble(),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    if (priceRate != null) 'priceRate': priceRate,
+    'enabled': enabled,
+  };
+}
 
 enum ApiKeyStatus { active, disabled, error, rateLimited }
 
@@ -54,6 +86,7 @@ class ApiKeyUsage {
 class ApiKeyConfig {
   final String id;
   final String key;
+  final String groupId;
   final String? name;
   final bool isEnabled;
   final int priority; // 1-10, smaller means higher priority
@@ -67,6 +100,7 @@ class ApiKeyConfig {
   const ApiKeyConfig({
     required this.id,
     required this.key,
+    this.groupId = '',
     this.name,
     this.isEnabled = true,
     this.priority = 5,
@@ -81,6 +115,7 @@ class ApiKeyConfig {
   ApiKeyConfig copyWith({
     String? id,
     String? key,
+    String? groupId,
     String? name,
     bool? isEnabled,
     int? priority,
@@ -93,13 +128,16 @@ class ApiKeyConfig {
   }) => ApiKeyConfig(
     id: id ?? this.id,
     key: key ?? this.key,
+    groupId: groupId ?? this.groupId,
     name: name ?? this.name,
     isEnabled: isEnabled ?? this.isEnabled,
     priority: priority ?? this.priority,
     maxRequestsPerMinute: maxRequestsPerMinute ?? this.maxRequestsPerMinute,
     usage: usage ?? this.usage,
     status: status ?? this.status,
-    lastError: lastError ?? this.lastError,
+    lastError: status == ApiKeyStatus.active
+        ? null
+        : lastError ?? this.lastError,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -107,6 +145,7 @@ class ApiKeyConfig {
   Map<String, dynamic> toJson() => {
     'id': id,
     'key': key,
+    if (groupId.isNotEmpty) 'groupId': groupId,
     'name': name,
     'isEnabled': isEnabled,
     'priority': priority,
@@ -127,6 +166,7 @@ class ApiKeyConfig {
     return ApiKeyConfig(
       id: (json['id'] as String?) ?? _generateKeyId(),
       key: (json['key'] as String?) ?? '',
+      groupId: json['groupId'] as String? ?? '',
       name: json['name'] as String?,
       isEnabled: (json['isEnabled'] as bool?) ?? true,
       priority: (json['priority'] as int?) ?? 5,
@@ -153,11 +193,17 @@ class ApiKeyConfig {
     return 'key_${ts}_${r}_$c';
   }
 
-  static ApiKeyConfig create(String key, {String? name, int priority = 5}) {
+  static ApiKeyConfig create(
+    String key, {
+    String? name,
+    int priority = 5,
+    String groupId = '',
+  }) {
     final now = DateTime.now().millisecondsSinceEpoch;
     return ApiKeyConfig(
       id: _generateKeyId(),
       key: key,
+      groupId: groupId,
       name: name,
       isEnabled: true,
       priority: priority,

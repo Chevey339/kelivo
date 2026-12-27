@@ -8623,6 +8623,240 @@ abstract class AppLocalizations {
   /// **'Disabled'**
   String get providerDetailDisabled;
 
+  /// Provider detail entry, statistics card and query settings page title. Quota is the subscription allowance, balance is money.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota and balance'**
+  String get providerQuotaTitle;
+
+  /// Title above subscription allowance windows on provider and account cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription quota'**
+  String get providerQuotaSubscription;
+
+  /// Per-provider switch for usage lookup and low quota reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Check quota and balance'**
+  String get providerQuotaEnable;
+
+  /// Subtitle of the query switch describing where results appear.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the model picker and warn in chat when low.'**
+  String get providerQuotaEnableHint;
+
+  /// Provider query settings row for choosing automatic detection or a custom request.
+  ///
+  /// In en, this message translates to:
+  /// **'Query method'**
+  String get providerQuotaMethod;
+
+  /// Query method for a recognized service. provider is the official service name or detected relay type.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic · {provider}'**
+  String providerQuotaAutomatic(String provider);
+
+  /// Query method for manually specifying an endpoint, headers and response path.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom request'**
+  String get providerQuotaCustom;
+
+  /// Provider settings privacy hint. host is the fixed HTTPS host receiving the query.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognized by API Base URL. The query sends the API key only to {host}.'**
+  String providerQuotaHost(String host);
+
+  /// Validation message when a balance request would send credentials outside the configured provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Use HTTPS and the same host as the API Base URL.'**
+  String get providerQuotaSameHost;
+
+  /// Action in relay settings to try known usage endpoints once.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect once'**
+  String get providerQuotaDetect;
+
+  /// Invitation on unknown provider cards before any relay probes have been made.
+  ///
+  /// In en, this message translates to:
+  /// **'Check whether this relay supports balance queries.'**
+  String get providerQuotaUnknown;
+
+  /// Footnote under a detected relay balance.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay reports this balance. Check its dashboard for details.'**
+  String get providerQuotaRelay;
+
+  /// Relay detection returned no usable endpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'No supported query endpoint found.'**
+  String get providerQuotaNoApi;
+
+  /// Opens the provider website from quota details.
+  ///
+  /// In en, this message translates to:
+  /// **'Open dashboard'**
+  String get providerQuotaVisit;
+
+  /// Usage lookup failed because the API key was rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid API key. Check your key.'**
+  String get providerQuotaInvalidKey;
+
+  /// Message specific to a forbidden request for OpenCode Go usage.
+  ///
+  /// In en, this message translates to:
+  /// **'This key has no OpenCode Go subscription.'**
+  String get providerQuotaNoSubscription;
+
+  /// Offline status below the last known provider usage.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect. Will update when back online.'**
+  String get providerQuotaOffline;
+
+  /// Shown when a provider response cannot be parsed safely.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read usage. The API response may have changed.'**
+  String get providerQuotaInvalidResponse;
+
+  /// Stale reading timestamp after a failed refresh. time is the local date or time.
+  ///
+  /// In en, this message translates to:
+  /// **'Data from {time}'**
+  String providerQuotaAt(String time);
+
+  /// Status when provider data was refreshed within the last minute.
+  ///
+  /// In en, this message translates to:
+  /// **'Just updated'**
+  String get providerQuotaJustNow;
+
+  /// Plain text toggle on the quota card when showing the amount already consumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get providerQuotaUsed;
+
+  /// Plain text toggle on the quota card when showing the unused allowance.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get providerQuotaRemaining;
+
+  /// Short label on the weekly subscription window.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get providerQuotaWeek;
+
+  /// Short label on the monthly subscription window.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get providerQuotaMonth;
+
+  /// Short quota window label. count is a number of hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}h'**
+  String providerQuotaHours(String count);
+
+  /// The rolling allowance starts only with the first request.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer not started'**
+  String get providerQuotaNotStarted;
+
+  /// Quota reset at local time. time is a clock time, weekday plus time or date.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets {time}'**
+  String providerQuotaResets(String time);
+
+  /// Relative quota reset. minutes is time remaining in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets in {minutes} min'**
+  String providerQuotaInMinutes(String minutes);
+
+  /// Relative quota reset. hours and minutes form a local countdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets in {hours}h {minutes}m'**
+  String providerQuotaInHours(String hours, String minutes);
+
+  /// The last reported quota reset has passed and the next result is not available yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset pending'**
+  String get providerQuotaDue;
+
+  /// Short value for a fully consumed quota window.
+  ///
+  /// In en, this message translates to:
+  /// **'Used up'**
+  String get providerQuotaExhausted;
+
+  /// Paid part of a balance, with amount including the currency symbol.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid {amount}'**
+  String providerQuotaTopUp(String amount);
+
+  /// Promotional part of a balance, with amount including the currency symbol.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus {amount}'**
+  String providerQuotaGift(String amount);
+
+  /// Chat warning action that opens model selection without sending anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch model'**
+  String get providerQuotaSwitch;
+
+  /// Quota failure card action. The user selects a model before resending the original question.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch model and retry'**
+  String get providerQuotaContinue;
+
+  /// Failed response card title. provider names the service that rejected the request.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} is out of quota'**
+  String providerQuotaEmpty(String provider);
+
+  /// Failed response card title. provider is the service that requires a top-up.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient balance on {provider}'**
+  String providerQuotaInsufficient(String provider);
+
+  /// Quota failure card when no reliable reset time is known.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again later or choose another model.'**
+  String get providerQuotaTryLater;
+
+  /// Expandable section containing the original error on a quota failure card.
+  ///
+  /// In en, this message translates to:
+  /// **'Original error'**
+  String get providerQuotaRaw;
+
   /// Provider details. Value on the account balance row when balance queries are disabled.
   ///
   /// In en, this message translates to:
@@ -37215,6 +37449,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'items'**
   String get todoItemUnit;
+
+  /// Basic model settings and the provider bulk edit action. Wire format for chat requests.
+  ///
+  /// In en, this message translates to:
+  /// **'API protocol'**
+  String get modelApiProtocol;
+
+  /// Protocol picker option to use the provider default.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto · Follow provider'**
+  String get modelProtocolAuto;
+
+  /// Explanation under API protocol in basic model settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the provider default unless you select another API at the same address.'**
+  String get modelProtocolHint;
+
+  /// Badge for an API declared by the relay server in its model list.
+  ///
+  /// In en, this message translates to:
+  /// **'Listed by relay'**
+  String get modelProtocolSupported;
+
+  /// Footer of model protocol picker about relay claims.
+  ///
+  /// In en, this message translates to:
+  /// **'Listed APIs may depend on your key group. Check the connection before use.'**
+  String get modelProtocolSupportHint;
+
+  /// Batch protocol action. Only applies to models with a declared native API.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the relay’s declarations'**
+  String get modelProtocolFromRelay;
+
+  /// Undo notice after setting protocols from model list. count is the number changed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Set the API for one model using the relay’s declaration} other{Set the API for {count} models using relay declarations}}'**
+  String modelProtocolApplied(int count);
+
+  /// Undo notice after manual batch protocol change. count is the number changed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Updated the API for one model} other{Updated the API for {count} models}}'**
+  String modelProtocolUpdated(int count);
+
+  /// Provider connection settings explanation when no protocol differs.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the default API. You can choose a different API in each model’s settings.'**
+  String get modelProtocolDefaultHint;
+
+  /// Provider connection settings, count is the number of models using another protocol.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the default API. {count, plural, =1{One model uses a different API.} other{{count} models use a different API.}}'**
+  String modelProtocolDifferent(int count);
+
+  /// Connection test failure next to reset. protocol is an API name.
+  ///
+  /// In en, this message translates to:
+  /// **'This model uses a custom {protocol} API. Check that the address supports it.'**
+  String modelProtocolFailure(String protocol);
+
+  /// Action to clear the model API protocol override after a connection failure.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch back to Auto'**
+  String get modelProtocolReset;
+
+  /// Label before the resolved URL in the model editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Request URL'**
+  String get modelProtocolUrl;
+
+  /// Group of API keys used for this model or key, in settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Key group'**
+  String get keyGroupTitle;
+
+  /// Label for keys and models without a custom key group.
+  ///
+  /// In en, this message translates to:
+  /// **'Default group'**
+  String get keyGroupDefault;
+
+  /// Action in the API key editor to create another group.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get keyGroupNew;
+
+  /// Title for editing the name, price and availability of a group of API keys.
+  ///
+  /// In en, this message translates to:
+  /// **'Group settings'**
+  String get keyGroupSettings;
+
+  /// Text field in the API key group editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get keyGroupName;
+
+  /// Help below the price multiplier field in API key group settings. An empty value inherits the provider rate.
+  ///
+  /// In en, this message translates to:
+  /// **'Only affects cost estimates. Leave blank to use the provider rate.'**
+  String get keyGroupRateHint;
+
+  /// Switch in API key group settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable group'**
+  String get keyGroupEnabled;
+
+  /// Help for the API key group enabled switch.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, this group’s models are hidden in the model picker.'**
+  String get keyGroupEnabledHint;
+
+  /// Help below the group selector when adding API keys.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys rotate within a group. Put keys with different prices in separate groups.'**
+  String get keyGroupHint;
+
+  /// API key group header. models counts configured models, keys counts keys in this group.
+  ///
+  /// In en, this message translates to:
+  /// **'{models, plural, =1{1 model} other{{models} models}} · {keys, plural, =1{1 key} other{{keys} keys}}'**
+  String keyGroupSummary(int models, int keys);
+
+  /// Deletion unavailable in API key group editor. count is the model count.
+  ///
+  /// In en, this message translates to:
+  /// **'Move or remove the keys and models before deleting this group. Models using it: {count}.'**
+  String keyGroupInUse(int count);
+
+  /// Key test skipped. group names the API key group without a model.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a model to {group} before testing its keys.'**
+  String keyGroupNoModel(String group);
+
+  /// Request error. group names the selected API key group.
+  ///
+  /// In en, this message translates to:
+  /// **'No available API key in {group}. Check the group and its keys.'**
+  String keyGroupUnavailable(String group);
+
+  /// Filter in model discovery that shows every API key group.
+  ///
+  /// In en, this message translates to:
+  /// **'All groups'**
+  String get keyGroupAll;
+
+  /// Model selector search hint for providers with API key groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models, providers or key groups'**
+  String get keyGroupSearch;
+
+  /// Model discovery partial failure. group names the missing API key group.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the model list for {group}, so it’s missing below.'**
+  String keyGroupFetchFailed(String group);
+
+  /// Partial failure detail in discovery. count is the number of previously added models still available.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You can still use the model you added earlier.} other{You can still use the {count} models you added earlier.}}'**
+  String keyGroupKept(int count);
+
+  /// Suggestion in model discovery. count is the number of different model lists.
+  ///
+  /// In en, this message translates to:
+  /// **'Split these keys into {count} groups?'**
+  String keyGroupSplitTitle(int count);
+
+  /// Explanation of a proposed split. group is the current API key group name.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys in {group} returned different model lists. Rotating them together can cause failures. Existing models will go to the first matching group.'**
+  String keyGroupSplitHint(String group);
+
+  /// Accept suggested API key grouping in model discovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Split keys'**
+  String get keyGroupSplit;
+
+  /// Decline suggested API key grouping until the keys change.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep together'**
+  String get keyGroupKeep;
 }
 
 class _AppLocalizationsDelegate

@@ -1938,6 +1938,22 @@ class _HomePageState extends State<HomePage>
       },
       onRegenerateMessage: (message) =>
           _controller.regenerateAtMessage(message),
+      onSwitchModelAndRetry: (message) async {
+        if (_controller.isCurrentConversationLoading ||
+            _controller.currentConversation?.id != message.conversationId) {
+          return;
+        }
+        await showModelSelectSheet(
+          context,
+          controller: _controller,
+          onSelected: () async {
+            if (!_controller.isCurrentConversationLoading &&
+                _controller.messages.any((m) => m.id == message.id)) {
+              await _controller.regenerateAtMessage(message);
+            }
+          },
+        );
+      },
       onRetryWithoutImages: (message) =>
           _controller.regenerateAtMessage(message, omitImages: true),
       onSetContextStart: (message) async {

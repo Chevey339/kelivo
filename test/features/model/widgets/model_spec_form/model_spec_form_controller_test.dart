@@ -11,6 +11,8 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/models/model_spec.dart';
+import 'package:Kelivo/core/models/api_keys.dart';
+import 'package:Kelivo/features/model/widgets/model_spec_form/model_route_fields.dart';
 import 'package:Kelivo/core/models/request_budget.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/builtin_tools.dart';
@@ -55,6 +57,95 @@ void main() {
   setUpAll(() async {
     l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
+
+  test(
+    'switching from Claude to Gemini saves Gemini tools in the same edit',
+    () async {
+      final cfg = _cfg(
+        overrides: const {
+          'plain-model': {'apiProtocol': 'anthropic'},
+        },
+      );
+      final settings = await _settings(cfg);
+      addTearDown(settings.dispose);
+      final form = ModelSpecFormController(
+        config: cfg,
+        modelKey: 'plain-model',
+        isNew: false,
+      );
+      addTearDown(form.dispose);
+      form.setProtocol(ChatProtocol.gemini);
+      form.toggleBuiltInTool(BuiltInToolNames.urlContext, true);
+      expect(await form.save(settings), isTrue);
+      final saved = settings.getProviderConfig(cfg.id);
+      expect(
+        BuiltInToolsHelper.getActiveTools(
+          cfg: saved,
+          modelId: 'plain-model',
+        ).urlContextActive,
+        isTrue,
+      );
+    },
+  );
+
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'change model protocol and key group in basic settings desktop=$desktop',
+      (tester) async {
+        final cfg = _cfg().copyWith(
+          multiKeyEnabled: true,
+          keyGroups: const [ApiKeyGroup(id: 'sale', name: 'Economy')],
+        );
+        final settings = await _settings(cfg);
+        addTearDown(settings.dispose);
+        final form = ModelSpecFormController(
+          config: cfg,
+          modelKey: cfg.models.single,
+          isNew: false,
+        );
+        addTearDown(form.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ListenableBuilder(
+                listenable: form,
+                builder: (_, _) =>
+                    ModelRouteFields(controller: form, desktop: desktop),
+              ),
+            ),
+          ),
+        );
+        Future<void> tap(String text) async {
+          await tester.tap(find.text(text).first);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(l10n.modelProtocolAuto);
+        await tap('Gemini');
+        expect(form.config.kind, ProviderKind.google);
+        expect(
+          find.textContaining(
+            '/v1beta/models/plain-model:generateContent',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        await tap(l10n.keyGroupDefault);
+        await tap('Economy');
+        expect(await form.save(settings), isTrue);
+        final saved = settings.getProviderConfig(cfg.id);
+        expect(saved.modelGroupId('plain-model'), 'sale');
+        expect(saved.modelProtocol('plain-model'), ChatProtocol.gemini);
+        expect(saved.kind, ProviderKind.openai);
+        form.setType(ModelType.embedding);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.modelApiProtocol), findsNothing);
+        expect(form.draft.apiProtocol, isNull);
+      },
+    );
+  }
 
   testWidgets(
     'Astra relay prompts before enabling audio and forgets consent when disabled',
@@ -955,7 +1046,7 @@ void main() {
           'plain-model': {
             'name': 'Plain',
             'webSearch': {'enabled': true, 'max': 3},
-            'oauthProtocol': 'claude',
+            'apiProtocol': 'anthropic',
             'reasoning': {'dialect': 'anthropicBudget', 'canDisable': true},
           },
           'other': {'name': 'Other'},
@@ -973,7 +1064,7 @@ void main() {
       final saved = settings.getProviderConfig(cfg.id);
       final ov = saved.modelOverrides['plain-model'] as Map;
       expect(ov['webSearch'], {'enabled': true, 'max': 3});
-      expect(ov['oauthProtocol'], 'claude');
+      expect(ov['apiProtocol'], 'anthropic');
       expect((ov['reasoning'] as Map)['dialect'], 'anthropicBudget');
       expect((ov['reasoning'] as Map)['canDisable'], isTrue);
       expect((saved.modelOverrides['other'] as Map)['name'], 'Other');

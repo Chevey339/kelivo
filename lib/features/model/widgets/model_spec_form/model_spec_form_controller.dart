@@ -29,6 +29,7 @@ import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/services/api/builtin_tools.dart';
 import '../../../../core/services/logging/flutter_logger.dart';
 import '../../../../core/services/model_spec/model_spec_resolver.dart';
+import '../../../../core/services/model_spec/provider_model_catalog.dart';
 import '../../../../core/services/model_spec/vendor_defaults.dart';
 import '../../../../l10n/app_localizations.dart';
 
@@ -329,16 +330,31 @@ class ModelSpecFormController extends ChangeNotifier {
 
   String get providerId => _config.id;
   String get modelKey => _modelKey;
-  ProviderConfig get config => _config;
+  ProviderConfig get providerConfig => _config;
+  ProviderConfig get config => _config.forProtocol(draft.apiProtocol);
+
+  void setProtocol(ChatProtocol? protocol) {
+    draft = draft.copyWith(
+      apiProtocol: protocol,
+      clearApiProtocol: protocol == null,
+    );
+    _reresolveBase();
+    _changed();
+  }
+
+  void setKeyGroup(String id) {
+    draft = draft.copyWith(keyGroupId: id);
+    _changed();
+  }
 
   ModelSpec get spec => _spec ??= VendorDefaults.effectiveOverride(
-    _config,
+    config,
     base.id,
     draft,
   ).applyTo(base, applyDisplayName: true);
 
   bool get fixedGrokReasoning =>
-      VendorDefaults.hasFixedGrokReasoning(_config, spec.upstreamId);
+      VendorDefaults.hasFixedGrokReasoning(config, spec.upstreamId);
 
   bool get isApiModelIdOverridden => draft.apiModelId != null;
   bool get isDisplayNameOverridden => draft.displayName != null;
@@ -465,7 +481,12 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   void setType(ModelType type) {
-    draft = draft.copyWith(type: type);
+    final reset =
+        type != ModelType.chat &&
+        _config.supportsChatProtocols &&
+        draft.apiProtocol != null;
+    draft = draft.copyWith(type: type, clearApiProtocol: reset);
+    if (reset) _reresolveBase();
     _changed();
   }
 
@@ -907,6 +928,7 @@ class ModelSpecFormController extends ChangeNotifier {
                   _config,
                   apiModelId,
                   token,
+                  groupId: draft.keyGroupId,
                 )
               : await falCatalog.endpoint(apiModelId);
         } catch (error) {
@@ -931,11 +953,15 @@ class ModelSpecFormController extends ChangeNotifier {
       if (falEndpoint != null && current.baseUrl != _config.baseUrl) {
         return false;
       }
-      final key = isNew ? _nextModelKey(current, apiModelId) : _modelKey;
+      final key = isNew
+          ? nextModelKey({
+              ...current.models,
+              ...current.modelOverrides.keys,
+            }, apiModelId)
+          : _modelKey;
       final payload = _payloadForSave(
         currentConfig: current,
         previous: current.modelOverrides[key],
-        logicalKey: key,
       );
       if (falEndpoint != null) {
         payload['falEndpoint'] = falEndpoint;
@@ -1056,7 +1082,12 @@ class ModelSpecFormController extends ChangeNotifier {
     final resolved = ModelSpecResolver.instance.resolve(
       _config.copyWith(
         modelOverrides: {
-          key: {if (id.isNotEmpty && id != key) 'apiModelId': id},
+          key: {
+            if (id.isNotEmpty && id != key) 'apiModelId': id,
+            if (draft.apiProtocol != null)
+              'apiProtocol': draft.apiProtocol!.name,
+            if (draft.keyGroupId.isNotEmpty) 'keyGroupId': draft.keyGroupId,
+          },
         },
       ),
       key,
@@ -1157,7 +1188,6 @@ class ModelSpecFormController extends ChangeNotifier {
   Map<String, dynamic> _payloadForSave({
     required ProviderConfig currentConfig,
     required Object? previous,
-    required String logicalKey,
   }) {
     final json = Map<String, dynamic>.from(draft.toJson());
     if (draft.headers != null) {
@@ -1176,12 +1206,15 @@ class ModelSpecFormController extends ChangeNotifier {
     }
     final currentTools = BuiltInToolNames.parseFromOverride(previous);
     final selected = draft.builtInTools ?? currentTools;
-    final builtInSet = BuiltInToolsHelper.replaceModelSettingsTools(
-      cfg: currentConfig,
-      current: currentTools,
-      selected: selected,
-      modelId: isNew ? '' : logicalKey,
-    );
+    // Use the draft route. Looking up the saved model here would reapply
+    // the previous protocol and discard tools enabled in this edit.
+    final builtInSet = spec.type != ModelType.chat
+        ? currentTools
+        : BuiltInToolsHelper.replaceModelSettingsTools(
+            cfg: currentConfig.forProtocol(draft.apiProtocol),
+            current: currentTools,
+            selected: selected,
+          );
     final builtInTools = BuiltInToolNames.orderedForStorage(builtInSet);
     if (spec.type.hasFixedAbilities || builtInTools.isEmpty) {
       json.remove('builtInTools');
@@ -1199,6 +1232,13 @@ class ModelSpecFormController extends ChangeNotifier {
         json['pricing'] = previous['pricing'];
       }
     }
+    if (currentConfig.isOAuth) {
+      // OAuth discovery owns the protocol and may refresh while this form is open.
+      json.remove('apiProtocol');
+      if (previous is Map && previous['apiProtocol'] != null) {
+        json['apiProtocol'] = previous['apiProtocol'];
+      }
+    }
     if (previous is Map) {
       final prev = Map<String, dynamic>.from(previous);
       for (final entry in prev.entries) {
@@ -1213,6 +1253,8 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   static const _ownedSaveKeys = {
+    'apiProtocol',
+    'keyGroupId',
     'apiModelId',
     'api_model_id',
     'name',
@@ -1237,17 +1279,6 @@ class ModelSpecFormController extends ChangeNotifier {
     'tools',
     'built_in_tools',
   };
-
-  static String _nextModelKey(ProviderConfig cfg, String apiModelId) {
-    final existing = <String>{...cfg.models, ...cfg.modelOverrides.keys};
-    if (!existing.contains(apiModelId)) return apiModelId;
-    var i = 2;
-    while (true) {
-      final candidate = '$apiModelId#$i';
-      if (!existing.contains(candidate)) return candidate;
-      i++;
-    }
-  }
 
   static String _initialDisplayModelId(
     ProviderConfig config,

@@ -73,8 +73,9 @@ class _ProviderBalanceRefreshSettingsState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _choice(
+        balanceChoice(
           context,
+          desktopRow: widget.desktopRow,
           label: l10n.providerBalanceAutoRefresh,
           value: _scope,
           options: [
@@ -89,8 +90,9 @@ class _ProviderBalanceRefreshSettingsState
           ],
           onSelected: (value) => setState(() => _scope = value),
         ),
-        _choice(
+        balanceChoice(
           context,
+          desktopRow: widget.desktopRow,
           label: l10n.providerBalanceInterval,
           value: interval ?? _inherit,
           options: [
@@ -151,8 +153,9 @@ class _ProviderBalanceRefreshSettingsState
             onChanged: settings.setBalanceRefreshOnReply,
           )
         else
-          _choice(
+          balanceChoice(
             context,
+            desktopRow: widget.desktopRow,
             label: replyTitle,
             value: switch (config.balanceRefreshOnReply) {
               true => _ReplySetting.on,
@@ -191,69 +194,69 @@ class _ProviderBalanceRefreshSettingsState
       ],
     );
   }
+}
 
-  Widget _choice<T>(
-    BuildContext context, {
-    required String label,
-    required T value,
-    required List<OptionSheetItem<T>> options,
-    required FutureOr<void> Function(T) onSelected,
-  }) {
-    final desktopRow = widget.desktopRow;
-    if (desktopRow != null) {
-      return desktopRow(
-        label,
-        SizedBox(
-          width: double.infinity,
-          child: DesktopSelectDropdown<T>(
-            value: value,
-            options: [
-              for (final option in options)
-                DesktopSelectOption(value: option.value, label: option.label),
-            ],
-            semanticLabel: label,
-            wrapTriggerLabel: true,
-            triggerFillColor: context.appColors.surfaceFill,
-            onSelected: onSelected,
-          ),
-        ),
-      );
-    }
-
-    final cs = Theme.of(context).colorScheme;
-    return IosNavRow(
-      label: label,
-      labelMaxLines: null,
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      focusable: true,
-      trailing: Flexible(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Flexible(
-              child: Text(
-                options.firstWhere((option) => option.value == value).label,
-                textAlign: TextAlign.end,
-                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Lucide.ChevronRight, size: 16, color: cs.onSurfaceVariant),
+Widget balanceChoice<T>(
+  BuildContext context, {
+  required Widget Function(String, Widget)? desktopRow,
+  required String label,
+  required T value,
+  required List<OptionSheetItem<T>> options,
+  required FutureOr<void> Function(T) onSelected,
+}) {
+  if (desktopRow != null) {
+    return desktopRow(
+      label,
+      SizedBox(
+        width: double.infinity,
+        child: DesktopSelectDropdown<T>(
+          value: value,
+          options: [
+            for (final option in options)
+              DesktopSelectOption(value: option.value, label: option.label),
           ],
+          semanticLabel: label,
+          wrapTriggerLabel: true,
+          triggerFillColor: context.appColors.surfaceFill,
+          onSelected: onSelected,
         ),
       ),
-      onTap: () async {
-        final choice = await showOptionSheet(
-          context,
-          title: label,
-          selected: value,
-          items: options,
-        );
-        if (choice == null || !context.mounted) return;
-        await onSelected(choice);
-      },
     );
   }
+
+  final cs = Theme.of(context).colorScheme;
+  return IosNavRow(
+    label: label,
+    labelMaxLines: null,
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    focusable: true,
+    trailing: Flexible(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+            child: Text(
+              options.firstWhere((option) => option.value == value).label,
+              textAlign: TextAlign.end,
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(Lucide.ChevronRight, size: 16, color: cs.onSurfaceVariant),
+        ],
+      ),
+    ),
+    onTap: () async {
+      final choice = await showOptionSheet(
+        context,
+        title: label,
+        selected: value,
+        items: options,
+      );
+      if (choice == null || !context.mounted) return;
+      await onSelected(choice);
+    },
+  );
 }
 
 class _CustomIntervalDialog extends StatefulWidget {
