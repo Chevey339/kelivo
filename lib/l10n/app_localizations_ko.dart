@@ -6035,7 +6035,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopSettingsFontsTitle => '글꼴';
 
   @override
-  String get linuxHideTitleBarTitle => '시스템 제목 표시줄 숨기기';
+  String get linuxTitleBarTitle => '제목 표시줄';
+
+  @override
+  String get linuxTitleBarSystem => '시스템';
+
+  @override
+  String get linuxTitleBarAppDrawn => '앱에서 그리기';
+
+  @override
+  String get linuxTitleBarHidden => '숨김';
 
   @override
   String get macosDockIconFollowsAppearance => 'Dock 아이콘을 시스템 외관에 맞추기';
@@ -6061,11 +6070,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopWindowPinError => '창의 항상 위 상태를 변경하지 못했습니다.';
 
   @override
-  String get linuxHideTitleBarDescription =>
-      '시스템 제목 표시줄을 숨기고 앱에서 제목 표시줄과 창 버튼을 직접 그립니다. 제목 표시줄을 드래그하면 창을 이동할 수 있습니다.';
+  String get linuxTitleBarDescription =>
+      'Linux에서 창 제목 표시줄을 표시하는 방식을 선택합니다. 시스템은 기본 시스템 제목 표시줄을 사용하고, 앱에서 그리기는 시스템 제목 표시줄을 숨기고 Kelivo가 직접 그린 제목 표시줄과 창 버튼을 표시하며, 숨김은 두 제목 표시줄을 모두 숨깁니다.';
 
   @override
-  String get linuxHideTitleBarError => '제목 표시줄을 변경할 수 없습니다. 다시 시도하세요.';
+  String get linuxTitleBarError => '제목 표시줄을 변경할 수 없습니다. 다시 시도하세요.';
 
   @override
   String get displaySettingsPageTrayTitle => '시스템 트레이';

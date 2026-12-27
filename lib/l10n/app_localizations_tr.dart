@@ -6271,7 +6271,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopSettingsFontsTitle => 'Yazı Tipleri';
 
   @override
-  String get linuxHideTitleBarTitle => 'Sistem başlık çubuğunu gizle';
+  String get linuxTitleBarTitle => 'Başlık çubuğu';
+
+  @override
+  String get linuxTitleBarSystem => 'Sistem';
+
+  @override
+  String get linuxTitleBarAppDrawn => 'Uygulama çizimi';
+
+  @override
+  String get linuxTitleBarHidden => 'Gizli';
 
   @override
   String get macosDockIconFollowsAppearance =>
@@ -6299,11 +6308,11 @@ class AppLocalizationsTr extends AppLocalizations {
       'Pencerenin her zaman üstte olma durumu değiştirilemedi.';
 
   @override
-  String get linuxHideTitleBarDescription =>
-      'Sistem başlık çubuğunu gizler; başlık çubuğunu ve pencere düğmelerini uygulamanın içinde çizer. Pencereyi taşımak için başlık çubuğunu sürükleyin.';
+  String get linuxTitleBarDescription =>
+      'Linux\'ta pencere başlık çubuğunun nasıl gösterileceğini seçin. Sistem yerel başlık çubuğunu kullanır; Uygulama çizimi onu gizler ve Kelivo\'nun kendi başlık çubuğu ile pencere düğmelerini çizer; Gizli ise iki başlık çubuğunu da gizler.';
 
   @override
-  String get linuxHideTitleBarError =>
+  String get linuxTitleBarError =>
       'Başlık çubuğu değiştirilemedi. Lütfen tekrar deneyin.';
 
   @override

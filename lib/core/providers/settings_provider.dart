@@ -1506,9 +1506,16 @@ class SettingsProvider extends ChangeNotifier {
           BusinessKeyRegistry.macosDockIconFollowsAppearanceKey,
         ) ??
         false;
-    _linuxHideTitleBar =
-        LinuxWindowService.isSupported &&
-        (localPreferences.getBool(LinuxWindowService.hideTitleBarKey) ?? false);
+    _linuxTitleBarMode = LinuxWindowService.isSupported
+        ? LinuxWindowService.resolveTitleBarMode(
+            storedMode: localPreferences.getString(
+              LinuxWindowService.titleBarModeKey,
+            ),
+            legacyHidden: localPreferences.getBool(
+              LinuxWindowService.hideTitleBarKey,
+            ),
+          )
+        : LinuxTitleBarMode.system;
     _desktopShowWindowPinButton =
         localPreferences.getBool(
           BusinessKeyRegistry.desktopShowWindowPinButtonKey,
@@ -6950,14 +6957,18 @@ Requirements:
     );
   }
 
-  bool _linuxHideTitleBar = false;
-  bool get linuxHideTitleBar => _linuxHideTitleBar;
-  Future<void> setLinuxHideTitleBar(bool value) async {
-    if (!LinuxWindowService.isSupported || _linuxHideTitleBar == value) return;
-    await LinuxWindowService.setTitleBarHidden(value);
+  LinuxTitleBarMode _linuxTitleBarMode = LinuxTitleBarMode.system;
+  LinuxTitleBarMode get linuxTitleBarMode => _linuxTitleBarMode;
+  Future<void> setLinuxTitleBarMode(LinuxTitleBarMode mode) async {
+    if (!LinuxWindowService.isSupported || _linuxTitleBarMode == mode) return;
+    await LinuxWindowService.setTitleBarMode(mode);
     final localPreferences = await SharedPreferences.getInstance();
-    await localPreferences.setBool(LinuxWindowService.hideTitleBarKey, value);
-    _linuxHideTitleBar = value;
+    await localPreferences.setString(
+      LinuxWindowService.titleBarModeKey,
+      mode.name,
+    );
+    await localPreferences.remove(LinuxWindowService.hideTitleBarKey);
+    _linuxTitleBarMode = mode;
     notifyListeners();
   }
 
@@ -7803,7 +7814,7 @@ Requirements:
     copy._collapseLongUserMessages = _collapseLongUserMessages;
     copy._collapseLongUserMessageChars = _collapseLongUserMessageChars;
     copy._desktopAutoSwitchTopics = _desktopAutoSwitchTopics;
-    copy._linuxHideTitleBar = _linuxHideTitleBar;
+    copy._linuxTitleBarMode = _linuxTitleBarMode;
     copy._macosDockIconFollowsAppearance = _macosDockIconFollowsAppearance;
     copy._desktopShowWindowPinButton = _desktopShowWindowPinButton;
     copy._desktopAutostartEnabled = _desktopAutostartEnabled;

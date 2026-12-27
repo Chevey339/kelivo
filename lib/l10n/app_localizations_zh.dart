@@ -5929,7 +5929,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopSettingsFontsTitle => '字体设置';
 
   @override
-  String get linuxHideTitleBarTitle => '隐藏系统标题栏';
+  String get linuxTitleBarTitle => '标题栏';
+
+  @override
+  String get linuxTitleBarSystem => '系统';
+
+  @override
+  String get linuxTitleBarAppDrawn => '应用自绘';
+
+  @override
+  String get linuxTitleBarHidden => '隐藏';
 
   @override
   String get macosDockIconFollowsAppearance => 'Dock 图标跟随系统外观';
@@ -5955,11 +5964,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopWindowPinError => '更改窗口置顶状态失败。';
 
   @override
-  String get linuxHideTitleBarDescription =>
-      '隐藏系统标题栏，由应用自绘标题栏和窗口按钮。拖动标题栏空白处即可移动窗口。';
+  String get linuxTitleBarDescription =>
+      '选择 Linux 窗口标题栏的显示方式。系统使用系统原生标题栏；应用自绘会隐藏系统标题栏，并绘制 Kelivo 自带的标题栏和窗口按钮；隐藏则会同时隐藏两种标题栏。';
 
   @override
-  String get linuxHideTitleBarError => '无法更改标题栏，请重试。';
+  String get linuxTitleBarError => '无法更改标题栏，请重试。';
 
   @override
   String get displaySettingsPageTrayTitle => '托盘';
@@ -25874,7 +25883,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get desktopSettingsFontsTitle => '字体设置';
 
   @override
-  String get linuxHideTitleBarTitle => '隐藏系统标题栏';
+  String get linuxTitleBarTitle => '标题栏';
+
+  @override
+  String get linuxTitleBarSystem => '系统';
+
+  @override
+  String get linuxTitleBarAppDrawn => '应用自绘';
+
+  @override
+  String get linuxTitleBarHidden => '隐藏';
 
   @override
   String get macosDockIconFollowsAppearance => 'Dock 图标跟随系统外观';
@@ -25900,11 +25918,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get desktopWindowPinError => '更改窗口置顶状态失败。';
 
   @override
-  String get linuxHideTitleBarDescription =>
-      '隐藏系统标题栏，由应用自绘标题栏和窗口按钮。拖动标题栏空白处即可移动窗口。';
+  String get linuxTitleBarDescription =>
+      '选择 Linux 窗口标题栏的显示方式。系统使用系统原生标题栏；应用自绘会隐藏系统标题栏，并绘制 Kelivo 自带的标题栏和窗口按钮；隐藏则会同时隐藏两种标题栏。';
 
   @override
-  String get linuxHideTitleBarError => '无法更改标题栏，请重试。';
+  String get linuxTitleBarError => '无法更改标题栏，请重试。';
 
   @override
   String get displaySettingsPageTrayTitle => '托盘';
@@ -45839,7 +45857,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get desktopSettingsFontsTitle => '字體設定';
 
   @override
-  String get linuxHideTitleBarTitle => '隱藏系統標題列';
+  String get linuxTitleBarTitle => '標題列';
+
+  @override
+  String get linuxTitleBarSystem => '系統';
+
+  @override
+  String get linuxTitleBarAppDrawn => '應用程式繪製';
+
+  @override
+  String get linuxTitleBarHidden => '隱藏';
 
   @override
   String get macosDockIconFollowsAppearance => 'Dock 圖示跟隨系統外觀';
@@ -45865,11 +45892,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get desktopWindowPinError => '無法變更視窗置頂狀態。';
 
   @override
-  String get linuxHideTitleBarDescription =>
-      '隱藏系統標題列，改由應用程式繪製標題列與視窗按鈕。拖曳標題列空白處即可移動視窗。';
+  String get linuxTitleBarDescription =>
+      '選擇 Linux 視窗標題列的顯示方式。系統使用系統原生標題列；應用程式繪製會隱藏系統標題列，並繪製 Kelivo 自有的標題列與視窗按鈕；隱藏則會同時隱藏兩種標題列。';
 
   @override
-  String get linuxHideTitleBarError => '無法變更標題列，請重試。';
+  String get linuxTitleBarError => '無法變更標題列，請重試。';
 
   @override
   String get displaySettingsPageTrayTitle => '系統匣';

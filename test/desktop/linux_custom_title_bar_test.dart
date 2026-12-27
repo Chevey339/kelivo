@@ -1,3 +1,4 @@
+import 'package:Kelivo/core/services/linux_window_service.dart';
 import 'package:Kelivo/desktop/desktop_home_page.dart';
 import 'package:Kelivo/desktop/window_title_bar.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +8,7 @@ import 'package:window_manager/window_manager.dart';
 import '../support/home_page_test_app.dart';
 
 void main() {
-  testWidgets('Linux hidden title bar renders the app-drawn title bar', (
+  testWidgets('Linux app-drawn title bar renders the app-drawn title bar', (
     tester,
   ) async {
     const windowChannel = MethodChannel('window_manager');
@@ -44,7 +45,7 @@ void main() {
     );
     expect(find.byType(WindowTitleBar), findsNothing);
 
-    await settings.setLinuxHideTitleBar(true);
+    await settings.setLinuxTitleBarMode(LinuxTitleBarMode.appDrawn);
     await tester.pumpAndSettle();
 
     expect(find.byType(WindowTitleBar), findsOneWidget);
@@ -55,7 +56,11 @@ void main() {
     await tester.pump();
     expect(calls, contains('close'));
 
-    await settings.setLinuxHideTitleBar(false);
+    await settings.setLinuxTitleBarMode(LinuxTitleBarMode.hidden);
+    await tester.pumpAndSettle();
+    expect(find.byType(WindowTitleBar), findsNothing);
+
+    await settings.setLinuxTitleBarMode(LinuxTitleBarMode.system);
     await tester.pumpAndSettle();
     expect(find.byType(WindowTitleBar), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));

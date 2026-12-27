@@ -87,7 +87,7 @@ class DesktopWindowController with WindowListener {
 
   Future<void> initializeAndShow({
     String? title,
-    bool linuxHideTitleBar = false,
+    LinuxTitleBarMode linuxTitleBarMode = LinuxTitleBarMode.system,
     bool show = true,
   }) async {
     if (kIsWeb) return;
@@ -100,7 +100,7 @@ class DesktopWindowController with WindowListener {
     await windowManager.ensureInitialized();
     _updateWindowPin().ignore();
     if (LinuxWindowService.isSupported) {
-      await LinuxWindowService.setTitleBarHidden(linuxHideTitleBar);
+      await LinuxWindowService.setTitleBarMode(linuxTitleBarMode);
     }
     if (!_isWindows) _attachListeners();
     // Windows custom title bar is handled in main (TitleBarStyle.hidden)

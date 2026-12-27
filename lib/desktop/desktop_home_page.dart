@@ -27,6 +27,7 @@ import 'hotkeys/chat_action_bus.dart';
 import '../features/favorites/message_favorite_actions.dart';
 import 'desktop_settings_navigation_bus.dart';
 import '../core/services/notification_service.dart';
+import '../core/services/linux_window_service.dart';
 import '../features/chat/widgets/chat_assistant_background.dart';
 import '../features/chat/widgets/frosted/chat_frosted_backdrop.dart';
 import '../theme/surface_ladder.dart';
@@ -256,7 +257,8 @@ class _DesktopHomePageState extends State<DesktopHomePage> {
         isWindows ||
         (isLinux &&
             context.select<SettingsProvider, bool>(
-              (settings) => settings.linuxHideTitleBar,
+              (settings) =>
+                  settings.linuxTitleBarMode == LinuxTitleBarMode.appDrawn,
             ));
     final menu = IosIconButton(
       key: const ValueKey('desktop-navigation-menu'),

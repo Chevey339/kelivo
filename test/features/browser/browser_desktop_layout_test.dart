@@ -390,7 +390,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
-  desktopTest('Linux hidden title bar draws its own window controls', (
+  desktopTest('Linux app-drawn title bar draws its own window controls', (
     tester,
   ) async {
     const windowChannel = MethodChannel('window_manager');
@@ -417,7 +417,9 @@ void main() {
         content: const SizedBox.expand(),
       ),
       platform: TargetPlatform.linux,
-      localInitial: {LinuxWindowService.hideTitleBarKey: true},
+      localInitial: {
+        LinuxWindowService.titleBarModeKey: LinuxTitleBarMode.appDrawn.name,
+      },
     );
 
     expect(find.byType(WindowTitleBar), findsOneWidget);
@@ -426,6 +428,22 @@ void main() {
     await tester.tap(find.byType(WindowCaptionButton).last);
     await tester.pump();
     expect(calls, contains('close'));
+  });
+  desktopTest('Linux hidden title bar draws no app-drawn title bar', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      BrowserDesktopLayout(
+        toolbar: toolbar,
+        tabBar: const SizedBox(),
+        content: const SizedBox.expand(),
+      ),
+      platform: TargetPlatform.linux,
+      localInitial: {LinuxWindowService.hideTitleBarKey: true},
+    );
+
+    expect(find.byType(WindowTitleBar), findsNothing);
   });
 }
 

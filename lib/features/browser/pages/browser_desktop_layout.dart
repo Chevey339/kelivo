@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/linux_window_service.dart';
 import '../../../desktop/window_title_bar.dart';
 import '../../../desktop/widgets/desktop_pointer_surface.dart';
 import '../../../desktop/widgets/window_pin_button.dart';
@@ -53,7 +54,8 @@ class BrowserDesktopLayout extends StatelessWidget {
         (windows ||
             (defaultTargetPlatform == TargetPlatform.linux &&
                 context.select<SettingsProvider, bool>(
-                  (settings) => settings.linuxHideTitleBar,
+                  (settings) =>
+                      settings.linuxTitleBarMode == LinuxTitleBarMode.appDrawn,
                 )));
     final chromeHeight = showTabBar
         ? headerHeight
