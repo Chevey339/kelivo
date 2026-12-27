@@ -20,6 +20,7 @@ import '../../../../../utils/sandbox_path_resolver.dart';
 import '../../chat_api_helpers.dart';
 import '../../response_speed.dart';
 import '../../tool_result_content.dart';
+import '../../generation/client_tool_guard.dart';
 import '../../generation/tool_loop_runner.dart';
 import '../../reasoning/reasoning_dialects.dart';
 import '../../stream/sse_decode_loop.dart';
@@ -132,12 +133,6 @@ List<EmitToolCall> responsesCallsFromIndexMap(
   final sorted = byIndex.keys.toList()..sort();
   for (final idx in sorted) {
     final m = byIndex[idx]!;
-    Map<String, dynamic> args;
-    try {
-      args = (jsonDecode(m['args'] ?? '{}') as Map).cast<String, dynamic>();
-    } catch (_) {
-      args = <String, dynamic>{};
-    }
     final vendorId = (m['call_id'] ?? '').toString().trim();
     final seriesId = (m['series_id'] ?? '').toString().trim();
     final id = seriesId.isNotEmpty
@@ -147,7 +142,7 @@ List<EmitToolCall> responsesCallsFromIndexMap(
       emitToolCall(
         id: id,
         name: (m['name'] ?? '').toString(),
-        arguments: args,
+        arguments: requireToolArguments(m['args']),
         providerCallId: vendorId.isNotEmpty ? vendorId : null,
       ),
     );
@@ -186,7 +181,7 @@ List<EmitToolCall> responsesCallsFromOutput(List<Map<String, dynamic>> output) {
         i: {
           'call_id': (output[i]['call_id'] ?? '').toString(),
           'name': (output[i]['name'] ?? '').toString(),
-          'args': (output[i]['arguments'] ?? '{}').toString(),
+          'args': responsesToolArguments(output[i]),
         },
   });
 }
@@ -341,7 +336,6 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
       } catch (e) {
         throw HttpException('Follow-up request failed: $e');
       }
-      final respCalls2 = <int, Map<String, String>>{};
       if (!stream) {
         final obj = await decodeInlineResponseJson(resp2.stream) as Map;
         final incomplete = checkInBandResponseError(obj, deferIncomplete: true);
@@ -360,7 +354,6 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
             for (final item in output.whereType<Map>())
               item.cast<String, dynamic>(),
         ];
-        lastCalls = responsesCallsFromOutput(outputItemsForAppend);
         usage =
             openaiUsageFromObj({
               'usage': obj['usage'] ?? obj['response']?['usage'],
@@ -402,6 +395,7 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
           usage: usage,
         );
         if (incomplete != null) throw incomplete;
+        lastCalls = responsesCallsFromOutput(outputItemsForAppend);
         outputItemsForAppend = await storeResponsesOutput(outputItemsForAppend);
       } else {
         final s2 = rethrowFollowUpStreamErrors(
@@ -412,21 +406,26 @@ Stream<StreamChunk> runOpenAIResponsesToolFollowUps({
           initialUsage: usage,
           sourceId: 'round-${round++}',
         );
-        yield* decodeSseEvents(
+        await for (final chunk in decodeSseEvents(
           parseSseEventStrings(s2),
           followUpDecoder,
           accept: followUpDecoder.acceptForReplay,
           deferIncomplete: true,
-        );
+        )) {
+          yield chunk;
+        }
         finishReason = followUpDecoder.finishReason;
         usage = followUpDecoder.usage ?? usage;
         completionBytes = followUpDecoder.completionSize.bytes;
         outputItemsForAppend = followUpDecoder.outputItems;
-        respCalls2.addAll({
-          for (final call in followUpDecoder.takeFunctionCalls())
-            call.index: call.toIndexFields(),
-        });
-        lastCalls = responsesCallsFromIndexMap(respCalls2);
+        // Match the first request: an EOF without a terminal event can
+        // preserve finished output items but cannot authorize execution.
+        lastCalls = followUpDecoder.completed
+            ? responsesCallsFromIndexMap({
+                for (final call in followUpDecoder.takeFunctionCalls())
+                  call.index: call.toIndexFields(),
+              })
+            : const [];
       }
       yield recorder.record(
         withResponsesFunctionCallItems(outputItemsForAppend, lastCalls),

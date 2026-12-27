@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:Kelivo/core/models/api_keys.dart';
 import 'package:Kelivo/core/models/auto_retry_options.dart';
+import 'package:Kelivo/core/services/api_key_manager.dart';
 import 'package:Kelivo/core/models/compress_context_options.dart';
 import 'package:Kelivo/core/models/native_compaction.dart';
 import 'package:Kelivo/core/services/api/native_compaction_context.dart';
@@ -815,6 +817,73 @@ void main() {
   );
 
   test(
+    'grouped aliases validate the selected key on Chat Completions',
+    () async {
+      var worker = 'local';
+      var posts = 0;
+      final server = await _server((req) async {
+        final key = req.headers.value('authorization');
+        if (req.method == 'GET') {
+          if (req.uri.path.endsWith('props')) return {};
+          return _list(key == 'Bearer routed' ? worker : 'local', 512);
+        }
+        expect(key, 'Bearer routed');
+        expect(req.uri.path, '/relay/v1/chat/completions');
+        expect(
+          jsonDecode(await utf8.decoder.bind(req).join())['model'],
+          'local',
+        );
+        posts++;
+        return _reply;
+      }, key: 'routed');
+      final cfg = server.copyWith(
+        multiKeyEnabled: true,
+        apiKeys: const [
+          ApiKeyConfig(id: 'a', key: 'default', createdAt: 0, updatedAt: 0),
+          ApiKeyConfig(
+            id: 'b',
+            key: 'routed',
+            groupId: 'g',
+            createdAt: 0,
+            updatedAt: 0,
+          ),
+        ],
+        keyGroups: const [ApiKeyGroup(id: 'g', priceRate: 0.5)],
+        modelOverrides: const {
+          'alias': {
+            'apiModelId': 'local',
+            'apiProtocol': 'anthropic',
+            'keyGroupId': 'g',
+          },
+        },
+      );
+      Future<void> send(ProviderConfig config) =>
+          ChatApiService.sendMessageStream(
+            config: config,
+            modelId: 'alias',
+            messages: _prompt,
+            stream: false,
+          ).drain<void>();
+      expect(cfg.forModelProtocol('alias'), same(cfg));
+      expect(cfg.priceRateForModel('alias'), 0.5);
+      await send(cfg);
+      expect(posts, 1);
+      worker = 'replacement';
+      await expectLater(send(cfg), throwsA(LlamaCppFailure.unavailable));
+      expect(cfg.enabledModels, ['local', 'alias']);
+      final disabled = cfg.copyWith(
+        keyGroups: const [ApiKeyGroup(id: 'g', enabled: false)],
+      );
+      expect(disabled.llamaCatalog, isNot(same(cfg.llamaCatalog)));
+      expect(await disabled.canRunScheduledModel('alias'), isFalse);
+      await expectLater(send(disabled), throwsA(isA<KeyGroupUnavailable>()));
+      expect(disabled.enabledModels, ['local']);
+      expect(disabled.isModelEnabled('alias'), isFalse);
+      expect(posts, 1);
+    },
+  );
+
+  test(
     'validates the final route without leaking other catalogs into the picker',
     () async {
       final config = await _server((req) {
@@ -877,6 +946,41 @@ void main() {
       expect(result.joinedContent, 'proxied');
     },
   );
+
+  test('custom Off JSON cannot redirect the validated model', () async {
+    final posts = <Map>[];
+    final server = await _server((req) async {
+      if (req.method == 'GET') {
+        return req.uri.path.endsWith('props') ? {} : _list('worker');
+      }
+      posts.add(jsonDecode(await utf8.decoder.bind(req).join()) as Map);
+      return _reply;
+    });
+    final config = server.copyWith(
+      modelOverrides: const {
+        'alias': {
+          'apiModelId': 'worker',
+          'abilities': ['reasoning'],
+          'reasoning': {
+            'dialect': 'custom',
+            'canDisable': true,
+            'customPatches': {
+              'off': {'model': 'different', 'reasoning_effort': 'none'},
+            },
+          },
+        },
+      },
+    );
+    await ChatApiService.sendMessageStream(
+      config: config,
+      modelId: 'alias',
+      messages: _prompt,
+      stream: false,
+      reasoning: ReasoningRequest.off,
+    ).drain<void>();
+    expect(posts.single['reasoning_effort'], 'none');
+    expect(posts.single['model'], 'worker');
+  });
 
   test(
     'llama.cpp uses advertised efforts and clears conflicting template defaults',
@@ -1354,6 +1458,7 @@ void main() {
     'router uses only read-only catalogs, never training estimates or worker probes',
     () async {
       final paths = <String>[];
+      var loaded = false;
       final config = await _server((req) {
         paths.add('${req.method} ${req.uri}');
         if (req.uri.path.endsWith('/v1/models')) {
@@ -1368,7 +1473,8 @@ void main() {
             {
               'id': 'A/B',
               'context_length': 2048,
-              'status': {'value': 'unloaded'},
+              'status': {'value': loaded ? 'loaded' : 'unloaded'},
+              if (loaded) 'meta': {'n_ctx': 512},
             },
             {
               'id': 'a/b',
@@ -1383,7 +1489,13 @@ void main() {
       expect(config.models, ['A/B', 'a/b']);
       expect(catalog.entries['A/B']!.runtime, isNull);
       expect(catalog.entries['a/b']!.runtime, 256);
+      // A deliberate chat can load a worker before the next request.
+      loaded = true;
+      expect((await catalog.prepare(config, 'A/B')).runtime, 512);
       expect(paths, [
+        'GET /relay/v1/models',
+        'GET /relay/models',
+        'GET /relay/props',
         'GET /relay/v1/models',
         'GET /relay/models',
         'GET /relay/props',

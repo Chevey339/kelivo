@@ -1718,33 +1718,25 @@ namespace flutter_inappwebview_plugin
   }
 
 
-  void InAppWebView::setPosition(size_t x, size_t y, float scale_factor)
+  void InAppWebView::setPosition(double x, double y, float scale_factor)
   {
-    if (!webViewController || !plugin || !plugin->registrar) {
+    if (!webViewCompositionController || !webViewController) {
       return;
     }
 
-    if (x >= 0 && y >= 0) {
-      scaleFactor_ = scale_factor;
-      auto scaled_x = static_cast<int>(x * scale_factor);
-      auto scaled_y = static_cast<int>(y * scale_factor);
+    // WS_CHILD positions are in the Flutter view's client pixels. Keep the
+    // signed logical offset until scaling, including partially clipped views.
+    scaleFactor_ = scale_factor;
+    const POINT position = { std::lround(x * scale_factor), std::lround(y * scale_factor) };
+    // Flutter also reports the widget position on every pointer down.
+    if (position.x == hostPosition_.x && position.y == hostPosition_.y) return;
 
-      auto titleBarHeight = ((GetSystemMetrics(SM_CYCAPTION) + GetSystemMetrics(SM_CYFRAME)) * scale_factor) + GetSystemMetrics(SM_CXPADDEDBORDER);
-      auto borderWidth = (GetSystemMetrics(SM_CXBORDER) + GetSystemMetrics(SM_CXPADDEDBORDER)) * scale_factor;
-
-      RECT flutterWindowRect;
-      HWND flutterWindowHWnd = plugin->registrar->GetView()->GetNativeWindow();
-      GetWindowRect(flutterWindowHWnd, &flutterWindowRect);
-
-      HWND webViewHWnd;
-      if (succeededOrLog(webViewController->get_ParentWindow(&webViewHWnd))) {
-        ::SetWindowPos(webViewHWnd,
-          nullptr,
-          static_cast<int>(flutterWindowRect.left + scaled_x - borderWidth),
-          static_cast<int>(flutterWindowRect.top + scaled_y - titleBarHeight),
-          0, 0,
-          SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
-      }
+    HWND host = nullptr;
+    if (succeededOrLog(webViewController->get_ParentWindow(&host)) && host &&
+      SetWindowPos(host, nullptr, position.x, position.y,
+        0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE)) {
+      hostPosition_ = position;
+      failedLog(webViewController->NotifyParentWindowPositionChanged());
     }
   }
 
@@ -1936,6 +1928,17 @@ namespace flutter_inappwebview_plugin
     children->InsertAtTop(webview_visual.get());
     webViewCompositionController->put_RootVisualTarget(webview_visual2.get());
 
+    // Moving the runner moves its child HWNDs without a Flutter layout. Update
+    // WebView2's screen coordinates for native dialogs and accessibility.
+    const auto runner = GetAncestor(parentWindow, GA_ROOT);
+    moveDelegate_ = plugin->registrar->RegisterTopLevelWindowProcDelegate(
+      [runner, controller = webViewController](HWND hwnd, UINT message, WPARAM, LPARAM) -> std::optional<LRESULT> {
+        if (message == WM_MOVE && hwnd == runner) {
+          failedLog(controller->NotifyParentWindowPositionChanged());
+        }
+        return std::nullopt;
+      });
+
     webViewController->put_IsVisible(true);
 
     return true;
@@ -1950,6 +1953,9 @@ namespace flutter_inappwebview_plugin
   {
     debugLog("dealloc InAppWebView");
     *alive_ = false;
+    if (moveDelegate_) {
+      plugin->registrar->UnregisterTopLevelWindowProcDelegate(*moveDelegate_);
+    }
     if (browserShortcutRegistered_ && webViewController) webViewController->remove_AcceleratorKeyPressed(browserShortcutToken_);
     if (screenshotQueue_) screenshotQueue_->cancel();
     if (plugin && plugin->inAppWebViewManager) {

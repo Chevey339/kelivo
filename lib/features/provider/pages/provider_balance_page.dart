@@ -1,40 +1,119 @@
+import 'package:Kelivo/theme/app_semantic_colors.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/provider_balance_service.dart';
+import '../../../core/services/quota/query.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/responsive/screen_type_helper.dart';
 import '../../../shared/widgets/ios_switch.dart';
+import '../../../shared/widgets/ios_text_button.dart';
+import '../../../shared/widgets/option_sheet.dart';
+import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/snackbar.dart';
+import '../../../utils/platform_utils.dart';
+import '../../settings/widgets/custom_theme_widgets.dart';
 import '../widgets/provider_balance_badge.dart';
 import '../widgets/provider_balance_refresh_settings.dart';
 import '../widgets/provider_balance_request_editor.dart';
 import '../widgets/provider_balance_reset_button.dart';
-import '../../../theme/app_font_weights.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
 
-class ProviderBalancePage extends StatefulWidget {
+Future<void> openBalanceSettings(
+  BuildContext context,
+  ProviderConfig config,
+) async {
+  final settings = context.read<SettingsProvider>();
+  final page = ChangeNotifierProvider.value(
+    value: settings,
+    child: ProviderBalancePage(
+      providerKey: config.id,
+      providerDisplayName: config.name,
+    ),
+  );
+  if ((PlatformUtils.isDesktopTarget || ResponsiveHelper.isDesktop(context))) {
+    await showAppDialog<void>(
+      context,
+      maxWidth: 560,
+      child: SizedBox(height: 620, child: page),
+    );
+  } else {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+}
+
+class ProviderBalancePage extends StatelessWidget {
   const ProviderBalancePage({
     super.key,
     required this.providerKey,
     required this.providerDisplayName,
   });
-
   final String providerKey;
   final String providerDisplayName;
 
   @override
-  State<ProviderBalancePage> createState() => _ProviderBalancePageState();
+  Widget build(BuildContext context) {
+    final desktop =
+        (PlatformUtils.isDesktopTarget || ResponsiveHelper.isDesktop(context));
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: Icon(desktop ? Lucide.X : Lucide.ArrowLeft, size: 22),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: Text(AppLocalizations.of(context)!.providerQuotaTitle),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: ProviderBalanceForm(
+          providerKey: providerKey,
+          providerDisplayName: providerDisplayName,
+          desktopRow: desktop
+              ? (label, control) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(label),
+                    const SizedBox(height: 6),
+                    control,
+                    const SizedBox(height: 10),
+                  ],
+                )
+              : null,
+        ),
+      ),
+    );
+  }
 }
 
-class _ProviderBalancePageState extends State<ProviderBalancePage> {
+class ProviderBalanceForm extends StatefulWidget {
+  const ProviderBalanceForm({
+    super.key,
+    required this.providerKey,
+    required this.providerDisplayName,
+    this.desktopRow,
+  });
+  final String providerKey;
+  final String providerDisplayName;
+  final Widget Function(String, Widget)? desktopRow;
+
+  @override
+  State<ProviderBalanceForm> createState() => _ProviderBalanceFormState();
+}
+
+class _ProviderBalanceFormState extends State<ProviderBalanceForm> {
+  CancelToken? _probe;
+  Object? _probeError;
   final _balanceApiPathCtrl = TextEditingController();
   final _balanceResultPathCtrl = TextEditingController();
   final _balanceBodyCtrl = TextEditingController();
   String _balanceMethod = 'GET';
   List<Map<String, String>> _balanceHeaders = [];
 
-  bool _balanceEnabled = false;
   bool _balanceLoading = false;
 
   @override
@@ -49,7 +128,7 @@ class _ProviderBalancePageState extends State<ProviderBalancePage> {
       widget.providerKey,
       displayName: widget.providerDisplayName,
     );
-    _balanceEnabled = cfg.balanceEnabled ?? false;
+
     _balanceApiPathCtrl.text =
         cfg.balanceApiPath ?? defaults.balanceApiPath ?? '';
     _balanceResultPathCtrl.text =
@@ -61,6 +140,7 @@ class _ProviderBalancePageState extends State<ProviderBalancePage> {
 
   @override
   void dispose() {
+    _probe?.cancel();
     _balanceApiPathCtrl.dispose();
     _balanceResultPathCtrl.dispose();
     _balanceBodyCtrl.dispose();
@@ -71,107 +151,263 @@ class _ProviderBalancePageState extends State<ProviderBalancePage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final fal = context
-        .read<SettingsProvider>()
-        .getProviderConfig(widget.providerKey)
-        .isFal;
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(Lucide.ArrowLeft, size: 22),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        title: Text(l10n.providerDetailPageBalanceTitle),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        children: [
-          _switchRow(
-            title: l10n.providerDetailPageBalanceInfo,
-            value: _balanceEnabled,
-            onChanged: (v) {
-              setState(() => _balanceEnabled = v);
-              _saveBalance();
-            },
+    final cfg = context.watch<SettingsProvider>().getProviderConfig(
+      widget.providerKey,
+      defaultName: widget.providerDisplayName,
+    );
+    final fal = cfg.isFal;
+    final custom =
+        cfg.balanceEnabled &&
+        cfg.balanceMode == BalanceMode.custom &&
+        !cfg.isOAuth;
+    final desktop = widget.desktopRow != null;
+    final automatic = cfg.quotaVendor != null || cfg.isOAuth;
+    final relay = !automatic && !fal;
+    final mode = cfg.balanceMode;
+    final subtitle = TextStyle(fontSize: 12, color: cs.onSurfaceVariant);
+    final method = mode.relay
+        ? switch (mode) {
+            BalanceMode.sub2api => 'Sub2API',
+            BalanceMode.newApi => 'New API',
+            _ => 'OpenAI Billing',
+          }
+        : cfg.quotaVendor?.title;
+    final base = Uri.tryParse(cfg.baseUrl);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (canQueryUsage(cfg) && !custom) ...[
+          SectionCard(
+            padding: const EdgeInsets.all(14),
+            child: ProviderQuotaDetail(providerKey: cfg.id),
           ),
           const SizedBox(height: 12),
-          ProviderBalanceRefreshSettings(
-            providerKey: widget.providerKey,
-            providerDisplayName: widget.providerDisplayName,
+        ],
+        SectionCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _switchRow(
+                title: l10n.providerQuotaEnable,
+                value: cfg.balanceEnabled,
+                onChanged: (enabled) => _changeMode(
+                  enabled && !automatic && mode == BalanceMode.automatic
+                      ? BalanceMode.custom
+                      : mode,
+                  disabled: !enabled,
+                ),
+              ),
+              Text(l10n.providerQuotaEnableHint, style: subtitle),
+              const SizedBox(height: 10),
+              ProviderBalanceRefreshSettings(
+                providerKey: widget.providerKey,
+                providerDisplayName: widget.providerDisplayName,
+                desktopRow: widget.desktopRow,
+              ),
+            ],
           ),
-          if (_balanceEnabled) ...[
-            const SizedBox(height: 12),
-            if (!fal)
-              _inputRow(
-                context,
-                label: l10n.providerDetailPageBalanceApiPathLabel,
-                child: TextField(
-                  key: const ValueKey('provider-balance-api-path'),
-                  controller: _balanceApiPathCtrl,
-                  onChanged: (_) => _saveBalance(),
-                  decoration: _balanceInputDecoration(context),
-                ),
-              ),
-            const SizedBox(height: 12),
-            ProviderBalanceRequestEditor(
-              fal: fal,
-              method: _balanceMethod,
-              headers: _balanceHeaders,
-              bodyController: _balanceBodyCtrl,
-              onMethodChanged: (value) {
-                setState(() => _balanceMethod = value);
-                _saveBalance();
-              },
-              onHeadersChanged: (headers) async {
-                setState(() => _balanceHeaders = headers);
-                await _saveBalance();
-              },
-              onBodyChanged: (_) => _saveBalance(),
-            ),
-            const SizedBox(height: 12),
-            if (!fal)
-              _inputRow(
-                context,
-                label: l10n.providerDetailPageBalanceResultPathLabel,
-                child: TextField(
-                  key: const ValueKey('provider-balance-result-path'),
-                  controller: _balanceResultPathCtrl,
-                  onChanged: (_) => _saveBalance(),
-                  decoration: _balanceInputDecoration(context).copyWith(
-                    helperText: l10n.providerDetailPageBalanceResultPathHint(
-                      'data.quota / 500000',
-                    ),
-                    helperMaxLines: 3,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 10),
-            Row(
+        ),
+        if (!cfg.isOAuth && !fal && !cfg.balanceDisabled) ...[
+          const SizedBox(height: 12),
+          SectionCard(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: ProviderBalanceBadge(
-                    providerKey: widget.providerKey,
-                    displayName: widget.providerDisplayName,
-                    color: cs.primary,
-                    showManualResultWhenDisabled: true,
-                  ),
+                balanceChoice<BalanceMode>(
+                  context,
+                  desktopRow: widget.desktopRow,
+                  label: l10n.providerQuotaMethod,
+                  value: mode,
+                  options: [
+                    OptionSheetItem(
+                      value: mode.relay ? mode : BalanceMode.automatic,
+                      label: method == null
+                          ? l10n.providerQuotaDetect
+                          : l10n.providerQuotaAutomatic(method),
+                    ),
+                    OptionSheetItem(
+                      value: BalanceMode.custom,
+                      label: l10n.providerQuotaCustom,
+                    ),
+                  ],
+                  onSelected: _changeMode,
                 ),
-                const SizedBox(width: 8),
-                _BalanceQueryButton(
+                if (!custom && base != null && cfg.balanceEnabled)
+                  Text(
+                    l10n.providerQuotaHost(
+                      cfg.quotaVendor?.endpoint(base).host ?? base.host,
+                    ),
+                    style: subtitle,
+                  ),
+                if (relay && !custom) ...[
+                  if (!mode.relay)
+                    Text(
+                      _probeError == null
+                          ? l10n.providerQuotaUnknown
+                          : quotaError(context, _probeError!),
+                      style: subtitle,
+                    ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      IosTextButton(
+                        label: _probe == null
+                            ? l10n.providerQuotaDetect
+                            : l10n.providerDetailPageBalanceQuerying,
+                        padding: EdgeInsets.zero,
+                        onPressed: _probe == null ? () => _detect(cfg) : null,
+                      ),
+                      if (_probeError != null &&
+                          base != null &&
+                          base.scheme == 'https' &&
+                          base.host.isNotEmpty)
+                        IosTextButton(
+                          label: l10n.providerQuotaVisit,
+                          onPressed: () => launchUrl(Uri.parse(base.origin)),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (custom) ...[
+          const SizedBox(height: 12),
+          if (!fal)
+            _inputRow(
+              context,
+              label: l10n.providerDetailPageBalanceApiPathLabel,
+              child: TextField(
+                key: const ValueKey('provider-balance-api-path'),
+                controller: _balanceApiPathCtrl,
+                onChanged: (_) {
+                  if (!_balanceApiPathCtrl.value.composing.isValid) {
+                    _saveBalance();
+                  }
+                },
+                decoration: _balanceInputDecoration(context),
+              ),
+            ),
+          const SizedBox(height: 12),
+          ProviderBalanceRequestEditor(
+            fal: fal,
+            method: _balanceMethod,
+            headers: _balanceHeaders,
+            bodyController: _balanceBodyCtrl,
+            onMethodChanged: (value) {
+              setState(() => _balanceMethod = value);
+              _saveBalance();
+            },
+            onHeadersChanged: (headers) async {
+              setState(() => _balanceHeaders = headers);
+              await _saveBalance();
+            },
+            onBodyChanged: (_) => _saveBalance(),
+          ),
+          const SizedBox(height: 12),
+          if (!fal)
+            _inputRow(
+              context,
+              label: l10n.providerDetailPageBalanceResultPathLabel,
+              child: TextField(
+                key: const ValueKey('provider-balance-result-path'),
+                controller: _balanceResultPathCtrl,
+                onChanged: (_) {
+                  if (!_balanceResultPathCtrl.value.composing.isValid) {
+                    _saveBalance();
+                  }
+                },
+                decoration: _balanceInputDecoration(context).copyWith(
+                  helperText: l10n.providerDetailPageBalanceResultPathHint(
+                    'data.quota / 500000',
+                  ),
+                  helperMaxLines: 3,
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: ProviderBalanceBadge(
+                  providerKey: widget.providerKey,
+                  displayName: widget.providerDisplayName,
+                  color: cs.primary,
+                  showManualResultWhenDisabled: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: desktop
+                    ? l10n.providerDetailPageBalanceQueryButton
+                    : '',
+                child: IosTextButton(
+                  icon: Lucide.RefreshCw,
+                  fontSize: 13,
                   label: _balanceLoading
                       ? l10n.providerDetailPageBalanceQuerying
                       : l10n.providerDetailPageBalanceQueryButton,
-                  enabled: !_balanceLoading,
-                  onTap: _queryBalance,
+                  onPressed: _balanceLoading ? null : _queryBalance,
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ProviderBalanceResetButton(onConfirmed: _resetBalanceDefaults),
-          ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ProviderBalanceResetButton(onConfirmed: _resetBalanceDefaults),
         ],
-      ),
+      ],
     );
+  }
+
+  ProviderConfig _current(SettingsProvider settings) =>
+      settings.getProviderConfig(
+        widget.providerKey,
+        defaultName: widget.providerDisplayName,
+      );
+
+  Future<void> _changeMode(BalanceMode mode, {bool disabled = false}) async {
+    _probe?.cancel();
+    final settings = context.read<SettingsProvider>();
+    await settings.setProviderConfig(
+      widget.providerKey,
+      _current(settings).copyWith(balanceMode: mode, balanceDisabled: disabled),
+    );
+  }
+
+  Future<void> _detect(ProviderConfig config) async {
+    final settings = context.read<SettingsProvider>();
+    final token = CancelToken();
+    setState(() {
+      _probe = token;
+      _probeError = null;
+    });
+    try {
+      if (ProviderBalanceService.effectiveApiKey(config).trim().isEmpty) {
+        throw const QuotaException(QuotaFailure.invalidKey);
+      }
+      final result = await detectRelay(config, token);
+      if (!mounted ||
+          token.isCancelled ||
+          !identical(config, _current(settings))) {
+        return;
+      }
+      final saved = config.copyWith(balanceMode: result.mode);
+      await settings.setProviderConfig(widget.providerKey, saved);
+      if (mounted &&
+          !token.isCancelled &&
+          identical(saved, _current(settings))) {
+        settings.balanceRefresh
+            .forProvider(widget.providerKey)
+            .acceptDetection(result.usage);
+      }
+    } catch (error) {
+      if (mounted && !token.isCancelled) _probeError = error;
+    } finally {
+      if (mounted) setState(() => _probe = null);
+    }
   }
 
   Widget _switchRow({
@@ -222,7 +458,10 @@ class _ProviderBalancePageState extends State<ProviderBalancePage> {
     await settings.setProviderConfig(
       widget.providerKey,
       old.copyWith(
-        balanceEnabled: _balanceEnabled,
+        balanceDisabled: false,
+        balanceMode: resetRefresh
+            ? ProviderConfig.defaultsFor(widget.providerKey).balanceMode
+            : BalanceMode.custom,
         balanceApiPath: _balanceApiPathCtrl.text.trim(),
         balanceResultPath: _balanceResultPathCtrl.text.trim(),
         balanceMethod: _balanceMethod,
@@ -251,15 +490,14 @@ class _ProviderBalancePageState extends State<ProviderBalancePage> {
       final l10n = AppLocalizations.of(pageContext)!;
       showAppSnackBar(
         pageContext,
-        message: l10n.providerDetailPageBalanceResult(value),
+        message: l10n.providerDetailPageBalanceResult(value.balance!.display),
         type: NotificationType.success,
       );
     } catch (e) {
       if (!pageContext.mounted) return;
-      final l10n = AppLocalizations.of(pageContext)!;
       showAppSnackBar(
         pageContext,
-        message: l10n.providerDetailPageBalanceError(e.toString()),
+        message: quotaError(pageContext, e),
         type: NotificationType.error,
       );
     } finally {
@@ -273,7 +511,6 @@ class _ProviderBalancePageState extends State<ProviderBalancePage> {
       displayName: widget.providerDisplayName,
     );
     setState(() {
-      _balanceEnabled = defaults.balanceEnabled ?? false;
       _balanceApiPathCtrl.text = defaults.balanceApiPath ?? '';
       _balanceResultPathCtrl.text = defaults.balanceResultPath ?? '';
       _balanceMethod = defaults.balanceMethod;
@@ -317,74 +554,4 @@ InputDecoration _balanceInputDecoration(BuildContext context) {
     ),
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
   );
-}
-
-class _BalanceQueryButton extends StatefulWidget {
-  const _BalanceQueryButton({
-    required this.label,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  State<_BalanceQueryButton> createState() => _BalanceQueryButtonState();
-}
-
-class _BalanceQueryButtonState extends State<_BalanceQueryButton> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final base = widget.enabled
-        ? cs.primary
-        : cs.onSurface.withValues(alpha: 0.38);
-    final bg = widget.enabled
-        ? cs.primary.withValues(alpha: _pressed ? 0.18 : 0.12)
-        : cs.onSurface.withValues(alpha: 0.06);
-    return MouseRegion(
-      cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: widget.enabled
-            ? (_) => setState(() => _pressed = true)
-            : null,
-        onTapUp: widget.enabled
-            ? (_) => setState(() => _pressed = false)
-            : null,
-        onTapCancel: widget.enabled
-            ? () => setState(() => _pressed = false)
-            : null,
-        onTap: widget.enabled ? widget.onTap : null,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Lucide.RefreshCw, size: 16, color: base),
-              const SizedBox(width: 6),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: AppFontWeights.emphasis,
-                  color: base,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

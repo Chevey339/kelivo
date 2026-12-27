@@ -88,7 +88,7 @@ class TtsServicesPage extends StatelessWidget {
                         first: true,
                       ),
                     ),
-                    VoiceServiceCardSliver(
+                    SliverSectionCard(
                       sliver: SliverMainAxisGroup(
                         slivers: [
                           SliverToBoxAdapter(

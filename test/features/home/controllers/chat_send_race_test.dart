@@ -77,6 +77,7 @@ import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart'
 import 'package:Kelivo/features/home/services/chat_suggestion_service.dart';
 import 'package:Kelivo/features/home/utils/model_display_helper.dart';
 import 'package:Kelivo/features/home/widgets/chat_input_bar.dart';
+import 'package:Kelivo/features/model/widgets/model_select_sheet.dart';
 import '../../../support/conversation_search_probe.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
@@ -1045,6 +1046,111 @@ void main() {
       }
     },
   );
+
+  for (final perChat in [false, true]) {
+    testWidgets(
+      'quota switch preserves question and resends only after selection (perChat=$perChat)',
+      (tester) async {
+        final controller = await pumpHarness(tester);
+        late ChatMessage failed;
+        late Conversation conversation;
+        const question = 'Continue this exact question';
+        var rejections = 0;
+        await tester.runAsync(() async {
+          await settings.setPerChatModelEnabled(perChat);
+          await settings.disableTitleGeneration();
+          await settings.disableSuggestionGeneration();
+          final initial = settings.getProviderConfig('SiliconFlow');
+          await settings.setProviderConfig(
+            initial.id,
+            initial.copyWith(models: const ['test-model']),
+          );
+          await settings.setProviderConfig(
+            'replacement',
+            initial.copyWith(
+              id: 'replacement',
+              name: 'Replacement',
+              models: const ['retry-model'],
+            ),
+          );
+          conversation = await openConversation(controller);
+          apiOverride = (request, body) async {
+            rejections++;
+            request.response.statusCode = 429;
+            request.response.headers.contentType = ContentType.json;
+            request.response.write(
+              '{"error":{"code":"insufficient_quota","message":"quota exhausted"}}',
+            );
+            await request.response.close();
+          };
+          await controller.sendMessage(const ChatInputData(text: question));
+          await waitFor(
+            () => rejections > 0 && !controller.isCurrentConversationLoading,
+            'original request fails',
+          );
+          failed = (await service.loadMessages(conversation.id)).last;
+          expect(rejections, 1);
+          expect(failed.content, isEmpty);
+          expect(
+            failed.parts.whereType<ProviderQuotaErrorPart>(),
+            hasLength(1),
+          );
+          apiOverride = null;
+        });
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+        var callbacks = 0;
+        Future<void> choose() => showModelSelectSheet(
+          tester.element(find.byType(_ControllerHarness)),
+          controller: controller,
+          onSelected: () async {
+            callbacks++;
+            await controller.regenerateAtMessage(failed);
+          },
+        );
+        late Future<void> pending;
+        await tester.runAsync(() async {
+          pending = choose();
+        });
+        await tester.pumpAndSettle();
+        final model = find.text('retry-model');
+        expect(model, findsOneWidget);
+        Navigator.of(tester.element(model)).pop();
+        await tester.pumpAndSettle();
+        await tester.runAsync(() => pending);
+        expect(callbacks, 0);
+        expect(streamRequests, isEmpty);
+        await tester.runAsync(() async {
+          pending = choose();
+        });
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(model);
+        await tester.tap(model);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await pending;
+          await waitFor(
+            () =>
+                streamRequests.isNotEmpty &&
+                !controller.isCurrentConversationLoading,
+            'retry',
+          );
+          expect(callbacks, 1);
+          expect(streamRequests.single['model'], 'retry-model');
+          final prompt = jsonEncode(streamRequests.single['messages']);
+          expect(prompt, contains(question));
+          expect(prompt, isNot(contains('insufficient_quota')));
+          expect(prompt, isNot(contains('quota exhausted')));
+          expect(
+            (await service.loadMessages(conversation.id)).last.content,
+            'ok',
+          );
+        });
+        if (tester.takeException() case final error?) throw error;
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
   for (final mode in ['first message', 'first reply', 'file only']) {
     testWidgets('automatic chat title timing: $mode', (tester) async {

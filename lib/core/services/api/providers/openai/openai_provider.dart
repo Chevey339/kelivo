@@ -7,6 +7,7 @@ import 'responses_image_payload.dart';
 import '../../native_compaction_context.dart';
 import '../../request_history_context.dart';
 import '../../request_token_estimate.dart';
+import '../../response_incomplete_exception.dart';
 import '../../../custom_request_merger.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -122,6 +123,7 @@ Stream<StreamChunk> sendOpenAIStream(
     }
   }
 
+  final requestKey = apiKeyForRequest(config, modelId);
   // Kimi K3 Formula web-search: fetch tool decls, then fiber-execute calls.
   // Only names actually inserted after duplicate resolution are dispatched.
   final formulaToolNames = <String>{};
@@ -147,6 +149,7 @@ Stream<StreamChunk> sendOpenAIStream(
       builtInSearchEnabled) {
     try {
       kimiFormulaTools = await KimiFormulaSearch.fetchTools(
+        apiKey: requestKey,
         client: client,
         config: config,
       );
@@ -161,6 +164,7 @@ Stream<StreamChunk> sendOpenAIStream(
   }) async {
     if (formulaToolNames.contains(name)) {
       return KimiFormulaSearch.executeFiber(
+        apiKey: requestKey,
         client: client,
         config: config,
         name: name,
@@ -183,7 +187,7 @@ Stream<StreamChunk> sendOpenAIStream(
     config,
     modelId,
     baseHeaders: <String, String>{
-      'Authorization': 'Bearer ${apiKeyForRequest(config, modelId)}',
+      'Authorization': 'Bearer $requestKey',
       'Content-Type': 'application/json',
       'Accept': stream ? 'text/event-stream' : 'application/json',
     },
@@ -448,7 +452,18 @@ Stream<StreamChunk> sendOpenAIStream(
             for (final item in rawOutput.whereType<Map>())
               item.cast<String, dynamic>(),
         ];
-        final calls = responsesCallsFromOutput(outputItems);
+        final List<EmitToolCall> calls;
+        try {
+          calls = responsesCallsFromOutput(outputItems);
+        } on ToolCallInterruption {
+          yield* emitDelta(
+            ids: ids,
+            content: outText,
+            reasoning: reasoningText,
+            usage: usage,
+          );
+          rethrow;
+        }
         final storedOutput = await storeResponsesOutput(outputItems);
         yield responsesRecorder.record(storedOutput, calls);
         if (calls.isNotEmpty &&
@@ -527,10 +542,10 @@ Stream<StreamChunk> sendOpenAIStream(
         );
         return;
       }
-      final firstCalls = openaiCallsFromCompletionMessage(
-        (firstChoice['message'] as Map?)?.cast<String, dynamic>(),
-      );
-      if (firstCalls.isNotEmpty && effectiveOnToolCall != null) {
+      final firstCalls = openaiFirstChoiceMessage(lastObj)?['tool_calls'];
+      if (firstCalls is List &&
+          firstCalls.isNotEmpty &&
+          effectiveOnToolCall != null) {
         yield* runOpenAIChatCompletionsNonStreamToolFollowUps(
           client: client,
           config: config,
@@ -542,7 +557,6 @@ Stream<StreamChunk> sendOpenAIStream(
           requestBody: body,
           initialRequest: request,
           firstObj: lastObj,
-          initialCalls: firstCalls,
           onToolCall: effectiveOnToolCall,
           userImagePaths: userImagePaths,
           canImageInput: canImageInput,
@@ -625,9 +639,12 @@ Stream<StreamChunk> sendOpenAIStream(
       parseSseEventStrings(sse, recoverAdjacentJsonDataRecords: true),
       chatDecoder,
     );
-    yield* effectiveOnToolCall == null
+    final decoded = effectiveOnToolCall == null
         ? chunks
         : chatDecoder.captureToolReplay(chunks);
+    await for (final chunk in decoded) {
+      yield chunk;
+    }
     toolAcc.addAll(chatDecoder.toolCalls);
     usage = chatDecoder.usage ?? usage;
     if (usage != null) totalTokens = usage.totalTokens;
@@ -733,13 +750,7 @@ Stream<StreamChunk> sendOpenAIStream(
       // EOF can follow complete output_item.done events without a terminal
       // response event. Retain those native items, but do not synthesize or
       // execute function calls whose response never completed.
-      yield responsesRecorder.record(
-        output,
-        responsesCallsFromIndexMap({
-          for (final call in responsesDecoder.takeFunctionCalls())
-            call.index: call.toIndexFields(),
-        }),
-      );
+      yield responsesRecorder.record(output, const []);
     }
   }
   if (chatDecoder != null &&

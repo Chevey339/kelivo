@@ -267,6 +267,14 @@ class SubagentRuntime extends ChangeNotifier {
   bool get hasWork =>
       _active.isNotEmpty || _batches.isNotEmpty || _reports.isNotEmpty;
 
+  /// A parent can be idle while its children are queued or waiting to report.
+  bool hasWorkFor(Set<String> parents) =>
+      _batches.values.any((batch) => parents.contains(batch.parent)) ||
+      _active.values.any(
+        (job) => parents.contains(job.child.subagent?['parent']),
+      ) ||
+      _reports.keys.any(parents.contains);
+
   int queuedAhead(String childId) =>
       _queue.takeWhile((j) => j.child.id != childId).length;
   SubagentJob? job(String id) => _active[id];

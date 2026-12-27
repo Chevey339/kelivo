@@ -19,7 +19,9 @@ void prepareLlamaCppOverrides(
   ReasoningRequest request,
   LlamaCppModel? model,
 ) {
-  body.remove('model');
+  // This layer is applied after custom reasoning JSON on every tool round.
+  // Keep the wire ID bound to the model that passed discovery.
+  body['model'] = spec.upstreamId;
   final raw = body['chat_template_kwargs'];
   final kwargs = raw is Map
       ? Map<String, dynamic>.from(raw)

@@ -4687,6 +4687,148 @@ class AppLocalizationsKo extends AppLocalizations {
   String get providerDetailDisabled => '사용 안 함';
 
   @override
+  String get providerQuotaTitle => '할당량 및 잔액';
+
+  @override
+  String get providerQuotaSubscription => '구독 할당량';
+
+  @override
+  String get providerQuotaEnable => '할당량 및 잔액 조회';
+
+  @override
+  String get providerQuotaEnableHint => '모델 선택기에 표시하고, 거의 다 쓰면 대화에서 알려줍니다.';
+
+  @override
+  String get providerQuotaMethod => '조회 방식';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '자동 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '사용자 지정 요청';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'API Base URL로 자동 인식합니다. 조회 시 API 키는 $host에만 전송됩니다.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'HTTPS를 사용하고, 도메인은 API Base URL과 같아야 합니다.';
+
+  @override
+  String get providerQuotaDetect => '한 번 감지';
+
+  @override
+  String get providerQuotaUnknown => '이 중계 서비스가 잔액 조회를 지원하는지 확인해 보세요.';
+
+  @override
+  String get providerQuotaRelay =>
+      '이 잔액은 중계 서비스에서 제공합니다. 자세한 내용은 해당 대시보드를 확인하세요.';
+
+  @override
+  String get providerQuotaNoApi => '지원되는 조회 엔드포인트를 찾지 못했습니다.';
+
+  @override
+  String get providerQuotaVisit => '대시보드 열기';
+
+  @override
+  String get providerQuotaInvalidKey => 'API 키가 유효하지 않습니다. 키를 확인하세요.';
+
+  @override
+  String get providerQuotaNoSubscription => '이 키에는 OpenCode Go 구독이 없습니다.';
+
+  @override
+  String get providerQuotaOffline => '연결하지 못했습니다. 온라인이 되면 자동으로 업데이트됩니다.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      '할당량 또는 잔액을 읽을 수 없습니다. API 응답 형식이 변경되었을 수 있습니다.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 기준 데이터';
+  }
+
+  @override
+  String get providerQuotaJustNow => '방금 업데이트됨';
+
+  @override
+  String get providerQuotaUsed => '사용량';
+
+  @override
+  String get providerQuotaRemaining => '남은 양';
+
+  @override
+  String get providerQuotaWeek => '이번 주';
+
+  @override
+  String get providerQuotaMonth => '이번 달';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count시간';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '아직 시작되지 않음';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time에 초기화';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes분 후 초기화';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours시간 $minutes분 후 초기화';
+  }
+
+  @override
+  String get providerQuotaDue => '업데이트 대기 중';
+
+  @override
+  String get providerQuotaExhausted => '모두 사용';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '충전 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '보너스 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '모델 변경';
+
+  @override
+  String get providerQuotaContinue => '모델 변경 후 계속';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 할당량이 모두 소진되었습니다';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 잔액이 부족합니다';
+  }
+
+  @override
+  String get providerQuotaTryLater => '잠시 후 다시 시도하거나 다른 모델을 선택하세요.';
+
+  @override
+  String get providerQuotaRaw => '원본 오류';
+
+  @override
   String get providerDetailBalanceOff => '꺼짐';
 
   @override
@@ -4831,6 +4973,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get providerDetailPageShowTooltip => '표시';
+
+  @override
+  String get providerDetailPageCopyApiKey => 'API 키 복사';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed =>
+      'API 키를 복사할 수 없습니다. 다시 시도해 주세요.';
 
   @override
   String get providerDetailPageApiPathLabel => 'API 경로';
@@ -9308,7 +9457,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get worldBookEntryKeywordsLabel => '키워드';
 
   @override
-  String get worldBookEntryKeywordsHint => '키워드를 입력한 후 +를 눌러 추가하세요.';
+  String get worldBookEntryKeywordsHint =>
+      '키워드를 쉼표로 구분한 다음 + 또는 Enter를 눌러 추가하세요.';
+
+  @override
+  String get worldBookEntryRegexHint =>
+      '+ 또는 Enter를 눌러 패턴 하나를 추가하세요. 쉼표는 패턴에 그대로 유지됩니다.';
 
   @override
   String get worldBookEntryKeywordInputHint => '키워드 입력';
@@ -18580,6 +18734,80 @@ class AppLocalizationsKo extends AppLocalizations {
       '만들고 싶은 것을 설명하세요. 첫 프롬프트를 보내면 결과와 이후 수정을 위한 주제가 시작됩니다.';
 
   @override
+  String get creationReferenceMedia => '참조';
+
+  @override
+  String get creationAddMedia => '참조 추가';
+
+  @override
+  String get creationReferenceVideo => '참조 영상';
+
+  @override
+  String get creationPickVideo => '영상 선택';
+
+  @override
+  String get creationUseVideo => '참조 영상으로 사용';
+
+  @override
+  String get creationVideoLink => '영상 URL';
+
+  @override
+  String get creationVideoLinkOrAsset => '영상 URL 또는 에셋 ID';
+
+  @override
+  String get creationVideoLinkHint => '현재 공급자에게만 전송됩니다. 재시도하려면 링크를 다시 입력하세요.';
+
+  @override
+  String creationVideoReenter(int index) {
+    return '영상 $index 링크 다시 입력';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return '최대 $count개 영상 · 총 $seconds초';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return 'MP4 또는 MOV, 클립당 $min~$max초, 각 최대 $size MB.';
+  }
+
+  @override
+  String get creationVideoUnsupported => '영상을 제거하거나 해당 영상을 지원하는 모델로 전환하세요.';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return '입력 및 출력 영상은 총 $seconds초까지 가능합니다.';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => '놓아서 참조 추가';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '참조 $count개 유지됨';
+  }
+
+  @override
+  String get creationRecentVideos => '최근 동영상';
+
+  @override
+  String get creationMediaUse => '참조 모드';
+
+  @override
+  String get creationVideoLinkRequired => '이 모델에는 동영상 URL을 사용하세요.';
+
+  @override
+  String get creationVideoLinkMissing => '동영상 링크가 저장되지 않음';
+
+  @override
+  String get creationRecentVideosEmpty => '최근 동영상 없음';
+
+  @override
+  String get creationVideoDifferentProvider =>
+      '동영상 링크를 제거하거나 링크를 추가한 공급자로 다시 전환하세요.';
+
+  @override
   String get creationAddReference => '참조 이미지 추가';
 
   @override
@@ -18621,7 +18849,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creationVideoReferenceLimitHelp =>
-      '0으로 설정하면 이 비디오 모델의 참조 이미지 모드가 숨겨집니다.';
+      '0으로 설정하면 이 동영상 모델의 참조 이미지가 비활성화됩니다.';
 
   @override
   String creationKeptImageCount(int count) {
@@ -20787,4 +21015,241 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get subagentSend => '지시 보내기';
+
+  @override
+  String get chatArchiveTitle => '보관된 대화';
+
+  @override
+  String get chatArchiveAction => '보관';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개의 대화를 보관했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => '자동 삭제';
+
+  @override
+  String get chatArchiveForever => '영구 보관';
+
+  @override
+  String chatArchivePeriod(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days일',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return '이 기기에서는 대화를 보관한 후 $days일이 지나면 영구 삭제합니다. 백업에서 복원된 대화도 포함됩니다. 이미 기간이 지난 대화는 지금 삭제됩니다.';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '$date에 보관됨';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '$date에 삭제됨';
+  }
+
+  @override
+  String get chatArchiveRestore => '복원';
+
+  @override
+  String get chatArchiveRestored => '대화를 복원했습니다';
+
+  @override
+  String get chatArchiveDelete => '영구 삭제';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '“$title” 및 모든 메시지를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.';
+  }
+
+  @override
+  String get chatArchiveEmpty => '보관된 대화가 없습니다';
+
+  @override
+  String get chatArchiveFailed => '보관을 업데이트할 수 없습니다. 다시 시도해 주세요.';
+
+  @override
+  String get chatArchiveBusy => '이 대화들을 보관하려면 답변이 완료될 때까지 기다려 주세요.';
+
+  @override
+  String get chatArchiveOpenHint => '이 대화를 열려면 설정 → 보관된 대화에서 복원하세요.';
+
+  @override
+  String get modelApiProtocol => 'API 프로토콜';
+
+  @override
+  String get modelProtocolAuto => '자동 · 공급자 따르기';
+
+  @override
+  String get modelProtocolHint => '다른 API를 같은 주소에서 선택하지 않는 한 공급자 기본값을 사용합니다.';
+
+  @override
+  String get modelProtocolSupported => '중계 서버 지원';
+
+  @override
+  String get modelProtocolSupportHint =>
+      '표시된 API는 키 그룹에 따라 다를 수 있습니다. 사용 전에 연결을 확인하세요.';
+
+  @override
+  String get modelProtocolFromRelay => '중계 서버 선언에 따름';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '릴레이 선언을 사용하여 $count개 모델의 API를 설정했습니다',
+      one: '릴레이 선언을 사용하여 모델 하나의 API를 설정했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 모델의 API를 업데이트했습니다',
+      one: '모델 하나의 API를 업데이트했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      '기본 API입니다. 각 모델 설정에서 다른 API를 선택할 수 있습니다.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 모델이 다른 API를 사용합니다.',
+      one: '모델 하나가 다른 API를 사용합니다.',
+    );
+    return '기본 API입니다. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return '이 모델은 사용자 지정 $protocol API를 사용합니다. 주소가 이를 지원하는지 확인하세요.';
+  }
+
+  @override
+  String get modelProtocolReset => '자동으로 되돌리기';
+
+  @override
+  String get modelProtocolUrl => '요청 URL';
+
+  @override
+  String get keyGroupTitle => '키 그룹';
+
+  @override
+  String get keyGroupDefault => '기본 그룹';
+
+  @override
+  String get keyGroupNew => '새 그룹';
+
+  @override
+  String get keyGroupSettings => '그룹 설정';
+
+  @override
+  String get keyGroupName => '그룹 이름';
+
+  @override
+  String get keyGroupRateHint => '비용 추정에만 영향을 줍니다. 비워 두면 공급자 배율을 사용합니다.';
+
+  @override
+  String get keyGroupEnabled => '그룹 활성화';
+
+  @override
+  String get keyGroupEnabledHint => '끄면 이 그룹의 모델이 모델 선택 목록에 표시되지 않습니다.';
+
+  @override
+  String get keyGroupHint => '키는 그룹 내에서 순환 사용됩니다. 가격이 다른 키는 별도 그룹에 넣으세요.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '모델 $models개',
+      one: '모델 1개',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '키 $keys개',
+      one: '키 1개',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return '이 그룹을 삭제하기 전에 키와 모델을 옮기거나 삭제하세요. 사용 중인 모델: $count개.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return '키를 테스트하기 전에 $group에 모델을 추가하세요.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '$group에 사용 가능한 API 키가 없습니다. 그룹과 키 상태를 확인하세요.';
+  }
+
+  @override
+  String get keyGroupAll => '모든 그룹';
+
+  @override
+  String get keyGroupSearch => '모델, 공급자 또는 키 그룹 검색';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '$group의 모델 목록을 불러오지 못해 아래에 표시되지 않습니다.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '이전에 추가한 $count개 모델은 계속 사용할 수 있습니다.',
+      one: '이전에 추가한 모델은 계속 사용할 수 있습니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return '이 키를 $count개 그룹으로 나눌까요?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '$group의 키가 서로 다른 모델 목록을 반환했습니다. 함께 순환하면 오류가 발생할 수 있습니다. 기존 모델은 첫 번째로 일치하는 그룹으로 이동합니다.';
+  }
+
+  @override
+  String get keyGroupSplit => '키 나누기';
+
+  @override
+  String get keyGroupKeep => '함께 유지';
 }

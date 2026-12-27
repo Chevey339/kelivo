@@ -49,7 +49,7 @@ String apiModelId(ProviderConfig cfg, String modelId) {
 }
 
 String apiKeyForRequest(ProviderConfig cfg, String modelId) {
-  return effectiveApiKey(cfg).trim();
+  return ApiKeyManager().effectiveKeyForProvider(cfg, modelId: modelId).trim();
 }
 
 String effectiveApiKey(ProviderConfig cfg) {
@@ -771,6 +771,19 @@ class UsageLimitException extends HttpException {
   final DateTime resetsAt;
 }
 
+/// Codex reports Unix seconds for both HTTP failures and in-band errors.
+/// Ignore expired, invalid or millisecond values.
+DateTime? usageLimitReset(Object? reset) {
+  if (reset is! num || !reset.isFinite || reset <= 0 || reset >= 253402300800) {
+    return null;
+  }
+  final time = DateTime.fromMillisecondsSinceEpoch(
+    (reset * 1000).toInt(),
+    isUtc: true,
+  );
+  return time.isAfter(DateTime.now()) ? time : null;
+}
+
 /// Throws when [error] carries a provider error payload; no-op for the null or
 /// empty placeholders some providers emit on healthy chunks.
 void _throwOnInBandStreamError(Object? error, {Map? event}) {
@@ -784,16 +797,9 @@ void _throwOnInBandStreamError(Object? error, {Map? event}) {
         ? 'Provider error: $detail'
         : 'Provider error ($code): $detail';
     final reset = error['resets_at'] ?? event?['resets_at'];
-    // Codex reports Unix seconds. Ignore expired, invalid or millisecond values.
-    if (code == 'usage_limit_reached' &&
-        reset is num &&
-        reset > 0 &&
-        reset < 253402300800) {
-      final time = DateTime.fromMillisecondsSinceEpoch(
-        (reset * 1000).toInt(),
-        isUtc: true,
-      );
-      if (time.isAfter(DateTime.now())) throw UsageLimitException(text, time);
+    if (code == 'usage_limit_reached') {
+      final time = usageLimitReset(reset);
+      if (time != null) throw UsageLimitException(text, time);
     }
     throw HttpException(text);
   }

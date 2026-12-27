@@ -65,6 +65,23 @@ void main() {
   }
 
   test(
+    'forks never inherit a source archive or its deletion deadline',
+    () async {
+      await repository.setConversationArchive({sourceId}, 123);
+      expect((await fork()).archivedAtMillis, isNull);
+      expect(
+        (await repository.duplicateConversation(sourceId))!.archivedAtMillis,
+        isNull,
+      );
+      expect((await compact()).archivedAtMillis, isNull);
+      expect(
+        (await repository.getConversation(sourceId))!.archivedAtMillis,
+        123,
+      );
+    },
+  );
+
+  test(
     'all persisted fork paths share the sequence, including nested forks',
     () async {
       final first = await fork();

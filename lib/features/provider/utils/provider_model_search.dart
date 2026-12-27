@@ -14,6 +14,9 @@ List<String> filterProviderModels(ProviderConfig config, String query) {
   // Avoid resolving capabilities for the entire catalog on every keystroke.
   return config.models.where((id) {
     if (matches(id)) return true;
+    if (config.modelGroupName(id) case final group? when matches(group)) {
+      return true;
+    }
     final raw = config.modelOverrides[id];
     final override = raw is Map ? raw : null;
     final apiId = ModelSpecOverride.readApiModelId(override);

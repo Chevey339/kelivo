@@ -55,7 +55,9 @@ class ScheduledTaskTextExecutor implements ScheduledTaskPreparation {
 
   Conversation? _conversation(ScheduledTask task) {
     if (task.mode == ScheduledTaskMode.newChat) return null;
-    final conversation = chat.getConversation(task.conversationId ?? '');
+    final conversation = chat.getCompleteConversation(
+      task.conversationId ?? '',
+    );
     if (conversation == null ||
         conversation.assistantId != task.assistantId ||
         chat.isTemporaryConversation(conversation.id)) {

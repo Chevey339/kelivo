@@ -1682,6 +1682,125 @@
   "providerDetailChangeAvatar": "更换头像",
   "providerDetailEnabled": "已启用",
   "providerDetailDisabled": "已停用",
+  "providerQuotaTitle": "额度与余额",
+  "providerQuotaSubscription": "订阅额度",
+  "providerQuotaEnable": "查询额度与余额",
+  "providerQuotaEnableHint": "显示在模型选择器，快用完时在对话里提醒。",
+  "providerQuotaMethod": "查询方式",
+  "providerQuotaAutomatic": "自动 · {provider}",
+  "@providerQuotaAutomatic": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaCustom": "自定义查询",
+  "providerQuotaHost": "根据 API Base URL 自动识别。查询时 API Key 只发给 {host}。",
+  "@providerQuotaHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaSameHost": "请使用 HTTPS，域名需与 API Base URL 一致。",
+  "providerQuotaDetect": "检测一次",
+  "providerQuotaUnknown": "还不知道这个中转站能不能查",
+  "providerQuotaRelay": "数字由中转站提供，以它的后台为准。",
+  "providerQuotaNoApi": "未找到支持的查询接口",
+  "providerQuotaVisit": "打开控制台",
+  "providerQuotaInvalidKey": "API Key 无效，请检查密钥。",
+  "providerQuotaNoSubscription": "这个 Key 没有 OpenCode Go 订阅。",
+  "providerQuotaOffline": "没连上网络，联网后自动更新。",
+  "providerQuotaInvalidResponse": "无法读取额度或余额，接口返回格式可能已变更。",
+  "providerQuotaAt": "{time} 的数据",
+  "@providerQuotaAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaJustNow": "刚刚更新",
+  "providerQuotaUsed": "已用",
+  "providerQuotaRemaining": "剩余",
+  "providerQuotaWeek": "本周",
+  "providerQuotaMonth": "本月",
+  "providerQuotaHours": "{count} 小时",
+  "@providerQuotaHours": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaNotStarted": "还没开始计时",
+  "providerQuotaResets": "{time} 恢复",
+  "@providerQuotaResets": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInMinutes": "{minutes} 分钟后恢复",
+  "@providerQuotaInMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInHours": "{hours} 小时 {minutes} 分后恢复",
+  "@providerQuotaInHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaDue": "等待更新",
+  "providerQuotaExhausted": "已用完",
+  "providerQuotaTopUp": "充值 {amount}",
+  "@providerQuotaTopUp": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaGift": "赠送 {amount}",
+  "@providerQuotaGift": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaSwitch": "换模型",
+  "providerQuotaContinue": "换个模型继续",
+  "providerQuotaEmpty": "{provider} 额度已用完",
+  "@providerQuotaEmpty": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInsufficient": "{provider} 余额不足",
+  "@providerQuotaInsufficient": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaTryLater": "请稍后重试，或换个模型继续。",
+  "providerQuotaRaw": "报错原文",
   "providerDetailBalanceOff": "未开启",
   "providerDetailBalanceFailed": "查询失败",
   "providerDetailConnection": "连接",
@@ -1726,6 +1845,8 @@
   "providerSponsorXinyunDescription": "机房自部署模型，致力AI情感陪伴，最强共情能力的模型deepseek v3.2-wj超越gemini",
   "providerDetailPageHideTooltip": "隐藏",
   "providerDetailPageShowTooltip": "显示",
+  "providerDetailPageCopyApiKey": "复制 API Key",
+  "providerDetailPageCopyApiKeyFailed": "无法复制 API Key，请重试。",
   "providerDetailPageApiPathLabel": "API 路径",
   "providerDetailPageResponseApiTitle": "Response API (/responses)",
   "providerDetailPagePromptCacheKeyTitle": "发送会话缓存键",
@@ -3550,7 +3671,8 @@
   "worldBookEntryEnabledLabel": "启用条目",
   "worldBookEntryPriorityLabel": "优先级",
   "worldBookEntryKeywordsLabel": "关键词",
-  "worldBookEntryKeywordsHint": "输入关键词后点 + 添加。",
+  "worldBookEntryKeywordsHint": "多个关键词可用中英文逗号分隔，点 + 或按回车添加。",
+  "worldBookEntryRegexHint": "点 + 或按回车添加整条正则表达式，保留其中的逗号。",
   "worldBookEntryKeywordInputHint": "输入关键词",
   "worldBookEntryKeywordAddTooltip": "添加关键词",
   "worldBookEntryUseRegexLabel": "使用正则",
@@ -6885,6 +7007,27 @@
   "creationNoModelBody": "创作使用「供应商」里图片或视频类型的模型。登录一个订阅就能出图，也可以在 fal 或其他供应商填入 API Key。",
   "creationEmptyTitle": "从你的创意开始",
   "creationEmptyBody": "描述想要的作品，发送第一条提示词后会新建一个话题，之后的修改也会留在这里。",
+  "creationReferenceMedia": "参考素材",
+  "creationAddMedia": "添加参考素材",
+  "creationReferenceVideo": "参考视频",
+  "creationPickVideo": "选择视频",
+  "creationUseVideo": "用作参考视频",
+  "creationVideoLink": "视频链接",
+  "creationVideoLinkOrAsset": "视频链接或素材 ID",
+  "creationVideoLinkHint": "仅发送给当前供应商，重试时需重新填写。",
+  "creationVideoReenter": "重新填写视频 {index} 的链接",
+  "creationVideoLimit": "最多 {count} 段视频，共 {seconds} 秒",
+  "creationVideoLocalLimit": "请选择 MP4 或 MOV 视频，每段 {min}～{max} 秒，最大 {size} MB。",
+  "creationVideoUnsupported": "请移除视频或切换到支持该视频的模型。",
+  "creationVideoDurationLimit": "输入和输出视频时长合计不能超过 {seconds} 秒。",
+  "creationReferenceMediaDrop": "松开以添加参考素材",
+  "creationKeptMedia": "已保留 {count} 份素材",
+  "creationRecentVideos": "最近的视频",
+  "creationMediaUse": "素材用途",
+  "creationVideoLinkRequired": "此模型需要通过链接添加参考视频。",
+  "creationVideoLinkMissing": "未保存视频链接",
+  "creationRecentVideosEmpty": "暂无最近的视频",
+  "creationVideoDifferentProvider": "请移除视频链接，或切回添加链接时使用的供应商。",
   "creationAddReference": "添加参考图",
   "creationReferenceTooLarge": "每张参考图最大为 {limit} MiB。",
   "creationImageUse": "图片用途",
@@ -6895,7 +7038,7 @@
   "creationArkRelayHint": "已改用 Ark / Seedance，中转需支持方舟接口",
   "creationArkEndpointNameHint": "接入点 ID 看不出是哪个模型，在这里写上名称，如 Seedance 2.5",
   "creationArkEndpointRecognized": "已按名称识别为 {model}",
-  "creationVideoReferenceLimitHelp": "设为 0 时，创作页将隐藏参考图模式。",
+  "creationVideoReferenceLimitHelp": "设为 0 时，此视频模型将禁用参考图。",
   "creationKeptImageCount": "已保留 {count} 张图片",
   "creationApiProtocol": "创作接口协议",
   "creationApiProtocolHelp": "自动使用供应商的接口。使用自定义中转时，可按中转文档选择协议。",
@@ -7535,5 +7678,143 @@
   "subagentContinuePrompt": "请从已有进度继续完成子任务，并交回结论。",
   "subagentUsagePurpose": "子任务",
   "subagentQueueAhead": "排队中 · 前面还有 {count} 个",
-  "subagentSend": "发送要求"
+  "subagentSend": "发送要求",
+  "chatArchiveTitle": "已归档对话",
+  "chatArchiveAction": "归档",
+  "chatArchiveSuccess": "已归档 {count} 个对话",
+  "chatArchiveAutoDelete": "自动删除",
+  "chatArchiveForever": "永久保留",
+  "chatArchivePeriod": "{days} 天",
+  "chatArchiveAutoDeleteConfirm": "这台设备会在对话归档 {days} 天后永久删除它，包括从备份恢复的归档对话。已超过期限的对话将立即删除。",
+  "chatArchiveArchivedOn": "归档于 {date}",
+  "chatArchiveDeletesOn": "将于 {date} 删除",
+  "chatArchiveRestore": "恢复",
+  "chatArchiveRestored": "已恢复对话",
+  "chatArchiveDelete": "永久删除",
+  "chatArchiveDeleteConfirm": "确定永久删除“{title}”及其全部消息吗？此操作无法撤销。",
+  "chatArchiveEmpty": "暂无已归档对话",
+  "chatArchiveFailed": "无法更新归档，请重试。",
+  "chatArchiveBusy": "请等对话回复完成后再归档。",
+  "chatArchiveOpenHint": "此对话已归档，请先在设置里的「已归档对话」中恢复。",
+  "modelApiProtocol": "接口协议",
+  "modelProtocolAuto": "自动 · 跟随供应商",
+  "modelProtocolHint": "默认跟随供应商。同一个地址还提供别的接口时，可以只给这个模型换一种。",
+  "modelProtocolSupported": "中转站支持",
+  "modelProtocolSupportHint": "中转站声明的接口不一定适用于当前 Key 分组，请以连接测试为准。",
+  "modelProtocolFromRelay": "按中转站声明设置",
+  "modelProtocolApplied": "{count} 个模型已按中转站声明设置接口",
+  "@modelProtocolApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolUpdated": "已修改 {count} 个模型的接口",
+  "@modelProtocolUpdated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolDefaultHint": "这是默认接口。个别模型需要别的接口时，可以在模型设置里单独指定。",
+  "modelProtocolDifferent": "这是默认接口，已有 {count} 个模型使用其他接口。",
+  "@modelProtocolDifferent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolFailure": "这个模型单独指定了 {protocol} 接口，请确认当前地址支持该接口。",
+  "@modelProtocolFailure": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "modelProtocolReset": "改回自动",
+  "modelProtocolUrl": "请求地址",
+  "keyGroupTitle": "Key 分组",
+  "keyGroupDefault": "默认分组",
+  "keyGroupNew": "新建分组",
+  "keyGroupSettings": "分组设置",
+  "keyGroupName": "分组名称",
+  "keyGroupRateHint": "只影响费用统计。不填就用供应商的倍率。",
+  "keyGroupEnabled": "启用此分组",
+  "keyGroupEnabledHint": "关掉后，它的模型不出现在选模型的列表里。",
+  "keyGroupHint": "同一分组的 Key 轮换使用。价格不同的 Key 请放进不同分组，不会混用。",
+  "keyGroupSummary": "{models} 个模型 · {keys} 个 Key",
+  "@keyGroupSummary": {
+    "placeholders": {
+      "models": {
+        "type": "int"
+      },
+      "keys": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupInUse": "删除分组前请先移走或删除组里的 Key 和模型。当前有 {count} 个模型在用它。",
+  "@keyGroupInUse": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupNoModel": "请先给「{group}」添加模型，再检测这个分组的 Key。",
+  "@keyGroupNoModel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupUnavailable": "「{group}」没有可用的 Key，请检查分组和 Key 状态。",
+  "@keyGroupUnavailable": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupAll": "全部分组",
+  "keyGroupSearch": "搜索模型、供应商或分组",
+  "keyGroupFetchFailed": "没获取到「{group}」的模型列表，所以下面没有它。",
+  "@keyGroupFetchFailed": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupKept": "你之前添加的 {count} 个还在，可以照常使用。",
+  "@keyGroupKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupSplitTitle": "这些 Key 要分成 {count} 组吗？",
+  "@keyGroupSplitTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupSplitHint": "「{group}」里的 Key 能用的模型不一样，混在一起轮换可能时好时坏。分开后，已添加的模型会归到第一个匹配的分组。",
+  "@keyGroupSplitHint": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupSplit": "分开",
+  "keyGroupKeep": "先不分"
 }

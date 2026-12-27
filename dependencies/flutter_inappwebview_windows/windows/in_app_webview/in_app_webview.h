@@ -135,7 +135,7 @@ namespace flutter_inappwebview_plugin
       return surface_.get();
     }
     void setSurfaceSize(size_t width, size_t height, float scale_factor);
-    void setPosition(size_t x, size_t y, float scale_factor);
+    void setPosition(double x, double y, float scale_factor);
     void setCursorPos(double x, double y);
     void setPointerUpdate(int32_t pointer, InAppWebViewPointerEventKind eventKind,
       double x, double y, double size, double pressure);
@@ -204,6 +204,8 @@ namespace flutter_inappwebview_plugin
     const std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
     uint64_t pageFrameEpoch_ = 0;
     mutable std::shared_ptr<ScreenshotQueue> screenshotQueue_;
+    std::optional<int> moveDelegate_;
+    POINT hostPosition_ = {};
     float scaleFactor_ = 1.0;
     POINT lastCursorPos_ = { 0, 0 };
     VirtualKeyState virtualKeys_;

@@ -30,6 +30,7 @@ import '../../../utils/app_directories.dart';
 import '../../home/services/composer_clipboard.dart';
 import '../providers/media_creation_controller.dart';
 import 'creation_lightbox.dart';
+import 'creation_video_reference.dart';
 
 typedef ReferencePathsCallback = void Function(List<String> paths);
 
@@ -38,6 +39,9 @@ Future<void> showCreationReferenceSources(
   required bool desktop,
   required int limit,
   required ReferencePathsCallback onSelected,
+  VideoReferenceLimits? videoLimits,
+  int videoSlots = 0,
+  ReferencePathsCallback? onVideos,
   MediaReferenceRole? frameRole,
 }) async {
   final l10n = AppLocalizations.of(context)!;
@@ -51,6 +55,27 @@ Future<void> showCreationReferenceSources(
       for (final file in files.files)
         if (file.path case final path?) path,
     ]);
+  }
+
+  Future<void> chooseVideo() async {
+    final paths = <String>[];
+    if (desktop) {
+      final files = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['mp4', 'mov'],
+        allowMultiple: videoSlots > 1,
+      );
+      if (files != null) paths.addAll(files.paths.whereType<String>());
+    } else {
+      final video = await ImagePicker().pickVideo(source: ImageSource.gallery);
+      if (video != null) paths.add(video.path);
+    }
+    if (context.mounted && paths.isNotEmpty) onVideos?.call(paths);
+  }
+
+  Future<void> enterVideoLink() async {
+    final link = await pickCreationVideoLink(context, videoLimits!);
+    if (context.mounted && link != null) onVideos?.call([link]);
   }
 
   Future<void> choosePhotos() async {
@@ -71,15 +96,20 @@ Future<void> showCreationReferenceSources(
     if (context.mounted && file != null) onSelected([file.path]);
   }
 
-  Future<void> recent() async {
-    final selected = await _showRecentImages(
+  Future<void> recent({bool videos = false}) async {
+    final selected = await _showRecentReferences(
       context,
       desktop: desktop,
-      limit: limit,
+      limit: videos ? videoSlots : limit,
+      videos: videos,
       frameRole: frameRole,
     );
     if (context.mounted && selected != null && selected.isNotEmpty) {
-      onSelected(selected);
+      if (videos) {
+        onVideos?.call(selected);
+      } else {
+        onSelected(selected);
+      }
     }
   }
 
@@ -111,35 +141,59 @@ Future<void> showCreationReferenceSources(
     }
   }
 
+  final mixed = videoLimits != null;
   final items = [
-    ActionSheetItem(
-      icon: desktop ? Lucide.FolderOpen : Lucide.Image,
-      label: desktop
-          ? l10n.creationChooseReferenceFile
-          : l10n.creationChooseFromLibrary,
-      onTap: () => run(desktop ? chooseFiles : choosePhotos),
-    ),
-    if (!desktop)
+    if (videoSlots > 0 && videoLimits != null) ...[
+      if (videoLimits.localMaxMb != null) ...[
+        ActionSheetItem(
+          icon: LucideIcons.video,
+          label: l10n.creationPickVideo,
+          onTap: () => run(chooseVideo),
+        ),
+        ActionSheetItem(
+          icon: LucideIcons.film,
+          label: l10n.creationRecentVideos,
+          onTap: () => run(() => recent(videos: true)),
+        ),
+      ],
       ActionSheetItem(
-        icon: Lucide.Camera,
-        label: l10n.creationTakeReferencePhoto,
-        onTap: () => run(camera),
+        icon: LucideIcons.link,
+        label: videoLimits.allowAsset
+            ? l10n.creationVideoLinkOrAsset
+            : l10n.creationVideoLink,
+        onTap: () => run(enterVideoLink),
       ),
-    ActionSheetItem(
-      icon: LucideIcons.images,
-      label: l10n.creationRecentImages,
-      onTap: () => run(recent),
-    ),
-    ActionSheetItem(
-      icon: Lucide.Clipboard,
-      label: l10n.creationPasteReference,
-      onTap: () => run(paste),
-    ),
+    ],
+    if (limit > 0) ...[
+      ActionSheetItem(
+        icon: desktop ? Lucide.FolderOpen : Lucide.Image,
+        label: desktop
+            ? l10n.creationChooseReferenceFile
+            : l10n.creationChooseFromLibrary,
+        onTap: () => run(desktop ? chooseFiles : choosePhotos),
+      ),
+      if (!desktop)
+        ActionSheetItem(
+          icon: Lucide.Camera,
+          label: l10n.creationTakeReferencePhoto,
+          onTap: () => run(camera),
+        ),
+      ActionSheetItem(
+        icon: LucideIcons.images,
+        label: l10n.creationRecentImages,
+        onTap: () => run(recent),
+      ),
+      ActionSheetItem(
+        icon: Lucide.Clipboard,
+        label: l10n.creationPasteReference,
+        onTap: () => run(paste),
+      ),
+    ],
   ];
   if (!desktop) {
     await showCreationActions(
       context,
-      title: l10n.creationAddReference,
+      title: mixed ? l10n.creationAddMedia : l10n.creationAddReference,
       items: items,
     );
     return;
@@ -155,7 +209,9 @@ Future<void> showCreationReferenceSources(
           onTap: item.onTap,
         ),
       DesktopContextMenuItem(
-        label: l10n.creationReferenceDropHint,
+        label: videoLimits == null
+            ? l10n.creationReferenceDropHint
+            : l10n.creationVideoLimit(videoLimits.count, videoLimits.seconds),
         startsGroup: true,
       ),
     ],
@@ -192,10 +248,11 @@ List<String> creationImagePaths(Iterable<String> files) => [
     if (inferMediaMimeFromSource(path).startsWith('image/')) path,
 ];
 
-Future<List<String>?> _showRecentImages(
+Future<List<String>?> _showRecentReferences(
   BuildContext context, {
   required bool desktop,
   required int limit,
+  required bool videos,
   MediaReferenceRole? frameRole,
 }) {
   final l10n = AppLocalizations.of(context)!;
@@ -205,8 +262,9 @@ Future<List<String>?> _showRecentImages(
     constraints: BoxConstraints(
       maxHeight: math.min(screen.height * (desktop ? .69 : .62), 550),
     ),
-    child: _RecentImages(
+    child: _RecentReferences(
       media: media,
+      videos: videos,
       desktop: desktop,
       limit: limit,
       frameRole: frameRole,
@@ -216,7 +274,7 @@ Future<List<String>?> _showRecentImages(
     return showCreationPicker<List<String>>(
       context,
       desktop: false,
-      title: l10n.creationRecentImages,
+      title: videos ? l10n.creationRecentVideos : l10n.creationRecentImages,
       scroll: false,
       builder: (_) => content,
     );
@@ -230,7 +288,7 @@ Future<List<String>?> _showRecentImages(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            l10n.creationRecentImages,
+            videos ? l10n.creationRecentVideos : l10n.creationRecentImages,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
@@ -241,24 +299,25 @@ Future<List<String>?> _showRecentImages(
   );
 }
 
-class _RecentImages extends StatefulWidget {
-  const _RecentImages({
+class _RecentReferences extends StatefulWidget {
+  const _RecentReferences({
     required this.media,
+    required this.videos,
     required this.desktop,
     required this.limit,
     required this.frameRole,
   });
 
   final MediaCreationController media;
-  final bool desktop;
+  final bool desktop, videos;
   final int limit;
   final MediaReferenceRole? frameRole;
 
   @override
-  State<_RecentImages> createState() => _RecentImagesState();
+  State<_RecentReferences> createState() => _RecentReferencesState();
 }
 
-class _RecentImagesState extends State<_RecentImages> {
+class _RecentReferencesState extends State<_RecentReferences> {
   static const _pageSize = 48;
   final _images = <RecentMediaImage>[];
   final _selected = <String>{};
@@ -290,17 +349,30 @@ class _RecentImagesState extends State<_RecentImages> {
       _error = false;
     });
     try {
-      final next = await widget.media.runner.repository.recentImages(
-        _source,
-        offset: _page * _pageSize,
-        limit: _pageSize,
-      );
+      final next = widget.videos
+          ? [
+              for (final item in widget.media.galleryItems(
+                CreationGalleryFilter.videos,
+                '',
+              ))
+                RecentMediaImage(
+                  path: item.path,
+                  thumbnailPath: item.thumbnailPath,
+                  title: widget.media.batch(item.batchId)?.prompt ?? '',
+                  source: RecentImageSource.creation,
+                ),
+            ]
+          : await widget.media.runner.repository.recentImages(
+              _source,
+              offset: _page * _pageSize,
+              limit: _pageSize,
+            );
       if (!mounted || revision != _revision) return;
       final paths = _images.map((image) => image.path).toSet();
       setState(() {
         _images.addAll(next.where((image) => paths.add(image.path)));
         _page++;
-        _more = next.length == _pageSize;
+        _more = !widget.videos && next.length == _pageSize;
         _loading = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -425,21 +497,24 @@ class _RecentImagesState extends State<_RecentImages> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SlidingSegmentedTabs(
-          index: _source.index,
-          height: 34,
+        if (!widget.videos)
+          SlidingSegmentedTabs(
+            index: _source.index,
+            height: 34,
 
-          tabs: [
-            SegmentedTab(label: l10n.creationFilterAll),
-            SegmentedTab(label: l10n.creationRecentCreation),
-            SegmentedTab(label: l10n.creationRecentChat),
-          ],
-          onChanged: (index) => _filter(RecentImageSource.values[index]),
-        ),
+            tabs: [
+              SegmentedTab(label: l10n.creationFilterAll),
+              SegmentedTab(label: l10n.creationRecentCreation),
+              SegmentedTab(label: l10n.creationRecentChat),
+            ],
+            onChanged: (index) => _filter(RecentImageSource.values[index]),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Text(
-            frame ?? l10n.creationReferenceSlotsAvailable(widget.limit),
+            widget.videos
+                ? l10n.creationReferenceVideo
+                : frame ?? l10n.creationReferenceSlotsAvailable(widget.limit),
             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
         ),
@@ -467,7 +542,13 @@ class _RecentImagesState extends State<_RecentImages> {
                     : _images.isEmpty && _loading
                     ? const Center(child: CreationSpinner())
                     : _images.isEmpty
-                    ? Center(child: Text(l10n.creationRecentEmpty))
+                    ? Center(
+                        child: Text(
+                          widget.videos
+                              ? l10n.creationRecentVideosEmpty
+                              : l10n.creationRecentEmpty,
+                        ),
+                      )
                     : GridView.builder(
                         padding: EdgeInsets.zero,
                         controller: _scroll,
@@ -552,10 +633,19 @@ class _RecentImagesState extends State<_RecentImages> {
                                             ),
                                           ),
                                         )
-                                      else
+                                      else if (!widget.videos ||
+                                          item.thumbnailPath != null)
                                         CreationFileImage(
                                           item.thumbnailPath ?? item.path,
                                           cacheWidth: 240,
+                                        ),
+                                      if (widget.videos)
+                                        const Center(
+                                          child: Icon(
+                                            LucideIcons.play,
+                                            size: 20,
+                                            color: Colors.white,
+                                          ),
                                         ),
                                       Positioned(
                                         left: 0,

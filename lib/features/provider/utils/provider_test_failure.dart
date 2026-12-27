@@ -1,9 +1,15 @@
 import 'dart:convert';
+import '../../../core/services/api_key_manager.dart';
+import '../../../l10n/app_localizations.dart';
 
 /// Extracts the status line while preserving useful non-HTTP failures.
 class ProviderTestFailure {
-  ProviderTestFailure(Object error) {
-    final text = error.toString();
+  ProviderTestFailure(Object error, [AppLocalizations? l]) {
+    final text = error is KeyGroupUnavailable && l != null
+        ? l.keyGroupUnavailable(
+            error.group.isEmpty ? l.keyGroupDefault : error.group,
+          )
+        : error.toString();
     final match = RegExp(r'HTTP\s+(\d{3})(?:\s+([^:\r\n]+))?').firstMatch(text);
     statusCode = int.tryParse(match?.group(1) ?? '');
     final reason = match?.group(2)?.trim();

@@ -28,7 +28,7 @@ import '../../model_spec/model_spec_resolver.dart';
 import '../gemini_tool_config.dart';
 import '../reasoning/reasoning_dialects.dart';
 import '../generation/tool_loop_runner.dart';
-import '../google_service_account_auth.dart';
+import '../response_incomplete_exception.dart';
 import '../stream/sse_framing.dart';
 import '../stream/stream_chunk.dart';
 import '../stream/stream_chunk_emit.dart';
@@ -294,8 +294,9 @@ Future<InlineImageFile> _downloadChatImage(
   ProviderConfig config,
   String uri,
   String mime,
+  String modelId,
 ) async => writeImageBytes(
-  downloadGoogleMedia(client, config, uri),
+  downloadGoogleMedia(client, config, uri, modelId: modelId),
   await AppDirectories.getImagesDirectory(),
   AppDirectories.extFromMime(mime),
 );
@@ -392,8 +393,7 @@ Stream<StreamChunk> sendGoogleStream(
 }) async* {
   // Check for Vertex AI Claude models (prefix "claude-")
   // If it's a Claude model on Vertex, route to special handling
-  if ((config.vertexAI == true) &&
-      modelId.toLowerCase().startsWith('claude-')) {
+  if (config.isVertexClaude(modelId)) {
     yield* sendGoogleVertexClaudeStream(
       client: client,
       config: config,
@@ -649,16 +649,14 @@ Stream<StreamChunk> sendGoogleStream(
 
     final requestHeaders = <String, String>{'Content-Type': 'application/json'};
     if (isVertex) {
-      final token = await GoogleServiceAccountAuth.getAccessTokenFromJson(
-        config.serviceAccountJson ?? '',
-      );
-      requestHeaders['Authorization'] = 'Bearer $token';
+      final token = await maybeVertexAccessToken(config, modelId: modelId);
+      if (token != null) requestHeaders['Authorization'] = 'Bearer $token';
       final proj = (config.projectId ?? '').trim();
       if (proj.isNotEmpty) {
         requestHeaders['X-Goog-User-Project'] = proj;
       }
     } else {
-      final apiKey = effectiveApiKey(config);
+      final apiKey = apiKeyForRequest(config, modelId);
       if (apiKey.isNotEmpty) {
         requestHeaders['x-goog-api-key'] = apiKey;
       }
@@ -841,7 +839,13 @@ Stream<StreamChunk> sendGoogleStream(
                 final uri =
                     remote['fileUri'] ?? remote['file_uri'] ?? remote['uri'];
                 if (uri is String && RequestImageContext.isRemoteHttpUrl(uri)) {
-                  image = await _downloadChatImage(client, config, uri, mime);
+                  image = await _downloadChatImage(
+                    client,
+                    config,
+                    uri,
+                    mime,
+                    modelId,
+                  );
                 }
               }
               if (image != null) {
@@ -864,8 +868,8 @@ Stream<StreamChunk> sendGoogleStream(
                   id: effectiveToolCallId(call['id'], 'fn', idx),
                   name: (call['name'] ?? '').toString(),
                   arguments:
-                      (call['args'] as Map?)?.cast<String, dynamic>() ??
-                      const <String, dynamic>{},
+                      googleFunctionArguments(call, finishReason) ??
+                      (throw ToolCallInterruption.invalidArguments()),
                   metadata: AppControlTranscript.googleMetadata(
                     fc.cast<String, dynamic>(),
                   ),
@@ -1213,14 +1217,14 @@ Stream<StreamChunk> sendGoogleStream(
         'Accept': 'text/event-stream',
       };
       if (config.vertexAI == true) {
-        final token = await maybeVertexAccessToken(config);
+        final token = await maybeVertexAccessToken(config, modelId: modelId);
         if (token != null && token.isNotEmpty) {
           requestHeaders['Authorization'] = 'Bearer $token';
         }
         final proj = (config.projectId ?? '').trim();
         if (proj.isNotEmpty) requestHeaders['X-Goog-User-Project'] = proj;
       } else {
-        final apiKey = effectiveApiKey(config);
+        final apiKey = apiKeyForRequest(config, modelId);
         if (apiKey.isNotEmpty) {
           requestHeaders['x-goog-api-key'] = apiKey;
         }
@@ -1324,6 +1328,9 @@ Stream<StreamChunk> sendGoogleStream(
           _throwIfGeminiStreamCandidateFailed(data);
           final start = decoder.roundModelParts.length;
           final decoded = decoder.accept(event);
+          if (decoder.invalidToolArguments) {
+            toolRound?.interrupt(ToolCallInterruption.invalidArguments());
+          }
           for (final part in decoder.roundModelParts.skip(start)) {
             if (part.containsKey('inlineData') ||
                 part.containsKey('inline_data')) {
@@ -1337,6 +1344,7 @@ Stream<StreamChunk> sendGoogleStream(
                 config,
                 remote.uri,
                 remote.mimeType,
+                modelId,
               );
               for (final chunk in decoder.ingestImageData(
                 remote.mimeType,
@@ -1354,6 +1362,12 @@ Stream<StreamChunk> sendGoogleStream(
             yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
           }
           for (final chunk in decoded.chunks) {
+            if (toolRound?.interrupted == true &&
+                (chunk is ToolCallStart ||
+                    chunk is ToolCallDelta ||
+                    chunk is ToolCallEnd)) {
+              continue;
+            }
             yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
             if (chunk is ToolCallEnd &&
                 decoder.isClientFunctionCall(chunk.id) &&
@@ -1367,6 +1381,9 @@ Stream<StreamChunk> sendGoogleStream(
                     arguments: call.args,
                     metadata: AppControlTranscript.googleMetadata(call.part),
                   ),
+                  defer: !(call.part['functionCall'] as Map).containsKey(
+                    'args',
+                  ),
                 );
               }
             }
@@ -1377,6 +1394,9 @@ Stream<StreamChunk> sendGoogleStream(
           if (decoded.completed || decoder.canFinishNow) break;
         }
         if (toolRound != null) {
+          if (toolRound.hasDeferred && decoder.finishReason != 'STOP') {
+            toolRound.interrupt(ToolCallInterruption.invalidArguments());
+          }
           await for (final item in toolRound.finish()) {
             yield* reportToolResults([item]);
           }

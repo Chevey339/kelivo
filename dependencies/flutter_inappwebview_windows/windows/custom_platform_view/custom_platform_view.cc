@@ -326,9 +326,7 @@ namespace flutter_inappwebview_plugin
       if (position && view) {
         const auto [x, y, scale_factor] = position.value();
 
-        view->setPosition(static_cast<size_t>(x),
-          static_cast<size_t>(y),
-          static_cast<float>(scale_factor));
+        view->setPosition(x, y, static_cast<float>(scale_factor));
 
         return result->Success();
       }

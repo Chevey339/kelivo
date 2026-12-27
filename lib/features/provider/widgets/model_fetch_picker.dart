@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show HttpException;
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,13 +13,16 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../core/providers/model_provider.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/api_key_manager.dart';
 import '../../../core/services/logging/log_redactor.dart';
 import '../../../core/services/media/media_model_overrides.dart';
 import '../../../core/services/media/modelscope_models.dart';
 import '../../../core/services/model_spec/model_list_metadata_cache.dart';
+import '../../../core/services/model_spec/provider_model_catalog.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/configurable_avatar.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/model_tag_wrap.dart';
 import '../../../shared/widgets/optional_shader_mask.dart';
 import '../../../shared/widgets/plain_text_input.dart';
@@ -30,6 +34,8 @@ import '../../../theme/app_semantic_colors.dart';
 import '../../../theme/palettes.dart';
 import '../../../utils/brand_assets.dart';
 import '../../../utils/model_grouping.dart';
+import 'key_group_forms.dart';
+import 'model_protocol.dart';
 import 'provider_avatar.dart';
 
 part 'model_fetch_controls.dart';
@@ -109,13 +115,15 @@ class _FetchMatches {
     Map<String, ModelListOutputs> catalogOutputs,
     String query,
     _FetchFilter filter,
+    String? Function(String) groupName,
   ) {
     for (final entry in catalog.entries) {
       for (final model in entry.value) {
         if (query.isNotEmpty &&
             !model.displayName.toLowerCase().contains(query) &&
             !model.id.toLowerCase().contains(query) &&
-            !model.upstreamId.toLowerCase().contains(query)) {
+            !model.upstreamId.toLowerCase().contains(query) &&
+            !(groupName(model.id)?.toLowerCase().contains(query) ?? false)) {
           continue;
         }
         final included = added.contains(model.id);
@@ -149,11 +157,11 @@ class ModelFetchPicker extends StatefulWidget {
     required this.providerKey,
     required this.providerDisplayName,
     required this.desktop,
-    this.fetch = ProviderManager.listModels,
+    this.fetch,
   });
   final String providerKey, providerDisplayName;
   final bool desktop;
-  final Future<List<ModelSpec>> Function(ProviderConfig) fetch;
+  final Future<List<ModelSpec>> Function(ProviderConfig)? fetch;
 
   @override
   State<ModelFetchPicker> createState() => _ModelFetchPickerState();
@@ -163,6 +171,19 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
   final _search = TextEditingController();
   late final _focus = FocusNode(onKeyEvent: _key);
   final _list = GlobalKey<_FetchListState>();
+  CancelToken? _cancel;
+  Map<String, CatalogRoute> _routes = {};
+  ProviderConfig? _boundConfig;
+  late final _defaults = ProviderConfig.defaultsFor(
+    widget.providerKey,
+    displayName: widget.providerDisplayName,
+  );
+
+  ProviderConfig _config(SettingsProvider settings) =>
+      settings.providerConfigs[widget.providerKey] ?? _defaults;
+  Map<String, _GroupIssue> _failedGroups = {};
+  final _groupCounts = <String, int>{};
+  String? _groupFilter;
   List<ModelSpec> _items = const [];
   List<ModelSpec>? _groupedItems;
   Locale? _groupLocale;
@@ -176,7 +197,9 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
   bool _loading = false;
   String? _error;
   bool get _filtering =>
-      _search.text.trim().isNotEmpty || _filter != _FetchFilter.all;
+      _search.text.trim().isNotEmpty ||
+      _filter != _FetchFilter.all ||
+      _groupFilter != null;
   Set<String> get _folds => _filtering ? _filteredFolds : _folded;
 
   @override
@@ -187,6 +210,7 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
 
   @override
   void dispose() {
+    _cancel?.cancel();
     _focus.dispose();
     _search.dispose();
     super.dispose();
@@ -194,53 +218,130 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
 
   Future<void> _load() async {
     if (_loading) return;
-    final cfg = context.read<SettingsProvider>().getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
+    final settings = context.read<SettingsProvider>();
+    final cfg = _config(settings);
+    var expected = cfg;
     setState(() {
       _loading = true;
+      _items = const [];
+      _failedGroups = {};
+      _groupFilter = null;
       _error = null;
     });
     try {
-      final models = await widget.fetch(cfg);
-      if (!mounted) return;
-      final modelScopeHost = isModelScopeInferenceHost(
-        Uri.tryParse(cfg.baseUrl)?.host,
+      final catalog = await ProviderModelCatalog.fetch(
+        cfg,
+        load: widget.fetch,
+        cancelToken: _cancel = CancelToken(),
+        onSplit: (split) async {
+          if (!mounted ||
+              keySetSignature(_config(settings)) != keySetSignature(expected)) {
+            return null;
+          }
+          final accept = await suggestKeySplit(
+            context,
+            settings,
+            widget.providerKey,
+            split,
+            desktop: widget.desktop,
+          );
+          if (!mounted || accept != true) return null;
+          expected = _config(settings);
+          return expected;
+        },
+        onFirstResult: (partial) {
+          if (mounted) _showCatalog(cfg, partial);
+        },
       );
-      final unique = <String, ModelSpec>{};
-      for (final model in models) {
-        if (model.id.trim().isEmpty) continue;
-        // Hosted reference images and video frames can differ from the checkpoint.
-        final modelScopeProtocol = switch (model.type) {
-          ModelType.image => MediaApiProtocol.modelScopeImage,
-          ModelType.video => MediaApiProtocol.modelScopeVideo,
-          _ => null,
-        };
-        final modelScopeMedia =
-            modelScopeProtocol != null &&
-            (modelScopeHost ||
-                MediaModelOverrides.fromModelOverride(
-                      cfg.modelOverrides[model.id],
-                    ).protocol ==
-                    modelScopeProtocol);
-        unique[model.id] = modelScopeMedia
-            ? mediaCapsuleModel(cfg, model)
-            : model;
-      }
-      setState(() {
-        _items = unique.values.toList();
+      if (!mounted) return;
+      final current = _config(settings);
+      if (current.multiKeyEnabled != expected.multiKeyEnabled ||
+          (current.multiKeyEnabled == true &&
+              !identical(current.apiKeys, expected.apiKeys) &&
+              keySetSignature(current) != keySetSignature(expected))) {
         _loading = false;
-      });
+        return await _load();
+      }
+      _showCatalog(current, catalog);
+      setState(() => _loading = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = LogRedactor.redactText(
-          e is HttpException ? e.message : e.toString(),
-        );
+        final l = AppLocalizations.of(context)!;
+        _error = e is KeyGroupUnavailable
+            ? l.keyGroupUnavailable(
+                e.group.isEmpty ? l.keyGroupDefault : e.group,
+              )
+            : LogRedactor.redactText(
+                e is HttpException ? e.message : e.toString(),
+              );
         _loading = false;
       });
     }
+  }
+
+  void _showCatalog(ProviderConfig cfg, ProviderModelCatalog catalog) {
+    final ids = catalog.logicalIds(cfg);
+    final routes = <String, CatalogRoute>{};
+    final items = <ModelSpec>[];
+    final modelScopeHost = isModelScopeInferenceHost(
+      Uri.tryParse(cfg.baseUrl)?.host,
+    );
+    for (final entry in catalog.entries) {
+      final id = ids[entry.route]!;
+      final model = entry.spec;
+      routes[id] = entry.route;
+      final protocol = switch (model.type) {
+        ModelType.image => MediaApiProtocol.modelScopeImage,
+        ModelType.video => MediaApiProtocol.modelScopeVideo,
+        _ => null,
+      };
+      final scope =
+          protocol != null &&
+          (modelScopeHost ||
+              MediaModelOverrides.fromModelOverride(
+                    cfg.modelOverrides[id],
+                  ).protocol ==
+                  protocol);
+      final spec = scope ? mediaCapsuleModel(cfg, model) : model;
+      items.add(
+        id == spec.id &&
+                (!cfg.hasKeyGroups || spec.upstreamId == entry.route.upstream)
+            ? spec
+            : spec.copyWith(id: id, apiModelId: entry.route.upstream),
+      );
+    }
+    setState(() {
+      _items = items;
+      _boundConfig = cfg;
+      _routes = routes;
+      _failedGroups = {
+        for (final id in catalog.failedGroups)
+          id: catalog.isMissingKey(id) ? _GroupIssue.noKey : _GroupIssue.fetch,
+      };
+    });
+  }
+
+  // Model settings can also change through app control while this picker
+  // is open. Never let a newly claimed logical ID stand for another route.
+  void _rebind(ProviderConfig cfg) {
+    if (identical(_boundConfig, cfg) || _loading || _items.isEmpty) return;
+    final ids = ProviderModelCatalog.assignLogicalIds(cfg, _routes.values);
+    final next = <String, CatalogRoute>{};
+    final items = <ModelSpec>[];
+    for (final model in _items) {
+      final route = _routes[model.id]!;
+      final id = ids[route]!;
+      next[id] = route;
+      items.add(
+        id == model.id
+            ? model
+            : model.copyWith(id: id, apiModelId: route.upstream),
+      );
+    }
+    _items = items;
+    _routes = next;
+    _boundConfig = cfg;
   }
 
   // The provider updates its in-memory config synchronously. Read it at the
@@ -250,13 +351,20 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
     bool invert = false,
   }) async {
     final settings = context.read<SettingsProvider>();
-    final current = settings.getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
-    );
+    final current = _config(settings);
+    if (_loading ||
+        identical(current, _defaults) &&
+            !SettingsProvider.isBuiltInProvider(widget.providerKey)) {
+      return;
+    }
+    if (!identical(_boundConfig, current)) {
+      setState(() => _rebind(current));
+      return;
+    }
     final ids = models.map((m) => m.id).toSet();
     if (ids.isEmpty) return;
-    final next = current.models.toSet();
+    final existing = current.models.toSet();
+    final next = {...existing};
     if (invert) {
       for (final id in ids) {
         if (!next.remove(id)) next.add(id);
@@ -266,11 +374,43 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
     } else {
       next.addAll(ids);
     }
+    final overrides = Map.of(current.modelOverrides);
+    final changes = <String, ({ChatProtocol? before, ChatProtocol? after})>{};
+    for (final model in models) {
+      final id = model.id;
+      if (!next.contains(id) || existing.contains(id)) continue;
+      final route = _routes[id]!;
+      if (!overrides.containsKey(id)) {
+        if (route.groupId.isNotEmpty || route.upstream != id) {
+          overrides[id] = {
+            if (route.groupId.isNotEmpty) 'keyGroupId': route.groupId,
+            if (route.upstream != id) ...{
+              'apiModelId': route.upstream,
+              'name': route.upstream,
+            },
+          };
+        }
+        if (model.type == ModelType.chat && current.supportsChatProtocols) {
+          final protocol = suggestedProtocol(
+            current,
+            route.upstream,
+            groupId: route.groupId,
+          );
+          if (protocol != null) changes[id] = (before: null, after: protocol);
+        }
+      }
+    }
     try {
-      await settings.setProviderConfig(
-        widget.providerKey,
-        current.copyWith(models: next.toList()),
+      final updated = current.copyWith(
+        models: next.toList(),
+        modelOverrides: overrides,
       );
+      final saved = withProtocols(updated, changes);
+      _boundConfig = saved;
+      await settings.setProviderConfig(widget.providerKey, saved);
+      if (mounted) {
+        showProtocolUndo(context, widget.providerKey, changes, declared: true);
+      }
     } catch (_) {
       if (mounted) {
         showAppSnackBar(
@@ -285,7 +425,11 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
   }
 
   void _changeFilter(_FetchFilter filter, {bool clear = false}) {
-    if (clear) _search.clear();
+    if (clear) {
+      _search.clear();
+      _groupFilter = null;
+      _groupedItems = null;
+    }
     setState(() {
       _filter = filter;
       _filteredFolds = {};
@@ -372,17 +516,33 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context);
-    final cfg = context.select<SettingsProvider, ProviderConfig>(
-      (s) => s.getProviderConfig(
-        widget.providerKey,
-        defaultName: widget.providerDisplayName,
-      ),
-    );
+    final cfg = context.select<SettingsProvider, ProviderConfig>(_config);
+    _rebind(cfg);
+    // App control can disable or remove the selected group while the picker is open.
+    if (_groupFilter != null &&
+        (!cfg.hasKeyGroups || cfg.groupsById[_groupFilter]?.enabled != true)) {
+      _groupFilter = null;
+      _filteredFolds = {};
+      _groupedItems = null;
+    }
     if (!identical(_groupedItems, _items) || _groupLocale != locale) {
       final grouped = <String, List<ModelSpec>>{};
       _catalogOutputs.clear();
+      _groupCounts.clear();
       for (final m in _items) {
-        if (ModelListMetadataCache.instance.lookup(cfg, m.id)?.catalogOutputs
+        final groupId = _routes[m.id]!.groupId;
+        if (cfg.multiKeyEnabled == true) {
+          if (cfg.groupsById[groupId]?.enabled != true) continue;
+          if (cfg.hasKeyGroups) {
+            _groupCounts[groupId] = (_groupCounts[groupId] ?? 0) + 1;
+          }
+        } else if (groupId.isNotEmpty) {
+          continue;
+        }
+        if (_groupFilter != null && groupId != _groupFilter) continue;
+        if (ModelListMetadataCache.instance
+                .lookup(cfg, m.upstreamId)
+                ?.catalogOutputs
             case final output?) {
           _catalogOutputs[m.id] = output;
         }
@@ -399,6 +559,13 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
       _groupedItems = _items;
       _groupLocale = locale;
     }
+    String? groupName(String id, {bool includeDefault = false}) {
+      if (!cfg.hasKeyGroups) return null;
+      final group = cfg.groupsById[_routes[id]?.groupId];
+      if (group == null || !includeDefault && group.name.isEmpty) return null;
+      return keyGroupLabel(l, group);
+    }
+
     final query = _search.text.trim();
     final normalizedQuery = query.toLowerCase();
     final inputs = (_catalog, cfg.models, normalizedQuery, _filter);
@@ -409,6 +576,7 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
         _catalogOutputs,
         normalizedQuery,
         _filter,
+        (id) => groupName(id, includeDefault: true),
       );
       _matchInputs = inputs;
     }
@@ -444,31 +612,56 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
               ),
               child: SingleChildScrollView(
                 primary: false,
-                child: _FetchControls(
-                  desktop: desktop,
-                  providerKey: widget.providerKey,
-                  providerName: cfg.name.isEmpty
-                      ? widget.providerDisplayName
-                      : cfg.name,
-                  endpoint: ProviderManager.modelListPath(cfg),
-                  search: _search,
-                  focus: _focus,
-                  filter: _filter,
-                  counts: matches.counts,
-                  loading: _loading,
-                  onSearch: (_) => _changeFilter(_filter),
-                  onClear: () => _changeFilter(_filter, clear: true),
-                  onFilter: _changeFilter,
-                  allFolded: allFolded,
-                  onFold: ready && matches.groups.isNotEmpty
-                      ? () => _fold(matches.groups.keys.toSet())
-                      : null,
-                  onRefresh: _load,
+                child: Column(
+                  children: [
+                    _FetchControls(
+                      desktop: desktop,
+                      providerKey: widget.providerKey,
+                      providerName: cfg.name.isEmpty
+                          ? widget.providerDisplayName
+                          : cfg.name,
+                      endpoint: ProviderManager.modelListPath(cfg),
+                      search: _search,
+                      focus: _focus,
+                      filter: _filter,
+                      counts: matches.counts,
+                      loading: _loading,
+                      onSearch: (_) => _changeFilter(_filter),
+                      onClear: () => _changeFilter(_filter, clear: true),
+                      onFilter: _changeFilter,
+                      allFolded: allFolded,
+                      onFold: ready && matches.groups.isNotEmpty
+                          ? () => _fold(matches.groups.keys.toSet())
+                          : null,
+                      onRefresh: _load,
+                      keyGroups:
+                          cfg.hasKeyGroups &&
+                              _error == null &&
+                              (!_loading || _items.isNotEmpty)
+                          ? _KeyGroupFilters(
+                              desktop: desktop,
+                              config: cfg,
+                              counts: _groupCounts,
+                              issues: _failedGroups,
+                              selected: _groupFilter,
+                              onRetry: _loading ? null : _load,
+                              onSelected: (id) {
+                                if (_groupFilter == id) return;
+                                _groupedItems = null;
+                                _groupFilter = id;
+                                _changeFilter(_filter);
+                              },
+                            )
+                          : null,
+                    ),
+                    if (_loading && _items.isNotEmpty)
+                      const LinearProgressIndicator(minHeight: 2),
+                  ],
                 ),
               ),
             ),
             Expanded(
-              child: switch ((_loading, _error)) {
+              child: switch ((_loading && _items.isEmpty, _error)) {
                 (true, _) => const Center(child: CupertinoActivityIndicator()),
                 (_, final String error) => _FetchStateView(
                   error: error,
@@ -488,6 +681,9 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
                   added: matches.added,
                   folded: _folds,
                   config: cfg,
+                  groupName: _groupFilter == null && cfg.hasKeyGroups
+                      ? groupName
+                      : null,
                   query: query,
                   onFold: (g) => _fold({g}),
                   onToggle: _toggle,

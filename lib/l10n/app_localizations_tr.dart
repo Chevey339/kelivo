@@ -4847,6 +4847,154 @@ class AppLocalizationsTr extends AppLocalizations {
   String get providerDetailDisabled => 'Devre dışı';
 
   @override
+  String get providerQuotaTitle => 'Kota ve bakiye';
+
+  @override
+  String get providerQuotaSubscription => 'Abonelik kotası';
+
+  @override
+  String get providerQuotaEnable => 'Kota ve bakiyeyi sorgula';
+
+  @override
+  String get providerQuotaEnableHint =>
+      'Model seçicide göster ve az kaldığında sohbette uyar.';
+
+  @override
+  String get providerQuotaMethod => 'Sorgulama yöntemi';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return 'Otomatik · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => 'Özel istek';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'API Base URL\'den tanınır. Sorgu, API anahtarını yalnızca $host adresine gönderir.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'HTTPS kullanın ve alan adı API Base URL ile aynı olsun.';
+
+  @override
+  String get providerQuotaDetect => 'Bir kez algıla';
+
+  @override
+  String get providerQuotaUnknown =>
+      'Bu aktarma servisinin bakiye sorgusunu destekleyip desteklemediğini kontrol edin.';
+
+  @override
+  String get providerQuotaRelay =>
+      'Bu bakiyeyi aktarma servisi bildirir. Ayrıntılar için panelini kontrol edin.';
+
+  @override
+  String get providerQuotaNoApi => 'Desteklenen sorgu uç noktası bulunamadı.';
+
+  @override
+  String get providerQuotaVisit => 'Paneli aç';
+
+  @override
+  String get providerQuotaInvalidKey =>
+      'Geçersiz API anahtarı. Anahtarınızı kontrol edin.';
+
+  @override
+  String get providerQuotaNoSubscription =>
+      'Bu anahtarın OpenCode Go aboneliği yok.';
+
+  @override
+  String get providerQuotaOffline =>
+      'Bağlantı kurulamadı. Çevrimiçi olunca güncellenecek.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      'Kullanım okunamadı. API yanıtı değişmiş olabilir.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time verileri';
+  }
+
+  @override
+  String get providerQuotaJustNow => 'Az önce güncellendi';
+
+  @override
+  String get providerQuotaUsed => 'Kullanılan';
+
+  @override
+  String get providerQuotaRemaining => 'Kalan';
+
+  @override
+  String get providerQuotaWeek => 'Haftalık';
+
+  @override
+  String get providerQuotaMonth => 'Aylık';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count sa';
+  }
+
+  @override
+  String get providerQuotaNotStarted => 'Sayaç başlamadı';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time sıfırlanır';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes dk sonra sıfırlanır';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours sa $minutes dk sonra sıfırlanır';
+  }
+
+  @override
+  String get providerQuotaDue => 'Sıfırlama bekleniyor';
+
+  @override
+  String get providerQuotaExhausted => 'Tükendi';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return 'Ödenen $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return 'Bonus $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => 'Model değiştir';
+
+  @override
+  String get providerQuotaContinue => 'Model değiştir ve yeniden dene';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider kotası tükendi';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider bakiyesi yetersiz';
+  }
+
+  @override
+  String get providerQuotaTryLater =>
+      'Daha sonra tekrar deneyin veya başka bir model seçin.';
+
+  @override
+  String get providerQuotaRaw => 'Orijinal hata';
+
+  @override
   String get providerDetailBalanceOff => 'Kapalı';
 
   @override
@@ -4999,6 +5147,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get providerDetailPageShowTooltip => 'Göster';
+
+  @override
+  String get providerDetailPageCopyApiKey => 'API anahtarını kopyala';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed =>
+      'API anahtarı kopyalanamadı. Lütfen tekrar deneyin.';
 
   @override
   String get providerDetailPageApiPathLabel => 'API Yolu';
@@ -9669,7 +9824,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get worldBookEntryKeywordsHint =>
-      'Bir anahtar kelime yazın ve eklemek için + simgesine dokunun.';
+      'Anahtar sözcükleri virgülle ayırın, ardından eklemek için + veya Enter\'a basın.';
+
+  @override
+  String get worldBookEntryRegexHint =>
+      'Bir desen eklemek için + veya Enter\'a basın. Virgüller desende kalır.';
 
   @override
   String get worldBookEntryKeywordInputHint => 'Bir anahtar kelime yazın';
@@ -19301,6 +19460,83 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ne oluşturmak istediğinizi açıklayın. İlk istemi göndermek, sonuç ve sonraki düzenlemeler için bir konu başlatır.';
 
   @override
+  String get creationReferenceMedia => 'Referanslar';
+
+  @override
+  String get creationAddMedia => 'Referans ekle';
+
+  @override
+  String get creationReferenceVideo => 'Referans video';
+
+  @override
+  String get creationPickVideo => 'Video seç';
+
+  @override
+  String get creationUseVideo => 'Referans video olarak kullan';
+
+  @override
+  String get creationVideoLink => 'Video URL\'si';
+
+  @override
+  String get creationVideoLinkOrAsset => 'Video URL\'si veya varlık ID\'si';
+
+  @override
+  String get creationVideoLinkHint =>
+      'Yalnızca bu sağlayıcıya gönderilir. Yeniden denemek için bağlantıyı tekrar girin.';
+
+  @override
+  String creationVideoReenter(int index) {
+    return 'Video $index bağlantısını yeniden girin';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return 'En fazla $count video · toplam $seconds sn';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return 'MP4 veya MOV, klip başına $min–$max sn, her biri en fazla $size MB.';
+  }
+
+  @override
+  String get creationVideoUnsupported =>
+      'Videoyu kaldırın veya videoyu kabul eden bir modele geçin.';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return 'Giriş ve çıkış videoları toplamda en fazla $seconds sn olabilir.';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => 'Referans eklemek için bırakın';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '$count referans korundu';
+  }
+
+  @override
+  String get creationRecentVideos => 'Son videolar';
+
+  @override
+  String get creationMediaUse => 'Referans modu';
+
+  @override
+  String get creationVideoLinkRequired =>
+      'Bu model için bir video URL\'si kullanın.';
+
+  @override
+  String get creationVideoLinkMissing => 'Video bağlantısı kaydedilmedi';
+
+  @override
+  String get creationRecentVideosEmpty => 'Son video yok';
+
+  @override
+  String get creationVideoDifferentProvider =>
+      'Video bağlantısını kaldırın veya eklediğiniz sağlayıcıya geri dönün.';
+
+  @override
   String get creationAddReference => 'Referans görsel ekle';
 
   @override
@@ -19343,7 +19579,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get creationVideoReferenceLimitHelp =>
-      'Bu video modeli için referans görsel modunu gizlemek üzere sıfıra ayarlayın.';
+      'Bu video modeli için referans görsellerini devre dışı bırakmak üzere sıfıra ayarlayın.';
 
   @override
   String creationKeptImageCount(int count) {
@@ -21592,4 +21828,251 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subagentSend => 'Talimat gönder';
+
+  @override
+  String get chatArchiveTitle => 'Arşivlenen sohbetler';
+
+  @override
+  String get chatArchiveAction => 'Arşivle';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sohbet arşivlendi',
+      one: '1 sohbet arşivlendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => 'Otomatik sil';
+
+  @override
+  String get chatArchiveForever => 'Sonsuza kadar sakla';
+
+  @override
+  String chatArchivePeriod(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days gün',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return 'Bu cihazda, sohbetler arşivlendikten $days gün sonra kalıcı olarak silinir. Bu, yedeklerden geri yüklenen sohbetleri de kapsar. Bu süreyi aşmış sohbetler şimdi silinecek.';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '$date tarihinde arşivlendi';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '$date tarihinde silinecek';
+  }
+
+  @override
+  String get chatArchiveRestore => 'Geri yükle';
+
+  @override
+  String get chatArchiveRestored => 'Sohbet geri yüklendi';
+
+  @override
+  String get chatArchiveDelete => 'Kalıcı olarak sil';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '“$title” ve tüm mesajları kalıcı olarak silinsin mi? Bu işlem geri alınamaz.';
+  }
+
+  @override
+  String get chatArchiveEmpty => 'Arşivlenmiş sohbet yok';
+
+  @override
+  String get chatArchiveFailed =>
+      'Arşiv güncellenemedi. Lütfen tekrar deneyin.';
+
+  @override
+  String get chatArchiveBusy =>
+      'Bu sohbetleri arşivlemeden önce yanıtların tamamlanmasını bekleyin.';
+
+  @override
+  String get chatArchiveOpenHint =>
+      'Bu sohbeti açmak için Ayarlar → Arşivlenmiş sohbetler bölümünde geri yükleyin.';
+
+  @override
+  String get modelApiProtocol => 'API protokolü';
+
+  @override
+  String get modelProtocolAuto => 'Otomatik · Sağlayıcıyı takip et';
+
+  @override
+  String get modelProtocolHint =>
+      'Başka bir API seçmezseniz sağlayıcı varsayılanı kullanılır. Aynı adreste başka bir API de sunuluyorsa yalnızca bu model için farklı bir API seçebilirsiniz.';
+
+  @override
+  String get modelProtocolSupported => 'Aktarma sunucusu destekliyor';
+
+  @override
+  String get modelProtocolSupportHint =>
+      'Aktarma sunucusunun bildirdiği API\'ler anahtar grubunuza bağlı olabilir. Kullanmadan önce bağlantıyı test edin.';
+
+  @override
+  String get modelProtocolFromRelay =>
+      'Aktarma sunucusunun bildirimlerini kullan';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count modelin API\'si aktarma bildirimlerine göre ayarlandı',
+      one: 'Bir modelin API\'si aktarma bildirimine göre ayarlandı',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count modelin API\'si güncellendi',
+      one: 'Bir modelin API\'si güncellendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      'Bu varsayılan API\'dir. Her modelin ayarlarından farklı bir API seçebilirsiniz.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count model farklı bir API kullanıyor.',
+      one: 'Bir model farklı bir API kullanıyor.',
+    );
+    return 'Bu varsayılan API\'dir. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return 'Bu model özel bir $protocol API\'si kullanıyor. Adresin bu API\'yi desteklediğinden emin olun.';
+  }
+
+  @override
+  String get modelProtocolReset => 'Otomatiğe geri dön';
+
+  @override
+  String get modelProtocolUrl => 'İstek URL\'si';
+
+  @override
+  String get keyGroupTitle => 'Anahtar grubu';
+
+  @override
+  String get keyGroupDefault => 'Varsayılan grup';
+
+  @override
+  String get keyGroupNew => 'Yeni grup';
+
+  @override
+  String get keyGroupSettings => 'Grup ayarları';
+
+  @override
+  String get keyGroupName => 'Grup adı';
+
+  @override
+  String get keyGroupRateHint =>
+      'Yalnızca maliyet tahminlerini etkiler. Sağlayıcı oranını kullanmak için boş bırakın.';
+
+  @override
+  String get keyGroupEnabled => 'Grubu etkinleştir';
+
+  @override
+  String get keyGroupEnabledHint =>
+      'Kapalıyken bu grubun modelleri model seçicide görünmez.';
+
+  @override
+  String get keyGroupHint =>
+      'Anahtarlar grup içinde sırayla kullanılır. Fiyatları farklı anahtarları ayrı gruplara koyun.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models model',
+      one: '1 model',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys anahtar',
+      one: '1 anahtar',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return 'Bu grubu silmeden önce anahtarları ve modelleri taşıyın veya kaldırın. Kullanan modeller: $count.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return 'Anahtarlarını test etmeden önce $group grubuna bir model ekleyin.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '$group grubunda kullanılabilir API anahtarı yok. Grubu ve anahtarlarını kontrol edin.';
+  }
+
+  @override
+  String get keyGroupAll => 'Tüm gruplar';
+
+  @override
+  String get keyGroupSearch => 'Model, sağlayıcı veya anahtar grubu ara';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '$group grubunun model listesi yüklenemedi, bu yüzden aşağıda görünmüyor.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Daha önce eklediğiniz $count modeli kullanmaya devam edebilirsiniz.',
+      one: 'Daha önce eklediğiniz modeli kullanmaya devam edebilirsiniz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return 'Bu anahtarlar $count gruba ayrılsın mı?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '$group grubundaki anahtarlar farklı model listeleri döndürdü. Bunları birlikte sırayla kullanmak hatalara yol açabilir. Mevcut modeller ilk eşleşen gruba taşınır.';
+  }
+
+  @override
+  String get keyGroupSplit => 'Anahtarları ayır';
+
+  @override
+  String get keyGroupKeep => 'Birlikte tut';
 }

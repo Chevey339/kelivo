@@ -252,6 +252,36 @@ void main() {
     expect(reloaded.currentModelKey, isNull);
   });
 
+  test('OpenCode Go is a custom provider identified only by URL', () async {
+    const key = 'OpenCode Go';
+    final settings = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(settings.dispose);
+    await settings.loaded;
+    expect(SettingsProvider.isBuiltInProvider(key), isFalse);
+    expect(settings.providersOrder, isNot(contains(key)));
+    expect(settings.providerConfigs, isNot(contains(key)));
+    expect(settings.getProviderConfig(key).quotaVendor, isNull);
+
+    await settings.setProviderConfig(
+      key,
+      settings
+          .getProviderConfig(key)
+          .copyWith(
+            name: 'My subscription',
+            baseUrl: 'https://opencode.ai/inference/go/v1',
+            models: ['saved-model'],
+          ),
+    );
+    final reloaded = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(reloaded.dispose);
+    await reloaded.loaded;
+    final saved = reloaded.providerConfigs[key]!;
+    expect(saved.models, ['saved-model']);
+    expect(saved.quotaVendor, QuotaVendor.openCode);
+    expect(saved.balanceEnabled, isTrue);
+    expect(reloaded.providersOrder.where((id) => id == key), hasLength(1));
+  });
+
   test(
     'adds missing sponsors in place and preserves existing choices',
     () async {

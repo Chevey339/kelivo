@@ -1,6 +1,7 @@
 import '../features/provider/widgets/llamacpp_models.dart';
 import '../features/chat/widgets/compression_settings_page.dart';
 import '../features/provider/widgets/provider_pricing_form.dart';
+import '../features/provider/pages/multi_key_manager_page.dart';
 import '../features/provider/widgets/request_budget_settings.dart';
 import '../features/home/widgets/model_icon.dart';
 import '../core/models/avatar_config.dart';
@@ -8,7 +9,9 @@ import '../features/provider/widgets/avatar_input_dialog.dart';
 import '../core/utils/provider_url.dart';
 import '../features/provider/utils/provider_model_search.dart';
 import '../features/provider/utils/provider_test_failure.dart';
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import '../features/provider/widgets/provider_test_details.dart';
+import '../features/provider/widgets/model_protocol.dart';
 import '../features/provider/utils/provider_url_editor.dart';
 import '../features/provider/widgets/provider_input_row.dart';
 import '../features/provider/widgets/fal_catalog_notice.dart';
@@ -35,6 +38,7 @@ import '../icons/lucide_adapter.dart' as lucide;
 import '../l10n/app_localizations.dart';
 import '../l10n/app_language.dart';
 import '../features/settings/pages/google_fonts_picker_page.dart';
+import '../features/settings/pages/chat_archive_page.dart';
 import '../features/settings/font_size_input.dart';
 import '../theme/app_font_weights.dart';
 import '../theme/palettes.dart';
@@ -73,7 +77,6 @@ import '../features/model/widgets/model_select_sheet.dart'
     show showModelSelector;
 import 'dart:async';
 import '../shared/widgets/model_tag_wrap.dart';
-import '../core/models/api_keys.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'desktop_context_menu.dart';
@@ -111,9 +114,7 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import '../features/provider/widgets/provider_avatar.dart';
 import '../features/provider/widgets/provider_balance_badge.dart';
-import '../features/provider/widgets/provider_balance_refresh_settings.dart';
-import '../features/provider/widgets/provider_balance_request_editor.dart';
-import '../features/provider/widgets/provider_balance_reset_button.dart';
+import '../features/provider/pages/provider_balance_page.dart';
 import '../features/provider/widgets/provider_custom_request_editor.dart';
 import '../features/provider/widgets/share_provider_sheet.dart'
     show encodeProviderConfig;
@@ -155,6 +156,7 @@ enum _SettingsMenuItem {
   tts,
   networkProxy,
   backup,
+  archive,
   scheduledTasks,
   hotkeys,
   stats,
@@ -214,6 +216,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       SettingsSearchDestination.memory => _SettingsMenuItem.memory,
       SettingsSearchDestination.networkProxy => _SettingsMenuItem.networkProxy,
       SettingsSearchDestination.backup => _SettingsMenuItem.backup,
+      SettingsSearchDestination.archive => _SettingsMenuItem.archive,
       SettingsSearchDestination.scheduledTasks =>
         _SettingsMenuItem.scheduledTasks,
       SettingsSearchDestination.hotkeys => _SettingsMenuItem.hotkeys,
@@ -383,6 +386,11 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       );
                     case _SettingsMenuItem.backup:
                       return const DesktopBackupPane(key: ValueKey('backup'));
+                    case _SettingsMenuItem.archive:
+                      return const ChatArchivePage(
+                        key: ValueKey('archive'),
+                        embedded: true,
+                      );
                     case _SettingsMenuItem.scheduledTasks:
                       return DesktopScheduledTasksPane(
                         key: const ValueKey('scheduledTasks'),
@@ -498,6 +506,7 @@ class _SettingsMenu extends StatelessWidget {
         lucide.Lucide.Database,
         l10n.settingsPageBackup,
       ),
+      (_SettingsMenuItem.archive, LucideIcons.archive, l10n.chatArchiveTitle),
       (
         _SettingsMenuItem.scheduledTasks,
         LucideIcons.clock,

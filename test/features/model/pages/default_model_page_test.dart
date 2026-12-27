@@ -21,7 +21,7 @@ ProviderConfig _providerConfig(String key, String modelId) => ProviderConfig(
   baseUrl: '',
   providerType: ProviderKind.openai,
   models: [modelId],
-  balanceEnabled: false,
+  balanceDisabled: true,
 );
 
 class _FakeChatService extends ChatService {

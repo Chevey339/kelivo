@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Kelivo/core/providers/model_provider.dart';
+import 'package:Kelivo/core/models/api_keys.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/reasoning/reasoning_dialects.dart';
 import 'package:Kelivo/core/services/model_catalog/catalog_entry.dart';
@@ -281,6 +282,40 @@ void main() {
     expect(spec.type, ModelType.embedding);
     expect(spec.abilities, isEmpty);
   });
+
+  test(
+    'multi-key Ollama models use the matching group discovery cache',
+    () async {
+      final service = OllamaModelService(
+        clientFactory: (_) => MockClient((request) async {
+          if (request.url.path.endsWith('/tags')) {
+            return _json(_tags({'custom': 'hash'}));
+          }
+          return _json({
+            'capabilities': ['completion', 'vision'],
+          });
+        }),
+      );
+      final cfg = _config().copyWith(
+        multiKeyEnabled: true,
+        apiKeys: [
+          ApiKeyConfig.create('plain'),
+          ApiKeyConfig.create('sale', groupId: 'sale'),
+        ],
+        keyGroups: const [ApiKeyGroup(id: 'sale', name: 'Economy')],
+        modelOverrides: const {
+          'custom#2': {'apiModelId': 'custom', 'keyGroupId': 'sale'},
+        },
+      );
+      await service.fetchModels(
+        cfg.copyWith(apiKey: 'sale', apiKeys: const [], multiKeyEnabled: false),
+        {},
+      );
+      final resolver = _resolver(service);
+      expect(resolver.spec(cfg, 'custom#2').supportsImageInput, isTrue);
+      expect(resolver.spec(cfg, 'custom').supportsImageInput, isFalse);
+    },
+  );
 
   test(
     'digest cache survives restart and only changed models are fetched again',

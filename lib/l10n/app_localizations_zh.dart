@@ -4594,6 +4594,145 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerDetailDisabled => '已停用';
 
   @override
+  String get providerQuotaTitle => '额度与余额';
+
+  @override
+  String get providerQuotaSubscription => '订阅额度';
+
+  @override
+  String get providerQuotaEnable => '查询额度与余额';
+
+  @override
+  String get providerQuotaEnableHint => '显示在模型选择器，快用完时在对话里提醒。';
+
+  @override
+  String get providerQuotaMethod => '查询方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自动 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自定义查询';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根据 API Base URL 自动识别。查询时 API Key 只发给 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '请使用 HTTPS，域名需与 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '检测一次';
+
+  @override
+  String get providerQuotaUnknown => '还不知道这个中转站能不能查';
+
+  @override
+  String get providerQuotaRelay => '数字由中转站提供，以它的后台为准。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支持的查询接口';
+
+  @override
+  String get providerQuotaVisit => '打开控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 无效，请检查密钥。';
+
+  @override
+  String get providerQuotaNoSubscription => '这个 Key 没有 OpenCode Go 订阅。';
+
+  @override
+  String get providerQuotaOffline => '没连上网络，联网后自动更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '无法读取额度或余额，接口返回格式可能已变更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的数据';
+  }
+
+  @override
+  String get providerQuotaJustNow => '刚刚更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩余';
+
+  @override
+  String get providerQuotaWeek => '本周';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小时';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '还没开始计时';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢复';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分钟后恢复';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小时 $minutes 分后恢复';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '充值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '赠送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '换模型';
+
+  @override
+  String get providerQuotaContinue => '换个模型继续';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 额度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 余额不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '请稍后重试，或换个模型继续。';
+
+  @override
+  String get providerQuotaRaw => '报错原文';
+
+  @override
   String get providerDetailBalanceOff => '未开启';
 
   @override
@@ -4738,6 +4877,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerDetailPageShowTooltip => '显示';
+
+  @override
+  String get providerDetailPageCopyApiKey => '复制 API Key';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed => '无法复制 API Key，请重试。';
 
   @override
   String get providerDetailPageApiPathLabel => 'API 路径';
@@ -9133,7 +9278,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get worldBookEntryKeywordsLabel => '关键词';
 
   @override
-  String get worldBookEntryKeywordsHint => '输入关键词后点 + 添加。';
+  String get worldBookEntryKeywordsHint => '多个关键词可用中英文逗号分隔，点 + 或按回车添加。';
+
+  @override
+  String get worldBookEntryRegexHint => '点 + 或按回车添加整条正则表达式，保留其中的逗号。';
 
   @override
   String get worldBookEntryKeywordInputHint => '输入关键词';
@@ -18081,6 +18229,79 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationEmptyBody => '描述想要的作品，发送第一条提示词后会新建一个话题，之后的修改也会留在这里。';
 
   @override
+  String get creationReferenceMedia => '参考素材';
+
+  @override
+  String get creationAddMedia => '添加参考素材';
+
+  @override
+  String get creationReferenceVideo => '参考视频';
+
+  @override
+  String get creationPickVideo => '选择视频';
+
+  @override
+  String get creationUseVideo => '用作参考视频';
+
+  @override
+  String get creationVideoLink => '视频链接';
+
+  @override
+  String get creationVideoLinkOrAsset => '视频链接或素材 ID';
+
+  @override
+  String get creationVideoLinkHint => '仅发送给当前供应商，重试时需重新填写。';
+
+  @override
+  String creationVideoReenter(int index) {
+    return '重新填写视频 $index 的链接';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return '最多 $count 段视频，共 $seconds 秒';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return '请选择 MP4 或 MOV 视频，每段 $min～$max 秒，最大 $size MB。';
+  }
+
+  @override
+  String get creationVideoUnsupported => '请移除视频或切换到支持该视频的模型。';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return '输入和输出视频时长合计不能超过 $seconds 秒。';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => '松开以添加参考素材';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '已保留 $count 份素材';
+  }
+
+  @override
+  String get creationRecentVideos => '最近的视频';
+
+  @override
+  String get creationMediaUse => '素材用途';
+
+  @override
+  String get creationVideoLinkRequired => '此模型需要通过链接添加参考视频。';
+
+  @override
+  String get creationVideoLinkMissing => '未保存视频链接';
+
+  @override
+  String get creationRecentVideosEmpty => '暂无最近的视频';
+
+  @override
+  String get creationVideoDifferentProvider => '请移除视频链接，或切回添加链接时使用的供应商。';
+
+  @override
   String get creationAddReference => '添加参考图';
 
   @override
@@ -18120,7 +18341,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get creationVideoReferenceLimitHelp => '设为 0 时，创作页将隐藏参考图模式。';
+  String get creationVideoReferenceLimitHelp => '设为 0 时，此视频模型将禁用参考图。';
 
   @override
   String creationKeptImageCount(int count) {
@@ -20132,6 +20353,195 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subagentSend => '发送要求';
+
+  @override
+  String get chatArchiveTitle => '已归档对话';
+
+  @override
+  String get chatArchiveAction => '归档';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    return '已归档 $count 个对话';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => '自动删除';
+
+  @override
+  String get chatArchiveForever => '永久保留';
+
+  @override
+  String chatArchivePeriod(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return '这台设备会在对话归档 $days 天后永久删除它，包括从备份恢复的归档对话。已超过期限的对话将立即删除。';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '归档于 $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '将于 $date 删除';
+  }
+
+  @override
+  String get chatArchiveRestore => '恢复';
+
+  @override
+  String get chatArchiveRestored => '已恢复对话';
+
+  @override
+  String get chatArchiveDelete => '永久删除';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '确定永久删除“$title”及其全部消息吗？此操作无法撤销。';
+  }
+
+  @override
+  String get chatArchiveEmpty => '暂无已归档对话';
+
+  @override
+  String get chatArchiveFailed => '无法更新归档，请重试。';
+
+  @override
+  String get chatArchiveBusy => '请等对话回复完成后再归档。';
+
+  @override
+  String get chatArchiveOpenHint => '此对话已归档，请先在设置里的「已归档对话」中恢复。';
+
+  @override
+  String get modelApiProtocol => '接口协议';
+
+  @override
+  String get modelProtocolAuto => '自动 · 跟随供应商';
+
+  @override
+  String get modelProtocolHint => '默认跟随供应商。同一个地址还提供别的接口时，可以只给这个模型换一种。';
+
+  @override
+  String get modelProtocolSupported => '中转站支持';
+
+  @override
+  String get modelProtocolSupportHint => '中转站声明的接口不一定适用于当前 Key 分组，请以连接测试为准。';
+
+  @override
+  String get modelProtocolFromRelay => '按中转站声明设置';
+
+  @override
+  String modelProtocolApplied(int count) {
+    return '$count 个模型已按中转站声明设置接口';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    return '已修改 $count 个模型的接口';
+  }
+
+  @override
+  String get modelProtocolDefaultHint => '这是默认接口。个别模型需要别的接口时，可以在模型设置里单独指定。';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    return '这是默认接口，已有 $count 个模型使用其他接口。';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return '这个模型单独指定了 $protocol 接口，请确认当前地址支持该接口。';
+  }
+
+  @override
+  String get modelProtocolReset => '改回自动';
+
+  @override
+  String get modelProtocolUrl => '请求地址';
+
+  @override
+  String get keyGroupTitle => 'Key 分组';
+
+  @override
+  String get keyGroupDefault => '默认分组';
+
+  @override
+  String get keyGroupNew => '新建分组';
+
+  @override
+  String get keyGroupSettings => '分组设置';
+
+  @override
+  String get keyGroupName => '分组名称';
+
+  @override
+  String get keyGroupRateHint => '只影响费用统计。不填就用供应商的倍率。';
+
+  @override
+  String get keyGroupEnabled => '启用此分组';
+
+  @override
+  String get keyGroupEnabledHint => '关掉后，它的模型不出现在选模型的列表里。';
+
+  @override
+  String get keyGroupHint => '同一分组的 Key 轮换使用。价格不同的 Key 请放进不同分组，不会混用。';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    return '$models 个模型 · $keys 个 Key';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return '删除分组前请先移走或删除组里的 Key 和模型。当前有 $count 个模型在用它。';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return '请先给「$group」添加模型，再检测这个分组的 Key。';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '「$group」没有可用的 Key，请检查分组和 Key 状态。';
+  }
+
+  @override
+  String get keyGroupAll => '全部分组';
+
+  @override
+  String get keyGroupSearch => '搜索模型、供应商或分组';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '没获取到「$group」的模型列表，所以下面没有它。';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    return '你之前添加的 $count 个还在，可以照常使用。';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return '这些 Key 要分成 $count 组吗？';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '「$group」里的 Key 能用的模型不一样，混在一起轮换可能时好时坏。分开后，已添加的模型会归到第一个匹配的分组。';
+  }
+
+  @override
+  String get keyGroupSplit => '分开';
+
+  @override
+  String get keyGroupKeep => '先不分';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -24724,6 +25134,145 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get providerDetailDisabled => '已停用';
 
   @override
+  String get providerQuotaTitle => '额度与余额';
+
+  @override
+  String get providerQuotaSubscription => '订阅额度';
+
+  @override
+  String get providerQuotaEnable => '查询额度与余额';
+
+  @override
+  String get providerQuotaEnableHint => '显示在模型选择器，快用完时在对话里提醒。';
+
+  @override
+  String get providerQuotaMethod => '查询方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自动 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自定义查询';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根据 API Base URL 自动识别。查询时 API Key 只发给 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '请使用 HTTPS，域名需与 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '检测一次';
+
+  @override
+  String get providerQuotaUnknown => '还不知道这个中转站能不能查';
+
+  @override
+  String get providerQuotaRelay => '数字由中转站提供，以它的后台为准。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支持的查询接口';
+
+  @override
+  String get providerQuotaVisit => '打开控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 无效，请检查密钥。';
+
+  @override
+  String get providerQuotaNoSubscription => '这个 Key 没有 OpenCode Go 订阅。';
+
+  @override
+  String get providerQuotaOffline => '没连上网络，联网后自动更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '无法读取额度或余额，接口返回格式可能已变更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的数据';
+  }
+
+  @override
+  String get providerQuotaJustNow => '刚刚更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩余';
+
+  @override
+  String get providerQuotaWeek => '本周';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小时';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '还没开始计时';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢复';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分钟后恢复';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小时 $minutes 分后恢复';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '充值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '赠送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '换模型';
+
+  @override
+  String get providerQuotaContinue => '换个模型继续';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 额度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 余额不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '请稍后重试，或换个模型继续。';
+
+  @override
+  String get providerQuotaRaw => '报错原文';
+
+  @override
   String get providerDetailBalanceOff => '未开启';
 
   @override
@@ -24868,6 +25417,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get providerDetailPageShowTooltip => '显示';
+
+  @override
+  String get providerDetailPageCopyApiKey => '复制 API Key';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed => '无法复制 API Key，请重试。';
 
   @override
   String get providerDetailPageApiPathLabel => 'API 路径';
@@ -29263,7 +29818,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get worldBookEntryKeywordsLabel => '关键词';
 
   @override
-  String get worldBookEntryKeywordsHint => '输入关键词后点 + 添加。';
+  String get worldBookEntryKeywordsHint => '多个关键词可用中英文逗号分隔，点 + 或按回车添加。';
+
+  @override
+  String get worldBookEntryRegexHint => '点 + 或按回车添加整条正则表达式，保留其中的逗号。';
 
   @override
   String get worldBookEntryKeywordInputHint => '输入关键词';
@@ -38211,6 +38769,79 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get creationEmptyBody => '描述想要的作品，发送第一条提示词后会新建一个话题，之后的修改也会留在这里。';
 
   @override
+  String get creationReferenceMedia => '参考素材';
+
+  @override
+  String get creationAddMedia => '添加参考素材';
+
+  @override
+  String get creationReferenceVideo => '参考视频';
+
+  @override
+  String get creationPickVideo => '选择视频';
+
+  @override
+  String get creationUseVideo => '用作参考视频';
+
+  @override
+  String get creationVideoLink => '视频链接';
+
+  @override
+  String get creationVideoLinkOrAsset => '视频链接或素材 ID';
+
+  @override
+  String get creationVideoLinkHint => '仅发送给当前供应商，重试时需重新填写。';
+
+  @override
+  String creationVideoReenter(int index) {
+    return '重新填写视频 $index 的链接';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return '最多 $count 段视频，共 $seconds 秒';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return '请选择 MP4 或 MOV 视频，每段 $min～$max 秒，最大 $size MB。';
+  }
+
+  @override
+  String get creationVideoUnsupported => '请移除视频或切换到支持该视频的模型。';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return '输入和输出视频时长合计不能超过 $seconds 秒。';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => '松开以添加参考素材';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '已保留 $count 份素材';
+  }
+
+  @override
+  String get creationRecentVideos => '最近的视频';
+
+  @override
+  String get creationMediaUse => '素材用途';
+
+  @override
+  String get creationVideoLinkRequired => '此模型需要通过链接添加参考视频。';
+
+  @override
+  String get creationVideoLinkMissing => '未保存视频链接';
+
+  @override
+  String get creationRecentVideosEmpty => '暂无最近的视频';
+
+  @override
+  String get creationVideoDifferentProvider => '请移除视频链接，或切回添加链接时使用的供应商。';
+
+  @override
   String get creationAddReference => '添加参考图';
 
   @override
@@ -38250,7 +38881,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get creationVideoReferenceLimitHelp => '设为 0 时，创作页将隐藏参考图模式。';
+  String get creationVideoReferenceLimitHelp => '设为 0 时，此视频模型将禁用参考图。';
 
   @override
   String creationKeptImageCount(int count) {
@@ -40262,6 +40893,195 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get subagentSend => '发送要求';
+
+  @override
+  String get chatArchiveTitle => '已归档对话';
+
+  @override
+  String get chatArchiveAction => '归档';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    return '已归档 $count 个对话';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => '自动删除';
+
+  @override
+  String get chatArchiveForever => '永久保留';
+
+  @override
+  String chatArchivePeriod(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return '这台设备会在对话归档 $days 天后永久删除它，包括从备份恢复的归档对话。已超过期限的对话将立即删除。';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '归档于 $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '将于 $date 删除';
+  }
+
+  @override
+  String get chatArchiveRestore => '恢复';
+
+  @override
+  String get chatArchiveRestored => '已恢复对话';
+
+  @override
+  String get chatArchiveDelete => '永久删除';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '确定永久删除“$title”及其全部消息吗？此操作无法撤销。';
+  }
+
+  @override
+  String get chatArchiveEmpty => '暂无已归档对话';
+
+  @override
+  String get chatArchiveFailed => '无法更新归档，请重试。';
+
+  @override
+  String get chatArchiveBusy => '请等对话回复完成后再归档。';
+
+  @override
+  String get chatArchiveOpenHint => '此对话已归档，请先在设置里的「已归档对话」中恢复。';
+
+  @override
+  String get modelApiProtocol => '接口协议';
+
+  @override
+  String get modelProtocolAuto => '自动 · 跟随供应商';
+
+  @override
+  String get modelProtocolHint => '默认跟随供应商。同一个地址还提供别的接口时，可以只给这个模型换一种。';
+
+  @override
+  String get modelProtocolSupported => '中转站支持';
+
+  @override
+  String get modelProtocolSupportHint => '中转站声明的接口不一定适用于当前 Key 分组，请以连接测试为准。';
+
+  @override
+  String get modelProtocolFromRelay => '按中转站声明设置';
+
+  @override
+  String modelProtocolApplied(int count) {
+    return '$count 个模型已按中转站声明设置接口';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    return '已修改 $count 个模型的接口';
+  }
+
+  @override
+  String get modelProtocolDefaultHint => '这是默认接口。个别模型需要别的接口时，可以在模型设置里单独指定。';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    return '这是默认接口，已有 $count 个模型使用其他接口。';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return '这个模型单独指定了 $protocol 接口，请确认当前地址支持该接口。';
+  }
+
+  @override
+  String get modelProtocolReset => '改回自动';
+
+  @override
+  String get modelProtocolUrl => '请求地址';
+
+  @override
+  String get keyGroupTitle => 'Key 分组';
+
+  @override
+  String get keyGroupDefault => '默认分组';
+
+  @override
+  String get keyGroupNew => '新建分组';
+
+  @override
+  String get keyGroupSettings => '分组设置';
+
+  @override
+  String get keyGroupName => '分组名称';
+
+  @override
+  String get keyGroupRateHint => '只影响费用统计。不填就用供应商的倍率。';
+
+  @override
+  String get keyGroupEnabled => '启用此分组';
+
+  @override
+  String get keyGroupEnabledHint => '关掉后，它的模型不出现在选模型的列表里。';
+
+  @override
+  String get keyGroupHint => '同一分组的 Key 轮换使用。价格不同的 Key 请放进不同分组，不会混用。';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    return '$models 个模型 · $keys 个 Key';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return '删除分组前请先移走或删除组里的 Key 和模型。当前有 $count 个模型在用它。';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return '请先给「$group」添加模型，再检测这个分组的 Key。';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '「$group」没有可用的 Key，请检查分组和 Key 状态。';
+  }
+
+  @override
+  String get keyGroupAll => '全部分组';
+
+  @override
+  String get keyGroupSearch => '搜索模型、供应商或分组';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '没获取到「$group」的模型列表，所以下面没有它。';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    return '你之前添加的 $count 个还在，可以照常使用。';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return '这些 Key 要分成 $count 组吗？';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '「$group」里的 Key 能用的模型不一样，混在一起轮换可能时好时坏。分开后，已添加的模型会归到第一个匹配的分组。';
+  }
+
+  @override
+  String get keyGroupSplit => '分开';
+
+  @override
+  String get keyGroupKeep => '先不分';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -44880,6 +45700,145 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get providerDetailDisabled => '已停用';
 
   @override
+  String get providerQuotaTitle => '額度與餘額';
+
+  @override
+  String get providerQuotaSubscription => '訂閱額度';
+
+  @override
+  String get providerQuotaEnable => '查詢額度與餘額';
+
+  @override
+  String get providerQuotaEnableHint => '顯示在模型選擇器，快用完時在對話裡提醒。';
+
+  @override
+  String get providerQuotaMethod => '查詢方式';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return '自動 · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => '自訂查詢';
+
+  @override
+  String providerQuotaHost(String host) {
+    return '根據 API Base URL 自動識別。查詢時 API Key 只會傳給 $host。';
+  }
+
+  @override
+  String get providerQuotaSameHost => '請使用 HTTPS，網域需與 API Base URL 一致。';
+
+  @override
+  String get providerQuotaDetect => '偵測一次';
+
+  @override
+  String get providerQuotaUnknown => '還不知道這個中轉站能不能查';
+
+  @override
+  String get providerQuotaRelay => '數字由中轉站提供，以它的後台為準。';
+
+  @override
+  String get providerQuotaNoApi => '未找到支援的查詢介面';
+
+  @override
+  String get providerQuotaVisit => '開啟控制台';
+
+  @override
+  String get providerQuotaInvalidKey => 'API Key 無效，請檢查金鑰。';
+
+  @override
+  String get providerQuotaNoSubscription => '這個 Key 沒有 OpenCode Go 訂閱。';
+
+  @override
+  String get providerQuotaOffline => '沒連上網路，連線後自動更新。';
+
+  @override
+  String get providerQuotaInvalidResponse => '無法讀取額度或餘額，介面回傳格式可能已變更。';
+
+  @override
+  String providerQuotaAt(String time) {
+    return '$time 的資料';
+  }
+
+  @override
+  String get providerQuotaJustNow => '剛剛更新';
+
+  @override
+  String get providerQuotaUsed => '已用';
+
+  @override
+  String get providerQuotaRemaining => '剩餘';
+
+  @override
+  String get providerQuotaWeek => '本週';
+
+  @override
+  String get providerQuotaMonth => '本月';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count 小時';
+  }
+
+  @override
+  String get providerQuotaNotStarted => '還沒開始計時';
+
+  @override
+  String providerQuotaResets(String time) {
+    return '$time 恢復';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return '$minutes 分鐘後恢復';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return '$hours 小時 $minutes 分後恢復';
+  }
+
+  @override
+  String get providerQuotaDue => '等待更新';
+
+  @override
+  String get providerQuotaExhausted => '已用完';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return '儲值 $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return '贈送 $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => '換模型';
+
+  @override
+  String get providerQuotaContinue => '換個模型繼續';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return '$provider 額度已用完';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return '$provider 餘額不足';
+  }
+
+  @override
+  String get providerQuotaTryLater => '請稍後重試，或換個模型繼續。';
+
+  @override
+  String get providerQuotaRaw => '報錯原文';
+
+  @override
   String get providerDetailBalanceOff => '未開啟';
 
   @override
@@ -45024,6 +45983,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get providerDetailPageShowTooltip => '顯示';
+
+  @override
+  String get providerDetailPageCopyApiKey => '複製 API Key';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed => '無法複製 API Key，請重試。';
 
   @override
   String get providerDetailPageApiPathLabel => 'API 路徑';
@@ -49430,7 +50395,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get worldBookEntryKeywordsLabel => '關鍵詞';
 
   @override
-  String get worldBookEntryKeywordsHint => '輸入關鍵詞後點 + 新增。';
+  String get worldBookEntryKeywordsHint => '多個關鍵字可用中英文逗號分隔，點 + 或按 Enter 新增。';
+
+  @override
+  String get worldBookEntryRegexHint => '點 + 或按 Enter 新增整條正規表示式，保留其中的逗號。';
 
   @override
   String get worldBookEntryKeywordInputHint => '輸入關鍵詞';
@@ -58441,6 +59409,79 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get creationEmptyBody => '描述你想創作的內容。送出第一則提示詞後，會為結果建立一個話題，之後的修改也會留在這裡。';
 
   @override
+  String get creationReferenceMedia => '參考素材';
+
+  @override
+  String get creationAddMedia => '新增參考素材';
+
+  @override
+  String get creationReferenceVideo => '參考影片';
+
+  @override
+  String get creationPickVideo => '選擇影片';
+
+  @override
+  String get creationUseVideo => '用作參考影片';
+
+  @override
+  String get creationVideoLink => '影片連結';
+
+  @override
+  String get creationVideoLinkOrAsset => '影片連結或素材 ID';
+
+  @override
+  String get creationVideoLinkHint => '僅傳送給目前供應商，重試時需重新填寫。';
+
+  @override
+  String creationVideoReenter(int index) {
+    return '重新填寫影片 $index 的連結';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return '最多 $count 段影片，共 $seconds 秒';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return '請選擇 MP4 或 MOV 影片，每段 $min～$max 秒，最大 $size MB。';
+  }
+
+  @override
+  String get creationVideoUnsupported => '請移除影片或切換到支援該影片的模型。';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return '輸入和輸出影片時長合計不能超過 $seconds 秒。';
+  }
+
+  @override
+  String get creationReferenceMediaDrop => '放開以新增參考素材';
+
+  @override
+  String creationKeptMedia(int count) {
+    return '已保留 $count 份素材';
+  }
+
+  @override
+  String get creationRecentVideos => '最近的影片';
+
+  @override
+  String get creationMediaUse => '素材用途';
+
+  @override
+  String get creationVideoLinkRequired => '此模型需要透過連結加入參考影片。';
+
+  @override
+  String get creationVideoLinkMissing => '未儲存影片連結';
+
+  @override
+  String get creationRecentVideosEmpty => '暫無最近的影片';
+
+  @override
+  String get creationVideoDifferentProvider => '請移除影片連結，或切回新增連結時使用的供應商。';
+
+  @override
   String get creationAddReference => '新增參考圖';
 
   @override
@@ -58480,7 +59521,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get creationVideoReferenceLimitHelp => '設為 0 時，創作頁將隱藏參考圖模式。';
+  String get creationVideoReferenceLimitHelp => '設為 0 時，此影片模型將停用參考圖。';
 
   @override
   String creationKeptImageCount(int count) {
@@ -60538,4 +61579,236 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get subagentSend => '傳送指示';
+
+  @override
+  String get chatArchiveTitle => '已封存對話';
+
+  @override
+  String get chatArchiveAction => '封存';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已封存 $count 個對話',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => '自動刪除';
+
+  @override
+  String get chatArchiveForever => '永久保留';
+
+  @override
+  String chatArchivePeriod(int days) {
+    return '$days 天';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return '這台裝置會在對話封存 $days 天後永久刪除它，包括從備份還原的封存對話。已超過期限的對話將立即刪除。';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return '封存於 $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return '將於 $date 刪除';
+  }
+
+  @override
+  String get chatArchiveRestore => '還原';
+
+  @override
+  String get chatArchiveRestored => '已還原對話';
+
+  @override
+  String get chatArchiveDelete => '永久刪除';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return '確定要永久刪除「$title」及其所有訊息嗎？此操作無法復原。';
+  }
+
+  @override
+  String get chatArchiveEmpty => '尚無已封存對話';
+
+  @override
+  String get chatArchiveFailed => '無法更新封存，請再試一次。';
+
+  @override
+  String get chatArchiveBusy => '請等待回覆完成後再封存這些對話。';
+
+  @override
+  String get chatArchiveOpenHint => '請先在設定 →「已封存對話」中還原此對話，才能開啟。';
+
+  @override
+  String get modelApiProtocol => 'API 協定';
+
+  @override
+  String get modelProtocolAuto => '自動 · 跟隨供應商';
+
+  @override
+  String get modelProtocolHint => '預設跟隨供應商。同一個位址還提供其他 API 時，可以只給這個模型換一種。';
+
+  @override
+  String get modelProtocolSupported => '中轉站支援';
+
+  @override
+  String get modelProtocolSupportHint =>
+      '中轉站聲明的 API 不一定適用於目前的 Key 分組，請以連線測試為準。';
+
+  @override
+  String get modelProtocolFromRelay => '依中轉站聲明設定';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已按中轉站宣告為 $count 個模型設定 API',
+      one: '已按中轉站宣告為 1 個模型設定 API',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已更新 $count 個模型的 API',
+      one: '已更新 1 個模型的 API',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      '這是預設 API。個別模型需要其他 API 時，可以在模型設定裡單獨指定。';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '有 $count 個模型使用不同的 API。',
+      one: '有 1 個模型使用不同的 API。',
+    );
+    return '這是預設 API。$_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return '這個模型單獨指定了 $protocol API，請確認目前位址支援該 API。';
+  }
+
+  @override
+  String get modelProtocolReset => '改回自動';
+
+  @override
+  String get modelProtocolUrl => '請求位址';
+
+  @override
+  String get keyGroupTitle => 'Key 分組';
+
+  @override
+  String get keyGroupDefault => '預設分組';
+
+  @override
+  String get keyGroupNew => '新增分組';
+
+  @override
+  String get keyGroupSettings => '分組設定';
+
+  @override
+  String get keyGroupName => '分組名稱';
+
+  @override
+  String get keyGroupRateHint => '僅影響費用估算。留空則使用供應商的倍率。';
+
+  @override
+  String get keyGroupEnabled => '啟用此分組';
+
+  @override
+  String get keyGroupEnabledHint => '關閉後，它的模型不會出現在選模型的清單裡。';
+
+  @override
+  String get keyGroupHint => '同一分組的 Key 輪換使用。價格不同的 Key 請放進不同分組，不會混用。';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models 個模型',
+      one: '1 個模型',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys 個 Key',
+      one: '1 個 Key',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return '刪除分組前請先移走或刪除組裡的 Key 和模型。目前有 $count 個模型在使用它。';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return '請先為「$group」新增模型，再檢測這個分組的 Key。';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return '「$group」沒有可用的 Key，請檢查分組和 Key 狀態。';
+  }
+
+  @override
+  String get keyGroupAll => '全部分組';
+
+  @override
+  String get keyGroupSearch => '搜尋模型、供應商或分組';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return '沒取得「$group」的模型清單，所以下面沒有它。';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '你先前新增的 $count 個模型仍可使用。',
+      one: '你先前新增的模型仍可使用。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return '這些 Key 要分成 $count 組嗎？';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return '「$group」裡的 Key 能用的模型不一樣，混在一起輪換可能時好時壞。分開後，已新增的模型會歸到第一個符合的分組。';
+  }
+
+  @override
+  String get keyGroupSplit => '分開';
+
+  @override
+  String get keyGroupKeep => '先不分';
 }

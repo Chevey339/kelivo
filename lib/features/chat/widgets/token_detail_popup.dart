@@ -8,6 +8,7 @@ import '../../../core/database/usage_ledger_repository.dart';
 import '../../../core/models/token_usage.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/usage/usage_recorder.dart';
 import '../../../core/utils/model_cost.dart';
 import '../../../core/utils/token_format.dart';
@@ -348,6 +349,8 @@ class _ConversationTotalsState extends State<_ConversationTotals> {
     final chat = context.read<ChatService>();
     final settings = context.read<SettingsProvider>();
     final id = widget.conversationId;
+    // Live and imported subagent requests both count toward the parent topic.
+    final parent = chat.getConversation(id)?.subagent?['parent'];
     final showTokens = widget.showTokens;
     final currency = widget.currency;
     // A reply can finish just before its batch is written to the ledger.
@@ -358,7 +361,7 @@ class _ConversationTotalsState extends State<_ConversationTotals> {
       await ledger.priceBackfillOnce(settings.usagePriceFor);
     }
     return ledger.conversationUsage(
-      id,
+      parent is String ? parent : id,
       includeTokens: showTokens,
       currency: currency,
     );

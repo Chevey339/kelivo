@@ -220,7 +220,7 @@ class EmbeddingApiService {
           },
       ],
     };
-    final key = effectiveApiKey(config);
+    final key = apiKeyForRequest(config, modelId);
     final json = await _post(
       client,
       requestUrl(config, modelId),
@@ -248,7 +248,7 @@ class EmbeddingApiService {
   }) async {
     final proj = config.projectId!.trim();
     final upstream = apiModelId(config, modelId);
-    final token = await maybeVertexAccessToken(config);
+    final token = await maybeVertexAccessToken(config, modelId: modelId);
     final headers = {
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
       'X-Goog-User-Project': proj,

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/model_spec.dart';
+import '../../models/api_keys.dart';
 import '../../providers/settings_provider.dart';
 import '../network/provider_http_client.dart';
 
@@ -185,13 +186,48 @@ class OllamaModelService {
     }
   }
 
-  OllamaModelMetadata? lookup(ProviderConfig config, String modelId) {
-    return _cache[cacheScope(config)]?[_modelKey(modelId)]?.metadata;
+  // Multi-key discovery uses each credential separately. Reuse those exact
+  // cache identities without hashing the key list for every visible model.
+  final _groupScopes = Expando<Map<String, List<String>>>();
+
+  OllamaModelMetadata? lookup(
+    ProviderConfig config,
+    String modelId, {
+    String groupId = '',
+  }) {
+    final root = apiRoot(config);
+    if (root == null) return null;
+    final id = _modelKey(modelId);
+    if (config.multiKeyEnabled == true) {
+      final scopes = _groupScopes[config] ??= {};
+      final group = scopes.putIfAbsent(
+        groupId,
+        () => [
+          for (final key in config.apiKeys ?? const <ApiKeyConfig>[])
+            if (key.groupId == groupId && key.isEnabled)
+              _endpointKey(
+                config.copyWith(
+                  apiKey: key.key,
+                  multiKeyEnabled: false,
+                  apiKeys: const [],
+                ),
+                root,
+              ),
+        ],
+      );
+      for (final scope in group) {
+        if (_cache[scope]?[id]?.metadata case final metadata?) return metadata;
+      }
+      return null;
+    }
+    return _cache[_scopes[config] ??= _endpointKey(config, root)]?[id]
+        ?.metadata;
   }
 
+  final _scopes = Expando<String>();
   String? cacheScope(ProviderConfig config) {
     final root = apiRoot(config);
-    return root == null ? null : _endpointKey(config, root);
+    return root == null ? null : _scopes[config] ??= _endpointKey(config, root);
   }
 
   Future<List<String>?> fetchModels(
@@ -385,7 +421,14 @@ class OllamaModelService {
             config.customHeaders,
             config.multiKeyEnabled,
             config.apiKeys
-                ?.map((key) => [key.id, key.key, key.isEnabled])
+                ?.map(
+                  (key) => [
+                    key.id,
+                    key.key,
+                    key.isEnabled,
+                    if (key.groupId.isNotEmpty) key.groupId,
+                  ],
+                )
                 .toList(),
             config.proxyEnabled,
             config.proxyType,

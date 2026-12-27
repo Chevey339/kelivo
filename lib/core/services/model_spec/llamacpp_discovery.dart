@@ -283,8 +283,17 @@ class LlamaCppCatalog {
     CancelToken? cancelToken,
   }) async {
     if (retired || !config.enabled) throw LlamaCppFailure.changed;
-    if ((stale || busy || entries[id]?.available != true) &&
-        !await refresh(config, cancelToken: cancelToken)) {
+    // A previous chat can have autoloaded this router worker. Pick up its
+    // runtime limits before shaping the next request.
+    final cached = entries[id];
+    final needsRefresh =
+        stale ||
+        busy ||
+        cached == null ||
+        !cached.available ||
+        cached._facts.state == 'unloaded' ||
+        cached._facts.state == 'downloaded';
+    if (needsRefresh && !await refresh(config, cancelToken: cancelToken)) {
       throw failure ?? LlamaCppFailure.changed;
     }
     final model = entries[id];
@@ -319,10 +328,11 @@ class LlamaCppCatalog {
           entry.key.toLowerCase(): entry.value,
     };
     final actual = route(headers);
-    final same = mapEquals(
-      actual,
-      route(_headers(config, config.apiKey.trim())),
-    );
+    // A rotating or grouped key may equal the stored single key. Re-selecting
+    // a key for validation could then check a different worker than the POST.
+    final same =
+        config.multiKeyEnabled != true &&
+        mapEquals(actual, route(_headers(config, config.apiKey.trim())));
     final scope = same ? this : LlamaCppCatalog();
     if (!same) _privateReads.add(scope);
     try {

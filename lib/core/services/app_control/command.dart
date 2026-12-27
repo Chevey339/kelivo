@@ -507,6 +507,10 @@ const settingFields = {
   'compression-model': ControlOption(
     'Compression model as provider-id::model-id. Empty clears it.',
   ),
+  'quota-remaining': ControlOption(
+    'Show remaining instead of used subscription quota across the app. Balances always show available funds.',
+    kind: ValueKind.boolean,
+  ),
   'user-avatar': ControlOption(
     'Show the user avatar in chat.',
     kind: ValueKind.boolean,
@@ -600,7 +604,14 @@ Iterable<CommandSpec> _resource(
   }
 }
 
+const keyGroupOption = ControlOption(
+  'Existing group ID or unique name (case-insensitive). Use default for the implicit group. '
+  'Get IDs from kelivo provider key-group list --provider <name-or-id>.',
+  key: 'groupId',
+);
+
 const manualTopics = [
+  'provider-routing',
   'subagent',
   'rendering',
   'rendering math',
@@ -621,22 +632,57 @@ final commandSpecs = [
     actions: 'list',
     scope: {'provider': const ControlOption('Parent provider name or id.')},
   ),
-  for (final a in ['fetch', 'add', 'remove', 'enable', 'disable'])
+  for (final a in [
+    'fetch',
+    'show',
+    'add',
+    'set',
+    'remove',
+    'enable',
+    'disable',
+  ])
     CommandSpec(
       'provider models',
       a,
       target: true,
-      readOnly: a == 'fetch',
+      readOnly: a == 'fetch' || a == 'show',
       options: {
         if (a != 'fetch')
-          'model': const ControlOption('Model id in this provider.'),
+          'model': const ControlOption('Logical model id in this provider.'),
+        if (a == 'add')
+          'upstream': const ControlOption(
+            'Upstream model ID when adding a separate logical entry.',
+          ),
+        if (a == 'set' || a == 'add') ...{
+          'protocol': const ControlOption(
+            'Chat API. Auto follows the provider.',
+            kind: ValueKind.choice,
+            values: ['auto', 'openai', 'responses', 'anthropic', 'gemini'],
+          ),
+          'key-group': keyGroupOption,
+        },
       },
       help:
-          'Target is the provider name or id. Fetch discovers available models without enabling them.',
+          'Target is the provider name or id. Fetch discovers models by key group without enabling them. See kelivo help provider-routing.',
     ),
+  ..._resource(
+    'provider key-group',
+    {
+      'name': nameOption,
+      'enabled': enabledOption,
+      'price-rate': const ControlOption(
+        'Price multiplier 0–1000 or inherit for the provider rate.',
+        key: 'priceRate',
+      ),
+    },
+    scope: {'provider': const ControlOption('Parent provider name or id.')},
+    help:
+        'Keys rotate only within their group. A disabled group hides its models and blocks requests.',
+  ),
   ..._resource(
     'provider key',
     {
+      'key-group': keyGroupOption,
       'name': nameOption,
       'api-key': secretOption,
       'enabled': enabledOption,
@@ -1025,6 +1071,15 @@ class AppCommand {
     return AppCommand(spec, target, options);
   }
 
+  static CommandSpec? _commandSpec(List<String> words) {
+    if (words.firstOrNull != 'kelivo') return null;
+    for (final n in [3, 2]) {
+      final spec = _byPath[words.skip(1).take(n).join(' ')];
+      if (spec != null) return spec;
+    }
+    return null;
+  }
+
   /// Scheduling looks only at the bounded command line. Large JSON input is
   /// decoded exactly once by the executing handler.
   static List<AppResourceAccess> access(
@@ -1040,11 +1095,7 @@ class AppCommand {
           words.last == '--help') {
         return [AppResourceAccess('help')];
       }
-      CommandSpec? spec;
-      for (final n in [3, 2]) {
-        spec = _byPath[words.skip(1).take(n).join(' ')];
-        if (spec != null) break;
-      }
+      final spec = _commandSpec(words);
       if (spec == null) return [];
       final options = <String, String>{};
       String? target;
@@ -1082,7 +1133,7 @@ class AppCommand {
       );
 
       final primary = switch (object) {
-        'provider key' => access(
+        'provider key' || 'provider key-group' => access(
           'provider',
           options['provider'],
           writing: false,
@@ -1131,7 +1182,8 @@ class AppCommand {
         ),
       };
       final accesses = [primary];
-      if (object == 'provider key' ||
+      if (object == 'provider key-group' ||
+          object == 'provider key' ||
           object == 'assistant regex' ||
           object == 'worldbook entry') {
         final mayReorder =
@@ -1151,6 +1203,11 @@ class AppCommand {
             creating: add,
             renamed: action == 'set' ? options['name'] : null,
           ),
+        );
+      }
+      if (object == 'provider models' || object == 'provider key') {
+        accesses.add(
+          access('provider key-group', null, writing: false, parent: primary),
         );
       }
       if (object == 'provider models') {
@@ -1285,6 +1342,11 @@ class AppCommand {
     },
   };
 
+  static final _sensitiveOption = RegExp(
+    'key|secret|password|token|credential|header',
+    caseSensitive: false,
+  );
+
   /// Only this projection may reach tool parts, previews, history and approvals.
   static Fields publicArguments(Object? raw) {
     if (raw is! Map) return {};
@@ -1298,42 +1360,52 @@ class AppCommand {
     }
     try {
       final tokens = StdioArguments.parse(command);
-      bool sensitive = false;
+      late final spec = _commandSpec(tokens);
+      // Never expand an input shared with another flag, such as --api-key -.
+      late final soleInput = tokens.indexOf('-') == tokens.lastIndexOf('-');
       final rendered = <String>[];
       final secrets = <String>[];
-      for (final t in tokens) {
-        if (sensitive) {
-          final value = t == '-' ? raw['input'] : t;
-          if (value is String && value.isNotEmpty) {
-            secrets.add(value);
-            if (value.startsWith('{')) {
-              try {
-                final decoded = jsonDecode(value);
-                if (decoded is Map) {
-                  secrets.addAll(
-                    decoded.values.whereType<String>().where(
-                      (s) => s.isNotEmpty,
-                    ),
-                  );
-                }
-              } on FormatException {
-                /* Invalid input is still hidden. */
-              }
-            }
-          }
-          rendered.add('[redacted]');
-          sensitive = false;
+      for (var i = 0; i < tokens.length; i++) {
+        final t = tokens[i];
+        if (t.contains('=') && t.startsWith('--')) return {'command': 'kelivo'};
+        rendered.add(t);
+        if (!t.startsWith('--') || i + 1 == tokens.length) continue;
+        final option = t.substring(2);
+        if (!writeOnlyOptions.contains(option) &&
+            !_sensitiveOption.hasMatch(t)) {
           continue;
         }
-        if (t.contains('=') && t.startsWith('--')) return {'command': 'kelivo'};
-        sensitive =
-            t.startsWith('--') &&
-            (writeOnlyOptions.contains(t.substring(2)) ||
-                RegExp(
-                  'key|secret|password|token|credential|header',
-                  caseSensitive: false,
-                ).hasMatch(t));
-        rendered.add(t);
+
+        final argument = tokens[++i];
+        final value = argument == '-' ? raw['input'] : argument;
+        // These two provider settings are public even though their names
+        // contain "key". Only preserve them on commands that declare them.
+        if ((option == 'key-group' || option == 'multi-key') &&
+            spec?.options[option]?.secret == false) {
+          if (argument.startsWith('--')) return {'command': 'kelivo'};
+          if (value is String &&
+              (argument != '-' || soleInput) &&
+              (option == 'key-group' || bool.tryParse(value) != null)) {
+            rendered.add(value);
+            continue;
+          }
+        }
+        if (value is String && value.isNotEmpty) {
+          secrets.add(value);
+          if (value.startsWith('{')) {
+            try {
+              final decoded = jsonDecode(value);
+              if (decoded is Map) {
+                secrets.addAll(
+                  decoded.values.whereType<String>().where((s) => s.isNotEmpty),
+                );
+              }
+            } on FormatException {
+              /* Invalid input is still hidden. */
+            }
+          }
+        }
+        rendered.add('[redacted]');
       }
       String clean(String s) {
         for (final secret in secrets.where((s) => s.isNotEmpty && s != '-')) {

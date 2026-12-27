@@ -80,6 +80,7 @@ ContextUsageConfiguration contextUsageConfiguration({
   String? assistantId,
   String? memorySnapshotHash,
 }) {
+  config = config.forModelProtocol(modelId);
   final spec = ModelSpecResolver.instance.spec(config, modelId);
   final kind = ProviderConfig.classify(
     providerKey,
@@ -1240,7 +1241,9 @@ class ContextUsageService extends ChangeNotifier {
     final providerKey = model.providerKey;
     final modelId = model.modelId;
     if (providerKey == null || modelId == null) return null;
-    final cfg = _settings.getProviderConfig(providerKey);
+    final cfg = _settings
+        .getProviderConfig(providerKey)
+        .forModelProtocol(modelId);
     final spec = ModelSpecResolver.instance.spec(cfg, modelId);
     return _ResolvedIdentity(
       providerKey: providerKey,

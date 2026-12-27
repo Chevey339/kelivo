@@ -48,6 +48,7 @@ dependencies:
   provider: ^6.0.5
   collection: ^1.19.1
   clock: ^1.1.2
+  pool: ^1.5.3
   connectivity_plus: ^6.1.5
   visibility_detector: ^0.4.0+2
   dynamic_color: ^1.8.1
@@ -169,6 +170,7 @@ dev_dependencies:
     sdk: flutter
   shared_preferences_platform_interface: ^2.4.2
   webview_flutter_platform_interface: ^2.15.1
+  win32: ^5.15.0
   build_runner: ^2.4.0
   drift_dev: ^2.35.2
   flutter_launcher_icons: ^0.14.4

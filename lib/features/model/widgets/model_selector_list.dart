@@ -215,10 +215,8 @@ class _PickerListState extends State<_PickerList>
           if (twoLine) {
             textWidth = layout.middleWidth(width);
             final itemWidths = caps.pickerItemWidths(countWidth);
-            if (favorite) {
-              final label = caps.hasPickerBadges
-                  ? '· ${model.providerName}'
-                  : model.providerName;
+            if (model.suffix(favorite) case final suffix?) {
+              final label = caps.hasPickerBadges ? '· $suffix' : suffix;
               itemWidths.add(math.min(textWidth, providerWidth(label)));
             }
             final lines = _wrapLineCount(itemWidths, textWidth, 3.0);
@@ -234,7 +232,7 @@ class _PickerListState extends State<_PickerList>
           // can change wrapping within one width, locale and font configuration.
           final key = (
             name: model.spec.displayName,
-            provider: favorite && !twoLine ? model.providerName : null,
+            provider: !twoLine ? model.suffix(favorite) : null,
             width: textWidth,
             selected: selected,
             subHeight: subHeight,
@@ -671,7 +669,7 @@ class _PickerListState extends State<_PickerList>
                 onPick: enabled ? () => widget.onPick(model) : null,
                 highlighted: highlighted,
                 favoriteIndex: favoriteIndex,
-                favoriteProviderName: pk == null ? model.providerName : null,
+                favoriteProviderName: model.suffix(pk == null),
                 sorting: _sortingFavorites(section),
                 onEdit: () => widget.onEdit(model),
               );

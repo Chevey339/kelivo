@@ -32,10 +32,12 @@ import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../database/app_database.dart';
 import '../../database/business_data.dart';
 import '../../database/business_repository.dart';
+import '../../database/business_settings_router.dart';
 import '../../database/chat_database_gateway.dart';
 import '../../database/chat_database_repository.dart';
 import '../../database/usage_ledger_repository.dart';
@@ -72,6 +74,7 @@ import '../workspace/workspace_session_sync.dart'
     show deleteSessionAttachmentCopies;
 
 part 'chat_context_operations.dart';
+part 'chat_archive.dart';
 part 'chat_image_context.dart';
 part 'chat_compression_settings.dart';
 
@@ -163,7 +166,10 @@ class ChatService extends ChangeNotifier {
   Future<void>? _dueAssetCheck;
   Object? _queuedAssetMaintenance;
   Future<void>? _activeAssetMaintenance;
-  bool _assetCleanupClosing = false;
+  bool _closing = false;
+  Timer? _archiveTimer;
+  Future<void>? _archiveCleanup;
+  int _archiveRetentionDays = 0;
   String? _currentConversationId;
   final Map<String, List<ChatMessage>> _messagesCache = {};
   final _removedAttachmentRevisions = StreamController<Set<String>>.broadcast(
@@ -543,7 +549,7 @@ class ChatService extends ChangeNotifier {
     if (_initialized) return Future<void>.value();
     final inFlight = _initFuture;
     if (inFlight != null) return inFlight;
-    _assetCleanupClosing = false;
+    _closing = false;
     final initialization = _initialize();
     _initFuture = initialization;
     return initialization.whenComplete(() {
@@ -577,6 +583,7 @@ class ChatService extends ChangeNotifier {
       await _resetStaleStreamingFlags();
 
       await _repo.composerDrafts.initialize();
+      _archiveRetentionDays = await _readArchiveRetention();
       _repo.composerDrafts.addListener(notifyListeners);
       _initialized = true;
       await contextCompression.restore();
@@ -588,6 +595,7 @@ class ChatService extends ChangeNotifier {
       );
       notifyListeners();
       if (safeLaunch) return;
+      _scheduleArchiveCleanup();
       late final Future<void> postStartupMaintenance;
       postStartupMaintenance =
           _runAssetReferenceMaintenance(
@@ -615,7 +623,9 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<void> close() async {
-    _assetCleanupClosing = true;
+    _closing = true;
+    _archiveTimer?.cancel();
+    _archiveTimer = null;
     // A backup may hold the file lock through exit. Startup retries queued GC.
     _queuedAssetMaintenance = null;
     final initialization = _initFuture;
@@ -634,6 +644,7 @@ class ChatService extends ChangeNotifier {
         await postStartupMaintenance;
       } catch (_) {}
     }
+    await _archiveCleanup;
     await _dueAssetCheck;
     await _activeAssetMaintenance;
     final assetMaintenance = _assetReferenceMaintenanceFuture;
@@ -709,6 +720,7 @@ class ChatService extends ChangeNotifier {
     _invalidateSubtaskIndex();
     _resetContextPreviewCaches(notify: true);
     _bumpConversationListRevision();
+    if (_initialized) _scheduleArchiveCleanup();
   }
 
   /// Returns a known in-memory count, or resolves once via the per-conversation
@@ -1395,6 +1407,7 @@ class ChatService extends ChangeNotifier {
     String message,
     List<Conversation> children,
   ) async {
+    if (isArchived(parent)) throw StateError('conversation_missing');
     if (isTemporaryConversation(parent)) {
       if (!getMessages(parent).any((m) => m.id == message)) {
         throw StateError('parent_message_removed');
@@ -1415,6 +1428,7 @@ class ChatService extends ChangeNotifier {
 
   bool _isListed(Conversation conversation) =>
       !_unpublishedForks.contains(conversation.id) &&
+      conversation.archivedAtMillis == null &&
       conversation.subagent == null;
 
   /// Same scope as [getAllConversations], without copying or sorting the list.
@@ -1456,7 +1470,7 @@ class ChatService extends ChangeNotifier {
   }
 
   Conversation? getCompleteConversation(String id) {
-    if (_unpublishedForks.contains(id)) return null;
+    if (_unpublishedForks.contains(id) || isArchived(id)) return null;
     return getConversation(id);
   }
 
@@ -1655,7 +1669,10 @@ class ChatService extends ChangeNotifier {
     String? excludeConversationId,
     String? assistantId,
   }) async {
-    if (!_initialized) return const <ConversationSearchMatch>[];
+    if (!_initialized ||
+        (conversationId != null && isArchived(conversationId))) {
+      return const <ConversationSearchMatch>[];
+    }
     final matches = await _repo.searchConversationMatches(
       tokens: tokens,
       limit: limit,
@@ -1666,7 +1683,11 @@ class ChatService extends ChangeNotifier {
       excludedConversationIds: Set<String>.of(_unpublishedForks),
     );
     return matches
-        .where((match) => !_unpublishedForks.contains(match.conversationId))
+        .where(
+          (match) =>
+              !_unpublishedForks.contains(match.conversationId) &&
+              !isArchived(match.conversationId),
+        )
         .toList();
   }
 
@@ -2416,6 +2437,20 @@ class ChatService extends ChangeNotifier {
     _conversationsCache[conversation.id] = conversation;
   }
 
+  // Apply edits to the latest snapshot inside the publication queue. A pin or
+  // a completed summary must not undo an archive, a permission edit or a send.
+  Future<Conversation?> _editConversation(
+    String id,
+    void Function(Conversation) edit, {
+    bool Function(Conversation)? skipIf,
+  }) => _serializeConversationPublication(id, () async {
+    final current = _conversationsCache[id];
+    if (current == null || skipIf?.call(current) == true) return null;
+    edit(current);
+    await _saveConversation(current);
+    return current;
+  });
+
   Future<void> _refreshConversation(String conversationId) async {
     if (_temporaryConversationIds.contains(conversationId)) return;
     final conversation = await _repo.getConversation(conversationId);
@@ -2438,7 +2473,9 @@ class ChatService extends ChangeNotifier {
     final existing = temporary || !reuseNewEntry
         ? null
         : _repo.composerDrafts.newEntry(assistantId);
-    if (existing != null) {
+    // Preset messages can persist a new entry before its first user send.
+    // Keep its draft with the archived chat, not with the next blank chat.
+    if (existing != null && !isArchived(existing.id)) {
       final restored = _conversationsCache[existing.id] ?? existing;
       if (!_conversationsCache.containsKey(restored.id)) {
         _draftConversations[restored.id] = restored;
@@ -2580,15 +2617,17 @@ class ChatService extends ChangeNotifier {
   Future<bool> _deletePersistedConversation(
     String id, {
     bool bump = true,
+    ArchiveDeletion? archive,
   }) async {
     final conversation = _conversationsCache[id];
     if (conversation == null) return false;
 
     await beforeRemovingSubtask?.call(id);
-    final children = subtasksFor(id);
-    await _repo.deleteConversation(id);
+    final children =
+        archive?.childIds ?? subtasksFor(id).map((child) => child.id);
+    await _repo.deleteConversation(id, archive: archive);
     for (final child in children) {
-      _forgetDeletedConversation(child.id);
+      _forgetDeletedConversation(child);
     }
     _forgetDeletedConversation(id);
     if (bump) _bumpConversationListRevision();
@@ -2993,11 +3032,11 @@ class ChatService extends ChangeNotifier {
   );
 
   void _scheduleDueAssetMaintenance() {
-    if (!_initialized || _assetCleanupClosing || _dueAssetCheck != null) return;
+    if (!_initialized || _closing || _dueAssetCheck != null) return;
     // Let the committed reply finish even when a backup holds the file lock.
     _dueAssetCheck = Future<void>(() async {
       try {
-        if (!_assetCleanupClosing && await _repo.hasDueAssetGc()) {
+        if (!_closing && await _repo.hasDueAssetGc()) {
           _queueAssetMaintenance();
         }
       } catch (error) {
@@ -3096,7 +3135,7 @@ class ChatService extends ChangeNotifier {
   };
 
   void _queueAssetMaintenance() {
-    if (_assetCleanupClosing || _queuedAssetMaintenance != null) {
+    if (_closing || _queuedAssetMaintenance != null) {
       return;
     }
 
@@ -3126,7 +3165,7 @@ class ChatService extends ChangeNotifier {
     DateTime? now,
     bool stopOnClose = false,
   }) async {
-    bool stopping() => stopOnClose && _assetCleanupClosing;
+    bool stopping() => stopOnClose && _closing;
     try {
       if (await _repo.hasTrackedAssets()) {
         await _collectUnreferencedAssets(
@@ -3409,6 +3448,7 @@ class ChatService extends ChangeNotifier {
       _messageOrderIds.remove(conversation.id);
     }
     _messageCounts[conversation.id] = messages.length;
+    if (conversation.archivedAtMillis != null) _scheduleArchiveCleanup();
     _bumpContextRevision(conversation.id);
     _bumpConversationListRevision();
     notifyListeners();
@@ -3588,7 +3628,7 @@ class ChatService extends ChangeNotifier {
     required ChatMessage response,
     required bool createConversation,
     String? expectedContextRevision,
-  }) async {
+  }) => _serializeConversationPublication(conversation.id, () async {
     final persisted = await _repo.publishScheduledMessages(
       conversation: conversation,
       instruction: instruction,
@@ -3603,7 +3643,7 @@ class ChatService extends ChangeNotifier {
     _firstGroupIndicesCache.remove(persisted.id);
     _bumpConversationListRevision();
     notifyListeners();
-  }
+  });
 
   // Add a message directly to an existing conversation (for merge mode)
   Future<void> addMessageDirectly(
@@ -3754,12 +3794,11 @@ class ChatService extends ChangeNotifier {
       return;
     }
 
-    final conversation = _conversationsCache[id];
-    if (conversation == null) return;
-
-    conversation.summary = summary;
-    conversation.lastSummarizedMessageCount = messageCount;
-    await _saveConversation(conversation);
+    final edited = await _editConversation(id, (conversation) {
+      conversation.summary = summary;
+      conversation.lastSummarizedMessageCount = messageCount;
+    });
+    if (edited == null) return;
     _bumpContextRevision(id);
     notifyListeners();
   }
@@ -3792,12 +3831,11 @@ class ChatService extends ChangeNotifier {
       return;
     }
 
-    final conversation = _conversationsCache[conversationId];
-    if (conversation == null) return;
-
-    conversation.summary = null;
-    conversation.lastSummarizedMessageCount = 0;
-    await _saveConversation(conversation);
+    final edited = await _editConversation(conversationId, (conversation) {
+      conversation.summary = null;
+      conversation.lastSummarizedMessageCount = 0;
+    });
+    if (edited == null) return;
     _bumpContextRevision(conversationId);
     notifyListeners();
   }
@@ -3864,11 +3902,10 @@ class ChatService extends ChangeNotifier {
       return;
     }
 
-    final conversation = _conversationsCache[conversationId];
-    if (conversation == null) return;
-
-    conversation.chatSuggestions = clean;
-    await _saveConversation(conversation);
+    final edited = await _editConversation(conversationId, (conversation) {
+      conversation.chatSuggestions = clean;
+    });
+    if (edited == null) return;
     notifyListeners();
   }
 
@@ -3883,12 +3920,12 @@ class ChatService extends ChangeNotifier {
       return;
     }
 
-    final conversation = _conversationsCache[conversationId];
-    if (conversation == null || conversation.chatSuggestions.isEmpty) return;
-
-    conversation.chatSuggestions = <String>[];
-    await _saveConversation(conversation);
-    notifyListeners();
+    final edited = await _editConversation(
+      conversationId,
+      (c) => c.chatSuggestions = <String>[],
+      skipIf: (c) => c.chatSuggestions.isEmpty,
+    );
+    if (edited != null) notifyListeners();
   }
 
   Future<void> togglePinConversation(String id) async {
@@ -3900,11 +3937,10 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final conversation = _conversationsCache[id];
-    if (conversation == null) return;
-
-    conversation.isPinned = !conversation.isPinned;
-    await _saveConversation(conversation);
+    final edited = await _editConversation(id, (conversation) {
+      conversation.isPinned = !conversation.isPinned;
+    });
+    if (edited == null) return;
     _bumpConversationListRevision();
     notifyListeners();
   }
@@ -3925,12 +3961,12 @@ class ChatService extends ChangeNotifier {
         changed++;
         continue;
       }
-      final conversation = _conversationsCache[id];
-      if (conversation == null) continue;
-      if (conversation.isPinned == pinned) continue;
-      conversation.isPinned = pinned;
-      await _saveConversation(conversation);
-      changed++;
+      final edited = await _editConversation(
+        id,
+        (c) => c.isPinned = pinned,
+        skipIf: (c) => c.isPinned == pinned,
+      );
+      if (edited != null) changed++;
     }
     if (changed == 0) return 0;
     _bumpConversationListRevision();
@@ -4121,6 +4157,7 @@ class ChatService extends ChangeNotifier {
     UiContextSubmission? uiContext,
   }) => _serializeConversationPublication(conversationId, () async {
     if (!_initialized) await init();
+    if (isArchived(conversationId)) throw StateError('conversation_missing');
     if (isTemporaryConversation(conversationId)) {
       throw StateError('temporary_generation_is_not_persisted');
     }
@@ -4168,6 +4205,7 @@ class ChatService extends ChangeNotifier {
     String? expectedContextState,
   }) => _serializeConversationPublication(conversationId, () async {
     if (!_initialized) await init();
+    if (isArchived(conversationId)) throw StateError('conversation_missing');
     if (isTemporaryConversation(conversationId)) {
       throw StateError('temporary_generation_is_not_persisted');
     }
@@ -4219,6 +4257,7 @@ class ChatService extends ChangeNotifier {
     String? expectedContextState,
   }) => _serializeConversationPublication(conversationId, () async {
     if (!_initialized) await init();
+    if (isArchived(conversationId)) throw StateError('conversation_missing');
     if (isTemporaryConversation(conversationId)) {
       throw StateError('temporary_generation_is_not_persisted');
     }
@@ -5485,8 +5524,13 @@ class ChatService extends ChangeNotifier {
       }
       if (revision == contextRevision(cid)) break;
     }
-    if (getConversation(cid) == null) return null;
-    _conversationsCache[cid] = conversation;
+    final current = getConversation(cid);
+    if (current == null) return null;
+    // Attachment work may outlive a sidebar archive or restore.
+    _conversationsCache[cid] =
+        current.archivedAtMillis == conversation.archivedAtMillis
+        ? conversation
+        : conversation.copyWith(extras: current.extras);
     _messageCounts[cid] = count;
     final order = _messageOrderIds[cid];
     if (order != null && !order.contains(newMsg.id)) order.add(newMsg.id);
@@ -5734,18 +5778,19 @@ class ChatService extends ChangeNotifier {
       return draft;
     }
 
-    final conversation = _conversationsCache[conversationId];
-    if (conversation == null) return null;
-    if (conversation.chatModelProvider == provider &&
-        conversation.chatModelId == model) {
-      return conversation;
-    }
-    conversation.chatModelProvider = provider;
-    conversation.chatModelId = model;
-    await _saveConversation(conversation);
+    final edited = await _editConversation(
+      conversationId,
+      (current) {
+        current.chatModelProvider = provider;
+        current.chatModelId = model;
+      },
+      skipIf: (current) =>
+          current.chatModelProvider == provider && current.chatModelId == model,
+    );
+    if (edited == null) return _conversationsCache[conversationId];
     _bumpContextRevision(conversationId);
     notifyListeners();
-    return conversation;
+    return edited;
   }
 
   /// Include unopened chats, in-memory drafts and selections pending a SQLite write.
@@ -6068,7 +6113,9 @@ class ChatService extends ChangeNotifier {
   }
 
   void setCurrentConversation(String? id) {
-    if (_unpublishedForks.contains(id)) return;
+    if (_unpublishedForks.contains(id) || (id != null && isArchived(id))) {
+      return;
+    }
     if (id != _currentConversationId) {
       _discardTemporaryConversation(_currentConversationId);
     }
@@ -6197,12 +6244,13 @@ class ChatService extends ChangeNotifier {
         updatedAt: updatedAt,
       ),
     );
-    if (!moved) return false;
-    _conversationsCache[conversationId] = c.copyWith(
+    final current = _conversationsCache[conversationId];
+    if (!moved || current == null) return false;
+    _conversationsCache[conversationId] = current.copyWith(
       assistantId: assistantId,
       updatedAt: updatedAt,
       clearInjectedMemoryHash: true,
-      extras: ToolPermissionMode.withoutGrant(c.extras),
+      extras: ToolPermissionMode.withoutGrant(current.extras),
     );
     _bumpContextRevision(conversationId);
     if (notify) {
