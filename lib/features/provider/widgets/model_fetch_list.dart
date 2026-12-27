@@ -6,6 +6,7 @@ class _FetchList extends StatefulWidget {
     required this.desktop,
     required this.config,
     required this.groups,
+    required this.groupName,
     required this.addedByGroup,
     required this.added,
     required this.folded,
@@ -16,6 +17,7 @@ class _FetchList extends StatefulWidget {
   final bool desktop;
   final ProviderConfig config;
   final Map<String, List<ModelSpec>> groups;
+  final String? Function(String)? groupName;
   final Map<String, int> addedByGroup;
   final Set<String> added, folded;
   final String query;
@@ -232,6 +234,7 @@ class _FetchListState extends State<_FetchList>
     final content = _FetchModelContent(
       desktop: widget.desktop,
       model: model,
+      groupName: widget.groupName?.call(model.id),
       added: isAdded,
       config: widget.config,
       pattern: _pattern,
@@ -555,6 +558,7 @@ class _FetchModelContent extends StatelessWidget {
   const _FetchModelContent({
     required this.desktop,
     required this.model,
+    required this.groupName,
     required this.added,
     required this.config,
     required this.pattern,
@@ -562,6 +566,7 @@ class _FetchModelContent extends StatelessWidget {
   final bool desktop, added;
   final ProviderConfig config;
   final ModelSpec model;
+  final String? groupName;
   final RegExp? pattern;
 
   TextSpan _label(String text, TextStyle style, Color highlight) {
@@ -595,7 +600,7 @@ class _FetchModelContent extends StatelessWidget {
       highlight,
     );
     final id = _label(
-      model.id,
+      model.upstreamId,
       TextStyle(
         fontSize: 11,
         height: 14 / 11,
@@ -604,13 +609,32 @@ class _FetchModelContent extends StatelessWidget {
       ),
       highlight,
     );
-    final showId = model.id != model.displayName;
+    final showId = model.upstreamId != model.displayName;
+    final details = [
+      if (showId) id,
+      if (groupName case final label?) ...[
+        if (showId) TextSpan(text: desktop ? ' · ' : '  ', style: id.style),
+        _label(
+          label,
+          TextStyle(
+            fontSize: 11.5,
+            height: 14 / 11.5,
+            fontWeight: AppFontWeights.medium,
+            color: context._muted,
+          ),
+          highlight,
+        ),
+      ],
+    ];
+    final title = Text.rich(name);
+    final subtitle = Text.rich(TextSpan(children: details));
     final text = desktop
         ? Text.rich(
             TextSpan(
               children: [
                 name,
-                if (showId) ...[const TextSpan(text: '  '), id],
+                if (details.isNotEmpty) const TextSpan(text: '  '),
+                ...details,
               ],
             ),
           )
@@ -618,7 +642,7 @@ class _FetchModelContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             spacing: 1,
-            children: [Text.rich(name), if (showId) Text.rich(id)],
+            children: [title, if (details.isNotEmpty) subtitle],
           );
     final media = model.type == ModelType.image;
     final caps = Row(
@@ -674,16 +698,35 @@ class _FetchModelContent extends StatelessWidget {
         ),
         Expanded(
           child: LayoutBuilder(
-            builder: (context, box) => Row(
-              spacing: 8,
-              children: [
-                Expanded(child: text),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth * .52),
-                  child: FittedBox(fit: BoxFit.scaleDown, child: caps),
-                ),
-              ],
-            ),
+            builder: (context, box) {
+              final badges = FittedBox(fit: BoxFit.scaleDown, child: caps);
+              if (box.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(13.5) * 15) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [text, badges],
+                );
+              }
+              // Leave the full second line for the API ID and group on phones.
+              final fullDetail = !desktop && groupName != null;
+              final row = Row(
+                spacing: 8,
+                children: [
+                  Expanded(child: fullDetail ? title : text),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * .52),
+                    child: badges,
+                  ),
+                ],
+              );
+              if (!fullDetail) return row;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [row, subtitle],
+              );
+            },
           ),
         ),
       ],

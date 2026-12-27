@@ -8,6 +8,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
+  test('shell replay strips created_by only on response-owned objects', () {
+    const item = {
+      'type': 'shell_call_output',
+      'created_by': null,
+      'output': [
+        {
+          'created_by': 'server',
+          'stdout': 'test',
+          'outcome': {'created_by': 'keep'},
+        },
+      ],
+    };
+    final body = <String, dynamic>{
+      'input': [item],
+    };
+    applyCodexRequest(body, {}, 'test');
+    expect(body['input'].single, {
+      'type': 'shell_call_output',
+      'output': [
+        {
+          'stdout': 'test',
+          'outcome': {'created_by': 'keep'},
+        },
+      ],
+    });
+  });
   String token(Map<String, dynamic> claims) =>
       'e30.${base64UrlEncode(utf8.encode(jsonEncode({'https://api.openai.com/auth': claims})))}.signature';
 

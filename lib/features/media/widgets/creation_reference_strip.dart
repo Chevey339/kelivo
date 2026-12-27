@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../chat/pages/image_viewer_page.dart';
 import 'creation_lightbox.dart';
+import 'creation_video_reference.dart';
 
 List<MediaReference> creationBatchReferences(GenerationBatchRow batch) {
   try {
@@ -19,6 +20,7 @@ List<MediaReference> creationBatchReferences(GenerationBatchRow batch) {
 }
 
 String _label(AppLocalizations l, MediaReference ref) => switch (ref.role) {
+  MediaReferenceRole.video => l.creationReferenceVideo,
   MediaReferenceRole.image => l.creationReferenceImagesLabel,
   MediaReferenceRole.firstFrame => l.creationFirstFrame,
   MediaReferenceRole.lastFrame => l.creationLastFrame,
@@ -62,7 +64,36 @@ class CreationReferenceStrip extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 6),
               itemBuilder: (_, i) {
                 final ref = refs[i];
-                final label = '${_label(l, ref)} ${i + 1}';
+                final number = ref.isVideo
+                    ? refs.take(i + 1).where((r) => r.isVideo).length
+                    : i + 1;
+                final label = '${_label(l, ref)} $number';
+                if (ref.isVideo) {
+                  return Tooltip(
+                    message: ref.isVideoLink
+                        ? l.creationVideoLinkMissing
+                        : label,
+                    child: IosCardPress(
+                      focusable: !ref.isVideoLink,
+                      onTap: ref.isVideoLink
+                          ? null
+                          : () => previewCreationVideo(context, ref),
+                      baseColor: Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox.square(
+                          dimension: 48,
+                          child: ReferenceVideoCover(
+                            key: ObjectKey(ref),
+                            reference: ref,
+                            index: number,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 return _ReferenceThumbnail(
                   label: ref.unavailable ? l.creationReferenceDeleted : label,
                   uri: ref.unavailable ? null : ref.path,
@@ -70,7 +101,7 @@ class CreationReferenceStrip extends StatelessWidget {
                       ? null
                       : () {
                           final available = refs
-                              .where((r) => !r.unavailable)
+                              .where((r) => !r.unavailable && !r.isVideo)
                               .toList();
                           ImageViewerPage(
                             images: [for (final r in available) r.path],

@@ -252,6 +252,36 @@ void main() {
     expect(reloaded.currentModelKey, isNull);
   });
 
+  test('OpenCode Go is a custom provider identified only by URL', () async {
+    const key = 'OpenCode Go';
+    final settings = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(settings.dispose);
+    await settings.loaded;
+    expect(SettingsProvider.isBuiltInProvider(key), isFalse);
+    expect(settings.providersOrder, isNot(contains(key)));
+    expect(settings.providerConfigs, isNot(contains(key)));
+    expect(settings.getProviderConfig(key).quotaVendor, isNull);
+
+    await settings.setProviderConfig(
+      key,
+      settings
+          .getProviderConfig(key)
+          .copyWith(
+            name: 'My subscription',
+            baseUrl: 'https://opencode.ai/inference/go/v1',
+            models: ['saved-model'],
+          ),
+    );
+    final reloaded = SettingsProvider(BusinessPreferences(repository));
+    addTearDown(reloaded.dispose);
+    await reloaded.loaded;
+    final saved = reloaded.providerConfigs[key]!;
+    expect(saved.models, ['saved-model']);
+    expect(saved.quotaVendor, QuotaVendor.openCode);
+    expect(saved.balanceEnabled, isTrue);
+    expect(reloaded.providersOrder.where((id) => id == key), hasLength(1));
+  });
+
   test(
     'adds missing sponsors in place and preserves existing choices',
     () async {
@@ -582,6 +612,32 @@ void main() {
       final localPreferences = await SharedPreferences.getInstance();
       expect(localPreferences.getDouble('display_chat_font_scale_v1'), 1.35);
       expect(localPreferences.getString('theme_mode_v1'), 'light');
+    },
+  );
+
+  test(
+    'fractional chat scale and optional code size round-trip locally',
+    () async {
+      final settings = SettingsProvider(BusinessPreferences(repository));
+      await settings.loaded;
+      expect(settings.codeFontSize, isNull);
+      await settings.setChatFontScale(.9375);
+      await settings.setCodeFontSize(13.6);
+      final copy = settings.copyWith();
+      expect(copy.codeFontSize, 13.6);
+      final reloaded = SettingsProvider(BusinessPreferences(repository));
+      await reloaded.loaded;
+      expect(reloaded.chatFontScale, .9375);
+      expect(reloaded.codeFontSize, 13.6);
+      final local = await SharedPreferences.getInstance();
+      expect(local.getDouble(BusinessKeyRegistry.codeFontSizeKey), 13.6);
+      await reloaded.setCodeFontSize(999);
+      expect(reloaded.codeFontSize, SettingsProvider.maxCodeFontSize);
+      await reloaded.setCodeFontSize(0);
+      expect(reloaded.codeFontSize, SettingsProvider.minCodeFontSize);
+      await reloaded.setCodeFontSize(null);
+      expect(local.containsKey(BusinessKeyRegistry.codeFontSizeKey), isFalse);
+      expect(reloaded.chatFontScale, .9375);
     },
   );
 

@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:Kelivo/core/models/model_spec.dart';
+import 'package:Kelivo/core/models/image_context.dart';
+import 'package:Kelivo/core/models/request_budget.dart';
+import 'package:Kelivo/core/services/api/request_image_context.dart';
+import 'package:Kelivo/core/services/api/request_history_context.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/providers/openai/openai_provider.dart';
 import 'package:Kelivo/core/services/api/providers/openai/responses_history.dart';
@@ -40,6 +44,150 @@ Map<String, dynamic> _call(String id) => {
 };
 
 void main() {
+  test(
+    'official Responses keeps stable instructions in the cacheable prefix',
+    () async {
+      final config = ProviderConfig(
+        id: 'OpenAI',
+        name: 'OpenAI',
+        enabled: true,
+        apiKey: 'test',
+        baseUrl: 'https://api.openai.com/v1',
+        providerType: ProviderKind.openai,
+        useResponseApi: true,
+      );
+      final requests = <Map>[];
+      final client = MockClient((request) async {
+        requests.add(jsonDecode(request.body) as Map);
+        final call = {..._call('call'), 'created_by': null};
+        final first = requests.length == 1;
+        final events = [
+          if (first)
+            {
+              'type': 'response.output_item.done',
+              'output_index': 0,
+              'item': call,
+            },
+          {
+            'type': 'response.completed',
+            'response': {
+              'output': [if (first) call],
+            },
+          },
+        ];
+        return http.Response(
+          events.map((e) => 'data: ${jsonEncode(e)}\n\n').join(),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      Future<void> run(
+        ProviderConfig cfg,
+        String model, {
+        Map<String, dynamic>? extra,
+      }) => sendOpenAIStream(
+        client,
+        cfg,
+        model,
+        [
+          {'role': 'system', 'content': 'Keep this stable'},
+          {'role': 'user', 'content': 'hello'},
+        ],
+        extraBody: extra,
+        tools: [
+          {
+            'type': 'function',
+            'name': 'lookup',
+            'parameters': {
+              'type': 'object',
+              'properties': {
+                'created_by': {'type': 'string'},
+              },
+            },
+          },
+        ],
+        onToolCall: (name, args, {toolCallId}) async => 'ok',
+      ).drain<void>();
+      await run(config, 'gpt-6.3-astra');
+      expect(requests, hasLength(2));
+      final bytes = utf8.encode(jsonEncode(requests.first)).length;
+      final context = RequestImageContext(
+        settings: const ImageContextSettings(),
+        images: [],
+        budget: RequestBudget(bodyBytes: bytes - 1),
+      );
+      await expectLater(
+        context.runFuture(() => run(config, 'gpt-6.3-astra')),
+        throwsA(
+          isA<ImageContextBudgetException>().having(
+            (e) => e.actual,
+            'final size',
+            bytes,
+          ),
+        ),
+      );
+      expect(requests, hasLength(2));
+      await run(config, 'gpt-6.2-sol-2026-12-01');
+      for (final body in requests) {
+        expect(body, isNot(contains('instructions')));
+        final input = (body['input'] as List).cast<Map>();
+        expect(input.first['role'], 'developer');
+        expect(input.first['content'].single['text'], 'Keep this stable');
+        expect(
+          input.where((item) => item['role'] == 'developer'),
+          hasLength(1),
+        );
+        expect(input.any((item) => item.containsKey('created_by')), isFalse);
+        expect(
+          body['tools'].single['parameters']['properties'],
+          contains('created_by'),
+        );
+      }
+      await run(config, 'gpt-6.1-sol');
+      await run(
+        config.copyWith(baseUrl: 'https://relay.example/v1'),
+        'gpt-6.3-astra',
+      );
+      await run(config, 'gpt-6.3-astra', extra: {'instructions': 'one turn'});
+      expect(requests.skip(3).map((body) => body['instructions']), [
+        'Keep this stable',
+        'Keep this stable',
+        'one turn',
+      ]);
+      for (final body in requests.skip(3)) {
+        expect(body['input'].single['role'], 'user');
+      }
+      final history = RequestHistoryContext(
+        currentUserId: 'current',
+        targetMessageId: 'answer',
+        isCancelled: () => false,
+        beforeRequest: (body, project, overflow) async => [
+          {'role': 'system', 'content': 'Rebuilt prompt'},
+        ],
+      );
+      requests.clear();
+      await history
+          .run(
+            () => sendOpenAIStream(
+              client,
+              config,
+              'gpt-6.3-astra',
+              [
+                {'role': 'system', 'content': 'default'},
+                {'role': 'user', 'content': 'hi', historySourceKey: 'current'},
+              ],
+              extraBody: {'instructions': 'custom'},
+              onToolCall: (name, args, {toolCallId}) async => 'ok',
+            ),
+          )
+          .drain<void>();
+      expect(requests.map((body) => body['instructions']), [
+        'custom',
+        'custom',
+      ]);
+      expect(requests.last['input'].first['role'], 'user');
+    },
+  );
   for (final terminal in [false, true]) {
     test(
       'Responses retains completed items at EOF: terminal=$terminal',

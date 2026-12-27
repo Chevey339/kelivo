@@ -17,10 +17,12 @@ class _RealHttpOverrides extends HttpOverrides {}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
-    'an occupied callback port reports browser preparation failure',
+    'both registered callback ports must be busy to fail preparation',
     () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 1455);
       addTearDown(() => server.close(force: true));
+      final second = await HttpServer.bind(InternetAddress.loopbackIPv4, 1457);
+      addTearDown(() => second.close(force: true));
       await expectLater(
         ChatGptOAuthAdapter().login(
           OAuthWire(MockClient((_) async => fail('No HTTP request expected'))),
@@ -176,7 +178,7 @@ void main() {
           expect(request.bodyFields['code'], 'browser-code');
           expect(
             request.bodyFields['redirect_uri'],
-            'http://localhost:1455/auth/callback',
+            'http://localhost:${exchanges == 1 ? 1455 : 1457}/auth/callback',
           );
           expect(
             oauthPkceChallenge(request.bodyFields['code_verifier']!),
@@ -243,6 +245,11 @@ void main() {
       await service.syncModels(saved.id);
       await settings.setModelEnabled(saved.id, 'hide', false);
       await service.logout(saved.id);
+      final occupied = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        1455,
+      );
+      addTearDown(() => occupied.close(force: true));
       final reconnected = await login(providerId: saved.id);
       expect(
         reconnected.oauthCredentials!.sessionId,
@@ -256,7 +263,7 @@ void main() {
       expect(settings.getProviderConfig(saved.id).disabledModels, {'hide'});
       expect(launches, 2);
       expect(exchanges, 2);
-      final rebound = await HttpServer.bind(InternetAddress.loopbackIPv4, 1455);
+      final rebound = await HttpServer.bind(InternetAddress.loopbackIPv4, 1457);
       await rebound.close(force: true);
     },
   );

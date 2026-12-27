@@ -492,6 +492,7 @@ class _ContextOperationContentState extends State<ContextOperationContent> {
             child: _editing
                 ? LongMessageEditor(
                     controller: _editor,
+                    textCapitalization: TextCapitalization.sentences,
                     minLines: null,
                     maxLines: null,
                     expands: true,

@@ -1028,6 +1028,7 @@ class _CompressContextOptionsDialogState
                   IosFormTextField(
                     label: '',
                     controller: _focus,
+                    textCapitalization: TextCapitalization.sentences,
                     hintText: l10n.compressionFocus,
                     inlineLabel: false,
                     minLines: 1,

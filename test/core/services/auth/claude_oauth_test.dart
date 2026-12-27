@@ -11,6 +11,7 @@ import 'package:Kelivo/core/services/api/providers/claude_official.dart';
 import 'package:Kelivo/core/services/api/provider_request_headers.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hashlib/hashlib.dart' show XXHash64;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -89,7 +90,7 @@ http.Response messageResponse(
 }) {
   if (!stream) {
     return response({
-      'id': 'reply',
+      'id': 'msg_reply',
       'type': 'message',
       'role': 'assistant',
       'content': blocks,
@@ -101,7 +102,7 @@ http.Response messageResponse(
     {
       'type': 'message_start',
       'message': {
-        'id': 'reply',
+        'id': 'msg_reply',
         'role': 'assistant',
         'content': [],
         'usage': {'input_tokens': 4},
@@ -160,7 +161,7 @@ http.Response messageResponse(
         )
         .join(),
     200,
-    headers: {'content-type': 'text/event-stream'},
+    headers: {'content-type': 'text/event-stream', 'request-id': 'req_first'},
   );
 }
 
@@ -739,21 +740,10 @@ void main() {
               request.url.toString(),
               'https://api.anthropic.com/api/oauth/usage',
             );
-            expect(
-              request.headers['anthropic-beta'],
-              contains('redact-thinking-2026-02-12'),
-            );
-            expect(
-              request.headers['anthropic-beta'],
-              isNot(contains('context-1m')),
-            );
-            expect(
-              request.headers['anthropic-beta'],
-              isNot(contains('mid-conversation-system-2026-04-07')),
-            );
+            expect(request.headers['anthropic-beta'], 'oauth-2025-04-20');
             expect(
               request.headers['user-agent'],
-              'claude-cli/2.1.326 (external, cli)',
+              'claude-cli/2.1.336 (external, cli)',
             );
             calls++;
             if (calls == 1) {
@@ -828,11 +818,43 @@ void main() {
     },
   );
 
-  // Generated independently with Python hashlib/xxhash, with system before
+  test('Claude tool history header stays bounded for long conversations', () {
+    for (final prefix in ['tool', 'x' * 180]) {
+      final headers = <String, String>{};
+      encodeClaudeOAuthRequest(
+        {
+          'messages': [
+            {
+              'role': 'assistant',
+              'content': [
+                for (final name in [
+                  'read',
+                  'read',
+                  '中文',
+                  for (var i = 0; i < 200; i++) '${prefix}_$i',
+                ])
+                  {'type': 'tool_use', 'name': name},
+              ],
+            },
+          ],
+        },
+        claudeConfig(cache: false),
+        headers,
+        'conversation-1',
+      );
+      final header = headers['x-claude-code-sandy-plover']!;
+      final names = (jsonDecode(header) as List).map((e) => e['name']);
+      expect(utf8.encode(header).length, lessThanOrEqualTo(7 * 1024));
+      expect(names.take(2), ['_read', '_${prefix}_0']);
+      expect(names.length, prefix == 'tool' ? 64 : lessThan(64));
+    }
+  });
+
+  // Generated independently with Python hashlib and libzstd XXH64, with system before
   // messages, a UTF-16 surrogate at fingerprint index 4 and a Unicode body.
   for (final vector in [
-    ('Hello', '8ee', '46bce'),
-    ('编码测试🙂cache校验字符串with emoji', 'b78', 'ddcbb'),
+    ('Hello', 'bc3', '25000'),
+    ('编码测试🙂cache校验字符串with emoji', 'a14', '94e34'),
   ]) {
     test(
       'Claude billing fingerprint and cch match independent vectors for ${vector.$1}',
@@ -852,7 +874,7 @@ void main() {
         );
         expect(
           (jsonDecode(encoded)['system'] as List).first['text'],
-          'x-anthropic-billing-header: cc_version=2.1.326.${vector.$2}; cc_entrypoint=cli; cch=${vector.$3};',
+          'x-anthropic-billing-header: cc_version=2.1.336.${vector.$2}; cc_entrypoint=cli; cch=${vector.$3};',
         );
       },
     );
@@ -898,7 +920,7 @@ void main() {
         // Independent SHA-256 vector for first text "hi".
         expect(
           (body['system'] as List).first['text'],
-          contains('cc_version=2.1.326.bc0;'),
+          contains('cc_version=2.1.336.dd5;'),
         );
       },
     );
@@ -967,6 +989,26 @@ void main() {
           ).toList();
           expect(calls, [toolName]);
           expect(requests, hasLength(2));
+          final promptId = requests.first.headers['x-claude-code-prompt-id'];
+          expect(promptId, isNotEmpty);
+          expect(requests.last.headers['x-claude-code-prompt-id'], promptId);
+          expect(
+            requests.first.headers['x-client-request-id'],
+            isNot(requests.last.headers['x-client-request-id']),
+          );
+          expect(requests.first.headers['x-claude-code-sandy-plover'], '[]');
+          expect(
+            jsonDecode(requests.last.headers['x-claude-code-sandy-plover']!),
+            [
+              {'name': encodeClaudeOAuthToolName(toolName)},
+            ],
+          );
+          expect(jsonDecode(requests.first.body)['diagnostics'], {
+            'previous_message_id': null,
+          });
+          expect(jsonDecode(requests.last.body)['diagnostics'], {
+            'previous_message_id': 'msg_reply',
+          });
           expect(
             chunks.whereType<TextDelta>().map((chunk) => chunk.text).join(),
             contains('Done'),
@@ -981,7 +1023,7 @@ void main() {
             expect(request.headers, isNot(contains('x-api-key')));
             expect(
               request.headers['user-agent'],
-              'claude-cli/2.1.326 (external, cli)',
+              'claude-cli/2.1.336 (external, cli)',
             );
             expect(request.headers['x-stainless-package-version'], '0.128.0');
             expect(request.headers['x-stainless-runtime-version'], 'v26.12.1');
@@ -998,7 +1040,17 @@ void main() {
               encodeClaudeOAuthToolName(toolName),
             );
             final system = body['system'] as List;
-            expect(system[0]['text'], matches(RegExp(r'cch=[0-9a-f]{5};$')));
+            expect(request.headers['x-claude-code-request-class'], 'main');
+            expect(request.headers['x-claude-1p-request-class'], 'main');
+            expect(system[0]['text'], matches(RegExp(r'cch=[0-9a-f]{5};')));
+            expect(system[0]['text'], contains('cc_prompt_id=$promptId;'));
+            expect(
+              system[0]['text'],
+              contains('cc_prompt_index=1; cc_turn_index=1;'),
+            );
+            if (stream && request == requests.last) {
+              expect(system[0]['text'], contains('cc_prev_req=req_first;'));
+            }
             expect(system[1]['text'], claudeCodeSystemInstruction);
             expect(system[2]['text'], 'Use the tool.');
             expect(cacheMarkers(body).length, lessThanOrEqualTo(4));
@@ -1010,6 +1062,7 @@ void main() {
                 jsonDecode(body['metadata']['user_id'] as String) as Map;
             expect(identity['session_id'], 'conversation-1');
             expect(identity['account_uuid'], 'account-uuid');
+            expect(identity.keys, ['device_id', 'account_uuid', 'session_id']);
           }
           final replay =
               (jsonDecode(requests.last.body)['messages'] as List)
@@ -1119,6 +1172,142 @@ void main() {
       expect(body['tool_choice']['name'], '__lookup');
     },
   );
+
+  test(
+    'Claude retries only a named optional beta, rebuilding diagnostics once',
+    () async {
+      final config = claudeConfig();
+      await settings.setProviderConfig(config.id, config);
+      final service = ProviderOAuthService()..bind(settings);
+      addTearDown(service.dispose);
+      final requests = <http.Request>[];
+      final client = service.authenticatedClient(
+        MockClient((request) async {
+          requests.add(request);
+          final betas = switch (requests.length) {
+            1 => '`cache-diagnosis-2026-04-07`, `tool-provenance-2026-10-26`',
+            2 => '`fallback-credit-2026-06-01`',
+            _ => '`oauth-2025-04-20`',
+          };
+          return response({
+            'error': {
+              'type': 'invalid_request_error',
+              'message':
+                  'Unexpected value(s) $betas for the `anthropic-beta` header.',
+            },
+          }, 400);
+        }),
+        config,
+      );
+      addTearDown(client.close);
+      Future<http.Response> send() => client.post(
+        Uri.parse('${config.baseUrl}/messages'),
+        headers: {'anthropic-beta': 'custom-beta'},
+        body: jsonEncode({
+          'model': 'claude-sonnet-4-6',
+          'messages': [
+            {'role': 'user', 'content': 'hello'},
+          ],
+          'tools': [
+            {
+              'name': 'read',
+              'input_schema': {'type': 'object'},
+            },
+          ],
+        }),
+      );
+      final result = await send();
+      expect(result.statusCode, 400);
+      expect(result.body, contains('fallback-credit'));
+      expect(requests, hasLength(2));
+      final first = jsonDecode(requests.first.body) as Map;
+      final second = jsonDecode(requests.last.body) as Map;
+      expect(first, contains('diagnostics'));
+      expect(second, isNot(contains('diagnostics')));
+      expect(second['tools'], first['tools']);
+      expect(second['metadata'], first['metadata']);
+      // Check each actual payload. Two different 20-bit checksums can collide.
+      for (final request in requests) {
+        final unsigned = request.body.replaceFirst(
+          RegExp('cch=[0-9a-f]{5};'),
+          'cch=00000;',
+        );
+        final hash = const XXHash64(
+          0x4d659218e32a3268,
+        ).convert(utf8.encode(unsigned)).hex();
+        expect(
+          request.body,
+          contains('cch=${hash.substring(hash.length - 5)};'),
+        );
+      }
+      expect(
+        requests.first.headers['x-claude-code-prompt-id'],
+        requests.last.headers['x-claude-code-prompt-id'],
+      );
+      expect((await send()).statusCode, 400);
+      expect(requests, hasLength(3));
+      for (final request in requests.skip(1)) {
+        final betas = request.headers['anthropic-beta']!.split(',');
+        expect(
+          betas,
+          containsAll([
+            'oauth-2025-04-20',
+            'custom-beta',
+            'fallback-credit-2026-06-01',
+          ]),
+        );
+        expect(betas, isNot(contains('cache-diagnosis-2026-04-07')));
+        expect(betas, isNot(contains('tool-provenance-2026-10-26')));
+      }
+    },
+  );
+
+  test('Claude side queries keep their own profile and honor no-retry', () async {
+    final config = claudeConfig();
+    await settings.setProviderConfig(config.id, config);
+    final service = ProviderOAuthService()..bind(settings);
+    addTearDown(service.dispose);
+    var sends = 0;
+    final client = service.authenticatedClient(
+      MockClient((request) async {
+        sends++;
+        expect(request.headers['x-claude-code-request-class'], 'auxiliary');
+        expect(
+          request.headers['x-claude-1p-request-class'],
+          'summary-extraction',
+        );
+        expect(request.headers, isNot(contains('x-claude-code-prompt-id')));
+        expect(
+          request.headers['anthropic-beta'],
+          contains('claude-code-side-query-2026-09-29'),
+        );
+        expect(request.headers['anthropic-beta'], isNot(contains('effort-')));
+        expect(jsonDecode(request.body), isNot(contains('diagnostics')));
+        return http.Response(
+          jsonEncode({
+            'error': {
+              'type': 'invalid_request_error',
+              'message':
+                  'Unexpected value(s) `tool-provenance-2026-10-26` for the `anthropic-beta` header.',
+            },
+          }),
+          400,
+          headers: {'x-should-retry': 'false'},
+        );
+      }),
+      config,
+    );
+    addTearDown(client.close);
+    await client.post(
+      Uri.parse('${config.baseUrl}/messages'),
+      body: jsonEncode({
+        'messages': [
+          {'role': 'user', 'content': 'title'},
+        ],
+      }),
+    );
+    expect(sends, 1);
+  });
 
   const retryVersion = '2.1.1001';
   const newerRetryVersion = '2.1.1002';

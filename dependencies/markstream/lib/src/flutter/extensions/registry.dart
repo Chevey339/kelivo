@@ -92,8 +92,15 @@ final class CodeActionContext {
 
 typedef TableExtraActions =
     List<Widget> Function(BuildContext, TableActionContext);
-typedef CodeExtraActions =
-    List<Widget> Function(BuildContext, CodeActionContext);
+
+/// The host places the built-in copy button among its own actions.
+typedef CodeActionsBuilder =
+    List<Widget> Function(BuildContext, CodeActionContext, Widget copyButton);
+
+/// Replaces the table chrome and scrolling when the host owns the viewport.
+/// The body keeps its natural column widths, row paging and PNG capture.
+typedef TableBodyBuilder =
+    Widget Function(BuildContext, TableActionContext, Widget body);
 
 /// Decorates literal code without changing its UTF-16 selectable projection.
 /// Widget spans must each represent one source character and provide a
@@ -117,7 +124,8 @@ final class MarkstreamExtensions {
       namedInlineBuilders = const {},
       tableExtraActions = null,
       mobileTableToolbarBuilder = null,
-      codeExtraActions = null,
+      tableBodyBuilder = null,
+      codeActionsBuilder = null,
       actionButtonBuilder = null,
       literalSpanBuilder = null;
 
@@ -131,7 +139,8 @@ final class MarkstreamExtensions {
     Map<String, InlineNodeBuilder> namedInlineBuilders = const {},
     this.tableExtraActions,
     this.mobileTableToolbarBuilder,
-    this.codeExtraActions,
+    this.tableBodyBuilder,
+    this.codeActionsBuilder,
     this.actionButtonBuilder,
     this.literalSpanBuilder,
   }) : blockSyntaxes = List.unmodifiable(blockSyntaxes),
@@ -150,7 +159,8 @@ final class MarkstreamExtensions {
   final TableExtraActions? tableExtraActions;
   final Widget Function(BuildContext, TableActionContext)?
   mobileTableToolbarBuilder;
-  final CodeExtraActions? codeExtraActions;
+  final TableBodyBuilder? tableBodyBuilder;
+  final CodeActionsBuilder? codeActionsBuilder;
   final MarkstreamActionButtonBuilder? actionButtonBuilder;
   final LiteralSpanBuilder? literalSpanBuilder;
 

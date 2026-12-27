@@ -80,119 +80,128 @@ class _SectionHeader extends StatelessWidget {
         haptics: false,
         borderRadius: BorderRadius.circular(desktop ? 8 : 10),
         padding: EdgeInsets.symmetric(horizontal: desktop ? 8 : 6),
-        child: Row(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  AnimatedRotation(
-                    turns: folded ? -.25 : 0,
-                    duration: handoffDuration(context, _foldMilliseconds),
-                    curve: handoffCurve,
-                    child: Icon(
-                      Lucide.ChevronDown,
-                      size: 14,
-                      color: context._faint,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  if (pk == null)
-                    _heart(true, 16, cs.primary)
-                  else
-                    _ProviderIcon(providerKey: pk, name: name, filled: desktop),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: desktop ? 12 : 12.5,
-                        color: cs.onSurface,
-                        fontWeight: AppFontWeights.semibold,
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    AnimatedRotation(
+                      turns: folded ? -.25 : 0,
+                      duration: handoffDuration(context, _foldMilliseconds),
+                      curve: handoffCurve,
+                      child: Icon(
+                        Lucide.ChevronDown,
+                        size: 14,
+                        color: context._faint,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 7),
-                  if (desktop)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      height: 17,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: context._fill,
-                        borderRadius: BorderRadius.circular(5),
+                    const SizedBox(width: 7),
+                    if (pk == null)
+                      _heart(true, 16, cs.primary)
+                    else
+                      _ProviderIcon(
+                        providerKey: pk,
+                        name: name,
+                        filled: desktop,
                       ),
-                      child: count,
-                    )
-                  else
-                    count,
-                  const SizedBox(width: 7),
-                ],
-              ),
-            ),
-            if (onSort != null)
-              IosCardPress(
-                onTap: onSort,
-                haptics: false,
-                baseColor: desktop && sorting
-                    ? context._softAccent
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(desktop ? 6 : 8),
-                child: Container(
-                  height: desktop ? 24 : 40,
-                  padding: EdgeInsets.symmetric(horizontal: desktop ? 7 : 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      Icon(
-                        sorting ? Lucide.Check : LucideIcons.arrowUpDown,
-                        size: desktop ? 12 : 13,
-                        color: sorting ? cs.primary : context._faint,
-                      ),
-                      Text(
-                        sorting
-                            ? l10n.homePageDone
-                            : (desktop
-                                  ? l10n.modelSelectSheetDragToReorder
-                                  : l10n.modelSelectSheetSort),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: desktop ? 11 : 11.5,
-                          color: sorting ? cs.primary : context._faint,
-                          fontWeight: sorting
-                              ? AppFontWeights.semibold
-                              : AppFontWeights.medium,
+                          fontSize: desktop ? 12 : 12.5,
+                          color: cs.onSurface,
+                          fontWeight: AppFontWeights.semibold,
                         ),
                       ),
-                    ],
+                    ),
+                    const SizedBox(width: 7),
+                    if (desktop)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        height: 17,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: context._fill,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: count,
+                      )
+                    else
+                      count,
+                    const SizedBox(width: 7),
+                  ],
+                ),
+              ),
+              if (onSort != null)
+                IosCardPress(
+                  onTap: onSort,
+                  haptics: false,
+                  baseColor: desktop && sorting
+                      ? context._softAccent
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(desktop ? 6 : 8),
+                  child: Container(
+                    height: desktop ? 24 : 40,
+                    padding: EdgeInsets.symmetric(horizontal: desktop ? 7 : 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        Icon(
+                          sorting ? Lucide.Check : LucideIcons.arrowUpDown,
+                          size: desktop ? 12 : 13,
+                          color: sorting ? cs.primary : context._faint,
+                        ),
+                        Text(
+                          sorting
+                              ? l10n.homePageDone
+                              : (desktop
+                                    ? l10n.modelSelectSheetDragToReorder
+                                    : l10n.modelSelectSheetSort),
+                          style: TextStyle(
+                            fontSize: desktop ? 11 : 11.5,
+                            color: sorting ? cs.primary : context._faint,
+                            fontWeight: sorting
+                                ? AppFontWeights.semibold
+                                : AppFontWeights.medium,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            if (pk != null)
-              ProviderBalanceBadge(
-                providerKey: pk,
-                displayName: name,
-                color: cs.primary,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: AppFontWeights.semibold,
+              if (pk != null)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * .44),
+                  child: ProviderBalanceBadge(
+                    providerKey: pk,
+                    displayName: name,
+                    color: cs.primary,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: AppFontWeights.semibold,
+                    ),
+                  ),
                 ),
-              ),
-            if (onSettings != null) ...[
-              const SizedBox(width: 7),
-              IosIconButton(
-                icon: Lucide.Settings2,
-                size: 14,
-                minSize: 26,
-                borderRadius: 6,
-                padding: EdgeInsets.zero,
-                color: context._faint,
-                tooltip: l10n.settingsPageTitle,
-                onTap: onSettings,
-              ),
+              if (onSettings != null) ...[
+                const SizedBox(width: 7),
+                IosIconButton(
+                  icon: Lucide.Settings2,
+                  size: 14,
+                  minSize: 26,
+                  borderRadius: 6,
+                  padding: EdgeInsets.zero,
+                  color: context._faint,
+                  tooltip: l10n.settingsPageTitle,
+                  onTap: onSettings,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -284,9 +293,9 @@ enum _PickerRowLayout {
           ),
           TextSpan(text: name.substring(match.end)),
         ],
-        if (favorite && !twoLine)
+        if (model.suffix(favorite) case final suffix? when !twoLine)
           TextSpan(
-            text: ' | ${model.providerName}',
+            text: ' | $suffix',
             style: TextStyle(
               fontSize: 11,
               color: context._faint,

@@ -5,12 +5,16 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hashlib/hashlib.dart' show XXHash64;
+import 'package:http/http.dart' as http;
+import 'package:uuid/uuid.dart';
 
 import '../../models/provider_oauth.dart';
 import '../../providers/settings_provider.dart';
 
-// OMP v18.22.2, providers/claude-code-fingerprint.ts and anthropic-headers.ts.
-const defaultClaudeCodeVersion = '2.1.326';
+part 'claude_oauth_turn.dart';
+
+// OMP v19.8.6, providers/claude-code-fingerprint.ts and anthropic-headers.ts.
+const defaultClaudeCodeVersion = '2.1.336';
 String _claudeCodeVersion = defaultClaudeCodeVersion;
 String get claudeCodeVersion => _claudeCodeVersion;
 
@@ -68,16 +72,58 @@ void resetClaudeCodeVersion() => _claudeCodeVersion = defaultClaudeCodeVersion;
 const claudeCodeSdkVersion = '0.128.0';
 const claudeCodeSystemInstruction =
     "You are Claude Code, Anthropic's official CLI for Claude.";
-const claudeOAuthBetas = [
-  'claude-code-20250219',
-  'oauth-2025-04-20',
+const claudeOAuthBeta = 'oauth-2025-04-20';
+const _commonMessageBetas = [
   'interleaved-thinking-2025-05-14',
-  'thinking-token-count-2026-05-13',
   'context-management-2025-06-27',
   'prompt-caching-scope-2026-01-05',
-  'effort-2025-11-24',
-  'fallback-credit-2026-06-01',
+  'tool-provenance-2026-10-26',
+  'thinking-token-count-2026-05-13',
 ];
+const _sideQueryBetas = [
+  'claude-code-side-query-2026-09-29',
+  'structured-outputs-2025-12-15',
+];
+const _effortBeta = 'effort-2025-11-24';
+const _fallbackCreditBeta = 'fallback-credit-2026-06-01';
+const _diagnosticsBeta = 'cache-diagnosis-2026-04-07';
+const _extendedCacheBeta = 'extended-cache-ttl-2025-04-11';
+
+// Only the optional features supplied by this client are removable. A bad
+// user-supplied header, a missing permission or an unrelated 400 stays visible.
+Set<String> rejectedClaudeBetas(String body, String? sent) {
+  if (sent == null || !body.contains('anthropic-beta')) return const {};
+  try {
+    final decoded = jsonDecode(body);
+    if (decoded is! Map || decoded['error'] is! Map) return const {};
+    final error = decoded['error'] as Map;
+    final message = error['message'];
+    if (error['type'] != 'invalid_request_error' || message is! String) {
+      return const {};
+    }
+    final listed = RegExp(
+      r'Unexpected value\(s\) (.+?) for the `anthropic-beta` header',
+      caseSensitive: false,
+    ).firstMatch(message)?.group(1);
+    if (listed == null) return const {};
+    const optional = {
+      ..._commonMessageBetas,
+      ..._sideQueryBetas,
+      _effortBeta,
+      _extendedCacheBeta,
+      _diagnosticsBeta,
+      _fallbackCreditBeta,
+    };
+    final advertised = sent.split(',').toSet();
+    return {
+      for (final match in RegExp(r'`([^`]+)`').allMatches(listed))
+        if (optional.contains(match[1]) && advertised.contains(match[1]))
+          match[1]!,
+    };
+  } on FormatException {
+    return const {};
+  }
+}
 
 Map<String, String> claudeOAuthHeaders(ProviderOAuthCredentials credentials) =>
     {
@@ -85,7 +131,7 @@ Map<String, String> claudeOAuthHeaders(ProviderOAuthCredentials credentials) =>
       'Accept': 'application/json',
       'Content-Type': 'application/json',
       'anthropic-version': '2023-06-01',
-      'anthropic-beta': claudeOAuthBetas.join(','),
+      'anthropic-beta': claudeOAuthBeta,
       'anthropic-dangerous-direct-browser-access': 'true',
       'User-Agent': 'claude-cli/$claudeCodeVersion (external, cli)',
       'x-app': 'cli',
@@ -187,18 +233,36 @@ String encodeClaudeOAuthRequest(
   Map<String, dynamic> body,
   ProviderConfig config,
   Map<String, String> headers,
-  String fallbackSessionId,
-) {
+  String fallbackSessionId, {
+  ClaudeOAuthTurn? turn,
+  Set<String> rejectedBetas = const {},
+}) {
   final credentials = config.oauthCredentials!;
   final messages = body['messages'] is List
       ? body['messages'] as List
       : <dynamic>[];
   final cache = config.claudePromptCachingEnabled == true
-      ? ProviderConfig.claudePromptCacheControl(config.claudePromptCachingTtl)
+      ? ProviderConfig.claudePromptCacheControl(
+          rejectedBetas.contains(_extendedCacheBeta)
+              ? ProviderConfig.claudePromptCachingTtl5m
+              : config.claudePromptCachingTtl,
+        )
       : null;
+  body.putIfAbsent('tools', () => <dynamic>[]);
+  final tools = (body['tools'] is List ? body['tools'] as List : const [])
+      .whereType<Map>()
+      .toList();
+  final thinking = body['thinking'];
+  final enabled = thinking is Map && thinking['type'] != 'disabled';
+  final main = tools.isNotEmpty || enabled;
+  turn ??= ClaudeOAuthTurn();
+  final fields = turn._stamp(messages, headers, main: main);
+  if (main && !rejectedBetas.contains(_diagnosticsBeta)) {
+    body['diagnostics'] = {'previous_message_id': turn._previousMessage};
+  }
   final originalSystem = body['system'];
   final system = <Map<String, dynamic>>[
-    {'type': 'text', 'text': _billingHeader(_firstUserText(messages))},
+    {'type': 'text', 'text': _billingHeader(_firstUserText(messages)) + fields},
     {
       'type': 'text',
       'text': claudeCodeSystemInstruction,
@@ -213,22 +277,9 @@ String encodeClaudeOAuthRequest(
   ];
   body['system'] = system;
   body.remove('cache_control');
-  body.putIfAbsent('tools', () => <dynamic>[]);
-  final tools = (body['tools'] is List ? body['tools'] as List : const [])
-      .whereType<Map>()
-      .toList();
   for (final tool in tools) {
     if (tool['input_schema'] is Map && tool['name'] is String) {
       tool['name'] = encodeClaudeOAuthToolName(tool['name'] as String);
-    }
-  }
-  for (final message in messages.whereType<Map>()) {
-    final content = message['content'];
-    if (content is! List) continue;
-    for (final block in content.whereType<Map>()) {
-      if (block['type'] == 'tool_use' && block['name'] is String) {
-        block['name'] = encodeClaudeOAuthToolName(block['name'] as String);
-      }
     }
   }
   final choice = body['tool_choice'];
@@ -267,20 +318,29 @@ String encodeClaudeOAuthRequest(
       'device_id':
           credentials.deviceId ??
           claudeOAuthDeviceId(config.id, credentials.accountId),
-      'session_id': sessionId,
       if (credentials.accountId != null) 'account_uuid': credentials.accountId,
+      'session_id': sessionId,
     });
   }
   body['metadata'] = metadata;
   setClaudeOAuthHeader(headers, 'X-Claude-Code-Session-Id', sessionId);
-  final betas = <String>{
-    ...claudeOAuthBetas,
-    ...?_header(headers, 'anthropic-beta')
-        ?.split(',')
-        .map((value) => value.trim())
-        .where((value) => value.isNotEmpty),
-    if (cache?['ttl'] == '1h') 'extended-cache-ttl-2025-04-11',
-  }..remove('context-1m-2025-08-07');
+  final betas =
+      <String>{
+          if (main) 'claude-code-20250219',
+          claudeOAuthBeta,
+          ..._commonMessageBetas,
+          if (!main) ..._sideQueryBetas,
+          if (enabled) _effortBeta,
+          if (cache?['ttl'] == '1h') _extendedCacheBeta,
+          _diagnosticsBeta,
+          if (main) _fallbackCreditBeta,
+          ...?_header(headers, 'anthropic-beta')
+              ?.split(',')
+              .map((value) => value.trim())
+              .where((value) => value.isNotEmpty),
+        }
+        ..remove('context-1m-2025-08-07')
+        ..removeAll(rejectedBetas);
   setClaudeOAuthHeader(headers, 'anthropic-beta', betas.join(','));
   if (cache != null) _cacheClaudeRequest(system, tools, messages, cache);
   // Serialize system before messages, then compute cch from that exact payload.
@@ -294,6 +354,7 @@ String encodeClaudeOAuthRequest(
     'thinking',
     'context_management',
     'output_config',
+    'diagnostics',
     'stream',
   ];
   final ordered = <String, dynamic>{

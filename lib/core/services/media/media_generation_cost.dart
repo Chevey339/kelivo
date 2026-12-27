@@ -33,7 +33,7 @@ ModelCost? mediaGenerationCost(
       amount: amount,
       currency: reported != null ? 'USD' : price!.currency,
     ),
-    priceRate: reported == null ? config.priceRate : 1,
+    priceRate: reported == null ? config.priceRateForModel(modelId) : 1,
     topUpRate: config.topUpRate,
     topUpCurrency: config.topUpCurrency,
     currency: currency,

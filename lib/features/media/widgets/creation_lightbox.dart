@@ -601,7 +601,17 @@ class _CreationLightboxState extends State<_CreationLightbox> {
               canReuseSettings:
                   widget.draftTopicId != null || widget.canOpenTopic,
               onSettingsReused: () => Navigator.of(context).pop(),
-              onUseAsReference: () {
+              onUseAsReference: () async {
+                if (item.mode == MediaMode.video) {
+                  final added = await addCreationVideos(
+                    context,
+                    _media,
+                    widget.draftTopicId,
+                    [item.path],
+                  );
+                  if (added && context.mounted) Navigator.of(context).pop();
+                  return;
+                }
                 if (widget.fromChat) {
                   Navigator.of(context).pop();
                   _sendArtworkToChat(context, item);
@@ -684,7 +694,7 @@ class _CreationLightboxState extends State<_CreationLightbox> {
       ratio != 'auto' ? ratio : _artworkRatio(item, l10n),
       if (batch != null) material.formatCompactDate(batch.createdAt),
       if (batch != null)
-        material.formatTimeOfDay(TimeOfDay.fromDateTime(batch.createdAt)),
+        TimeOfDay.fromDateTime(batch.createdAt).format(context),
       if (batch?.source == GenerationSource.edit) l10n.creationEditedResult,
     ];
     return ConstrainedBox(
@@ -1325,6 +1335,7 @@ class _CreationEditFormState extends State<_CreationEditForm> {
           const SizedBox(height: 6),
           PlainTextInput(
             controller: _prompt,
+            textCapitalization: TextCapitalization.sentences,
             focusNode: widget.focus,
             minLines: 4,
             maxLines: 5,
@@ -1524,6 +1535,14 @@ List<ActionSheetItem> _artworkActions(
             );
           }
         },
+      ),
+    if (!image && media.model?.capabilities.videoReferences?.localMaxMb != null)
+      ActionSheetItem(
+        icon: LucideIcons.video,
+        label: l10n.creationUseVideo,
+        onTap:
+            onUseAsReference ??
+            () => addCreationVideos(context, media, draftTopicId, [item.path]),
       ),
     if (image)
       ActionSheetItem(

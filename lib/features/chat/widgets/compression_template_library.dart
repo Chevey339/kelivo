@@ -650,6 +650,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                 IosFormTextField(
                   label: l10n.compressionTemplateName,
                   controller: _name,
+                  textCapitalization: TextCapitalization.sentences,
                   inlineLabel: false,
                   onChanged: (_) => setState(() {}),
                 ),
@@ -703,6 +704,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
             IosFormTextField(
               label: l10n.compressionPrompt,
               controller: _prompt,
+              textCapitalization: TextCapitalization.sentences,
               minLines: 10,
               // Keep one vertical scroll owner, including drags over the text.
               maxLines: null,

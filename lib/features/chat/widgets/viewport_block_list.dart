@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../../shared/markdown/chat_text_scale.dart';
 import '../../../shared/widgets/export_capture_scope.dart';
 import '../../../shared/widgets/scroll_layout_anchor.dart';
 
@@ -71,7 +72,7 @@ class _ViewportBlockListState extends State<ViewportBlockList> {
   ScrollPosition? _position;
   Listenable? _openingLayoutOffsets;
   double? _width;
-  double? _textScale;
+  (double, double?)? _textScale;
   ({Object key, double offset})? _pendingAnchor;
   WeakReference<_ViewportBlockListState>? _descendantAnchor;
   int _first = 0, _last = 0;
@@ -94,7 +95,10 @@ class _ViewportBlockListState extends State<ViewportBlockList> {
       _pendingAnchor = null;
       _position?.addListener(_onScroll);
     }
-    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final scale = (
+      MediaQuery.textScalerOf(context).scale(1),
+      ChatTextScale.codeFontSizeOf(context),
+    );
     if (_textScale != scale) {
       _preserveReadingAnchor(widget);
       _textScale = scale;
@@ -132,8 +136,7 @@ class _ViewportBlockListState extends State<ViewportBlockList> {
     return created;
   }
 
-  /// Heights are only valid for the width and text scale they were measured
-  /// at, so both are part of the key.
+  /// Heights depend on the width, text scale and any independent code size.
   double? _storedExtent(int index, double width) {
     final stored = _storedExtents;
     final scale = _textScale;
@@ -153,7 +156,7 @@ class _ViewportBlockListState extends State<ViewportBlockList> {
     final width = _width;
     final scale = _textScale;
     _storedExtents?.removeWhere((key, _) {
-      if (key is! (Object, double, double)) return true;
+      if (key is! (Object, double, (double, double?))) return true;
       // A newly mounted folded list has no layout width yet. Keep its cached
       // dimensions until LayoutBuilder can check the actual constraints.
       return (width != null && key.$2 != width) ||

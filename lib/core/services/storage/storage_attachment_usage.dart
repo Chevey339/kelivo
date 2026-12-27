@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../database/app_database.dart';
+import '../../database/attachment_lookup_index.dart';
 import '../../database/chat_database_repository.dart'
     show
         assetLocalPaths,
@@ -39,7 +40,7 @@ import '../../../utils/markdown_media_sanitizer.dart';
 import '../../../utils/mcp_structured_image.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 
-part 'storage_chat_image_removal.dart';
+part 'storage_attachment_removal.dart';
 
 typedef SessionCleanupResult = ({
   int bytes,
@@ -179,6 +180,8 @@ class StorageAttachmentUsage {
           ),
           _root,
         )) {
+          // Memory-only references cannot be detached in the SQLite transaction.
+          _protected.add(path);
           _conversations.putIfAbsent(path, () => {})[conversation.key] =
               conversation.value;
         }
@@ -186,15 +189,16 @@ class StorageAttachmentUsage {
     }
   }
 
-  bool isInUse(String path) {
+  bool isProtected(String path) {
     final normalized = p.normalize(path);
     if (_references.hasActiveGenerations && p.isWithin(_root, normalized)) {
       return true;
     }
-    return _appearance.contains(normalized) ||
-        _protected.contains(normalized) ||
-        _conversations.containsKey(normalized);
+    return _appearance.contains(normalized) || _protected.contains(normalized);
   }
+
+  bool isInUse(String path) =>
+      isProtected(path) || _conversations.containsKey(p.normalize(path));
 
   // Check the reference inventory once, not once per orphan directory.
   p.PathSet _referencedSessionIds(String root) {
@@ -237,8 +241,12 @@ class StorageAttachmentUsage {
         );
     final requireDatabase = referenceDatabase != null;
     final transient = AttachmentFileLock.captureTransient();
-    return Isolate.run(() {
-      final database = File(databasePath).existsSync()
+    return Isolate.run(() async {
+      final exists = File(databasePath).existsSync();
+      final selection = exists && !requireDatabase
+          ? await _AttachmentSelection.create(root, targets)
+          : null;
+      final database = exists
           ? sqlite3.open(databasePath, mode: OpenMode.readWrite)
           : null;
       if (requireDatabase && database == null) return <String>{};
@@ -249,7 +257,7 @@ class StorageAttachmentUsage {
           root,
           database == null
               ? _AttachmentReferences()
-              : _readReferences(database, true, root),
+              : _readReferences(database, true, root, selection: selection),
         );
         usage.includeConversations(
           transient.resolve(),
@@ -685,16 +693,85 @@ Iterable<String> storageToolAttachmentUris(
   }
 }
 
-// Both the reference inventory and manual removal must visit the same parts.
-const _storageAttachmentParts =
-    "p.kind IN ('image','file','tool_call') OR "
-    "(p.kind='text' AND (instr(p.payload,'](')>0 OR instr(p.payload,']:')>0 OR instr(p.payload,'<')>0))";
+/// A selection is local to one read snapshot. Only matching parts are carried
+/// into the edit plan, even if one conversation has thousands of attachments.
+class _AttachmentSelection {
+  _AttachmentSelection._(
+    this.root,
+    this.realRoot,
+    this.paths,
+    this.keys,
+    this.includesImages,
+  );
+
+  final String root;
+  final String realRoot;
+  final Set<String> paths;
+  final String keys;
+  final bool includesImages;
+  final partIds = <int>{};
+
+  static Future<_AttachmentSelection> create(
+    String root,
+    Iterable<String> names,
+  ) async {
+    final paths = <String>{};
+    final keys = <String>{''};
+    final images = p.join(root, 'images');
+    var includesImages = false;
+    final realRoot = Directory(root).resolveSymbolicLinksSync();
+    for (final path in names) {
+      includesImages |= p.isWithin(images, path);
+      paths.add(p.canonicalize(path));
+      if (!p.equals(realRoot, root)) {
+        paths.add(
+          p.canonicalize(p.join(realRoot, p.relative(path, from: root))),
+        );
+      }
+      final key = KelivoFileUri.encodeFromAbsolute(path, root: root);
+      if (key != null) keys.addAll(AttachmentLookupIndex.lookupKeys(key));
+    }
+    // A second spelling can refer to the selected file through a symlink.
+    // Exact keys cover flat managed paths only. Check directory entries in
+    // batches without stat'ing every upload or retaining the inventory.
+    for (final folder in _attachmentRoots) {
+      final directory = Directory(p.join(root, folder));
+      if (!await directory.exists()) continue;
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is! Link) continue;
+        if (folder == 'images') includesImages = true;
+        final key = KelivoFileUri.encodeFromAbsolute(entity.path, root: root);
+        if (key != null) keys.addAll(AttachmentLookupIndex.lookupKeys(key));
+      }
+    }
+    return _AttachmentSelection._(
+      root,
+      realRoot,
+      paths,
+      jsonEncode(keys.toList()),
+      includesImages,
+    );
+  }
+
+  bool matches(String uri) =>
+      _paths(uri, root).any((path) => paths.contains(p.canonicalize(path)));
+
+  // A session index can store an absolute path under either spelling of
+  // the app root. Persist only managed, relative names for crash recovery.
+  String? copyAlias(String uri, String? original) {
+    final path = _paths(uri, root).firstOrNull;
+    if (path == null || path == original) return null;
+    final base = p.isWithin(root, path) ? root : realRoot;
+    return p.isWithin(base, path) ? p.relative(path, from: base) : null;
+  }
+}
 
 _AttachmentReferences _readReferences(
   Database database,
   bool includeMessages,
   String root, {
   bool kindsOnly = false,
+  _AttachmentSelection? selection,
 }) {
   final result = _AttachmentReferences();
   final appearance = result.appearance;
@@ -771,15 +848,20 @@ _AttachmentReferences _readReferences(
 
     // Read every version and fork one row at a time. Tool payloads can be large.
     final parts = database.prepare(
-      kindsOnly
-          ? 'SELECT p.kind, $attachmentReferencePayloadSql AS payload, p.conversation_id FROM message_part_rows p WHERE $_storageAttachmentParts'
+      selection != null
+          ? "SELECT p.part_id, p.kind, $attachmentReferencePayloadSql AS payload, p.conversation_id, '' AS title "
+                "FROM message_part_rows p WHERE ${AttachmentLookupIndex.selectedParts}"
+          : kindsOnly
+          ? 'SELECT p.kind, $attachmentReferencePayloadSql AS payload, p.conversation_id FROM message_part_rows p NOT INDEXED WHERE ${AttachmentLookupIndex.parts}'
           : 'SELECT p.kind, $attachmentReferencePayloadSql AS payload, m.conversation_id, c.title '
-                'FROM message_part_rows p JOIN message_rows m ON m.id = p.revision_id '
+                'FROM message_part_rows p NOT INDEXED JOIN message_rows m ON m.id = p.revision_id '
                 'JOIN conversation_rows c ON c.id = m.conversation_id '
-                'WHERE $_storageAttachmentParts',
+                'WHERE ${AttachmentLookupIndex.parts}',
     );
     try {
-      final rows = parts.selectCursor();
+      final rows = parts.selectCursor(
+        selection == null ? [] : [selection.keys],
+      );
       while (rows.moveNext()) {
         final row = rows.current;
         final raw = row['payload'] as String;
@@ -816,6 +898,10 @@ _AttachmentReferences _readReferences(
             root,
             fileSessions: result.fileSessions,
           );
+          if (selection != null) {
+            if (!selection.matches(path)) continue;
+            selection.partIds.add(row['part_id'] as int);
+          }
           byKind.add(path);
           if (!kindsOnly) associate(path, id, row['title'] as String);
         }
@@ -825,49 +911,75 @@ _AttachmentReferences _readReferences(
     }
     // A native Responses result may carry alternate image fields that aren't
     // shown as message attachments. Only pull the small list of owned files.
-    for (final row in database.select(r'''
+    if (selection == null || selection.includesImages) {
+      final native = database.prepare(r'''
       SELECT c.id, c.title, f.value AS uri FROM provider_artifact_rows a
       JOIN conversation_rows c ON c.id = a.conversation_id
       JOIN json_each(CASE WHEN instr(a.payload, '"imageFiles":') > 0
         AND json_valid(a.payload) THEN a.payload ELSE '{}' END, '$.imageFiles') f
       WHERE a.kind='responses_turn' AND f.type='text'
-    ''')) {
-      final uri = row['uri'] as String;
-      final parts = KelivoFileUri.decodeToSegments(uri);
-      if (parts == null ||
-          parts.length != 2 ||
-          parts.first != 'images' ||
-          StorageImageKind.fromLocation('images', parts.last) !=
-              StorageImageKind.chat) {
-        continue;
-      }
-      result.chat.add(uri);
-      if (!kindsOnly) {
-        associate(uri, row['id'] as String, row['title'] as String);
+    ''');
+      try {
+        final rows = native.selectCursor();
+        while (rows.moveNext()) {
+          final row = rows.current;
+          final uri = row['uri'] as String;
+          if (selection != null && !selection.matches(uri)) continue;
+          final parts = KelivoFileUri.decodeToSegments(uri);
+          if (parts == null ||
+              parts.length != 2 ||
+              parts.first != 'images' ||
+              StorageImageKind.fromLocation('images', parts.last) !=
+                  StorageImageKind.chat) {
+            continue;
+          }
+          result.chat.add(uri);
+          if (!kindsOnly) {
+            associate(uri, row['id'] as String, row['title'] as String);
+          }
+        }
+      } finally {
+        native.close();
       }
     }
     if (kindsOnly) return result;
-    for (final row in database.select(
-      'SELECT a.path, a.thumbnail_path, a.extras_json, c.id, c.title FROM asset_rows a '
-      'JOIN message_asset_rows r ON r.asset_id = a.id '
-      'JOIN conversation_rows c ON c.id = r.conversation_id',
-    )) {
-      for (final uri in [
-        row['path'],
-        row['thumbnail_path'],
-      ].whereType<String>()) {
-        associate(uri, row['id'] as String, row['title'] as String);
+    final assets = database.prepare(
+      selection == null
+          ? 'SELECT a.path, a.thumbnail_path, c.id, c.title FROM asset_rows a '
+                'JOIN message_asset_rows r ON r.asset_id = a.id '
+                'JOIN conversation_rows c ON c.id = r.conversation_id'
+          : "SELECT a.path, a.thumbnail_path, r.conversation_id AS id, '' AS title "
+                'FROM asset_rows a CROSS JOIN message_asset_rows r ON r.asset_id = a.id '
+                'WHERE ${AttachmentLookupIndex.selectedAssets}',
+    );
+    try {
+      final rows = assets.selectCursor(
+        selection == null ? [] : [selection.keys],
+      );
+      while (rows.moveNext()) {
+        final row = rows.current;
+        for (final uri in [
+          row['path'],
+          row['thumbnail_path'],
+        ].whereType<String>()) {
+          if (selection != null && !selection.matches(uri)) continue;
+          associate(uri, row['id'] as String, row['title'] as String);
+        }
       }
+    } finally {
+      assets.close();
     }
-    for (final row in database.select(
-      'SELECT a.path, a.extras_json, g.not_before FROM asset_gc_rows g '
-      'JOIN asset_rows a ON a.id = g.asset_id',
-    )) {
-      for (final path in [
-        row['path'] as String,
-        ...assetLocalPaths(row['extras_json'] as String),
-      ]) {
-        result.pending[path] = row['not_before'] as int;
+    if (selection == null) {
+      for (final row in database.select(
+        'SELECT a.path, a.extras_json, g.not_before FROM asset_gc_rows g '
+        'JOIN asset_rows a ON a.id = g.asset_id',
+      )) {
+        for (final path in [
+          row['path'] as String,
+          ...assetLocalPaths(row['extras_json'] as String),
+        ]) {
+          result.pending[path] = row['not_before'] as int;
+        }
       }
     }
     for (final row in database.select(

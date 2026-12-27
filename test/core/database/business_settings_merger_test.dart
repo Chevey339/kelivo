@@ -629,12 +629,14 @@ void main() {
       {
         'flutter_log_enabled_v1': true,
         'display_chat_font_scale_v1': 1.4,
+        'display_code_font_size_v1': 13.6,
         'pinned_chat_ids': <String>['chat'],
       },
     );
 
     expect(merged, isNot(contains('flutter_log_enabled_v1')));
     expect(merged, isNot(contains('display_chat_font_scale_v1')));
+    expect(merged, isNot(contains('display_code_font_size_v1')));
     expect(merged, isNot(contains('pinned_chat_ids')));
     expect(merged['theme_mode_v1'], 'light');
   });

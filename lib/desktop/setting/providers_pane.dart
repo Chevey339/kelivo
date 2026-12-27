@@ -1077,7 +1077,9 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   final Set<String> _pendingModels = {};
   int _providerScopedStateEpoch = 0;
 
-  ({String model, int ms, ProviderTestFailure? failure})? _lastTest;
+  ({String model, int ms, ProviderTestFailure? failure, int route})? _lastTest;
+  int _testRoute(ProviderConfig cfg, String id) =>
+      const DeepCollectionEquality().hash(connectionTestSettings(cfg, id));
   int _testRun = 0;
 
   // Persistent controllers for provider top inputs (desktop)
@@ -1090,16 +1092,12 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   final TextEditingController _projectIdCtrl = TextEditingController();
   final TextEditingController _saJsonCtrl = TextEditingController();
   final TextEditingController _apiPathCtrl = TextEditingController();
-  final TextEditingController _balanceApiPathCtrl = TextEditingController();
-  final TextEditingController _balanceResultPathCtrl = TextEditingController();
-  final TextEditingController _balanceBodyCtrl = TextEditingController();
   final TextEditingController _providerSettingsNameCtrl =
       TextEditingController();
   final TextEditingController _proxyHostCtrl = TextEditingController();
   final TextEditingController _proxyPortCtrl = TextEditingController();
   final TextEditingController _proxyUserCtrl = TextEditingController();
   final TextEditingController _proxyPassCtrl = TextEditingController();
-  bool _balanceLoading = false;
 
   void _syncCtrl(TextEditingController c, String newText) {
     final v = c.value;
@@ -1128,25 +1126,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     _syncCtrl(_locationCtrl, cfg.location ?? '');
     _syncCtrl(_projectIdCtrl, cfg.projectId ?? '');
     _syncCtrl(_saJsonCtrl, cfg.serviceAccountJson ?? '');
-    _syncCtrl(_balanceBodyCtrl, cfg.balanceBody);
-    _syncCtrl(
-      _balanceApiPathCtrl,
-      cfg.balanceApiPath ??
-          ProviderConfig.defaultsFor(
-            widget.providerKey,
-            displayName: widget.displayName,
-          ).balanceApiPath ??
-          '/credits',
-    );
-    _syncCtrl(
-      _balanceResultPathCtrl,
-      cfg.balanceResultPath ??
-          ProviderConfig.defaultsFor(
-            widget.providerKey,
-            displayName: widget.displayName,
-          ).balanceResultPath ??
-          'data.total_usage',
-    );
   }
 
   void _syncProviderSettingsControllersFromConfig(ProviderConfig cfg) {
@@ -1265,83 +1244,12 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     _projectIdCtrl.dispose();
     _saJsonCtrl.dispose();
     _apiPathCtrl.dispose();
-    _balanceApiPathCtrl.dispose();
-    _balanceResultPathCtrl.dispose();
-    _balanceBodyCtrl.dispose();
     _providerSettingsNameCtrl.dispose();
     _proxyHostCtrl.dispose();
     _proxyPortCtrl.dispose();
     _proxyUserCtrl.dispose();
     _proxyPassCtrl.dispose();
     super.dispose();
-  }
-
-  Future<String?> _inputDialog(
-    BuildContext context, {
-    required String title,
-    required String hint,
-  }) async {
-    final ctrl = TextEditingController();
-    String? result;
-    await showDialog<String>(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => Dialog(
-        backgroundColor: context.overlaySurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: AppFontWeights.emphasis,
-                        ),
-                      ),
-                    ),
-                    _IconBtn(
-                      icon: lucide.Lucide.X,
-                      onTap: () => Navigator.of(ctx).maybePop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: ctrl,
-                  autofocus: true,
-                  style: TextStyle(fontSize: 13),
-                  decoration: _inputDecoration(ctx).copyWith(hintText: hint),
-                  onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: _DeskIosButton(
-                    label: AppLocalizations.of(
-                      context,
-                    )!.assistantEditEmojiDialogSave,
-                    filled: true,
-                    dense: true,
-                    onTap: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ).then((v) => result = v);
-    return (result ?? '').trim().isEmpty ? null : result!.trim();
   }
 
   @override
@@ -1370,14 +1278,31 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
 
     if (cfg.isOAuth) return _buildOAuthDetails(context, cfg, groups);
 
+    final subscription =
+        cfg.balanceMode == BalanceMode.automatic &&
+        cfg.quotaVendor?.subscription == true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ..._buildHeader(context, cfg),
+        ..._buildHeader(
+          context,
+          cfg,
+          showBalance: cfg.balanceEnabled && !subscription,
+        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
+              if (cfg.balanceEnabled && subscription) ...[
+                ProviderBalanceBadge(
+                  providerKey: widget.providerKey,
+                  displayName: widget.displayName,
+                  layout: ProviderBalanceLayout.detail,
+                  showManualResultWhenDisabled: true,
+                  onSettings: () => _showProviderSettingsDialog(context),
+                ),
+                const SizedBox(height: 10),
+              ],
               // Partner info banners
               if (widget.providerKey.toLowerCase() == 'siliconflow') ...[
                 Container(
@@ -1574,7 +1499,8 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                         bold: true,
                       ),
                     ),
-                    if (_lastTest case final result?) ...[
+                    if (_lastTest case final result?
+                        when result.route == _testRoute(cfg, result.model)) ...[
                       Flexible(
                         flex: 4,
                         child: _lastTestResult(context, cfg, result),
@@ -2043,6 +1969,27 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                         ),
                       ),
                       const SizedBox(width: 6),
+                      if (!_isDetecting &&
+                          cfg.supportsChatProtocols &&
+                          _selectedModels.any(
+                            (id) =>
+                                ModelSpecResolver.instance.spec(cfg, id).type ==
+                                ModelType.chat,
+                          ))
+                        Builder(
+                          builder: (anchor) => Tooltip(
+                            message: l10n.modelApiProtocol,
+                            child: _IconBtn(
+                              icon: LucideIcons.plug,
+                              onTap: () => showBatchProtocols(
+                                anchor,
+                                cfg,
+                                _selectedModels,
+                                onApplied: _exitSelectionMode,
+                              ),
+                            ),
+                          ),
+                        ),
                       Tooltip(
                         message: l10n.providerDetailPageUseStreamingLabel,
                         child: GestureDetector(
@@ -2268,7 +2215,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     );
   }
 
-  List<Widget> _buildHeader(BuildContext context, ProviderConfig cfg) {
+  List<Widget> _buildHeader(
+    BuildContext context,
+    ProviderConfig cfg, {
+    bool showBalance = false,
+  }) {
     final cs = Theme.of(context).colorScheme;
     final sp = context.read<SettingsProvider>();
     return [
@@ -2325,18 +2276,20 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                         providerKey: widget.providerKey,
                       ),
                     ),
-                    if (cfg.balanceEnabled == true) ...[
+                    if (showBalance) ...[
                       const SizedBox(width: 8),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 120),
                         child: ProviderBalanceBadge(
                           providerKey: widget.providerKey,
                           displayName: widget.displayName,
+                          layout: ProviderBalanceLayout.header,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: AppFontWeights.emphasis,
                           ),
                           color: cs.primary,
+                          iconSize: 14,
                         ),
                       ),
                     ],
@@ -2536,91 +2489,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
     );
   }
 
-  void _syncControllerText(TextEditingController controller, String value) {
-    if (controller.text == value) return;
-    controller.value = TextEditingValue(
-      text: value,
-      selection: TextSelection.collapsed(offset: value.length),
-    );
-  }
-
-  Future<void> _resetProviderBalance(String providerKey) async {
-    if (!mounted || providerKey != widget.providerKey) return;
-
-    final defaults = ProviderConfig.defaultsFor(
-      providerKey,
-      displayName: widget.displayName,
-    );
-    final apiPath = defaults.balanceApiPath ?? '';
-    final resultPath = defaults.balanceResultPath ?? '';
-    _syncControllerText(_balanceBodyCtrl, defaults.balanceBody);
-    _syncControllerText(_balanceApiPathCtrl, apiPath);
-    _syncControllerText(_balanceResultPathCtrl, resultPath);
-    final settings = context.read<SettingsProvider>();
-    final old = settings.getProviderConfig(
-      providerKey,
-      defaultName: widget.displayName,
-    );
-    await settings.setProviderConfig(
-      providerKey,
-      old.copyWith(
-        balanceEnabled: defaults.balanceEnabled ?? false,
-        balanceApiPath: apiPath.trim(),
-        balanceResultPath: resultPath.trim(),
-        balanceMethod: defaults.balanceMethod,
-        balanceHeaders: defaults.balanceHeaders,
-        balanceBody: defaults.balanceBody,
-        balanceRefreshInterval: null,
-        balanceRefreshOnReply: null,
-      ),
-    );
-  }
-
-  Future<void> _queryProviderBalance(BuildContext context) async {
-    if (_balanceLoading) return;
-    final sp = context.read<SettingsProvider>();
-    final l10n = AppLocalizations.of(context)!;
-    final providerKey = widget.providerKey;
-    setState(() {
-      _balanceLoading = true;
-    });
-    try {
-      final old = sp.getProviderConfig(
-        providerKey,
-        defaultName: widget.displayName,
-      );
-      final updated = old.copyWith(
-        balanceApiPath: _balanceApiPathCtrl.text.trim(),
-        balanceResultPath: _balanceResultPathCtrl.text.trim(),
-        balanceBody: _balanceBodyCtrl.text,
-      );
-      await sp.setProviderConfig(providerKey, updated);
-      if (!mounted || !context.mounted || providerKey != widget.providerKey) {
-        return;
-      }
-      final value = await sp.balanceRefresh.forProvider(providerKey).query();
-      if (!mounted || providerKey != widget.providerKey) return;
-      if (context.mounted) {
-        showAppSnackBar(
-          context,
-          message: l10n.providerDetailPageBalanceResult(value),
-          type: NotificationType.success,
-        );
-      }
-    } catch (e) {
-      if (!mounted || providerKey != widget.providerKey) return;
-      if (context.mounted) {
-        showAppSnackBar(
-          context,
-          message: l10n.providerDetailPageBalanceError(e.toString()),
-          type: NotificationType.error,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _balanceLoading = false);
-    }
-  }
-
   InputDecoration _proxyInputDecoration(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return InputDecoration(
@@ -2690,33 +2558,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                   providerKey,
                   defaultName: widget.displayName,
                 );
-                // IME-friendly sync: avoid overwriting while composing
-                void syncCtrl(TextEditingController ctrl, String text) {
-                  final v = ctrl.value;
-                  if (v.composing.isValid) return;
-                  if (ctrl.text != text) {
-                    ctrl.value = TextEditingValue(
-                      text: text,
-                      selection: TextSelection.collapsed(offset: text.length),
-                    );
-                  }
-                }
-
-                final balanceDefaults = ProviderConfig.defaultsFor(
-                  widget.providerKey,
-                  displayName: widget.displayName,
-                );
-                syncCtrl(_balanceBodyCtrl, cfgNow.balanceBody);
-                syncCtrl(
-                  _balanceApiPathCtrl,
-                  cfgNow.balanceApiPath ?? balanceDefaults.balanceApiPath ?? '',
-                );
-                syncCtrl(
-                  _balanceResultPathCtrl,
-                  cfgNow.balanceResultPath ??
-                      balanceDefaults.balanceResultPath ??
-                      '',
-                );
                 final kindNow =
                     cfgNow.providerType ??
                     ProviderConfig.classify(
@@ -2726,7 +2567,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                 final multiNow = cfgNow.multiKeyEnabled ?? false;
                 final respNow = cfgNow.useResponseApi ?? false;
                 final vertexNow = cfgNow.vertexAI ?? false;
-                final balanceEnabledNow = cfgNow.balanceEnabled ?? false;
+
                 final proxyEnabledNow = cfgNow.proxyEnabled ?? false;
                 final proxyTypeNow = ProviderConfig.resolveProxyType(
                   cfgNow.proxyType,
@@ -3216,223 +3057,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                 ),
                                 const SizedBox(height: 4),
                               ],
-                              row(
-                                l10n.providerDetailPageBalanceInfo,
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: IosSwitch(
-                                    key: const ValueKey(
-                                      'provider-balance-enabled',
-                                    ),
-                                    value: balanceEnabledNow,
-                                    onChanged: (v) async {
-                                      final old = spWatch.getProviderConfig(
-                                        widget.providerKey,
-                                        defaultName: widget.displayName,
-                                      );
-                                      await spWatch.setProviderConfig(
-                                        widget.providerKey,
-                                        old.copyWith(balanceEnabled: v),
-                                      );
-                                      if (mounted) setState(() {});
-                                    },
-                                  ),
-                                ),
-                              ),
-                              ProviderBalanceRefreshSettings(
-                                providerKey: widget.providerKey,
+                              ProviderBalanceForm(
+                                key: ValueKey(providerKey),
+                                providerKey: providerKey,
                                 providerDisplayName: widget.displayName,
                                 desktopRow: row,
-                              ),
-                              AnimatedCrossFade(
-                                firstChild: const SizedBox.shrink(),
-                                secondChild: Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (!cfgNow.isFal)
-                                        row(
-                                          l10n.providerDetailPageBalanceApiPathLabel,
-                                          TextField(
-                                            key: const ValueKey(
-                                              'provider-balance-api-path',
-                                            ),
-                                            controller: _balanceApiPathCtrl,
-                                            style: TextStyle(fontSize: 13),
-                                            decoration: _proxyInputDecoration(
-                                              ctx,
-                                            ),
-                                            onChanged: (_) async {
-                                              if (_balanceApiPathCtrl
-                                                  .value
-                                                  .composing
-                                                  .isValid) {
-                                                return;
-                                              }
-                                              final old = spWatch
-                                                  .getProviderConfig(
-                                                    widget.providerKey,
-                                                    defaultName:
-                                                        widget.displayName,
-                                                  );
-                                              await spWatch.setProviderConfig(
-                                                widget.providerKey,
-                                                old.copyWith(
-                                                  balanceApiPath:
-                                                      _balanceApiPathCtrl.text
-                                                          .trim(),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      const SizedBox(height: 12),
-                                      ProviderBalanceRequestEditor(
-                                        fal: cfgNow.isFal,
-                                        method: cfgNow.balanceMethod,
-                                        headers: cfgNow.balanceHeaders,
-                                        bodyController: _balanceBodyCtrl,
-                                        onMethodChanged: (value) async {
-                                          final old = spWatch.getProviderConfig(
-                                            widget.providerKey,
-                                          );
-                                          await spWatch.setProviderConfig(
-                                            widget.providerKey,
-                                            old.copyWith(balanceMethod: value),
-                                          );
-                                        },
-                                        onHeadersChanged: (headers) async {
-                                          final old = spWatch.getProviderConfig(
-                                            widget.providerKey,
-                                          );
-                                          await spWatch.setProviderConfig(
-                                            widget.providerKey,
-                                            old.copyWith(
-                                              balanceHeaders: headers,
-                                            ),
-                                          );
-                                        },
-                                        onBodyChanged: (_) async {
-                                          final old = spWatch.getProviderConfig(
-                                            widget.providerKey,
-                                          );
-                                          await spWatch.setProviderConfig(
-                                            widget.providerKey,
-                                            old.copyWith(
-                                              balanceBody:
-                                                  _balanceBodyCtrl.text,
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                      const SizedBox(height: 4),
-                                      if (!cfgNow.isFal)
-                                        row(
-                                          l10n.providerDetailPageBalanceResultPathLabel,
-                                          TextField(
-                                            key: const ValueKey(
-                                              'provider-balance-result-path',
-                                            ),
-                                            controller: _balanceResultPathCtrl,
-                                            style: TextStyle(fontSize: 13),
-                                            decoration:
-                                                _proxyInputDecoration(
-                                                  ctx,
-                                                ).copyWith(
-                                                  helperText: l10n
-                                                      .providerDetailPageBalanceResultPathHint(
-                                                        'data.quota / 500000',
-                                                      ),
-                                                  helperMaxLines: 3,
-                                                ),
-                                            onChanged: (_) async {
-                                              if (_balanceResultPathCtrl
-                                                  .value
-                                                  .composing
-                                                  .isValid) {
-                                                return;
-                                              }
-                                              final old = spWatch
-                                                  .getProviderConfig(
-                                                    widget.providerKey,
-                                                    defaultName:
-                                                        widget.displayName,
-                                                  );
-                                              await spWatch.setProviderConfig(
-                                                widget.providerKey,
-                                                old.copyWith(
-                                                  balanceResultPath:
-                                                      _balanceResultPathCtrl
-                                                          .text
-                                                          .trim(),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      const SizedBox(height: 4),
-                                      row(
-                                        l10n.providerDetailPageBalanceTitle,
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.end,
-                                          children: [
-                                            Flexible(
-                                              child: Align(
-                                                alignment:
-                                                    Alignment.centerRight,
-                                                child: ConstrainedBox(
-                                                  constraints:
-                                                      const BoxConstraints(
-                                                        minWidth: 72,
-                                                        maxWidth: 120,
-                                                      ),
-                                                  child: ProviderBalanceBadge(
-                                                    providerKey:
-                                                        widget.providerKey,
-                                                    displayName:
-                                                        widget.displayName,
-                                                    color: cs.primary,
-                                                    showManualResultWhenDisabled:
-                                                        true,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Tooltip(
-                                              message: _balanceLoading
-                                                  ? l10n.providerDetailPageBalanceQuerying
-                                                  : l10n.providerDetailPageBalanceQueryButton,
-                                              child: _IconBtn(
-                                                icon: _balanceLoading
-                                                    ? lucide.Lucide.Loader
-                                                    : lucide.Lucide.RefreshCw,
-                                                color: cs.primary,
-                                                onTap: () =>
-                                                    _queryProviderBalance(
-                                                      context,
-                                                    ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      ProviderBalanceResetButton(
-                                        onConfirmed: () =>
-                                            _resetProviderBalance(providerKey),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                crossFadeState: balanceEnabledNow
-                                    ? CrossFadeState.showSecond
-                                    : CrossFadeState.showFirst,
-                                duration: const Duration(milliseconds: 180),
-                                sizeCurve: Curves.easeOutCubic,
                               ),
                               const SizedBox(height: 4),
                               if (_isAihubmix(cfgNow))
@@ -3471,6 +3100,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                     ],
                                   ),
                                 ),
+                              ProtocolHint(cfgNow),
                               if (supportsClaudePromptCaching) ...[
                                 const SizedBox(height: 4),
                                 row(
@@ -4021,692 +3651,19 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   }
 
   bool _supportsClaudePromptCaching(ProviderConfig cfg, ProviderKind kind) {
-    return kind == ProviderKind.claude ||
+    return cfg.hasClaudeModels ||
+        kind == ProviderKind.claude ||
         (kind == ProviderKind.openai && _isOpenRouter(cfg));
   }
 
-  Future<void> _showMultiKeyDialog(BuildContext context) async {
-    final cs = Theme.of(context).colorScheme;
-    final sp = context.read<SettingsProvider>();
-    final l10n = AppLocalizations.of(context)!;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) {
-        final listCtrl = ScrollController();
-        Future<void> saveStrategy(LoadBalanceStrategy s) async {
-          final old = sp.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final km = (old.keyManagement ?? const KeyManagementConfig())
-              .copyWith(strategy: s);
-          await sp.setProviderConfig(
-            widget.providerKey,
-            old.copyWith(keyManagement: km),
-          );
-        }
-
-        // addKeys defined below after detection helpers
-        // Persisted state across inner StatefulBuilder rebuilds
-        String? detectModelId;
-        bool detecting = false;
-        String? testingKeyId;
-        StateSetter? setDRef;
-
-        Future<void> pickDetectModel(BuildContext dctx) async {
-          final sel = await showModelSelector(
-            dctx,
-            limitProviderKey: widget.providerKey,
-            initialProviderKey: detectModelId == null
-                ? null
-                : widget.providerKey,
-            initialModelId: detectModelId,
-          );
-          if (sel != null) {
-            detectModelId = sel.modelId;
-            setDRef?.call(() {});
-          }
-        }
-
-        Future<void> testSingleKey(
-          ProviderConfig baseCfg,
-          String modelId,
-          ApiKeyConfig key,
-        ) async {
-          // Force using the specific key by disabling multi-key selection
-          final cfg2 = baseCfg.copyWith(
-            apiKey: key.key,
-            multiKeyEnabled: false,
-            apiKeys: const [],
-          );
-          await ProviderManager.testConnection(cfg2, modelId);
-        }
-
-        Future<void> testKeysAndSave(
-          BuildContext dctx,
-          List<ApiKeyConfig> fullList,
-          List<ApiKeyConfig> toTest,
-          String modelId,
-        ) async {
-          final settings = dctx.read<SettingsProvider>();
-          final base = settings.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final out = List<ApiKeyConfig>.from(fullList);
-          for (int i = 0; i < toTest.length; i++) {
-            final k = toTest[i];
-            bool ok = true;
-            try {
-              await testSingleKey(base, modelId, k);
-            } catch (_) {
-              ok = false;
-            }
-            final idx = out.indexWhere((e) => e.id == k.id);
-            if (idx >= 0) {
-              out[idx] = k.copyWith(
-                status: ok ? ApiKeyStatus.active : ApiKeyStatus.error,
-                usage: k.usage.copyWith(
-                  totalRequests: k.usage.totalRequests + 1,
-                  successfulRequests: k.usage.successfulRequests + (ok ? 1 : 0),
-                  failedRequests: k.usage.failedRequests + (ok ? 0 : 1),
-                  consecutiveFailures: ok
-                      ? 0
-                      : (k.usage.consecutiveFailures + 1),
-                  lastUsed: DateTime.now().millisecondsSinceEpoch,
-                ),
-                lastError: ok ? null : 'Test failed',
-                updatedAt: DateTime.now().millisecondsSinceEpoch,
-              );
-            }
-            await Future.delayed(const Duration(milliseconds: 120));
-          }
-          await settings.setProviderConfig(
-            widget.providerKey,
-            base.copyWith(apiKeys: out),
-          );
-        }
-
-        Future<void> detectAll(BuildContext dctx) async {
-          if (detecting) return;
-          final settings = dctx.read<SettingsProvider>();
-          final cfgX = settings.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final models = cfgX.models;
-          if (detectModelId == null) {
-            if (models.isEmpty) {
-              showAppSnackBar(
-                dctx,
-                message: AppLocalizations.of(dctx)!.multiKeyPagePleaseAddModel,
-                type: NotificationType.warning,
-              );
-              return;
-            }
-            detectModelId = models.first;
-          }
-          detecting = true;
-          setDRef?.call(() {});
-          try {
-            final list = List<ApiKeyConfig>.from(
-              cfgX.apiKeys ?? const <ApiKeyConfig>[],
-            );
-            await testKeysAndSave(dctx, list, list, detectModelId!);
-          } finally {
-            detecting = false;
-            setDRef?.call(() {});
-          }
-        }
-
-        Future<void> detectOnly(BuildContext dctx, List<String> keys) async {
-          final settings = dctx.read<SettingsProvider>();
-          final cfgX = settings.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final models = cfgX.models;
-          if (detectModelId == null) {
-            if (models.isEmpty) {
-              showAppSnackBar(
-                dctx,
-                message: AppLocalizations.of(dctx)!.multiKeyPagePleaseAddModel,
-                type: NotificationType.warning,
-              );
-              return;
-            }
-            detectModelId = models.first;
-          }
-          final list = List<ApiKeyConfig>.from(
-            cfgX.apiKeys ?? const <ApiKeyConfig>[],
-          );
-          final toTest = list.where((e) => keys.contains(e.key)).toList();
-          await testKeysAndSave(dctx, list, toTest, detectModelId!);
-        }
-
-        Future<void> detectOne(BuildContext dctx, ApiKeyConfig key) async {
-          if (detecting || testingKeyId != null) return;
-          final settings = dctx.read<SettingsProvider>();
-          final cfgX = settings.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final models = cfgX.models;
-          if (detectModelId == null) {
-            if (models.isEmpty) {
-              showAppSnackBar(
-                dctx,
-                message: AppLocalizations.of(dctx)!.multiKeyPagePleaseAddModel,
-                type: NotificationType.warning,
-              );
-              return;
-            }
-            detectModelId = models.first;
-          }
-          testingKeyId = key.id;
-          setDRef?.call(() {});
-          try {
-            final list = List<ApiKeyConfig>.from(
-              cfgX.apiKeys ?? const <ApiKeyConfig>[],
-            );
-            final toTest = list.where((e) => e.id == key.id).toList();
-            await testKeysAndSave(dctx, list, toTest, detectModelId!);
-          } finally {
-            testingKeyId = null;
-            setDRef?.call(() {});
-          }
-        }
-
-        Future<void> deleteAllErrorKeys(BuildContext dctx) async {
-          final settings = dctx.read<SettingsProvider>();
-          final cfgX = settings.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          final keys = List<ApiKeyConfig>.from(
-            cfgX.apiKeys ?? const <ApiKeyConfig>[],
-          );
-          final errorKeys = keys
-              .where((e) => e.status == ApiKeyStatus.error)
-              .toList();
-          if (errorKeys.isEmpty) return;
-          final l10nX = AppLocalizations.of(dctx)!;
-          final csX = Theme.of(dctx).colorScheme;
-          final ok = await showDialog<bool>(
-            context: dctx,
-            builder: (ctx2) => AlertDialog(
-              title: Text(l10nX.multiKeyPageDeleteErrorsConfirmTitle),
-              content: Text(l10nX.multiKeyPageDeleteErrorsConfirmContent),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx2).pop(false),
-                  child: Text(l10nX.multiKeyPageCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(ctx2).pop(true),
-                  style: TextButton.styleFrom(foregroundColor: csX.error),
-                  child: Text(l10nX.multiKeyPageDelete),
-                ),
-              ],
-            ),
-          );
-          if (ok != true) return;
-          final remain = keys
-              .where((e) => e.status != ApiKeyStatus.error)
-              .toList();
-          await settings.setProviderConfig(
-            widget.providerKey,
-            cfgX.copyWith(apiKeys: remain),
-          );
-          if (!dctx.mounted) return;
-          showAppSnackBar(
-            dctx,
-            message: l10nX.multiKeyPageDeletedErrorsSnackbar(errorKeys.length),
-            type: NotificationType.success,
-          );
-          setDRef?.call(() {});
-        }
-
-        Future<ApiKeyConfig?> showEditKeyDialog(
-          BuildContext dctx,
-          ApiKeyConfig k,
-        ) async {
-          final cs2 = Theme.of(dctx).colorScheme;
-          final l10n2 = AppLocalizations.of(dctx)!;
-          final aliasCtrl = TextEditingController(text: k.name ?? '');
-          final keyCtrl = TextEditingController(text: k.key);
-          final priCtrl = TextEditingController(text: k.priority.toString());
-          final res = await showDialog<ApiKeyConfig?>(
-            context: dctx,
-            barrierDismissible: true,
-            builder: (c2) => Dialog(
-              backgroundColor: cs2.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 24,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: StatefulBuilder(
-                  builder: (cc, setCC) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          height: 44,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    l10n2.multiKeyPageEdit,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: AppFontWeights.emphasis,
-                                    ),
-                                  ),
-                                ),
-                                _IconBtn(
-                                  icon: lucide.Lucide.X,
-                                  onTap: () => Navigator.of(c2).maybePop(),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Divider(
-                          height: 1,
-                          thickness: 0.5,
-                          color: cs2.outlineVariant.withValues(alpha: 0.12),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _sectionLabel(cc, l10n2.multiKeyPageAlias),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: aliasCtrl,
-                                style: TextStyle(fontSize: 13),
-                                decoration: _inputDecoration(cc),
-                              ),
-                              const SizedBox(height: 12),
-                              _sectionLabel(cc, l10n2.multiKeyPageKey),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: keyCtrl,
-                                style: TextStyle(fontSize: 13),
-                                decoration: _inputDecoration(cc),
-                              ),
-                              const SizedBox(height: 12),
-                              _sectionLabel(cc, l10n2.multiKeyPagePriority),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: priCtrl,
-                                style: TextStyle(fontSize: 13),
-                                decoration: _inputDecoration(
-                                  cc,
-                                ).copyWith(hintText: '1-10'),
-                              ),
-                              const SizedBox(height: 14),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: _DeskIosButton(
-                                  label: l10n2.multiKeyPageEdit,
-                                  filled: true,
-                                  onTap: () {
-                                    final p =
-                                        int.tryParse(priCtrl.text.trim()) ??
-                                        k.priority;
-                                    final clamped = p.clamp(1, 10);
-                                    Navigator.of(c2).pop(
-                                      k.copyWith(
-                                        name: aliasCtrl.text.trim().isEmpty
-                                            ? null
-                                            : aliasCtrl.text.trim(),
-                                        key: keyCtrl.text.trim(),
-                                        priority: clamped,
-                                        updatedAt: DateTime.now()
-                                            .millisecondsSinceEpoch,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          );
-          return res;
-        }
-
-        // Define addKeys now that helpers are in scope
-        Future<void> addKeys(BuildContext c) async {
-          final text = await _inputDialog(
-            c,
-            title: l10n.multiKeyPageAdd,
-            hint: l10n.multiKeyPageAddHint,
-          );
-          if (text == null || text.trim().isEmpty) return;
-          final parts = text
-              .split(RegExp(r'[\s,]+'))
-              .map((e) => e.trim())
-              .where((e) => e.isNotEmpty)
-              .toList();
-          if (parts.isEmpty) return;
-          final existing =
-              sp
-                  .getProviderConfig(
-                    widget.providerKey,
-                    defaultName: widget.displayName,
-                  )
-                  .apiKeys ??
-              const <ApiKeyConfig>[];
-          final existingSet = existing.map((e) => e.key.trim()).toSet();
-          final list = List<ApiKeyConfig>.from(existing);
-          final uniqueAdded = <String>[];
-          for (final k in parts) {
-            if (!existingSet.contains(k)) {
-              list.add(ApiKeyConfig.create(k));
-              uniqueAdded.add(k);
-            }
-          }
-          final old = sp.getProviderConfig(
-            widget.providerKey,
-            defaultName: widget.displayName,
-          );
-          await sp.setProviderConfig(
-            widget.providerKey,
-            old.copyWith(apiKeys: list, multiKeyEnabled: true),
-          );
-          if (!c.mounted) return;
-          if (uniqueAdded.isNotEmpty) {
-            showAppSnackBar(
-              c,
-              message: l10n.multiKeyPageImportedSnackbar(uniqueAdded.length),
-              type: NotificationType.success,
-            );
-            await detectOnly(c, uniqueAdded);
-          } else {
-            showAppSnackBar(c, message: l10n.multiKeyPageImportedSnackbar(0));
-          }
-        }
-
-        return Dialog(
-          backgroundColor: context.overlaySurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 24,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680, maxHeight: 620),
-            child: StatefulBuilder(
-              builder: (dctx, setD) {
-                setDRef = setD;
-                ProviderConfig cfg2 = sp.getProviderConfig(
-                  widget.providerKey,
-                  defaultName: widget.displayName,
-                );
-                final keyList = List<ApiKeyConfig>.from(
-                  cfg2.apiKeys ?? const <ApiKeyConfig>[],
-                );
-                final currentStrat =
-                    cfg2.keyManagement?.strategy ??
-                    LoadBalanceStrategy.roundRobin;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: 44,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.multiKeyPageTitle,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: AppFontWeights.emphasis,
-                                ),
-                              ),
-                            ),
-                            // Delete all error keys
-                            Tooltip(
-                              message: l10n.multiKeyPageDeleteErrorsTooltip,
-                              child: _IconBtn(
-                                icon: lucide.Lucide.Trash2,
-                                onTap: () => deleteAllErrorKeys(dctx),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            // Detect / test all keys
-                            if (detecting)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: cs.primary,
-                                  ),
-                                ),
-                              )
-                            else
-                              Tooltip(
-                                message: l10n.multiKeyPageDetect,
-                                child: _IconBtn(
-                                  icon: lucide.Lucide.HeartPulse,
-                                  onTap: () => detectAll(dctx),
-                                  onLongPress: () => pickDetectModel(dctx),
-                                ),
-                              ),
-                            const SizedBox(width: 6),
-                            _IconBtn(
-                              icon: lucide.Lucide.X,
-                              onTap: () => Navigator.of(ctx).maybePop(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Divider(
-                      height: 1,
-                      thickness: 0.5,
-                      color: cs.outlineVariant.withValues(alpha: 0.12),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              l10n.multiKeyPageStrategyTitle,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: cs.onSurface.withValues(alpha: 0.9),
-                                fontWeight: AppFontWeights.semibold,
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 220,
-                            child: _StrategyDropdown(
-                              value: currentStrat,
-                              onChanged: (s) async {
-                                await saveStrategy(s);
-                                setD(() {});
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Scrollbar(
-                        thumbVisibility: true,
-                        controller: listCtrl,
-                        child: ListView(
-                          controller: listCtrl,
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          children: [
-                            _DesktopIosSectionCard(
-                              children: [
-                                if (keyList.isEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        AppLocalizations.of(
-                                          context,
-                                        )!.multiKeyPageNoKeys,
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  for (int i = 0; i < keyList.length; i++)
-                                    _DesktopKeyRow(
-                                      keyConfig: keyList[i],
-                                      showDivider: false,
-                                      onToggle: (v) async {
-                                        final old = sp.getProviderConfig(
-                                          widget.providerKey,
-                                          defaultName: widget.displayName,
-                                        );
-                                        final list = List<ApiKeyConfig>.from(
-                                          old.apiKeys ?? const <ApiKeyConfig>[],
-                                        );
-                                        final idx = list.indexWhere(
-                                          (e) => e.id == keyList[i].id,
-                                        );
-                                        if (idx >= 0) {
-                                          list[idx] = keyList[i].copyWith(
-                                            isEnabled: v,
-                                            updatedAt: DateTime.now()
-                                                .millisecondsSinceEpoch,
-                                          );
-                                        }
-                                        await sp.setProviderConfig(
-                                          widget.providerKey,
-                                          old.copyWith(apiKeys: list),
-                                        );
-                                        setD(() {});
-                                      },
-                                      onEdit: () async {
-                                        final updated = await showEditKeyDialog(
-                                          dctx,
-                                          keyList[i],
-                                        );
-                                        if (updated == null) return;
-                                        if (!dctx.mounted) return;
-                                        // Prevent duplicate keys
-                                        final latest = sp.getProviderConfig(
-                                          widget.providerKey,
-                                          defaultName: widget.displayName,
-                                        );
-                                        final list = List<ApiKeyConfig>.from(
-                                          latest.apiKeys ??
-                                              const <ApiKeyConfig>[],
-                                        );
-                                        final dup = list.any(
-                                          (e) =>
-                                              e.id != keyList[i].id &&
-                                              e.key.trim() ==
-                                                  updated.key.trim(),
-                                        );
-                                        if (dup) {
-                                          showAppSnackBar(
-                                            dctx,
-                                            message: AppLocalizations.of(
-                                              dctx,
-                                            )!.multiKeyPageDuplicateKeyWarning,
-                                            type: NotificationType.warning,
-                                          );
-                                          return;
-                                        }
-                                        final idx = list.indexWhere(
-                                          (e) => e.id == keyList[i].id,
-                                        );
-                                        if (idx >= 0) list[idx] = updated;
-                                        await sp.setProviderConfig(
-                                          widget.providerKey,
-                                          latest.copyWith(apiKeys: list),
-                                        );
-                                        setD(() {});
-                                      },
-                                      onTest: () => detectOne(dctx, keyList[i]),
-                                      testing: testingKeyId == keyList[i].id,
-                                      onDelete: () async {
-                                        final old = sp.getProviderConfig(
-                                          widget.providerKey,
-                                          defaultName: widget.displayName,
-                                        );
-                                        final list = List<ApiKeyConfig>.from(
-                                          old.apiKeys ?? const <ApiKeyConfig>[],
-                                        );
-                                        final idx = list.indexWhere(
-                                          (e) => e.id == keyList[i].id,
-                                        );
-                                        if (idx >= 0) {
-                                          list.removeAt(idx);
-                                          await sp.setProviderConfig(
-                                            widget.providerKey,
-                                            old.copyWith(apiKeys: list),
-                                          );
-                                          setD(() {});
-                                        }
-                                      },
-                                    ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          _DeskIosButton(
-                            label: l10n.multiKeyPageAdd,
-                            filled: false,
-                            onTap: () => addKeys(dctx),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Future<void> _showMultiKeyDialog(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (_) => MultiKeyManagerPage(
+      providerKey: widget.providerKey,
+      providerDisplayName: widget.displayName,
+      desktop: true,
+    ),
+  );
 
   // Replaced with desktop centered dialog: showModelFetchDialog
 
@@ -4726,11 +3683,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
   Widget _lastTestResult(
     BuildContext context,
     ProviderConfig cfg,
-    ({String model, int ms, ProviderTestFailure? failure}) result,
+    ({String model, int ms, ProviderTestFailure? failure, int route}) result,
   ) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final name = ModelSpecResolver.instance.spec(cfg, result.model).displayName;
+    final name = modelRouteLabel(cfg, result.model);
     final failure = result.failure;
     final status = failure == null
         ? l10n.providerDetailPageTestSuccessMessage
@@ -4869,6 +3826,11 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
           if (model == null || !mounted || widget.providerKey != provider) {
             return;
           }
+          final labels = AppLocalizations.of(ctx);
+          final route = _testRoute(
+            _settings.getProviderConfig(provider),
+            model,
+          );
           final run = ++_testRun;
           bool current() => mounted && run == _testRun;
           final stopwatch = Stopwatch()..start();
@@ -4904,12 +3866,17 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
           } catch (e) {
             if (!current()) return;
             state = _TestState.error;
-            failure = ProviderTestFailure(e);
+            failure = ProviderTestFailure(e, labels);
           } finally {
             stopwatch.stop();
           }
           setState(
-            () => _lastTest = (model: model, ms: latencyMs, failure: failure),
+            () => _lastTest = (
+              model: model,
+              ms: latencyMs,
+              failure: failure,
+              route: route,
+            ),
           );
           if (ctx.mounted) (ctx).markNeedsBuild();
         }
@@ -4921,7 +3888,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
         );
         final modelName = modelId == null
             ? l10n.providerDetailPageSelectModelButton
-            : ModelSpecResolver.instance.spec(testConfig, modelId).displayName;
+            : modelRouteLabel(testConfig, modelId);
         final canTest = modelId != null && state != _TestState.loading;
         String message;
         Color color;
@@ -5071,6 +4038,18 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                   : AppFontWeights.semibold,
                             ),
                           ),
+                        ),
+                      if (state == _TestState.error && modelId != null)
+                        ProtocolFailureHint(
+                          testConfig,
+                          modelId,
+                          onReset: () {
+                            if (mounted) this.setState(() => _lastTest = null);
+                            setState(() {
+                              state = _TestState.idle;
+                              failure = null;
+                            });
+                          },
                         ),
                       if (state != _TestState.idle)
                         ProviderTestDetails(
@@ -5469,7 +4448,10 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
         if (mounted && detectionEpoch == _providerScopedStateEpoch) {
           setState(() {
             _detectionResults[modelId] = false;
-            _detectionErrorMessages[modelId] = e.toString();
+            _detectionErrorMessages[modelId] = ProviderTestFailure(
+              e,
+              AppLocalizations.of(context),
+            ).inlineReason;
           });
         }
       }
@@ -5617,133 +4599,6 @@ class _ProviderTypeDropdownState extends State<_ProviderTypeDropdown> {
   }
 }
 
-class _StrategyDropdown extends StatefulWidget {
-  const _StrategyDropdown({required this.value, required this.onChanged});
-  final LoadBalanceStrategy value;
-  final ValueChanged<LoadBalanceStrategy> onChanged;
-  @override
-  State<_StrategyDropdown> createState() => _StrategyDropdownState();
-}
-
-class _StrategyDropdownState extends State<_StrategyDropdown> {
-  bool _hover = false;
-  bool _open = false;
-  final GlobalKey _key = GlobalKey();
-  final LayerLink _link = LayerLink();
-  OverlayEntry? _entry;
-
-  void _close() {
-    _entry?.remove();
-    _entry = null;
-    if (mounted) setState(() => _open = false);
-  }
-
-  void _openMenu() {
-    if (_entry != null) return;
-    final rb = _key.currentContext?.findRenderObject() as RenderBox?;
-    if (rb == null) return;
-    final size = rb.size;
-    final triggerW = size.width;
-    String labelFor(LoadBalanceStrategy s) =>
-        s == LoadBalanceStrategy.roundRobin
-        ? AppLocalizations.of(context)!.multiKeyPageStrategyRoundRobin
-        : AppLocalizations.of(context)!.multiKeyPageStrategyRandom;
-    final entries = [
-      LoadBalanceStrategy.roundRobin,
-      LoadBalanceStrategy.random,
-    ];
-    _entry = OverlayEntry(
-      builder: (ctx) {
-        final cs = Theme.of(ctx).colorScheme;
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _close,
-                child: const SizedBox.expand(),
-              ),
-            ),
-            CompositedTransformFollower(
-              link: _link,
-              showWhenUnlinked: false,
-              offset: Offset(0, size.height + 6),
-              child: Material(
-                color: Colors.transparent,
-                child: Container(
-                  constraints: BoxConstraints(
-                    minWidth: triggerW,
-                    maxWidth: triggerW,
-                  ),
-                  decoration: BoxDecoration(
-                    color: ctx.appColors.surfaceCard,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: cs.outlineVariant.withValues(alpha: 0.12),
-                      width: 0.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: cs.shadow.withValues(alpha: 0.05),
-                        blurRadius: 12,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    shrinkWrap: true,
-                    itemCount: entries.length,
-                    itemBuilder: (c, i) {
-                      final s = entries[i];
-                      final selected = widget.value == s;
-                      return _OverlayMenuItem(
-                        label: labelFor(s),
-                        selected: selected,
-                        onTap: () {
-                          widget.onChanged(s);
-                          _close();
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-    Overlay.of(context).insert(_entry!);
-    setState(() => _open = true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final label = widget.value == LoadBalanceStrategy.roundRobin
-        ? AppLocalizations.of(context)!.multiKeyPageStrategyRoundRobin
-        : AppLocalizations.of(context)!.multiKeyPageStrategyRandom;
-    return CompositedTransformTarget(
-      link: _link,
-      child: _HoverDropdownButton(
-        key: _key,
-        hovered: _hover,
-        open: _open,
-        label: label,
-        fontSize: 14,
-        verticalPadding: 10,
-        borderRadius: 10,
-        rightAlignArrow: true,
-        onHover: (v) => setState(() => _hover = v),
-        onTap: () => _open ? _close() : _openMenu(),
-      ),
-    );
-  }
-}
-
 // Small, consistent section label used in providers pane dialogs
 Widget _sectionLabel(BuildContext context, String text, {bool bold = false}) {
   final cs = Theme.of(context).colorScheme;
@@ -5787,12 +4642,10 @@ class _IconBtn extends StatefulWidget {
     super.key,
     required this.icon,
     required this.onTap,
-    this.onLongPress,
     this.color,
   });
   final IconData icon;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
   final Color? color;
   @override
   State<_IconBtn> createState() => _IconBtnState();
@@ -5813,7 +4666,6 @@ class _IconBtnState extends State<_IconBtn> {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
         child: Container(
           width: 28,
           height: 28,
@@ -6798,168 +5650,6 @@ class _AddFullWidthButtonState extends State<_AddFullWidthButton> {
   }
 }
 
-class _DesktopIosSectionCard extends StatelessWidget {
-  const _DesktopIosSectionCard({required this.children});
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final Color base = cs.surface;
-    final Color bg = Color.lerp(base, cs.onSurface, isDark ? 0.06 : 0.04)!;
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: context.appColors.hairline, width: 0.6),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
-    );
-  }
-}
-
-class _DesktopKeyRow extends StatelessWidget {
-  const _DesktopKeyRow({
-    required this.keyConfig,
-    required this.onToggle,
-    required this.onDelete,
-    required this.onEdit,
-    required this.onTest,
-    this.testing = false,
-    this.showDivider = false,
-  });
-  final ApiKeyConfig keyConfig;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onDelete;
-  final VoidCallback onEdit;
-  final VoidCallback onTest;
-  final bool testing;
-  final bool showDivider;
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    String label;
-    if ((keyConfig.name ?? '').trim().isNotEmpty) {
-      label = keyConfig.name!.trim();
-    } else {
-      final s = keyConfig.key.trim();
-      label = s.length <= 8
-          ? '••••'
-          : '${s.substring(0, 4)}••••${s.substring(s.length - 4)}';
-    }
-    Color statusColor(ApiKeyStatus st) {
-      switch (st) {
-        case ApiKeyStatus.active:
-          return context.appColors.success;
-        case ApiKeyStatus.disabled:
-          return cs.onSurface.withValues(alpha: 0.6);
-        case ApiKeyStatus.error:
-          return cs.error;
-        case ApiKeyStatus.rateLimited:
-          return cs.tertiary;
-      }
-    }
-
-    String statusText(ApiKeyStatus st) {
-      switch (st) {
-        case ApiKeyStatus.active:
-          return l10n.multiKeyPageStatusActive;
-        case ApiKeyStatus.disabled:
-          return l10n.multiKeyPageStatusDisabled;
-        case ApiKeyStatus.error:
-          return l10n.multiKeyPageStatusError;
-        case ApiKeyStatus.rateLimited:
-          return l10n.multiKeyPageStatusRateLimited;
-      }
-    }
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Row(
-            children: [
-              // Status capsule
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: statusColor(keyConfig.status).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  statusText(keyConfig.status),
-                  style: TextStyle(
-                    color: statusColor(keyConfig.status),
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: AppFontWeights.semibold,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IosSwitch(
-                value: keyConfig.isEnabled,
-                onChanged: onToggle,
-                width: 46,
-                height: 28,
-              ),
-              const SizedBox(width: 6),
-              if (testing)
-                SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: cs.primary,
-                  ),
-                )
-              else
-                Tooltip(
-                  message: l10n.multiKeyPageDetect,
-                  child: _IconBtn(
-                    icon: lucide.Lucide.HeartPulse,
-                    onTap: onTest,
-                    color: cs.primary,
-                  ),
-                ),
-              const SizedBox(width: 4),
-              _IconBtn(
-                icon: lucide.Lucide.Pencil,
-                onTap: onEdit,
-                color: cs.primary,
-              ),
-              const SizedBox(width: 4),
-              _IconBtn(
-                icon: lucide.Lucide.Trash2,
-                onTap: onDelete,
-                color: cs.error,
-              ),
-            ],
-          ),
-        ),
-        if (showDivider)
-          Container(
-            height: 0.6,
-            color: cs.outlineVariant.withValues(alpha: 0.25),
-          ),
-      ],
-    );
-  }
-}
-
 class _DesktopModelOrderDialog extends StatefulWidget {
   const _DesktopModelOrderDialog({required this.providerKey});
 
@@ -7272,9 +5962,24 @@ class _ModelRow extends StatelessWidget {
                 builder: (context, constraints) => Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        info.displayName,
-                        style: TextStyle(fontSize: 13.5),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isSelectionMode
+                                ? modelRouteLabel(cfg, modelId)
+                                : info.displayName,
+                            style: const TextStyle(fontSize: 13.5),
+                          ),
+                          if (detectionResult == false &&
+                              detectionErrorMessage != null)
+                            Text(
+                              detectionErrorMessage!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: cs.error),
+                            ),
+                        ],
                       ),
                     ),
                     if (!isSelectionMode) ...[
@@ -7287,6 +5992,7 @@ class _ModelRow extends StatelessWidget {
                         ),
                         child: ModelCapsulesRow.providerList(
                           model: mediaCapsuleModel(cfg, info),
+                          trailing: modelRouteTags(cfg, modelId),
                           mobile: false,
                         ),
                       ),

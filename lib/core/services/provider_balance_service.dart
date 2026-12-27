@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show HttpException;
+import 'dart:io' show InternetAddress;
 
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart' show CancelToken;
@@ -9,6 +9,7 @@ import '../models/api_keys.dart';
 import '../providers/settings_provider.dart';
 import 'api/provider_request_headers.dart';
 import 'network/provider_http_client.dart';
+import 'quota/values.dart';
 
 class ProviderBalanceException implements Exception {
   const ProviderBalanceException(this.message);
@@ -111,8 +112,13 @@ class ProviderBalanceValueParser {
   }
 
   static String _formatValue(dynamic value) {
-    if (value is num) return value.toStringAsFixed(2);
+    if (value is! num && value is! String || value.toString().trim().isEmpty) {
+      throw const ProviderBalanceException('Invalid balance value');
+    }
     final parsed = num.tryParse(value.toString());
+    if (parsed != null && !parsed.isFinite) {
+      throw const ProviderBalanceException('Invalid balance value');
+    }
     if (parsed != null) return parsed.toStringAsFixed(2);
     return value.toString();
   }
@@ -129,13 +135,17 @@ class ProviderBalanceService {
 
   static List<Object?> _requestSettings(ProviderConfig config) => [
     config.isFal,
+    config.balanceMode,
+    config.oauthProvider,
+    config.oauthCredentials?.sessionId,
+    config.oauthCredentials?.requiresLogin,
     config.baseUrl,
     config.balanceApiPath,
     config.balanceResultPath,
     config.balanceMethod,
     config.balanceHeaders,
     config.balanceBody,
-    _effectiveApiKey(config),
+    effectiveApiKey(config),
     providerDefaultHeaders(config),
     config.proxyEnabled,
     config.proxyType,
@@ -164,11 +174,26 @@ class ProviderBalanceService {
     ProviderConfig config, {
     CancelToken? cancelToken,
   }) async {
-    if (config.balanceEnabled != true) {
+    if (!config.balanceEnabled || config.balanceMode != BalanceMode.custom) {
       throw const ProviderBalanceException('Balance query is disabled');
     }
 
     final uri = balanceUri(config);
+    final base = Uri.tryParse(config.baseUrl);
+    final local =
+        uri.host == 'localhost' ||
+        InternetAddress.tryParse(uri.host)?.isLoopback == true;
+    if (base == null ||
+        !base.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        !(uri.scheme == 'https' || local && uri.scheme == 'http') ||
+        (!config.usesOfficialFalQueue &&
+            (base.scheme != uri.scheme ||
+                base.host != uri.host ||
+                base.port != uri.port))) {
+      throw const QuotaException(QuotaFailure.unsafeAddress);
+    }
     final method = config.isFal ? 'GET' : config.balanceMethod;
     if (method != 'GET' && method != 'POST') {
       throw ProviderBalanceException(
@@ -179,11 +204,11 @@ class ProviderBalanceService {
     final client = providerHttpClient(
       config,
       cancelToken: cancelToken,
-      logMode: config.isFal ? HttpLogMode.media : HttpLogMode.disabled,
+      logMode: HttpLogMode.disabled,
     );
     try {
-      final apiKey = _effectiveApiKey(config);
-      final request = http.Request(method, uri);
+      final apiKey = effectiveApiKey(config);
+      final request = http.Request(method, uri)..followRedirects = false;
       final hasBody = method == 'POST' && config.balanceBody.trim().isNotEmpty;
       request.headers.addAll({
         if (apiKey.isNotEmpty)
@@ -193,7 +218,7 @@ class ProviderBalanceService {
       });
       for (final header in config.balanceHeaders) {
         final name = (header['name'] ?? '').trim();
-        if (name.isEmpty) continue;
+        if (name.isEmpty || name.toLowerCase() == 'host') continue;
         final value = (header['value'] ?? '')
             .replaceAll('{{apiKey}}', apiKey)
             .trim();
@@ -209,15 +234,12 @@ class ProviderBalanceService {
           config.balanceBody.replaceAll('{{apiKey}}', apiKey),
         );
       }
-      final response = await http.Response.fromStream(
-        await client.send(request),
-      );
+      final response = await client.send(request);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ProviderBalanceException(
-          'HTTP ${response.statusCode}: ${response.body}',
-        );
+        await response.stream.listen(null).cancel();
+        throw ProviderBalanceException('HTTP ${response.statusCode}');
       }
-      final decoded = jsonDecode(response.body);
+      final decoded = await readQuotaBody(response);
       if (config.isFal) {
         if (decoded case {
           'credits': {
@@ -229,18 +251,20 @@ class ProviderBalanceService {
         }
         throw const ProviderBalanceException('Invalid fal credit balance');
       }
-      return ProviderBalanceValueParser.format(
+      final value = ProviderBalanceValueParser.format(
         decoded,
         config.balanceResultPath ?? 'data.total_usage',
       );
+      if (apiKey.isNotEmpty && value.contains(apiKey)) {
+        throw const ProviderBalanceException('Unexpected balance response');
+      }
+      return value;
     } on ProviderBalanceException {
       rethrow;
-    } on FormatException catch (e) {
-      throw ProviderBalanceException('Invalid balance response JSON: $e');
-    } on HttpException catch (e) {
-      throw ProviderBalanceException(e.message);
-    } catch (e) {
-      throw ProviderBalanceException(e.toString());
+    } on FormatException {
+      throw const ProviderBalanceException('Invalid balance response JSON');
+    } catch (_) {
+      throw const ProviderBalanceException('Balance request failed');
     } finally {
       client.close();
     }
@@ -260,13 +284,14 @@ class ProviderBalanceService {
     return Uri.parse('$base$path');
   }
 
-  static String _effectiveApiKey(ProviderConfig config) {
+  static String effectiveApiKey(ProviderConfig config) {
     if (config.multiKeyEnabled == true) {
       // Polling should show one account consistently and leave chat key
       // rotation alone. Prefer the first active key at the highest priority.
       ApiKeyConfig? selected;
       for (final key in config.apiKeys ?? const <ApiKeyConfig>[]) {
-        if (key.isEnabled &&
+        if (config.groupsById[key.groupId]?.enabled == true &&
+            key.isEnabled &&
             key.status == ApiKeyStatus.active &&
             (selected == null || key.priority < selected.priority)) {
           selected = key;

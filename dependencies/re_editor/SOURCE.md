@@ -16,7 +16,7 @@ Plain messages also treat copy/cut with a collapsed selection as no-ops, preserv
 
 An already focused node attaches its input connection after mounting, including when a paste switches from the paragraph editor to the line editor.
 
-Plain input also forwards the app's submit action, keyboard shortcuts and keyboard media insertion contract. A read-only transition closes the input connection; native editing callbacks cannot alter locked drafts. Mobile hardware key handling uses `onKeyEvent` and lets the app handle a key first.
+Plain input also forwards the app's capitalization preference, submit action, keyboard shortcuts and keyboard media insertion contract. A read-only transition closes the input connection; native editing callbacks cannot alter locked drafts. Mobile hardware key handling uses `onKeyEvent` and lets the app handle a key first.
 
 Composing-range changes invalidate visible paragraphs, including committing unchanged text. Kelivo keeps Flutter's composing underline in its plain spans. Clipboard completions cannot mutate a disposed controller.
 

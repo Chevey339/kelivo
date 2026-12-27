@@ -433,6 +433,7 @@ class _SystemPromptEditorState extends State<SystemPromptEditor> {
         final editor = LongMessageEditor(
           key: ObjectKey(draft),
           controller: draft.field,
+          textCapitalization: TextCapitalization.sentences,
           inputConnectionFactory: _androidPrompt ? _connectAndroid : null,
           focusNode: widget.focusNode ?? _ownFocus,
           documentUndoController: _undo,

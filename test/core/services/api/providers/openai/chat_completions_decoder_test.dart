@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/services/api/providers/openai/chat_completions_decoder.dart';
 import 'package:Kelivo/core/services/api/providers/openai/openai_tool_transcript.dart';
+import 'package:Kelivo/core/services/api/response_incomplete_exception.dart';
 import 'package:Kelivo/core/services/api/stream/sse_event.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk_handler.dart';
@@ -171,6 +172,181 @@ void main() {
     expect(xinliu.toolCalls[0]!['name'], 'search');
     expect(root.chunks.whereType<ToolCallStart>().single.id, 'root_1');
     expect(root.chunks.whereType<ToolCallEnd>().single.id, 'root_1');
+  });
+
+  group('streamed tool call routing', () {
+    late ChatCompletionsStreamDecoder decoder;
+    late List<StreamChunk> chunks;
+
+    setUp(() {
+      decoder = ChatCompletionsStreamDecoder();
+      chunks = [];
+    });
+
+    void add(
+      String? id,
+      String? name,
+      String args, {
+      int? index = 0,
+      bool snapshot = false,
+    }) {
+      final data = {
+        'tool_calls': [
+          {
+            if (index != null) 'index': index,
+            if (id != null) 'id': id,
+            'function': {if (name != null) 'name': name, 'arguments': args},
+          },
+        ],
+      };
+      final choice = snapshot ? _choice(message: data) : _choice(delta: data);
+      chunks.addAll(decoder.accept(_event(choice)).chunks);
+    }
+
+    void checkCalls(List<(String, String, String)> expected) {
+      chunks.addAll(decoder.accept(const SseEvent(data: '[DONE]')).chunks);
+      final calls = clientToolCallsFromChatAcc(decoder.toolCalls);
+      final ids = calls.map((c) => c.id).toList();
+      expect(chunks.whereType<ToolCallStart>().map((c) => c.id), ids);
+      expect(chunks.whereType<ToolCallEnd>().map((c) => c.id), ids);
+      expect(ids.toSet(), hasLength(expected.length));
+      expect([
+        for (final call in calls)
+          (call.providerCallId, call.name, call.arguments['q']),
+      ], expected);
+    }
+
+    for (final index in [0, null]) {
+      test('separates parallel calls with index $index', () {
+        add('a', 'lookup', '{"q":"one"}', index: index);
+        add('b', 'lookup', '{"q":', index: index);
+        add(null, null, '"two"}', index: index);
+        checkCalls([('a', 'lookup', 'one'), ('b', 'lookup', 'two')]);
+      });
+    }
+
+    test('a late id at the next real index cannot overwrite a sibling', () {
+      add('a', 'lookup', '{"q":"one"}');
+      add('b', 'lookup', '{"q":"two"}');
+      add(null, 'describe', '', index: 1);
+      add('c', null, '{"q":"three"}', index: 1);
+      checkCalls([
+        ('a', 'lookup', 'one'),
+        ('b', 'lookup', 'two'),
+        ('c', 'describe', 'three'),
+      ]);
+      expect(chunks.whereType<ToolCallStart>().last.id, 'stream:tool-1');
+    });
+
+    test('a fresh id per argument fragment keeps the original series', () {
+      add('a', 'lookup', '{"q":');
+      add('b', null, '"on');
+      add('c', null, 'e"}');
+      checkCalls([('c', 'lookup', 'one')]);
+      expect(chunks.whereType<ToolCallDelta>().map((c) => c.id), [
+        'a',
+        'a',
+        'a',
+      ]);
+    });
+
+    test('the next call can send its id and signature before its name', () {
+      const signature = {
+        'google': {'thought_signature': 'sig-b'},
+      };
+      add('a', 'lookup', '{"q":"one"}');
+      final head = _choice(
+        delta: {
+          'tool_calls': [
+            {'index': 0, 'id': 'b', 'extra_content': signature},
+          ],
+        },
+      );
+      chunks.addAll(decoder.accept(_event(head)).chunks);
+      add(null, 'describe', '{"q":"two"}');
+      checkCalls([('a', 'lookup', 'one'), ('b', 'describe', 'two')]);
+      expect(decoder.toolCalls[0]!['extra_content'], isNull);
+      expect(decoder.toolCalls[1]!['extra_content'], signature);
+      expect(
+        chunks.whereType<ToolCallDelta>().map((c) => c.toolNameDelta),
+        contains('describe'),
+      );
+    });
+
+    test(
+      'a final snapshot can resume the original id after rotation',
+      () async {
+        add('a', 'lookup', '{"q":');
+        add('tmp', null, '"one"}');
+        add('a', 'lookup', '{"q": "one"}', snapshot: true);
+        checkCalls([('a', 'lookup', 'one')]);
+        await decoder
+            .captureToolReplay(Stream.fromIterable(chunks))
+            .drain<void>();
+        expect(
+          chunks.whereType<ToolCallDelta>().map((c) => c.inputDelta).join(),
+          '{"q":"one"}',
+        );
+      },
+    );
+
+    test('a snapshot can finish an argument after a space', () async {
+      add('a', 'lookup', '{"q": ');
+      add('a', 'lookup', '{"q":"one"}', snapshot: true);
+      checkCalls([('a', 'lookup', 'one')]);
+      await decoder
+          .captureToolReplay(Stream.fromIterable(chunks))
+          .drain<void>();
+      expect(chunks.whereType<ToolCallDelta>().last.inputDelta, '"one"}');
+    });
+
+    test('conflicting final input stops the round before execution', () {
+      add('a', 'lookup', '{"q":"one"}');
+      add('b', 'describe', '{"q":"two"}');
+      add('a', 'lookup', '{"q":"three"}', snapshot: true);
+      return expectLater(
+        decoder.captureToolReplay(Stream.fromIterable(chunks)).drain<void>(),
+        throwsA(isA<ToolCallInterruption>()),
+      );
+    });
+
+    test('an unindexed snapshot keeps a new anonymous call separate', () {
+      add('a', 'lookup', '{"q":"one"}');
+      final snapshot = _choice(
+        message: {
+          'tool_calls': [
+            {
+              'id': 'a',
+              'function': {'name': 'lookup', 'arguments': '{"q":"one"}'},
+            },
+            {
+              'function': {'name': 'describe', 'arguments': '{"q":"two"}'},
+            },
+          ],
+        },
+      );
+      chunks.addAll(decoder.accept(_event(snapshot)).chunks);
+      checkCalls([
+        ('a', 'lookup', 'one'),
+        ('stream:tool-1', 'describe', 'two'),
+      ]);
+    });
+
+    test('an id resumes its call and rebinds unnamed continuations', () {
+      add('a', 'lookup', '{"q":');
+      add('tmp', null, '"');
+      add('b', 'lookup', '{"q":"two"}');
+      add('a', null, 'on');
+      add(null, null, 'e"}');
+      checkCalls([('a', 'lookup', 'one'), ('b', 'lookup', 'two')]);
+      expect(chunks.whereType<ToolCallDelta>().map((c) => c.id), [
+        'a',
+        'a',
+        'b',
+        'a',
+        'a',
+      ]);
+    });
   });
 
   test('uses StreamChunkIds when a tool call has no vendor id', () {

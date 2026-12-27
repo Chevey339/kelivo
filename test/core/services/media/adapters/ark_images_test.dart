@@ -126,4 +126,36 @@ void main() {
       'image/png',
     );
   });
+
+  test('Ark image endpoint keeps the Agent Plan base path', () async {
+    const id = 'doubao-seedream-4-5-251128';
+    const cases = {
+      'https://ark.cn-beijing.volces.com/api/plan/v3':
+          '/api/plan/v3/images/generations',
+      'https://ark.cn-beijing.volces.com/api/plan/v3/':
+          '/api/plan/v3/images/generations',
+      'https://ark.cn-beijing.volces.com/api/v3': '/api/v3/images/generations',
+      'https://ark.cn-beijing.volces.com': '/api/v3/images/generations',
+    };
+    for (final entry in cases.entries) {
+      final client = MockClient((request) async {
+        expect(request.url.path, entry.value, reason: entry.key);
+        return videoJson({
+          'data': [
+            {'url': 'https://cdn.example.test/1.png'},
+          ],
+        });
+      });
+      await const ArkImagesAdapter()
+          .generate(
+            videoContext(videoProvider(entry.key, id), client),
+            const MediaRequest(
+              modelId: id,
+              mode: MediaMode.image,
+              prompt: 'An orchid',
+            ),
+          )
+          .drain<void>();
+    }
+  });
 }

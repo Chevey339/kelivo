@@ -4,15 +4,18 @@ import '../../../../../utils/utf16_safe_cut.dart';
 import '../../../../../utils/mcp_structured_image.dart';
 
 import '../../../../models/token_usage.dart';
+import '../../generation/client_tool_guard.dart';
 import '../../stream/sse_event.dart';
 import '../../stream/stream_chunk.dart';
-import 'claude_container.dart';
 import '../../stream/stream_chunk_decoder.dart';
 import '../../stream/stream_chunk_ids.dart';
+import 'claude_container.dart';
+import 'kimi_search.dart';
 
 /// Stateful Claude Messages SSE decoder. One instance per HTTP response.
 class ClaudeStreamDecoder implements StreamChunkDecoder {
   ClaudeStreamDecoder({
+    this.kimiCode = false,
     this.skipRedactedThinkingBlocks = false,
     this.initialUsage,
     this.serverToolNames = const <String>{},
@@ -21,6 +24,7 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   }) : _ids = StreamChunkIds(sourceId);
 
   final bool skipRedactedThinkingBlocks;
+  final bool kimiCode;
   final TokenUsage? initialUsage;
 
   /// Tool names this request declared as Anthropic-hosted server tools.
@@ -39,6 +43,7 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   TokenUsage? get usage => _round?.asSnapshot() ?? initialUsage;
 
   String? lastStopReason;
+  String? messageId;
 
   /// The container this response ran in, once the API names it.
   ///
@@ -65,6 +70,8 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   final Map<int, int> _redactedBlockIndex = <int, int>{};
   final Map<int, StringBuffer> _redactedData = <int, StringBuffer>{};
   final StringBuffer _textBuf = StringBuffer();
+  String? _pendingKimiTextId;
+  late final _kimiSearches = <String>{};
   final List<Map<String, dynamic>> _citationItems = <Map<String, dynamic>>[];
   bool _closed = false;
 
@@ -96,6 +103,10 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
             const <String, dynamic>{};
         _serverArgs[id] = StringBuffer(jsonEncode(args));
         _serverToolNames[id] = display;
+        if (kimiCode && name == 'web_search') {
+          _kimiSearches.add(id);
+          if (!hasKimiQuery(args)) continue;
+        }
         if (_serverToolStarted.add(id)) {
           chunks.add(ServerToolStart(id: id, toolName: display, input: args));
         }
@@ -121,7 +132,7 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
     if (data.isEmpty) return const DecodeResult();
     if (data == '[DONE]') {
       messageStopped = true;
-      return const DecodeResult(completed: true);
+      return DecodeResult(chunks: _finishKimiText(), completed: true);
     }
 
     late final Map<String, dynamic> obj;
@@ -150,9 +161,12 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
         case 'content_block_stop':
           chunks.addAll(_onBlockStop(obj));
         case 'message_start':
+          if (obj['message'] case {'id': final String id}) messageId = id;
+          chunks.addAll(_onMessageDelta(obj));
         case 'message_delta':
           chunks.addAll(_onMessageDelta(obj));
         case 'message_stop':
+          chunks.addAll(_finishKimiText());
           _flushTextBlock();
           chunks.addAll(_flushCitations());
           messageStopped = true;
@@ -169,12 +183,26 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   List<StreamChunk> onClosed() {
     if (_closed) return const <StreamChunk>[];
     _closed = true;
+    final pending = _finishKimiText();
     _flushTextBlock();
     return <StreamChunk>[
+      ...pending,
       ..._flushCitations(),
       ..._closeOpenClientTools(),
       ..._closeOpenServerTools(),
     ];
+  }
+
+  List<StreamChunk> _finishKimiText([Map? next]) {
+    final id = _pendingKimiTextId;
+    _pendingKimiTextId = null;
+    if (id == null || _textBuf.isEmpty) return const [];
+    final text = _textBuf.toString();
+    if (takeKimiSearchStatus(text, next)) {
+      _textBuf.clear();
+      return const [];
+    }
+    return [TextDelta(id: id, text: text)];
   }
 
   List<StreamChunk> _onBlockStart(Map<String, dynamic> obj) {
@@ -191,6 +219,10 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
     }
     final idx = _parseIndex(obj['index']);
     final chunks = <StreamChunk>[];
+    if (kimiCode) {
+      chunks.addAll(_finishKimiText(block));
+      _flushTextBlock();
+    }
 
     if (kind == 'thinking') {
       _flushTextBlock();
@@ -219,7 +251,14 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
       final rawName = (block['name'] ?? '').toString();
       final name = decodeToolName?.call(rawName) ?? rawName;
       if (id.isNotEmpty) {
-        clientTools.putIfAbsent(id, () => ClaudeClientTool(id: id, name: name));
+        clientTools.putIfAbsent(
+          id,
+          () => ClaudeClientTool(
+            id: id,
+            name: name,
+            initialInput: block['input'],
+          ),
+        );
         assistantBlocks.add({
           'type': 'tool_use',
           'id': id,
@@ -255,6 +294,14 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
       final display = _serverToolDisplayName(name);
       if (id.isNotEmpty && display != null) {
         _serverToolNames[id] = display;
+        if (kimiCode && name == 'web_search') {
+          // Wait for a query or actual results before opening a search card.
+          _kimiSearches.add(id);
+          if (block['input'] is Map) {
+            _serverBlocks[id]!['input'] = block['input'];
+          }
+          return chunks;
+        }
         _serverToolStarted.add(id);
         chunks.add(ServerToolStart(id: id, toolName: display));
         chunks.add(ToolCallStart(id: id, toolName: display));
@@ -273,7 +320,9 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
       }
     } else if (kind == 'text') {
       if (idx != null) {
-        chunks.add(TextStart(_ids.indexed('text', idx)));
+        final id = _ids.indexed('text', idx);
+        chunks.add(TextStart(id));
+        if (kimiCode) _pendingKimiTextId = id;
       }
     }
     return chunks;
@@ -291,6 +340,14 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
       final content = d['text'];
       if (content is String && content.isNotEmpty) {
         _textBuf.write(content);
+        if (_pendingKimiTextId case final id?) {
+          if (isKimiSearchStatusCandidate(_textBuf, content.length)) {
+            return chunks;
+          }
+          _pendingKimiTextId = null;
+          chunks.add(TextDelta(id: id, text: _textBuf.toString()));
+          return chunks;
+        }
         chunks.add(
           TextDelta(
             id: idx == null ? _ids.text() : _ids.indexed('text', idx),
@@ -393,16 +450,22 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
 
     if (id.isNotEmpty && clientTools.containsKey(id)) {
       final tool = clientTools[id]!;
-      final args = tool.decodedArguments;
-      _updateToolUseBlock(id, tool.name, args);
-      _clientToolEnded.add(id);
-      chunks.add(ToolCallEnd(id));
+      if (_clientToolEnded.add(id)) _finishClientTool(tool, chunks);
       return chunks;
     }
 
     if (idx != null && _serverIndexToId.containsKey(idx)) {
       final sid = _serverIndexToId[idx]!;
-      _serverBlocks[sid]?['input'] = _serverArgsFor(sid);
+      final args = _serverArgsFor(sid);
+      _serverBlocks[sid]?['input'] = args;
+      if (kimiCode && _kimiSearches.contains(sid)) {
+        if (hasKimiQuery(args) && _serverToolStarted.add(sid)) {
+          chunks.add(
+            ServerToolStart(id: sid, toolName: 'search_web', input: args),
+          );
+        }
+        return chunks;
+      }
       if (_serverToolStarted.contains(sid)) chunks.add(ToolCallEnd(sid));
     }
     return chunks;
@@ -527,7 +590,11 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   }
 
   List<StreamChunk> _webSearchResult(Map<String, dynamic> block) {
-    final toolUseId = (block['tool_use_id'] ?? '').toString();
+    var toolUseId = (block['tool_use_id'] ?? '').toString();
+    if (kimiCode && !_serverToolNames.containsKey(toolUseId)) {
+      // Kimi may use different ids for a hosted call and its result.
+      toolUseId = _kimiSearches.singleOrNull ?? toolUseId;
+    }
     final contentBlock = block['content'];
     final items = <Map<String, dynamic>>[];
     String? errorCode;
@@ -551,6 +618,12 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
     final args = _serverArgsOrNull(toolUseId);
     final id = toolUseId.isEmpty ? _ids.search() : toolUseId;
     _serverToolEnded.add(id);
+    if (kimiCode) {
+      _kimiSearches.remove(id);
+      if (!hasKimiQuery(args) && items.isEmpty && errorCode == null) {
+        return const [];
+      }
+    }
     return <StreamChunk>[
       if (_serverToolStarted.add(id))
         ServerToolStart(id: id, toolName: 'search_web', input: args),
@@ -565,12 +638,33 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
     ];
   }
 
+  void _finishClientTool(
+    ClaudeClientTool tool,
+    List<StreamChunk> chunks, {
+    bool closed = true,
+  }) {
+    // A start block's empty object is a placeholder until the provider
+    // closes the call. A relay may use a tool_use stop in lieu of block stops.
+    if (closed || lastStopReason == 'tool_use' || tool.input.isNotEmpty) {
+      tool.decodedArguments = parseToolArguments(
+        tool.input.isEmpty ? tool.initialInput : tool.input.toString(),
+      );
+    }
+    final args = tool.decodedArguments;
+    if (args != null) {
+      _updateToolUseBlock(tool.id, tool.name, args);
+      if (tool.input.isEmpty && args.isNotEmpty) {
+        chunks.add(ToolCallDelta(id: tool.id, inputDelta: jsonEncode(args)));
+      }
+    }
+    chunks.add(ToolCallEnd(tool.id));
+  }
+
   List<StreamChunk> _closeOpenClientTools() {
     final chunks = <StreamChunk>[];
     for (final tool in clientTools.values) {
       if (!_clientToolEnded.add(tool.id)) continue;
-      _updateToolUseBlock(tool.id, tool.name, tool.decodedArguments);
-      chunks.add(ToolCallEnd(tool.id));
+      _finishClientTool(tool, chunks, closed: false);
     }
     return chunks;
   }
@@ -594,11 +688,20 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   /// The streamed input of a call this response opened, or null when the call
   /// opened in an earlier response of the turn: that decoder held the input,
   /// and an empty map here would erase it from the card.
-  Map<String, dynamic>? _serverArgsOrNull(String id) =>
-      _serverArgs.containsKey(id) ? decodeStreamedInput(_serverArgs[id]) : null;
+  Map<String, dynamic>? _serverArgsOrNull(String id) {
+    final buffer = _serverArgs[id];
+    final args = buffer == null ? null : decodeStreamedInput(buffer);
+    if (kimiCode && _kimiSearches.contains(id) && !hasKimiQuery(args)) {
+      final initial = _serverBlocks[id]?['input'];
+      if (initial is Map && hasKimiQuery(initial)) {
+        return initial.cast<String, dynamic>();
+      }
+    }
+    return args;
+  }
 
   Map<String, dynamic> _serverArgsFor(String id) =>
-      decodeStreamedInput(_serverArgs[id]);
+      _serverArgsOrNull(id) ?? const {};
 
   List<StreamChunk> _flushCitations() {
     if (_citationItems.isEmpty) return const <StreamChunk>[];
@@ -659,8 +762,7 @@ class ClaudeStreamDecoder implements StreamChunkDecoder {
   }
 }
 
-/// A tool's streamed input arrives as partial JSON in a buffer, and an
-/// incomplete or absent one reads as no arguments at all.
+/// Best-effort display input for server tools, which never dispatch locally.
 Map<String, dynamic> decodeStreamedInput(StringBuffer? buffer) {
   final raw = buffer?.toString() ?? '';
   if (raw.isEmpty) return const <String, dynamic>{};
@@ -672,13 +774,15 @@ Map<String, dynamic> decodeStreamedInput(StringBuffer? buffer) {
 }
 
 class ClaudeClientTool {
-  ClaudeClientTool({required this.id, this.name = ''});
+  ClaudeClientTool({required this.id, this.name = '', this.initialInput});
+
+  final Object? initialInput;
 
   final String id;
   String name;
   final StringBuffer input = StringBuffer();
 
-  Map<String, dynamic> get decodedArguments => decodeStreamedInput(input);
+  Map<String, dynamic>? decodedArguments;
 }
 
 TokenUsage claudeUsageFromMap(Map<String, dynamic> usage) {

@@ -6,7 +6,7 @@ import '../../../core/services/app_control/app_control_service.dart';
 import '../../../core/services/app_control/command.dart';
 import '../../../utils/mcp_structured_image.dart' show ClientToolResult;
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show TargetPlatform, listEquals;
 import '../../../core/services/chat/context_compression_service.dart';
 import '../../../core/models/usage_event.dart';
 import '../services/composer_document_route.dart';
@@ -27,6 +27,7 @@ import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/api/response_incomplete_exception.dart';
 import '../../../core/services/api/request_token_estimate.dart';
 import '../../../core/services/api/chat_api_helpers.dart' show customBody;
+import '../../../core/services/quota/exhaustion.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../core/models/context_operation.dart';
 import '../../../core/services/auth/provider_oauth_service.dart';
@@ -47,6 +48,8 @@ import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/services/api/chat_api_service.dart';
+import '../../../core/services/api_key_manager.dart';
+import '../../../core/services/network/provider_http_exception.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
 import '../../../core/services/api/providers/claude/claude_history.dart';
 import '../../../core/services/api/reasoning/reasoning_selection.dart';
@@ -58,6 +61,7 @@ import '../../../core/services/api/tool_call_cancellation.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/app_exit_flush.dart';
 import '../../../core/services/mobile_background.dart';
+import '../../../core/services/workspace/tool_run_registry.dart';
 import '../../../core/services/logging/flutter_logger.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/assistant_regex.dart';
@@ -275,6 +279,11 @@ class ChatActions {
     send: _sendSubtask,
     canReportBack: _canResumeAndReport,
     deliver: _deliverSubagentReport,
+    onBackgroundStarted: (message, batch, cancel) => _background.continueBatch(
+      _generationCheckpointCursors[message]?.runId ?? message,
+      batch,
+      cancel,
+    ),
     onBackgroundCompleted: (parent) async {
       if (!contextProvider.mounted) return;
       final settings = contextProvider
@@ -674,31 +683,87 @@ class ChatActions {
   String _backgroundTaskId(stream_ctrl.GenerationContext ctx) =>
       ctx.generationRunId ?? ctx.assistantMessage.id;
 
+  // Submit while the user is still in the app. Waiting for history reads,
+  // file processing or prompt assembly can miss the foreground-only window.
+  void _continueDuringPreparation(
+    ChatMessage message,
+    String? runId,
+    SettingsProvider settings, {
+    bool scheduled = false,
+    String? reportBatch,
+  }) {
+    if (_background.platform != TargetPlatform.iOS ||
+        !settings.mobileBackground.continuedProcessingEnabled ||
+        scheduled ||
+        !_activeAssistantMessages.isActive(message)) {
+      return;
+    }
+    unawaited(
+      _background.configure(
+        settings.mobileBackground,
+        AppLocalizations.of(contextProvider)!,
+      ),
+    );
+    unawaited(
+      _registerBackgroundGeneration(message, runId, reportBatch: reportBatch),
+    );
+  }
+
   Future<void> _startBackgroundGeneration(
     stream_ctrl.GenerationContext ctx,
   ) async {
-    if (_background.supported) {
-      await _background.configureFromSettings(
-        ctx.settings,
-        AppLocalizations.of(contextProvider)!,
-      );
+    if (!_background.supported ||
+        _background.isActive(_backgroundTaskId(ctx))) {
+      return;
     }
-    final conversationId = ctx.assistantMessage.conversationId;
-    final conversation = chatService.getConversation(conversationId);
-    final parentId = conversation?.subagent?['parent'] as String?;
-    return _background.start(
-      id: _backgroundTaskId(ctx),
+    await _background.configureFromSettings(
+      ctx.settings,
+      AppLocalizations.of(contextProvider)!,
+    );
+    return _registerBackgroundGeneration(
+      ctx.assistantMessage,
+      ctx.generationRunId,
       scheduled: ctx.scheduled,
-      keepAliveOnly: parentId != null,
       scheduledNotify: ctx.scheduledNotify,
       scheduledPreview: ctx.scheduledPreview,
+    );
+  }
+
+  Future<void> _registerBackgroundGeneration(
+    ChatMessage message,
+    String? runId, {
+    String? reportBatch,
+    bool scheduled = false,
+    bool scheduledNotify = true,
+    bool scheduledPreview = true,
+  }) {
+    final conversationId = message.conversationId;
+    final conversation = chatService.getConversation(conversationId);
+    final parentId = conversation?.subagent?['parent'] as String?;
+    var continuedFrom = reportBatch;
+    if (parentId != null && _background.continuedProcessingEnabled) {
+      final job = subagents.job(conversationId);
+      if (job != null) {
+        final source = job.assignment['message'] as String?;
+        continuedFrom =
+            job.backgroundBatchId ??
+            _generationCheckpointCursors[source]?.runId ??
+            source;
+      }
+    }
+    return _background.start(
+      id: runId ?? message.id,
+      scheduled: scheduled,
+      keepAliveOnly: parentId != null,
+      continuedFrom: continuedFrom,
+      scheduledNotify: scheduledNotify,
+      scheduledPreview: scheduledPreview,
       conversationId: parentId ?? conversationId,
       title: conversation?.title ?? 'Kelivo',
       cancel: () async {
-        if (!_activeAssistantMessages.isActive(ctx.assistantMessage)) return;
-        if (ctx.generationRunId != null &&
-            _generationCheckpointCursors[ctx.assistantMessage.id]?.runId !=
-                ctx.generationRunId) {
+        if (!_activeAssistantMessages.isActive(message)) return;
+        if (runId != null &&
+            _generationCheckpointCursors[message.id]?.runId != runId) {
           return;
         }
         await cancelStreamingById(conversationId);
@@ -1078,6 +1143,17 @@ class ChatActions {
       persisted = true;
     } finally {
       if (persisted || !isStopping(conversationId)) {
+        final id =
+            _generationCheckpointCursors[message.id]?.runId ?? message.id;
+        if (_background.isActive(id)) {
+          await _background.finish(
+            id,
+            terminalState == GenerationRunState.cancelled
+                ? BackgroundTaskOutcome.cancelled
+                : BackgroundTaskOutcome.failed,
+            resultPersisted: persisted,
+          );
+        }
         _clearGenerationRuntimeState(message);
         if (chatController.publishTerminalMessage(message)) {
           onMessagesChanged?.call();
@@ -1154,7 +1230,23 @@ class ChatActions {
     required List<MessagePart> parts,
     required String partialContent,
     required String errorText,
+    bool discardPendingTools = false,
   }) {
+    // A guard can interrupt a mixed batch after some calls already ran.
+    // An unanswered card would make the whole batch ineligible for replay.
+    if (discardPendingTools) {
+      parts = parts.where((part) {
+        if (part is! ToolCallPart) return true;
+        try {
+          final tool = jsonDecode(part.payloadJson);
+          return tool is! Map ||
+              tool['server'] == true ||
+              tool['content'] != null;
+        } on FormatException {
+          return true;
+        }
+      }).toList();
+    }
     final displayContent = resolveStreamErrorContent(
       partialContent: partialContent,
       errorText: errorText,
@@ -1688,6 +1780,23 @@ class ChatActions {
   }) async {
     // Nothing awaits this future, so every failure has to be caught here.
     try {
+      // Stop may have withdrawn the report while its persisted pair was
+      // being appended to the timeline, before the new run was registered.
+      final report = input.subagentReport;
+      if (report != null &&
+          !subagents.hasPendingReport(conversation.id, report)) {
+        if (_activeAssistantMessages.isActive(assistantMessage)) {
+          await cancelStreamingById(conversation.id);
+        }
+        return;
+      }
+      _continueDuringPreparation(
+        assistantMessage,
+        generationRunId,
+        settings,
+        scheduled: scheduled,
+        reportBatch: input.subagentReport,
+      );
       // The context query is the slowest step of a send and nothing on screen
       // depends on it, so it runs after the pair is already visible. The pair
       // itself is persisted by now and comes back in this read — drop it here
@@ -2172,6 +2281,12 @@ class ChatActions {
           );
       _bindFileProcessingCallbacks();
       try {
+        _continueDuringPreparation(
+          assistantMessage,
+          begin.runId,
+          settings,
+          scheduled: scheduled,
+        );
         await messageGenerationService.initializeReasoningState(
           messageId: assistantMessage.id,
           enableReasoning: enableReasoning,
@@ -2406,6 +2521,7 @@ class ChatActions {
       chatController.publishGenerationStarted(streamingMessage);
       onMessagesChanged?.call();
       _setConversationLoading(conversation.id, true);
+      _continueDuringPreparation(streamingMessage, null, settings);
 
       final supportsReasoning = _isReasoningModel(providerKey, modelId);
       final enableReasoning =
@@ -3286,6 +3402,21 @@ class ChatActions {
               tokens: state.totalTokens,
               toolName: name,
             );
+            VoidCallback? stopWatching;
+            if (name == 'shell' &&
+                toolCallId != null &&
+                _background.continuedProcessingEnabled &&
+                contextProvider.mounted) {
+              final registry = contextProvider.read<ToolRunRegistry?>();
+              if (registry != null) {
+                stopWatching = _background.watchShell(
+                  registry,
+                  conversationId,
+                  toolCallId,
+                  _backgroundTaskId(ctx),
+                );
+              }
+            }
             try {
               if (!ctx.streamOutput) {
                 await _checkpointWriters[state.messageId]?.barrier();
@@ -3367,6 +3498,7 @@ class ChatActions {
               }
               return raw;
             } finally {
+              stopWatching?.call();
               _scheduleBackgroundGenerationUpdate(state);
             }
           };
@@ -4057,8 +4189,23 @@ class ChatActions {
             hadImages: (state.ctx.imageContext?.lastRequestImageCount ?? 0) > 0,
           )
         : null;
+    final quotaFailure = quotaFailurePart(
+      e,
+      state.ctx.config,
+      state.ctx.settings.balanceRefresh.cachedForRequest(
+        state.ctx.providerKey,
+        state.ctx.config,
+      ),
+      modelId: state.ctx.modelId,
+      assistantHeaders: state.ctx.extraHeaders,
+    );
     var errorText = oauthFailure ? '' : e.toString();
-    if (e is ImageContextBudgetException && contextProvider.mounted) {
+    if (e is KeyGroupUnavailable && contextProvider.mounted) {
+      final l = AppLocalizations.of(contextProvider)!;
+      errorText = l.keyGroupUnavailable(
+        e.group.isEmpty ? l.keyGroupDefault : e.group,
+      );
+    } else if (e is ImageContextBudgetException && contextProvider.mounted) {
       errorText = formatImageContextBudgetError(
         e,
         AppLocalizations.of(contextProvider)!,
@@ -4100,12 +4247,15 @@ class ChatActions {
         .trim()
         .isEmpty;
     final errorParts = await _sanitizeAssistantImageParts(
-      truncation != null
+      quotaFailure != null
+          ? [..._assistantPartsForState(state), quotaFailure]
+          : truncation != null
           ? [..._assistantPartsForState(state), truncation]
           : assistantPartsForStreamError(
               parts: _assistantPartsForState(state),
               partialContent: partialContent,
               errorText: errorText,
+              discardPendingTools: e is ToolCallInterruption,
             ),
     );
     if (oauthFailure) {
@@ -4142,6 +4292,8 @@ class ChatActions {
         terminalState: GenerationRunState.failed,
         errorCode: oauthFailure
             ? 'oauth_login_required'
+            : quotaFailure != null
+            ? 'provider_quota_exhausted'
             : truncation != null
             ? 'response_output_limit'
             : 'generation_failed',
@@ -4173,7 +4325,9 @@ class ChatActions {
           if (identical(_conversationStreams[conversationId], subscription)) {
             _conversationStreams.remove(conversationId);
           }
-          if (!oauthFailure && truncation == null) {
+          if (quotaFailure != null) {
+            state.ctx.settings.refreshBalanceAfterReply(state.ctx.providerKey);
+          } else if (!oauthFailure && truncation == null) {
             final limit = reportedContextLimit(errorText);
             if (limit != null && !hadHistoryContext) {
               final ctx = state.ctx;
@@ -4213,7 +4367,21 @@ class ChatActions {
             } else {
               if (chatService.getConversation(conversationId)?.subagent ==
                   null) {
-                onStreamError?.call(errorText);
+                final ctx = state.ctx;
+                final protocol = ctx.config.modelProtocol(ctx.modelId);
+                if (e is ProviderHttpException &&
+                    ctx.config.supportsChatProtocols &&
+                    protocol != null &&
+                    viewModel.onProtocolError != null) {
+                  viewModel.onProtocolError!(
+                    ctx.providerKey,
+                    ctx.modelId,
+                    protocol,
+                    errorText,
+                  );
+                } else {
+                  onStreamError?.call(errorText);
+                }
               }
             }
           }

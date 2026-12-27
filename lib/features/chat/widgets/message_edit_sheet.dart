@@ -164,6 +164,7 @@ class _MessageEditSheetState extends State<_MessageEditSheet> {
                   child: LongMessageEditor(
                     scrollController: sc,
                     controller: _controller,
+                    textCapitalization: TextCapitalization.sentences,
                     autofocus: false,
                     decoration: InputDecoration(
                       hintText: l10n.messageEditPageHint,

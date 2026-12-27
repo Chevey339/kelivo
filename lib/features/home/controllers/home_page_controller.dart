@@ -36,6 +36,7 @@ import '../../../core/models/quick_phrase.dart';
 import '../../../core/models/assistant_regex.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../provider/widgets/model_protocol.dart';
 import '../../../core/providers/mcp_provider.dart';
 import '../../../core/providers/tts_provider.dart';
 import '../../../core/providers/quick_phrase_provider.dart';
@@ -984,6 +985,18 @@ class HomePageController extends ChangeNotifier {
           failedMessage: message,
           originalParts: originalParts,
         ),
+      );
+    };
+    _viewModel.onProtocolError = (providerId, modelId, protocol, error) {
+      final l = AppLocalizations.of(_context)!;
+      final settings = _context.read<SettingsProvider>();
+      showAppSnackBar(
+        _context,
+        message: '${l.modelProtocolFailure(protocol.tag)}\n$error',
+        type: NotificationType.error,
+        actionLabel: l.modelProtocolReset,
+        onAction: () =>
+            resetModelProtocol(settings, providerId, modelId, protocol),
       );
     };
     _viewModel.onError = (error) {
@@ -3075,17 +3088,17 @@ class HomePageController extends ChangeNotifier {
 
   int _speechProjectionEpoch = 0;
 
-  Future<void> speakMessage(ChatMessage message) async {
-    await _speakAssistantMessage(message, autoPlay: false);
-  }
+  Future<void> speakMessage(ChatMessage message, {bool regenerate = false}) =>
+      _speakAssistantMessage(message, autoPlay: false, regenerate: regenerate);
 
   Future<void> _speakAssistantMessage(
     ChatMessage message, {
     required bool autoPlay,
+    bool regenerate = false,
   }) async {
     final epoch = ++_speechProjectionEpoch;
     final tts = _context.read<TtsProvider>();
-    if (!autoPlay && tts.playbackState.isActive) {
+    if (!autoPlay && !regenerate && tts.playbackState.isActive) {
       await tts.stop();
       return;
     }
@@ -3114,14 +3127,26 @@ class HomePageController extends ChangeNotifier {
     }
     final text = projected.hasUi
         ? projected.speech(mode)
-        : TtsTextSelection.apply(message.content, mode: mode);
-    if (text.trim().isEmpty) return;
+        : TtsTextSelection.stripMarkdown(
+            TtsTextSelection.apply(message.content, mode: mode),
+          );
+    if (text.trim().isEmpty) {
+      if (regenerate) {
+        showAppSnackBar(
+          _context,
+          message: AppLocalizations.of(_context)!.ttsNoReadableText,
+        );
+      }
+      return;
+    }
     // Automatic narration acknowledges preparation, so ChatActions can release
     // generation resources while the independent speech session keeps running.
     await tts.speak(
       text,
+      messageId: message.id,
+      regenerate: regenerate,
       waitForCompletion: !autoPlay,
-      plainText: projected.hasUi,
+      plainText: true,
     );
   }
 

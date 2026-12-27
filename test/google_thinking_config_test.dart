@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:Kelivo/core/models/model_spec.dart';
+import 'package:Kelivo/core/models/reasoning_request.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'support/collect_generation.dart';
@@ -85,7 +87,7 @@ Map<String, dynamic>? _thinkingConfig(Map<String, dynamic> body) {
 
 Future<Map<String, dynamic>> _capture({
   required String modelId,
-  int? thinkingBudget,
+  required ReasoningRequest reasoning,
   bool stream = false,
 }) async {
   late Map<String, dynamic> body;
@@ -102,7 +104,7 @@ Future<Map<String, dynamic>> _capture({
     messages: const [
       {'role': 'user', 'content': 'hello'},
     ],
-    reasoning: legacyBudget(thinkingBudget),
+    reasoning: reasoning,
     stream: stream,
   ).toList();
 
@@ -112,11 +114,28 @@ Future<Map<String, dynamic>> _capture({
 
 void main() {
   group('Gemini / Gemma request thinking via send path', () {
+    for (final stream in [false, true]) {
+      for (final level in [ReasoningLevel.minimal, ReasoningLevel.xhigh]) {
+        test('Helium sends ${level.name} by name (stream=$stream)', () async {
+          final body = await _capture(
+            modelId: 'gemini-helium',
+            reasoning: ReasoningRequest(level),
+            stream: stream,
+          );
+          expect(_thinkingConfig(body), {
+            'includeThoughts': true,
+            'thinkingLevel': level.name.toUpperCase(),
+          });
+          expect((body['generationConfig'] as Map)['maxOutputTokens'], 65536);
+        });
+      }
+    }
+
     for (final c in _cases) {
       test(c.name, () async {
         final body = await _capture(
           modelId: c.modelId,
-          thinkingBudget: c.thinkingBudget,
+          reasoning: legacyBudget(c.thinkingBudget),
           stream: c.stream,
         );
         c.verify(body);

@@ -3,6 +3,7 @@ import '../../api/chat_api_helpers.dart';
 import '../media_adapter.dart';
 import '../media_polling.dart';
 import '../media_request.dart';
+import 'video_upload.dart';
 
 class DashScopeVideoAdapter implements MediaAdapter {
   const DashScopeVideoAdapter({this.gatewayPath});
@@ -59,10 +60,31 @@ class DashScopeVideoAdapter implements MediaAdapter {
     final modern = _modern(model);
     final textOnly = _textOnly(model);
     final wan3 = model.startsWith('wan3.');
+    final references = const {
+      'wan3.0-video',
+      'wan3.0-video-prime',
+    }.contains(model);
+    final host = Uri.tryParse(provider.baseUrl)?.host;
+    final upload =
+        gatewayPath == null &&
+        const {
+          'dashscope.aliyuncs.com',
+          'dashscope-intl.aliyuncs.com',
+        }.contains(host);
     final wan27 = model.startsWith('wan2.7');
     final wan26 = model.startsWith('wan2.6');
     final last = !textOnly && (modern || model.contains('kf2v'));
     return MediaCapabilities(
+      maxReferenceImages: references ? 10 : 0,
+      videoReferences: references
+          ? VideoReferenceLimits(
+              count: 5,
+              minSeconds: 1,
+              seconds: 15,
+              combinedSeconds: 30,
+              localMaxMb: upload ? 100 : null,
+            )
+          : null,
       aspectRatios: textOnly || wan3
           ? const ['auto', '16:9', '9:16', '1:1', '4:3', '3:4']
           : const ['auto'],
@@ -134,6 +156,13 @@ class DashScopeVideoAdapter implements MediaAdapter {
         'Unsupported Wan video size',
       );
     }
+    final uploadImages =
+        request.frame(MediaReferenceRole.image) != null &&
+        capabilities(
+              context.provider,
+              request.modelId,
+            ).videoReferences?.localMaxMb !=
+            null;
     final first = request.frame(MediaReferenceRole.firstFrame);
     final last = request.frame(MediaReferenceRole.lastFrame);
     final created = await context.jsonRequest(
@@ -146,7 +175,12 @@ class DashScopeVideoAdapter implements MediaAdapter {
             : 'services/aigc/video-generation/video-synthesis',
         base: api,
       ),
-      headers: {...headers, 'X-DashScope-Async': 'enable'},
+      headers: {
+        ...headers,
+        'X-DashScope-Async': 'enable',
+        if (uploadImages || request.inputVideos.any((ref) => !ref.isVideoLink))
+          'X-DashScope-OssResourceResolve': 'enable',
+      },
       body: context.body(request, {
         'model': model,
         'input': {
@@ -154,16 +188,29 @@ class DashScopeVideoAdapter implements MediaAdapter {
           if (request.negativePrompt case final value?
               when !normalized.startsWith('wan3.') && !happyHorse)
             'negative_prompt': value,
-          if (modern && first != null)
+          if (modern && request.references.isNotEmpty)
             'media': [
-              {
-                'type': 'first_frame',
-                'url': await mediaReferenceDataUri(first),
-              },
-              if (last != null)
+              for (final ref in request.references)
                 {
-                  'type': 'last_frame',
-                  'url': await mediaReferenceDataUri(last),
+                  'type': switch (ref.role) {
+                    MediaReferenceRole.firstFrame => 'first_frame',
+                    MediaReferenceRole.lastFrame => 'last_frame',
+                    MediaReferenceRole.image => 'reference_image',
+                    MediaReferenceRole.video => 'reference_video',
+                    MediaReferenceRole.platform => throw const MediaFailure(
+                      MediaFailureKind.parameters,
+                      'Unsupported Wan reference',
+                    ),
+                  },
+                  'url': ref.isVideo || uploadImages
+                      ? await dashScopeReferenceUrl(
+                          context,
+                          api,
+                          model,
+                          headers,
+                          ref,
+                        )
+                      : await mediaReferenceDataUri(ref),
                 },
             ],
           if (!modern && first != null)

@@ -39,6 +39,7 @@ enum SettingsSearchDestination {
   memory,
   networkProxy,
   backup,
+  archive,
   storage,
   scheduledTasks,
   hotkeys,
@@ -87,6 +88,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.memory => l.settingsPageMemory,
     SettingsSearchDestination.networkProxy => l.settingsPageNetworkProxy,
     SettingsSearchDestination.backup => l.settingsPageBackup,
+    SettingsSearchDestination.archive => l.chatArchiveTitle,
     SettingsSearchDestination.storage => l.settingsPageChatStorage,
     SettingsSearchDestination.scheduledTasks => l.scheduledTasksTitle,
     SettingsSearchDestination.hotkeys => l.settingsPageHotkeys,
@@ -128,6 +130,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.memory => LucideIcons.brain,
     SettingsSearchDestination.networkProxy => LucideIcons.ethernetPort,
     SettingsSearchDestination.backup => LucideIcons.database,
+    SettingsSearchDestination.archive => LucideIcons.archive,
     SettingsSearchDestination.storage => LucideIcons.hardDrive,
     SettingsSearchDestination.scheduledTasks => LucideIcons.clock,
     SettingsSearchDestination.hotkeys => LucideIcons.keyboard,
@@ -499,6 +502,13 @@ class SettingsSearchIndex {
       keywords:
           'backup restore export import webdav s3 cloud sync 备份 備份 恢复 還原 导入 匯入 导出 匯出 同步 快照',
     );
+    add(
+      'archive',
+      SettingsSearchDestination.archive,
+      (l) => l.chatArchiveTitle,
+      page: true,
+      keywords: 'archive restore retention chats 归档 歸檔 恢复 還原 对话 對話 自动删除',
+    );
     if (!desktop) {
       add(
         'storage',
@@ -614,11 +624,27 @@ class SettingsSearchIndex {
       keywords: 'monospace font 等宽 等寬 代码字体',
       targetLabel: desktop ? l.desktopFontCodeLabel : null,
     );
+    if (!kIsWeb &&
+        (platform == TargetPlatform.android ||
+            platform == TargetPlatform.iOS)) {
+      add(
+        'displaySettingsPageTerminalFontTitle',
+        SettingsSearchDestination.display,
+        (l) => l.displaySettingsPageTerminalFontTitle,
+        keywords: 'terminal shell monospace font 终端 終端 等宽 等寬',
+      );
+    }
     add(
       'displaySettingsPageChatFontSizeTitle',
       SettingsSearchDestination.display,
       (l) => l.displaySettingsPageChatFontSizeTitle,
       keywords: 'font size text scale 字号 字號 文字大小 字体大小',
+    );
+    add(
+      'displaySettingsPageCodeFontSizeTitle',
+      SettingsSearchDestination.display,
+      (l) => l.displaySettingsPageCodeFontSizeTitle,
+      keywords: 'code font size inline monospace 代码字号 代碼字號 代码块 代碼區塊',
     );
     add(
       'displaySettingsPageAutoScrollEnableTitle',
@@ -704,6 +730,12 @@ class SettingsSearchIndex {
       keywords: 'token usage footer language 页脚 語言 语言 英语 英語',
     );
     add(
+      'tokenUsageShowConversationTokens',
+      SettingsSearchDestination.tokenUsage,
+      (l) => l.tokenUsageShowConversationTokens,
+      keywords: 'topic conversation total tokens 话题 对话 累计 用量',
+    );
+    add(
       'tokenUsageShowConversationCost',
       SettingsSearchDestination.tokenUsage,
       (l) => l.tokenUsageShowConversationCost,
@@ -720,6 +752,12 @@ class SettingsSearchIndex {
       'displaySettingsPageShowThinkingCardsTitle',
       SettingsSearchDestination.chatDisplay,
       (l) => l.displaySettingsPageShowThinkingCardsTitle,
+    );
+    add(
+      'displaySettingsShowThinkingTranslation',
+      SettingsSearchDestination.chatDisplay,
+      (l) => l.displaySettingsShowThinkingTranslation,
+      keywords: 'reasoning translate thinking translation 思考翻译 推理翻译',
     );
     add(
       'displaySettingsPageShowToolCardsTitle',

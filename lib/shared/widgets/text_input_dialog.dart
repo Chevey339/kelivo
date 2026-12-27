@@ -89,8 +89,10 @@ class _TextInputDialogState extends State<TextInputDialog> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 8,
                 children: [
                   IosTextButton(
                     label:
@@ -98,7 +100,6 @@ class _TextInputDialogState extends State<TextInputDialog> {
                         MaterialLocalizations.of(context).cancelButtonLabel,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
-                  const SizedBox(width: 8),
                   IosTextButton(
                     label: widget.submitLabel,
                     onPressed: valid ? _submit : null,

@@ -20,22 +20,48 @@ import '../../../network/inline_response.dart';
 import '../../../network/provider_http_exception.dart';
 import '../../chat_api_helpers.dart';
 import '../../request_image_context.dart';
+import '../../request_token_estimate.dart';
+import '../../request_tool_declarations.dart';
+import 'responses_input.dart';
 
-Future<http.Request> prepareOpenAIRequest(
+Future<(http.Request, RequestToolDeclarations?)> prepareOpenAIRequest(
   http.Request request,
   Map<String, dynamic> body,
   ProviderConfig config,
   ResponsesMediaInput? media,
 ) async {
-  if (config.oauthProvider == OAuthProvider.chatgpt &&
-      (media?._inlineBytes ?? 0) > 0) {
-    return CodexMediaRequest(
-      request,
-      await RequestImageContext.prepareBody(body),
+  final prepared = await RequestImageContext.prepareBody(body);
+  if (config.useResponseApi == true) {
+    prepareResponsesInput(
+      prepared,
+      config,
+      overrides: media?.overrides ?? const {},
     );
   }
-  request.body = await RequestImageContext.encodeBody(body);
-  return request;
+  if (media != null && media._inlineBytes > 0) {
+    if (config.oauthProvider == OAuthProvider.chatgpt) {
+      return (CodexMediaRequest(request, prepared), null);
+    }
+    // Avoid a second full-size JSON string alongside the inline recordings.
+    request.bodyBytes = JsonUtf8Encoder().convert(prepared);
+    media._tokenProjection = projectRequestTokens(
+      prepared,
+      ProviderKind.openai,
+    );
+  } else {
+    request.body = jsonEncode(prepared);
+  }
+  // Projecting instructions into input changes the serialized byte count.
+  if (!config.isOAuth && config.useResponseApi == true) {
+    RequestImageContext.current?.validateBodyBytes(request.bodyBytes.length);
+  }
+  // SuperGrok can report additional tools at completion. Only consider names
+  // still advertised after the last history, image and permission filters.
+  final grokTools = config.oauthProvider == OAuthProvider.grok
+      ? RequestToolDeclarations.current ??
+            (RequestToolDeclarations()..record(prepared))
+      : null;
+  return (request, grokTools);
 }
 
 const responsesVideoTool = {'type': 'video_read', 'execution': 'server'};
@@ -98,7 +124,7 @@ class ResponsesMediaInput {
     }
     if (support == ResponsesMediaSupport.none) {
       throw UnsupportedError(
-        'Responses audio input requires GPT-6.3 Astra with OpenAI or ChatGPT.',
+        'Responses audio input requires GPT-6.3 Astra with OpenAI, ChatGPT or a compatible HTTPS provider.',
       );
     }
   }
@@ -108,6 +134,9 @@ class ResponsesMediaInput {
   final Map<String, dynamic> overrides;
   int _inlineBytes = 0;
   bool hasVideo = false;
+  bool get hasMedia => _inlineBytes > 0 || files?.used == true;
+  RequestTokenProjection? _tokenProjection;
+  RequestTokenProjection? get tokenProjection => _tokenProjection;
 
   // OpenAI handles a hosted video entirely on the server. It rejects any
   // tool requiring a client handoff, including ordinary function tools.

@@ -112,8 +112,11 @@ class _QuoteChipState extends State<QuoteChip> {
     }
   }
 
+  // Standalone readers can preview the quote without a conversation to jump in.
+  bool get _canJump => widget.quote.hasSourceRange && _actions != null;
+
   Future<void> _jump() async {
-    if (!widget.quote.hasSourceRange) return;
+    if (!_canJump) return;
     _portal.hide();
     final found = await _actions?.onJump(widget.quote);
     if (mounted && found != null) setState(() => _missing = !found);
@@ -149,7 +152,7 @@ class _QuoteChipState extends State<QuoteChip> {
       onClose: () => Navigator.pop(context),
       actions: Row(
         children: [
-          if (widget.quote.hasSourceRange)
+          if (_canJump)
             Expanded(
               child: IosTextButton(
                 label: l10n.quoteJumpToSource,
@@ -272,7 +275,7 @@ class _QuoteChipState extends State<QuoteChip> {
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                 ),
               ),
-              if (widget.quote.hasSourceRange) ...[
+              if (_canJump) ...[
                 const SizedBox(width: 8),
                 Semantics(
                   button: true,
@@ -313,8 +316,7 @@ class _QuoteChipState extends State<QuoteChip> {
   }
 
   Future<void> _tap() async {
-    if (widget.quote.hasSourceRange &&
-        (widget.onRemove == null || selectionUsesDesktop)) {
+    if (_canJump && (widget.onRemove == null || selectionUsesDesktop)) {
       await _jump();
       return;
     }

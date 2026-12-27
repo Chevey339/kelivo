@@ -88,6 +88,7 @@ Future<void> showOcrPromptSheet(BuildContext context) async {
               const SizedBox(height: 8),
               TextField(
                 controller: controller,
+                textCapitalization: TextCapitalization.sentences,
                 maxLines: 8,
                 decoration: InputDecoration(
                   hintText: l10n.defaultModelPageOcrPromptHint,

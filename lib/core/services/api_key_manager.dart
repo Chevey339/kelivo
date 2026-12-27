@@ -2,6 +2,15 @@ import 'dart:math';
 import '../models/api_keys.dart';
 import '../providers/settings_provider.dart';
 
+class KeyGroupUnavailable implements Exception {
+  const KeyGroupUnavailable(this.group);
+  final String group;
+
+  @override
+  String toString() =>
+      'No available API key in group "${group.isEmpty ? 'Default' : group}".';
+}
+
 class KeySelectionResult {
   final ApiKeyConfig? key;
   final String reason;
@@ -92,17 +101,18 @@ class ApiKeyManager {
     27,
   ];
 
-  final Map<String, int> _roundRobinIndexMap = {}; // providerId -> index
-  final Map<String, int> _keyUsageMap = {}; // keyId -> total uses (ephemeral)
+  final _roundRobinIndexMap = <(String, String), int>{};
+  final Map<String, int> _keyUsageMap = {};
 
-  String effectiveKeyForProvider(ProviderConfig provider) {
-    try {
-      if (provider.multiKeyEnabled == true &&
-          (provider.apiKeys?.isNotEmpty == true)) {
-        final selected = selectForProvider(provider);
+  String effectiveKeyForProvider(ProviderConfig provider, {String? modelId}) {
+    final groupId = modelId == null ? '' : provider.modelGroupId(modelId);
+    if (provider.multiKeyEnabled == true || groupId.isNotEmpty) {
+      if (provider.multiKeyEnabled == true) {
+        final selected = selectForProvider(provider, groupId: groupId);
         if (selected.key != null) return selected.key!.key;
       }
-    } catch (_) {}
+      throw KeyGroupUnavailable(provider.groupsById[groupId]?.name ?? groupId);
+    }
     if (provider.apiKey.trim().isNotEmpty) return provider.apiKey;
     final uri = Uri.tryParse(provider.baseUrl);
     if (uri == null || uri.scheme != 'https' || uri.port != 443) {
@@ -127,32 +137,30 @@ class ApiKeyManager {
     ]);
   }
 
-  KeySelectionResult selectForProvider(ProviderConfig provider) {
-    final keys = List<ApiKeyConfig>.from(
-      (provider.apiKeys ?? const <ApiKeyConfig>[]).where((k) => k.isEnabled),
-    );
-    if (keys.isEmpty) return const KeySelectionResult(null, 'no_keys');
-
-    // Filter by status and cooldown
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final cooldownMs =
-        (provider.keyManagement?.failureRecoveryTimeMinutes ?? 5) * 60 * 1000;
-    final available = keys.where((k) {
-      if (k.status == ApiKeyStatus.disabled) return false;
-      if (k.status == ApiKeyStatus.error) {
-        final since = now - (k.updatedAt);
-        if (since < cooldownMs) return false;
-      }
-      // Only select keys marked active; error keys are filtered by cooldown above and disabled are skipped.
-      return k.status == ApiKeyStatus.active;
-    }).toList();
-
+  KeySelectionResult selectForProvider(
+    ProviderConfig provider, {
+    String groupId = '',
+  }) {
+    if (provider.groupsById[groupId]?.enabled != true) {
+      return const KeySelectionResult(null, 'group_disabled');
+    }
+    final available = [
+      for (final k in provider.apiKeys ?? const <ApiKeyConfig>[])
+        if (k.groupId == groupId &&
+            k.isEnabled &&
+            k.status == ApiKeyStatus.active &&
+            k.key.trim().isNotEmpty)
+          k,
+    ];
     if (available.isEmpty) {
       return const KeySelectionResult(null, 'no_available_keys');
     }
 
     final strategy =
         provider.keyManagement?.strategy ?? LoadBalanceStrategy.roundRobin;
+    if (available.length == 1) {
+      return KeySelectionResult(available.single, 'strategy_${strategy.name}');
+    }
     ApiKeyConfig chosen;
     switch (strategy) {
       case LoadBalanceStrategy.priority:
@@ -160,22 +168,27 @@ class ApiKeyManager {
         chosen = available.first;
         break;
       case LoadBalanceStrategy.leastUsed:
-        available.sort(
-          (a, b) => (a.usage.totalRequests).compareTo(b.usage.totalRequests),
-        );
-        chosen = available.first;
+        int uses(ApiKeyConfig k) =>
+            k.usage.totalRequests + (_keyUsageMap[k.id] ?? 0);
+        chosen = available.reduce((a, b) => uses(a) <= uses(b) ? a : b);
+        recordKeyUsage(chosen.id, true);
         break;
       case LoadBalanceStrategy.random:
         chosen = available[Random().nextInt(available.length)];
         break;
       case LoadBalanceStrategy.roundRobin:
+        final route = (provider.id, groupId);
         final cur =
-            _roundRobinIndexMap[provider.id] ??
+            _roundRobinIndexMap[route] ??
             (provider.keyManagement?.roundRobinIndex ?? 0);
         final idx = cur % available.length;
         chosen = available[idx];
         final next = (idx + 1) % available.length;
-        _roundRobinIndexMap[provider.id] = next;
+        if (_roundRobinIndexMap.length >= 512 &&
+            !_roundRobinIndexMap.containsKey(route)) {
+          _roundRobinIndexMap.remove(_roundRobinIndexMap.keys.first);
+        }
+        _roundRobinIndexMap[route] = next;
         break;
     }
 
@@ -206,11 +219,14 @@ class ApiKeyManager {
       lastError: success ? null : (error ?? key.lastError),
       updatedAt: now,
     );
-    _keyUsageMap[updated.id] = (_keyUsageMap[updated.id] ?? 0) + 1;
+    recordKeyUsage(updated.id, success);
     return updated;
   }
 
   void recordKeyUsage(String keyId, bool success) {
+    if (_keyUsageMap.length >= 2048 && !_keyUsageMap.containsKey(keyId)) {
+      _keyUsageMap.remove(_keyUsageMap.keys.first);
+    }
     _keyUsageMap[keyId] = (_keyUsageMap[keyId] ?? 0) + 1;
   }
 }

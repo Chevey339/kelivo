@@ -498,7 +498,9 @@ class _SubagentRowState extends State<_SubagentRow> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (request.toolName == AppControlService.toolName)
+                      if (CalendarEventChange.handles(request.toolName))
+                        _calendarApproval(context, request, showAction: true)
+                      else if (request.toolName == AppControlService.toolName)
                         _controlApprovalFacts(
                           context,
                           request.arguments,

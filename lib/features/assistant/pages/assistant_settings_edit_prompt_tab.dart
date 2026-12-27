@@ -519,6 +519,7 @@ class _PromptTabState extends State<_PromptTab> {
             const SizedBox(height: 10),
             TextField(
               controller: _tmplCtrl,
+              textCapitalization: TextCapitalization.sentences,
               focusNode: _tmplFocus,
               maxLines: 4,
               keyboardType: TextInputType.multiline,
@@ -816,6 +817,8 @@ class _PromptTabState extends State<_PromptTab> {
                             children: [
                               TextField(
                                 controller: _presetCtrl,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
                                 minLines: 1,
                                 maxLines: 6,
                                 decoration: InputDecoration(
@@ -1687,6 +1690,7 @@ Future<void> _showEditPresetDialog(
               const SizedBox(height: 12),
               TextField(
                 controller: controller,
+                textCapitalization: TextCapitalization.sentences,
                 minLines: 1,
                 maxLines: 8,
                 decoration: InputDecoration(

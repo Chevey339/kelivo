@@ -1289,7 +1289,11 @@ FROM probe;
   static String usageLedgerBackfillSql([String scope = '']) =>
       '''
     WITH requests AS (
-      SELECT m.id, m.timestamp, m.provider_id, m.model_id, c.assistant_id,
+      SELECT m.id, COALESCE(
+        CASE WHEN r.key IS NOT NULL THEN json_extract(r.value, '\$.dispatchedAtMicros')
+          WHEN COALESCE(json_extract(m.extras_json, '\$."tokens.requests"'), 1) = 1
+          THEN json_extract(m.extras_json, '\$."tokens.finish".dispatchedAtMicros') END,
+        m.timestamp) AS timestamp, m.provider_id, m.model_id, c.assistant_id,
         m.conversation_id, r.key AS round_index,
         CASE WHEN json_valid(c.extras_json)
           THEN json_extract(c.extras_json, '\$.subagent.parent') END AS parent_id,

@@ -3,6 +3,7 @@ import '../../chat/widgets/chat_surface.dart';
 import '../../../core/models/compression_config.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../chat/widgets/compression_notice_banner.dart';
+import '../../chat/widgets/quota_notice.dart';
 import '../../../core/services/chat/context_compression_service.dart';
 import '../../../shared/utils/attachment_read_labels.dart';
 import '../../../core/models/image_edit_document.dart';
@@ -4739,6 +4740,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                   child: LongMessageEditor(
                     key: _longEditorKey,
                     controller: _controller,
+                    textCapitalization: TextCapitalization.sentences,
                     focusNode: widget.focusNode,
                     onChanged: _onTextChanged,
                     contentInsertionConfiguration:
@@ -4903,6 +4905,12 @@ class _ChatInputBarState extends State<ChatInputBar>
                   onHighlight: (i) => setState(() => _mentionIndex = i),
                   onDismiss: () =>
                       setState(() => _dismissedMention = _controller.value),
+                ),
+              if (widget.chatModelProviderKey case final key?
+                  when !widget.subagentReply)
+                QuotaWarning(
+                  providerKey: key,
+                  onSwitch: _composerLocked ? null : widget.onSelectModel,
                 ),
               if (widget.conversationId != null &&
                   widget.onQuickCompression != null)

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -559,11 +560,22 @@ class ChatGptOAuthAdapter extends ProviderOAuthAdapter {
     OAuthPromptHandler onPrompt,
     OAuthUrlLauncher launcher,
   ) => oauthAtStage(ProviderOAuthStage.prepareBrowser, () async {
-    final redirect = Uri.parse('http://localhost:1455/auth/callback');
-    final callback = await openOAuthCallback(
-      Uri.parse('https://auth.openai.com'),
-      loopbackRedirect: redirect,
-    );
+    final authority = Uri.parse('https://auth.openai.com');
+    final preferred = Uri.parse('http://localhost:1455/auth/callback');
+    OAuthCallback callback;
+    try {
+      callback = await openOAuthCallback(
+        authority,
+        loopbackRedirect: preferred,
+      );
+    } on SocketException {
+      // Only try the second registered loopback URI, never a random port.
+      callback = await openOAuthCallback(
+        authority,
+        loopbackRedirect: preferred.replace(port: 1457),
+      );
+    }
+    final redirect = callback.redirectUri;
     unawaited(cancellation.whenCancelled.then((_) => callback.close()));
     return oauthAtStage(ProviderOAuthStage.browserAuthorization, () async {
       try {

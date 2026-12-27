@@ -56,6 +56,8 @@ class MediaRequestLog {
   Map<String, Object?>? _response;
   final _retries = <Map<String, Object?>>[];
   int? _networkId;
+  bool _isSubmission = false;
+
   void recordProviderFailure(MediaFailure failure) {
     final id = _networkId;
     final detail =
@@ -68,9 +70,15 @@ class MediaRequestLog {
   }
 
   bool get startedPost => _request?['method'] == 'POST';
+  bool get isSubmission => _isSubmission;
 
-  void start(http.BaseRequest request, Map<String, dynamic>? payload) {
+  void start(
+    http.BaseRequest request,
+    Map<String, dynamic>? payload, {
+    required bool isSubmission,
+  }) {
     _networkId = null;
+    _isSubmission = isSubmission;
     const knownSegments = {
       'images',
       'generations',
@@ -189,7 +197,7 @@ class MediaRequestLog {
 }
 
 class MediaContext {
-  const MediaContext({
+  MediaContext({
     required this.provider,
     required this.client,
     required this.apiKey,
@@ -208,6 +216,16 @@ class MediaContext {
   final Future<void> Function(Duration) delay;
   final MediaRequestLog? log;
   final MediaUsageMeter? meter;
+
+  // Only the current generation's automatic retries reuse successful uploads.
+  late final _uploads = <String, String>{};
+  Future<String> uploadReference(
+    MediaReference ref,
+    Future<String> Function() upload,
+  ) async {
+    if (ref.isVideoLink) return ref.path;
+    return _uploads[ref.path] ??= await upload();
+  }
 
   Uri endpoint(String path, {String? base}) {
     final root = Uri.parse(base ?? provider.baseUrl);
@@ -229,6 +247,10 @@ class MediaContext {
   String nativeBase(String apiPath) {
     final uri = Uri.parse(provider.baseUrl);
     final root = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    // Ark Agent Plan already serves the v3 API at its own base path.
+    if (apiPath == 'api/v3' && root.endsWith('/api/plan/v3')) {
+      return uri.replace(path: root).toString();
+    }
     final prefix = root.replaceFirst(
       RegExp(
         r'/(?:api/v2/apps/protocols/compatible-mode/v1|compatible-mode/v1|v1beta/openai|api/v[13]|v1beta|v1)$',
@@ -281,10 +303,9 @@ class MediaContext {
     final cancellation = cancelToken.cancelError;
     if (cancellation != null) throw cancellation;
     request.followRedirects = false;
-    if (submission && request.method == 'POST') {
-      meter?.observeRequest(diagnosticBody);
-    }
-    log?.start(request, diagnosticBody);
+    final isSubmission = submission && request.method == 'POST';
+    if (isSubmission) meter?.observeRequest(diagnosticBody);
+    log?.start(request, diagnosticBody, isSubmission: isSubmission);
     MediaHttpLog.describeRequest(request, diagnosticBody);
     final response = await client.send(request);
     log?._networkId = MediaHttpLog.requestId(response.request);
@@ -529,18 +550,31 @@ MediaFailure mediaHttpFailure(http.StreamedResponse response, String body) {
 Future<String> mediaReferenceDataUri(MediaReference reference) =>
     _encodeMediaReference(reference, withMimePrefix: true);
 
-Future<String> mediaReferenceBase64(MediaReference reference) =>
-    _encodeMediaReference(reference, withMimePrefix: false);
+Future<String> mediaReferenceBase64(
+  MediaReference reference, {
+  int? maxBytes,
+}) =>
+    _encodeMediaReference(reference, withMimePrefix: false, maxBytes: maxBytes);
 
 Future<String> _encodeMediaReference(
   MediaReference reference, {
   required bool withMimePrefix,
+  int? maxBytes,
 }) async {
+  if (reference.isVideo) {
+    throw const MediaFailure(MediaFailureKind.parameters, 'Expected an image');
+  }
   final path = SandboxPathResolver.resolveForIo(reference.path);
   if (path == null) {
     throw const MediaFailure(
       MediaFailureKind.parameters,
       'Reference file unavailable',
+    );
+  }
+  if (maxBytes != null && await File(path).length() > maxBytes) {
+    throw const MediaFailure(
+      MediaFailureKind.referenceTooLarge,
+      'Reference image exceeds the provider limit',
     );
   }
   return compute(_encodeReference, (path: path, prefix: withMimePrefix));

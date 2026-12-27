@@ -141,6 +141,7 @@ class _BookEditorState extends State<_BookEditor> {
             IosFormTextField(
               label: l10n.worldBookNameLabel,
               controller: _name,
+              textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.next,
               textAlign: TextAlign.start,
               inlineLabel: false,
@@ -148,6 +149,7 @@ class _BookEditorState extends State<_BookEditor> {
             IosFormTextField(
               label: l10n.worldBookDescriptionLabel,
               controller: _description,
+              textCapitalization: TextCapitalization.sentences,
               minLines: 2,
               maxLines: 2,
               textInputAction: TextInputAction.newline,

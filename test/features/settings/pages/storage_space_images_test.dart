@@ -85,7 +85,7 @@ void main() {
       final summary = labels.storageImagesConfirmRemoval(21, 31);
       expect(summary, contains('21'));
       expect(summary, contains('31'));
-      expect(labels.storageImagesKeptCount(41), contains('41'));
+      expect(labels.storageAttachmentKeptCount(41), contains('41'));
     },
   );
   testWidgets('All remains selectable after an image type lookup fails', (
@@ -144,16 +144,20 @@ void main() {
         release = File('${fixture.root.path}/scan-release');
     final owner = Object();
     final read = _waitForGalleryScan(started.path, release.path);
+    var reviewing = false;
     AttachmentFileLock.registerTransientOwner(
       owner,
-      capture: () => read,
+      capture: () => reviewing ? read : null,
       active: () => false,
     );
     addTearDown(() => AttachmentFileLock.unregisterTransientOwner(owner));
     await tester.pumpWidget(_storagePage(fixture));
     await _until(tester, () => find.text('图片').evaluate().isNotEmpty);
     await tester.tap(find.text('图片').last);
+    await _showUsage(tester);
+    await _until(tester, () => find.text('未使用').evaluate().isNotEmpty);
     await tester.pumpAndSettle();
+    reviewing = true;
     await tester.tap(find.text('全选'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除'));
@@ -271,11 +275,13 @@ void main() {
         expect(scans, 0);
         expect(find.text('清理未使用'), findsNothing);
         await tester.tap(find.widgetWithText(IosTileButton, '删除'));
-        final summary = find.textContaining('涉及 1 个对话');
-        await _until(tester, () => summary.evaluate().isNotEmpty);
-        expect(find.textContaining('删除 2 张本地图片'), findsOneWidget);
+        final summary = find.textContaining('删除选中的 2 个附件');
+        await tester.pumpAndSettle();
+        expect(summary, findsOneWidget);
+        expect(scans, 0);
         await tester.tap(find.widgetWithText(IosTileButton, '取消'));
         await tester.pumpAndSettle();
+        expect(scans, 0);
         expect(files.every((f) => f.existsSync()), isTrue);
         expect(find.text('已选 2 项'), findsOneWidget);
         await _until(
@@ -365,6 +371,84 @@ void main() {
 
   for (final desktop in [false, true]) {
     testWidgets(
+      'manual file removal works with or without usage details, desktop=$desktop',
+      (tester) async {
+        tester.view.physicalSize = Size(desktop ? 1200 : 420, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final fixture = (await tester.runAsync(StorageImagesFixture.create))!;
+        addTearDown(fixture.dispose);
+        final files = (await tester.runAsync(() async {
+          final first = await fixture.file('upload/first.txt');
+          final second = await fixture.file('upload/second.txt');
+          await fixture.message(const [
+            FilePart(uri: 'kelivo-file:///upload/first.txt', name: 'first.txt'),
+            FilePart(
+              uri: 'kelivo-file:///upload/second.txt',
+              name: 'second.txt',
+            ),
+          ]);
+          return [first, second];
+        }))!;
+        await tester.pumpWidget(_storagePage(fixture));
+        await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
+        await tester.tap(find.text('文件').last);
+        await _until(
+          tester,
+          () => find.text('first.txt').evaluate().isNotEmpty,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('清理未使用'), findsNothing);
+        for (var i = 0; i < files.length; i++) {
+          if (i == 1) {
+            await _showUsage(tester);
+            await _until(
+              tester,
+              () => find.textContaining('对话：Images').evaluate().isNotEmpty,
+            );
+            expect(
+              tester
+                  .widget<IosTileButton>(
+                    find.widgetWithText(IosTileButton, '清理未使用'),
+                  )
+                  .enabled,
+              isFalse,
+            );
+          }
+          await tester.longPress(
+            find.text(i == 0 ? 'first.txt' : 'second.txt'),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('已选 1 项'), findsOneWidget);
+          await tester.tap(find.widgetWithText(IosTileButton, '删除'));
+          await _until(
+            tester,
+            () => find
+                .textContaining(i == 0 ? '删除选中的 1 个附件' : '涉及 1 个对话')
+                .evaluate()
+                .isNotEmpty,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(IosTileButton, '删除').last);
+          await _until(
+            tester,
+            () => find.text('已删除 1 个项目').evaluate().isNotEmpty,
+          );
+          expect(files[i].existsSync(), isFalse);
+          if (i == 0) expect(files.last.existsSync(), isTrue);
+          AppSnackBarManager().dismissAll();
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pumpAndSettle();
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+      variant: TargetPlatformVariant.only(
+        desktop ? TargetPlatform.macOS : TargetPlatform.android,
+      ),
+    );
+
+    testWidgets(
       'file metadata is browsable while the database is busy, desktop=$desktop',
       (tester) async {
         tester.view.physicalSize = Size(desktop ? 1200 : 400, 900);
@@ -415,6 +499,22 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 400));
           expect(find.text('manual.pdf'), findsOneWidget);
+          expect(scans, 0);
+          expect(find.text('正在检查附件使用情况…'), findsNothing);
+          expect(find.byType(IosCheckbox), findsOneWidget);
+          await tester.longPress(find.text('manual.pdf'));
+          await tester.pumpAndSettle();
+          expect(find.text('已选 1 项'), findsOneWidget);
+          await tester.tap(find.widgetWithText(IosTileButton, '删除'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('删除选中的 1 个附件'), findsOneWidget);
+          expect(scans, 0);
+          await tester.tap(find.widgetWithText(IosTileButton, '取消'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('清空选择'));
+          await tester.pumpAndSettle();
+          await _showUsage(tester);
+          await tester.pumpAndSettle();
           expect(find.text('正在检查附件使用情况…'), findsOneWidget);
           expect(find.byType(CircularProgressIndicator), findsNothing);
           expect(find.byType(IosCheckbox), findsNothing);
@@ -476,6 +576,7 @@ void main() {
       await tester.pumpWidget(_storagePage(fixture));
       await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
       await tester.tap(find.text('文件').last);
+      await _showUsage(tester);
       await _until(tester, () => find.text('未使用').evaluate().isNotEmpty);
       await tester.longPress(find.text('icon.dat'));
       await tester.pump();
@@ -530,6 +631,7 @@ void main() {
     await tester.pumpWidget(_storagePage(fixture, chat: chat));
     await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
     await tester.tap(find.text('文件').last);
+    await _showUsage(tester);
     await _until(tester, () => find.text('暂无内容').evaluate().isNotEmpty);
 
     await tester.runAsync(() async {
@@ -595,6 +697,7 @@ void main() {
       await tester.pumpWidget(_storagePage(fixture));
       await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
       await tester.tap(find.text('文件').last);
+      await _showUsage(tester);
       await _until(tester, () => find.text('复制错误详情').evaluate().isNotEmpty);
       await tester.pumpAndSettle();
       expect(find.textContaining('FormatException'), findsOneWidget);
@@ -618,7 +721,11 @@ void main() {
 
       await tester.runAsync(() => setPayload(part.encodePayload()));
       await tester.tap(find.bySemanticsLabel('刷新').hitTestable());
-      await _until(tester, () => find.text('使用中').evaluate().isNotEmpty);
+      await _until(
+        tester,
+        () => find.textContaining('对话：Images').evaluate().isNotEmpty,
+      );
+      expect(find.byType(IosCheckbox), findsOneWidget);
       expect(find.text('复制错误详情'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -665,6 +772,7 @@ void main() {
     );
     await _until(tester, () => find.text('文件').evaluate().isNotEmpty);
     await tester.tap(find.text('文件').last);
+    await _showUsage(tester);
     await _until(tester, () => find.text('使用中').evaluate().isNotEmpty);
     expect(find.byType(IosCheckbox), findsNothing);
     expect(

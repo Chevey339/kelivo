@@ -1,138 +1,152 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/settings_provider.dart';
-import '../../../core/services/auth/provider_oauth_service.dart';
-import '../../../icons/lucide_adapter.dart';
+import '../../../core/services/provider_balance_refresh.dart';
+import '../../../core/services/quota/query.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../theme/app_font_weights.dart';
-import '../../provider/widgets/oauth_account_card.dart';
+import '../../../theme/app_semantic_colors.dart';
+import '../../provider/widgets/provider_avatar.dart';
+import '../../provider/widgets/provider_balance_badge.dart';
+import '../../provider/widgets/quota_usage.dart';
+import '../../provider/widgets/usage_visibility.dart';
 import 'stats_section_card.dart';
-import 'package:Kelivo/theme/app_semantic_colors.dart';
 
-/// What is left of each signed-in subscription's usage windows.
-/// Renders nothing when no subscription is signed in.
-class StatsQuotaCard extends StatefulWidget {
+class StatsQuotaCard extends StatelessWidget {
   const StatsQuotaCard({super.key});
 
   @override
-  State<StatsQuotaCard> createState() => _StatsQuotaCardState();
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    final accounts = {
+      for (final cfg in settings.providerConfigs.values)
+        if (cfg.enabled && canQueryUsage(cfg))
+          cfg: settings.balanceRefresh.forProvider(cfg.id),
+    };
+    if (accounts.isEmpty) return const SizedBox.shrink();
+    final entries = accounts.values.toList();
+    final l = AppLocalizations.of(context)!;
+    return UsageVisibility(
+      entries: entries,
+      child: ListenableBuilder(
+        listenable: Listenable.merge(entries),
+        builder: (context, _) {
+          final sorted = accounts.entries.toList();
+          sorted.sort((a, b) {
+            final first = a.value.value.usage;
+            final second = b.value.value.usage;
+            final low = first?.low == true;
+            if (low != (second?.low == true)) return low ? -1 : 1;
+            final left = first?.tightest?.usedPercent;
+            final right = second?.tightest?.usedPercent;
+            if (left != right) {
+              if (left == null) return 1;
+              if (right == null) return -1;
+              return right.compareTo(left);
+            }
+            return a.key.name.compareTo(b.key.name);
+          });
+          return StatsSectionCard(
+            title: l.providerQuotaTitle,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (entries.any(
+                  (e) => e.value.usage?.windows.isNotEmpty == true,
+                ))
+                  const Flexible(child: QuotaToggle()),
+                QuotaRefreshButton(
+                  busy: entries.any((e) => e.value.loading),
+                  onRefresh: () {
+                    for (final entry in entries) {
+                      entry.requestRefresh();
+                    }
+                  },
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final account in sorted) ...[
+                  if (account != sorted.first)
+                    Divider(height: 18, color: context.appColors.hairline),
+                  _AccountQuota(
+                    key: ValueKey(account.key.id),
+                    config: account.key,
+                    state: account.value.value,
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
-class _StatsQuotaCardState extends State<StatsQuotaCard> {
-  bool _loading = false;
-  bool _requested = false;
-
-  List<ProviderConfig> _accounts(SettingsProvider settings) => [
-    for (final config in settings.providerConfigs.values)
-      if (config.enabled &&
-          config.isOAuth &&
-          config.oauthCredentials != null &&
-          !config.oauthCredentials!.requiresLogin)
-        config,
-  ];
-
-  Future<void> _refresh(List<ProviderConfig> accounts) async {
-    if (_loading) return;
-    setState(() => _loading = true);
-    await Future.wait([
-      for (final account in accounts)
-        ProviderOAuthService.instance
-            .fetchUsage(account)
-            .then<ProviderUsageSnapshot?>((usage) => usage)
-            // A window that cannot be read keeps its last reading.
-            .catchError((Object _) => null),
-    ]);
-    if (mounted) setState(() => _loading = false);
-  }
+class _AccountQuota extends StatelessWidget {
+  const _AccountQuota({super.key, required this.config, required this.state});
+  final ProviderConfig config;
+  final ProviderBalanceSnapshot state;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final accounts = _accounts(context.watch<SettingsProvider>());
-    if (accounts.isEmpty) return const SizedBox.shrink();
-    final service = ProviderOAuthService.instance;
-    if (!_requested &&
-        accounts.any((account) => service.cachedUsage(account) == null)) {
-      _requested = true;
-      scheduleMicrotask(() => _refresh(accounts));
-    }
-    DateTime? fetchedAt;
-    for (final account in accounts) {
-      final at = service.cachedUsage(account)?.fetchedAt;
-      if (at != null && (fetchedAt == null || at.isBefore(fetchedAt))) {
-        fetchedAt = at;
-      }
-    }
-    return StatsSectionCard(
-      title: l10n.statsPageQuotaTitle,
-      trailing: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (fetchedAt != null)
-            Flexible(
-              child: Text(
-                l10n.oauthLastUpdated(oauthDisplayTime(context, fetchedAt)),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: statsSubStyle(context),
-              ),
-            ),
-          const SizedBox(width: 4),
-          IosIconButton(
-            icon: Lucide.RefreshCw,
-            size: 15,
-            minSize: 28,
-            padding: const EdgeInsets.all(6),
-            tooltip: l10n.oauthRefreshUsage,
-            onTap: _loading ? null : () => _refresh(accounts),
-          ),
-        ],
-      ),
+    final l = AppLocalizations.of(context)!;
+    final usage = state.usage;
+    return IosCardPress(
+      onTap: () => showQuotaDetail(context, config),
+      baseColor: Colors.transparent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < accounts.length; i++) ...[
-            if (i > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Divider(height: 1, color: context.appColors.hairline),
+          Row(
+            children: [
+              ProviderAvatar(
+                providerKey: config.id,
+                displayName: config.name,
+                size: 24,
+                framed: false,
               ),
-            Text(
-              [
-                accounts[i].name,
-                ?service.cachedUsage(accounts[i])?.plan,
-              ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: AppFontWeights.medium,
-                color: cs.onSurface.withValues(alpha: 0.92),
-              ),
-            ),
-            if (service.cachedUsage(accounts[i]) case final usage?)
-              for (final window in usage.windows.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: OAuthUsageBar(window: window, showDetails: false),
-                )
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
+              const SizedBox(width: 7),
+              Expanded(
                 child: Text(
-                  _loading
-                      ? l10n.oauthRefreshUsage
-                      : l10n.oauthUsageUnavailable,
-                  style: statsSubStyle(context),
+                  [config.name, ?usage?.plan].join(' · '),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: AppFontWeights.medium,
+                  ),
                 ),
               ),
-          ],
+              if (usage?.balance case final balance?)
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: QuotaNumber(balance.display, low: balance.low),
+                  ),
+                )
+              else if (state.error == null)
+                Expanded(
+                  child: Text(
+                    quotaUpdated(l, state),
+                    textAlign: TextAlign.end,
+                    style: statsSubStyle(context, size: 11),
+                  ),
+                ),
+            ],
+          ),
+          if (usage != null) QuotaWindows(windows: usage.windows),
+          if (state.error case final error?)
+            Text(
+              [
+                if (usage != null) quotaUpdated(l, state),
+                quotaError(context, error),
+              ].join(' · '),
+              style: statsSubStyle(context),
+            ),
         ],
       ),
     );

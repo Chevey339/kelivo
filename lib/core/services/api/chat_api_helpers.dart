@@ -49,7 +49,7 @@ String apiModelId(ProviderConfig cfg, String modelId) {
 }
 
 String apiKeyForRequest(ProviderConfig cfg, String modelId) {
-  return effectiveApiKey(cfg).trim();
+  return ApiKeyManager().effectiveKeyForProvider(cfg, modelId: modelId).trim();
 }
 
 String effectiveApiKey(ProviderConfig cfg) {
@@ -290,7 +290,9 @@ Future<ParsedTextAndImages> parseTextAndImages(
       if (m1 != null && (literal == null || m1.end <= literal.start)) {
         final full = raw.substring(m1.start, m1.end);
         final url = (m1.group(1) ?? '').trim();
-        if (url.isEmpty) {
+        // A self-reference keeps Markdown literal when the tool result
+        // already supplies these pixels in the same reply.
+        if (url.isEmpty || imageReferences[url] == url) {
           buf.write(full);
           i = m1.end;
           continue;
@@ -731,7 +733,7 @@ ResponseIncompleteException? checkInBandResponseError(
     // ({"type":"error","code":...,"message":...}).
     final nested = decoded['error'];
     if (nested is Map && nested.isNotEmpty) {
-      _throwOnInBandStreamError(nested);
+      _throwOnInBandStreamError(nested, event: decoded);
     }
     _throwOnInBandStreamError(decoded);
   }
@@ -753,7 +755,7 @@ ResponseIncompleteException? checkInBandResponseError(
   }
   if (type == 'response.failed' || response['status'] == 'failed') {
     // Responses API terminal failure events nest the error under `response`.
-    _throwOnInBandStreamError(response['error']);
+    _throwOnInBandStreamError(response['error'], event: decoded);
     // A failure event without a parseable payload still must not fall
     // through and be treated as a normal finish.
     throw HttpException('Provider error: $type');
@@ -762,18 +764,44 @@ ResponseIncompleteException? checkInBandResponseError(
   return null;
 }
 
+/// Preserve the deadline separately from the error message. Only the UI
+/// formats it, so retry and authentication decisions see the original error.
+class UsageLimitException extends HttpException {
+  UsageLimitException(super.message, this.resetsAt);
+  final DateTime resetsAt;
+}
+
+/// Codex reports Unix seconds for both HTTP failures and in-band errors.
+/// Ignore expired, invalid or millisecond values.
+DateTime? usageLimitReset(Object? reset) {
+  if (reset is! num || !reset.isFinite || reset <= 0 || reset >= 253402300800) {
+    return null;
+  }
+  final time = DateTime.fromMillisecondsSinceEpoch(
+    (reset * 1000).toInt(),
+    isUtc: true,
+  );
+  return time.isAfter(DateTime.now()) ? time : null;
+}
+
 /// Throws when [error] carries a provider error payload; no-op for the null or
 /// empty placeholders some providers emit on healthy chunks.
-void _throwOnInBandStreamError(Object? error) {
+void _throwOnInBandStreamError(Object? error, {Map? event}) {
   if (error is Map && error.isNotEmpty) {
     final message = (error['message'] ?? '').toString().trim();
-    final code = (error['code'] ?? error['type'] ?? '').toString().trim();
+    final code = (error['code'] ?? error['type'] ?? event?['code'] ?? '')
+        .toString()
+        .trim();
     final detail = message.isNotEmpty ? message : jsonEncode(error);
-    throw HttpException(
-      code.isEmpty
-          ? 'Provider error: $detail'
-          : 'Provider error ($code): $detail',
-    );
+    final text = code.isEmpty
+        ? 'Provider error: $detail'
+        : 'Provider error ($code): $detail';
+    final reset = error['resets_at'] ?? event?['resets_at'];
+    if (code == 'usage_limit_reached') {
+      final time = usageLimitReset(reset);
+      if (time != null) throw UsageLimitException(text, time);
+    }
+    throw HttpException(text);
   }
   if (error is String && error.trim().isNotEmpty) {
     throw HttpException('Provider error: ${error.trim()}');

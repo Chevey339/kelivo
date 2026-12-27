@@ -117,7 +117,10 @@
          self?.deviceLocalToolsHandler.handle(call: call, result: result)
        }
 
-      WorkspacePlugin.register(messenger: controller.binaryMessenger, presenter: controller)
+      let workspace = WorkspacePlugin.register(messenger: controller.binaryMessenger, presenter: controller)
+      backgroundGenerationHandler.onContinuedProcessingChanged = { [weak workspace] active in
+        workspace?.setContinuedProcessingActive(active)
+      }
 
       // Free space on the volume holding the app's data. Uses the "important
       // usage" capacity, which is what iOS will actually free up for data the

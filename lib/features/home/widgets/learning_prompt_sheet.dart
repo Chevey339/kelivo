@@ -74,6 +74,7 @@ class _LearningPromptSheetState extends State<LearningPromptSheet> {
             const SizedBox(height: 8),
             TextField(
               controller: _controller,
+              textCapitalization: TextCapitalization.sentences,
               maxLines: 10,
               decoration: InputDecoration(
                 hintText: l10n.bottomToolsSheetPromptHint,

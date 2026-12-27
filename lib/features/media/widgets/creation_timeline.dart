@@ -1,5 +1,6 @@
 import 'creation_reference_actions.dart';
 import 'creation_reference_strip.dart';
+import 'creation_video_reference.dart';
 import 'creation_menu.dart';
 import 'creation_picker.dart';
 import 'dart:async';
@@ -653,8 +654,11 @@ class _BatchGroupState extends State<_BatchGroup> {
         : _refs.any((ref) => ref.role == MediaReferenceRole.firstFrame)
         ? l10n.creationFirstFrame
         : null;
+    final referenceLabel = _refs.any((ref) => ref.isVideo)
+        ? l10n.creationReferenceMedia
+        : l10n.creationReferenceImagesLabel;
     final referenceCount = _refs
-        .where((ref) => ref.role == MediaReferenceRole.image)
+        .where((ref) => ref.role == MediaReferenceRole.image || ref.isVideo)
         .length;
     final visible = !widget.desktop || _hover || _focus;
     return MouseRegion(
@@ -692,9 +696,9 @@ class _BatchGroupState extends State<_BatchGroup> {
                         runSpacing: 5,
                         children: [
                           Text(
-                            MaterialLocalizations.of(context).formatTimeOfDay(
-                              TimeOfDay.fromDateTime(batch.createdAt),
-                            ),
+                            TimeOfDay.fromDateTime(
+                              batch.createdAt,
+                            ).format(context),
                             style: TextStyle(
                               color: cs.onSurfaceVariant,
                               fontSize: 12,
@@ -715,9 +719,7 @@ class _BatchGroupState extends State<_BatchGroup> {
                             _Tag(frameLabel)
                           else if (batch.mode == MediaMode.video &&
                               referenceCount > 0)
-                            _Tag(
-                              '${l10n.creationReferenceImagesLabel} $referenceCount',
-                            ),
+                            _Tag('$referenceLabel $referenceCount'),
                           if (p.ratio != 'auto')
                             _Tag(p.ratio)
                           else if (frameLabel != null)
@@ -789,7 +791,7 @@ class _BatchGroupState extends State<_BatchGroup> {
             const SizedBox(height: 10),
             CreationReferenceStrip(
               refs: _refs,
-              label: frameLabel ?? l10n.creationReferenceImagesLabel,
+              label: frameLabel ?? referenceLabel,
             ),
             widget.results,
             if (p.responseNotes case final notes?)
@@ -818,7 +820,7 @@ class _BatchGroupState extends State<_BatchGroup> {
   Future<void> _repeat() async {
     final media = context.read<MediaCreationController>();
     try {
-      await media.repeat(widget.batch);
+      await _resubmitCreation(context, media, widget.batch, repeat: true);
     } catch (_) {
       if (mounted) {
         showAppSnackBar(
@@ -993,9 +995,7 @@ class _EditedFromTag extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final time = source == null
         ? null
-        : MaterialLocalizations.of(
-            context,
-          ).formatTimeOfDay(TimeOfDay.fromDateTime(source.createdAt));
+        : TimeOfDay.fromDateTime(source.createdAt).format(context);
     final tag = _Tag(
       time == null
           ? l10n.creationEditedFrom
@@ -1128,7 +1128,7 @@ Future<void> showCreationRequestDetails(
           Navigator.of(dialog).pop();
           try {
             if (retry == null) {
-              await media.retry(batch);
+              await _resubmitCreation(context, media, batch);
             } else {
               await retry();
             }
@@ -1470,6 +1470,47 @@ class _BatchResultsState extends State<_BatchResults> {
   }
 }
 
+Future<void> _resubmitCreation(
+  BuildContext context,
+  MediaCreationController media,
+  GenerationBatchRow batch, {
+  bool repeat = false,
+}) async {
+  final links = <String>[];
+  if (batch.mode == MediaMode.video) {
+    final videos = creationBatchReferences(batch).where((ref) => ref.isVideo);
+    for (final (i, ref) in videos.indexed) {
+      if (!ref.isVideoLink) continue;
+      final limits = media.runner
+          .capabilities(
+            media.settings.getProviderConfig(batch.providerId),
+            batch.mode,
+            batch.modelId,
+          )
+          ?.videoReferences;
+      if (limits == null) {
+        throw const MediaFailure(
+          MediaFailureKind.parameters,
+          'Unsupported video link',
+        );
+      }
+      if (!context.mounted) return;
+      final link = await pickCreationVideoLink(
+        context,
+        limits,
+        retryIndex: i + 1,
+      );
+      if (link == null || !context.mounted) return;
+      links.add(link);
+    }
+  }
+  if (repeat) {
+    await media.repeat(batch, videoLinks: links);
+  } else {
+    await media.retry(batch, videoLinks: links);
+  }
+}
+
 String creationRetryLabel(AppLocalizations l10n, GenerationBatchRow batch) =>
     creationRequestDetails(batch)['kind'] == MediaFailureKind.download.name
     ? l10n.creationChatRegenerate
@@ -1510,7 +1551,7 @@ class _DownloadFailure extends StatelessWidget {
                 CreationAction(
                   onPressed: () async {
                     try {
-                      await media.retry(batch);
+                      await _resubmitCreation(context, media, batch);
                     } catch (_) {
                       if (context.mounted) {
                         showAppSnackBar(
@@ -1625,7 +1666,7 @@ class _BatchFailure extends StatelessWidget {
                         child: Text(creationRetryLabel(l10n, batch)),
                         onPressed: () async {
                           try {
-                            await media.retry(batch);
+                            await _resubmitCreation(context, media, batch);
                           } catch (_) {
                             if (context.mounted) {
                               showAppSnackBar(

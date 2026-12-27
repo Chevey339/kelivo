@@ -437,7 +437,11 @@ void main() {
           child: Text(action.label),
         );
       },
-      codeExtraActions: (context, code) => [Text('extra:${code.code.info}')],
+      codeActionsBuilder: (context, code, copy) => [
+        Text('extra:${code.code.info}'),
+        copy,
+        const Text('after'),
+      ],
     );
     await tester.pumpWidget(
       host(
@@ -457,6 +461,10 @@ void main() {
     selectAll(tester);
     await tester.pumpAndSettle();
     expect(selected, '  alpha');
+    expect(
+      tester.getCenter(find.text('after')).dx,
+      greaterThan(tester.getCenter(find.text('Copy code')).dx),
+    );
     await tester.ensureVisible(find.text('Copy code'));
     await tester.tap(find.text('Copy code'));
     await tester.pumpAndSettle();
@@ -631,6 +639,52 @@ void main() {
       toMarkdown(MarkdownParser().parse(source).children.single),
     );
   });
+  testWidgets(
+    'a custom table viewport keeps paging and leaves export unchanged',
+    (tester) async {
+      final source = tableSource(45);
+      final extensions = MarkstreamExtensions(
+        tableBodyBuilder: (_, actions, body) => SingleChildScrollView(
+          key: const ValueKey('host-viewport'),
+          scrollDirection: Axis.horizontal,
+          child: body,
+        ),
+      );
+      Future<void> pump(bool exporting) async {
+        await tester.pumpWidget(
+          host(
+            MarkstreamView(
+              source: source,
+              extensions: extensions,
+              exporting: exporting,
+            ),
+            width: 120,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pump(false);
+      final table = find.byType(Table);
+      expect(find.byKey(const ValueKey('host-viewport')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('markstream-table-toolbar')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('markstream-table-scroll')),
+        findsNothing,
+      );
+      expect(tester.getSize(table).width, greaterThan(120));
+      expect(tester.widget<Table>(table).children, hasLength(40));
+      expect(find.text('Show 6 more rows'), findsOneWidget);
+      await pump(true);
+      expect(find.byKey(const ValueKey('host-viewport')), findsNothing);
+      expect(tester.getSize(table).width, 120);
+      expect(tester.widget<Table>(table).children, hasLength(46));
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('table pagination and streaming limits retain user page state', (
     tester,
   ) async {

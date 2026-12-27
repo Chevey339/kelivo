@@ -9,6 +9,7 @@ import '../../../../core/services/media/fal_model_catalog.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../core/models/context_price_tier.dart';
+import '../../../../core/models/time_pricing.dart';
 import '../../../../core/models/media_creation.dart';
 import '../../../../core/models/model_spec.dart';
 import '../../../../core/services/media/adapters/native_image_size.dart';
@@ -28,6 +29,8 @@ import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/services/api/builtin_tools.dart';
 import '../../../../core/services/logging/flutter_logger.dart';
 import '../../../../core/services/model_spec/model_spec_resolver.dart';
+import '../../../../core/services/model_spec/provider_model_catalog.dart';
+import '../../../../core/services/model_spec/vendor_defaults.dart';
 import '../../../../l10n/app_localizations.dart';
 
 const List<ReasoningLevel> kModelSpecEditableLevels = [
@@ -101,12 +104,6 @@ class ModelSpecFormController extends ChangeNotifier {
     for (final level in [ReasoningLevel.on, ...kModelSpecEditableLevels]) {
       budgetControllers[level] = TextEditingController(
         text: _formatInt(draft.reasoning?.budgets?[level]),
-      );
-      customPatchControllers[level] = TextEditingController(
-        text: _encodePatch(
-          draft.reasoning?.customPatches?[level] ??
-              resolved.spec.reasoning.customPatches[level],
-        ),
       );
     }
   }
@@ -312,6 +309,9 @@ class ModelSpecFormController extends ChangeNotifier {
   late final TextEditingController displayNameController;
   late final TextEditingController contextWindowController;
   late final TextEditingController maxOutputController;
+  bool _manualPrice = false;
+  TimePricing? _schedule;
+  TimePricing? get schedule => _schedule;
   final basePrice = TokenPriceFields();
   final priceTiers = <TokenPriceFields>[];
   final perRequestController = TextEditingController();
@@ -319,14 +319,36 @@ class ModelSpecFormController extends ChangeNotifier {
   bool get pricePerRequest => _pricePerRequest;
   final currencyController = TextEditingController();
   final Map<ReasoningLevel, TextEditingController> budgetControllers = {};
-  final Map<ReasoningLevel, TextEditingController> customPatchControllers = {};
-  final Map<ReasoningLevel, String?> _customPatchErrors = {};
+  final _customPatchControllers = <ReasoningLevel, TextEditingController>{};
+  final _invalidCustomPatches = <ReasoningLevel>{};
 
   String get providerId => _config.id;
   String get modelKey => _modelKey;
-  ProviderConfig get config => _config;
+  ProviderConfig get providerConfig => _config;
+  ProviderConfig get config => _config.forProtocol(draft.apiProtocol);
 
-  ModelSpec get spec => _spec ??= draft.applyTo(base, applyDisplayName: true);
+  void setProtocol(ChatProtocol? protocol) {
+    draft = draft.copyWith(
+      apiProtocol: protocol,
+      clearApiProtocol: protocol == null,
+    );
+    _reresolveBase();
+    _changed();
+  }
+
+  void setKeyGroup(String id) {
+    draft = draft.copyWith(keyGroupId: id);
+    _changed();
+  }
+
+  ModelSpec get spec => _spec ??= VendorDefaults.effectiveOverride(
+    config,
+    base.id,
+    draft,
+  ).applyTo(base, applyDisplayName: true);
+
+  bool get fixedGrokReasoning =>
+      VendorDefaults.hasFixedGrokReasoning(config, spec.upstreamId);
 
   bool get isApiModelIdOverridden => draft.apiModelId != null;
   bool get isDisplayNameOverridden => draft.displayName != null;
@@ -453,12 +475,32 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   void setType(ModelType type) {
-    draft = draft.copyWith(type: type);
+    final reset =
+        type != ModelType.chat &&
+        _config.supportsChatProtocols &&
+        draft.apiProtocol != null;
+    draft = draft.copyWith(type: type, clearApiProtocol: reset);
+    if (reset) _reresolveBase();
     _changed();
   }
 
   void setInput(List<Modality> input) {
     draft = draft.copyWith(input: List<Modality>.from(input));
+    _changed();
+  }
+
+  void confirmRelayAudio() {
+    final current = spec;
+    draft = draft.copyWith(
+      input: [...current.input, Modality.audio],
+      extra: {
+        ...draft.extra,
+        ResponsesMediaSupport.consentKey: ResponsesMediaSupport.consentScope(
+          config,
+          current.upstreamId,
+        ),
+      },
+    );
     _changed();
   }
 
@@ -549,45 +591,55 @@ class ModelSpecFormController extends ChangeNotifier {
     _changed();
   }
 
-  void setCustomPatch(ReasoningLevel level, Map<String, dynamic>? patch) {
-    final next = <ReasoningLevel, Map<String, dynamic>>{
-      ...(draft.reasoning?.customPatches ?? spec.reasoning.customPatches),
-    };
+  List<ReasoningLevel> get customPatchLevels {
+    final reasoning = spec.reasoning;
+    if (reasoning.dialect != ReasoningDialect.custom ||
+        !spec.supportsReasoning ||
+        spec.type.isMedia) {
+      return const [];
+    }
+    return reasoning.canDisable
+        ? [...reasoning.levels, ReasoningLevel.off]
+        : reasoning.levels;
+  }
+
+  // Keep each field's draft across temporary switches until the form closes.
+  TextEditingController customPatchController(ReasoningLevel level) =>
+      _customPatchControllers.putIfAbsent(
+        level,
+        () => TextEditingController(
+          text: _encodePatch(spec.reasoning.customPatches[level]),
+        ),
+      );
+
+  String customPatchText(ReasoningLevel level) =>
+      customPatchController(level).text;
+
+  bool hasCustomPatchError(ReasoningLevel level) =>
+      _invalidCustomPatches.contains(level);
+
+  bool get _validCustomPatches =>
+      _invalidCustomPatches.isEmpty ||
+      !customPatchLevels.any(hasCustomPatchError);
+
+  void setCustomPatchText(ReasoningLevel level, String text) {
+    _setControllerText(customPatchController(level), text);
+    final raw = text.trim();
+    final patch = raw.isEmpty ? null : _tryParseJsonObject(raw);
+    if (raw.isNotEmpty && patch == null) {
+      if (_invalidCustomPatches.add(level)) notifyListeners();
+      return;
+    }
+    _invalidCustomPatches.remove(level);
+    final next = {...spec.reasoning.customPatches};
     if (patch == null) {
       next.remove(level);
     } else {
       next[level] = patch;
     }
     _patchReasoning((current) => current.copyWith(customPatches: next));
-    _customPatchErrors.remove(level);
     _changed();
   }
-
-  void setCustomPatchText(ReasoningLevel level, String text) {
-    final controller = customPatchControllers[level]!;
-    if (controller.text != text) {
-      _setControllerText(controller, text);
-    }
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) {
-      _customPatchErrors.remove(level);
-      setCustomPatch(level, null);
-      return;
-    }
-    final parsed = _tryParseJsonObject(trimmed);
-    if (parsed == null) {
-      _customPatchErrors[level] = '';
-      notifyListeners();
-      return;
-    }
-    _customPatchErrors.remove(level);
-    setCustomPatch(level, parsed);
-  }
-
-  String customPatchText(ReasoningLevel level) =>
-      customPatchControllers[level]?.text ?? '';
-
-  String? customPatchError(ReasoningLevel level) => _customPatchErrors[level];
 
   void setReplay(ReasoningReplayPolicy replay) {
     _patchReasoning((current) => current.copyWith(replay: replay));
@@ -666,7 +718,23 @@ class ModelSpecFormController extends ChangeNotifier {
     pricingChanged();
   }
 
+  void setSchedule(TimePricing value) {
+    _schedule = value.enabled || value.periods.isNotEmpty ? value : null;
+    // Opening a schedule and then removing it must not pin catalog rates.
+    if (!_manualPrice && value.periods.isEmpty) {
+      draft = draft.copyWith(clearPricing: true);
+      _changed();
+      return;
+    }
+    _writePrice();
+  }
+
   void pricingChanged() {
+    _manualPrice = true;
+    _writePrice();
+  }
+
+  void _writePrice() {
     final fixed = pricePerRequest ? _rate(perRequestController) : null;
     if (pricePerRequest && fixed == null) {
       // An incomplete edit is not an explicit zero price.
@@ -677,8 +745,13 @@ class ModelSpecFormController extends ChangeNotifier {
     final currency = unit.isEmpty ? 'USD' : unit;
     // Keep edits in both sets of fields, but only save the active unit.
     final pricing = fixed != null
-        ? ModelPricing.perRequest(fixed, currency: currency)
+        ? ModelPricing.perRequest(
+            fixed,
+            currency: currency,
+            schedule: _schedule,
+          )
         : ModelPricing(
+            schedule: _schedule,
             input: basePrice.inputRate,
             output: basePrice.outputRate,
             cacheRead: basePrice.cacheReadRate,
@@ -695,6 +768,7 @@ class ModelSpecFormController extends ChangeNotifier {
 
   bool get _validPrices {
     if (spec.type.isMedia) return true;
+    if (_schedule?.enabled == true && _schedule!.periods.isEmpty) return false;
     if (pricePerRequest) return _rate(perRequestController) != null;
     if (!basePrice.valid) return false;
     if (priceTiers.isEmpty) return true;
@@ -787,6 +861,11 @@ class ModelSpecFormController extends ChangeNotifier {
           ? l10n.falInvalidEndpointId
           : l10n.modelDetailSheetInvalidIdError;
     }
+    if (!spec.type.isMedia &&
+        _schedule?.enabled == true &&
+        _schedule!.periods.isEmpty) {
+      return l10n.timePricingEmpty;
+    }
     if (!_validPrices) {
       return pricePerRequest || priceTiers.isEmpty
           ? l10n.modelSpecFormInvalidNumber
@@ -802,21 +881,7 @@ class ModelSpecFormController extends ChangeNotifier {
         return l10n.modelSpecFormInvalidNumber;
       }
     }
-    if (spec.reasoning.dialect == ReasoningDialect.custom) {
-      for (final level in spec.reasoning.levels) {
-        final raw = customPatchControllers[level]?.text.trim() ?? '';
-        if (raw.isEmpty) {
-          _customPatchErrors.remove(level);
-          continue;
-        }
-        if (_tryParseJsonObject(raw) == null) {
-          _customPatchErrors[level] = l10n.modelSpecFormInvalidJson;
-          notifyListeners();
-          return l10n.modelSpecFormInvalidJson;
-        }
-        _customPatchErrors.remove(level);
-      }
-    }
+    if (!_validCustomPatches) return l10n.modelSpecFormInvalidJson;
     return null;
   }
 
@@ -853,6 +918,7 @@ class ModelSpecFormController extends ChangeNotifier {
                   _config,
                   apiModelId,
                   token,
+                  groupId: draft.keyGroupId,
                 )
               : await falCatalog.endpoint(apiModelId);
         } catch (error) {
@@ -877,11 +943,15 @@ class ModelSpecFormController extends ChangeNotifier {
       if (falEndpoint != null && current.baseUrl != _config.baseUrl) {
         return false;
       }
-      final key = isNew ? _nextModelKey(current, apiModelId) : _modelKey;
+      final key = isNew
+          ? nextModelKey({
+              ...current.models,
+              ...current.modelOverrides.keys,
+            }, apiModelId)
+          : _modelKey;
       final payload = _payloadForSave(
         currentConfig: current,
         previous: current.modelOverrides[key],
-        logicalKey: key,
       );
       if (falEndpoint != null) {
         payload['falEndpoint'] = falEndpoint;
@@ -974,13 +1044,14 @@ class ModelSpecFormController extends ChangeNotifier {
     for (final controller in budgetControllers.values) {
       controller.dispose();
     }
-    for (final controller in customPatchControllers.values) {
+    for (final controller in _customPatchControllers.values) {
       controller.dispose();
     }
     super.dispose();
   }
 
   void _changed() {
+    draft = ResponsesMediaSupport.applyConsent(config, base.id, draft);
     _spec = null;
     _resetUnsupportedMediaPrice();
     notifyListeners();
@@ -1001,7 +1072,12 @@ class ModelSpecFormController extends ChangeNotifier {
     final resolved = ModelSpecResolver.instance.resolve(
       _config.copyWith(
         modelOverrides: {
-          key: {if (id.isNotEmpty && id != key) 'apiModelId': id},
+          key: {
+            if (id.isNotEmpty && id != key) 'apiModelId': id,
+            if (draft.apiProtocol != null)
+              'apiProtocol': draft.apiProtocol!.name,
+            if (draft.keyGroupId.isNotEmpty) 'keyGroupId': draft.keyGroupId,
+          },
         },
       ),
       key,
@@ -1034,6 +1110,8 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   void _syncPricingControllers(ModelPricing? pricing) {
+    _manualPrice = draft.pricing != null;
+    _schedule = pricing?.schedule;
     _pricePerRequest = pricing?.perRequest != null;
     _setControllerText(
       perRequestController,
@@ -1087,22 +1165,18 @@ class ModelSpecFormController extends ChangeNotifier {
     for (final controller in budgetControllers.values) {
       if (_invalidNumber(controller.text)) return false;
     }
-    if (spec.reasoning.dialect == ReasoningDialect.custom) {
-      for (final level in spec.reasoning.levels) {
-        final raw = customPatchControllers[level]?.text.trim() ?? '';
-        if (raw.isEmpty) continue;
-        if (_tryParseJsonObject(raw) == null) return false;
-      }
-    }
-    return true;
+    return _validCustomPatches;
   }
 
   Map<String, dynamic> _payloadForSave({
     required ProviderConfig currentConfig,
     required Object? previous,
-    required String logicalKey,
   }) {
     final json = Map<String, dynamic>.from(draft.toJson());
+    if (_reasoningTouched && !spec.reasoning.canDisable) {
+      final patches = json['reasoning']?['customPatches'] as Map?;
+      patches?.remove(ReasoningLevel.off.name);
+    }
     if (draft.headers != null) {
       json['headers'] = [
         for (final row in draft.headers!)
@@ -1119,12 +1193,15 @@ class ModelSpecFormController extends ChangeNotifier {
     }
     final currentTools = BuiltInToolNames.parseFromOverride(previous);
     final selected = draft.builtInTools ?? currentTools;
-    final builtInSet = BuiltInToolsHelper.replaceModelSettingsTools(
-      cfg: currentConfig,
-      current: currentTools,
-      selected: selected,
-      modelId: isNew ? '' : logicalKey,
-    );
+    // Use the draft route. Looking up the saved model here would reapply
+    // the previous protocol and discard tools enabled in this edit.
+    final builtInSet = spec.type != ModelType.chat
+        ? currentTools
+        : BuiltInToolsHelper.replaceModelSettingsTools(
+            cfg: currentConfig.forProtocol(draft.apiProtocol),
+            current: currentTools,
+            selected: selected,
+          );
     final builtInTools = BuiltInToolNames.orderedForStorage(builtInSet);
     if (spec.type.hasFixedAbilities || builtInTools.isEmpty) {
       json.remove('builtInTools');
@@ -1142,6 +1219,13 @@ class ModelSpecFormController extends ChangeNotifier {
         json['pricing'] = previous['pricing'];
       }
     }
+    if (currentConfig.isOAuth) {
+      // OAuth discovery owns the protocol and may refresh while this form is open.
+      json.remove('apiProtocol');
+      if (previous is Map && previous['apiProtocol'] != null) {
+        json['apiProtocol'] = previous['apiProtocol'];
+      }
+    }
     if (previous is Map) {
       final prev = Map<String, dynamic>.from(previous);
       for (final entry in prev.entries) {
@@ -1156,12 +1240,15 @@ class ModelSpecFormController extends ChangeNotifier {
   }
 
   static const _ownedSaveKeys = {
+    'apiProtocol',
+    'keyGroupId',
     'apiModelId',
     'api_model_id',
     'name',
     'displayName',
     'type',
     'input',
+    ResponsesMediaSupport.consentKey,
     'output',
     'abilities',
     'reasoning',
@@ -1179,17 +1266,6 @@ class ModelSpecFormController extends ChangeNotifier {
     'tools',
     'built_in_tools',
   };
-
-  static String _nextModelKey(ProviderConfig cfg, String apiModelId) {
-    final existing = <String>{...cfg.models, ...cfg.modelOverrides.keys};
-    if (!existing.contains(apiModelId)) return apiModelId;
-    var i = 2;
-    while (true) {
-      final candidate = '$apiModelId#$i';
-      if (!existing.contains(candidate)) return candidate;
-      i++;
-    }
-  }
 
   static String _initialDisplayModelId(
     ProviderConfig config,

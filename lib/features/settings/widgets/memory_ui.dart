@@ -1327,6 +1327,7 @@ class _MemoryEntryEditFormState extends State<MemoryEntryEditForm> {
             // Title already names the sheet; omit redundant label.
             label: '',
             controller: _content,
+            textCapitalization: TextCapitalization.sentences,
             hintText: l10n.memoryEntryContentHint,
             minLines: 4,
             maxLines: 10,

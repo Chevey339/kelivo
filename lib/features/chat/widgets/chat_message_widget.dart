@@ -26,6 +26,7 @@ import 'package:markstream/markstream.dart' show SelectableSpanAdapter;
 import 'tool_permission_widgets.dart';
 import '../../provider/widgets/oauth_message_recovery.dart';
 import 'response_truncation_notice.dart';
+import 'quota_notice.dart';
 import 'dart:async';
 import '../../../core/models/chat_input_data.dart';
 import 'dart:collection';
@@ -91,6 +92,8 @@ import '../controllers/quote_editing_controller.dart' show buildQuoteTextSpan;
 import 'quote_chip.dart';
 import 'quote_source_highlight.dart';
 import 'plain_message_text.dart';
+import 'reasoning_translation.dart';
+import '../controllers/selection_translation_controller.dart';
 import 'quote_source_anchor.dart';
 import 'quote_interaction_scope.dart';
 import 'package:Kelivo/shared/widgets/app_selection_area.dart';
@@ -115,6 +118,7 @@ import '../../../desktop/menu_anchor.dart';
 import '../../../shared/widgets/emoji_text.dart';
 import '../../../utils/platform_utils.dart';
 import '../../home/services/ask_user_interaction_service.dart';
+import '../../home/services/local_tool_labels.dart';
 import '../../home/services/local_tools_service.dart';
 import '../../home/services/tool_approval_service.dart';
 import '../utils/assistant_paragraph_splitter.dart';
@@ -148,6 +152,7 @@ import '../../home/controllers/streaming_content_notifier.dart';
 
 part 'subagent_step.dart';
 part 'app_control_step.dart';
+part 'calendar_approval.dart';
 
 @visibleForTesting
 bool shouldInlineImagePart(ImagePart part) =>
@@ -628,8 +633,10 @@ IconData? _localToolIconFor(String name, Map<String, dynamic> args) {
     LocalToolNames.textToSpeech => Lucide.Volume2,
     LocalToolNames.calculate => Lucide.Calculator,
     LocalToolNames.screenTime => Lucide.Smartphone,
-    LocalToolNames.calendarQuery => Lucide.Calendar,
-    LocalToolNames.calendarCreate => Lucide.CalendarPlus,
+    LocalToolNames.calendarQuery ||
+    LocalToolNames.calendarCreate ||
+    LocalToolNames.calendarUpdate ||
+    LocalToolNames.calendarDelete => localToolIcon(name),
     LocalToolNames.currentLocation => Lucide.MapPin,
     LocalToolNames.phoneControl => Lucide.Smartphone,
     LocalToolNames.browser => LucideIcons.appWindow,
@@ -661,10 +668,10 @@ String? _localToolTitleFor(
     LocalToolNames.textToSpeech => l10n.chatMessageWidgetSpeakingTitle,
     LocalToolNames.calculate => l10n.assistantEditLocalToolCalculateTitle,
     LocalToolNames.screenTime => l10n.assistantEditLocalToolScreenTimeTitle,
-    LocalToolNames.calendarQuery =>
-      l10n.assistantEditLocalToolCalendarQueryTitle,
-    LocalToolNames.calendarCreate =>
-      l10n.assistantEditLocalToolCalendarCreateTitle,
+    LocalToolNames.calendarQuery ||
+    LocalToolNames.calendarCreate ||
+    LocalToolNames.calendarUpdate ||
+    LocalToolNames.calendarDelete => localToolTitle(l10n, name),
     LocalToolNames.currentLocation => l10n.assistantEditLocalToolLocationTitle,
     LocalToolNames.phoneControl => l10n.phoneControlTitle,
     LocalToolNames.browser => browserActionLabel(
@@ -1419,6 +1426,7 @@ class ChatMessageWidget extends StatefulWidget {
   /// Message content, tool interactions and copying use the normal renderer.
   final bool embeddedTranscript;
   final VoidCallback? onRegenerate;
+  final VoidCallback? onSwitchModelAndRetry;
   final VoidCallback? onRetryWithoutImages;
   final VoidCallback? onResend;
   final VoidCallback? onCopy;
@@ -1495,6 +1503,7 @@ class ChatMessageWidget extends StatefulWidget {
     this.showTokenStats = true,
     this.embeddedTranscript = false,
     this.onRegenerate,
+    this.onSwitchModelAndRetry,
     this.onRetryWithoutImages,
     this.onResend,
     this.onCopy,
@@ -3086,7 +3095,9 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 180),
                   child: Text(
-                    d.name,
+                    d.isDeleted
+                        ? '${l10n.storageAttachmentFileDeleted} · ${d.name}'
+                        : d.name,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
@@ -3603,9 +3614,17 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     final enableAssistantMarkdown = context.select<SettingsProvider, bool>(
       (s) => s.enableAssistantMarkdown,
     );
-    final showThinkingCardsSetting = context.select<SettingsProvider, bool>(
-      (s) => s.showThinkingCards,
-    );
+    final (showThinkingCardsSetting, showThinkingTranslation) = context
+        .select<SettingsProvider, (bool, bool)>(
+          (s) => (
+            s.showThinkingCards,
+            s.showThinkingCards && s.showThinkingTranslation,
+          ),
+        );
+    // Only interactive replies have translation actions. Export and embedded
+    // previews also use the timeline, but never send anything from it.
+    final translateThinking =
+        showThinkingTranslation && widget.onTranslate != null;
     final showToolCardsSetting = context.select<SettingsProvider, bool>(
       (s) => s.showToolCards,
     );
@@ -4036,6 +4055,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                     final signature = (
                       streaming,
                       showThinkingCards,
+                      translateThinking,
                       showToolCards,
                       widget.collapseThinkingSteps,
                       blockKey(index),
@@ -4055,6 +4075,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                         effectiveReasoningSegments,
                       ),
                       showThinkingCards: showThinkingCards,
+                      translateThinking: translateThinking,
                       showToolCards: showToolCards,
                       collapseThinkingSteps: widget.collapseThinkingSteps,
                       streaming: streaming,
@@ -4305,6 +4326,20 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
             for (final error
                 in widget.message.parts.whereType<ProviderAuthErrorPart>())
               OAuthMessageRecovery(error: error),
+            for (final failure
+                in widget.message.parts.whereType<ProviderQuotaErrorPart>())
+              QuotaErrorCard(
+                failure: failure,
+                onSwitch:
+                    widget.onSwitchModelAndRetry == null ||
+                        widget.message.isStreaming
+                    ? null
+                    : () => _confirmRegeneration(widget.onSwitchModelAndRetry!),
+                onRetry:
+                    widget.onRegenerate == null || widget.message.isStreaming
+                    ? null
+                    : () => _confirmRegeneration(widget.onRegenerate!),
+              ),
             for (final truncation
                 in widget.message.parts.whereType<ResponseTruncationPart>())
               ResponseTruncationNotice(
@@ -4584,6 +4619,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
   }
 
   void _showMissingCitation(String _) {
+    if (!mounted) return;
     showAppSnackBar(
       context,
       message: AppLocalizations.of(context)!.chatMessageWidgetCitationNotFound,
@@ -5494,6 +5530,7 @@ class _ChainOfThoughtCard extends StatefulWidget {
     required this.steps,
     required this.message,
     required this.showThinkingCards,
+    required this.translateThinking,
     required this.showToolCards,
     required this.collapseThinkingSteps,
     required this.streaming,
@@ -5504,6 +5541,7 @@ class _ChainOfThoughtCard extends StatefulWidget {
   final ChatMessage message;
   String get conversationId => message.conversationId;
   final bool showThinkingCards;
+  final bool translateThinking;
   final bool showToolCards;
   final bool? collapseThinkingSteps;
   final bool streaming;
@@ -5529,6 +5567,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
 
   Object _reasoningStepSignature({
     required ReasoningSegment step,
+    required bool translateThinking,
     required int sourceIndex,
     required bool isFirst,
     required bool isLast,
@@ -5540,6 +5579,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
   }) {
     return (
       'reasoning',
+      translateThinking,
       widget.message.id,
       widget.message.modelId,
       widget.message.timestamp,
@@ -5666,6 +5706,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
     );
     final l10n = AppLocalizations.of(context)!;
     final enableAdaptiveWidth =
+        !widget.translateThinking &&
         filteredSteps.isNotEmpty &&
         filteredSteps.every((step) => step.isReasoning) &&
         !filteredSteps.any((step) => step.isReasoning && step.loading);
@@ -5827,12 +5868,21 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                     if (step.isReasoning) {
                       final reasoning = step.reasoning!;
                       final hasToggle = reasoning.onToggle != null;
+                      // Inline think tags may remain open at the streaming
+                      // tail without a loading overlay or a finish time.
+                      final canTranslate =
+                          widget.translateThinking &&
+                          !reasoning.loading &&
+                          (!widget.streaming ||
+                              !isLast ||
+                              reasoning.finishedAt != null);
                       return _CachedTimelineStep(
                         key: ValueKey<String>(
                           'reasoning-${step.sourceOrdinal}',
                         ),
                         signature: _reasoningStepSignature(
                           step: reasoning,
+                          translateThinking: canTranslate,
                           sourceIndex: sourceIndex,
                           isFirst: isFirst,
                           isLast: isLast,
@@ -5845,6 +5895,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                         builder: () => _ChainOfThoughtReasoningStep(
                           message: widget.message,
                           step: reasoning,
+                          translateThinking: canTranslate,
                           sourceIndex: sourceIndex,
                           sourceOrdinal: step.sourceOrdinal,
                           isFirst: isFirst,
@@ -6310,6 +6361,7 @@ class _TimelineLinePainter extends CustomPainter {
 class _ChainOfThoughtReasoningStep extends StatefulWidget {
   const _ChainOfThoughtReasoningStep({
     required this.message,
+    required this.translateThinking,
     required this.step,
     required this.sourceIndex,
     required this.sourceOrdinal,
@@ -6318,6 +6370,7 @@ class _ChainOfThoughtReasoningStep extends StatefulWidget {
   });
 
   final ChatMessage message;
+  final bool translateThinking;
   final ReasoningSegment step;
   final int sourceIndex;
   final int sourceOrdinal;
@@ -6464,27 +6517,30 @@ class _ChainOfThoughtReasoningStepState
         const <SourceSpan>[];
     final label = ThinkingSheen(
       enabled: widget.step.loading,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        spacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
             l10n.chatMessageWidgetDeepThinking,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
               fontWeight: AppFontWeights.semibold,
               color: fg.strong,
             ),
           ),
-          if (widget.step.startAt != null) ...[
-            const SizedBox(width: 6),
+          if (widget.step.startAt != null)
             ValueListenableBuilder<int>(
               valueListenable: _elapsedTick,
               builder: (context, _, __) => Text(
                 _elapsed(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: fg.medium),
               ),
             ),
-          ],
         ],
       ),
     );
@@ -6574,8 +6630,9 @@ class _ChainOfThoughtReasoningStepState
       content = reasoningContent(display);
     }
 
-    return _TimelineStepShell(
+    Widget step(Widget? action, Widget? translation) => _TimelineStepShell(
       icon: icon,
+      trailingAction: action,
       label: label,
       isFirst: widget.isFirst,
       isLast: widget.isLast,
@@ -6599,9 +6656,33 @@ class _ChainOfThoughtReasoningStepState
         size: 16,
         color: fg.muted,
       ),
-      content: content,
-      contentVisible: state != _ReasoningStepState.collapsed,
+      content: action == null
+          ? content
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ?content,
+                if (content != null && translation != null)
+                  const SizedBox(height: 10),
+                ?translation,
+              ],
+            ),
+      contentVisible: content != null || translation != null,
       expectContent: true,
+    );
+    if (!widget.translateThinking || display.isEmpty) {
+      return step(null, null);
+    }
+    return ReasoningTranslation(
+      stepId: (widget.message.id, widget.sourceOrdinal),
+      source: display,
+      createController: () => SelectionTranslationController.forMessage(
+        context,
+        conversationId: widget.message.conversationId,
+        messageId: widget.message.id,
+        text: display,
+      ),
+      builder: step,
     );
   }
 }
@@ -7666,7 +7747,14 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     final weatherResult = widget.part.toolName == LocalToolNames.weather
         ? WeatherToolResult.tryParse(cleanText)
         : null;
-    final String summaryText = approvalRequest != null
+    final calendarApproval =
+        approvalRequest != null &&
+            CalendarEventChange.handles(approvalRequest.toolName)
+        ? _calendarApproval(context, approvalRequest)
+        : null;
+    final String summaryText = calendarApproval != null
+        ? ''
+        : approvalRequest != null
         ? UnicodeSanitizer.sanitize(_argsSummary(approvalRequest.arguments))
         : cleanText.isNotEmpty
         ? cleanText
@@ -7706,7 +7794,7 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
         : weatherResult != null && !weatherResult.isError
         ? WeatherToolSummary(result: weatherResult, textColor: fg.body)
         : !shouldShowSummary || summaryText.trim().isEmpty
-        ? null
+        ? calendarApproval
         : Text(
             summaryText.trim(),
             maxLines: isPendingApproval ? 2 : 4,
@@ -8801,6 +8889,7 @@ class _AskUserOtherRow extends StatelessWidget {
             child: TextField(
               enabled: !disabled,
               controller: controller,
+              textCapitalization: TextCapitalization.sentences,
               minLines: 1,
               maxLines: 2,
               onChanged: onChanged,

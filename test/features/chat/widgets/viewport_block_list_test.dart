@@ -1,5 +1,6 @@
 import 'package:Kelivo/features/chat/widgets/viewport_block_list.dart';
 import 'package:Kelivo/features/home/controllers/scroll_controller.dart';
+import 'package:Kelivo/shared/markdown/chat_text_scale.dart';
 import 'package:Kelivo/shared/widgets/export_capture_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,7 +212,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('stored extents are keyed by item, width and text scale', (
+  testWidgets('stored extents track width, text scale and code size', (
     tester,
   ) async {
     final controller = ScrollController();
@@ -219,78 +220,78 @@ void main() {
     final bucket = PageStorageBucket();
     final items = List.generate(100, (i) => i);
 
-    Widget host({double width = 600, double textScale = 1}) => MaterialApp(
-      home: Scaffold(
-        body: PageStorage(
-          bucket: bucket,
-          child: MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: width,
-                child: SingleChildScrollView(
-                  controller: controller,
-                  child: ViewportBlockList(
-                    storageId: 'message-1',
-                    itemCount: items.length,
-                    structureToken: items,
-                    itemKey: (i) => items[i],
-                    estimateExtent: (i, width) => 40,
-                    itemBuilder: (context, i) => SizedBox(
-                      key: ValueKey('item-${items[i]}'),
-                      height: 100 * MediaQuery.textScalerOf(context).scale(1),
-                      child: Text('item-${items[i]}'),
+    Widget host({double width = 600, double textScale = 1, double? codeSize}) =>
+        MaterialApp(
+          home: Scaffold(
+            body: PageStorage(
+              bucket: bucket,
+              child: ChatTextScale(
+                media: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+                chatFontScale: 1,
+                codeFontSize: codeSize,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: width,
+                    child: SingleChildScrollView(
+                      controller: controller,
+                      child: ViewportBlockList(
+                        storageId: 'message-1',
+                        itemCount: items.length,
+                        structureToken: items,
+                        itemKey: (i) => items[i],
+                        estimateExtent: (i, width) => 40,
+                        itemBuilder: (context, i) => SizedBox(
+                          key: ValueKey('item-${items[i]}'),
+                          height:
+                              100 * MediaQuery.textScalerOf(context).scale(1),
+                          child: Text('item-${items[i]}'),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
 
-    Map<Object, double> storedExtents() {
+    Map<Object, double> checkExtents(
+      double width,
+      double scale, [
+      double? codeSize,
+    ]) {
       final stored = bucket.readState(
         tester.element(find.byType(ViewportBlockList)),
         identifier: 'message-1',
       );
       expect(stored, isA<Map<Object, double>>());
-      return stored as Map<Object, double>;
+      final extents = stored as Map<Object, double>;
+      expect(extents, isNotEmpty);
+      for (final key
+          in extents.keys.cast<(Object, double, (double, double?))>()) {
+        expect(key.$2, width);
+        expect(key.$3, (scale, codeSize));
+      }
+      return extents;
     }
 
     await tester.pumpWidget(host());
     await tester.pumpAndSettle();
     await _visitOffset(tester, controller, 5025);
-    final atDefault = storedExtents();
-    expect(atDefault, isNotEmpty);
-    expect(
-      atDefault.keys.cast<(Object, double, double)>().every(
-        (key) => key.$2 == 600 && key.$3 == 1,
-      ),
-      isTrue,
-    );
+    final atDefault = checkExtents(600, 1);
 
     await tester.pumpWidget(host(textScale: 2));
     await tester.pumpAndSettle();
-    final atScale = storedExtents();
+    final atScale = checkExtents(600, 2);
     expect(identical(atScale, atDefault), isTrue);
-    expect(
-      atScale.keys.cast<(Object, double, double)>().every(
-        (key) => key.$2 == 600 && key.$3 == 2,
-      ),
-      isTrue,
-    );
 
     await tester.pumpWidget(host(width: 400, textScale: 2));
     await tester.pumpAndSettle();
-    expect(
-      storedExtents().keys.cast<(Object, double, double)>().every(
-        (key) => key.$2 == 400 && key.$3 == 2,
-      ),
-      isTrue,
-    );
+    checkExtents(400, 2);
+    await tester.pumpWidget(host(width: 400, textScale: 2, codeSize: 13.6));
+    await tester.pumpAndSettle();
+    checkExtents(400, 2, 13.6);
     expect(tester.takeException(), isNull);
   });
 

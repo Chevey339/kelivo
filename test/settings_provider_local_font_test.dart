@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
+import 'package:Kelivo/core/database/business_preferences.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 
@@ -54,6 +55,82 @@ void main() {
       if (await tempDir.exists()) {
         await tempDir.delete(recursive: true);
       }
+    });
+
+    test(
+      'the terminal font is independent across import, restart and reset',
+      () async {
+        const key = 'display_terminal_font_local_path_v1';
+        final harness = await createBusinessTestHarness();
+        final settings = SettingsProvider(harness.preferences);
+        addTearDown(settings.dispose);
+        await settings.loaded;
+        await settings.setAppFontSystemFamily('App');
+        await settings.setCodeFontSystemFamily('Code');
+        expect(settings.terminalFontFamily, isNull);
+
+        final source = await _fixtureFontFile();
+        expect(
+          await settings.setTerminalFontFromLocal(
+            path: source.path,
+            licenseText: 'Terminal license',
+          ),
+          isTrue,
+        );
+        final saved = harness.preferences.getString(key)!;
+        expect(saved, startsWith('${tempDir.path}/fonts/'));
+        expect(
+          await File('$saved.license.txt').readAsString(),
+          'Terminal license',
+        );
+        final family = settings.terminalFontFamily;
+        expect(family, isNotEmpty);
+        final copy = settings.copyWith();
+        expect(copy.terminalFontFamily, family);
+        copy.dispose();
+
+        final invalid = await File(
+          '${tempDir.path}/invalid.ttf',
+        ).writeAsString('invalid');
+        expect(
+          await settings.setTerminalFontFromLocal(path: invalid.path),
+          isFalse,
+        );
+        expect(settings.terminalFontFamily, family);
+        expect(harness.preferences.getString(key), saved);
+        final prefs = BusinessPreferences(harness.repository);
+        final restored = SettingsProvider(prefs);
+        addTearDown(restored.dispose);
+        await restored.loaded;
+        expect(restored.terminalFontFamily, isNotEmpty);
+        expect(restored.codeFontFamily, 'Code');
+        expect(restored.appFontFamily, 'App');
+        await restored.clearTerminalFont();
+        expect(restored.terminalFontFamily, isNull);
+        expect(restored.codeFontFamily, 'Code');
+        expect(restored.appFontFamily, 'App');
+        expect(prefs.containsKey(key), isFalse);
+        expect(
+          await Directory('${tempDir.path}/fonts').list().toList(),
+          isEmpty,
+        );
+      },
+    );
+
+    test('a missing terminal font resets only its own selection', () async {
+      const key = 'display_terminal_font_local_path_v1';
+      final harness = await createBusinessTestHarness(
+        initial: {
+          key: '${tempDir.path}/fonts/missing.ttf',
+          'display_code_font_family_v1': 'Code',
+        },
+      );
+      final settings = SettingsProvider(harness.preferences);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      expect(settings.terminalFontFamily, isNull);
+      expect(settings.codeFontFamily, 'Code');
+      expect(harness.preferences.containsKey(key), isFalse);
     });
 
     test('local font import stores managed copy path', () async {
@@ -186,7 +263,7 @@ void main() {
     });
 
     test(
-      'clearing one font keeps managed copy still referenced by code font',
+      'clearing a shared font keeps the file until the terminal also releases it',
       () async {
         final harness = await createBusinessTestHarness(initial: {});
         final settings = SettingsProvider(harness.preferences);
@@ -212,6 +289,10 @@ void main() {
         await prefs.setBool('display_code_font_is_google_v1', false);
         await prefs.setString('display_code_font_local_path_v1', sharedPath);
         await prefs.setString(
+          'display_terminal_font_local_path_v1',
+          sharedPath,
+        );
+        await prefs.setString(
           'display_code_font_local_alias_v1',
           'kelivo_local_code_123',
         );
@@ -221,6 +302,10 @@ void main() {
         await sharedSettings.clearAppFont();
 
         expect(await File(sharedPath).exists(), isTrue);
+        await sharedSettings.clearCodeFont();
+        expect(await File(sharedPath).exists(), isTrue);
+        await sharedSettings.clearTerminalFont();
+        expect(await File(sharedPath).exists(), isFalse);
       },
     );
 
@@ -297,6 +382,8 @@ void main() {
           'display_app_font_is_google_v1': false,
           'display_app_font_local_path_v1':
               '/var/mobile/Containers/Data/Application/OLD/Documents/fonts/SFNS.ttf',
+          'display_terminal_font_local_path_v1':
+              '/var/mobile/Containers/Data/Application/OLD/Documents/fonts/SFNS.ttf',
           'display_app_font_local_alias_v1': 'kelivo_local_app_123',
         },
       );
@@ -305,7 +392,13 @@ void main() {
 
       expect(settings.appFontLocalAlias, isNotEmpty);
       expect(settings.appFontFamily, settings.appFontLocalAlias);
+      expect(settings.terminalFontFamily, isNotEmpty);
+      expect(settings.terminalFontFamily, isNot(settings.appFontFamily));
       final prefs = harness.preferences;
+      expect(
+        prefs.getString('display_terminal_font_local_path_v1'),
+        currentFont.path,
+      );
       expect(
         prefs.getString('display_app_font_local_path_v1'),
         currentFont.path,

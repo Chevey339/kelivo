@@ -116,12 +116,14 @@ class _ScheduledTaskEditorPageState extends State<ScheduledTaskEditorPage> {
       widget.assistants.where((a) => a.id == assistantId).firstOrNull;
   Conversation? get conversation => conversationId == null
       ? null
-      : context.read<ChatService>().getConversation(conversationId!);
+      : context.read<ChatService>().getCompleteConversation(conversationId!);
 
   @override
   void initState() {
     super.initState();
-    if (messageId != null) unawaited(_loadMessagePreview());
+    if (messageId != null && conversation != null) {
+      unawaited(_loadMessagePreview());
+    }
   }
 
   Future<void> _loadMessagePreview() async {
@@ -223,7 +225,7 @@ class _ScheduledTaskEditorPageState extends State<ScheduledTaskEditorPage> {
   }
 
   Future<void> _pickMessage() async {
-    if (conversationId == null) return;
+    if (conversation == null) return;
     final repo = context.read<ChatService>().chatRepositoryOrNull;
     final messages = await repo?.getSelectedMessageProjections(conversationId!);
     if (!mounted) return;
@@ -473,6 +475,7 @@ class _ScheduledTaskEditorPageState extends State<ScheduledTaskEditorPage> {
             label: l.scheduledTasksName,
             hintText: l.scheduledTasksNameHint,
             controller: name,
+            textCapitalization: TextCapitalization.sentences,
             inlineLabel: false,
           ),
         ],
@@ -523,9 +526,7 @@ class _ScheduledTaskEditorPageState extends State<ScheduledTaskEditorPage> {
               label: l.scheduledTasksMessage,
               subtitle: messagePreview ?? l.scheduledTasksChooseMessage,
               subtitleMaxLines: 2,
-              onTap: conversationId == null
-                  ? null
-                  : () => _perform(_pickMessage),
+              onTap: conversation == null ? null : () => _perform(_pickMessage),
             ),
           ],
           const IosRowDivider(),
@@ -556,6 +557,7 @@ class _ScheduledTaskEditorPageState extends State<ScheduledTaskEditorPage> {
               label: l.scheduledTasksPrompt,
               hintText: l.scheduledTasksPromptHint,
               controller: prompt,
+              textCapitalization: TextCapitalization.sentences,
               inlineLabel: false,
               minLines: 4,
               maxLines: 8,
@@ -796,7 +798,7 @@ class _ScheduledTaskEditorPageState extends State<ScheduledTaskEditorPage> {
                 label: l.scheduledTasksMessage,
                 child: DesktopScheduledTaskPicker(
                   label: messagePreview ?? l.scheduledTasksChooseMessage,
-                  enabled: conversationId != null,
+                  enabled: conversation != null,
                   onTap: () => _perform(_pickMessage),
                 ),
               ),
@@ -1144,6 +1146,7 @@ class _ScheduledTaskEditorPageState extends State<ScheduledTaskEditorPage> {
               IosFormTextField(
                 label: '',
                 controller: preparationPrompt,
+                textCapitalization: TextCapitalization.sentences,
                 hintText: l.scheduledTasksPreparationPromptEmpty,
                 minLines: 4,
                 maxLines: 8,

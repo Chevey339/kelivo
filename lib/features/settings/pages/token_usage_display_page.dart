@@ -177,6 +177,12 @@ class TokenUsageDisplayPage extends StatelessWidget {
               note(l.tokenUsageEnglishFooterHint),
               heading(l.tokenUsageDetails),
               toggle(
+                l.tokenUsageShowConversationTokens,
+                s.showConversationTokens,
+                s.setShowConversationTokens,
+              ),
+              const SizedBox(height: 8),
+              toggle(
                 l.tokenUsageShowConversationCost,
                 s.showConversationCost,
                 s.setShowConversationCost,

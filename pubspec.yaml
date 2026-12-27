@@ -48,6 +48,7 @@ dependencies:
   provider: ^6.0.5
   collection: ^1.19.1
   clock: ^1.1.2
+  pool: ^1.5.3
   connectivity_plus: ^6.1.5
   visibility_detector: ^0.4.0+2
   dynamic_color: ^1.8.1
@@ -80,6 +81,7 @@ dependencies:
     path: dependencies/markstream
   uuid: ^4.5.0
   intl: ^0.20.2
+  timezone: ^0.11.0
   path: ^1.9.1
   path_provider: ^2.1.4
   file_picker: ^10.3.10
@@ -135,7 +137,7 @@ dependencies:
   permission_handler: ^12.0.3
   flutter_tts:
     path: ./dependencies/flutter_tts
-  flutter_local_notifications: ^19.5.0
+  flutter_local_notifications: ^22.3.3
   image: ^4.13.0
   downsize:
     path: ./dependencies/downsize
@@ -168,6 +170,7 @@ dev_dependencies:
     sdk: flutter
   shared_preferences_platform_interface: ^2.4.2
   webview_flutter_platform_interface: ^2.15.1
+  win32: ^5.15.0
   build_runner: ^2.4.0
   drift_dev: ^2.35.2
   flutter_launcher_icons: ^0.14.4
@@ -183,13 +186,17 @@ dev_dependencies:
 
   path_provider_platform_interface: ^2.1.3
   image_picker_platform_interface: ^2.11.1
-  timezone: ^0.10.0
   irondash_message_channel: ^0.7.0
   super_native_extensions: ^0.9.1
   audioplayers_platform_interface: ^7.2.0
   url_launcher_platform_interface: ^2.3.2
   vm_service: ^15.3.0
 dependency_overrides:
+  # Windows 4.1 catches WinRT failures when notifications are blocked (#1739).
+  # Stay on the Android SDK 36 line. Interface 13.0.0 has the same Dart
+  # sources as 12.2.0. Drop both pins when moving to notifications >=23.1.
+  flutter_local_notifications_windows: 4.1.0
+  flutter_local_notifications_platform_interface: 13.0.0
   # val_latex 0.1.4 with text-table color and decorative box layout fixes.
   val_latex:
     path: dependencies/val_latex

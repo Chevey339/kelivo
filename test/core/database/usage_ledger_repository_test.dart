@@ -7,8 +7,14 @@ import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/core/database/usage_ledger_repository.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/features/chat/models/message_token_usage.dart';
+import 'package:Kelivo/features/home/controllers/stream_controller.dart';
+import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
+import '../../support/business_test_harness.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/token_usage.dart';
+import 'package:Kelivo/core/models/time_pricing.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/core/models/media_pricing.dart';
 import 'package:Kelivo/core/models/usage_event.dart';
@@ -88,6 +94,15 @@ void main() {
     currency: currency,
   );
 
+  Future<({int? micros, bool partial})> costOnly(
+    String id,
+    UsageCurrency currency,
+  ) async => (await ledger.conversationUsage(
+    id,
+    includeTokens: false,
+    currency: currency,
+  )).cost;
+
   test(
     'day totals equal the requests, including ones without a chat',
     () async {
@@ -163,6 +178,48 @@ void main() {
   });
 
   test(
+    'conversation tokens cover all purposes and dates, independent of prices',
+    () async {
+      await ledger.insertAll([
+        event(at: day.subtract(const Duration(days: 365)), cached: 400),
+        event(
+          purpose: UsagePurpose.toolRound,
+          input: 100,
+          output: 10,
+          written: 30,
+        ),
+        event(input: 200, output: 20, cached: 100, cost: null),
+        event(conversationId: 'other'),
+        event(conversationId: null),
+        event(conversationId: 'zero', input: 0, output: 0, cost: null),
+      ]);
+      final tokensOnly = await ledger.conversationUsage('c1');
+      expect(tokensOnly.cost.micros, isNull);
+      final both = await ledger.conversationUsage(
+        'c1',
+        currency: const UsageCurrency(),
+      );
+      expect(both.cost, (micros: 1000, partial: true));
+      for (final usage in [tokensOnly, both]) {
+        final tokens = usage.tokens!;
+        expect(tokens.promptTokens, 1300);
+        expect(tokens.completionTokens, 130);
+        expect(tokens.totalTokens, 1430);
+        expect(tokens.cachedTokens, 500);
+      }
+      expect((await ledger.conversationUsage('zero')).tokens!.totalTokens, 0);
+      expect((await ledger.conversationUsage('empty')).tokens, isNull);
+      expect(
+        (await ledger.conversationUsage(
+          'empty',
+          currency: const UsageCurrency(),
+        )).tokens,
+        isNull,
+      );
+    },
+  );
+
+  test(
     'conversation cost uses all dates and purposes and distinguishes missing prices',
     () async {
       await ledger.insertAll([
@@ -173,25 +230,13 @@ void main() {
         event(conversationId: 'free', cost: 0),
       ]);
       const usd = UsageCurrency();
-      expect(await ledger.conversationCost('c1', usd), (
-        micros: 700,
-        partial: false,
-      ));
-      expect(await ledger.conversationCost('free', usd), (
-        micros: 0,
-        partial: false,
-      ));
-      expect((await ledger.conversationCost('empty', usd)).micros, isNull);
+      expect(await costOnly('c1', usd), (micros: 700, partial: false));
+      expect(await costOnly('free', usd), (micros: 0, partial: false));
+      expect((await costOnly('empty', usd)).micros, isNull);
       await ledger.insertAll([event(cost: null)]);
-      expect(await ledger.conversationCost('c1', usd), (
-        micros: 700,
-        partial: true,
-      ));
+      expect(await costOnly('c1', usd), (micros: 700, partial: true));
       expect(
-        (await ledger.conversationCost(
-          'c1',
-          const UsageCurrency(display: 'CNY'),
-        )).micros,
+        (await costOnly('c1', const UsageCurrency(display: 'CNY'))).micros,
         isNull,
       );
     },
@@ -214,7 +259,7 @@ void main() {
 
     final unconverted = await stats();
     expect(unconverted.conversations.single.costMicros, 500);
-    expect(await ledger.conversationCost('c1', const UsageCurrency()), (
+    expect(await costOnly('c1', const UsageCurrency()), (
       micros: 500,
       partial: true,
     ));
@@ -232,10 +277,7 @@ void main() {
     );
     expect(cny.conversations.single.costMicros, 4200);
     expect(
-      await ledger.conversationCost(
-        'c1',
-        const UsageCurrency(display: 'CNY', cnyPerUsd: 7),
-      ),
+      await costOnly('c1', const UsageCurrency(display: 'CNY', cnyPerUsd: 7)),
       (micros: 4200, partial: false),
     );
     // Day rows stay as charged; the page converts them.
@@ -372,10 +414,10 @@ void main() {
       days.map((d) => d.costMicros),
       unorderedEquals([1000000, 500, 900000]),
     );
-    expect(
-      await ledger.conversationCost('c1', const UsageCurrency(display: 'CNY')),
-      (micros: 1000000, partial: false),
-    );
+    expect(await costOnly('c1', const UsageCurrency(display: 'CNY')), (
+      micros: 1000000,
+      partial: false,
+    ));
   });
 
   test(
@@ -423,7 +465,7 @@ void main() {
       final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
       final costs = events.map((e) => price.micros(e.usage).round());
       expect(rows.reversed.map((r) => r.costMicros), costs);
-      expect(rows.reversed.map((r) => r.priceThreshold(price)), [
+      expect(rows.reversed.map((r) => r.priceDetails(price)?.threshold), [
         0,
         0,
         0,
@@ -447,7 +489,7 @@ void main() {
           ),
         ],
       );
-      expect(rows.first.priceThreshold(differentPrice), isNull);
+      expect(rows.first.priceDetails(differentPrice), isNull);
       expect(
         (await stats()).days.single.costMicros,
         costs.reduce((a, b) => a + b),
@@ -567,6 +609,203 @@ void main() {
     },
   );
 
+  test(
+    'timed repricing uses each live or imported request and rebuilds daily totals',
+    () async {
+      final peak = DateTime(2026, 12, 24, 11, 59);
+      final low = DateTime(2026, 12, 24, 12);
+      final schedule = TimePricing(
+        enabled: true,
+        periods: [
+          PricePeriod(start: 540, end: 720, weekdays: {4}, factor: 2),
+        ],
+      );
+      final price = UsagePrice(
+        input: 1,
+        output: 4,
+        cacheRead: 0,
+        cacheWrite: 0,
+        currency: 'USD',
+        schedule: schedule,
+      );
+      await ledger.insertAll([
+        event(at: peak, cost: null),
+        event(at: low, cost: 5),
+      ]);
+      final rounds = [
+        for (final t in [peak, low])
+          TokenUsage(
+            promptTokens: 1000,
+            completionTokens: 100,
+            dispatchedAtMicros: t.microsecondsSinceEpoch,
+          ),
+      ];
+      await put(
+        [Conversation(id: 'c1', title: 'Test', createdAt: day, updatedAt: day)],
+        [
+          ChatMessage(
+            id: 'm',
+            role: 'assistant',
+            conversationId: 'c1',
+            providerId: 'p1',
+            modelId: 'm1',
+            promptTokens: 2000,
+            completionTokens: 200,
+            requestCount: 2,
+            requestUsages: rounds,
+          ),
+          ChatMessage(
+            id: 's',
+            role: 'assistant',
+            conversationId: 'c1',
+            providerId: 'p1',
+            modelId: 'm1',
+            promptTokens: 1000,
+            completionTokens: 100,
+            requestCount: 1,
+            finishUsage: rounds.first,
+          ),
+        ],
+      );
+      await ledger.backfillFromMessages();
+      await ledger.reprice(
+        dayStart: null,
+        dayEnd: null,
+        priceOf: (_, _) => price,
+        onlyMissing: true,
+      );
+      final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(rows.reversed.map((r) => r.costMicros), [
+        2800,
+        5,
+        2800,
+        2800,
+        1400,
+      ]);
+      expect(rows.last.priceDetails(price)?.period?.factor, 2);
+      expect(
+        (await stats()).days.fold<int>(0, (n, r) => n + r.costMicros),
+        9805,
+      );
+      final fixed = UsagePrice.perRequest(
+        micros: 10,
+        currency: 'USD',
+        schedule: schedule,
+      );
+      await ledger.reprice(
+        dayStart: null,
+        dayEnd: null,
+        priceOf: (_, _) => fixed,
+      );
+      expect((await stats()).days.fold<int>(0, (n, r) => n + r.costMicros), 80);
+    },
+  );
+
+  test(
+    'retry counts are not charges and resuming preserves served zero-token rounds',
+    () async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      final peak = DateTime(2026, 12, 24, 11, 59);
+      final low = DateTime(2026, 12, 24, 12);
+      final price = UsagePrice.perRequest(
+        micros: 10000,
+        currency: 'CNY',
+        schedule: TimePricing(
+          enabled: true,
+          periods: [
+            PricePeriod(start: 540, end: 720, weekdays: {4}, factor: 2),
+          ],
+        ),
+      );
+      final messages = <ChatMessage>[];
+      for (final resumed in [false, true]) {
+        final before = ChatMessage(
+          id: resumed ? 'resumed' : 'retried',
+          conversationId: 'c1',
+          role: 'assistant',
+          providerId: 'p1',
+          modelId: 'm1',
+          timestamp: peak,
+          requestCount: resumed ? 1 : 0,
+          finishUsage: resumed
+              ? TokenUsage(
+                  promptTokens: 0,
+                  completionTokens: 0,
+                  dispatchedAtMicros: peak.microsecondsSinceEpoch,
+                )
+              : null,
+        );
+        final state = StreamingState(
+          GenerationContext(
+            assistantMessage: before,
+            apiMessages: const [],
+            userImagePaths: const [],
+            providerKey: 'p1',
+            modelId: 'm1',
+            assistant: null,
+            settings: settings,
+            config: settings.getProviderConfig('p1'),
+            toolDefs: const [],
+            supportsReasoning: false,
+            enableReasoning: false,
+            streamOutput: true,
+            isContinuation: resumed,
+          ),
+        );
+        if (!resumed) state.recordRequestDispatch();
+        state.recordRequestDispatch();
+        state.recordStreamArrival(
+          Usage(
+            TokenUsage(
+              promptTokens: 100,
+              dispatchedAtMicros: low.microsecondsSinceEpoch,
+            ),
+            startsRequest: true,
+          ),
+        );
+        final message = ChatMessage.fromJson(
+          before
+              .copyWith(
+                promptTokens: 100,
+                requestCount: state.requestCount,
+                requestUsages: state.requestUsages,
+                finishUsage: state.usage,
+              )
+              .toJson(),
+        );
+        expect(message.requestCount, 2);
+        expect(message.requestUsages, hasLength(resumed ? 2 : 1));
+        expect(
+          MessageTokenUsage.fromMessage(
+            message,
+          ).costForScope(true, price)!.amount,
+          resumed ? '¥0.03' : '¥0.01',
+        );
+        messages.add(message);
+        // A further unserved dispatch clears the final usage marker, but
+        // the previously billed requests must still survive an export.
+        state.recordRequestDispatch();
+        expect(state.usage, isNull);
+        expect(
+          state.requestUsages.map((r) => r.dispatchedAtMicros),
+          message.requestUsages.map((r) => r.dispatchedAtMicros),
+        );
+      }
+      await put([
+        Conversation(id: 'c1', title: 'Test', createdAt: day, updatedAt: day),
+      ], messages);
+      await ledger.backfillFromMessages();
+      await ledger.priceBackfillOnce((_, _) => price);
+      final rows = await ledger.queryRequests(dayStart: null, dayEnd: null);
+      expect(
+        rows.map((r) => r.costMicros),
+        unorderedEquals([10000, 20000, 10000]),
+      );
+    },
+  );
+
   test('imported tool rounds retain per-request pricing and totals', () async {
     const price = UsagePrice(
       input: 1,
@@ -645,7 +884,7 @@ void main() {
       dayEnd: null,
       priceOf: (_, _) => fixed,
     );
-    expect(await ledger.conversationCost('c1', const UsageCurrency()), (
+    expect(await costOnly('c1', const UsageCurrency()), (
       micros: 1500000,
       partial: false,
     ));

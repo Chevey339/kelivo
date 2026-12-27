@@ -2,6 +2,12 @@
 abstract final class ViewImageTool {
   static const name = 'view_image';
 
+  // Only app-owned snapshot links are suitable for embedding in replies.
+  static final _snapshotUri = RegExp(
+    r'^kelivo-file:///images/view_image_[0-9a-f-]+\.(?:png|jpg)$',
+  );
+  static bool isSnapshotUri(String uri) => _snapshotUri.hasMatch(uri);
+
   /// Models sometimes return a generated image handle in the path field. It
   /// still has to pass the same conversation lookup as an explicit image_id.
   static final _generatedPath = RegExp(

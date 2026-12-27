@@ -317,15 +317,25 @@ void main() {
     await tester.pumpWidget(_wrap(h, const MemoryEntriesContent()));
     await tester.pumpAndSettle();
 
+    final search = find.descendant(
+      of: find.byType(MemorySearchField),
+      matching: find.byType(TextField),
+    );
+    expect(
+      tester.widget<TextField>(search).textCapitalization,
+      TextCapitalization.none,
+    );
     await tester.tap(find.text('Add memory'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(MemoryEntryEditForm),
-        matching: find.byType(TextField),
-      ),
-      'Likes espresso',
+    final content = find.descendant(
+      of: find.byType(MemoryEntryEditForm),
+      matching: find.byType(TextField),
     );
+    expect(
+      tester.widget<TextField>(content).textCapitalization,
+      TextCapitalization.sentences,
+    );
+    await tester.enterText(content, 'Likes espresso');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

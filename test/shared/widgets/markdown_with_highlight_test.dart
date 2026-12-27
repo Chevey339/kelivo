@@ -5,6 +5,9 @@ import 'dart:ui' as ui;
 
 import 'package:Kelivo/core/database/business_preferences.dart';
 import 'package:Kelivo/features/chat/pages/image_viewer_page.dart';
+import 'package:Kelivo/core/models/quote_ref.dart';
+import 'package:Kelivo/features/chat/widgets/quote_chip.dart';
+import 'package:Kelivo/shared/markdown/quote_syntax.dart';
 import '../../support/markdown_render_helpers.dart';
 import 'package:Kelivo/shared/markdown/markdown_with_code_highlight.dart';
 import 'package:Kelivo/shared/widgets/export_capture_scope.dart';
@@ -21,11 +24,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_math_fork/tex.dart' show TexEncoderExt;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markstream/markstream.dart';
 import 'package:Kelivo/shared/markdown/highlight_adapter.dart';
 import 'package:Kelivo/shared/markdown/diagram_code_blocks.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
+import 'package:Kelivo/shared/widgets/ios_settings_rows.dart';
+import 'package:Kelivo/shared/widgets/ios_text_button.dart';
 
 import 'package:provider/provider.dart';
 
@@ -879,52 +885,564 @@ Inline ***strong emphasis*** text.
     },
   );
 
-  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-    testWidgets('mobile table restores titled three-action card on $platform', (
+  group('full-screen Markdown reader', () {
+    final open = find.byIcon(Lucide.Maximize2);
+    final viewer = find.byType(InteractiveViewer);
+    final more = find.byIcon(Lucide.Ellipsis);
+
+    Future<void> tap(WidgetTester tester, Finder button) async {
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'only appends the action and keeps code and page state separate',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 760);
+        addTearDown(tester.view.reset);
+        const source =
+            '~~~text\nname     描述    →   value     12345678901234567890123\nend\n~~~';
+        await tester.pumpWidget(_markdownHarness(source, width: 320));
+        await tester.pumpAndSettle();
+        final header = find.byKey(const ValueKey('markstream-code-header'));
+        expect(tester.getSize(header).height, 40);
+        expect(
+          tester
+              .widgetList<IosIconButton>(
+                find.descendant(
+                  of: header,
+                  matching: find.byType(IosIconButton),
+                ),
+              )
+              .map((button) => button.icon),
+          [Lucide.Download, Lucide.Copy, Lucide.Maximize2],
+        );
+        final code = find.byType(MarkstreamCodeContent);
+        final node = tester.widget<MarkstreamCodeContent>(code).node;
+        await tap(tester, _codeHeader(true));
+        await tap(tester, open);
+        expect(header, findsNothing);
+        final toolbar = find.byType(AppBar);
+        expect(toolbar, findsOneWidget);
+        final buttons = find.descendant(
+          of: toolbar,
+          matching: find.byType(IosIconButton),
+        );
+        expect(buttons, findsNWidgets(5));
+        for (final button in tester.widgetList<IosIconButton>(buttons)) {
+          expect(button.shape, BoxShape.rectangle);
+          expect(button.minSize, greaterThanOrEqualTo(44));
+        }
+        expect(tester.widget<MarkstreamCodeContent>(code).node, same(node));
+        expect(tester.widget<MarkstreamCodeContent>(code).maxLines, isNull);
+        final transform = tester
+            .widget<InteractiveViewer>(viewer)
+            .transformationController!;
+        final fit = transform.value.getMaxScaleOnAxis();
+        expect(fit, lessThan(1));
+        expect(
+          tester.getSize(code).width,
+          greaterThan(tester.getSize(viewer).width),
+        );
+        await tester.drag(viewer, const Offset(-150, 0));
+        await tester.pumpAndSettle();
+        expect(transform.value.getTranslation().x, lessThan(0));
+
+        await tap(tester, find.byIcon(Lucide.WrapText));
+        expect(transform.value.getMaxScaleOnAxis(), closeTo(fit, .001));
+        expect(
+          tester.getSize(code).width * fit,
+          closeTo(tester.getSize(viewer).width, .1),
+        );
+        expect(transform.value.getTranslation().x, closeTo(0, .1));
+        await tap(tester, find.byIcon(LucideIcons.rotateCwSquare));
+        expect(tester.getSize(code).width, greaterThan(600));
+        await tap(tester, more);
+        expect(find.byType(IosNavRow), findsNWidgets(2));
+        expect(find.bySubtype<InkResponse>(), findsNothing);
+        await tap(tester, find.byIcon(Lucide.Plus));
+        expect(transform.value.getMaxScaleOnAxis(), closeTo(1.2, .001));
+        expect(find.widgetWithText(IosTextButton, '120%'), findsOneWidget);
+        await tap(tester, find.text('120%'));
+        expect(transform.value.getMaxScaleOnAxis(), 1);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(viewer, findsOneWidget);
+        expect(find.byIcon(Lucide.Plus), findsNothing);
+        tester.view.physicalSize = const Size(760, 360);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(code).width, greaterThan(600));
+        await tap(tester, find.byIcon(Lucide.X));
+        expect(_codeHeader(false), findsOneWidget);
+        expect(tester.widget<MarkstreamCodeContent>(code).wrap, isFalse);
+        await tap(tester, _codeHeader(false));
+        expect(tester.takeException(), isNull);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
+      'wrapping preserves manual zoom and reflows across the visible width',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 760);
+        addTearDown(tester.view.reset);
+        const line =
+            'print("this is a line of Python that is wider than the screen")';
+        await tester.pumpWidget(
+          _markdownHarness('~~~python\nimport sys\n$line\n~~~', width: 320),
+        );
+        await tester.pumpAndSettle();
+        await tap(tester, open);
+        final code = find.byType(MarkstreamCodeContent);
+        final transform = tester
+            .widget<InteractiveViewer>(viewer)
+            .transformationController!;
+        final wrap = find.byIcon(Lucide.WrapText);
+        final originalHeight = tester.getSize(code).height;
+        await tap(tester, wrap);
+        await tap(tester, more);
+        await tap(tester, find.byType(IosTextButton));
+        await tap(tester, find.byIcon(Lucide.Plus));
+        final zoom = transform.value.getMaxScaleOnAxis();
+        expect(zoom, greaterThan(1));
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(code).width * zoom,
+          closeTo(tester.getSize(viewer).width, .1),
+        );
+        expect(tester.getSize(code).height, greaterThan(originalHeight));
+        await tap(tester, wrap);
+        expect(transform.value.getMaxScaleOnAxis(), closeTo(zoom, .001));
+        expect(tester.getSize(code).height, closeTo(originalHeight, .1));
+        await tap(tester, wrap);
+        expect(transform.value.getMaxScaleOnAxis(), closeTo(zoom, .001));
+        expect(
+          tester.getSize(code).width * zoom,
+          closeTo(tester.getSize(viewer).width, .1),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('pinch and copy use the code snapshot while the reply grows', (
       tester,
     ) async {
-      final previous = debugDefaultTargetPlatformOverride;
-      debugDefaultTargetPlatformOverride = platform;
-      try {
+      final source = ValueNotifier('~~~text\n  alpha  →  beta');
+      addTearDown(source.dispose);
+      String? copied;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.pumpWidget(_streamingMarkdownHarness(source, width: 320));
+      await tester.pumpAndSettle();
+      final raw = tester
+          .widget<MarkstreamCodeContent>(find.byType(MarkstreamCodeContent))
+          .node
+          .code;
+      await tap(tester, open);
+      source.value += '\nthis arrives later\n~~~';
+      await tester.pumpAndSettle();
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final fit = transform.value.getMaxScaleOnAxis();
+      final center = tester.getCenter(viewer);
+      final left = await tester.startGesture(center - const Offset(40, 0));
+      final right = await tester.startGesture(center + const Offset(40, 0));
+      for (var i = 0; i < 4; i++) {
+        await left.moveBy(const Offset(-12, 0));
+        await right.moveBy(const Offset(12, 0));
+        await tester.pump();
+      }
+      await left.up();
+      await right.up();
+      await tester.pumpAndSettle();
+      expect(transform.value.getMaxScaleOnAxis(), greaterThan(fit));
+      await tap(tester, find.byIcon(Lucide.Copy));
+      expect(copied, raw);
+      await tester.pump(const Duration(seconds: 4));
+      await tap(tester, find.byIcon(Lucide.X));
+      expect(
+        tester
+            .widget<MarkstreamCodeContent>(find.byType(MarkstreamCodeContent))
+            .node
+            .code,
+        contains('arrives later'),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('rotated fling keeps moving on the same screen axis', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 760);
+      addTearDown(tester.view.reset);
+      final lines = List.filled(45, 'x' * 140).join('\n');
+      await tester.pumpWidget(
+        _markdownHarness('~~~text\n$lines\n~~~', width: 350),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      await tap(tester, find.byIcon(LucideIcons.rotateCwSquare));
+      final code = find.byType(MarkstreamCodeContent);
+      final before = tester.getTopLeft(code);
+      await tester.fling(viewer, const Offset(0, -120), 1800);
+      await tester.pumpAndSettle();
+      final after = tester.getTopLeft(code);
+      expect(after.dx, closeTo(before.dx, 1));
+      expect(after.dy, lessThan(before.dy - 120));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('table preserves citation labels and callbacks', (
+      tester,
+    ) async {
+      String? tapped;
+      await tester.pumpWidget(
+        _markdownHarness(
+          '| Topic | Source |\n| - | - |\n| Alpha | [cite:abc] |',
+          citationIndexResolver: (id) => id == 'abc' ? '9' : null,
+          onCitationTap: (id) => tapped = id,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      await tap(tester, find.text('9'));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tapped, 'abc');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('preserves inline message quotes in code and tables', (
+      tester,
+    ) async {
+      final quote = QuoteRef(
+        id: 'ref',
+        messageId: 'a',
+        start: 0,
+        end: 3,
+        text: 'ABC',
+        model: null,
+        createdAt: DateTime(2026),
+      );
+      for (final source in [
+        '~~~text\n$quotePlaceholder\n~~~',
+        '| A | B |\n| - | - |\n| a | $quotePlaceholder |',
+      ]) {
         await tester.pumpWidget(
-          _markdownHarness(
-            '| Name | Value |\n| - | - |\n| Alpha | 42 |',
-            width: 320,
+          _settingsHarness(
+            onSettingsReady: (_) {},
+            child: QuoteRenderScope(
+              source: source,
+              quotes: [quote],
+              child: MarkdownWithCodeHighlight(text: source),
+            ),
           ),
         );
         await tester.pumpAndSettle();
-        final toolbar = find.byKey(
-          const ValueKey('markdown-mobile-table-toolbar'),
-        );
-        expect(toolbar, findsOneWidget);
+        expect(find.byType(QuoteChip), findsOneWidget);
+        await tap(tester, open);
         expect(
-          find.descendant(of: toolbar, matching: find.byType(IosIconButton)),
-          findsNWidgets(3),
+          tester.widget<QuoteChip>(find.byType(QuoteChip)).quote,
+          same(quote),
         );
-        expect(
-          find.descendant(of: toolbar, matching: find.text('Table')),
-          findsOneWidget,
-        );
-        final surface = tester.widget<Container>(
-          find.byKey(const ValueKey('markstream-table-surface')),
-        );
-        expect(
-          (surface.foregroundDecoration as BoxDecoration).borderRadius,
-          BorderRadius.circular(12),
-        );
-        expect(
-          tester.getBottomLeft(toolbar).dy,
-          tester.getTopLeft(find.byType(Table)).dy,
-        );
-        expect(
-          find.byKey(const ValueKey('markstream-table-hover-toolbar')),
-          findsNothing,
-        );
-        expect(tester.takeException(), isNull);
-      } finally {
-        debugDefaultTargetPlatformOverride = previous;
+        await tap(tester, find.byType(QuoteChip));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        expect(find.text(quote.text), findsOneWidget);
+        expect(find.text('Jump to source'), findsNothing);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tap(tester, find.byIcon(Lucide.X));
       }
+      expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'adding rows in a rotated table keeps the same reading position',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 760);
+        addTearDown(tester.view.reset);
+        final rows = List.filled(150, '| alpha | beta |').join('\n');
+        await tester.pumpWidget(
+          _markdownHarness('| A | B |\n| - | - |\n$rows', width: 320),
+        );
+        await tester.pumpAndSettle();
+        await tap(tester, open);
+        await tap(tester, find.byIcon(LucideIcons.rotateCwSquare));
+        await tester.drag(viewer, const Offset(4000, 0));
+        await tester.pumpAndSettle();
+        final table = find.byType(Table);
+        final before = tester.getTopLeft(table);
+        await tap(tester, _action(MarkstreamActionKind.showMore));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Table>(table).children, hasLength(140));
+        expect(tester.getTopLeft(table).dx, closeTo(before.dx, 1));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('keeps wide table paging and CSV, image and copy actions', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      final rows = List.generate(
+        45,
+        (i) => '| **row$i** | 123 km | 1 hour | easy | water |',
+      ).join('\n');
+      await tester.pumpWidget(
+        _markdownHarness('Prose\n\n$_wideTableHeader$rows', width: 320),
+      );
+      await tester.pumpAndSettle();
+      final table = find.byType(Table);
+      final original = tester
+          .widget<MarkstreamTableBlock>(find.byType(MarkstreamTableBlock))
+          .node;
+      await tap(tester, open);
+      expect(
+        find.byKey(const ValueKey('markdown-mobile-table-toolbar')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('markstream-table-scroll')),
+        findsNothing,
+      );
+      expect(find.byIcon(Lucide.WrapText), findsNothing);
+      expect(
+        tester
+            .widget<MarkstreamTableBlock>(find.byType(MarkstreamTableBlock))
+            .node,
+        same(original),
+      );
+      expect(tester.widget<Table>(table).children, hasLength(40));
+      expect(
+        tester.getSize(table).width,
+        greaterThan(tester.getSize(viewer).width),
+      );
+      await tap(tester, more);
+      expect(find.byType(IosNavRow), findsNWidgets(3));
+      expect(find.bySubtype<InkResponse>(), findsNothing);
+      expect(
+        find.descendant(
+          of: _action(MarkstreamActionKind.showMore),
+          matching: find.byType(IosTextButton),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Lucide.ImageDown), findsOneWidget);
+      expect(find.byIcon(Lucide.Download), findsOneWidget);
+      await tap(tester, find.byIcon(LucideIcons.moveHorizontal));
+      await tester.drag(viewer, const Offset(0, -4000));
+      await tester.pumpAndSettle();
+      await tap(tester, _action(MarkstreamActionKind.showMore));
+      // The viewer also accepts a double tap to toggle the zoom.
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Table>(table).children, hasLength(46));
+      await tap(tester, find.byIcon(Lucide.X));
+      expect(tester.widget<Table>(table).children, hasLength(40));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a late chunk width after rotation cannot undo a wrap toggle', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(760, 360);
+      addTearDown(tester.view.reset);
+      final lines = List.filled(1200, 'x' * 27).join('\n');
+      await tester.pumpWidget(
+        _markdownHarness('~~~text\n$lines\n~~~', width: 320),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final wrap = find.byIcon(Lucide.WrapText);
+      await tap(tester, wrap);
+      tester.view.physicalSize = const Size(360, 760);
+      await tester.pumpAndSettle();
+      final before = transform.value.getMaxScaleOnAxis();
+      await tap(tester, wrap);
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(before, .001));
+      await tap(tester, more);
+      await tap(tester, find.byIcon(LucideIcons.moveHorizontal));
+      expect(transform.value.getMaxScaleOnAxis(), lessThan(before));
+    });
+
+    testWidgets('wrapped code only reflows when the pinch settles', (
+      tester,
+    ) async {
+      final lines = List.filled(320, 'x' * 100).join('\n');
+      await tester.pumpWidget(
+        _markdownHarness('~~~text\n$lines\n~~~', width: 320),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      await tap(tester, find.byIcon(Lucide.WrapText));
+      final code = find.byType(MarkstreamCodeContent);
+      final width = tester.getSize(code).width;
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final start = transform.value.getMaxScaleOnAxis();
+      final center = tester.getCenter(viewer);
+      final left = await tester.startGesture(center - const Offset(50, 0));
+      final right = await tester.startGesture(center + const Offset(50, 0));
+      for (var i = 0; i < 4; i++) {
+        await left.moveBy(const Offset(-12, 0));
+        await right.moveBy(const Offset(12, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final during = tester.getSize(code).width;
+      expect(transform.value.getMaxScaleOnAxis(), greaterThan(start));
+      await left.up();
+      await right.up();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(during, width);
+      expect(
+        tester.getSize(code).width * transform.value.getMaxScaleOnAxis(),
+        closeTo(tester.getSize(viewer).width, .1),
+      );
+    });
+
+    testWidgets('keeps very long code in a bounded lazy viewport when zoomed', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      final lines = List.filled(1200, 'x' * 27).join('\n');
+      await tester.pumpWidget(
+        _markdownHarness('~~~text\n$lines\n~~~', width: 320),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      final list = find.byKey(const ValueKey('markstream-virtualized-code'));
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final fit = transform.value.getMaxScaleOnAxis();
+      expect(fit, inInclusiveRange(.8, .9));
+      expect(
+        tester.getSize(list).width * fit,
+        closeTo(tester.getSize(viewer).width, .1),
+      );
+      await tap(tester, more);
+      await tap(tester, find.byIcon(Lucide.Plus));
+      await tap(tester, find.byIcon(LucideIcons.moveHorizontal));
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(fit, .001));
+      await tap(tester, find.byIcon(Lucide.WrapText));
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(fit, .001));
+      expect(
+        tester.getSize(list).width * fit,
+        closeTo(tester.getSize(viewer).width, .1),
+      );
+      expect(
+        tester.getSize(list).height * fit,
+        closeTo(tester.getSize(viewer).height, .1),
+      );
+      await tap(tester, find.byIcon(Lucide.WrapText));
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(fit, .001));
+      await tester.drag(list, const Offset(0, -250));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'desktop code and tables have no mobile reader action',
+      (tester) async {
+        await tester.pumpWidget(
+          _markdownHarness(
+            '~~~dart\nfinal x = 1;\n~~~\n\n| A | B |\n| - | - |\n| a | b |',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(open, findsNothing);
+        expect(_action(MarkstreamActionKind.copyCode), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.macOS,
+      }),
+    );
+  });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets(
+      'mobile table appends full screen to the titled card on $platform',
+      (tester) async {
+        final previous = debugDefaultTargetPlatformOverride;
+        debugDefaultTargetPlatformOverride = platform;
+        try {
+          await tester.pumpWidget(
+            _markdownHarness(
+              '| Name | Value |\n| - | - |\n| Alpha | 42 |',
+              width: 320,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final toolbar = find.byKey(
+            const ValueKey('markdown-mobile-table-toolbar'),
+          );
+          expect(toolbar, findsOneWidget);
+          expect(
+            tester
+                .widgetList<IosIconButton>(
+                  find.descendant(
+                    of: toolbar,
+                    matching: find.byType(IosIconButton),
+                  ),
+                )
+                .map((button) => button.icon),
+            [Lucide.Copy, Lucide.ImageDown, Lucide.Download, Lucide.Maximize2],
+          );
+          expect(
+            find.descendant(of: toolbar, matching: find.text('Table')),
+            findsOneWidget,
+          );
+          final surface = tester.widget<Container>(
+            find.byKey(const ValueKey('markstream-table-surface')),
+          );
+          expect(
+            (surface.foregroundDecoration as BoxDecoration).borderRadius,
+            BorderRadius.circular(12),
+          );
+          expect(
+            tester.getBottomLeft(toolbar).dy,
+            tester.getTopLeft(find.byType(Table)).dy,
+          );
+          expect(
+            find.byKey(const ValueKey('markstream-table-hover-toolbar')),
+            findsNothing,
+          );
+          expect(tester.takeException(), isNull);
+        } finally {
+          debugDefaultTargetPlatformOverride = previous;
+        }
+      },
+    );
   }
 
   for (final width in [360.0, 700.0]) {
@@ -1005,7 +1523,7 @@ Inline ***strong emphasis*** text.
   }
 
   testWidgets(
-    'code header space toggles while right-aligned copy stays independent',
+    'code header space toggles independently of copy and full screen',
     (tester) async {
       final harness = await createBusinessTestHarness(
         initial: const {
@@ -1032,9 +1550,11 @@ Inline ***strong emphasis*** text.
         (container.foregroundDecoration as BoxDecoration).borderRadius,
         BorderRadius.circular(16),
       );
+      final fullScreen = tester.getRect(find.byTooltip('Full screen'));
+      expect(fullScreen.right, closeTo(tester.getRect(surface).right - 12, .1));
       expect(
         tester.getRect(_action(MarkstreamActionKind.copyCode)).right,
-        closeTo(tester.getRect(surface).right - 12, .1),
+        closeTo(fullScreen.left - 16, .1),
       );
       expect(
         tester.getRect(find.byTooltip('Save as file')).right,

@@ -8,6 +8,7 @@ import '../features/model/widgets/model_spec_form/advanced_section.dart';
 import '../features/model/widgets/model_spec_form/basic_section.dart';
 import '../features/model/widgets/model_spec_form/builtin_tools_section.dart';
 import '../features/model/widgets/model_spec_form/limits_pricing_section.dart';
+import '../features/model/widgets/model_spec_form/time_pricing_editor.dart';
 import '../features/model/widgets/model_spec_form/media_pricing_section.dart';
 import '../features/model/widgets/model_spec_form/modality_ability_section.dart';
 import '../features/model/widgets/model_spec_form/media_options_section.dart';
@@ -110,6 +111,7 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
   late final ModelSpecFormController _controller;
   _SpecSection _section = _SpecSection.basic;
   bool _showDetail = true;
+  bool _editingSchedule = false;
 
   @override
   void initState() {
@@ -132,6 +134,8 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
     _controller.dispose();
     super.dispose();
   }
+
+  void _closeSchedule() => setState(() => _editingSchedule = false);
 
   Future<void> _save() async {
     if (_controller.saving) return;
@@ -164,6 +168,10 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_editingSchedule) {
+            _closeSchedule();
+            return;
+          }
           Navigator.of(context).maybePop(false);
         },
       },
@@ -207,7 +215,9 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
                     child: DesktopAdaptivePanes(
                       sidebarWidth: 188,
                       showDetail: _showDetail,
-                      onBack: () => setState(() => _showDetail = false),
+                      onBack: _editingSchedule
+                          ? _closeSchedule
+                          : () => setState(() => _showDetail = false),
                       backLabel: _sectionLabel(l10n, section),
                       sidebar: ListView(
                         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -220,6 +230,7 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
                               selected: item == section,
                               enabled: _sectionEnabled(item, spec),
                               onTap: () => setState(() {
+                                _editingSchedule = false;
                                 _section = item;
                                 _showDetail = true;
                               }),
@@ -227,6 +238,7 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
                         ],
                       ),
                       detail: ListView(
+                        key: ValueKey(_editingSchedule),
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                         children: [_sectionBody(section)],
                       ),
@@ -265,11 +277,18 @@ class _ModelSpecEditDialogBodyState extends State<_ModelSpecEditDialogBody> {
       _SpecSection.media => MediaOptionsSection(controller: _controller),
       _SpecSection.reasoning => ReasoningSection(controller: _controller),
       _SpecSection.strategy => StrategySection(controller: _controller),
+      _SpecSection.limits when _editingSchedule => DesktopTimePricingEditor(
+        controller: _controller,
+        onBack: _closeSchedule,
+      ),
       _SpecSection.limits => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!_controller.spec.type.isMedia)
-            LimitsPricingSection(controller: _controller),
+            LimitsPricingSection(
+              controller: _controller,
+              onOpenSchedule: () => setState(() => _editingSchedule = true),
+            ),
           if (_controller.hasMediaSettings)
             MediaPricingSection(controller: _controller),
         ],

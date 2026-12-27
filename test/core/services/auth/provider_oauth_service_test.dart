@@ -588,7 +588,7 @@ void main() {
       expect(saved.models, ['kimi-k2.5']);
       expect(saved.modelOverrides['kimi-k2.5']['input'], contains('image'));
       expect(saved.modelOverrides['kimi-k2.5']['temperature'], .7);
-      expect(saved.modelOverrides['kimi-k2.5']['oauthProtocol'], 'anthropic');
+      expect(saved.modelOverrides['kimi-k2.5']['apiProtocol'], 'anthropic');
       expect(saved.modelOverrides['kimi-k2.5']['oauthThinkingMode'], isNull);
       expect(
         saved.modelOverrides['kimi-k2.5']['oauthThinkingRequired'],
@@ -778,6 +778,7 @@ void main() {
       final call = {
         'type': 'function_call',
         'id': 'fc_temporary',
+        'created_by': null,
         'call_id': 'call_weather',
         'name': 'weather',
         'arguments': '{}',
@@ -832,8 +833,9 @@ void main() {
       final chunks = await sendOpenAIStream(
         client,
         await service.resolve(original),
-        'gpt-5.4',
+        'gpt-6.2-sol',
         [
+          {'role': 'system', 'content': 'Stable prompt'},
           {'role': 'user', 'content': 'Weather?'},
         ],
         serviceTier: 'ultrafast',
@@ -846,7 +848,7 @@ void main() {
                   ToolHandlerService.sanitizeToolParametersForProvider(
                     schema,
                     ProviderKind.openai,
-                    upstreamModelId: 'gpt-5.4',
+                    upstreamModelId: 'gpt-6.2-sol',
                   ),
             },
           },
@@ -862,10 +864,13 @@ void main() {
       for (final request in requests) {
         final sent = jsonDecode(request.body) as Map;
         expect(sent['service_tier'], 'ultrafast');
+        expect(sent['instructions'], isEmpty);
+        expect(sent['input'].first['role'], 'developer');
+        expect(sent['input'].first['content'].single['text'], 'Stable prompt');
         expect((sent['tools'] as List).single['parameters'], schema);
         expect(
           request.headers['x-codex-routing-hint'],
-          'model=gpt-5.4;tier=ultrafast',
+          'model=gpt-6.2-sol;tier=ultrafast',
         );
       }
       final body = jsonDecode(requests.last.body) as Map;
@@ -879,6 +884,7 @@ void main() {
         false,
       );
       expect(call, contains('internal_chat_message_metadata_passthrough'));
+      expect(input.any((item) => item.containsKey('created_by')), isFalse);
       expect(
         input
             .where((item) => item['type'] == 'reasoning')
@@ -909,6 +915,7 @@ void main() {
       final savedItem = <String, dynamic>{
         'type': 'message',
         'id': 'message-id',
+        'created_by': 'server',
         'role': 'assistant',
         'content': [
           {'type': 'output_text', 'text': 'answer'},
@@ -932,6 +939,7 @@ void main() {
       final compactItem = <String, dynamic>{
         'type': 'compaction',
         'id': 'compaction-id',
+        'created_by': null,
         'encrypted_content': 'opaque-compaction',
         'internal_chat_message_metadata_passthrough': {
           'content_token_count': 2,
@@ -988,6 +996,7 @@ void main() {
       for (final request in requests) {
         expect(request.headers, isNot(contains('openai-beta')));
         final input = (jsonDecode(request.body)['input'] as List).cast<Map>();
+        expect(input.any((item) => item.containsKey('created_by')), isFalse);
         expect(
           input.any(
             (item) =>
@@ -1069,7 +1078,7 @@ void main() {
           modelOverrides: {
             'kimi-display-id': {
               'apiModelId': 'kimi-k2.5',
-              'oauthProtocol': 'anthropic',
+              'apiProtocol': 'anthropic',
               'abilities': ['tool', 'reasoning'],
               'reasoning': {
                 'dialect': scenario.mode == 'adaptive'
@@ -1255,7 +1264,7 @@ void main() {
       await settings.setProviderConfig(original.id, original);
       await service.syncModels(original.id);
       final synced = settings.providerConfigs[original.id]!;
-      expect(synced.modelOverrides['k3']['oauthProtocol'], 'openai');
+      expect(synced.modelOverrides['k3']['apiProtocol'], 'openai');
       expect(synced.modelOverrides['k3']['oauthThinkingMode'], isNull);
       expect(synced.modelOverrides['k3']['reasoning'], {
         'dialect': 'kimiThinking',
@@ -1832,11 +1841,11 @@ void main() {
           'valid_efforts': ['low', 'medium', 'high'],
         },
       }),
-      extra: const {'oauthProtocol': 'anthropic'},
+      extra: const {'apiProtocol': 'anthropic'},
     );
     expect(merged['temperature'], 0.7);
     expect(merged['oauthThinkingMode'], isNull);
-    expect(merged['oauthProtocol'], 'anthropic');
+    expect(merged['apiProtocol'], 'anthropic');
     expect(merged['body'], [
       {'key': 'keep', 'value': 'user'},
     ]);

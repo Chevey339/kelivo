@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:terminal_view/terminal_view.dart';
 
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
@@ -31,6 +32,7 @@ void main() {
     WidgetTester tester, {
     required TerminalSessionManager manager,
     required WorkspaceRuntimeProvider runtimeProvider,
+    SettingsProvider? settings,
     String? hostDir,
     Size size = const Size(400, 900),
   }) async {
@@ -42,9 +44,12 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          ChangeNotifierProvider(
-            create: (_) => SettingsProvider(createBusinessTestPreferences()),
-          ),
+          if (settings != null)
+            ChangeNotifierProvider.value(value: settings)
+          else
+            ChangeNotifierProvider(
+              create: (_) => SettingsProvider(createBusinessTestPreferences()),
+            ),
           ChangeNotifierProvider<TerminalSessionManager>.value(value: manager),
           ChangeNotifierProvider<WorkspaceRuntimeProvider>.value(
             value: runtimeProvider,
@@ -109,6 +114,67 @@ void main() {
     await flushIo(tester);
     expect(pty.writtenBytes, contains(0x03));
   });
+
+  testWidgets(
+    'a running terminal uses its own font and preserves zoom on reset',
+    (tester) async {
+      final settings = (await tester.runAsync(() async {
+        final harness = await createBusinessTestHarness(
+          initial: {
+            'display_terminal_font_local_path_v1':
+                'test/fixtures/fonts/JetBrainsMono-Regular.ttf',
+            'display_code_font_family_v1': 'Code',
+            'display_app_font_family_v1': 'App',
+          },
+        );
+        final settings = SettingsProvider(harness.preferences);
+        await settings.loaded;
+        return settings;
+      }))!;
+      addTearDown(settings.dispose);
+      final runtime = FakeWorkspaceRuntime();
+      final provider = WorkspaceRuntimeProvider()..register(runtime);
+      final manager = TerminalSessionManager(setWakelock: (_) async {});
+      addTearDown(() async {
+        await manager.closeAll();
+        manager.dispose();
+      });
+      final session = await manager.open(
+        runtime: runtime,
+        mounts: const [],
+        cwd: '/workspace',
+        title: 'Demo',
+      );
+      await pumpPage(
+        tester,
+        manager: manager,
+        runtimeProvider: provider,
+        settings: settings,
+      );
+      await flushIo(tester);
+      TerminalView view() =>
+          tester.widget<TerminalView>(find.byType(TerminalView));
+      final family = settings.terminalFontFamily;
+      expect(family, isNotEmpty);
+      expect(view().textStyle.fontFamily, family);
+      manager.setFontSize(session.id, 20);
+      await tester.pump();
+      expect(
+        view().textStyle,
+        const TerminalStyle(fontSize: 20).copyWith(fontFamily: family),
+      );
+      await tester.runAsync(settings.clearTerminalFont);
+      await tester.pump();
+      expect(view().terminal, same(session.terminal));
+      expect(view().textStyle, const TerminalStyle(fontSize: 20));
+      expect(settings.codeFontFamily, 'Code');
+      expect(settings.appFontFamily, 'App');
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   testWidgets('pinch changes font size within bounds', (tester) async {
     final runtime = FakeWorkspaceRuntime();

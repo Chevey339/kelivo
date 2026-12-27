@@ -67,7 +67,12 @@ ReasoningResolution resolveReasoning(ModelSpec spec, ReasoningRequest request) {
   final reasoning = spec.reasoning;
   final requested = request.level;
   late final ReasoningLevel effective;
-  if (requested == ReasoningLevel.auto) {
+  // A fixed reasoner has only Auto. A saved effort from another model
+  // must not appear on the input bar when no such control can be sent.
+  if (requested == ReasoningLevel.auto ||
+      (reasoning.dialect == ReasoningDialect.none &&
+          reasoning.levels.isEmpty &&
+          !reasoning.canDisable)) {
     effective = ReasoningLevel.auto;
   } else if (requested == ReasoningLevel.off) {
     effective = reasoning.canDisable

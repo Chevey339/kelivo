@@ -3,10 +3,47 @@ import 'package:flutter/foundation.dart';
 import '../../models/model_spec.dart';
 import '../../models/provider_oauth.dart';
 import '../../providers/settings_provider.dart';
+import 'model_defaults_guesser.dart';
 
 /// Provider wire defaults, including model-specific endpoint requirements.
 @immutable
 class VendorDefaults {
+  static bool isGrokEndpoint(ProviderConfig cfg) =>
+      cfg.oauthProvider == OAuthProvider.grok ||
+      const {'api.x.ai', 'api.grok.com'}.contains(_hostOf(cfg));
+
+  // These Grok families can reason without accepting an effort dial. In
+  // particular 4.20 multi-agent has a different contract from 4.20.
+  static final _fixedGrok = RegExp(
+    r'^grok-(?:4(?:$|-fast(?:-|$)|\.1-fast(?:-|$)|\.20(?:-|$))|(?:build|code-fast)(?:-|$))',
+  );
+
+  static bool hasFixedGrokReasoning(ProviderConfig cfg, String upstreamId) =>
+      _fixedGrok.hasMatch(upstreamId) &&
+      !upstreamId.contains('multi-agent') &&
+      isGrokEndpoint(cfg);
+
+  // A previous OAuth sync may have saved generic OpenAI effort levels.
+  // Keep unrelated settings and explicitly authored custom dialects.
+  static ModelSpecOverride effectiveOverride(
+    ProviderConfig cfg,
+    String modelKey,
+    ModelSpecOverride override,
+  ) {
+    final reasoning = override.reasoning;
+    if (reasoning == null ||
+        reasoning.dialect == ReasoningDialect.custom ||
+        !hasFixedGrokReasoning(cfg, override.apiModelId ?? modelKey)) {
+      return override;
+    }
+    final kept = ReasoningSpecOverride(
+      replay: reasoning.replay,
+      replayField: reasoning.replayField,
+      customPatches: reasoning.customPatches,
+    );
+    return override.copyWith(reasoning: kept, clearReasoning: kept.isEmpty);
+  }
+
   final ReasoningDialect? dialect;
   final List<ReasoningLevel>? levels;
   final bool? canDisable;
@@ -114,6 +151,10 @@ class VendorDefaults {
 
     if (cfg.oauthProvider == OAuthProvider.chatgpt) {
       dialect = ReasoningDialect.openaiResponsesReasoning;
+    } else if (modelId != null && hasFixedGrokReasoning(cfg, modelId)) {
+      dialect = ReasoningDialect.none;
+      levels = const [];
+      canDisable = false;
     } else if (providerId.contains('openrouter') ||
         host.contains('openrouter.ai')) {
       dialect = ReasoningDialect.openrouterReasoning;
@@ -152,6 +193,11 @@ class VendorDefaults {
         host == 'api.moonshot.ai' ||
         host == 'api.moonshot.cn') {
       dialect = ReasoningDialect.kimiThinking;
+    } else if (kind == ProviderKind.openai &&
+        modelId != null &&
+        ModelDefaultsGuesser.isGeminiHelium(modelId)) {
+      // Google's OpenAI-compatible endpoint takes reasoning_effort.
+      dialect = protocolDefault;
     }
 
     return VendorDefaults(

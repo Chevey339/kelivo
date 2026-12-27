@@ -1672,19 +1672,23 @@ class ToolApprovalActions extends StatelessWidget {
                           conversationId: request.conversationId,
                         ),
                       ),
-                      ActionSheetItem(
-                        key: fullAccessKey,
-                        icon: Lucide.ShieldAlert,
-                        label: l10n.toolApprovalSwitchToFullAccess,
-                        subtitle: fullAccessScopeHint(context, conversationId),
-                        onTap: () => unawaited(
-                          setToolPermissionFromUi(
+                      if (request.allowFullAccess)
+                        ActionSheetItem(
+                          key: fullAccessKey,
+                          icon: Lucide.ShieldAlert,
+                          label: l10n.toolApprovalSwitchToFullAccess,
+                          subtitle: fullAccessScopeHint(
                             context,
                             conversationId,
-                            ToolPermissionMode.fullAccess,
+                          ),
+                          onTap: () => unawaited(
+                            setToolPermissionFromUi(
+                              context,
+                              conversationId,
+                              ToolPermissionMode.fullAccess,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 );

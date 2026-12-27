@@ -2352,6 +2352,20 @@
       "tool"
     ]
   },
+  "gemini-helium": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
   "gemini-nano-banana-2.1": {
     "type": "chat",
     "input": [
@@ -3024,6 +3038,20 @@
     ]
   },
   "google/gemini-4-neon": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "google/gemini-helium": {
     "type": "chat",
     "input": [
       "text",
@@ -8906,6 +8934,20 @@
     ]
   },
   "~google/gemini-flash-latest": {
+    "type": "chat",
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "abilities": [
+      "tool",
+      "reasoning"
+    ]
+  },
+  "~google/gemini-helium-latest": {
     "type": "chat",
     "input": [
       "text",

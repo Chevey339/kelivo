@@ -70,7 +70,7 @@ class ModelSelection {
   bool get isInherit => providerKey.isEmpty || modelId.isEmpty;
 }
 
-bool _modelSelectorOpen = false;
+final _modelSelectorOpen = Expando<bool>();
 
 /// Returns the chosen model, or an explicit inherit action when offered.
 Future<ModelSelection?> showModelSelector(
@@ -117,8 +117,14 @@ Future<T?> _showModelPicker<T>(
   BuildContext context,
   _ModelPicker picker,
 ) async {
-  if (_modelSelectorOpen) return null;
-  _modelSelectorOpen = true;
+  // Desktop shortcuts target the root dialog. On mobile, a provider page
+  // pushed over a picker needs its own picker. Use the route's storage bucket
+  // without subscribing the calling page to route changes.
+  final scope = picker.desktop
+      ? Navigator.of(context, rootNavigator: true)
+      : PageStorage.maybeOf(context) ?? Navigator.of(context);
+  if (_modelSelectorOpen[scope] == true) return null;
+  _modelSelectorOpen[scope] = true;
   try {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final barrier = Colors.black.withValues(alpha: dark ? .54 : .30);
@@ -183,7 +189,7 @@ Future<T?> _showModelPicker<T>(
       },
     );
   } finally {
-    _modelSelectorOpen = false;
+    _modelSelectorOpen[scope] = null;
   }
 }
 
@@ -245,6 +251,7 @@ Future<ModelSelection?> showModelSelectorWithCurrentChatFallback(
 Future<void> showModelSelectSheet(
   BuildContext context, {
   required HomePageController controller,
+  Future<void> Function()? onSelected,
 }) async {
   final settings = context.read<SettingsProvider>();
   final assistantProvider = context.read<AssistantProvider>();
@@ -274,8 +281,11 @@ Future<void> showModelSelectSheet(
         conversation?.chatModelProvider != null &&
         conversation?.chatModelId != null,
   );
-  if (sel == null) return;
-
+  if (sel == null ||
+      !context.mounted ||
+      controller.currentConversation?.id != conversation?.id) {
+    return;
+  }
   if (!perChat) {
     if (assistant == null) return;
     await assistantProvider.updateAssistant(
@@ -284,13 +294,16 @@ Future<void> showModelSelectSheet(
         chatModelId: sel.modelId,
       ),
     );
-    return;
+  } else {
+    await controller.setConversationModel(
+      providerKey: sel.isInherit ? null : sel.providerKey,
+      modelId: sel.isInherit ? null : sel.modelId,
+    );
   }
-
-  await controller.setConversationModel(
-    providerKey: sel.isInherit ? null : sel.providerKey,
-    modelId: sel.isInherit ? null : sel.modelId,
-  );
+  if (context.mounted &&
+      controller.currentConversation?.id == conversation?.id) {
+    await onSelected?.call();
+  }
 }
 
 class _ModelPicker extends StatefulWidget {
@@ -336,6 +349,7 @@ class _ModelPickerState extends State<_ModelPicker> {
   var _filter = _ModelFilter.all;
   var _sort = false;
   late List<_PickerModel> _models;
+  bool _hasKeyGroups = false;
   late Map<String, String> _providers;
   final _providerCounts = <String, int>{};
   int _favoriteCount = 0;
@@ -382,11 +396,13 @@ class _ModelPickerState extends State<_ModelPicker> {
     _providers = {};
     _providerCounts.clear();
     _favoriteCount = 0;
+    _hasKeyGroups = false;
     final unavailable = _checked?.value.toSet();
     for (final model in _models) {
       if (unavailable != null && unavailable.isNotEmpty) {
         unavailable.remove(model.route);
       }
+      if (model.group != null) _hasKeyGroups = true;
       if (model.pinned) _favoriteCount++;
       if (model.favoriteOnly) continue;
       _providers[model.providerKey] = model.providerName;
@@ -610,6 +626,7 @@ class _ModelPickerState extends State<_ModelPicker> {
         canFold &&
         _results.sections.every((s) => folded.contains(s.providerKey));
     final toolbar = _PickerToolbar(
+      hasKeyGroups: _hasKeyGroups,
       desktop: desktop,
       search: _search,
       focus: _focus,

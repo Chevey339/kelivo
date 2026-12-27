@@ -460,6 +460,7 @@ Future<String?> _showAddAssistantSheet(BuildContext context) async {
               const SizedBox(height: 16),
               TextField(
                 controller: controller,
+                textCapitalization: TextCapitalization.sentences,
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: l10n.assistantSettingsAddSheetHint,

@@ -6,14 +6,17 @@ import 'package:clock/clock.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/widgets.dart';
+import 'package:pool/pool.dart';
 
 import '../providers/settings_provider.dart';
+import 'auth/provider_oauth_service.dart';
 import 'provider_balance_service.dart';
+import 'quota/query.dart';
 
 typedef ProviderBalanceSnapshot = ({
-  String? balance,
-  DateTime? updatedAt,
-  String? error,
+  ProviderUsageSnapshot? usage,
+  Object? error,
+  bool loading,
 });
 
 /// Owns balance results and scheduling for all surfaces using these settings.
@@ -21,15 +24,20 @@ class ProviderBalanceRefresh {
   ProviderBalanceRefresh(
     this._settings, {
     @visibleForTesting
-    Future<String> Function(ProviderConfig, {CancelToken? cancelToken})? fetch,
+    Future<ProviderUsageSnapshot> Function(
+      ProviderConfig, {
+      CancelToken? cancelToken,
+    })?
+    fetch,
     @visibleForTesting
     Future<bool> Function(ProviderConfig) hasNetwork = _hasNetwork,
-  }) : _fetch = fetch ?? ProviderBalanceService.fetchBalance,
+  }) : _fetch = fetch ?? fetchProviderUsage,
        _networkAvailable = hasNetwork {
     _settings.addListener(_syncSettings);
     _lifecycle = AppLifecycleListener(
       onStateChange: (_) {
         for (final entry in _entries.values) {
+          if (_appVisible) entry._refreshStale();
           entry._schedule();
         }
       },
@@ -37,9 +45,15 @@ class ProviderBalanceRefresh {
   }
 
   final SettingsProvider _settings;
-  final Future<String> Function(ProviderConfig, {CancelToken? cancelToken})
+  final Future<ProviderUsageSnapshot> Function(
+    ProviderConfig, {
+    CancelToken? cancelToken,
+  })
   _fetch;
   final Future<bool> Function(ProviderConfig) _networkAvailable;
+  // Opening statistics can expose every provider at once. Bound background
+  // probes without making a single manual check wait for the whole list.
+  final _probes = Pool(4);
   final _entries = <String, ProviderBalanceEntry>{};
   late final AppLifecycleListener _lifecycle;
 
@@ -50,10 +64,32 @@ class ProviderBalanceRefresh {
     _ => true,
   };
 
-  ProviderBalanceEntry forProvider(String key) => _entries.putIfAbsent(
+  ProviderBalanceEntry forProvider(
+    String key, {
+    ProviderOAuthService? oauthService,
+  }) => _entries.putIfAbsent(
     key,
-    () => ProviderBalanceEntry._(this, _settings.getProviderConfig(key)),
+    () => ProviderBalanceEntry._(
+      this,
+      _settings.getProviderConfig(key),
+      oauthService ?? ProviderOAuthService.instance,
+    ),
   );
+
+  /// A rotating chat key may belong to a different account than the key
+  /// chosen for read-only polling. Never assign it the polled deadline.
+  ProviderUsageSnapshot? cachedForRequest(String key, ProviderConfig sent) {
+    final entry = _entries[key];
+    if (entry == null ||
+        sent.multiKeyEnabled == true ||
+        entry.value.error != null ||
+        !ProviderBalanceService.sameRequest(entry._config, sent)) {
+      return null;
+    }
+    return entry.value.usage;
+  }
+
+  void remove(String key) => _entries.remove(key)?.dispose();
 
   void replyFinished(String key) {
     final entry = forProvider(key);
@@ -74,6 +110,7 @@ class ProviderBalanceRefresh {
       entry.dispose();
     }
     _entries.clear();
+    unawaited(_probes.close());
   }
 
   static Future<bool> _hasNetwork(ProviderConfig config) async {
@@ -95,21 +132,27 @@ class ProviderBalanceRefresh {
 }
 
 class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
-  ProviderBalanceEntry._(this._owner, this._config) : super(_empty) {
+  ProviderBalanceEntry._(this._owner, this._config, this._oauthService)
+    : super(_empty) {
     _interval = _owner._settings.balanceRefreshIntervalFor(_config);
     _onReply = _owner._settings.balanceRefreshOnReplyFor(_config);
-    _initialDue = clock.now().add(_debounce);
+    final cached = _config.isOAuth && canQueryUsage(_config)
+        ? _oauthService.cachedUsage(_config)
+        : null;
+    if (cached != null) _publish(cached);
+    if (cached == null) _initialDue = clock.now().add(_debounce);
   }
 
   static const ProviderBalanceSnapshot _empty = (
-    balance: null,
-    updatedAt: null,
+    usage: null,
+    loading: false,
     error: null,
   );
   static const _debounce = Duration(milliseconds: 500);
   static const _timeout = Duration(seconds: 20);
   static const _offlineDelay = Duration(seconds: 30);
   final ProviderBalanceRefresh _owner;
+  final ProviderOAuthService _oauthService;
   ProviderConfig _config;
   late int _interval;
   late bool _onReply;
@@ -124,16 +167,70 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
   DateTime? _offlineUntil;
   int _failures = 0;
   CancelToken? _cancelToken;
-  Future<String>? _inFlight;
+  Future<ProviderUsageSnapshot>? _inFlight;
 
-  VoidCallback attachVisibleBadge() {
-    if (_visibleBadges == 0 &&
-        _interval == 0 &&
-        !_onReply &&
-        value.balance == null &&
-        value.error != null) {
+  DateTime? _resetDue;
+  (String, DateTime?)? _dismissed;
+  bool get warningDismissed {
+    final previous = _dismissed;
+    final current = _warningKey;
+    if (previous == null || current == null || previous.$1 != current.$1) {
+      return false;
+    }
+    final oldTime = previous.$2;
+    final newTime = current.$2;
+    if (oldTime == null || newTime == null) return oldTime == newTime;
+    // Some accounts return whole seconds relative to each fetch. Account
+    // for rounding and request latency when identifying the same window.
+    return oldTime.difference(newTime).abs() < const Duration(minutes: 1);
+  }
+
+  (String, DateTime?)? get _warningKey {
+    final usage = value.usage;
+    if (usage == null || !usage.low) return null;
+    return (usage.tightest?.id ?? 'balance', usage.tightest?.resetsAt);
+  }
+
+  void dismissWarning() {
+    _dismissed = _warningKey;
+    notifyListeners();
+  }
+
+  void _publish(ProviderUsageSnapshot usage) {
+    _resetDue = null;
+    for (final window in usage.windows) {
+      final reset = window.resetsAt;
+      if (reset != null &&
+          reset.isAfter(clock.now()) &&
+          (_resetDue == null || reset.isBefore(_resetDue!))) {
+        _resetDue = reset;
+      }
+    }
+    if (!usage.low) _dismissed = null;
+    value = (usage: usage, loading: false, error: null);
+  }
+
+  void acceptDetection(ProviderUsageSnapshot usage) {
+    _initialDue = null;
+    _retryAt = null;
+    _failures = 0;
+    _lastAttempt = clock.now();
+    _publish(usage);
+    _schedule();
+  }
+
+  void _refreshStale() {
+    final at = value.usage?.fetchedAt;
+    if (_inFlight == null &&
+        _initialDue == null &&
+        (at == null ||
+            clock.now().difference(at) >= const Duration(minutes: 1))) {
       _initialDue = clock.now().add(_debounce);
     }
+  }
+
+  VoidCallback attachVisibleBadge() {
+    if (_visibleBadges == 0) _refreshStale();
     _visibleBadges++;
     _schedule();
     return () {
@@ -151,7 +248,7 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
       return;
     }
     final reset =
-        _config.balanceEnabled != config.balanceEnabled ||
+        _config.balanceDisabled != config.balanceDisabled ||
         (!identical(_config, config) &&
             !ProviderBalanceService.sameRequest(_config, config));
     _config = config;
@@ -166,6 +263,8 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
       _retryAt = null;
       _offlineUntil = null;
       _failures = 0;
+      _resetDue = null;
+      _dismissed = null;
       value = _empty;
     }
     _schedule();
@@ -174,7 +273,7 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
   DateTime? get _nextRefresh {
     if (_disposed ||
         !_config.enabled ||
-        _config.balanceEnabled != true ||
+        !canQueryUsage(_config) ||
         _visibleBadges == 0 ||
         !_owner._appVisible ||
         _inFlight != null ||
@@ -182,17 +281,19 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
       return null;
     }
 
+    // A failed request has its own deadline, independent of normal polling.
+    if (_retryAt != null) return _later(_retryAt, _offlineUntil);
+
     // A burst of replies can move the debounce but not the periodic deadline.
     // Starting a query consumes the pending reply refresh.
     var due = _replyDue;
+    for (final next in [_initialDue, _resetDue]) {
+      if (next != null && (due == null || next.isBefore(due))) due = next;
+    }
     final lastAttempt = _lastAttempt;
     if (_interval > 0 && lastAttempt != null) {
       final periodic = lastAttempt.add(Duration(minutes: _interval));
       if (due == null || periodic.isBefore(due)) due = periodic;
-    }
-    due = _later(due, _initialDue);
-    if (_interval > 0 || _onReply) {
-      due = _later(due, _retryAt);
     }
     return due == null ? null : _later(due, _offlineUntil);
   }
@@ -206,12 +307,41 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
     _timer?.cancel();
     _timer = null;
     final due = _nextRefresh;
-    if (due == null) return;
-    _timer = Timer(due.difference(clock.now()), _refreshIfDue);
+    // Relative reset labels tick only on a visible surface. Use the same
+    // timer as the next network deadline and never poll just to update text.
+    final now = clock.now();
+    if (_visibleBadges > 0 &&
+        !_disposed &&
+        _owner._appVisible &&
+        (due == null || due.difference(now) > const Duration(minutes: 1)) &&
+        _resetDue != null &&
+        _resetDue!.difference(now).inDays < 1) {
+      _timer = Timer(const Duration(minutes: 1), () {
+        notifyListeners();
+        _schedule();
+      });
+    } else if (due != null) {
+      _timer = Timer(due.difference(now), _refreshIfDue);
+    }
   }
 
-  Future<void> _refreshIfDue() async {
+  void requestRefresh() {
+    if (_inFlight != null || _disposed) return;
+    _retryAt = null;
+    _offlineUntil = null;
+    _initialDue = clock.now();
+    _schedule();
+  }
+
+  Future<void> _refreshIfDue() {
     _timer = null;
+    _checkingNetwork = true;
+    return _owner._probes.withResource(_checkVisible);
+  }
+
+  Future<void> _checkVisible() async {
+    _checkingNetwork = false;
+    if (_nextRefresh == null) return;
     final config = _config;
     _checkingNetwork = true;
     var online = true;
@@ -229,36 +359,66 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
     final due = _nextRefresh;
     if (identical(config, _config) && due != null && !due.isAfter(now)) {
       if (online) {
-        try {
-          await query();
-        } catch (_) {
-          // The shared snapshot contains the error and the last good result.
-        }
+        await refresh();
         return;
       }
       _offlineUntil = now.add(_offlineDelay);
+      _initialDue = _offlineUntil;
+      value = (
+        usage: value.usage,
+        loading: false,
+        error: const QuotaException(QuotaFailure.offline),
+      );
     }
     _schedule();
   }
 
-  Future<String> query() {
+  Future<void> refreshIfStale() async {
+    final at = value.usage?.fetchedAt;
+    if (!_owner._appVisible ||
+        _disposed ||
+        !canQueryUsage(_config) ||
+        (_retryAt?.isAfter(clock.now()) ?? false) ||
+        at != null && clock.now().difference(at) < const Duration(minutes: 1)) {
+      return;
+    }
+    await refresh();
+  }
+
+  Future<void> refresh() async {
+    try {
+      await query();
+    } catch (_) {
+      // The entry publishes the failure alongside the previous reading.
+    }
+  }
+
+  Future<ProviderUsageSnapshot> query() {
     final current = _inFlight;
     if (current != null) return current;
     _timer?.cancel();
     _timer = null;
     _initialDue = null;
+    _resetDue = null;
     _replyDue = null;
     _offlineUntil = null;
     final token = CancelToken();
     _cancelToken = token;
-    return _inFlight = _runQuery(_config, token);
+    final request = _inFlight = _runQuery(_config, token);
+    value = (usage: value.usage, error: value.error, loading: true);
+    return request;
   }
 
-  Future<String> _runQuery(ProviderConfig config, CancelToken token) async {
+  Future<ProviderUsageSnapshot> _runQuery(
+    ProviderConfig config,
+    CancelToken token,
+  ) async {
     try {
-      final balance =
-          await Future<String>.sync(
-            () => _owner._fetch(config, cancelToken: token),
+      final usage =
+          await Future<ProviderUsageSnapshot>.sync(
+            () => config.isOAuth
+                ? _oauthService.fetchUsage(config)
+                : _owner._fetch(config, cancelToken: token),
           ).timeout(
             _timeout,
             onTimeout: () {
@@ -271,17 +431,13 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
       }
       _failures = 0;
       _retryAt = null;
-      value = (balance: balance, updatedAt: clock.now(), error: null);
-      return balance;
+      _publish(usage);
+      return usage;
     } catch (error) {
       if (identical(_cancelToken, token)) {
         final seconds = math.min(30 << math.min(_failures++, 4), 300);
         _retryAt = clock.now().add(Duration(seconds: seconds));
-        value = (
-          balance: value.balance,
-          updatedAt: value.updatedAt,
-          error: error.toString(),
-        );
+        value = (usage: value.usage, loading: false, error: error);
       }
       rethrow;
     } finally {

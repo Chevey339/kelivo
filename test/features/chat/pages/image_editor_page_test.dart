@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 import 'package:provider/provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import '../../../support/business_test_harness.dart';
@@ -130,6 +131,185 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'an extra mouse down cannot cancel a pen stroke or turn later drags into zoom',
+    (tester) async {
+      Map<int, ImageEditDocument>? saved;
+      await open(
+        tester,
+        size: const Size(1280, 850),
+        onSave: (docs) async => saved = docs,
+      );
+      await tester.tap(find.byKey(const ValueKey('image-editor-tool-draw')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Arrow'));
+      await tester.pumpAndSettle();
+      final viewer = find.byType(InteractiveViewer);
+      final zoom = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final center = tester.getCenter(viewer);
+      final pen = await tester.startGesture(
+        center - const Offset(120, 0),
+        kind: PointerDeviceKind.stylus,
+      );
+      await pen.moveTo(center);
+      await tester.pump();
+      // A brief palm contact must not end the stroke or paint a dot.
+      await tester.tapAt(center + const Offset(0, 80));
+      await tester.pump();
+      // Windows can report a second mouse down with no matching up.
+      final extra = await tester.startGesture(
+        center,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await pen.moveBy(const Offset(80, 0));
+      await pen.up();
+      await tester.pumpAndSettle();
+
+      for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
+        final drag = await tester.startGesture(
+          center + const Offset(40, 30),
+          kind: kind,
+        );
+        await drag.moveBy(const Offset(40, 0));
+        await tester.pump();
+        await drag.moveBy(const Offset(40, 0));
+        await drag.up();
+        await tester.pumpAndSettle();
+        expect(zoom.value.getMaxScaleOnAxis(), 1);
+      }
+      await extra.cancel();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      final strokes = saved![1]!.strokes;
+      expect(strokes, hasLength(3));
+      expect(strokes.map((s) => s.kind), everyElement(ImageStrokeKind.arrow));
+      expect(strokes.first.points, hasLength(3));
+      expect(strokes.first.points.last.dx, greaterThan(500));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'a fresh drag replaces a lost pointer and ignores its late cancel',
+    (tester) async {
+      Map<int, ImageEditDocument>? saved;
+      await open(
+        tester,
+        size: const Size(1280, 850),
+        onSave: (docs) async => saved = docs,
+      );
+      await tester.tap(find.byKey(const ValueKey('image-editor-tool-draw')));
+      await tester.pumpAndSettle();
+      final center = tester.getCenter(find.byType(InteractiveViewer));
+      const mouse = PointerDeviceKind.mouse;
+      const pen = PointerDeviceKind.stylus;
+      for (final (first, second) in [
+        (mouse, mouse),
+        (pen, pen),
+        (mouse, pen),
+        (pen, mouse),
+        (pen, PointerDeviceKind.touch),
+      ]) {
+        final lost = await tester.startGesture(
+          center - const Offset(100, 0),
+          kind: first,
+        );
+        await lost.moveBy(const Offset(30, 0));
+        await tester.pump();
+        final next = await tester.startGesture(center, kind: second);
+        await tester.pump();
+        await next.moveBy(const Offset(40, 0));
+        await lost.cancel();
+        await next.moveBy(const Offset(40, 0));
+        await next.up();
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      final strokes = saved![1]!.strokes;
+      expect(strokes, hasLength(5));
+      for (final stroke in strokes) {
+        expect(stroke.points.first.dx, closeTo(500, 1));
+        expect(stroke.points, hasLength(3));
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  for (final (platform, lostPen) in [
+    (TargetPlatform.android, false),
+    (TargetPlatform.windows, false),
+    (TargetPlatform.windows, true),
+  ]) {
+    testWidgets('two fingers zoom without leaving ink and drawing resumes'
+        '${lostPen ? " after a missing pen up" : ""}', (tester) async {
+      Map<int, ImageEditDocument>? saved;
+      final windows = platform == TargetPlatform.windows;
+      await open(
+        tester,
+        size: windows ? const Size(1280, 850) : const Size(393, 852),
+        onSave: (docs) async => saved = docs,
+      );
+      await tester.tap(find.byKey(const ValueKey('image-editor-tool-draw')));
+      await tester.pumpAndSettle();
+      final viewer = find.byType(InteractiveViewer);
+      final zoom = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final center = tester.getCenter(viewer);
+      if (lostPen) {
+        await tester.startGesture(center, kind: PointerDeviceKind.stylus);
+      }
+      final left = await tester.startGesture(center - const Offset(30, 0));
+      if (lostPen) {
+        await tester.startGesture(center, kind: PointerDeviceKind.mouse);
+        await tester.pump();
+      } else {
+        await left.moveBy(const Offset(-10, 0));
+        await tester.pump();
+        expect(find.text('Revert').hitTestable(), findsOneWidget);
+      }
+      final right = await tester.startGesture(center + const Offset(40, 0));
+      await tester.pump();
+      for (var i = 1; i <= 4; i++) {
+        final time = Duration(milliseconds: 16 * i);
+        await left.moveBy(const Offset(-12, 0), timeStamp: time);
+        await right.moveBy(
+          const Offset(12, 0),
+          timeStamp: time + const Duration(milliseconds: 8),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await right.up();
+      if (!lostPen) await left.moveBy(const Offset(10, 0));
+      await left.up();
+      await tester.pump();
+      expect(zoom.value.getMaxScaleOnAxis(), greaterThan(1));
+      expect(find.text('Revert').hitTestable(), findsNothing);
+      if (lostPen) {
+        // Putting the pen back down must also stop any pinch inertia.
+        final scale = zoom.value.getMaxScaleOnAxis();
+        final pen = await tester.startGesture(
+          center,
+          kind: PointerDeviceKind.stylus,
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        await pen.moveBy(const Offset(50, 0));
+        expect(zoom.value.getMaxScaleOnAxis(), scale);
+        await pen.up();
+      } else {
+        await tester.dragFrom(center, const Offset(50, 0));
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(saved![1]!.strokes, hasLength(1));
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
   testWidgets(
     'reopened edited image can revert with an initially empty undo history',
     (tester) async {

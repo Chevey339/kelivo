@@ -64,13 +64,16 @@ fill and unclipped text, restores pagination on success/failure, and rejects
 invalid ratios or images beyond 64 million pixels / 32,767 px per edge. Image
 encoding resources are disposed. `exporting` renders every table row and hides
 its toolbar/pager; it also disables view-level viewport culling.
+A host with pan and zoom can use `tableBodyBuilder` to provide its own chrome
+and viewport. The supplied body retains column widths, paging and PNG capture.
+Give `MarkstreamCodeContent` finite constraints when `usesVirtualLayout` is true.
 
 Display math scrolls horizontally and exposes LaTeX through its source adapter.
 Details retain manual folding and unmount hidden bodies from selection. Full
 HTML documents enter the `html` code-builder path, allowing the app to add its
 preview action. Native inline HTML remains in the normal text builder.
 
-`MarkstreamLabels`, `actionButtonBuilder`, `codeExtraActions` and
+`MarkstreamLabels`, `actionButtonBuilder`, `codeActionsBuilder` and
 `tableExtraActions` let the app supply localization, icons, save/share dialogs
 and platform clipboard actions. Toolbar widgets are excluded from selection.
 The package still owns no SelectionArea, platform files, URL launcher or app

@@ -667,6 +667,10 @@ void main() {
     await show(tester, text);
     await tester.tap(find.byType(TextField));
     await tester.pump();
+    expect(
+      tester.testTextInput.setClientArgs?['textCapitalization'],
+      TextCapitalization.none.toString(),
+    );
     text.value = TextEditingValue(
       text: source,
       selection: TextSelection.collapsed(offset: source.length),
@@ -676,6 +680,10 @@ void main() {
     final editor = tester.widget<CodeEditor>(find.byType(CodeEditor));
     expect(editor.focusNode!.hasFocus, true);
     expect(tester.testTextInput.hasAnyClients, true);
+    expect(
+      tester.testTextInput.setClientArgs?['textCapitalization'],
+      TextCapitalization.none.toString(),
+    );
     final inputClient = tester.testTextInput.log.lastWhere(
       (call) => call.method == 'TextInput.setClient',
     );

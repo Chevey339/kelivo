@@ -10,6 +10,28 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('Responses cache writes use one reported total or the TTL buckets', () {
+    const buckets = {'ttl_30m_tokens': 10, 'ttl_12h_tokens': 13};
+    for (final total in [null, 0, 42]) {
+      for (final nested in [true, false]) {
+        final usage = tokenUsageFromOpenAICompatible({
+          'input_tokens': 100,
+          'output_tokens': 5,
+          'input_tokens_details': {
+            'cached_tokens': 20,
+            if (total != null) 'cache_write_tokens': total,
+            if (nested) 'cache_write_tokens_details': buckets,
+          },
+          'cache_write_tokens_details': nested
+              ? {'ttl_30m_tokens': 100}
+              : buckets,
+        });
+        expect(usage.cacheWriteTokens, total ?? 23);
+        expect(usage.cachedTokens, 20);
+        expect(usage.totalTokens, 105);
+      }
+    }
+  });
   for (final responses in [false, true]) {
     test(
       'missing streaming usage counts the posted input and UTF-8 output, responses=$responses',

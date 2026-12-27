@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../../models/provider_oauth.dart';
+import '../api/providers/openai/responses_input.dart';
 
 /// Keep the projected JSON available until the OAuth adapter has applied
 /// its final fields. Encoding it before that would duplicate large recordings
@@ -113,20 +114,27 @@ void applyCodexRequest(
     body['input'] = _repairToolPairs([
       for (final item in input)
         if (item is! Map || item['type'] != 'item_reference')
-          if (item is Map)
-            (Map<String, dynamic>.from(item)
-              ..remove('internal_chat_message_metadata_passthrough')
-              ..removeWhere(
-                (key, _) =>
-                    key == 'id' &&
-                    item['type'] != 'computer_call' &&
-                    item['type'] != 'compaction',
-              ))
-          else
-            item,
+          if (item is Map) _replayItem(item) else item,
     ]);
   }
 
+  _ensureVisibleInput(body);
+}
+
+Map<String, dynamic> _replayItem(Map item) {
+  final copy = Map<String, dynamic>.from(item)
+    ..remove('internal_chat_message_metadata_passthrough')
+    ..removeWhere(
+      (key, _) =>
+          key == 'id' &&
+          item['type'] != 'computer_call' &&
+          item['type'] != 'compaction',
+    );
+  stripResponsesOutputMetadata(copy);
+  return copy;
+}
+
+void _ensureVisibleInput(Map<String, dynamic> body) {
   // Title/summary requests can contain only instructions. Codex still needs
   // visible input, so OMP repeats the last developer instruction as user input.
   final items = body['input'];

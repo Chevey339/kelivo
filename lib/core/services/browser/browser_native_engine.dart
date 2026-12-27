@@ -147,6 +147,7 @@ class NativeBrowserEngine implements BrowserEngine {
   Future<void> _redirectUpdate = Future<void>.value();
   bool _hasServerRedirect = false;
   BrowserFailure? _loadFailure;
+  ({Uri url, int status, bool empty})? _pendingHttpError;
   String? _navigationUrl;
   int _navigationGeneration = 0;
   int _historyRevision = 0;
@@ -236,6 +237,7 @@ class NativeBrowserEngine implements BrowserEngine {
     _redirectUpdate = Future<void>.value();
     _hasServerRedirect = false;
     _loadFailure = null;
+    _pendingHttpError = null;
   }
 
   static Future<BrowserEngine> create({
@@ -782,12 +784,21 @@ class NativeBrowserEngine implements BrowserEngine {
       return;
     }
     _storageDocument = null;
+    final earlyResponse = _pendingHttpError;
     if (_navigation == null ||
         _navigation!.isCompleted ||
         _commit?.isCompleted == true) {
       _beginNavigation();
     }
     _navigationUrl = _pageUrl(url) ?? _navigationUrl;
+    // Android can deliver response headers before the matching load-start.
+    if (earlyResponse != null) {
+      _pendingHttpError =
+          defaultTargetPlatform == TargetPlatform.android &&
+              earlyResponse.url == url?.removeFragment()
+          ? earlyResponse
+          : null;
+    }
     if (Platform.isIOS) {
       _nativeScrollObserver.reset();
     } else {
@@ -873,12 +884,15 @@ class NativeBrowserEngine implements BrowserEngine {
       generation: generation,
       revision: historyRevision,
     );
+    // Some WebViews finish without a separate visible commit callback.
+    final httpErrorStatus = _takeHttpErrorStatus(url ?? current);
     _emit(
       BrowserPageState(
         url: historyRevision == _historyRevision ? _pageUrl(url) : null,
         title: values[0] as String?,
         isLoading: false,
         progress: 1,
+        httpErrorStatus: httpErrorStatus,
         canGoBack: history == null ? null : history.index > 0,
         canGoForward: history == null
             ? null
@@ -1040,10 +1054,13 @@ class NativeBrowserEngine implements BrowserEngine {
       // The current native document, rather than an earlier history event,
       // owns this commit. Windows additionally filters by NavigationId.
       _navigationUrl = _pageUrl(url);
+      final httpErrorStatus = _takeHttpErrorStatus(url);
+      if (_loadFailure != null) return;
       _emit(
         BrowserPageState(
           url: _navigationUrl,
           title: '',
+          httpErrorStatus: httpErrorStatus,
           replacesRenderedDocument: _renderedDocumentUrl == null,
         ),
       );
@@ -1266,17 +1283,51 @@ class NativeBrowserEngine implements BrowserEngine {
     WebResourceRequest request,
     WebResourceResponse response,
   ) {
-    if (request.isForMainFrame == true &&
-        _isCurrentNavigation(request.url) &&
-        (response.statusCode ?? 0) >= 400) {
-      _failNavigation(
-        BrowserFailure(
-          'browser_http_error',
-          'The server returned HTTP ${response.statusCode}.',
-          'Inspect the response page or check the address before retrying.',
-        ),
-      );
+    final status = response.statusCode;
+    if (request.isForMainFrame != true || status == null || status < 400) {
+      return;
     }
+    if (defaultTargetPlatform != TargetPlatform.windows) {
+      // Match headers to the document WebKit or Android actually displays.
+      // Retain no response data, cookies or other headers.
+      final empty = response.headers?.entries.any(
+        (h) =>
+            h.key.toLowerCase() == HttpHeaders.contentLengthHeader &&
+            h.value == '0',
+      );
+      _pendingHttpError = (
+        url: request.url.removeFragment(),
+        status: status,
+        empty: empty == true,
+      );
+      return;
+    }
+    // WebView2 reports failed NavigationCompleted instead of a load-stop.
+    // Without a commit there is no response document to show.
+    if (_loadFailure != null || !_isCurrentNavigation(request.url)) return;
+    if (_commit?.isCompleted != true || _workspace?.owns(request.url) == true) {
+      _failNavigation(BrowserFailure.http(status));
+      return;
+    }
+    _emit(
+      BrowserPageState(httpErrorStatus: status, isLoading: false, progress: 1),
+    );
+    _completeNavigation();
+  }
+
+  int? _takeHttpErrorStatus(WebUri? url) {
+    final response = _pendingHttpError;
+    if (response == null ||
+        _loadFailure != null ||
+        response.url != url?.removeFragment()) {
+      return null;
+    }
+    _pendingHttpError = null;
+    if (response.empty || _workspace?.owns(response.url) == true) {
+      _failNavigation(BrowserFailure.http(response.status));
+      return null;
+    }
+    return response.status;
   }
 
   Future<NavigationActionPolicy> _onNavigation(
@@ -1294,6 +1345,16 @@ class NativeBrowserEngine implements BrowserEngine {
           : NavigationActionPolicy.CANCEL;
     }
     if (_workspace?.owns(url) == true) return NavigationActionPolicy.ALLOW;
+    if (!action.isForMainFrame && url.scheme == 'about' && !url.hasQuery) {
+      // WebKit can encode the fragment delimiter in the navigation request.
+      final path = url.path;
+      if (path == 'srcdoc' ||
+          path == 'blank' ||
+          path.startsWith('srcdoc%23') ||
+          path.startsWith('blank%23')) {
+        return NavigationActionPolicy.ALLOW;
+      }
+    }
     if (url.toString() == 'about:blank' ||
         url.scheme == 'http' ||
         url.scheme == 'https') {
@@ -1312,7 +1373,9 @@ class NativeBrowserEngine implements BrowserEngine {
       }
       return NavigationActionPolicy.ALLOW;
     }
-    _emit(BrowserPageState(error: 'Unsupported navigation: ${url.scheme}'));
+    if (action.isForMainFrame) {
+      _emit(BrowserPageState(error: 'Unsupported navigation: ${url.scheme}'));
+    }
     return NavigationActionPolicy.CANCEL;
   }
 
@@ -1792,6 +1855,7 @@ class NativeBrowserEngine implements BrowserEngine {
   Future<void> stop() async {
     if (!_disposed) {
       final generation = _navigationGeneration;
+      _pendingHttpError = null;
       _historyDocument = null;
       _historyCommandEpoch++;
       _finishHistoryTraversal();

@@ -4,7 +4,7 @@ import Foundation
 
 /// Native backend for the AI assistant's device-local tools on iOS.
 ///
-/// Calendar query/create is implemented with EventKit. Location, weather,
+/// Calendar access is implemented with EventKit. Location, weather,
 /// health, and reminders are dispatched to dedicated handlers. Screen time
 /// has no generally available query API on iOS, so it is not exposed here.
 ///
@@ -13,6 +13,7 @@ import Foundation
 /// arguments) are returned as JSON payloads with an "error" field.
 final class DeviceLocalToolsHandler {
   private let eventStore = EKEventStore()
+  private let calendarQueue = DispatchQueue(label: "app.device_tools.calendar", qos: .userInitiated)
   private let locationHandler = LocationToolHandler()
   private let healthHandler = HealthToolHandler()
   private lazy var weatherHandler = WeatherToolHandler(locationHandler: locationHandler)
@@ -29,27 +30,21 @@ final class DeviceLocalToolsHandler {
       result(hasCalendarPermission())
     case "requestCalendarPermission":
       requestCalendarPermission(result: result)
-    case "queryCalendar":
+    case "queryCalendar", "createCalendarEvent", "getCalendarEvent", "updateCalendarEvent", "deleteCalendarEvent":
+      let method = call.method
       ensureCalendarAccess { [weak self] granted in
         guard let self else { return }
         guard granted else {
           result(Self.noCalendarPermissionPayload)
           return
         }
-        DispatchQueue.global(qos: .userInitiated).async {
-          let payload = self.queryCalendar(args: args)
-          DeviceToolsSupport.finishOnMain { result(payload) }
-        }
-      }
-    case "createCalendarEvent":
-      ensureCalendarAccess { [weak self] granted in
-        guard let self else { return }
-        guard granted else {
-          result(Self.noCalendarPermissionPayload)
-          return
-        }
-        DispatchQueue.global(qos: .userInitiated).async {
-          let payload = self.createCalendarEvent(args: args)
+        self.calendarQueue.async {
+          let payload: String
+          switch method {
+          case "queryCalendar": payload = self.queryCalendar(args: args)
+          case "createCalendarEvent": payload = self.createCalendarEvent(args: args)
+          default: payload = CalendarEventEditor.handle(method, args: args, store: self.eventStore)
+          }
           DeviceToolsSupport.finishOnMain { result(payload) }
         }
       }
@@ -223,28 +218,7 @@ final class DeviceLocalToolsHandler {
     }
     events.sort { $0.startDate < $1.startDate }
 
-    var items: [[String: Any]] = []
-    for event in events.prefix(limit) {
-      var item: [String: Any] = [
-        "id": event.eventIdentifier ?? "",
-        "title": event.title ?? "",
-        "description": event.notes ?? "",
-        "location": event.location ?? "",
-        "all_day": event.isAllDay,
-        "calendar": event.calendar?.title ?? "",
-      ]
-      if event.isAllDay {
-        item["start"] = DeviceToolsSupport.formatDateOnly(event.startDate, calendar: calendar)
-        item["end"] = event.endDate.map {
-          DeviceToolsSupport.formatDateOnly(Self.exclusiveAllDayEnd($0, calendar: calendar), calendar: calendar)
-        } ?? ""
-      } else {
-        item["start"] = DeviceToolsSupport.formatDateTime(event.startDate)
-        item["end"] = event.endDate.map(DeviceToolsSupport.formatDateTime) ?? ""
-      }
-      items.append(item)
-    }
-
+    let items = events.prefix(limit).map { CalendarEventEditor.details($0, calendar: calendar) }
     return DeviceToolsSupport.jsonString([
       "range_start": DeviceToolsSupport.formatDateTime(range.start),
       "range_end": DeviceToolsSupport.formatDateTime(range.end),
@@ -377,9 +351,5 @@ final class DeviceLocalToolsHandler {
     }
     guard raw.isFinite else { return nil }
     return Int(min(abs(raw), 40320))
-  }
-
-  private static func exclusiveAllDayEnd(_ end: Date, calendar: Calendar) -> Date {
-    calendar.startOfDay(for: end.addingTimeInterval(1))
   }
 }

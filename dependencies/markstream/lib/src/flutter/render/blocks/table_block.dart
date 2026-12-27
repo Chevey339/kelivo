@@ -321,6 +321,9 @@ class _MarkstreamTableBlockState extends State<MarkstreamTableBlock> {
             defaultTargetPlatform == TargetPlatform.macOS ||
             defaultTargetPlatform == TargetPlatform.windows;
         final mobile = !desktop;
+        final bodyBuilder = widget.exporting
+            ? null
+            : widget.extensions.tableBodyBuilder;
         final compact = mobile || width < theme.compactBreakpoint;
         final preferred = columns == 1
             ? [width]
@@ -379,10 +382,12 @@ class _MarkstreamTableBlockState extends State<MarkstreamTableBlock> {
               color: theme.borderColor,
               width: MarkstreamTheme.stroke,
             ),
-            verticalInside: BorderSide(
-              color: theme.borderColor,
-              width: MarkstreamTheme.stroke,
-            ),
+            verticalInside: bodyBuilder != null && !_capturing
+                ? BorderSide.none
+                : BorderSide(
+                    color: theme.borderColor,
+                    width: MarkstreamTheme.stroke,
+                  ),
           ),
           children: [
             for (var row = 0; row < count; row++)
@@ -434,7 +439,7 @@ class _MarkstreamTableBlockState extends State<MarkstreamTableBlock> {
           theme: widget.theme,
           capturePng: _capture,
         );
-        final toolbar = SelectionContainer.disabled(
+        Widget toolbar() => SelectionContainer.disabled(
           child: mobile && widget.extensions.mobileTableToolbarBuilder != null
               ? widget.extensions.mobileTableToolbarBuilder!(
                   context,
@@ -510,8 +515,8 @@ class _MarkstreamTableBlockState extends State<MarkstreamTableBlock> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!widget.exporting && mobile) toolbar,
-            if (scroll)
+            if (!widget.exporting && mobile && bodyBuilder == null) toolbar(),
+            if (scroll && bodyBuilder == null)
               SingleChildScrollView(
                 key: const ValueKey('markstream-table-scroll'),
                 controller: _scroll,
@@ -558,6 +563,13 @@ class _MarkstreamTableBlockState extends State<MarkstreamTableBlock> {
               ),
           ],
         );
+        if (bodyBuilder != null) {
+          return bodyBuilder(
+            context,
+            actionContext,
+            SizedBox(width: tableWidth, child: result),
+          );
+        }
         if (mobile) {
           result = Container(
             key: const ValueKey('markstream-table-surface'),
@@ -578,7 +590,7 @@ class _MarkstreamTableBlockState extends State<MarkstreamTableBlock> {
         } else if (!widget.exporting) {
           result = _DesktopTableToolbar(
             height: widget.theme.chrome.actionSize,
-            toolbar: toolbar,
+            toolbar: toolbar(),
             child: result,
           );
         }

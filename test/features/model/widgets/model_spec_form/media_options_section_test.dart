@@ -169,6 +169,44 @@ void main() {
 
   for (final desktop in [true, false]) {
     testWidgets(
+      'the video protocol picker saves a relay choice on ${desktop ? "desktop" : "mobile"}',
+      (tester) async {
+        final id = desktop ? 'kling-video-v4-flash' : 'MiniMax-H3';
+        final protocol = desktop
+            ? MediaApiProtocol.klingVideo
+            : MediaApiProtocol.miniMaxVideo;
+        final cfg = ProviderConfig.defaultsFor(
+          'OpenAI',
+        ).copyWith(baseUrl: 'https://relay.example/v1', models: [id]);
+        final controller = await _showMediaOptions(tester, cfg, id);
+        await tester.tap(find.textContaining('Auto · OpenAI Videos'));
+        await tester.pumpAndSettle();
+        expect(find.text('Kling /kling/v1/videos'), findsOneWidget);
+        expect(find.text('MiniMax H3 /minimax/v2'), findsOneWidget);
+        final option = find.text(protocol.label);
+        await tester.ensureVisible(option);
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+        expect(controller.mediaProtocol, protocol);
+        expect(controller.hasMediaModelData, isTrue);
+        expect(
+          controller.mediaCapabilities.resolutions,
+          desktop ? ['720p'] : ['768p', '2K'],
+        );
+        final settings = tester
+            .element(find.byType(MediaOptionsSection))
+            .read<SettingsProvider>();
+        await settings.setProviderConfig(cfg.id, cfg);
+        expect(await controller.save(settings), isTrue);
+        final saved = settings.getProviderConfig(cfg.id).modelOverrides[id];
+        expect(MediaModelOverrides.fromModelOverride(saved).protocol, protocol);
+      },
+      variant: TargetPlatformVariant({
+        desktop ? TargetPlatform.windows : TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
       'selecting an image protocol in the ${desktop ? "desktop dropdown" : "mobile sheet"}',
       (tester) async {
         final controller = await _showMediaOptions(
