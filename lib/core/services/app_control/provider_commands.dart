@@ -116,36 +116,45 @@ extension _ProviderCommands on AppControlService {
       await assistants.clearModelSelectionsForProvider(id);
     },
   );
+
+  ControlRecord _keyGroupRecord(ApiKeyGroup g) => ControlRecord(
+    g.id.isEmpty ? 'default' : g.id,
+    g.name.isEmpty ? 'default' : g.name,
+    {
+      'name': g.name,
+      'enabled': g.enabled,
+      'priceRate': g.priceRate?.toString() ?? 'inherit',
+    },
+  );
+
   String _groupId(ProviderConfig cfg, String value) {
-    if (value == 'default' || value.isEmpty) return '';
+    if (value.isEmpty || value == 'default') return '';
     if (cfg.groupsById.containsKey(value)) return value;
-    final group = cfg.groupsById.values
-        .where((g) => g.name == value)
-        .singleOrNull;
-    if (group == null) {
+    final target = value.trim();
+    if (target == '[redacted]') {
       throw const ControlError(
-        'Unknown or ambiguous --key-group. List provider key-group first.',
+        'The --key-group value is a masked placeholder from an earlier command. '
+        'Run kelivo provider key-group list --provider <name-or-id> and retry with the group ID.',
       );
     }
-    return group.id;
+    try {
+      final group = resolveRecord(
+        cfg.groupsById.values.map(_keyGroupRecord),
+        target,
+      );
+      return group.id == 'default' ? '' : group.id;
+    } on ControlError catch (error) {
+      throw ControlError('--key-group: ${error.message}', error.code);
+    }
   }
 
   ControlResource _keyGroups(String? parent) {
     final provider = resolveRecord(_providers().records(), parent).id;
     ProviderConfig config() => settings.getProviderConfig(provider);
-    ControlRecord record(ApiKeyGroup g) => ControlRecord(
-      g.id.isEmpty ? 'default' : g.id,
-      g.name.isEmpty ? 'default' : g.name,
-      {
-        'name': g.name,
-        'enabled': g.enabled,
-        'priceRate': g.priceRate?.toString() ?? 'inherit',
-      },
-    );
     return ControlResource(
       scope: {'provider': provider},
       serialKey: 'provider-groups:$provider',
-      records: () => config().groupsById.values.map(record),
+      records: () => config().groupsById.values.map(_keyGroupRecord),
       save: (id, v, {required adding, required check}) async {
         check();
         final cfg = config();
@@ -178,7 +187,7 @@ extension _ProviderCommands on AppControlService {
           provider,
           cfg.copyWith(keyGroups: groups.values.toList()),
         );
-        return record(group);
+        return _keyGroupRecord(group);
       },
       remove: (id, check) async {
         check();
