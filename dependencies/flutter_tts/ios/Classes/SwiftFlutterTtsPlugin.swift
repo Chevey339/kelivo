@@ -149,10 +149,11 @@ public class SwiftFlutterTtsPlugin: NSObject, FlutterPlugin, AVSpeechSynthesizer
       }
     } else {
       let utterance = AVSpeechUtterance(string: text)
+      // Leave utterance.voice unset when the caller never picked a voice:
+      // AVSpeechSynthesisVoice(language:) forces that language's default
+      // voice and ignores the voice chosen in iOS Spoken Content settings.
       if self.voice != nil {
         utterance.voice = self.voice!
-      } else {
-        utterance.voice = AVSpeechSynthesisVoice(language: self.language)
       }
       utterance.rate = self.rate
       utterance.volume = self.volume
@@ -172,10 +173,9 @@ public class SwiftFlutterTtsPlugin: NSObject, FlutterPlugin, AVSpeechSynthesizer
     var failed = false
     let utterance = AVSpeechUtterance(string: text)
 
+    // See speak(): keep the system-chosen voice when none was set explicitly.
     if self.voice != nil {
       utterance.voice = self.voice!
-    } else {
-      utterance.voice = AVSpeechSynthesisVoice(language: self.language)
     }
     utterance.rate = self.rate
     utterance.volume = self.volume
