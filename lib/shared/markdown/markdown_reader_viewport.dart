@@ -21,6 +21,15 @@ class MarkdownReaderTransform extends TransformationController {
   double get zoom => value.getMaxScaleOnAxis();
   bool get fitted => (zoom - _fit).abs() < .001;
 
+  bool get _atStart {
+    final offset = value.getTranslation();
+    // A clockwise turn puts the first line against the right edge.
+    return offset.y >= -.001 &&
+        (_rotated
+            ? offset.x + _content.width * zoom <= _viewport.width + .001
+            : offset.x >= -.001);
+  }
+
   @override
   set value(Matrix4 next) {
     // InteractiveViewer writes the live pinch and its inertia here. Transform
@@ -68,9 +77,11 @@ class MarkdownReaderTransform extends TransformationController {
     // Keep the chosen zoom even when a lazy chunk reports its width later.
     if (wrap != _wrapped) _followFit = false;
     final oldWidth = _content.width;
+    final window = rotated ? viewport.flipped : viewport;
+    final refit = window != _viewport && _followFit && _atStart;
     _wrapped = wrap;
     _rotated = rotated;
-    _viewport = rotated ? viewport.flipped : viewport;
+    _viewport = window;
     _content = rotated ? content.flipped : content;
     _scrollsInternally = scrollsInternally;
     final byWidth = viewport.width / content.width;
@@ -78,7 +89,7 @@ class MarkdownReaderTransform extends TransformationController {
     _fit = wrap
         ? 1
         : math.min(byWidth, math.max(1.0, byHeight)).clamp(minZoom, 1.5);
-    if (reset) {
+    if (reset || refit) {
       fitWidth();
       return;
     }
@@ -132,6 +143,7 @@ class MarkdownReaderViewport extends StatefulWidget {
   const MarkdownReaderViewport({
     super.key,
     required this.controller,
+    required this.windowSize,
     required this.size,
     required this.fontSize,
     required this.wrap,
@@ -141,6 +153,7 @@ class MarkdownReaderViewport extends StatefulWidget {
   });
 
   final MarkdownReaderTransform controller;
+  final Size windowSize;
   final Size size;
   final double fontSize;
   final bool wrap;
@@ -166,11 +179,15 @@ class _MarkdownReaderViewportState extends State<MarkdownReaderViewport> {
   void didUpdateWidget(MarkdownReaderViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.fontSize != oldWidget.fontSize) _widestChunk = 0;
+    // System bars can change the available area without resizing the window.
+    // Recalculate fit but keep the user's zoom and pan in that case.
     final reset =
-        widget.size != oldWidget.size ||
+        widget.windowSize != oldWidget.windowSize ||
         widget.rotated != oldWidget.rotated ||
         widget.fontSize != oldWidget.fontSize;
-    if (reset || widget.wrap != oldWidget.wrap) {
+    if (reset ||
+        widget.size != oldWidget.size ||
+        widget.wrap != oldWidget.wrap) {
       _measure(reset: reset);
     }
   }

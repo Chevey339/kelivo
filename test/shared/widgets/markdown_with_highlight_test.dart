@@ -895,6 +895,158 @@ Inline ***strong emphasis*** text.
       await tester.pumpAndSettle();
     }
 
+    List<bool> watchSystemBars(WidgetTester tester) {
+      final hidden = <bool>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final android = defaultTargetPlatform == TargetPlatform.android;
+      final channel = android
+          ? const MethodChannel('app.system_bars')
+          : SystemChannels.platform;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (android && call.method == 'setImmersive') {
+          hidden.add(call.arguments as bool);
+        } else if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
+          expect(
+            call.arguments,
+            anyOf('SystemUiMode.immersiveSticky', 'SystemUiMode.edgeToEdge'),
+          );
+          hidden.add(call.arguments == 'SystemUiMode.immersiveSticky');
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      return hidden;
+    }
+
+    testWidgets(
+      'code hides system bars until exit and reapplies on resume',
+      (tester) async {
+        final hidden = watchSystemBars(tester);
+        await tester.pumpWidget(_markdownHarness('~~~text\nhello\n~~~'));
+        await tester.pumpAndSettle();
+        expect(hidden, isEmpty);
+        await tap(tester, open);
+        await tap(tester, find.byIcon(LucideIcons.rotateCwSquare));
+        await tap(tester, more);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(hidden, [true]);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(hidden, [true, true]);
+        await tap(tester, find.byIcon(Lucide.X));
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(hidden, [true, true, false]);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets('table regains immersive mode after viewing an image', (
+      tester,
+    ) async {
+      final hidden = watchSystemBars(tester);
+      await tester.pumpWidget(
+        _markdownHarness(
+          '| Image | Text |\n| - | - |\n| ![42x24]($_transparentPngDataUrl) | alpha |',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      expect(hidden, [true]);
+      await tester.tap(find.byType(Image));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageViewerPage), findsOneWidget);
+      expect(hidden, [true, false]);
+      await tester.tap(viewer);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(hidden.last, isTrue);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageViewerPage), findsNothing);
+      expect(hidden.last, isTrue);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(hidden.last, isFalse);
+    });
+
+    testWidgets('rotated content uses freed space without resetting zoom', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 760);
+      tester.view.padding = const FakeViewPadding(top: 40, bottom: 24);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_markdownHarness('~~~text\n${'a' * 100}\n~~~'));
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      await tap(tester, find.byIcon(LucideIcons.rotateCwSquare));
+      await tap(tester, more);
+      await tap(tester, find.byIcon(Lucide.Plus));
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final zoom = transform.value.getMaxScaleOnAxis();
+      // A camera cutout still needs protection after the bars disappear.
+      tester.view.padding = const FakeViewPadding(top: 30);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(viewer).dy, closeTo(30, .01));
+      expect(tester.getBottomRight(viewer).dy, closeTo(760 - 14, .01));
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(zoom, .001));
+      // Android 9 and 10 can report just the cutout, with no bar padding.
+      tester.view.displayFeatures = const [
+        ui.DisplayFeature(
+          bounds: Rect.fromLTWH(170, 0, 50, 30),
+          type: ui.DisplayFeatureType.cutout,
+          state: ui.DisplayFeatureState.unknown,
+        ),
+      ];
+      tester.view.padding = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(viewer).dy, closeTo(30, .01));
+      tester.view.resetDisplayFeatures();
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(viewer).dy, closeTo(14, .01));
+      expect(transform.value.getMaxScaleOnAxis(), closeTo(zoom, .001));
+    });
+
+    testWidgets('hiding side navigation keeps the first fitted line visible', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 360);
+      tester.view.padding = const FakeViewPadding(top: 24, right: 48);
+      addTearDown(tester.view.reset);
+      final lines = List.filled(40, 'a' * 57).join('\n');
+      await tester.pumpWidget(_markdownHarness('~~~text\n$lines\n~~~'));
+      await tester.pumpAndSettle();
+      await tap(tester, open);
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final oldZoom = transform.value.getMaxScaleOnAxis();
+      expect(transform.value.getTranslation().y, 0);
+      tester.view.padding = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(transform.value.getMaxScaleOnAxis(), greaterThan(oldZoom));
+      expect(transform.value.getTranslation().y, closeTo(0, .01));
+    });
+
     testWidgets(
       'only appends the action and keeps code and page state separate',
       (tester) async {
