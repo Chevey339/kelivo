@@ -13,6 +13,7 @@ import '../../../../shared/widgets/sliding_segmented_tabs.dart';
 import '../../../../shared/widgets/snackbar.dart';
 import 'model_spec_form_controller.dart';
 import 'spec_field_header.dart';
+import 'model_route_fields.dart';
 import 'model_avatar_field.dart';
 
 class BasicSection extends StatelessWidget {
@@ -35,7 +36,7 @@ class BasicSection extends StatelessWidget {
         final spec = controller.spec;
         final kind = ProviderConfig.classify(
           controller.config.id,
-          explicitType: controller.config.providerType,
+          explicitType: controller.providerConfig.providerType,
         );
         final types = [
           if (!controller.config.isFal) ...[
@@ -158,6 +159,7 @@ class BasicSection extends StatelessWidget {
                 onChanged: (index) => controller.setType(types[index]),
               ),
             ),
+            ModelRouteFields(controller: controller, desktop: desktop),
             if (media)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),

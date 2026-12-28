@@ -10,6 +10,7 @@ import 'package:Kelivo/core/database/chat_database_repository.dart';
 import 'package:Kelivo/features/safe_launch/safe_launch.dart';
 import 'package:Kelivo/features/safe_launch/safe_launch_page.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/widgets/immersive_mode.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -609,6 +610,36 @@ void main() {
     );
     expect(underlyingClosed, isTrue);
     expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('a hidden viewer yields system bars to recovery', (tester) async {
+    const channel = MethodChannel('app.system_bars');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final hidden = <bool>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      hidden.add(call.arguments as bool);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, child) => SafeLaunchHost(child: child!),
+        home: const ImmersiveMode(child: Scaffold()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final menu = SafeLaunchHost.show(
+      tester.element(find.byType(ImmersiveMode)),
+      access: () async => _Data(),
+      onStart: (_) async {},
+    );
+    await tester.pumpAndSettle();
+    expect(hidden, [true, false]);
+    await tap(tester, l.safeLaunchNewChat);
+    await menu;
+    expect(hidden, [true, false, true]);
   });
 
   testWidgets(

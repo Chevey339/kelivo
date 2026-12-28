@@ -72,6 +72,66 @@ Future<void> _drag(
 }
 
 void main() {
+  testWidgets('STIX renders upright text and keeps styled and mixed runs', (
+    tester,
+  ) async {
+    final settings = (await tester.runAsync(() async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      await settings.loaded;
+      await settings.setChatMathFont(ChatMathFont.stixTwo);
+      return settings;
+    }))!;
+    const source = r'''$\text{Mass } m = 5\ \text{kg}\ \text{中文 English 123 混排}$
+
+\[
+\text{K}\textbf{K}\textit{K}\textsf{K}\texttt{K}
+\]''';
+    await tester.pumpWidget(
+      _harness(
+        const MarkdownWithCodeHighlight(
+          text: source,
+          baseStyle: TextStyle(fontFamily: 'ChatBody'),
+        ),
+        (_) {},
+        settings: settings,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final renders = tester.allRenderObjects
+        .whereType<stix.RenderMath>()
+        .toSet();
+    expect(renders, hasLength(2));
+    final inline = renders.singleWhere(
+      (r) => r.result!.source.original.contains('Mass'),
+    );
+    final display = renders.singleWhere((r) => r != inline);
+    final fonts = inline.painter.shaper.fonts;
+    expect(fonts.fallback, contains('ChatBody'));
+    expect(fonts.roman, display.painter.shaper.fonts.roman);
+    expect(
+      inline.mathLayout.items.whereType<stix.TextItem>().map((t) => t.text),
+      ['Mass ', 'kg', '中文 English 123 混排'],
+    );
+
+    final labels = display.mathLayout.items.whereType<stix.TextItem>().toList();
+    final math = stix.MathFont.stixTwo;
+    final upright = math.metrics(math.glyph('K'.codeUnitAt(0))).advance;
+    expect(labels.first.width, closeTo(upright, 1e-5));
+    expect(labels[1].font.bold, isTrue);
+    expect(labels[2].font.italic, isTrue);
+    expect(labels[1].width, isNot(closeTo(upright, 1e-5)));
+    expect(labels[2].width, isNot(closeTo(upright, 1e-5)));
+    expect(
+      fonts.styleFor(labels[3].font, 16).fontFamily,
+      stix.MathTextFonts.latinModern.sans,
+    );
+    expect(
+      fonts.styleFor(labels[4].font, 16).fontFamily,
+      stix.MathTextFonts.latinModern.mono,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('switching chat math fonts preserves all formula sources', (
     tester,
   ) async {

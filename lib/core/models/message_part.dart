@@ -28,6 +28,8 @@ sealed class MessagePart {
         return ImagePart.fromPayload(payload);
       case 'file':
         return FilePart.fromPayload(payload);
+      case 'provider_quota_error':
+        return ProviderQuotaErrorPart.fromPayload(payload);
       case 'provider_auth_error':
         return ProviderAuthErrorPart.fromPayload(payload);
       case 'response_truncation':
@@ -95,6 +97,55 @@ final class ResponseTruncationPart extends MessagePart {
       other.hadImages == hadImages;
   @override
   int get hashCode => Object.hash(inputTokens, contextWindow, hadImages);
+}
+
+/// A failed request is a local notice, never assistant text for future turns.
+final class ProviderQuotaErrorPart extends MessagePart {
+  const ProviderQuotaErrorPart({
+    required this.providerName,
+    required this.raw,
+    this.balance = false,
+    this.resetsAt,
+  });
+  final String providerName, raw;
+  final bool balance;
+  final DateTime? resetsAt;
+
+  factory ProviderQuotaErrorPart.fromPayload(String payload) {
+    final data = _decodeObjectPayload(payload);
+    final name = data['providerName'];
+    final raw = data['raw'];
+    if (name is! String || name.isEmpty || raw is! String) {
+      throw const _MessagePartFormatException('invalid_quota_error');
+    }
+    return ProviderQuotaErrorPart(
+      providerName: name,
+      raw: raw,
+      balance: _optionalBool(data, 'balance'),
+      resetsAt: DateTime.tryParse(_optionalString(data, 'resetsAt') ?? ''),
+    );
+  }
+
+  @override
+  String get kind => 'provider_quota_error';
+  @override
+  String encodePayload() => jsonEncode({
+    'providerName': providerName,
+    'raw': raw,
+    'balance': balance,
+    if (resetsAt != null) 'resetsAt': resetsAt!.toUtc().toIso8601String(),
+  });
+  @override
+  bool operator ==(Object other) =>
+      other is ProviderQuotaErrorPart &&
+      providerName == other.providerName &&
+      balance == other.balance &&
+      raw == other.raw &&
+      resetsAt?.millisecondsSinceEpoch ==
+          other.resetsAt?.millisecondsSinceEpoch;
+  @override
+  int get hashCode =>
+      Object.hash(providerName, raw, balance, resetsAt?.millisecondsSinceEpoch);
 }
 
 /// Durable recovery action for an OAuth failure, excluded from model input.
@@ -299,6 +350,13 @@ final class ImagePart extends MessagePart {
 }
 
 final class FilePart extends MessagePart {
+  // Never reattach a different upload that later reuses the original path.
+  static const _deletedUri = 'kelivo:deleted-file';
+  const FilePart.deleted(String name)
+    : this(uri: _deletedUri, name: name, unavailable: true);
+
+  bool get isDeleted => uri == _deletedUri;
+
   const FilePart({
     required this.uri,
     required this.name,

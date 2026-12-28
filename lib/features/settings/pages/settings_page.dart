@@ -32,6 +32,7 @@ import 'client_certificates_page.dart';
 import 'phone_control_settings_page.dart';
 import '../../home/services/local_tools_service.dart';
 import 'storage_space_page.dart';
+import 'chat_archive_page.dart';
 import '../../stats/pages/stats_page.dart';
 import '../../../core/services/storage/storage_usage_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -402,6 +403,15 @@ class SettingsPage extends StatelessWidget {
                     context,
                   ).push(MaterialPageRoute(builder: (_) => const BackupPage()));
                 },
+              ),
+              _iosDivider(context),
+              _iosNavRow(
+                context,
+                icon: LucideIcons.archive,
+                label: l10n.chatArchiveTitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ChatArchivePage()),
+                ),
               ),
               _iosDivider(context),
               _iosNavRow(

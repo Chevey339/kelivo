@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/ios_tactile.dart';
 import '../../../theme/app_semantic_colors.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 
@@ -24,6 +25,7 @@ class ProviderInputRow extends StatefulWidget {
     this.focusNode,
     this.onChanged,
     this.onTrailingTap,
+    this.onCopyApiKey,
     this.desktop = false,
     this.inCard = false,
     this.revealThrough,
@@ -47,6 +49,7 @@ class ProviderInputRow extends StatefulWidget {
   final FocusNode? focusNode;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onTrailingTap;
+  final VoidCallback? onCopyApiKey;
   final ValueChanged<String>? onSubmitted;
   final bool desktop;
   final bool inCard;
@@ -93,13 +96,13 @@ class _ProviderInputRowState extends State<ProviderInputRow>
 
   void _onFocus() {
     _refresh();
-    _ensureVisible(focusing: true);
+    _ensureVisible();
   }
 
   @override
-  void didChangeMetrics() => _ensureVisible(focusing: true);
+  void didChangeMetrics() => _ensureVisible();
 
-  void _ensureVisible({bool focusing = false}) {
+  void _ensureVisible() {
     if (widget.desktop || !_focus.hasFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_focus.hasFocus) return;
@@ -111,21 +114,14 @@ class _ProviderInputRowState extends State<ProviderInputRow>
       final rowContext =
           widget.revealThrough?.currentContext ?? _rowKey.currentContext;
       if (rowContext != null) {
-        // Scaffold consumes viewInsets when resizing for the keyboard.
-        final alignKey =
-            focusing &&
-            widget.inCard &&
-            widget.trailing == TrailingKind.eye &&
-            View.of(context).viewInsets.bottom > 0;
+        // Repositioning an already visible field can swallow the second tap
+        // of a double tap while the keyboard is opening.
         Scrollable.ensureVisible(
           rowContext,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          // Keep the rest of the connection card visible when editing the key.
-          alignment: alignKey ? .32 : 1,
-          alignmentPolicy: alignKey
-              ? ScrollPositionAlignmentPolicy.explicit
-              : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          alignment: 1,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
         );
       }
     });
@@ -212,7 +208,7 @@ class _ProviderInputRowState extends State<ProviderInputRow>
         icon: Icon(Lucide.RotateCcw, size: 18, color: cs.primary),
       );
     }
-    if (widget.inCard) return _cardField(cs, suffix);
+    if (widget.inCard) return _cardField(cs, l10n, suffix);
     final left = widget.desktop ? 2.0 : 12.0;
     return Column(
       key: _rowKey,
@@ -319,7 +315,7 @@ class _ProviderInputRowState extends State<ProviderInputRow>
     );
   }
 
-  Widget _cardField(ColorScheme cs, Widget? suffix) {
+  Widget _cardField(ColorScheme cs, AppLocalizations l10n, Widget? suffix) {
     final focused = _focus.hasFocus;
     final error = widget.errorText;
     final key = widget.controller.text;
@@ -417,6 +413,19 @@ class _ProviderInputRowState extends State<ProviderInputRow>
               ),
             ),
             const SizedBox(width: 8),
+            if (widget.enabled &&
+                widget.onCopyApiKey != null &&
+                key.trim().isNotEmpty)
+              TextFieldTapRegion(
+                child: IosIconButton(
+                  icon: Lucide.Copy,
+                  tooltip: l10n.providerDetailPageCopyApiKey,
+                  size: 18,
+                  minSize: 36,
+                  color: cs.onSurfaceVariant,
+                  onTap: widget.onCopyApiKey,
+                ),
+              ),
             if (suffix != null)
               SizedBox.square(
                 dimension: 36,

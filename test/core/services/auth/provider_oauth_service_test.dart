@@ -588,7 +588,7 @@ void main() {
       expect(saved.models, ['kimi-k2.5']);
       expect(saved.modelOverrides['kimi-k2.5']['input'], contains('image'));
       expect(saved.modelOverrides['kimi-k2.5']['temperature'], .7);
-      expect(saved.modelOverrides['kimi-k2.5']['oauthProtocol'], 'anthropic');
+      expect(saved.modelOverrides['kimi-k2.5']['apiProtocol'], 'anthropic');
       expect(saved.modelOverrides['kimi-k2.5']['oauthThinkingMode'], isNull);
       expect(
         saved.modelOverrides['kimi-k2.5']['oauthThinkingRequired'],
@@ -1078,7 +1078,7 @@ void main() {
           modelOverrides: {
             'kimi-display-id': {
               'apiModelId': 'kimi-k2.5',
-              'oauthProtocol': 'anthropic',
+              'apiProtocol': 'anthropic',
               'abilities': ['tool', 'reasoning'],
               'reasoning': {
                 'dialect': scenario.mode == 'adaptive'
@@ -1264,7 +1264,7 @@ void main() {
       await settings.setProviderConfig(original.id, original);
       await service.syncModels(original.id);
       final synced = settings.providerConfigs[original.id]!;
-      expect(synced.modelOverrides['k3']['oauthProtocol'], 'openai');
+      expect(synced.modelOverrides['k3']['apiProtocol'], 'openai');
       expect(synced.modelOverrides['k3']['oauthThinkingMode'], isNull);
       expect(synced.modelOverrides['k3']['reasoning'], {
         'dialect': 'kimiThinking',
@@ -1841,11 +1841,11 @@ void main() {
           'valid_efforts': ['low', 'medium', 'high'],
         },
       }),
-      extra: const {'oauthProtocol': 'anthropic'},
+      extra: const {'apiProtocol': 'anthropic'},
     );
     expect(merged['temperature'], 0.7);
     expect(merged['oauthThinkingMode'], isNull);
-    expect(merged['oauthProtocol'], 'anthropic');
+    expect(merged['apiProtocol'], 'anthropic');
     expect(merged['body'], [
       {'key': 'keep', 'value': 'user'},
     ]);

@@ -435,6 +435,82 @@ void main() {
   });
 
   group('NetworkTtsService', () {
+    test(
+      'bounds stalled HTTP synthesis and only retries transport failures',
+      () {
+        fakeAsync((clock) {
+          Object? error;
+          NetworkTtsService.synthesize(
+            options: OpenAiTtsOptions(
+              enabled: true,
+              name: 'compatible',
+              apiKey: '',
+              baseUrl: 'https://example.invalid',
+              model: 'tts',
+              voice: 'voice',
+            ),
+            text: 'test',
+            client: MockClient((_) => Completer<http.Response>().future),
+          ).then<void>(
+            (_) => fail('Expected a request timeout'),
+            onError: (Object e) {
+              error = e;
+            },
+          );
+          clock.elapse(const Duration(minutes: 2));
+          expect(error, isA<TimeoutException>());
+          const kind = NetworkTtsKind.openai;
+          expect(networkTtsRetryDelay(kind, error!, 0), isNotNull);
+          expect(networkTtsRetryDelay(kind, error!, 2), isNull);
+          expect(
+            networkTtsRetryDelay(kind, http.RequestAbortedException(), 0),
+            isNull,
+          );
+          expect(
+            networkTtsRetryDelay(kind, const FormatException('503'), 0),
+            isNull,
+          );
+          expect(
+            networkTtsRetryDelay(kind, const SocketException('reset'), 0),
+            isNotNull,
+          );
+        });
+      },
+    );
+
+    test('respects server backoff without repeating Azure retries', () async {
+      final client = MockClient(
+        (_) async => http.Response('retry', 429, headers: {'retry-after': '2'}),
+      );
+      await expectLater(
+        NetworkTtsService.synthesize(
+          options: OpenAiTtsOptions(
+            enabled: true,
+            name: 'compatible',
+            apiKey: '',
+            baseUrl: 'https://example.invalid',
+            model: 'tts',
+            voice: 'voice',
+          ),
+          text: 'test',
+          client: client,
+        ),
+        throwsA(
+          isA<TtsHttpException>()
+              .having(
+                (e) => networkTtsRetryDelay(NetworkTtsKind.openai, e, 0),
+                'delay',
+                const Duration(seconds: 2),
+              )
+              .having(
+                (e) => networkTtsRetryDelay(NetworkTtsKind.azure, e, 0),
+                'Azure retry',
+                isNull,
+              ),
+        ),
+      );
+    });
+
     test('Gemini preserves a complete WAV including its metadata', () async {
       final wav = _buildWav([
         ('JUNK', [1, 2, 3]),
@@ -1063,6 +1139,59 @@ void main() {
       expect(result.bytes, audioBytes);
       expect(result.mime, 'audio/wav');
     });
+
+    test(
+      'a WebSocket closed before completion can retry unless rejected',
+      () async {
+        var code = WebSocketStatus.goingAway;
+        final server = await _bindServer((request) async {
+          final socket = await WebSocketTransformer.upgrade(request);
+          await for (final _ in socket) {
+            await socket.close(code);
+            break;
+          }
+        });
+        addTearDown(() => server.close(force: true));
+        for (final options in <TtsServiceOptions>[
+          OpenAiRealtimeTtsOptions(
+            enabled: true,
+            name: 'Realtime',
+            apiKey: 'key',
+          ),
+          QwenAudioTtsOptions(
+            enabled: true,
+            name: 'Qwen',
+            apiKey: 'key',
+            workspaceId: '',
+            model: 'tts',
+            voice: 'test',
+          ),
+        ]) {
+          for (final closeCode in [
+            WebSocketStatus.goingAway,
+            WebSocketStatus.policyViolation,
+          ]) {
+            code = closeCode;
+            await expectLater(
+              NetworkTtsService.synthesize(
+                options: options,
+                text: 'test',
+                webSocketConnector: (_, {headers}) => WebSocket.connect(
+                  'ws://${server.address.address}:${server.port}',
+                ),
+              ),
+              throwsA(
+                isA<Exception>().having(
+                  (e) => networkTtsRetryDelay(options.kind, e, 0),
+                  'retry delay',
+                  code == WebSocketStatus.goingAway ? isNotNull : isNull,
+                ),
+              ),
+            );
+          }
+        }
+      },
+    );
 
     test('Qwen Audio consumes real WebSocket binary audio frames', () async {
       late HttpRequest upgradeRequest;

@@ -1,4 +1,11 @@
 class TokenUsage {
+  /// Dispatch instant for a priced request. Aggregates have no single instant.
+  final int? dispatchedAtMicros;
+
+  DateTime? get dispatchedAt => dispatchedAtMicros == null
+      ? null
+      : DateTime.fromMicrosecondsSinceEpoch(dispatchedAtMicros!, isUtc: true);
+
   /// Total input, including cache reads and cache writes.
   int get promptTokens => _promptTokens ?? 0;
 
@@ -52,6 +59,7 @@ class TokenUsage {
       _totalTokens != null;
 
   const TokenUsage({
+    this.dispatchedAtMicros,
     this._promptTokens,
     this._completionTokens,
     this._cachedTokens,
@@ -61,6 +69,7 @@ class TokenUsage {
   });
 
   TokenUsage copyWith({
+    int? dispatchedAtMicros,
     int? promptTokens,
     int? completionTokens,
     int? cachedTokens,
@@ -70,6 +79,7 @@ class TokenUsage {
   }) {
     return merge(
       TokenUsage(
+        dispatchedAtMicros: dispatchedAtMicros,
         promptTokens: promptTokens,
         completionTokens: completionTokens,
         cachedTokens: cachedTokens,
@@ -105,6 +115,7 @@ class TokenUsage {
     final splitUpdated =
         other._promptTokens != null || other._completionTokens != null;
     return TokenUsage(
+      dispatchedAtMicros: other.dispatchedAtMicros ?? dispatchedAtMicros,
       promptTokens: prompt,
       completionTokens: completion,
       cachedTokens: other._cachedTokens ?? _cachedTokens,
@@ -119,6 +130,7 @@ class TokenUsage {
   TokenUsage asSnapshot() {
     final split = withInferredSplit();
     return TokenUsage(
+      dispatchedAtMicros: dispatchedAtMicros,
       promptTokens: split.promptTokens,
       completionTokens: split.completionTokens,
       cachedTokens: cachedTokens,
@@ -140,6 +152,7 @@ class TokenUsage {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      if (dispatchedAtMicros != null) 'dispatchedAtMicros': dispatchedAtMicros,
       if (_promptTokens != null) 'promptTokens': _promptTokens,
       if (_completionTokens != null) 'completionTokens': _completionTokens,
       if (_cachedTokens != null) 'cachedTokens': _cachedTokens,
@@ -158,7 +171,12 @@ class TokenUsage {
       return null;
     }
 
+    final instant = read('dispatchedAtMicros');
     return TokenUsage(
+      dispatchedAtMicros:
+          instant != null && instant >= 0 && instant < 8640000000000000000
+          ? instant
+          : null,
       promptTokens: read('promptTokens'),
       completionTokens: read('completionTokens'),
       cachedTokens: read('cachedTokens'),

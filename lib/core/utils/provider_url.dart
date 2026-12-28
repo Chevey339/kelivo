@@ -28,6 +28,17 @@ class NormalizeResult {
 String providerUrlVersion(ProviderKind kind) =>
     kind == ProviderKind.google ? '/v1beta' : '/v1';
 
+/// Relay adapters share the prefix, replacing only the terminal API version.
+String protocolBaseUrl(String value, ProviderKind kind) {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null) return value;
+  final prefix = uri.path.replaceFirst(
+    RegExp(r'(?:/v\d+(?:(?:alpha|beta)\d*)?)?/*$'),
+    '',
+  );
+  return uri.replace(path: prefix + providerUrlVersion(kind)).toString();
+}
+
 /// Normalizes an edited base URL. Never run this as a migration of saved config.
 NormalizeResult normalizeBaseUrl(
   String raw,

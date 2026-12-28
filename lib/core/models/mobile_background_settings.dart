@@ -3,6 +3,7 @@ class MobileBackgroundSettings {
   const MobileBackgroundSettings({
     this.androidEnabled = false,
     this.iosEnabled = false,
+    this.continuedProcessingEnabled = false,
     this.notificationsEnabled = false,
     this.privacyMode = false,
     this.overlayEnabled = false,
@@ -19,6 +20,7 @@ class MobileBackgroundSettings {
 
   final bool androidEnabled;
   final bool iosEnabled;
+  final bool continuedProcessingEnabled;
   final bool notificationsEnabled;
   final bool privacyMode;
   final bool overlayEnabled;
@@ -41,6 +43,7 @@ class MobileBackgroundSettings {
     return MobileBackgroundSettings(
       androidEnabled: json['androidEnabled'] == true,
       iosEnabled: json['iosEnabled'] == true,
+      continuedProcessingEnabled: json['continuedProcessingEnabled'] == true,
       notificationsEnabled: json['notificationsEnabled'] == true,
       privacyMode: json['privacyMode'] == true,
       overlayEnabled: json['overlayEnabled'] == true,
@@ -62,6 +65,7 @@ class MobileBackgroundSettings {
   Map<String, dynamic> toJson() => {
     'androidEnabled': androidEnabled,
     'iosEnabled': iosEnabled,
+    'continuedProcessingEnabled': continuedProcessingEnabled,
     'notificationsEnabled': notificationsEnabled,
     'privacyMode': privacyMode,
     'overlayEnabled': overlayEnabled,
@@ -79,6 +83,7 @@ class MobileBackgroundSettings {
   MobileBackgroundSettings copyWith({
     bool? androidEnabled,
     bool? iosEnabled,
+    bool? continuedProcessingEnabled,
     bool? notificationsEnabled,
     bool? privacyMode,
     bool? overlayEnabled,
@@ -94,6 +99,8 @@ class MobileBackgroundSettings {
   }) => MobileBackgroundSettings(
     androidEnabled: androidEnabled ?? this.androidEnabled,
     iosEnabled: iosEnabled ?? this.iosEnabled,
+    continuedProcessingEnabled:
+        continuedProcessingEnabled ?? this.continuedProcessingEnabled,
     notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
     privacyMode: privacyMode ?? this.privacyMode,
     overlayEnabled: overlayEnabled ?? this.overlayEnabled,

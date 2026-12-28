@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 
@@ -19,6 +19,7 @@ import '../../../core/services/memory/legacy_memory_migration.dart';
 import '../../../core/services/memory/memory_prompts.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/share.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_tile_button.dart';
 import '../../../shared/widgets/snackbar.dart';
@@ -141,10 +142,13 @@ class LegacyMemoryContent extends StatefulWidget {
     );
     final dir = await getTemporaryDirectory();
     final file = File(
-      '${dir.path}/kelivo-legacy-memory-${DateTime.now().millisecondsSinceEpoch}.txt',
+      p.join(
+        dir.path,
+        'kelivo-legacy-memory-${DateTime.now().millisecondsSinceEpoch}.txt',
+      ),
     );
     await file.writeAsString(text);
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+    await shareHostFile(file.path);
   }
 
   static Future<void> showMigration(

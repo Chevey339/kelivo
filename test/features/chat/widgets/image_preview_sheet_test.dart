@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'package:Kelivo/features/chat/utils/export_image_processor.dart';
 import 'package:Kelivo/features/chat/widgets/image_preview_sheet.dart';
+import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image_lib;
 
@@ -72,6 +74,53 @@ Future<File> _writePng({required int width, required int height}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Windows shares the exported PNG with a title and native separators',
+    (tester) async {
+      const channel = MethodChannel('dev.fluttercommunity.plus/share');
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        calls.add(call);
+        return 'dev.fluttercommunity.plus/share/unavailable';
+      });
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(),
+        ),
+      );
+      final preview = processExportImage(
+        ExportImageProcessingRequest(
+          singlePngBytes: _pngBytes(width: 12, height: 6),
+          preparePreview: true,
+        ),
+      ).preview;
+      final dialog = showImagePreviewSheet(
+        tester.element(find.byType(Scaffold)),
+        file: File(r'C:\Users\小明\Temp/chat-export-123.png'),
+        preparedPreview: preview,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Share'));
+      await tester.pumpAndSettle();
+
+      expect(calls.single.method, 'share');
+      final args = calls.single.arguments as Map;
+      expect(args['title'], 'chat-export-123.png');
+      expect(args['paths'], [r'C:\Users\小明\Temp\chat-export-123.png']);
+      expect(args['mimeTypes'], ['image/png']);
+      // Windows cannot report whether the user completed the share.
+      expect(find.byType(Dialog), findsOneWidget);
+      Navigator.pop(tester.element(find.byType(Dialog)));
+      await tester.pumpAndSettle();
+      await dialog;
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   test('image preview renders tall exports at available width', () async {
     final file = await _writePng(width: 144, height: 1200);

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:Kelivo/core/services/browser/browser_favicon_loader.dart';
 import 'package:Kelivo/core/services/browser/browser_service.dart';
+import 'package:Kelivo/core/services/browser/browser_tools_service.dart';
 import 'package:Kelivo/core/services/browser/browser_workspace_resources.dart';
 import 'package:Kelivo/core/services/browser/browser_native_engine.dart';
 import 'package:Kelivo/features/browser/models/browser_models.dart';
@@ -1201,6 +1202,39 @@ void main() {
     }
   });
 
+  test('only child frames can load embedded about documents', () async {
+    const url = 'https://page.example/';
+    final tab = await service.createTab(url: url);
+    await service.evaluateJavascript('1', tabId: tab.id);
+    final native = platform.views.single;
+    await native.start(url);
+    await native.stop(url);
+    for (final frame in [
+      'about:srcdoc',
+      'about:srcdoc%23frame',
+      'about:blank#frame',
+      'about:blank%23frame',
+    ]) {
+      expect(
+        await native.policy(frame, mainFrame: false),
+        NavigationActionPolicy.ALLOW,
+        reason: frame,
+      );
+    }
+    for (final frame in ['about:other', 'about:blanket', 'intent://app']) {
+      expect(
+        await native.policy(frame, mainFrame: false),
+        NavigationActionPolicy.CANCEL,
+        reason: frame,
+      );
+    }
+    expect(service.requireTab(tab.id).error, isNull);
+    expect(await native.policy('about:blank'), NavigationActionPolicy.ALLOW);
+    expect(await native.policy('about:srcdoc'), NavigationActionPolicy.CANCEL);
+    expect(await native.policy('intent://app'), NavigationActionPolicy.CANCEL);
+    expect(service.requireTab(tab.id).error, contains('intent'));
+  });
+
   test('subframe resource and HTTP failures do not replace the page', () async {
     const url = 'https://page.example';
     final tab = await service.createTab(url: url);
@@ -1213,14 +1247,177 @@ void main() {
       'frame failed',
       false,
     );
-    native.httpError('https://frame.example', 503, mainFrame: false);
+    native.httpError(url, 503, mainFrame: false);
     expect(service.requireTab(tab.id).error, isNull);
     expect(service.requireTab(tab.id).isLoading, isTrue);
     await native.stop(url);
     await service.waitForLoad(tabId: tab.id);
-    native.httpError(url, 503);
-    expect(service.requireTab(tab.id).error, contains('HTTP 503'));
+    expect(service.requireTab(tab.id).httpErrorStatus, isNull);
   });
+
+  test(
+    'HTTP responses remain visible and a successful reload clears status',
+    () async {
+      const url = 'https://page.example/';
+      final tab = await service.createTab();
+      await service.navigate(url, tabId: tab.id);
+      final native = platform.views.single;
+      await native.start(url);
+      native.httpError(url, 503);
+      await native.commit(url);
+      expect(service.requireTab(tab.id).url, url);
+      expect(service.requireTab(tab.id).error, isNull);
+      await native.stop(url);
+      await expectLater(
+        service.waitForLoad(tabId: tab.id),
+        throwsA(
+          isA<BrowserFailure>().having(
+            (e) => e.code,
+            'code',
+            'browser_http_error',
+          ),
+        ),
+      );
+      expect(service.requireTab(tab.id).error, isNull);
+      expect(service.requireTab(tab.id).httpErrorStatus, 503);
+      expect(service.history, isEmpty);
+      await service.reload(tabId: tab.id);
+      await native.start(url);
+      native.httpError('https://stale.example/', 404);
+      await native.stop(url);
+      await service.waitForLoad(tabId: tab.id);
+      expect(service.requireTab(tab.id).httpErrorStatus, isNull);
+      expect(service.history.single.url, url);
+    },
+  );
+
+  test(
+    'Android can report HTTP errors before the matching load starts',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const first = 'https://page.example/', next = 'https://page.example/next';
+      final tab = await service.createTab();
+      await service.navigate(first, tabId: tab.id);
+      final native = platform.views.single;
+      native.httpError(first, 403);
+      await native.start(first);
+      await native.commit(first);
+      expect(service.requireTab(tab.id).httpErrorStatus, 403);
+      // Headers for a page link can arrive while the old document finishes.
+      native.httpError(next, 404);
+      await native.stop(first);
+      expect(service.requireTab(tab.id).httpErrorStatus, 403);
+      await native.start(next);
+      await native.stop(next);
+      expect(service.requireTab(tab.id).httpErrorStatus, 404);
+      // Stopping before commit must not poison a later visit to the same URL.
+      await native.start(next);
+      native.httpError(next, 403);
+      await service.stop(tabId: tab.id);
+      await native.start(next);
+      await native.stop(next);
+      expect(service.requireTab(tab.id).httpErrorStatus, isNull);
+    },
+  );
+
+  test('an explicitly empty HTTP response keeps the retry page', () async {
+    const url = 'https://empty.example/';
+    final tab = await service.createTab(url: url);
+    await service.evaluateJavascript('1', tabId: tab.id);
+    final native = platform.views.single;
+    await native.start(url);
+    native.httpError(url, 404, headers: const {'Content-Length': '0'});
+    await native.commit(url);
+    await native.stop(url);
+    expect(service.requireTab(tab.id).error, contains('HTTP 404'));
+    expect(service.requireTab(tab.id).httpErrorStatus, isNull);
+  });
+
+  test(
+    'WebView2 HTTP completion settles with or without a committed page',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const url = 'https://page.example/';
+      final tab = await service.createTab(url: url);
+      await service.evaluateJavascript('1', tabId: tab.id);
+      final native = platform.views.single;
+      for (final committed in [false, true]) {
+        await native.start(url);
+        if (committed) {
+          await native.commit(url);
+          // WebView2 still has no status at the earlier commit milestone.
+          await service.waitForLoad(
+            tabId: tab.id,
+            stage: BrowserLoadStage.commit,
+          );
+          expect(service.requireTab(tab.id).httpErrorStatus, isNull);
+        }
+        native.httpError(url, 404);
+        await expectLater(
+          service.waitForLoad(
+            tabId: tab.id,
+            timeout: const Duration(seconds: 1),
+          ),
+          throwsA(
+            isA<BrowserFailure>().having(
+              (e) => e.code,
+              'code',
+              'browser_http_error',
+            ),
+          ),
+        );
+        final current = service.requireTab(tab.id);
+        expect(current.isLoading, isFalse);
+        expect(current.error, committed ? isNull : contains('HTTP 404'));
+        expect(current.httpErrorStatus, committed ? 404 : null);
+      }
+    },
+  );
+
+  test(
+    'first agent open keeps a 403 document available for takeover',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const url = 'https://page.example/',
+          redirect = 'https://page.example/check';
+      await service.initialize();
+      await service.updateSettings(
+        service.settings.copyWith(agentEnabled: true),
+      );
+      final tools = BrowserToolsService(browser: service);
+      final result = tools.handle('chat', {'action': 'open', 'url': url});
+      await Future<void>.delayed(Duration.zero);
+      final native = platform.views.single;
+      await native.start(url);
+      native.document.url = WebUri(redirect);
+      native.params.onDidReceiveServerRedirectForProvisionalNavigation!(
+        native.callbackController,
+      );
+      native.httpError(redirect, 403);
+      await Future<void>.delayed(Duration.zero);
+      expect(native.disposed, isFalse);
+      expect(service.tabs.single.httpErrorStatus, isNull);
+      await native.commit(redirect);
+      final response = jsonDecode((await result).content);
+      expect(response['ok'], isFalse);
+      expect(response['error_code'], 'browser_http_error');
+      expect(response['page']['http_status'], 403);
+      expect(response['page']['tab_id'], service.tabs.single.id);
+      expect(service.tabs.single.url, redirect);
+      expect(service.tabs.single.error, isNull);
+      expect(service.tabs.single.isLoading, isTrue);
+      expect(native.disposed, isFalse);
+      await native.stop(redirect);
+      final inspect = await tools.handle('chat', {
+        'action': 'switch_tab',
+        'tab_id': service.tabs.single.id,
+      }, capturePreview: false);
+      expect(jsonDecode(inspect.content)['page']['http_status'], 403);
+    },
+  );
 
   test(
     'explicit stop settles loading without showing its cancellation',
@@ -2364,12 +2561,16 @@ class _HeadlessView extends PlatformHeadlessInAppWebView {
     await Future<void>.delayed(Duration.zero);
   }
 
-  void httpError(String url, int status, {bool mainFrame = true}) =>
-      params.onReceivedHttpError!(
-        callbackController,
-        WebResourceRequest(url: WebUri(url), isForMainFrame: mainFrame),
-        WebResourceResponse(statusCode: status),
-      );
+  void httpError(
+    String url,
+    int status, {
+    bool mainFrame = true,
+    Map<String, String>? headers,
+  }) => params.onReceivedHttpError!(
+    callbackController,
+    WebResourceRequest(url: WebUri(url), isForMainFrame: mainFrame),
+    WebResourceResponse(statusCode: status, headers: headers),
+  );
 
   Future<NavigationActionPolicy?> policy(String url, {bool mainFrame = true}) =>
       params.shouldOverrideUrlLoading!(

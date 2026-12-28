@@ -97,6 +97,8 @@ class _MobileBackgroundSettingsPageState
     final l = AppLocalizations.of(context)!;
     final value = context.watch<SettingsProvider>().mobileBackground;
     final status = coordinator.status;
+    final canContinue =
+        !_android && status.flag('continuedProcessingSupported');
     String grant(bool allowed) =>
         allowed ? l.backgroundPermissionGranted : l.backgroundPermissionDenied;
     String active(String key) =>
@@ -158,6 +160,15 @@ class _MobileBackgroundSettingsPageState
                       : value.copyWith(iosEnabled: on),
                 ),
               ),
+              if (canContinue)
+                _toggle(
+                  'continuedProcessing',
+                  Lucide.Play,
+                  l.backgroundContinuedProcessing,
+                  l.backgroundContinuedProcessingDetail,
+                  value.continuedProcessingEnabled,
+                  (on) => _save(value.copyWith(continuedProcessingEnabled: on)),
+                ),
               _toggle(
                 'notifications',
                 Lucide.Bell,
@@ -410,6 +421,11 @@ class _MobileBackgroundSettingsPageState
                 _status(l.backgroundOverlayActive, active('overlayVisible')),
                 _status(l.backgroundLiveUpdates, active('liveUpdatePromoted')),
               ] else ...[
+                if (canContinue)
+                  _status(
+                    l.backgroundContinuedProcessing,
+                    active('continuedProcessingActive'),
+                  ),
                 _status(
                   l.backgroundActivityActive,
                   active('liveActivityActive'),

@@ -116,6 +116,99 @@ extension _ProviderCommands on AppControlService {
       await assistants.clearModelSelectionsForProvider(id);
     },
   );
+
+  ControlRecord _keyGroupRecord(ApiKeyGroup g) => ControlRecord(
+    g.id.isEmpty ? 'default' : g.id,
+    g.name.isEmpty ? 'default' : g.name,
+    {
+      'name': g.name,
+      'enabled': g.enabled,
+      'priceRate': g.priceRate?.toString() ?? 'inherit',
+    },
+  );
+
+  String _groupId(ProviderConfig cfg, String value) {
+    if (value.isEmpty || value == 'default') return '';
+    if (cfg.groupsById.containsKey(value)) return value;
+    final target = value.trim();
+    if (target == '[redacted]') {
+      throw const ControlError(
+        'The --key-group value is a masked placeholder from an earlier command. '
+        'Run kelivo provider key-group list --provider <name-or-id> and retry with the group ID.',
+      );
+    }
+    try {
+      final group = resolveRecord(
+        cfg.groupsById.values.map(_keyGroupRecord),
+        target,
+      );
+      return group.id == 'default' ? '' : group.id;
+    } on ControlError catch (error) {
+      throw ControlError('--key-group: ${error.message}', error.code);
+    }
+  }
+
+  ControlResource _keyGroups(String? parent) {
+    final provider = resolveRecord(_providers().records(), parent).id;
+    ProviderConfig config() => settings.getProviderConfig(provider);
+    return ControlResource(
+      scope: {'provider': provider},
+      serialKey: 'provider-groups:$provider',
+      records: () => config().groupsById.values.map(_keyGroupRecord),
+      save: (id, v, {required adding, required check}) async {
+        check();
+        final cfg = config();
+        if (cfg.isOAuth) {
+          throw const ControlError(
+            'Authenticated providers manage their own keys.',
+          );
+        }
+        final key = id == 'default' ? '' : id;
+        final old = cfg.groupsById[key];
+        final value = v['priceRate'] ?? old?.priceRate?.toString() ?? 'inherit';
+        final rate = double.tryParse(value);
+        if (value != 'inherit' &&
+            (rate == null || !rate.isFinite || rate < 0 || rate > 1000)) {
+          throw const ControlError(
+            'Invalid --price-rate. Use 0–1000 or inherit.',
+          );
+        }
+        if (key.isNotEmpty && v['name'] == 'default') {
+          throw const ControlError('The default name is reserved.');
+        }
+        final group = ApiKeyGroup(
+          id: key,
+          name: v['name'] ?? old!.name,
+          enabled: v['enabled'] ?? old?.enabled ?? true,
+          priceRate: rate,
+        );
+        final groups = {...cfg.groupsById, key: group};
+        await settings.setProviderConfig(
+          provider,
+          cfg.copyWith(keyGroups: groups.values.toList()),
+        );
+        return _keyGroupRecord(group);
+      },
+      remove: (id, check) async {
+        check();
+        final cfg = config();
+        if (id == 'default' ||
+            cfg.apiKeys?.any((k) => k.groupId == id) == true ||
+            cfg.models.any((m) => cfg.modelGroupId(m) == id)) {
+          throw const ControlError(
+            'Only empty non-default groups can be removed.',
+          );
+        }
+        await settings.setProviderConfig(
+          provider,
+          cfg.copyWith(
+            keyGroups: cfg.keyGroups.where((g) => g.id != id).toList(),
+          ),
+        );
+      },
+    );
+  }
+
   ControlResource _providerKeys(String? parent) {
     final provider = resolveRecord(_providers().records(), parent).id;
     ProviderConfig config() => settings.getProviderConfig(provider);
@@ -124,6 +217,7 @@ extension _ProviderCommands on AppControlService {
           'name': k.name ?? k.id,
           'api-key': k.key,
           'priority': k.priority,
+          'groupId': k.groupId.isEmpty ? 'default' : k.groupId,
           'enabled': k.isEnabled,
         });
     return ControlResource(
@@ -144,12 +238,19 @@ extension _ProviderCommands on AppControlService {
         if (key.isEmpty || list.any((k) => k.id != id && k.key == key)) {
           throw const ControlError('Supply a nonempty, unique --api-key.');
         }
+        final groupId = v['groupId'] == null
+            ? old?.groupId ?? ''
+            : _groupId(cfg, v['groupId']);
         final next = (old ?? ApiKeyConfig.create(key)).copyWith(
           id: id,
           key: key,
           name: v['name'],
           isEnabled: v['enabled'],
           priority: v['priority'],
+          groupId: groupId,
+          status: old != null && (key != old.key || groupId != old.groupId)
+              ? ApiKeyStatus.active
+              : null,
           updatedAt: DateTime.now().millisecondsSinceEpoch,
         );
         await settings.setProviderConfig(
@@ -178,7 +279,15 @@ extension _ProviderCommands on AppControlService {
       ControlRecord(
         id,
         id,
-        {'name': id, 'enabled': provider.isModelEnabled(id)},
+        {
+          'name': id,
+          'enabled': !provider.disabledModels.contains(id),
+          'protocol': provider.modelProtocol(id)?.name ?? 'auto',
+          'groupId': provider.modelGroupId(id).isEmpty
+              ? 'default'
+              : provider.modelGroupId(id),
+          'upstream': provider.upstreamId(id),
+        },
         revision: () => [
           id,
           provider.isModelEnabled(id),
@@ -200,13 +309,44 @@ extension _ProviderCommands on AppControlService {
       save: (model, v, {required adding, required check}) async {
         check();
         final old = config();
-        if (adding) {
+        if (adding || v.containsKey('protocol') || v.containsKey('groupId')) {
           if (old.isOAuth) {
             throw const ControlError(
               'The authenticated provider manages its model catalog.',
             );
           }
-          final next = old.copyWith(models: [...old.models, model]);
+          final raw = <String, dynamic>{...?old.modelOverrides[model] as Map?};
+          if (v['upstream'] case final String upstream) {
+            if (upstream.trim().isEmpty) {
+              throw const ControlError('Supply a nonempty --upstream.');
+            }
+            raw['apiModelId'] = upstream.trim();
+          }
+          if (v['groupId'] case final String group) {
+            final groupId = _groupId(old, group);
+            raw.remove('keyGroupId');
+            if (groupId.isNotEmpty) raw['keyGroupId'] = groupId;
+          }
+          if (v['protocol'] case final String protocol) {
+            raw.remove('apiProtocol');
+            if (protocol != 'auto') {
+              final probe = old.copyWith(modelOverrides: {model: raw});
+              if (!old.supportsChatProtocols ||
+                  ModelSpecResolver.instance.spec(probe, model).type !=
+                      ModelType.chat) {
+                throw const ControlError(
+                  'Only standard chat models can override --protocol.',
+                );
+              }
+              raw['apiProtocol'] = protocol;
+            }
+          }
+          final overrides = Map.of(old.modelOverrides)..remove(model);
+          if (raw.isNotEmpty) overrides[model] = raw;
+          final next = old.copyWith(
+            models: adding ? [...old.models, model] : null,
+            modelOverrides: overrides,
+          );
           await settings.setProviderConfig(id, next);
           return _modelRecord(next, model);
         }
@@ -245,7 +385,7 @@ extension _ProviderCommands on AppControlService {
     final r = resolveRecord(_providers().records(), c.target);
     final cfg = settings.getProviderConfig(r.id);
     final token = CancelToken();
-    final stopped = Completer<List<ModelSpec>>();
+    final stopped = Completer<ProviderModelCatalog>();
     final remove = ToolCallCancellation.current?.onCancel(() {
       token.cancel();
       if (!stopped.isCompleted) {
@@ -255,11 +395,17 @@ extension _ProviderCommands on AppControlService {
       }
     });
     stopped.future.ignore();
-    late final List<ModelSpec> models;
+    late final ProviderModelCatalog catalog;
     try {
-      models =
+      catalog =
           await Future.any([
-            fetchModels(cfg, cancelToken: token),
+            ProviderModelCatalog.fetch(
+              cfg,
+              cancelToken: token,
+              load: fetchModels == null
+                  ? null
+                  : (single) => fetchModels!(single, cancelToken: token),
+            ),
             stopped.future,
           ]).timeout(
             const Duration(seconds: 30),
@@ -272,9 +418,18 @@ extension _ProviderCommands on AppControlService {
       remove?.call();
     }
     perm.check();
+    final models = [
+      for (final entry in catalog.entries)
+        cfg.hasKeyGroups
+            ? '${entry.route.upstream} · ${entry.route.groupId.isEmpty ? 'default' : entry.route.groupId}'
+            : entry.route.upstream,
+    ];
+    final missing = catalog.failedGroups.map(
+      (id) => 'Unavailable group: ${id.isEmpty ? 'default' : id}',
+    );
     return _result(
       c,
-      '${models.length} available models for ${r.name} [${r.id}]\n${models.map((m) => m.id).join("\n")}',
+      '${models.length} available models for ${r.name} [${r.id}]\n${[...models, ...missing].join("\n")}',
       id: r.id,
       target: r.name,
       facts: ['${models.length}'],

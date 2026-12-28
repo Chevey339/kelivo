@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../../../core/models/model_spec.dart';
 import '../../../../core/models/image_generation_options.dart';
@@ -136,13 +135,12 @@ class BuiltinToolsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-    final cfg = settings.getProviderConfig(controller.providerId);
     final l10n = AppLocalizations.of(context)!;
-    final tiles = ModelBuiltInToolTiles.forConfig(cfg: cfg, l10n: l10n);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        final cfg = controller.config;
+        final tiles = ModelBuiltInToolTiles.forConfig(cfg: cfg, l10n: l10n);
         if (tiles.isEmpty || controller.spec.type != ModelType.chat) {
           return const SizedBox.shrink();
         }

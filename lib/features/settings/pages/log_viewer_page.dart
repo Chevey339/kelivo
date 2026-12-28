@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/share.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/ios_switch.dart';
@@ -473,11 +473,9 @@ class _PlainLogContentPageState extends State<_PlainLogContentPage> {
 
   Future<void> _exportFile() async {
     try {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(widget.file.path)],
-          subject: p.basename(widget.file.path),
-        ),
+      await shareHostFile(
+        widget.file.path,
+        subject: p.basename(widget.file.path),
       );
     } catch (e) {
       if (mounted) {
@@ -657,11 +655,9 @@ class _RequestLogFilePageState extends State<_RequestLogFilePage> {
 
   Future<void> _exportFile() async {
     try {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(widget.file.path)],
-          subject: p.basename(widget.file.path),
-        ),
+      await shareHostFile(
+        widget.file.path,
+        subject: p.basename(widget.file.path),
       );
     } catch (e) {
       if (!mounted) {
@@ -901,11 +897,9 @@ class _ContextLogFilePageState extends State<_ContextLogFilePage> {
 
   Future<void> _exportFile() async {
     try {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(widget.file.path)],
-          subject: p.basename(widget.file.path),
-        ),
+      await shareHostFile(
+        widget.file.path,
+        subject: p.basename(widget.file.path),
       );
     } catch (e) {
       if (!mounted) {

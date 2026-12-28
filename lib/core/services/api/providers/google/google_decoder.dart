@@ -3,10 +3,20 @@ import 'dart:convert';
 
 import '../../../../../utils/mcp_structured_image.dart';
 import '../../../../models/token_usage.dart';
+import '../../generation/client_tool_guard.dart';
 import '../../stream/sse_event.dart';
 import '../../stream/stream_chunk.dart';
 import '../../stream/stream_chunk_decoder.dart';
 import '../../stream/stream_chunk_ids.dart';
+
+/// Gemini permits a missing args field for a parameterless function.
+/// A truncated candidate cannot establish that the omission was intentional.
+Map<String, dynamic>? googleFunctionArguments(Map call, Object? finishReason) {
+  if (!call.containsKey('args') && finishReason != 'MAX_TOKENS') {
+    return const <String, dynamic>{};
+  }
+  return parseToolArguments(call['args']);
+}
 
 /// One Gemini `functionCall` collected during a generateContent stream.
 class GoogleFunctionCall {
@@ -69,6 +79,7 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
   bool _hasSeenPart = false;
   bool _stopAfterPart = false;
   bool retryMalformedResponse = false;
+  bool invalidToolArguments = false;
   bool streamComplete = false;
 
   final List<GoogleFunctionCall> functionCalls = <GoogleFunctionCall>[];
@@ -243,6 +254,8 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
 
     for (final cand in candidates) {
       if (cand is! Map) continue;
+      final fr = cand['finishReason'];
+      if (fr is String && fr.isNotEmpty) finishReason = fr;
       final content = cand['content'];
       if (content is! Map) continue;
       final parts = content['parts'];
@@ -254,14 +267,13 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
         _parsePart(
           p,
           chunks,
+          candidateFinishReason: fr,
           onText: (value) => textDelta += value,
           onReasoning: (value) => reasoningDelta += value,
         );
       }
 
-      final fr = cand['finishReason'];
       if (fr is String && fr.isNotEmpty) {
-        finishReason = fr;
         // Some proxies send empty STOP frames before any parts. Only a new
         // STOP received with or after a part may finish the stream; later
         // parts must not make an earlier empty STOP eligible retroactively.
@@ -295,6 +307,7 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
   void _parsePart(
     Map<dynamic, dynamic> p,
     List<StreamChunk> chunks, {
+    required Object? candidateFinishReason,
     required void Function(String text) onText,
     required void Function(String text) onReasoning,
   }) {
@@ -416,14 +429,14 @@ class GoogleStreamDecoder implements StreamChunkDecoder {
 
     if (fc is Map) {
       final name = (fc['name'] ?? '').toString();
-      var args = const <String, dynamic>{};
-      final rawArgs = fc['args'];
-      if (rawArgs is Map) {
-        args = rawArgs.cast<String, dynamic>();
-      } else if (rawArgs is String && rawArgs.isNotEmpty) {
-        try {
-          args = (jsonDecode(rawArgs) as Map).cast<String, dynamic>();
-        } catch (_) {}
+      // A leading empty STOP from a relay cannot confirm a later call.
+      if (!fc.containsKey('args')) {
+        finishReason = candidateFinishReason?.toString();
+      }
+      final args = googleFunctionArguments(fc, candidateFinishReason);
+      if (args == null) {
+        invalidToolArguments = true;
+        return;
       }
       final apiId = fc['id']?.toString();
       final id = _effectiveToolCallId(apiId, 'call', _syntheticPartIndex++);

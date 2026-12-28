@@ -15,6 +15,8 @@ import 'package:Kelivo/features/provider/widgets/provider_avatar.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
+import 'package:Kelivo/shared/widgets/snackbar.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 import 'package:Kelivo/shared/widgets/ios_checkbox.dart';
 import 'package:Kelivo/shared/widgets/model_tag_wrap.dart';
 
@@ -42,6 +44,7 @@ Widget _buildHarness({
   required SettingsProvider settings,
   required Widget child,
   Locale? locale,
+  ThemeData? theme,
   TextScaler? textScaler,
 }) {
   return MultiProvider(
@@ -57,6 +60,7 @@ Widget _buildHarness({
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: locale,
+      theme: theme,
       builder: (context, child) {
         final scaler = textScaler;
         if (scaler == null || child == null) return child ?? const SizedBox();
@@ -102,6 +106,61 @@ Future<void> _pumpSelectedToolbar(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'mobile provider values and model actions inherit the app font',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final settings = await _createSettings(tester);
+      addTearDown(settings.dispose);
+      const family = 'ProviderTestFont';
+      const fallback = ['ProviderFallback'];
+      await tester.pumpWidget(
+        _buildHarness(
+          settings: settings,
+          locale: const Locale.fromSubtags(
+            languageCode: 'zh',
+            scriptCode: 'Hans',
+          ),
+          theme: ThemeData(fontFamily: family, fontFamilyFallback: fallback),
+          child: const ProviderDetailPage(
+            keyName: 'TestProvider',
+            displayName: 'Test Provider',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      void expectFont(String label) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(paragraph.text.style?.fontFamily, family, reason: label);
+        expect(
+          paragraph.text.style?.fontFamilyFallback,
+          fallback,
+          reason: label,
+        );
+      }
+
+      expectFont('其他');
+      await tester.tap(find.text('模型'));
+      await tester.pumpAndSettle();
+      expectFont('2 个模型');
+      expectFont('多选');
+      expectFont('获取');
+      await tester.tap(find.text('多选'));
+      await tester.pumpAndSettle();
+      expectFont('0');
+      expectFont('检测');
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 1.8)]) {
     testWidgets(
@@ -414,6 +473,33 @@ void main() {
       expect(find.byIcon(Lucide.Trash2), findsWidgets);
       expect(tester.takeException(), isNull);
     },
+  );
+
+  testWidgets(
+    'bulk protocol action applies and undoes only the selected protocol',
+    (tester) async {
+      addTearDown(tester.view.reset);
+      await _pumpSelectedToolbar(tester, width: 360);
+      final settings = tester
+          .element(find.byType(ProviderDetailPage))
+          .read<SettingsProvider>();
+      await tester.tap(find.byIcon(LucideIcons.plug).hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Claude Messages'));
+      await tester.pumpAndSettle();
+      final cfg = settings.getProviderConfig('TestProvider');
+      expect(cfg.hasClaudeModels, isTrue);
+      expect(cfg.differentProtocolCount, 2);
+      expect(find.text('Claude'), findsNWidgets(2));
+      AppSnackBarManager().activeToasts.first.notification.onAction!();
+      AppSnackBarManager().dismissAll();
+      await tester.pumpAndSettle();
+      expect(
+        settings.getProviderConfig('TestProvider').differentProtocolCount,
+        0,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
   testWidgets('model selection toolbar does not overflow on narrow phones', (

@@ -127,6 +127,9 @@ void main() {
           'pinned_models_v1': jsonEncode(['first/model-a']),
           'plugin_future_key_v1': <String>['one', 'two'],
           'flutter_log_enabled_v1': true,
+          'kelivo_update_skipped': '1.3.6',
+          BusinessKeyRegistry.archiveRetentionKey: 30,
+          BusinessKeyRegistry.desktopShowWindowPinButtonKey: true,
           'ollama_model_metadata_v1': '{"local-model":{}}',
           BusinessKeyRegistry.modelListMetadataCacheKey: '{"relay":{}}',
           'desktop_autostart_hidden_v1': true,
@@ -150,6 +153,15 @@ void main() {
         expect(exported['pinned_models_v1'], <String>['first/model-a']);
         expect(exported['plugin_future_key_v1'], <String>['one', 'two']);
         expect(exported['flutter_log_enabled_v1'], isNull);
+        expect(exported, isNot(contains('kelivo_update_skipped')));
+        expect(
+          exported,
+          isNot(contains(BusinessKeyRegistry.archiveRetentionKey)),
+        );
+        expect(
+          exported,
+          isNot(contains(BusinessKeyRegistry.desktopShowWindowPinButtonKey)),
+        );
         expect(exported, isNot(contains('ollama_model_metadata_v1')));
         expect(
           exported,

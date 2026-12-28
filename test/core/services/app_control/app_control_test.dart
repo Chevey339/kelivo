@@ -6,7 +6,9 @@ import 'package:Kelivo/core/services/api/request_tool_declarations.dart';
 import 'package:Kelivo/core/services/search/search_service.dart'
     show defaultSearchService;
 import 'package:Kelivo/core/database/chat_database_repository.dart';
+import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/core/models/scheduled_task.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/features/home/controllers/chat_actions.dart';
 import 'dart:io';
@@ -84,6 +86,7 @@ void main() {
   late AppControlService service;
   late String aid;
   late BusinessTestHarness harness;
+  late Map<Type, Object> providers;
   var serial = 0;
   ToolCallPermission grant({bool full = false, String? callId}) =>
       ToolCallPermission(
@@ -124,7 +127,7 @@ void main() {
       tags.loaded,
     ]);
     aid = await assistants.addAssistant(name: 'Test assistant');
-    final providers = <Type, Object>{
+    providers = <Type, Object>{
       SettingsProvider: settings,
       WorldBookProvider: books,
       AssistantProvider: assistants,
@@ -676,8 +679,10 @@ void main() {
       );
       const key = 'plain-credential-value';
       final args = {
-        'description': 'Configure relay',
-        'command': 'kelivo provider add --name Relay --api-key "$key"',
+        'description': 'Configure Claude Team',
+        'command':
+            'kelivo provider key add --provider Relay --name Primary '
+            '--key-group "Claude Team" --api-key "$key"',
         'input': key,
       };
       final h = StreamChunkHandler()
@@ -691,6 +696,10 @@ void main() {
           ),
         );
       expect(h.parts.single.encodePayload(), isNot(contains(key)));
+      expect(
+        h.parts.single.encodePayload(),
+        contains("--key-group 'Claude Team'"),
+      );
       h.handle(const ToolCallDelta(id: 'c', inputDelta: '}'));
       h.handle(const ToolCallEnd('c'));
       expect(h.parts.single.encodePayload(), isNot(contains(key)));
@@ -739,14 +748,37 @@ void main() {
           ],
         },
       ]) {
-        expect(
-          jsonEncode(AppControlTranscript.request(wire)),
-          isNot(contains(key)),
-        );
+        final replay = jsonEncode(AppControlTranscript.request(wire));
+        expect(replay, isNot(contains(key)));
+        expect(replay, contains("--key-group 'Claude Team'"));
       }
       expect(args['input'], key);
     },
   );
+
+  test('group references do not unmask credentials or unknown key flags', () {
+    const secret = 'fake-credential-value';
+    for (final command in [
+      'provider key add --provider Relay --name Main --api-key - --key-group Claude',
+      'provider key set Main --provider Relay --key-group Claude --api-key $secret',
+      'provider key set Main --provider Relay --key-group - --api-key -',
+      'provider key set Main --provider Relay --api-key - --key-group -',
+      'provider set Relay --multi-key $secret',
+      'provider models add Relay --model writer --key-group Claude --other-key $secret',
+      'provider add --name Relay --key-group $secret',
+    ]) {
+      final args = AppCommand.publicArguments({
+        'command': 'kelivo $command',
+        'input': secret,
+        'description': 'Configure $secret',
+      });
+      expect(jsonEncode(args), isNot(contains(secret)));
+      expect(args, isNot(contains('input')));
+      if (command.contains('--key-group Claude')) {
+        expect(args['command'], contains('--key-group Claude'));
+      }
+    }
+  });
 
   test(
     'undo updates the finished tool step in SQLite and invalidates the cached event',
@@ -832,6 +864,116 @@ void main() {
     },
   );
 
+  test('model routing keeps group names and IDs across tool turns', () async {
+    await run(
+      'provider add --name Relay --base-url https://example.test/v1 --multi-key true',
+    );
+    final first = await run(
+      'provider key-group add --provider Relay --name GPT',
+    );
+    final second = await run(
+      'provider key-group add --provider Relay --name Claude',
+    );
+    final claudeId = data(second)['id'] as String;
+    ProviderConfig config() =>
+        settings.providerConfigs.values.singleWhere((c) => c.name == 'Relay');
+
+    Future<void> replay(String command, {String? input}) async {
+      final block = AppControlTranscript.block({
+        'name': 'kelivo',
+        'arguments': jsonEncode({
+          'command': 'kelivo $command',
+          if (input != null) 'input': input,
+        }),
+      });
+      final result = await service.run(jsonDecode(block['arguments']), grant());
+      expect(data(result)['status'], 'done', reason: result.content);
+    }
+
+    await replay('provider set Relay --multi-key false');
+    expect(config().multiKeyEnabled, isFalse);
+    await replay('provider set Relay --multi-key true');
+    expect(config().multiKeyEnabled, isTrue);
+    await replay('provider models add Relay --model writer --key-group GPT');
+    expect(config().modelGroupId('writer'), data(first)['id']);
+    await replay(
+      'provider models set Relay --model writer --key-group $claudeId',
+    );
+    expect(config().modelGroupId('writer'), claudeId);
+    await replay(
+      'provider models set Relay --model writer --key-group default',
+    );
+    expect(config().modelGroupId('writer'), isEmpty);
+    await replay(
+      'provider models set Relay --model writer --key-group -',
+      input: 'claude',
+    );
+    expect(config().modelGroupId('writer'), claudeId);
+
+    final masked = await run(
+      'provider models set Relay --model writer --key-group "[redacted]"',
+    );
+    expect(data(masked)['status'], 'error');
+    expect(masked.content, contains('kelivo provider key-group list'));
+    expect(config().modelGroupId('writer'), claudeId);
+  });
+
+  test(
+    'model protocol and key groups round trip without exposing credentials',
+    () async {
+      await run(
+        'provider add --name Relay --base-url https://example.test/v1 --multi-key true',
+      );
+      final group = await run(
+        'provider key-group add --name Economy --provider Relay --price-rate 0.5',
+      );
+      expect(data(group)['status'], 'done', reason: group.content);
+      final key = await run(
+        'provider key add --provider Relay --name Second --api-key test-secret --key-group Economy',
+      );
+      expect(data(key)['status'], 'done');
+      final add = await run(
+        'provider models add Relay --model alias --upstream writer --key-group Economy',
+      );
+      expect(data(add)['status'], 'done', reason: add.content);
+      final update = await run(
+        'provider models set Relay --model alias --protocol anthropic',
+      );
+      expect(data(update)['status'], 'done', reason: update.content);
+      ProviderConfig config() =>
+          settings.providerConfigs.values.firstWhere((c) => c.name == 'Relay');
+      expect(config().forModelProtocol('alias').kind, ProviderKind.claude);
+      expect(config().priceRateForModel('alias'), 0.5);
+      expect(config().modelGroupId('alias'), config().apiKeys!.single.groupId);
+      expect(
+        (await run('provider models show Relay --model alias')).content,
+        contains('anthropic'),
+      );
+      expect(
+        (await run('provider key show Second --provider Relay')).content,
+        isNot(contains('test-secret')),
+      );
+      await undo(update);
+      expect(config().modelProtocol('alias'), isNull);
+      expect(config().upstreamId('alias'), 'writer');
+      for (final command in [
+        'provider key-group remove Economy --provider Relay',
+        'provider key-group set Economy --provider Relay --price-rate -1',
+        'provider models set Relay --model alias --key-group unknown',
+        'provider models set Relay --model alias --protocol invalid',
+      ]) {
+        expect(
+          data(await run(command, full: true))['status'],
+          'error',
+          reason: command,
+        );
+      }
+      await run('provider key-group disable Economy --provider Relay');
+      expect(config().enabledModels, isEmpty);
+      expect(config().models, contains('alias'));
+    },
+  );
+
   test('workspace import/export refuses unbound and escaping paths', () async {
     final temp = await Directory.systemTemp.createTemp('kelivo-control-files');
     addTearDown(() => temp.delete(recursive: true));
@@ -910,36 +1052,377 @@ void main() {
     expect(await File('${temp.path}/leak.json').exists(), false);
   });
 
-  test(
-    'scheduled changes use approval and are persisted by the scheduler',
-    () async {
+  group('scheduled tasks', () {
+    late ChatService chat;
+    late ScheduledTasksService scheduler;
+    ScheduledTask task() => scheduler.tasks.single;
+    // configureDevice disposes the previous instance on each setup.
+    tearDownAll(() => scheduler.dispose());
+    setUp(() async {
       final previous = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       ScheduledTasksService.configureDevice(harness.preferences);
-      addTearDown(() {
-        ScheduledTasksService.instance.dispose();
+      scheduler = ScheduledTasksService.instance;
+      final root = await Directory.systemTemp.createTemp('kelivo-task-control');
+      final paths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Paths(root.path);
+      final repo = ChatDatabaseRepository(harness.database);
+      chat = ChatService(existingRepository: repo);
+      providers[ChatService] = chat;
+      addTearDown(() async {
         debugDefaultTargetPlatformOverride = previous;
+        await chat.close();
+        PathProviderPlatform.instance = paths;
+        await root.delete(recursive: true);
       });
+      await repo.putConversation(
+        Conversation(id: 'chat', title: 'Caller', assistantId: aid),
+      );
+      await chat.init();
+      await scheduler.refresh();
+    });
+
+    Future<ClientToolResult> write(String command) async {
+      final result = await run('task $command', full: true);
+      expect(data(result)['status'], 'done', reason: result.content);
+      return result;
+    }
+
+    Future<String> question(String id, {String role = 'user'}) async =>
+        (await chat.addMessage(
+          conversationId: id,
+          role: role,
+          content: 'Original',
+        )).id;
+
+    Future<ToolApprovalRequest> approvalFor(
+      Future<ClientToolResult> operation,
+    ) async {
+      final ready = Completer<void>();
+      void listener() {
+        if (approvals.hasPending && !ready.isCompleted) ready.complete();
+      }
+
+      approvals.addListener(listener);
+      try {
+        if (!approvals.hasPending) await Future.any([operation, ready.future]);
+        return approvals.pendingRequests.single;
+      } finally {
+        approvals.removeListener(listener);
+      }
+    }
+
+    test('defaults to a new chat and can undo an approved creation', () async {
       final pending = run(
         'task add --name Brief --time 09:15 --prompt Hello --enabled false',
       );
-      await pumpEventQueue(times: 100);
-      if (!approvals.hasPending) {
-        await Future.any([
-          pending,
-          Future.delayed(const Duration(milliseconds: 50)),
-        ]);
-      }
-      final request = approvals.pendingRequests.single;
+      final request = await approvalFor(pending);
       expect(request.arguments['effects'], contains('schedule'));
       approvals.approve(request.toolCallId, conversationId: 'chat');
       final added = await pending;
       expect(data(added)['status'], 'done', reason: added.content);
-      expect(ScheduledTasksService.instance.tasks.single.timeLabel, '09:15');
+      expect(task().timeLabel, '09:15');
+      expect(task().mode, ScheduledTaskMode.newChat);
+      expect(task().conversationId, isNull);
       await undo(added);
       expect(ScheduledTasksService.instance.tasks, isEmpty);
-    },
-  );
+    });
+
+    test(
+      'followup binds the calling chat and reports the same target through approval, show and list',
+      () async {
+        final other = await chat.createConversation(assistantId: aid);
+        final pending = run(
+          'task add --name Brief --time 09:15 --prompt - --run-mode followup',
+          input: 'x' * 25000,
+        );
+        final approval = await approvalFor(pending);
+        expect(
+          approval.arguments['schedule'],
+          contains('"conversationId":"chat"'),
+        );
+        expect(approval.arguments['schedule'], contains('"mode":"followup"'));
+        expect(scheduler.tasks, isEmpty);
+        approvals.approve(approval.toolCallId, conversationId: 'chat');
+        final added = await pending;
+        expect(data(added)['status'], 'done', reason: added.content);
+        expect(task().conversationId, 'chat');
+        expect(task().mode, ScheduledTaskMode.followUp);
+        expect(
+          (await run('task show Brief')).content,
+          contains('"conversationId":"chat"'),
+        );
+        expect(
+          (await run('task list')).content,
+          contains('mode=followup conversationId=chat'),
+        );
+        await write('set Brief --target-chat ${other.id}');
+        await write('set Brief --time 10:00');
+        expect(task().conversationId, other.id);
+        final change = await write('set Brief --run-mode new');
+        expect(task().conversationId, isNull);
+        await undo(change);
+        expect(task().mode, ScheduledTaskMode.followUp);
+        expect(task().conversationId, other.id);
+        await write('set Brief --target-chat ""');
+        expect(task().conversationId, 'chat');
+      },
+    );
+
+    test('rerun needs no prompt to add, edit, disable or enable', () async {
+      final message = await question('chat');
+      await write(
+        'add --name Again --time 08:10 --run-mode rerun --target-message $message',
+      );
+      expect(task().mode, ScheduledTaskMode.regenerate);
+      expect(task().prompt, isEmpty);
+      await write('set Again --time 09:30');
+      await write('disable Again');
+      expect(task().enabled, isFalse);
+      await write('enable Again');
+      expect(task().enabled, isTrue);
+      expect(task().timeLabel, '09:30');
+      expect(task().messageId, message);
+      expect(
+        (await run('task list')).content,
+        contains('mode=rerun conversationId=chat messageId=$message'),
+      );
+      expect(
+        (await run('task show Again')).content,
+        contains('"messageId":"$message"'),
+      );
+      final changed = await write(
+        'set Again --run-mode followup --prompt Next',
+      );
+      expect(task().messageId, isNull);
+      await undo(changed);
+      expect(task().messageId, message);
+      expect(task().prompt, isEmpty);
+      final toNew = await write('set Again --run-mode new --prompt Fresh');
+      expect(task().conversationId, isNull);
+      expect(task().messageId, isNull);
+      await undo(toNew);
+      expect(task().conversationId, 'chat');
+      expect(task().messageId, message);
+    });
+
+    test(
+      'model, preparation, notification and unavailable options persist and undo together',
+      () async {
+        const id = 'SiliconFlow';
+        await settings.setProviderConfig(
+          id,
+          settings
+              .getProviderConfig(id)
+              .copyWith(
+                enabled: true,
+                models: ['writer', 'picture', 'off'],
+                disabledModels: {'off'},
+                modelOverrides: const {
+                  'picture': {'type': 'image'},
+                },
+              ),
+        );
+        await write(
+          'add --name Work --time 07:00 --prompt Today --model $id::writer '
+          '--allow-preparation true --unavailable-policy remind --notify true --show-preview false',
+        );
+        final original = task().toJson();
+        expect(task().modelProvider, id);
+        expect(task().modelId, 'writer');
+        expect(task().canPrepare, isTrue);
+        expect(task().unavailablePolicy, ScheduledTaskUnavailablePolicy.remind);
+        expect(task().notify, isTrue);
+        expect(task().showPreview, isFalse);
+        final edited = await write(
+          'set Work --model "" --allow-preparation false --unavailable-policy skip --notify false --show-preview true',
+        );
+        expect(task().modelProvider, isNull);
+        expect(task().modelId, isNull);
+        expect(task().canPrepare, isFalse);
+        expect(task().unavailablePolicy, ScheduledTaskUnavailablePolicy.skip);
+        expect(task().notify, isFalse);
+        expect(task().showPreview, isTrue);
+        await undo(edited);
+        expect(task().toJson(), original);
+        final message = await question('chat');
+        final rerun = await write(
+          'set Work --run-mode rerun --target-message $message',
+        );
+        expect(task().allowPreparation, isFalse);
+        expect(task().prompt, isEmpty);
+        await undo(rerun);
+        expect(task().toJson(), original);
+        for (final model in ['picture', 'off', 'missing']) {
+          expect(
+            data(
+              await run('task set Work --model $id::$model', full: true),
+            )['status'],
+            'error',
+          );
+        }
+        expect(task().toJson(), original);
+      },
+    );
+
+    test('rejects bad modes, invalid chats and unrelated messages', () async {
+      final other = await chat.createConversation(assistantId: aid);
+      final foreign = await chat.createConversation(assistantId: 'other');
+      final temporary = await chat.createDraftConversation(
+        assistantId: aid,
+        temporary: true,
+      );
+      final unrelated = await question(other.id);
+      final reply = await question('chat', role: 'assistant');
+      for (final flags in [
+        '--run-mode invalid',
+        '--run-mode new',
+        '--run-mode followup',
+        '--prompt Hello --target-chat chat',
+        '--prompt Hello --target-message $reply',
+        '--prompt Hello --unavailable-policy invalid',
+        '--prompt Hello --notify maybe',
+        for (final id in ['missing', foreign.id, temporary.id])
+          '--prompt Hello --run-mode followup --target-chat $id',
+        '--run-mode rerun',
+        '--run-mode rerun --target-message missing',
+        '--run-mode rerun --target-message $unrelated',
+        '--run-mode rerun --target-message $reply',
+        '--run-mode rerun --target-message $reply --allow-preparation true',
+      ]) {
+        final result = await run(
+          'task add --name Bad --time 09:00 $flags',
+          full: true,
+        );
+        expect(result.content, startsWith('invalid_arguments:'), reason: flags);
+      }
+      expect(scheduler.tasks, isEmpty);
+    });
+
+    test(
+      'rerun accepts only the user revision selected in the target chat',
+      () async {
+        final original = await question('chat');
+        await chat.addMessage(
+          conversationId: 'chat',
+          role: 'user',
+          content: 'Edited',
+          groupId: original,
+          version: 1,
+          selectVersion: true,
+        );
+        final command =
+            'add --name Again --time 12:00 --run-mode rerun --target-message $original';
+        final rejected = await run('task $command', full: true);
+        expect(data(rejected)['status'], 'error', reason: rejected.content);
+        expect(scheduler.tasks, isEmpty);
+        await chat.setSelectedVersion('chat', original, 0);
+        await write(command);
+        expect(task().messageId, original);
+      },
+    );
+
+    test('rerun respects the inclusive fixed context start', () async {
+      final before = await question('chat');
+      final start = await question('chat');
+      await chat.setConversationContextStart('chat', start);
+      const command =
+          'add --name Again --time 12:00 --run-mode rerun --target-message';
+      final rejected = await run('task $command $before', full: true);
+      expect(data(rejected)['status'], 'error', reason: rejected.content);
+      expect(scheduler.tasks, isEmpty);
+      await write('$command $start');
+      expect(task().messageId, start);
+    });
+
+    test('rerun target deleted while waiting for approval is rejected', () async {
+      final message = await question('chat');
+      final pending = run(
+        'task add --name Again --time 12:00 --run-mode rerun --target-message $message',
+      );
+      final request = await approvalFor(pending);
+      expect(request.arguments['schedule'], contains(message));
+      await chat.deleteMessage(message);
+      approvals.approve(request.toolCallId, conversationId: 'chat');
+      final failure = await pending;
+      expect(failure.content, contains('--target-message'));
+      expect(scheduler.tasks, isEmpty);
+    });
+
+    test(
+      'edits recheck an active target but missing targets can still be disabled and removed',
+      () async {
+        final other = await chat.createConversation(assistantId: aid);
+        final message = await question(other.id);
+        await write(
+          'add --name Again --time 08:00 --run-mode rerun --target-chat ${other.id} --target-message $message',
+        );
+        final pending = run('task set Again --time 09:00');
+        final request = await approvalFor(pending);
+        await chat.deleteMessage(message);
+        approvals.approve(request.toolCallId, conversationId: 'chat');
+        expect((await pending).content, contains('--target-message'));
+        expect(task().timeLabel, '08:00');
+        await write('disable Again');
+        expect(task().enabled, isFalse);
+        await write('remove Again');
+        expect(scheduler.tasks, isEmpty);
+      },
+    );
+
+    test(
+      'task model changes are ordered against disabling the same model and rechecked after approval',
+      () async {
+        const id = 'SiliconFlow';
+        final config = settings
+            .getProviderConfig(id)
+            .copyWith(enabled: true, models: ['writer', 'other']);
+        await settings.setProviderConfig(id, config);
+        const command =
+            'task add --name Brief --time 08:00 --prompt Hello --model $id::writer';
+        bool conflicts(String taskCommand, String change) {
+          final reads = AppCommand.access(
+            'kelivo $taskCommand',
+            resolve: service.schedulingNames,
+          );
+          return AppCommand.access(
+            'kelivo provider $change',
+            resolve: service.schedulingNames,
+          ).any((write) => reads.any(write.conflicts));
+        }
+
+        const disableModel = 'models disable $id --model writer';
+        expect(conflicts(command, disableModel), isTrue);
+        expect(conflicts(command, 'models disable $id --model other'), isFalse);
+        expect(conflicts('task enable Brief', 'enable $id'), isTrue);
+        expect(conflicts('task set Brief --time 10:00', disableModel), isTrue);
+        expect(conflicts('task disable Brief', disableModel), isFalse);
+        expect(conflicts('task set Brief --model ""', disableModel), isFalse);
+        final pending = run(command);
+        final request = await approvalFor(pending);
+        await settings.setProviderConfig(
+          id,
+          config.copyWith(disabledModels: {'writer'}),
+        );
+        approvals.approve(request.toolCallId, conversationId: 'chat');
+        expect((await pending).content, contains('enabled provider and model'));
+        expect(scheduler.tasks, isEmpty);
+        await settings.setProviderConfig(id, config);
+        await write(
+          'add --name Brief --time 08:00 --prompt Hello --model $id::writer --enabled false',
+        );
+        final enable = run('task enable Brief');
+        final approval = await approvalFor(enable);
+        await settings.setProviderConfig(
+          id,
+          config.copyWith(disabledModels: {'writer'}),
+        );
+        approvals.approve(approval.toolCallId, conversationId: 'chat');
+        expect((await enable).content, contains('enabled provider and model'));
+        expect(task().enabled, isFalse);
+      },
+    );
+  });
 
   test(
     'current conversation context pages, failed requests and body redaction',

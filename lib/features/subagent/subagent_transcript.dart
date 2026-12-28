@@ -1,5 +1,8 @@
 part of 'subagent_detail.dart';
 
+// The footer uses the same inset for its text, with the tap target in the gutter.
+const _transcriptPadding = EdgeInsets.symmetric(horizontal: 16);
+
 class _SubagentTranscript extends StatefulWidget {
   const _SubagentTranscript({
     super.key,
@@ -118,8 +121,16 @@ class _SubagentTranscriptState extends State<_SubagentTranscript> {
         if (_lastCount != total) {
           if (total < _lastCount) {
             _pages.clear();
-          } else if (_lastCount > 0 && _lastCount % _pageSize != 0) {
-            _refreshPage((_lastCount - 1) ~/ _pageSize);
+          } else if (_lastCount > 0) {
+            // Steering can finalize the last reply of a full page and start
+            // the next page without changing the task's running status.
+            final tail = (_lastCount - 1) ~/ _pageSize;
+            final messages = _pages[tail]?.messages;
+            if (messages == null ||
+                messages.length < _pageSize ||
+                messages.last.isStreaming) {
+              _refreshPage(tail);
+            }
           }
           _lastCount = total;
         }
@@ -143,15 +154,18 @@ class _SubagentTranscriptState extends State<_SubagentTranscript> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 brief,
-                ChatMessageWidget(
-                  message: message.copyWith(parts: attachments),
-                  embeddedTranscript: true,
-                  showTokenStats: false,
+                Padding(
+                  padding: _transcriptPadding,
+                  child: ChatMessageWidget(
+                    message: message.copyWith(parts: attachments),
+                    embeddedTranscript: true,
+                    showTokenStats: false,
+                  ),
                 ),
               ],
             );
           }
-          final bubble = _message(chat, message, last: i == total - 1);
+          final bubble = _message(chat, message);
           return i == 0 && savedBrief != null
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -221,8 +235,7 @@ class _SubagentTranscriptState extends State<_SubagentTranscript> {
     );
   }
 
-  Widget _message(ChatService chat, ChatMessage message, {required bool last}) {
-    final c = widget.child;
+  Widget _message(ChatService chat, ChatMessage message) {
     final actions = ChatActions.current;
     final stream = actions?.streamController;
     final savedSegments =
@@ -297,15 +310,14 @@ class _SubagentTranscriptState extends State<_SubagentTranscript> {
       valueListenable: live,
       builder: (_, value, footer) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [bubble(value), ?footer],
+        children: [
+          Padding(padding: _transcriptPadding, child: bubble(value)),
+          ?footer,
+        ],
       ),
       child: message.isStreaming
           ? null
-          : _TranscriptMessageFooter(
-              message: message,
-              duration: last ? (c.subagent?['durationMs'] as int? ?? 0) : 0,
-              tokens: last ? (c.subagent?['tokens'] as int? ?? 0) : 0,
-            ),
+          : _TranscriptMessageFooter(message: message),
     );
   }
 }

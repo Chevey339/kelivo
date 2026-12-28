@@ -1,4 +1,5 @@
 import 'creation_reference_actions.dart';
+import 'creation_video_reference.dart';
 import 'dart:async';
 import 'dart:ui';
 
@@ -145,11 +146,24 @@ class _CreationComposerState extends State<CreationComposer> {
     final maximum = role == null
         ? media.referenceLimitFor(id) - media.imageReferences(id).length
         : 1;
-    if (maximum <= 0) return;
+    final videoLimits = role == null
+        ? model.capabilities.videoReferences
+        : null;
+    final videoSlots =
+        (videoLimits?.count ?? 0) - media.videoReferences(id).length;
+    if (maximum <= 0 && videoSlots <= 0) return;
     await showCreationReferenceSources(
       context,
       desktop: widget.desktop,
       limit: maximum,
+      videoLimits: videoLimits,
+      videoSlots: videoSlots,
+      onVideos: (paths) {
+        if (!mounted || widget.topicId != id || model.key != media.model?.key) {
+          return;
+        }
+        unawaited(addCreationVideos(this.context, media, id, paths));
+      },
       frameRole: role,
       onSelected: (paths) {
         if (!mounted || widget.topicId != id || model.key != media.model?.key) {
@@ -393,6 +407,11 @@ class _CreationComposerState extends State<CreationComposer> {
     final references = state.imageReferences(widget.topicId);
     final frames = state.showsFrames(widget.topicId);
     final caps = model?.capabilities;
+    final videos = video && !frames
+        ? state.videoReferences(widget.topicId)
+        : const <MediaReference>[];
+    final videoLimits = caps?.videoReferences;
+    final videoError = state.videoReferenceError(widget.topicId);
     final layers = state.layersFor(widget.topicId);
     final countLabel = layers == null
         ? l10n.creationImagesCount(state.count)
@@ -487,19 +506,21 @@ class _CreationComposerState extends State<CreationComposer> {
                                 onAgain: () => _enhance(again: true),
                                 onApply: _applyEnhancement,
                               ),
-                            if (!frames && references.isNotEmpty)
+                            if (!frames &&
+                                (references.isNotEmpty || videos.isNotEmpty))
                               _ReferenceStrip(
                                 desktop: widget.desktop,
                                 video: video,
                                 references: references,
+                                videos: videos,
+                                videoLimits: videoLimits,
+                                videoError: videoError,
                                 limit: limit,
                                 model:
                                     model?.spec.displayName ??
                                     l10n.creationSelectModel,
-                                onRemove: (ref) => state.setReferences(
-                                  widget.topicId,
-                                  [...references]..remove(ref),
-                                ),
+                                onRemove: (ref) =>
+                                    state.removeReference(widget.topicId, ref),
                                 onAdd: (anchor) => _pickReferences(anchor),
                               ),
                             if (frames && caps != null)
@@ -641,10 +662,15 @@ class _CreationComposerState extends State<CreationComposer> {
                                       icon: LucideIcons.imagePlus,
                                       size: 17,
                                       minSize: 30,
-                                      tooltip: l10n.creationAddReference,
+                                      tooltip:
+                                          videoLimits != null && !videoFrames
+                                          ? l10n.creationAddMedia
+                                          : l10n.creationAddReference,
                                       enabled: videoFrames
                                           ? caps?.frameRoles.isNotEmpty == true
-                                          : references.length < limit,
+                                          : references.length < limit ||
+                                                videos.length <
+                                                    (videoLimits?.count ?? 0),
                                       onTap: () => _pickReferences(
                                         anchor,
                                         role: state.nextImageFrame(
@@ -837,7 +863,7 @@ class _CreationComposerState extends State<CreationComposer> {
                                         ),
                                       if (video &&
                                           caps != null &&
-                                          caps.usesReferenceImages &&
+                                          caps.usesReferences &&
                                           caps.frameRoles.isNotEmpty)
                                         _VideoImageUse(
                                           topicId: widget.topicId,
@@ -1196,6 +1222,12 @@ class _ModelOptionsState extends State<_ModelOptions> {
                                           model.capabilities.durations,
                                           l10n,
                                         ),
+                                      if (model.capabilities.videoReferences
+                                          case final limits?)
+                                        l10n.creationVideoLimit(
+                                          limits.count,
+                                          limits.seconds,
+                                        ),
                                       if (model
                                           .capabilities
                                           .usesReferenceImages)
@@ -1371,8 +1403,12 @@ class _ParameterOptions extends StatelessWidget {
         ],
         if (frames && caps != null && caps.frameRoles.isNotEmpty) ...[
           const SizedBox(height: 12),
-          if (caps.usesReferenceImages) ...[
-            Text(l10n.creationImageUse),
+          if (caps.usesReferences) ...[
+            Text(
+              caps.videoReferences == null
+                  ? l10n.creationImageUse
+                  : l10n.creationMediaUse,
+            ),
             const SizedBox(height: 6),
             _VideoImageUse(topicId: topicId),
           ] else
@@ -1659,13 +1695,18 @@ class _ReferenceStrip extends StatefulWidget {
     required this.desktop,
     required this.video,
     required this.references,
+    required this.videos,
+    required this.videoLimits,
+    required this.videoError,
     required this.limit,
     required this.model,
     required this.onRemove,
     required this.onAdd,
   });
   final bool desktop, video;
-  final List<MediaReference> references;
+  final List<MediaReference> references, videos;
+  final VideoReferenceLimits? videoLimits;
+  final VideoReferenceError? videoError;
   final int limit;
   final String model;
   final ValueChanged<MediaReference> onRemove;
@@ -1693,12 +1734,14 @@ class _ReferenceStripState extends State<_ReferenceStrip> {
     final limit = widget.limit;
     final desktop = widget.desktop;
     final left = limit - references.length;
-    final unavailable = limit == 0;
+    final unavailable = limit == 0 && references.isNotEmpty;
     final over = widget.video && left < 0;
+    final videoLimits = widget.videoLimits;
+    final videoError = widget.videoError;
     final style = TextStyle(
       fontSize: 11.5,
       height: 1.4,
-      color: unavailable || over
+      color: unavailable || over || videoError != null
           ? context.appColors.warning
           : cs.onSurface.withValues(alpha: .42),
     );
@@ -1765,8 +1808,17 @@ class _ReferenceStripState extends State<_ReferenceStrip> {
       tiles.add(more(count - visible + 1));
     }
     final summary = switch (true) {
+      _ when videoError != null => videoReferenceErrorMessage(
+        l10n,
+        videoError,
+        videoLimits,
+      ),
       _ when unavailable => l10n.creationReferenceUnsupported(widget.model),
       _ when over => l10n.creationReferenceLimitReached(limit),
+      _ when videoLimits != null => l10n.creationVideoLimit(
+        videoLimits.count,
+        videoLimits.seconds,
+      ),
       _ when !widget.video || left == 0 => l10n.creationReferenceSummary(
         count,
         limit,
@@ -1781,7 +1833,20 @@ class _ReferenceStripState extends State<_ReferenceStrip> {
         child: Row(
           children: [
             ...tiles,
-            if (references.length < limit)
+            for (final (index, ref) in widget.videos.indexed)
+              Padding(
+                key: ObjectKey(ref),
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: _ReferenceTile(
+                  references: widget.videos,
+                  index: index,
+                  desktop: desktop,
+                  unavailable: videoError != null,
+                  onRemove: () => widget.onRemove(ref),
+                ),
+              ),
+            if (references.length < limit ||
+                widget.videos.length < (videoLimits?.count ?? 0))
               Builder(
                 builder: (anchor) => CustomPaint(
                   foregroundPainter: _AddRefBorder(
@@ -1815,7 +1880,11 @@ class _ReferenceStripState extends State<_ReferenceStrip> {
                   Text(summary, style: style),
                   const SizedBox(height: 2),
                   Text(
-                    unavailable ? l10n.creationReferenceIgnored : widget.model,
+                    unavailable
+                        ? l10n.creationReferenceIgnored
+                        : videoLimits != null && count > 0
+                        ? l10n.creationReferenceSummary(count, limit)
+                        : widget.model,
                     style: style,
                   ),
                 ],
@@ -1850,6 +1919,8 @@ class _ReferenceTileState extends State<_ReferenceTile> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final ref = widget.references[widget.index];
+    final l = AppLocalizations.of(context)!;
     return Focus(
       onFocusChange: (f) => setState(() => _focused = f),
       child: MouseRegion(
@@ -1863,22 +1934,30 @@ class _ReferenceTileState extends State<_ReferenceTile> {
               fit: StackFit.expand,
               children: [
                 Semantics(
-                  button: true,
+                  button: !ref.isVideoLink,
                   label:
-                      '${AppLocalizations.of(context)!.creationReferenceImagesLabel} ${widget.index + 1}',
+                      '${ref.isVideo ? l.creationReferenceVideo : l.creationReferenceImagesLabel} ${widget.index + 1}',
                   child: IosCardPress(
-                    focusable: true,
+                    focusable: !ref.isVideoLink,
                     baseColor: Colors.transparent,
-                    onTap: () => ImageViewerPage(
-                      images: [for (final ref in widget.references) ref.path],
-                      initialIndex: widget.index,
-                      dismissOnTap: true,
-                      resolveLocalPath: SandboxPathResolver.resolveForIo,
-                    ).open(context),
-                    child: CreationFileImage(
-                      widget.references[widget.index].path,
-                      cacheWidth: 140,
-                    ),
+                    onTap: ref.isVideoLink
+                        ? null
+                        : ref.isVideo
+                        ? () => previewCreationVideo(context, ref)
+                        : () => ImageViewerPage(
+                            images: [
+                              for (final image in widget.references) image.path,
+                            ],
+                            initialIndex: widget.index,
+                            dismissOnTap: true,
+                            resolveLocalPath: SandboxPathResolver.resolveForIo,
+                          ).open(context),
+                    child: ref.isVideo
+                        ? ReferenceVideoCover(
+                            reference: ref,
+                            index: widget.index + 1,
+                          )
+                        : CreationFileImage(ref.path, cacheWidth: 140),
                   ),
                 ),
                 if (widget.unavailable)
@@ -1957,12 +2036,20 @@ class _VideoImageUse extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final caps = state.model!.capabilities;
     final frames = state.showsFrames(topicId);
+    final limits = caps.videoReferences;
+    final use = limits == null ? l.creationImageUse : l.creationMediaUse;
+    final videos = state.videoReferences(topicId).length;
     final retained = frames
-        ? state.imageReferences(topicId).length
+        ? state.imageReferences(topicId).length + videos
         : caps.frameRoles
               .where((role) => state.frame(topicId, role) != null)
               .length;
-    final referencesLabel = l.creationReferenceImagesLabel;
+    final referencesLabel = limits == null
+        ? l.creationReferenceImagesLabel
+        : l.creationReferenceMedia;
+    final kept = frames && videos > 0
+        ? l.creationKeptMedia(retained)
+        : l.creationKeptImageCount(retained);
     final hasLast = caps.frameRoles.contains(MediaReferenceRole.lastFrame);
     final framesLabel = hasLast
         ? l.creationFirstLastFrame
@@ -1974,7 +2061,7 @@ class _VideoImageUse extends StatelessWidget {
           ? l.creationFirstFrameRequired
           : l.creationFirstFrameOnly;
       return Tooltip(
-        message: l.creationImageUse,
+        message: use,
         child: Semantics(
           button: true,
           child: _ComposerChip(
@@ -1990,11 +2077,13 @@ class _VideoImageUse extends StatelessWidget {
               preferAbove: true,
               items: [
                 DesktopContextMenuItem(
-                  groupLabel: l.creationImageUse,
+                  groupLabel: use,
                   icon: LucideIcons.images,
                   label: referencesLabel,
                   subtitle: frames && retained > 0
-                      ? l.creationKeptImageCount(retained)
+                      ? kept
+                      : limits != null
+                      ? l.creationVideoLimit(limits.count, limits.seconds)
                       : l.creationModelReferenceLimit(
                           caps.referenceLimits(state.parameters).max,
                         ),
@@ -2004,9 +2093,7 @@ class _VideoImageUse extends StatelessWidget {
                 DesktopContextMenuItem(
                   icon: LucideIcons.film,
                   label: framesLabel,
-                  subtitle: !frames && retained > 0
-                      ? l.creationKeptImageCount(retained)
-                      : frameHint,
+                  subtitle: !frames && retained > 0 ? kept : frameHint,
                   checked: frames,
                   onTap: () => state.showFrames(topicId, true),
                 ),
@@ -2017,9 +2104,7 @@ class _VideoImageUse extends StatelessWidget {
       );
     }
     return Tooltip(
-      message: retained > 0
-          ? l.creationKeptImageCount(retained)
-          : l.creationImageUse,
+      message: retained > 0 ? kept : use,
       child: SlidingSegmentedTabs(
         fitLabels: true,
         selectedForegroundColor: Theme.of(context).colorScheme.primary,

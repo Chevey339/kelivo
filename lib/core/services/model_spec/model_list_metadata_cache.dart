@@ -10,6 +10,7 @@ import '../../models/model_spec.dart';
 import '../../models/media_creation.dart' show MediaMode;
 import '../../models/provider_oauth.dart';
 import '../../providers/settings_provider.dart';
+import '../media/media_model_overrides.dart';
 import '../media/tokendance_media_protocol.dart';
 import '../media/openrouter_media_catalog.dart';
 
@@ -24,12 +25,87 @@ typedef ModelListOutputs = ({
   bool decision,
   bool embedding,
 });
+
+/// Keep a value-equal, compact set in the metadata cache. Unknown endpoint
+/// types (e.g. image generation) do not advertise a chat protocol.
+class ChatEndpoints {
+  const ChatEndpoints._(this._bits, [this._groups]);
+  final int _bits;
+  final Map<String, int>? _groups;
+
+  /// An absent group must not inherit a declaration from a group that
+  /// happened to return a list, even if all successful lists agreed.
+  factory ChatEndpoints.forGroups(Map<String, ChatEndpoints> values) {
+    if (values.values.every((v) => v == none)) return none;
+    return ChatEndpoints._(0, {
+      for (final e in values.entries) e.key: e.value._bits,
+    });
+  }
+
+  ChatEndpoints forGroup(String id) =>
+      _groups == null ? this : ChatEndpoints._(_groups[id] ?? 0);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatEndpoints &&
+      other._bits == _bits &&
+      mapEquals(other._groups, _groups);
+  @override
+  int get hashCode => Object.hash(_bits, _groups?.length);
+
+  static const none = ChatEndpoints._(0);
+
+  factory ChatEndpoints.parse(Object? values) {
+    if (values is! List) return none;
+    var mask = 0;
+    for (final value in values) {
+      final protocol = value == 'openai-response'
+          ? ChatProtocol.responses
+          : ChatProtocol.parse(value);
+      if (protocol != null) mask |= 1 << protocol.index;
+    }
+    return mask == 0 ? none : ChatEndpoints._(mask);
+  }
+
+  bool supports(ChatProtocol protocol) => _bits & (1 << protocol.index) != 0;
+  Object toJson() => _groups == null
+      ? _names
+      : {
+          for (final entry in _groups.entries)
+            entry.key: ChatEndpoints._(entry.value)._names,
+        };
+  List<String> get _names => [
+    for (final p in ChatProtocol.values)
+      if (supports(p)) p.name,
+  ];
+
+  ChatProtocol? suggested(String upstream, ChatProtocol fallback) {
+    if (this == none) return null;
+    final family = upstream.toLowerCase().split('/').last;
+    final native = family.startsWith('claude-')
+        ? ChatProtocol.anthropic
+        : family.startsWith('gemini-')
+        ? ChatProtocol.gemini
+        : null;
+    if (native != null && supports(native)) {
+      return native == fallback ? null : native;
+    }
+    if (supports(fallback)) return null;
+    if (_bits == 1 << ChatProtocol.responses.index) {
+      return ChatProtocol.responses;
+    }
+    return null;
+  }
+}
+
 typedef ModelListMetadata = ({
+  ChatEndpoints endpoints,
   ModelListOutputs? catalogOutputs,
   int? contextWindow,
   int? maxOutput,
   ModelPricing? pricing,
   TokenDanceMediaProtocol? mediaProtocol,
+  MediaApiProtocol? relayVideo,
   OpenRouterMediaModel? openRouterMedia,
 });
 
@@ -82,7 +158,11 @@ class ModelListMetadataCache extends ChangeNotifier {
     };
   }
 
-  Future<ModelListRefresh> startRefresh(ProviderConfig cfg) async {
+  Future<ModelListRefresh> startRefresh(
+    ProviderConfig cfg, {
+    bool Function()? preserveMissing,
+    Map<String, ChatEndpoints>? declarations,
+  }) async {
     final provider = _providers.putIfAbsent(cfg.id, _ProviderModels.new);
     final request = ++provider.started;
     final scope = _scope(cfg);
@@ -104,8 +184,13 @@ class ModelListMetadataCache extends ChangeNotifier {
         final metadata = parseModelListMetadata(
           row.json,
           modelId: id,
+          advertisedChat: declarations?[id],
           host: host,
           pricingPerToken: pricingPerToken,
+          relayVideo: MediaApiProtocol.advertisedRelayVideo(
+            id,
+            row.json['supported_endpoint_types'],
+          ),
           advertisedProtocol: TokenDanceMediaProtocol.isHost(host)
               ? TokenDanceMediaProtocol.advertised(
                   id.toLowerCase(),
@@ -117,6 +202,14 @@ class ModelListMetadataCache extends ChangeNotifier {
               : null,
         );
         entries.putIfAbsent(id, () => metadata);
+      }
+      if (preserveMissing?.call() == true && provider.scope == scope) {
+        final configured = cfg.models.map(cfg.upstreamId).toSet();
+        for (final old in provider.exact.entries) {
+          if (configured.contains(old.key)) {
+            entries.putIfAbsent(old.key, () => old.value);
+          }
+        }
       }
       if (provider.replace(scope, entries)) {
         _notifyChanged();
@@ -150,6 +243,8 @@ class ModelListMetadataCache extends ChangeNotifier {
       if (raw == null) return;
       final data = jsonDecode(raw);
       if (data is! Map) return;
+      final mediaProtocols = TokenDanceMediaProtocol.values.asNameMap();
+      final videoProtocols = MediaApiProtocol.values.asNameMap();
       var changed = false;
       for (final provider in data.entries) {
         final id = provider.key;
@@ -161,12 +256,20 @@ class ModelListMetadataCache extends ChangeNotifier {
         final entries = <String, ModelListMetadata?>{};
         for (final model in models.entries) {
           if (model.key is! String || model.value is! Map) continue;
+          final fields = model.value as Map;
+          final endpoints = fields['supported_endpoint_types'];
           entries[model.key as String] = parseModelListMetadata(
-            model.value as Map,
-            advertisedProtocol: TokenDanceMediaProtocol.values
-                .asNameMap()[(model.value as Map)['media_protocol']],
+            fields,
+            advertisedChat: endpoints is Map
+                ? ChatEndpoints.forGroups({
+                    for (final e in endpoints.entries)
+                      e.key as String: ChatEndpoints.parse(e.value),
+                  })
+                : null,
+            advertisedProtocol: mediaProtocols[fields['media_protocol']],
+            relayVideo: videoProtocols[fields['relay_video']],
             openRouterMedia: OpenRouterMediaModel.fromJson(
-              (model.value as Map)['openrouter_media'],
+              fields['openrouter_media'],
             ),
           );
         }
@@ -202,6 +305,9 @@ class ModelListMetadataCache extends ChangeNotifier {
               'models': {
                 for (final entry in provider.value.exact.entries)
                   entry.key: {
+                    if (entry.value?.endpoints case final endpoints?
+                        when endpoints != ChatEndpoints.none)
+                      'supported_endpoint_types': endpoints.toJson(),
                     if (entry.value?.contextWindow case final context?)
                       'context_window': context,
                     if (entry.value?.maxOutput case final output?)
@@ -218,6 +324,8 @@ class ModelListMetadataCache extends ChangeNotifier {
                       ],
                     if (entry.value?.mediaProtocol case final protocol?)
                       'media_protocol': protocol.name,
+                    if (entry.value?.relayVideo case final protocol?)
+                      'relay_video': protocol.name,
                     if (entry.value?.openRouterMedia case final media?)
                       'openrouter_media': media.toJson(),
                   },
@@ -240,15 +348,15 @@ class ModelListMetadataCache extends ChangeNotifier {
 
   static String _hashScope(ProviderConfig cfg) {
     final oauth = cfg.oauthProvider;
-    final vertex = oauth == null && cfg.vertexAI == true;
+    final vertex =
+        oauth == null &&
+        cfg.kind == ProviderKind.google &&
+        cfg.vertexAI == true;
     final identity = oauth != null
         ? [oauth.name, oauth.baseUrl, cfg.oauthCredentials?.sessionId]
         : [
-            ProviderConfig.classify(
-              cfg.id,
-              explicitType: cfg.providerType,
-            ).name,
-            cfg.baseUrl.trim(),
+            (cfg.modelListOrigin?.kind ?? cfg.kind).name,
+            (cfg.modelListOrigin?.baseUrl ?? cfg.baseUrl).trim(),
             vertex,
             if (vertex) ...[cfg.projectId, cfg.location],
           ];
@@ -372,9 +480,13 @@ ModelListMetadata? parseModelListMetadata(
   String? modelId,
   String? host,
   bool pricingPerToken = false,
+  ChatEndpoints? advertisedChat,
   TokenDanceMediaProtocol? advertisedProtocol,
+  MediaApiProtocol? relayVideo,
   OpenRouterMediaModel? openRouterMedia,
 }) {
+  final endpoints =
+      advertisedChat ?? ChatEndpoints.parse(row['supported_endpoint_types']);
   final outputs = _catalogOutputs(row, modelId, host, openRouterMedia);
   final top = row['top_provider'];
   final limit = row['limit'];
@@ -415,18 +527,22 @@ ModelListMetadata? parseModelListMetadata(
         perToken: pricingPerToken,
       ) ??
       _price(cost is Map ? cost['output'] : null);
-  if (outputs == null &&
+  if (endpoints == ChatEndpoints.none &&
+      outputs == null &&
       contextWindow == null &&
       maxOutput == null &&
       inputPrice == null &&
       outputPrice == null &&
       advertisedProtocol == null &&
+      relayVideo == null &&
       openRouterMedia == null) {
     return null;
   }
   return (
+    endpoints: endpoints,
     catalogOutputs: outputs,
     mediaProtocol: advertisedProtocol,
+    relayVideo: relayVideo,
     openRouterMedia: openRouterMedia,
     contextWindow: contextWindow,
     maxOutput: maxOutput,

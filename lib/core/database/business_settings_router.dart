@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import '../models/assistant.dart';
 import '../models/backup_encryption_algorithm.dart';
 import '../models/provider_balance_refresh_interval.dart';
+import '../models/provider_quota_source.dart';
 import '../models/world_book_grouping.dart';
 import 'business_data.dart';
 
@@ -20,6 +21,7 @@ enum BusinessKeyDisposition {
 final class BusinessKeyRegistry {
   BusinessKeyRegistry._();
 
+  static const quotaRemainingKey = 'provider_quota_remaining_v1';
   static const balanceRefreshIntervalKey = 'balance_refresh_interval_v1';
   static const balanceRefreshOnReplyKey = 'balance_refresh_on_reply_v1';
   static const appControlReceiptKey = 'app_control_receipt_key_v1';
@@ -52,7 +54,10 @@ final class BusinessKeyRegistry {
   static const macosDockIconFollowsAppearanceKey =
       'macos_dock_icon_follows_appearance_v1';
 
+  static const archiveRetentionKey = 'chat_archive_retention_days_v1';
+
   static const localOnlyKeys = <String>{
+    archiveRetentionKey,
     'window_width_v1',
     'window_height_v1',
     'window_pos_x_v1',
@@ -113,6 +118,7 @@ final class BusinessKeyRegistry {
     'provider_group_map_v1',
     'provider_group_collapsed_v1',
     'provider_ungrouped_position_v1',
+    quotaRemainingKey,
     balanceRefreshIntervalKey,
     balanceRefreshOnReplyKey,
     'assistant_tag_map_v1',
@@ -137,6 +143,7 @@ final class BusinessKeyRegistry {
     'tts_engine_v1',
     'tts_language_v1',
     'tts_cache_network_audio_for_replay_v1',
+    'tts_show_regenerate_speech_v1',
     'asr_services_v1',
     'asr_selected_service_id_v1',
     'webdav_config_v1',
@@ -684,6 +691,7 @@ final class BusinessSettingsRouter {
             'clientCertificateId',
             'avatarType',
             'avatarValue',
+            'balanceMode',
             'balanceApiPath',
             'balanceResultPath',
             'balanceMethod',
@@ -704,7 +712,13 @@ final class BusinessSettingsRouter {
             'claudePromptCachingEnabled',
           },
           numbers: const {'priceRate', 'topUpRate'},
-          lists: const {'models', 'apiKeys', 'customHeaders', 'customBody'},
+          lists: const {
+            'models',
+            'keyGroups',
+            'apiKeys',
+            'customHeaders',
+            'customBody',
+          },
           objectLists: const {'balanceHeaders'},
           maps: const {
             'modelOverrides',
@@ -958,6 +972,10 @@ final class BusinessSettingsRouter {
     BusinessEntityKind kind,
     Map<String, Object?> payload,
   ) {
+    final mode = payload['balanceMode'];
+    if (mode != null && !BalanceMode.values.any((item) => item.name == mode)) {
+      throw const FormatException('Invalid quota query mode');
+    }
     final balanceMethod = payload['balanceMethod'];
     if (balanceMethod != null &&
         balanceMethod != 'GET' &&
@@ -1002,11 +1020,24 @@ final class BusinessSettingsRouter {
         throw const FormatException('Invalid OAuth credentials');
       }
     }
+    for (final group in _mappedObjects(payload['keyGroups'])) {
+      _validateKnownFields(
+        kind,
+        group,
+        strings: const {'id', 'name'},
+        booleans: const {'enabled'},
+      );
+      final rate = group['priceRate'];
+      if (group['id'] is! String ||
+          (rate != null && (rate is! num || !rate.isFinite || rate < 0))) {
+        throw const FormatException('Invalid API key group');
+      }
+    }
     for (final child in _mappedObjects(payload['apiKeys'])) {
       _validateKnownFields(
         kind,
         child,
-        strings: const {'id', 'key', 'name', 'status', 'lastError'},
+        strings: const {'id', 'key', 'name', 'groupId', 'status', 'lastError'},
         booleans: const {'isEnabled'},
         integers: const {
           'priority',
@@ -1377,7 +1408,9 @@ final class BusinessSettingsRouter {
   static Object _validatePreferenceValue(String key, Object value) {
     if (key == BusinessKeyRegistry.balanceRefreshIntervalKey &&
             !isBalanceRefreshInterval(value) ||
-        key == BusinessKeyRegistry.balanceRefreshOnReplyKey && value is! bool) {
+        (key == BusinessKeyRegistry.balanceRefreshOnReplyKey ||
+                key == BusinessKeyRegistry.quotaRemainingKey) &&
+            value is! bool) {
       throw FormatException(key);
     }
     if (value is bool || value is int || value is double || value is String) {

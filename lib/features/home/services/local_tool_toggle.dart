@@ -148,8 +148,7 @@ Future<void> setLocalToolEnabled(
     return;
   }
 
-  if ((toolId == LocalToolNames.calendarQuery ||
-          toolId == LocalToolNames.calendarCreate) &&
+  if (LocalToolNames.calendarTools.contains(toolId) &&
       DeviceLocalTools.calendarSupported) {
     final granted = await DeviceLocalTools.hasCalendarPermission();
     if (!granted) {

@@ -22,6 +22,7 @@ import 'adapters/fal_media.dart';
 import 'adapters/gemini_images.dart';
 import 'adapters/google_media_route.dart';
 import 'adapters/kling_gateway.dart';
+import 'adapters/kling_video.dart';
 import 'adapters/minimax_video.dart';
 import 'adapters/openai_images.dart';
 import 'adapters/openai_videos.dart';
@@ -40,33 +41,41 @@ import 'tokendance_media_protocol.dart';
 class MediaAdapterResolver {
   const MediaAdapterResolver();
 
-  static String? protocolName(MediaAdapter? adapter, String modelId) =>
-      switch (adapter) {
-        OpenAiVideosAdapter() => 'OpenAI Videos',
-        OpenAiImagesAdapter() => MediaApiProtocol.openAiImage.label,
-        ChatCompletionImagesAdapter() => MediaApiProtocol.chatImage.label,
-        ArkImagesAdapter() => MediaApiProtocol.arkImage.label,
-        ArkVideoAdapter() => MediaApiProtocol.arkVideo.label,
-        GeminiImagesAdapter()
-            when GeminiImagesAdapter.isImagen(geminiMediaName(modelId)) =>
-          'Imagen predict',
-        GeminiImagesAdapter() => MediaApiProtocol.geminiImage.label,
-        GeminiOmniVideoAdapter() => MediaApiProtocol.geminiVideo.label,
-        VeoVideoAdapter() => 'Google Veo',
-        DashScopeImagesAdapter() || DashScopeVideoAdapter() => 'DashScope',
-        ModelScopeImagesAdapter() || ModelScopeVideoAdapter() => 'ModelScope',
-        SiliconFlowImagesAdapter() ||
-        SiliconFlowVideoAdapter() => 'SiliconFlow',
-        NewApiVideoAdapter() => MediaApiProtocol.newApiVideo.label,
-        OpenRouterMediaAdapter() => 'OpenRouter',
-        ReplicateMediaAdapter() => 'Replicate',
-        FalMediaAdapter() => 'fal',
-        KlingGatewayAdapter() => 'Kling',
-        MiniMaxVideoAdapter() => 'MiniMax',
-        ZaiImagesAdapter() || ZaiVideoAdapter() => 'Z.AI',
-        XaiImageAdapter() || XaiVideoAdapter() => 'xAI',
-        _ => null,
-      };
+  static const _relayVideos = <MediaApiProtocol, MediaAdapter>{
+    MediaApiProtocol.klingVideo: KlingVideoAdapter(),
+    MediaApiProtocol.miniMaxVideo: MiniMaxVideoAdapter.relay(),
+  };
+
+  static String? protocolName(
+    MediaAdapter? adapter,
+    String modelId,
+  ) => switch (adapter) {
+    OpenAiVideosAdapter() => 'OpenAI Videos',
+    OpenAiImagesAdapter() => MediaApiProtocol.openAiImage.label,
+    ChatCompletionImagesAdapter() => MediaApiProtocol.chatImage.label,
+    ArkImagesAdapter() => MediaApiProtocol.arkImage.label,
+    ArkVideoAdapter() => MediaApiProtocol.arkVideo.label,
+    GeminiImagesAdapter()
+        when GeminiImagesAdapter.isImagen(geminiMediaName(modelId)) =>
+      'Imagen predict',
+    GeminiImagesAdapter() => MediaApiProtocol.geminiImage.label,
+    GeminiOmniVideoAdapter() => MediaApiProtocol.geminiVideo.label,
+    VeoVideoAdapter() => 'Google Veo',
+    DashScopeImagesAdapter() || DashScopeVideoAdapter() => 'DashScope',
+    ModelScopeImagesAdapter() || ModelScopeVideoAdapter() => 'ModelScope',
+    SiliconFlowImagesAdapter() || SiliconFlowVideoAdapter() => 'SiliconFlow',
+    NewApiVideoAdapter() => MediaApiProtocol.newApiVideo.label,
+    OpenRouterMediaAdapter() => 'OpenRouter',
+    ReplicateMediaAdapter() => 'Replicate',
+    FalMediaAdapter() => 'fal',
+    KlingGatewayAdapter() => 'Kling',
+    KlingVideoAdapter() => MediaApiProtocol.klingVideo.label,
+    MiniMaxVideoAdapter(apiPath: null) => MediaApiProtocol.miniMaxVideo.label,
+    MiniMaxVideoAdapter() => 'MiniMax',
+    ZaiImagesAdapter() || ZaiVideoAdapter() => 'Z.AI',
+    XaiImageAdapter() || XaiVideoAdapter() => 'xAI',
+    _ => null,
+  };
 
   MediaAdapter? resolve(
     ProviderConfig provider,
@@ -120,6 +129,8 @@ class MediaAdapterResolver {
         MediaApiProtocol.modelScopeVideo => const ModelScopeVideoAdapter(),
         MediaApiProtocol.openAiVideo => const OpenAiVideosAdapter(),
         MediaApiProtocol.newApiVideo => const NewApiVideoAdapter(),
+        MediaApiProtocol.klingVideo ||
+        MediaApiProtocol.miniMaxVideo => _relayVideos[selected],
         MediaApiProtocol.auto => null,
       };
     }
@@ -271,9 +282,11 @@ class MediaAdapterResolver {
       return GeminiImagesAdapter(compatibleBase: kind != ProviderKind.google);
     }
     if (video) {
-      return host.isNotEmpty && host != 'api.openai.com'
-          ? const OpenAiVideosAdapter()
-          : null;
+      if (host.isEmpty || host == 'api.openai.com') return null;
+      final relay = ModelListMetadataCache.instance
+          .lookup(provider, upstream)
+          ?.relayVideo;
+      return _relayVideos[relay] ?? const OpenAiVideosAdapter();
     }
     if (modelId != null) {
       final resolved = ModelSpecResolver.instance.resolve(provider, modelId);
@@ -330,6 +343,11 @@ class MediaAdapterResolver {
       modelId: modelId,
       protocol: protocol,
     );
+    if (adapter
+        case KlingVideoAdapter() || MiniMaxVideoAdapter(apiPath: null)) {
+      final id = apiModelId(provider, modelId);
+      return _relayVideos[MediaApiProtocol.knownRelayVideo(id)] == adapter;
+    }
     final host = Uri.tryParse(provider.baseUrl)?.host;
     if (TokenDanceMediaProtocol.isHost(host)) {
       return adapter != null;

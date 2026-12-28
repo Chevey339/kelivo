@@ -170,6 +170,14 @@ are passed as actual model image input through the existing typed tool-result
 path, including conversation replay. Image and CSS viewport dimensions accompany
 screenshots so coordinate actions can be mapped correctly.
 
+When a site returns an HTTP error document, it remains available for inspection
+and manual input. Once the WebView reports the status for that document,
+navigation waits report `browser_http_error` and the tool includes
+`page.http_status`. On Windows, use `wait_until=load` to wait for the final
+status. Earlier stages can finish before WebView2 reports it. Connection
+failures and explicitly empty error responses keep the retry screen.
+Blocking a child frame leaves the parent page visible.
+
 Takeover, or touching a page while automation is active, invalidates queued
 Agent work. Resume is explicit. Cancellation cannot reverse a web request or
 script that has already run; such operations report an unknown outcome. Website

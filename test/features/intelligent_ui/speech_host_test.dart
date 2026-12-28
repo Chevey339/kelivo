@@ -14,6 +14,7 @@ import 'package:Kelivo/features/intelligent_ui/host/ui_runtime_registry.dart';
 import 'package:Kelivo/features/intelligent_ui/runtime/ui_surface_controller.dart';
 import 'package:Kelivo/features/intelligent_ui/runtime/ui_surface_state.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/widgets/snackbar.dart';
 import '../../support/business_test_harness.dart';
 
 const _body = r'''ui 1 catalog "kelivo.native/1"
@@ -27,16 +28,20 @@ literal = Text(text="-3 `kept` *plain*")
 class _Speech extends TtsProvider {
   _Speech() : super(preferences: createBusinessTestPreferences());
   final calls = <(String, bool, bool)>[];
+  final targets = <(String?, bool)>[];
   @override
   bool get isAvailable => true;
   @override
   Future<void> speak(
     String text, {
+    String? messageId,
+    bool regenerate = false,
     bool flush = true,
     bool waitForCompletion = true,
     bool plainText = false,
   }) async {
     calls.add((text, plainText, waitForCompletion));
+    targets.add((messageId, regenerate));
   }
 }
 
@@ -101,13 +106,27 @@ void main() {
       expect(speech.calls.last.$1, speech.calls.first.$1);
       expect(speech.calls.last.$2, isTrue);
       expect(speech.calls.last.$3, isFalse);
+      await controller.speakMessage(message, regenerate: true);
+      expect(speech.calls.last, speech.calls.first);
+      expect(speech.targets, [('r', false), ('r', false), ('r', true)]);
       speech.calls.clear();
       final old = controller.speakMessage(message);
       final newest = controller.speakMessage(
         message.copyWith(content: 'Newest answer'),
       );
       await Future.wait([old, newest]);
-      expect(speech.calls, [('Newest answer', false, true)]);
+      expect(speech.calls, [('Newest answer', true, true)]);
+      await controller.speakMessage(
+        message.copyWith(content: '```dart\nprint(1);\n```'),
+        regenerate: true,
+      );
+      expect(speech.calls, hasLength(1));
+      expect(
+        AppSnackBarManager().activeToasts.single.notification.message,
+        AppLocalizations.of(key.currentContext!)!.ttsNoReadableText,
+      );
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       stop();
       registry.dispose();

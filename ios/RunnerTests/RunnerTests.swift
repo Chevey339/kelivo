@@ -159,6 +159,40 @@ final class IosSelectionMenuTests: XCTestCase {
   }
 }
 
+private final class TestContinuedTask: NSObject, ContinuedTask {
+  let progress = Progress(totalUnitCount: 0)
+  var expirationHandler: (() -> Void)?
+  var completions: [Bool] = []
+  var title = ""
+  var subtitle = ""
+
+  func updateTitle(_ title: String, subtitle: String) {
+    self.title = title
+    self.subtitle = subtitle
+  }
+
+  func setTaskCompleted(success: Bool) { completions.append(success) }
+}
+
+@MainActor
+private final class TestContinuedScheduler: ContinuedTaskScheduling {
+  var launch: ((ContinuedTask) -> Void)?
+  var registrations = 0
+  var submissions = 0
+  var reject = false
+
+  func register(_ launch: @escaping (ContinuedTask) -> Void) -> Bool {
+    registrations += 1
+    self.launch = launch
+    return true
+  }
+
+  func submit(title: String, subtitle: String, rejected: @escaping @MainActor (Error) -> Void) {
+    submissions += 1
+    if reject { rejected(NSError(domain: "test", code: 4)) }
+  }
+}
+
 private final class BackgroundTestMessenger: NSObject, FlutterBinaryMessenger {
   func send(onChannel channel: String, message: Data?) {}
   func send(onChannel channel: String, message: Data?, binaryReply callback: FlutterBinaryReply?) { callback?(nil) }
@@ -398,6 +432,177 @@ class RunnerTests: XCTestCase {
   private func backgroundSnapshot(_ revision: Int, _ ids: [String], enabled: Bool = false, live: Bool = false) -> [String: Any] {
     ["revision": revision, "settings": ["iosEnabled": enabled, "liveActivitiesEnabled": live],
      "tasks": ids.map { ["id": $0, "conversationId": "chat-\($0)", "startedAt": 1_700_000_000_000] as [String: Any] }]
+  }
+
+  @MainActor
+  func testContinuedProcessingRequiresOptInAndAnActualGrant() async throws {
+    let permitted = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String])
+    let bundle = try XCTUnwrap(Bundle.main.bundleIdentifier)
+    XCTAssertTrue(permitted.contains(bundle + ".continued.*"))
+    let scheduler = TestContinuedScheduler()
+    let handler = MobileBackgroundHandler(scheduler: scheduler)
+    defer { handler.prepareForTermination() }
+    var covered: [Bool] = []
+    handler.onContinuedProcessingChanged = { covered.append($0) }
+    var snapshot = backgroundSnapshot(1, ["chat"])
+    snapshot["tasks"] = [["id": "chat", "continuedProgress": 0]]
+    _ = await backgroundCall(handler, "sync", snapshot)
+    XCTAssertEqual(scheduler.registrations, 0)
+    snapshot["settings"] = ["continuedProcessingEnabled": true]
+    snapshot["revision"] = 2
+    let pending = await backgroundCall(handler, "sync", snapshot) as! [String: Any]
+    XCTAssertEqual(pending["continuedProcessingSupported"] as? Bool, true)
+    XCTAssertEqual(pending["continuedProcessingActive"] as? Bool, false)
+    XCTAssertEqual(pending["backgroundTaskActive"] as? Bool, true)
+    XCTAssertTrue(covered.isEmpty)
+    XCTAssertEqual(scheduler.submissions, 1)
+
+    let grant = TestContinuedTask()
+    scheduler.launch?(grant)
+    let running = await backgroundCall(handler, "getStatus") as! [String: Any]
+    XCTAssertEqual(running["continuedProcessingActive"] as? Bool, true)
+    XCTAssertEqual(running["backgroundTaskActive"] as? Bool, false)
+    XCTAssertEqual(covered, [true])
+    let disabled = await backgroundCall(handler, "sync", backgroundSnapshot(3, ["chat"], enabled: true)) as! [String: Any]
+    XCTAssertEqual(disabled["continuedProcessingActive"] as? Bool, false)
+    XCTAssertEqual(disabled["backgroundTaskActive"] as? Bool, true)
+    XCTAssertEqual(covered, [true, false])
+    XCTAssertEqual(grant.completions, [true])
+    XCTAssertNil(grant.expirationHandler)
+  }
+
+  @MainActor
+  func testContinuedProcessingPreservesConcurrentLocationConsumer() async throws {
+    let authorization = CLLocationManager().authorizationStatus
+    guard authorization == .authorizedAlways || authorization == .authorizedWhenInUse else {
+      throw XCTSkip("Requires existing location authorization")
+    }
+    let scheduler = TestContinuedScheduler()
+    let handler = MobileBackgroundHandler(scheduler: scheduler)
+    handler.configure(messenger: BackgroundTestMessenger())
+    defer { handler.prepareForTermination() }
+    let chat: [String: Any] = ["id": "chat", "continuedProgress": 0]
+    let video: [String: Any] = ["id": "video"]
+    let settings = ["iosEnabled": true, "continuedProcessingEnabled": true, "locationEnabled": true]
+    _ = await backgroundCall(handler, "sync", ["revision": 1, "tasks": [chat], "settings": settings])
+    let task = TestContinuedTask()
+    scheduler.launch?(task)
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    await Task.yield()
+    let onlyChat = await backgroundCall(handler, "getStatus") as! [String: Any]
+    XCTAssertEqual(onlyChat["locationActive"] as? Bool, false)
+    let both = await backgroundCall(handler, "sync", ["revision": 2, "tasks": [chat, video], "settings": settings]) as! [String: Any]
+    XCTAssertEqual(both["continuedProcessingActive"] as? Bool, true)
+    XCTAssertEqual(both["locationActive"] as? Bool, true)
+    let videoOnly = await backgroundCall(handler, "sync", ["revision": 3, "tasks": [video], "settings": settings]) as! [String: Any]
+    XCTAssertEqual(task.completions, [true])
+    XCTAssertEqual(videoOnly["locationActive"] as? Bool, true)
+  }
+
+  @MainActor
+  func testContinuedProcessingRejectsLateGrantsAndNeverRegistersTwice() {
+    let scheduler = TestContinuedScheduler()
+    let controller = ContinuedProcessing(scheduler: scheduler)
+    let chat = BackgroundGenerationTask(["id": "a", "continuedProgress": 0])
+    controller.sync([chat], tasksLabel: "Tasks", success: true)
+    controller.requestIfNeeded(foreground: false)
+    XCTAssertEqual(scheduler.registrations, 0)
+    scheduler.reject = true
+    controller.requestIfNeeded(foreground: true)
+    controller.requestIfNeeded(foreground: true)
+    XCTAssertEqual(scheduler.submissions, 1)
+    XCTAssertFalse(controller.active)
+    controller.finish(success: true)
+
+    scheduler.reject = false
+    controller.sync([chat], tasksLabel: "Tasks", success: true)
+    controller.requestIfNeeded(foreground: true)
+    controller.finish(success: false)
+    let late = TestContinuedTask()
+    controller.sync([chat], tasksLabel: "Tasks", success: true)
+    controller.requestIfNeeded(foreground: true)
+    scheduler.launch?(late)
+    XCTAssertEqual(late.completions, [false])
+    XCTAssertFalse(controller.active)
+    controller.requestIfNeeded(foreground: true)
+    let current = TestContinuedTask()
+    scheduler.launch?(current)
+    XCTAssertTrue(controller.active)
+    controller.finish(success: true)
+    controller.finish(success: false)
+    XCTAssertEqual(current.completions, [true])
+    XCTAssertEqual(current.progress.fractionCompleted, 1)
+    XCTAssertEqual(scheduler.registrations, 1)
+    XCTAssertEqual(scheduler.submissions, 3)
+  }
+
+  @MainActor
+  func testContinuedProcessingSpansWorkersAndReportWithoutAnotherSubmission() {
+    let scheduler = TestContinuedScheduler()
+    let controller = ContinuedProcessing(scheduler: scheduler)
+    let parent = BackgroundGenerationTask(["id": "parent", "continuedProgress": 0])
+    let report = BackgroundGenerationTask(["id": "report", "continuedProgress": 0])
+    controller.sync([parent], tasksLabel: "Tasks", success: true)
+    controller.requestIfNeeded(foreground: true)
+    let grant = TestContinuedTask()
+    scheduler.launch?(grant)
+    controller.sync([], batches: ["batch"], tasksLabel: "Tasks", working: "Working", success: true)
+    XCTAssertTrue(controller.active)
+    XCTAssertEqual(grant.subtitle, "Working")
+    controller.sync([report], tasksLabel: "Tasks", success: true)
+    controller.requestIfNeeded(foreground: false)
+    XCTAssertTrue(controller.active)
+    XCTAssertEqual(scheduler.submissions, 1)
+    controller.sync([], tasksLabel: "Tasks", success: true)
+    XCTAssertEqual(grant.completions, [true])
+  }
+
+  @MainActor
+  func testContinuedProgressAndStopOnlyCoverParticipatingRuns() async {
+    let scheduler = TestContinuedScheduler()
+    let controller = ContinuedProcessing(scheduler: scheduler)
+    let a = BackgroundGenerationTask(["id": "a", "title": "Chat", "continuedProgress": 0])
+    let b = BackgroundGenerationTask(["id": "b", "title": "Private", "detail": "shell", "continuedProgress": 1])
+    let other = BackgroundGenerationTask(["id": "scheduled"])
+    controller.sync([a, b, other], tasksLabel: "Tasks", success: true)
+    controller.requestIfNeeded(foreground: true)
+    let task = TestContinuedTask()
+    scheduler.launch?(task)
+    XCTAssertEqual(task.title, "2 Tasks")
+    let progress = task.progress.completedUnitCount
+    controller.sync([a, b, other], tasksLabel: "Tasks", success: true)
+    XCTAssertEqual(task.progress.completedUnitCount, progress)
+    controller.sync([b, other], tasksLabel: "Tasks", success: true)
+    XCTAssertEqual(task.subtitle, "shell")
+    let privateB = BackgroundGenerationTask(["id": "b", "title": "Kelivo", "detail": "Working", "continuedProgress": 2])
+    controller.sync([privateB, other], tasksLabel: "Tasks", success: true)
+    XCTAssertEqual(task.title, "Kelivo")
+    XCTAssertEqual(task.subtitle, "Working")
+    XCTAssertGreaterThan(task.progress.completedUnitCount, progress)
+    let stopped = expectation(description: "system stop")
+    controller.onInterruption = { ids in
+      XCTAssertEqual(ids, ["b"])
+      XCTAssertTrue(task.completions.isEmpty)
+      XCTAssertTrue(controller.needsAssertion)
+      stopped.fulfill()
+    }
+    let expire = task.expirationHandler
+    expire?()
+    await fulfillment(of: [stopped], timeout: 2)
+    controller.requestIfNeeded(foreground: true)
+    XCTAssertEqual(scheduler.submissions, 1)
+    XCTAssertEqual(task.completions, [false])
+    XCTAssertNil(task.expirationHandler)
+    controller.sync([privateB, a, other], tasksLabel: "Tasks", success: false)
+    controller.requestIfNeeded(foreground: true)
+    let next = TestContinuedTask()
+    scheduler.launch?(next)
+    XCTAssertEqual(next.title, "Chat")
+    expire?()
+    await Task.yield()
+    XCTAssertTrue(controller.active)
+    controller.finish(success: false)
+    XCTAssertEqual(next.completions, [false])
   }
 
   @MainActor
@@ -690,4 +895,73 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(asleep["duration_minutes"])
   }
 
+}
+
+final class CalendarEventEditorTests: XCTestCase {
+  private let calendar = DeviceToolsSupport.isoCalendar()
+  private let store = EKEventStore()
+
+  private func makeEvent() throws -> EKEvent {
+    let event = EKEvent(eventStore: store)
+    event.title = "Original"
+    event.startDate = try XCTUnwrap(DeviceToolsSupport.parseTime("2026-12-24T09:00", calendar: calendar))
+    event.endDate = event.startDate.addingTimeInterval(3600)
+    event.location = "Office"
+    event.notes = "Bring notes"
+    event.addAlarm(EKAlarm(relativeOffset: -600))
+    return event
+  }
+
+  func testPartialEditPreservesOmittedFieldsAndCanClearReminders() throws {
+    let event = try makeEvent()
+    let start = event.startDate
+    let end = event.endDate
+    XCTAssertTrue(CalendarEventEditor.apply(["title": "Edited", "location": ""], to: event, calendar: calendar))
+    XCTAssertEqual(event.title, "Edited")
+    XCTAssertNil(event.location)
+    XCTAssertEqual(event.notes, "Bring notes")
+    XCTAssertEqual(event.startDate, start)
+    XCTAssertEqual(event.endDate, end)
+    XCTAssertEqual(CalendarEventEditor.details(event, calendar: calendar)["reminders"] as? [Int], [10])
+    XCTAssertTrue(CalendarEventEditor.apply(["reminders": [30, 0]], to: event, calendar: calendar))
+    XCTAssertEqual(CalendarEventEditor.details(event, calendar: calendar)["reminders"] as? [Int], [0, 30])
+    XCTAssertTrue(CalendarEventEditor.apply(["reminders": []], to: event, calendar: calendar))
+    XCTAssertFalse(event.hasAlarms)
+  }
+
+  func testAllDayExclusiveEndAndBackToTimedEvent() throws {
+    let event = try makeEvent()
+    XCTAssertTrue(CalendarEventEditor.apply([
+      "all_day": true, "start": "2026-12-24", "end": "2026-12-26",
+    ], to: event, calendar: calendar))
+    let details = CalendarEventEditor.details(event, calendar: calendar)
+    XCTAssertEqual(details["start"] as? String, "2026-12-24")
+    XCTAssertEqual(details["end"] as? String, "2026-12-26")
+    XCTAssertEqual(details["all_day"] as? Bool, true)
+    XCTAssertTrue(CalendarEventEditor.apply([
+      "all_day": false, "start": "2026-12-24T11:00:00.000Z", "end": "2026-12-24T12:00:00.000Z",
+    ], to: event, calendar: calendar))
+    XCTAssertFalse(event.isAllDay)
+    XCTAssertEqual(event.endDate.timeIntervalSince(event.startDate), 3600)
+    XCTAssertFalse(CalendarEventEditor.apply(["start": "invalid"], to: event, calendar: calendar))
+  }
+
+  func testReminderResultReportsTruncationAndFailedVerification() {
+    let result = CalendarEventEditor.reminderResult(requested: [30, 10], saved: [EKAlarm(relativeOffset: -600)])
+    XCTAssertEqual(result["reminders"] as? [Int], [10])
+    XCTAssertEqual(result["reminders_requested"] as? [Int], [30, 10])
+    XCTAssertNotNil(result["warning"])
+    XCTAssertNotNil(CalendarEventEditor.reminderResult(requested: [], saved: nil)["warning"])
+    XCTAssertNil(CalendarEventEditor.reminderResult(requested: [], saved: [])["warning"])
+  }
+
+  func testRecurringEventsAndSpecialAlarmsAreMarked() throws {
+    let event = try makeEvent()
+    event.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: nil))
+    event.addAlarm(EKAlarm(absoluteDate: event.startDate))
+    let details = CalendarEventEditor.details(event, calendar: calendar)
+    XCTAssertEqual(details["recurring"] as? Bool, true)
+    XCTAssertEqual(details["has_other_reminders"] as? Bool, true)
+    XCTAssertEqual(details["reminders"] as? [Int], [10])
+  }
 }

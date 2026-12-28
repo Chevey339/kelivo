@@ -274,6 +274,86 @@ void main() {
     },
   );
 
+  testWidgets('a restored timeline follows only its new scroll controller', (
+    tester,
+  ) async {
+    final key = GlobalKey<_ProbeHarnessState>();
+    await tester.pumpWidget(_ProbeHarness(key: key));
+    final state = key.currentState!;
+    // A draft can render with its final conversation ID before the controller
+    // is replaced. Keep the same MessageListView mounted across the swap.
+    state.replaceScrollController();
+    await tester.pump();
+
+    final content = 'Streaming reply.\n\n' * 40;
+    state.pushStreamTick(visibleContent: content, targetContent: content);
+    await tester.pump();
+    final position = state.scrollController.position;
+    expect(position.extentAfter, lessThan(1));
+
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(find.byType(MessageListView)),
+        scrollDelta: const Offset(0, -120),
+      ),
+    );
+    final readingOffset = position.pixels;
+    expect(position.extentAfter, greaterThan(100));
+    await tester.pump();
+    expect(position.pixels, closeTo(readingOffset, 1));
+
+    state.scrollCtrl.forceScrollToBottom(animate: false);
+    // The indexed jump settles the last row and then the bottom padding.
+    for (var frame = 0; frame < 6; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(position.extentAfter, lessThan(1));
+    state.scrollCtrl.scrollToTop(animate: false);
+    state.pushParts([
+      const ToolCallPart('{"id":"t","name":"read_file"}'),
+      TextPart(content),
+    ]);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(state.scrollController.position, same(position));
+    expect(position.pixels, closeTo(0, 1));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'replacing the controller mid-drag lets streaming resume on release',
+    (tester) async {
+      final key = GlobalKey<_ProbeHarnessState>();
+      await tester.pumpWidget(_ProbeHarness(key: key));
+      final state = key.currentState!;
+      final content = 'Reading a reply.\n\n' * 40;
+      state.pushStreamTick(visibleContent: content, targetContent: content);
+      await tester.pump();
+
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byType(MessageListView)),
+      );
+      await drag.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 160));
+      await tester.pump();
+      expect(state.scrollController.position.extentAfter, greaterThan(56));
+
+      state.replaceScrollController();
+      await tester.pump();
+      await drag.up();
+      final updated = '${content}After release.';
+      state.streamingNotifier.updateContent(_streamingId, updated, 15);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is MarkstreamView && widget.source == updated,
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final input in ['touch', 'wheel', 'keyboard']) {
     testWidgets(
       '$input scroll up stays put through idle and more stream output',
@@ -486,9 +566,9 @@ class _ProbeHarness extends StatefulWidget {
 }
 
 class _ProbeHarnessState extends State<_ProbeHarness> {
-  final scrollController = scroll_ctrl.ChatAutoFollowScrollController();
+  late scroll_ctrl.ChatAutoFollowScrollController scrollController;
   final streamingNotifier = StreamingContentNotifier();
-  late final scroll_ctrl.ChatScrollController scrollCtrl;
+  late scroll_ctrl.ChatScrollController scrollCtrl;
   final processingFilesMessageId = ValueNotifier<String?>(null);
   bool generating = true;
 
@@ -512,12 +592,7 @@ class _ProbeHarnessState extends State<_ProbeHarness> {
   @override
   void initState() {
     super.initState();
-    scrollCtrl = scroll_ctrl.ChatScrollController(
-      scrollController: scrollController,
-      onStateChanged: () {},
-      getAutoScrollEnabled: () => true,
-      isGenerating: () => generating,
-    );
+    _initScrollController();
     final historyTail = widget.historyTail;
     if (historyTail == null) {
       streamingNotifier.getNotifier(_streamingId);
@@ -526,6 +601,23 @@ class _ProbeHarnessState extends State<_ProbeHarness> {
       messages[messages.length - 1] = historyTail;
       scrollCtrl.positionAtBottomOnOpen();
     }
+  }
+
+  void _initScrollController() {
+    scrollController = scroll_ctrl.ChatAutoFollowScrollController();
+    scrollCtrl = scroll_ctrl.ChatScrollController(
+      scrollController: scrollController,
+      onStateChanged: () {},
+      getAutoScrollEnabled: () => true,
+      isGenerating: () => generating,
+    );
+  }
+
+  void replaceScrollController() {
+    final previous = scrollController;
+    scrollCtrl.dispose();
+    setState(_initScrollController);
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
   }
 
   void pushStreamTick({

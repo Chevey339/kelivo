@@ -6,11 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/utils/save_file_picker.dart';
+import 'package:Kelivo/shared/utils/share.dart';
 import 'package:Kelivo/shared/widgets/snackbar.dart';
 import 'package:Kelivo/utils/platform_utils.dart';
 import 'package:Kelivo/utils/windows_explorer.dart';
@@ -58,11 +58,9 @@ Future<void> exportPreviewFile(BuildContext context, File file) async {
 Future<void> sharePreviewFile(BuildContext context, File file) async {
   final l10n = AppLocalizations.of(context)!;
   try {
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(file.path)],
-        sharePositionOrigin: shareAnchorRect(context),
-      ),
+    await shareHostFile(
+      file.path,
+      sharePositionOrigin: shareAnchorRect(context),
     );
   } catch (e) {
     if (!context.mounted) return;

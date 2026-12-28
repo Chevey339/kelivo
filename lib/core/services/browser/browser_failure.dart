@@ -16,6 +16,12 @@ class BrowserFailure implements Exception {
   final bool recoverable, outcomeUnknown;
   final Map<String, Object?>? details;
 
+  static BrowserFailure http(int status) => BrowserFailure(
+    'browser_http_error',
+    'The server returned HTTP $status.',
+    'Inspect the response page or check the address before retrying.',
+  );
+
   static BrowserFailure loadTimeout(String stage) => BrowserFailure(
     'browser_load_timeout',
     'The page did not reach $stage before the navigation deadline.',

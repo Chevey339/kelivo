@@ -119,6 +119,43 @@ void main() {
   );
 
   test(
+    'deleted documents stay out of requests even if the old filename exists',
+    () async {
+      final s = await setUpService();
+      final message = s.m.copyWith(
+        parts: [
+          const TextPart('analyse this'),
+          const FilePart.deleted('sales.csv'),
+          FilePart(uri: notes.path, name: 'notes.txt', mime: 'text/plain'),
+        ],
+      );
+      final apiMessages = s.service.buildApiMessages(
+        messages: [message],
+        versionSelections: const {},
+        currentConversation: Conversation(title: 'test'),
+      );
+      expect(
+        parseInternalDocumentRefs(
+          apiMessages.single[multimodalInternalDocumentPathsKey],
+        ).map((d) => d.name),
+        ['notes.txt'],
+      );
+      await s.service.processUserMessagesForApi(
+        apiMessages,
+        s.settings,
+        const Assistant(id: 'a1', name: 'test'),
+        sourceMessages: [message],
+      );
+      final text = apiMessages.single['content'] as String;
+      expect(text, contains('analyse this'));
+      expect(text, contains('read me'));
+      expect(text, isNot(contains('sales.csv')));
+      expect(text, isNot(contains('region,amount')));
+      expect(text, isNot(contains('kelivo:deleted-file')));
+    },
+  );
+
+  test(
     'without a sandbox every document is extracted into the prompt',
     () async {
       final s = await setUpService();

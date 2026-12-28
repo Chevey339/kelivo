@@ -101,6 +101,7 @@ class BrowserTab {
     this.canGoBack = false,
     this.canGoForward = false,
     this.error,
+    this.httpErrorStatus,
     this.hasContent = false,
     this.runtimeVersion = 0,
     this.windowId,
@@ -117,6 +118,7 @@ class BrowserTab {
   final bool canGoBack;
   final bool canGoForward;
   final String? error;
+  final int? httpErrorStatus;
   final bool hasContent;
   final int runtimeVersion;
   final int? windowId;
@@ -132,6 +134,7 @@ class BrowserTab {
     bool? canGoBack,
     bool? canGoForward,
     String? error,
+    int? httpErrorStatus,
     bool? hasContent,
     int? runtimeVersion,
     bool clearWindowId = false,
@@ -146,6 +149,10 @@ class BrowserTab {
     canGoBack: canGoBack ?? this.canGoBack,
     canGoForward: canGoForward ?? this.canGoForward,
     error: error,
+    httpErrorStatus:
+        isLoading == true || error != null || runtimeVersion != null
+        ? null
+        : httpErrorStatus ?? this.httpErrorStatus,
     hasContent: hasContent ?? this.hasContent,
     runtimeVersion: runtimeVersion ?? this.runtimeVersion,
     windowId: clearWindowId ? null : windowId,

@@ -464,10 +464,15 @@ class WorkspaceToolsService {
       ..writeln(
         'Cite files as [name](kelivo://workspace/rel/path), outputs as '
         'kelivo://chat/outputs/x.txt, images as ![alt](kelivo://workspace/plot.png). '
-        'Percent-encode each path segment (spaces, non-ASCII); raw UTF-8 is also accepted. '
-        'Shell results do not list written files: link or embed any file a '
-        'command produced for the user.',
-      )
+        'Percent-encode path segments or use raw UTF-8. '
+        'Shell results omit written files. Link or embed files created for the user.',
+      );
+    if (ctx.workspace.isToolEnabled('view_image')) {
+      buf.writeln(
+        'If view_image returns a Snapshot URL, reuse it in ![alt](URL).',
+      );
+    }
+    buf
       ..writeln()
       ..writeln(_engineLine(ctx));
     buf.write('</workspace>');

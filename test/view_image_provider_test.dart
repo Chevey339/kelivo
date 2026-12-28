@@ -263,6 +263,8 @@ Future<List<Map<String, dynamic>>> _replayMessages(
   ToolCallResult tool, {
   required bool preserveToolTurns,
   String toolCallId = 'call_image',
+  String reply = 'red image',
+  RequestImageContext? imageContext,
 }) async {
   final chat = ChatService();
   addTearDown(chat.dispose);
@@ -290,7 +292,7 @@ Future<List<Map<String, dynamic>>> _replayMessages(
               'metadata': tool.metadata,
             }),
           ),
-          const TextPart('red image'),
+          TextPart(reply),
         ],
       ),
       ChatMessage(
@@ -304,7 +306,16 @@ Future<List<Map<String, dynamic>>> _replayMessages(
     includeToolMessages: true,
     preserveToolTurns: preserveToolTurns,
   );
-  await builder.inlineLocalImages(messages);
+  if (imageContext == null) {
+    await builder.inlineLocalImages(messages);
+  } else {
+    await imageContext.prepareMessages(
+      messages,
+      [],
+      parseMarkdownImages: true,
+      allowRemoteImages: true,
+    );
+  }
   return messages;
 }
 
@@ -390,7 +401,9 @@ void main() {
       test(
         '${api.name} stream=$stream keeps the selected image tools stable across rounds',
         () async {
-          final file = File('${imageRoot.path}/images/mcp_img_recall.png');
+          const snapshot =
+              'kelivo-file:///images/view_image_2b59eb30-c13f-4ce3-bdd6-49868d0c558c.png';
+          final file = File(SandboxPathResolver.fix(snapshot));
           await file.writeAsBytes(
             img.encodePng(img.Image(width: 2, height: 2)),
           );
@@ -445,6 +458,7 @@ void main() {
             ViewImageTool.withHistory(_imageTools('view_image').single),
           ];
           final original = jsonEncode(candidates);
+          late ToolCallResult viewed;
           for (final allowRecall in [true, false]) {
             requests.clear();
             first = true;
@@ -462,27 +476,54 @@ void main() {
               tools: candidates,
               imageContext: context,
               onToolCall: (name, args, {toolCallId}) async => ClientToolResult(
-                'Image',
+                'Image (2 x 2).\n![]($snapshot)',
                 metadata: {
                   ...const WorkspaceToolMetadata(
                     tool: 'view_image',
                     status: 'ok',
                   ).toJson(),
-                  kMcpResultMetadataKey: mcpResultMetadata([file.path]),
+                  kMcpResultMetadataKey: mcpResultMetadata([snapshot]),
                 },
               ),
             ).toList();
             expect(chunks.isGenerationDone, isTrue);
+            viewed = chunks.whereType<ToolCallResult>().single;
             expect(requests, hasLength(2));
             expect(requests.last['tools'], requests.first['tools']);
             expect(
               jsonEncode(requests.last['tools']).contains('image_id'),
               allowRecall,
             );
-            expect(_imagePayloads(requests.last), isNotEmpty);
+            expect(_imagePayloads(requests.last), hasLength(1));
+            final wire = jsonEncode(requests.last);
+            expect(wire, contains('Snapshot URL: $snapshot'));
+            expect(wire, isNot(contains('![]($snapshot)')));
+            expect(wire, isNot(contains(file.path)));
             expect(context.images, isNotEmpty);
             expect(jsonEncode(candidates), original);
           }
+          const reply = 'Here it is ![plot]($snapshot)';
+          final replayContext = RequestImageContext(
+            settings: const ImageContextSettings(),
+            images: [],
+          );
+          final replay = await _replayMessages(
+            'view_image',
+            viewed,
+            preserveToolTurns: true,
+            reply: reply,
+            imageContext: replayContext,
+          );
+          await ChatApiService.sendMessageStream(
+            config: config,
+            modelId: model,
+            stream: stream,
+            messages: replay,
+            tools: candidates,
+            imageContext: replayContext,
+          ).drain<void>();
+          expect(_imagePayloads(requests.last), hasLength(1));
+          expect(jsonEncode(requests.last), contains(reply));
           requests.clear();
           first = false;
           await ChatApiService.sendMessageStream(

@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../icons/lucide_adapter.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/share.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/ios_tile_button.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
@@ -178,9 +178,7 @@ Future<void> showShareProviderSheet(
                         label: l10n.shareProviderSheetShareButton,
                         onTap: () async {
                           final rect = shareAnchorRect(ctx);
-                          await SharePlus.instance.share(
-                            ShareParams(text: code, sharePositionOrigin: rect),
-                          );
+                          await sharePlainText(code, sharePositionOrigin: rect);
                         },
                       ),
                     ),

@@ -351,7 +351,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String storageSpaceDeleteUploadsConfirmMessage(int count) {
-    return 'Удалить элементы ($count) и связанные с ними копии вложений бесед? Эти вложения станут недоступны в истории чатов.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выбранных вложения',
+      many: '$count выбранных вложений',
+      few: '$count выбранных вложения',
+      one: '$count выбранное вложение',
+    );
+    return 'Удалить $_temp0 и их копии в чатах? Все затронутые чаты сохранят текст и отметят эти вложения как удалённые. Вложения, нужные другим функциям, будут сохранены.';
   }
 
   @override
@@ -2718,6 +2726,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get messageMoreSheetRenderWebView => 'Отобразить веб-представление';
 
   @override
+  String get messageMoreSheetRegenerateSpeech => 'Создать речь заново';
+
+  @override
+  String get ttsNoReadableText => 'В этом ответе нет текста для озвучивания.';
+
+  @override
   String get messageMoreSheetNotImplemented => 'Пока не реализовано';
 
   @override
@@ -4232,6 +4246,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get modelSpecFormAudioMode => 'Аудио';
 
   @override
+  String modelSpecFormRelayAudioTitle(String host) {
+    return 'Отправлять аудио на $host?';
+  }
+
+  @override
+  String get modelSpecFormRelayAudioMessage =>
+      'При использовании этой модели аудиовложения из текущего сообщения и истории чата будут отправлены этому стороннему провайдеру. Эта экспериментальная функция может не работать и может привести к дополнительным расходам. Включайте её, только если доверяете провайдеру.';
+
+  @override
   String get modelSpecFormVideoMode => 'Видео';
 
   @override
@@ -4543,6 +4566,154 @@ class AppLocalizationsRu extends AppLocalizations {
       'Укажите разные положительные целые числа для каждого порога. Введите неотрицательные цены ввода и вывода для каждого уровня, включая базовую цену.';
 
   @override
+  String get timePricingTitle => 'Цены по времени';
+
+  @override
+  String get timePricingEnabled => 'Включить цены по времени';
+
+  @override
+  String timePricingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count периода',
+      many: '$count периодов',
+      few: '$count периода',
+      one: '$count период',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingZone => 'Часовой пояс тарификации';
+
+  @override
+  String get timePricingLocal => 'Часовой пояс устройства';
+
+  @override
+  String get timePricingBeijing => 'Пекин';
+
+  @override
+  String get timePricingSearch => 'Поиск городов или часовых поясов';
+
+  @override
+  String get timePricingPeriods => 'Периоды тарификации';
+
+  @override
+  String get timePricingAdd => 'Добавить период';
+
+  @override
+  String get timePricingEdit => 'Изменить период';
+
+  @override
+  String get timePricingRemove => 'Удалить период';
+
+  @override
+  String get timePricingRemoved => 'Период удалён';
+
+  @override
+  String get timePricingInactive =>
+      'Все запросы тарифицируются по обычной цене. При отключении периоды сохранятся.';
+
+  @override
+  String get timePricingHint =>
+      'Тариф определяется временем отправки каждого запроса. Вне этих периодов и в исключённые даты действуют обычные цены.';
+
+  @override
+  String get timePricingEmpty =>
+      'Добавьте хотя бы один период или отключите цены по времени.';
+
+  @override
+  String get timePricingExcluded => 'Исключённые даты';
+
+  @override
+  String get timePricingExcludeHint =>
+      'Выберите даты, в которые весь день действует обычная цена, например государственные праздники.';
+
+  @override
+  String timePricingDates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timePricingStart => 'Время начала';
+
+  @override
+  String get timePricingEnd => 'Время окончания';
+
+  @override
+  String get timePricingNoZones => 'Нет подходящих часовых поясов';
+
+  @override
+  String get timePricingNextDay => 'Следующий день';
+
+  @override
+  String get timePricingNightHint =>
+      'Выберите дни, в которые начинается период. Он заканчивается на следующий день.';
+
+  @override
+  String get timePricingWeekdays => 'Пн–Пт';
+
+  @override
+  String get timePricingWeekend => 'Сб–Вс';
+
+  @override
+  String get timePricingFactor => 'Множитель цены';
+
+  @override
+  String get timePricingFactorHint =>
+      'Укажите 2 для двойной цены или 0.5 для половины цены.';
+
+  @override
+  String get timePricingInvalidFactor => 'Введите неотрицательный множитель.';
+
+  @override
+  String get timePricingSelectDay => 'Выберите хотя бы один день.';
+
+  @override
+  String get timePricingEqualTimes =>
+      'Время начала и окончания должно различаться.';
+
+  @override
+  String timePricingOverlap(String period) {
+    return 'Пересекается с $period. Измените время или дни.';
+  }
+
+  @override
+  String get timePricingPreview => 'Предварительный расчёт стоимости';
+
+  @override
+  String get timePricingTime => 'Время запроса';
+
+  @override
+  String get timePricingRegular => 'Обычная цена';
+
+  @override
+  String get timePricingMissing =>
+      'Задайте цену модели, чтобы рассчитать стоимость.';
+
+  @override
+  String timePricingSample(String input, String output) {
+    return 'Ввод $input · вывод $output';
+  }
+
+  @override
+  String get timePricingInvalidTokens =>
+      'Используйте целые неотрицательные значения токенов. Попадания в кэш не могут превышать объём ввода.';
+
+  @override
+  String get timePricingSampleHint =>
+      'Расчёт выполняется по указанным ценам модели. Запросы не отправляются, статистика использования не изменяется.';
+
+  @override
   String get tokenUsagePriceTier => 'Ценовой уровень';
 
   @override
@@ -4662,6 +4833,153 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get providerDetailDisabled => 'Отключён';
+
+  @override
+  String get providerQuotaTitle => 'Квота и баланс';
+
+  @override
+  String get providerQuotaSubscription => 'Квота подписки';
+
+  @override
+  String get providerQuotaEnable => 'Проверять квоту и баланс';
+
+  @override
+  String get providerQuotaEnableHint =>
+      'Показывать в выборе модели и предупреждать в чате при низком остатке.';
+
+  @override
+  String get providerQuotaMethod => 'Способ запроса';
+
+  @override
+  String providerQuotaAutomatic(String provider) {
+    return 'Автоматически · $provider';
+  }
+
+  @override
+  String get providerQuotaCustom => 'Свой запрос';
+
+  @override
+  String providerQuotaHost(String host) {
+    return 'Определяется по API Base URL. При запросе API-ключ отправляется только на $host.';
+  }
+
+  @override
+  String get providerQuotaSameHost =>
+      'Используйте HTTPS и тот же хост, что и в API Base URL.';
+
+  @override
+  String get providerQuotaDetect => 'Проверить один раз';
+
+  @override
+  String get providerQuotaUnknown =>
+      'Проверьте, поддерживает ли этот провайдер запрос баланса.';
+
+  @override
+  String get providerQuotaRelay =>
+      'Баланс предоставлен провайдером. Подробности — в его панели управления.';
+
+  @override
+  String get providerQuotaNoApi => 'Поддерживаемый эндпоинт запроса не найден.';
+
+  @override
+  String get providerQuotaVisit => 'Открыть панель';
+
+  @override
+  String get providerQuotaInvalidKey => 'Неверный API-ключ. Проверьте ключ.';
+
+  @override
+  String get providerQuotaNoSubscription =>
+      'У этого ключа нет подписки OpenCode Go.';
+
+  @override
+  String get providerQuotaOffline =>
+      'Не удалось подключиться. Обновится при появлении сети.';
+
+  @override
+  String get providerQuotaInvalidResponse =>
+      'Не удалось прочитать данные об использовании. Возможно, формат ответа API изменился.';
+
+  @override
+  String providerQuotaAt(String time) {
+    return 'Данные на $time';
+  }
+
+  @override
+  String get providerQuotaJustNow => 'Только что обновлено';
+
+  @override
+  String get providerQuotaUsed => 'Использовано';
+
+  @override
+  String get providerQuotaRemaining => 'Осталось';
+
+  @override
+  String get providerQuotaWeek => 'Неделя';
+
+  @override
+  String get providerQuotaMonth => 'Месяц';
+
+  @override
+  String providerQuotaHours(String count) {
+    return '$count ч';
+  }
+
+  @override
+  String get providerQuotaNotStarted => 'Отсчёт не начат';
+
+  @override
+  String providerQuotaResets(String time) {
+    return 'Сброс $time';
+  }
+
+  @override
+  String providerQuotaInMinutes(String minutes) {
+    return 'Сброс через $minutes мин';
+  }
+
+  @override
+  String providerQuotaInHours(String hours, String minutes) {
+    return 'Сброс через $hours ч $minutes мин';
+  }
+
+  @override
+  String get providerQuotaDue => 'Ожидается обновление';
+
+  @override
+  String get providerQuotaExhausted => 'Исчерпано';
+
+  @override
+  String providerQuotaTopUp(String amount) {
+    return 'Оплачено $amount';
+  }
+
+  @override
+  String providerQuotaGift(String amount) {
+    return 'Бонус $amount';
+  }
+
+  @override
+  String get providerQuotaSwitch => 'Сменить модель';
+
+  @override
+  String get providerQuotaContinue => 'Сменить модель и повторить';
+
+  @override
+  String providerQuotaEmpty(String provider) {
+    return 'У $provider закончилась квота';
+  }
+
+  @override
+  String providerQuotaInsufficient(String provider) {
+    return 'Недостаточно средств на $provider';
+  }
+
+  @override
+  String get providerQuotaTryLater =>
+      'Повторите позже или выберите другую модель.';
+
+  @override
+  String get providerQuotaRaw => 'Исходная ошибка';
 
   @override
   String get providerDetailBalanceOff => 'Выкл.';
@@ -4815,6 +5133,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get providerDetailPageShowTooltip => 'Показать';
+
+  @override
+  String get providerDetailPageCopyApiKey => 'Копировать API-ключ';
+
+  @override
+  String get providerDetailPageCopyApiKeyFailed =>
+      'Не удалось скопировать API-ключ. Попробуйте ещё раз.';
 
   @override
   String get providerDetailPageApiPathLabel => 'Путь API';
@@ -6007,6 +6332,26 @@ class AppLocalizationsRu extends AppLocalizations {
       'Если выключено, карточки рассуждений скрыты в чате.';
 
   @override
+  String get displaySettingsShowThinkingTranslation =>
+      'Показывать кнопку перевода рассуждений';
+
+  @override
+  String get displaySettingsThinkingTranslationHint =>
+      'Показывать кнопку перевода после каждого шага рассуждения. Только при нажатии на неё этот шаг отправляется модели перевода.';
+
+  @override
+  String get reasoningTranslationStart => 'Перевести этот шаг рассуждения';
+
+  @override
+  String get reasoningTranslationCollapse => 'Скрыть перевод';
+
+  @override
+  String get reasoningTranslationExpand => 'Показать перевод';
+
+  @override
+  String get reasoningTranslationRetry => 'Перевести заново';
+
+  @override
   String get displaySettingsPageShowToolCardsTitle =>
       'Показывать карточки инструментов';
 
@@ -6979,6 +7324,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Повторно воспроизводить созданное сетевое аудио без нового запроса к сервису TTS.';
 
   @override
+  String get ttsSettingsRegenerateSpeechTitle =>
+      'Показывать «Создать речь заново»';
+
+  @override
+  String get ttsSettingsRegenerateSpeechDescription =>
+      'Добавляет это действие в меню ответов ассистента. При создании речи заново выполняется новый запрос к сервису TTS, что может повлечь расходы.';
+
+  @override
   String get ttsSettingsTextSelectionSection => 'Выбор текста';
 
   @override
@@ -7034,6 +7387,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get ttsFloatingReplayTooltip => 'Повторить';
+
+  @override
+  String get ttsFloatingInterrupted =>
+      'Чтение вслух остановлено. Нажмите «Повторить», чтобы продолжить с этого раздела.';
 
   @override
   String get ttsFloatingRewind15Tooltip => 'Назад на 15 секунд';
@@ -7612,6 +7969,47 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get assistantEditLocalToolCalendarCreateSubtitle =>
       'Создание событий календаря на этом устройстве после вашего подтверждения, требуется разрешение на календарь.';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateTitle => 'Изменить событие';
+
+  @override
+  String get assistantEditLocalToolCalendarUpdateSubtitle =>
+      'Изменение разовых событий при доступе к календарю. Полный доступ позволяет изменять автоматически.';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteTitle => 'Удалить событие';
+
+  @override
+  String get assistantEditLocalToolCalendarDeleteSubtitle =>
+      'Удаление разовых событий при доступе к календарю. Каждое удаление требует вашего подтверждения.';
+
+  @override
+  String get calendarApprovalTitle => 'Название';
+
+  @override
+  String get calendarApprovalDescription => 'Заметки';
+
+  @override
+  String get calendarApprovalLocation => 'Место';
+
+  @override
+  String get calendarApprovalStart => 'Начало';
+
+  @override
+  String get calendarApprovalEnd => 'Окончание';
+
+  @override
+  String get calendarApprovalAllDay => 'Весь день';
+
+  @override
+  String get calendarApprovalTimed => 'С указанием времени';
+
+  @override
+  String get calendarApprovalReminders => 'Напоминания (минут до начала)';
+
+  @override
+  String get calendarApprovalEndExclusive => 'Дата окончания не включается';
 
   @override
   String get assistantEditLocalToolLocationTitle => 'Текущее местоположение';
@@ -9518,7 +9916,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get worldBookEntryKeywordsHint =>
-      'Введите ключевое слово и нажмите +, чтобы добавить.';
+      'Разделяйте ключевые слова запятыми, затем нажмите + или Enter, чтобы добавить их.';
+
+  @override
+  String get worldBookEntryRegexHint =>
+      'Нажмите + или Enter, чтобы добавить один шаблон. Запятые остаются в шаблоне.';
 
   @override
   String get worldBookEntryKeywordInputHint => 'Введите ключевое слово';
@@ -12988,6 +13390,13 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get backgroundIosEnabledDetail =>
       'Запрашивать время для завершения текущих задач. Для дополнительной поддержки в фоне отдельно включите геолокацию или беззвучное аудио.';
+
+  @override
+  String get backgroundContinuedProcessing => 'Продолжение обработки в фоне';
+
+  @override
+  String get backgroundContinuedProcessingDetail =>
+      'Разрешить iOS продолжать чаты и вызовы инструментов после выхода из приложения. Остановить их можно на системной карточке прогресса. Длительность работы определяет iOS.';
 
   @override
   String get backgroundNotifications => 'Уведомления о задачах';
@@ -18498,18 +18907,28 @@ class AppLocalizationsRu extends AppLocalizations {
       'Удалить это изображение с данного устройства? В перечисленных ниже чатах сообщения сохранятся, но изображение больше нельзя будет просмотреть или отправить.';
 
   @override
-  String get storageAttachmentImageRetained =>
-      'Изображение сохранено. Его использование изменилось, или оно всё ещё нужно другой функции.';
+  String get storageAttachmentRetained =>
+      'Вложение сохранено. Его использование изменилось, или оно всё ещё нужно другой функции.';
 
   @override
   String get storageAttachmentImageDeleted => 'Изображение удалено';
+
+  @override
+  String get storageAttachmentFileDeleted => 'Файл удалён';
+
+  @override
+  String get storageAttachmentDeleting => 'Удаление вложений…';
+
+  @override
+  String get storageAttachmentFilesCleanupHint =>
+      'Выберите файлы для удаления, включая вложения из чатов. Нажмите «Очистить неиспользуемые», чтобы сохранить все используемые файлы.';
 
   @override
   String get storageAttachmentImagesCleanupHint =>
       'Выберите фото для удаления. Нажмите на название чата под фото, чтобы открыть исходное сообщение.';
 
   @override
-  String get storageImagesShowUsage => 'Сведения об использовании';
+  String get storageAttachmentShowUsage => 'Сведения об использовании';
 
   @override
   String storageImagesConfirmRemoval(int count, int chats) {
@@ -18538,21 +18957,43 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String storageImagesKeptCount(int count) {
+  String storageFilesConfirmRemoval(int count, int chats) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count выбранного изображения будут сохранены.',
-      many: '$count выбранных изображений будут сохранены.',
-      few: '$count выбранных изображения будут сохранены.',
-      one: '$count выбранное изображение будет сохранено.',
+      other: '$count локальных файла',
+      many: '$count локальных файлов',
+      few: '$count локальных файла',
+      one: '$count локальный файл',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      chats,
+      locale: localeName,
+      other: '$chats чата сохранят имена файлов и покажут «Файл удалён».',
+      many: '$chats чатов сохранят имена файлов и покажут «Файл удалён».',
+      few: '$chats чата сохранят имена файлов и покажут «Файл удалён».',
+      one: '$chats чат сохранит имена файлов и покажет «Файл удалён».',
+      zero: 'Эти файлы не используются в чатах.',
+    );
+    return 'Удалить $_temp0? $_temp1';
+  }
+
+  @override
+  String storageAttachmentKeptCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выбранных вложения будут сохранены.',
+      many: '$count выбранных вложений будут сохранены.',
+      few: '$count выбранных вложения будут сохранены.',
+      one: '$count выбранное вложение будет сохранено.',
     );
     return '$_temp0';
   }
 
   @override
-  String get storageAttachmentImageCopiesPending =>
-      'Изображение удалено. Kelivo повторит попытку очистки его копий в чате.';
+  String get storageAttachmentCopiesPending =>
+      'Вложения удалены. Kelivo повторит попытку очистки их копий в чатах.';
 
   @override
   String get storageAttachmentImageFrozen =>
@@ -19286,6 +19727,84 @@ class AppLocalizationsRu extends AppLocalizations {
       'Опишите, что нужно создать. Отправка первого запроса создаст тему для результата и последующих правок.';
 
   @override
+  String get creationReferenceMedia => 'Референсы';
+
+  @override
+  String get creationAddMedia => 'Добавить референс';
+
+  @override
+  String get creationReferenceVideo => 'Референсное видео';
+
+  @override
+  String get creationPickVideo => 'Выбрать видео';
+
+  @override
+  String get creationUseVideo => 'Использовать как референсное видео';
+
+  @override
+  String get creationVideoLink => 'Ссылка на видео';
+
+  @override
+  String get creationVideoLinkOrAsset => 'Ссылка на видео или ID ресурса';
+
+  @override
+  String get creationVideoLinkHint =>
+      'Отправляется только этому провайдеру. Введите ссылку снова, чтобы повторить попытку.';
+
+  @override
+  String creationVideoReenter(int index) {
+    return 'Повторно введите ссылку на видео $index';
+  }
+
+  @override
+  String creationVideoLimit(int count, int seconds) {
+    return 'До $count видео · всего $seconds с';
+  }
+
+  @override
+  String creationVideoLocalLimit(int min, int max, int size) {
+    return 'MP4 или MOV, $min–$max с на клип, до $size МБ каждый.';
+  }
+
+  @override
+  String get creationVideoUnsupported =>
+      'Удалите видео или переключитесь на модель, которая его поддерживает.';
+
+  @override
+  String creationVideoDurationLimit(int seconds) {
+    return 'Входные и выходные видео могут суммарно длиться до $seconds с.';
+  }
+
+  @override
+  String get creationReferenceMediaDrop =>
+      'Отпустите, чтобы добавить референсы';
+
+  @override
+  String creationKeptMedia(int count) {
+    return 'Сохранено референсов: $count';
+  }
+
+  @override
+  String get creationRecentVideos => 'Недавние видео';
+
+  @override
+  String get creationMediaUse => 'Режим референса';
+
+  @override
+  String get creationVideoLinkRequired =>
+      'Для этой модели используйте URL видео.';
+
+  @override
+  String get creationVideoLinkMissing => 'Ссылка на видео не сохранена';
+
+  @override
+  String get creationRecentVideosEmpty => 'Нет недавних видео';
+
+  @override
+  String get creationVideoDifferentProvider =>
+      'Удалите ссылку на видео или вернитесь к провайдеру, у которого вы её добавили.';
+
+  @override
   String get creationAddReference => 'Добавить референсное изображение';
 
   @override
@@ -19328,7 +19847,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creationVideoReferenceLimitHelp =>
-      'Установите 0, чтобы скрыть режим референсных изображений для этой видеомодели.';
+      'Установите значение 0, чтобы отключить референсные изображения для этой видеомодели.';
 
   @override
   String creationKeptImageCount(int count) {
@@ -21425,7 +21944,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get toolApprovalFullAccessScope =>
-      'Одобряет ожидающие запросы для родительского чата и всех его подзадач.';
+      'Одобряет ожидающие запросы в родительском чате и его подзадачах, кроме удаления событий календаря.';
 
   @override
   String get appControlSubagentLimit =>
@@ -21645,4 +22164,261 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get subagentSend => 'Отправить инструкции';
+
+  @override
+  String get chatArchiveTitle => 'Архив чатов';
+
+  @override
+  String get chatArchiveAction => 'В архив';
+
+  @override
+  String chatArchiveSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'В архив добавлено $count чата',
+      many: 'В архив добавлено $count чатов',
+      few: 'В архив добавлено $count чата',
+      one: 'В архив добавлен $count чат',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatArchiveAutoDelete => 'Автоудаление';
+
+  @override
+  String get chatArchiveForever => 'Хранить всегда';
+
+  @override
+  String chatArchivePeriod(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatArchiveAutoDeleteConfirm(int days) {
+    return 'На этом устройстве чаты будут безвозвратно удалены через $days дн. после архивации. Это касается и чатов, восстановленных из резервных копий. Чаты, у которых этот срок уже истёк, будут удалены сейчас.';
+  }
+
+  @override
+  String chatArchiveArchivedOn(String date) {
+    return 'В архиве с $date';
+  }
+
+  @override
+  String chatArchiveDeletesOn(String date) {
+    return 'Удаление $date';
+  }
+
+  @override
+  String get chatArchiveRestore => 'Восстановить';
+
+  @override
+  String get chatArchiveRestored => 'Чат восстановлен';
+
+  @override
+  String get chatArchiveDelete => 'Удалить навсегда';
+
+  @override
+  String chatArchiveDeleteConfirm(String title) {
+    return 'Безвозвратно удалить «$title» и все его сообщения? Это действие нельзя отменить.';
+  }
+
+  @override
+  String get chatArchiveEmpty => 'Нет архивных чатов';
+
+  @override
+  String get chatArchiveFailed =>
+      'Не удалось обновить архив. Попробуйте ещё раз.';
+
+  @override
+  String get chatArchiveBusy =>
+      'Дождитесь завершения ответов, прежде чем архивировать эти чаты.';
+
+  @override
+  String get chatArchiveOpenHint =>
+      'Восстановите этот чат в разделе «Настройки → Архивные чаты», чтобы открыть его.';
+
+  @override
+  String get modelApiProtocol => 'Протокол API';
+
+  @override
+  String get modelProtocolAuto => 'Авто · как у провайдера';
+
+  @override
+  String get modelProtocolHint =>
+      'Используется протокол провайдера по умолчанию, если вы не выберете другой API по тому же адресу.';
+
+  @override
+  String get modelProtocolSupported => 'Поддерживается ретранслятором';
+
+  @override
+  String get modelProtocolSupportHint =>
+      'Указанные API могут зависеть от группы вашего ключа. Проверьте подключение перед использованием.';
+
+  @override
+  String get modelProtocolFromRelay => 'Использовать данные ретранслятора';
+
+  @override
+  String modelProtocolApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Интерфейс задан для моделей ($count) по объявлениям ретранслятора',
+      one: 'Интерфейс задан для одной модели по объявлению ретранслятора',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String modelProtocolUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Интерфейс обновлён для моделей ($count)',
+      one: 'Интерфейс обновлён для одной модели',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelProtocolDefaultHint =>
+      'Это API по умолчанию. В настройках каждой модели можно выбрать другой API.';
+
+  @override
+  String modelProtocolDifferent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Модели ($count) используют другой интерфейс.',
+      one: 'Одна модель использует другой интерфейс.',
+    );
+    return 'Это интерфейс по умолчанию. $_temp0';
+  }
+
+  @override
+  String modelProtocolFailure(String protocol) {
+    return 'Для этой модели задан отдельный API $protocol. Убедитесь, что текущий адрес его поддерживает.';
+  }
+
+  @override
+  String get modelProtocolReset => 'Вернуть «Авто»';
+
+  @override
+  String get modelProtocolUrl => 'URL запроса';
+
+  @override
+  String get keyGroupTitle => 'Группа ключей';
+
+  @override
+  String get keyGroupDefault => 'Группа по умолчанию';
+
+  @override
+  String get keyGroupNew => 'Новая группа';
+
+  @override
+  String get keyGroupSettings => 'Настройки группы';
+
+  @override
+  String get keyGroupName => 'Название группы';
+
+  @override
+  String get keyGroupRateHint =>
+      'Влияет только на оценку стоимости. Оставьте пустым, чтобы использовать тариф провайдера.';
+
+  @override
+  String get keyGroupEnabled => 'Включить группу';
+
+  @override
+  String get keyGroupEnabledHint =>
+      'Если выключено, модели этой группы скрыты в списке выбора моделей.';
+
+  @override
+  String get keyGroupHint =>
+      'Ключи в группе используются по очереди. Ключи с разными ценами помещайте в отдельные группы.';
+
+  @override
+  String keyGroupSummary(int models, int keys) {
+    String _temp0 = intl.Intl.pluralLogic(
+      models,
+      locale: localeName,
+      other: '$models модели',
+      many: '$models моделей',
+      few: '$models модели',
+      one: '1 модель',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      keys,
+      locale: localeName,
+      other: '$keys ключа',
+      many: '$keys ключей',
+      few: '$keys ключа',
+      one: '1 ключ',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String keyGroupInUse(int count) {
+    return 'Перед удалением группы переместите или удалите её ключи и модели. Моделей, использующих её: $count.';
+  }
+
+  @override
+  String keyGroupNoModel(String group) {
+    return 'Добавьте модель в «$group», прежде чем проверять её ключи.';
+  }
+
+  @override
+  String keyGroupUnavailable(String group) {
+    return 'В группе «$group» нет доступного ключа API. Проверьте группу и её ключи.';
+  }
+
+  @override
+  String get keyGroupAll => 'Все группы';
+
+  @override
+  String get keyGroupSearch => 'Поиск моделей, провайдеров или групп ключей';
+
+  @override
+  String keyGroupFetchFailed(String group) {
+    return 'Не удалось загрузить список моделей для «$group», поэтому её нет ниже.';
+  }
+
+  @override
+  String keyGroupKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавленные ранее модели ($count) по-прежнему доступны.',
+      many: 'Добавленные ранее модели ($count) по-прежнему доступны.',
+      few: 'Добавленные ранее модели ($count) по-прежнему доступны.',
+      one: 'Добавленная ранее модель по-прежнему доступна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keyGroupSplitTitle(int count) {
+    return 'Разделить эти ключи на группы ($count)?';
+  }
+
+  @override
+  String keyGroupSplitHint(String group) {
+    return 'Ключи в группе «$group» возвращают разные списки моделей. При чередовании это может вызывать сбои. Существующие модели будут отнесены к первой подходящей группе.';
+  }
+
+  @override
+  String get keyGroupSplit => 'Разделить ключи';
+
+  @override
+  String get keyGroupKeep => 'Оставить вместе';
 }

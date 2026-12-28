@@ -98,7 +98,7 @@
   "storageSpaceClearLegacyChatDataConfirmMessage": "确定清理保留的旧聊天文件吗？当前 SQLite 聊天记录不会受到影响。",
   "storageSpaceViewLogsButton": "查看日志",
   "storageSpaceDeleteConfirmTitle": "确认删除",
-  "storageSpaceDeleteUploadsConfirmMessage": "删除 {count} 个项目及其对应的会话附件副本？删除后，聊天记录中的这些附件将无法使用。",
+  "storageSpaceDeleteUploadsConfirmMessage": "删除选中的 {count} 个附件及其会话副本？所有相关对话都会保留文字，并将这些附件标为已删除。其他功能仍需使用的附件会保留。",
   "storageSpaceDeletedUploadsDone": "已删除 {count} 个项目",
   "storageSpaceNoUploads": "暂无内容",
   "storageSpaceSelectAll": "全选",
@@ -1033,6 +1033,8 @@
   "messageMoreSheetTitle": "更多操作",
   "messageMoreSheetSelectCopy": "选择复制",
   "messageMoreSheetRenderWebView": "网页视图渲染",
+  "messageMoreSheetRegenerateSpeech": "重新生成语音",
+  "ttsNoReadableText": "这条回复没有可朗读的文字。",
   "messageMoreSheetNotImplemented": "暂未实现",
   "messageMoreSheetEdit": "编辑",
   "messageMoreSheetShare": "分享",
@@ -1511,6 +1513,8 @@
   "modelSpecFormModalitiesSection": "模态与能力",
   "modelSpecFormImageType": "图像",
   "modelSpecFormAudioMode": "音频",
+  "modelSpecFormRelayAudioTitle": "允许将音频发送给 {host} 吗？",
+  "modelSpecFormRelayAudioMessage": "使用此模型时，当前消息和聊天记录中的音频附件都会发送给这家第三方服务商。此功能仍在实验阶段，服务商可能不支持，也可能额外收费。请仅在信任该服务商时开启。",
   "modelSpecFormVideoMode": "视频",
   "modelSpecFormPdfMode": "PDF",
   "modelSpecFormStructuredOutputAbility": "结构化输出",
@@ -1602,6 +1606,44 @@
   "modelSpecFormTierThreshold": "输入超过（Token）",
   "modelSpecFormTierHint": "每次请求按输入量超过的最高阈值整笔计费。输入量包含缓存读写。缓存价格留空时，按该档输入价估算。",
   "modelSpecFormInvalidPriceTier": "各档阈值须为不重复的正整数。请填写基础档和每个档位的输入、输出价格，价格不能为负数。",
+  "timePricingTitle": "时段计价",
+  "timePricingEnabled": "启用时段计价",
+  "timePricingCount": "{count} 个时段",
+  "timePricingZone": "计价时区",
+  "timePricingLocal": "设备时区",
+  "timePricingBeijing": "北京",
+  "timePricingSearch": "搜索城市或时区",
+  "timePricingPeriods": "计价时段",
+  "timePricingAdd": "添加时段",
+  "timePricingEdit": "编辑时段",
+  "timePricingRemove": "删除时段",
+  "timePricingRemoved": "已删除时段",
+  "timePricingInactive": "所有请求按原价计费。关闭后会保留已设置的时段。",
+  "timePricingHint": "按每次请求发出的时间计价。时段外和排除日期均按原价计费。",
+  "timePricingEmpty": "请添加至少一个时段，或关闭时段计价。",
+  "timePricingExcluded": "排除日期",
+  "timePricingExcludeHint": "点选需要全天按原价计费的日期，例如法定节假日。",
+  "timePricingDates": "{count} 天",
+  "timePricingStart": "开始时间",
+  "timePricingEnd": "结束时间",
+  "timePricingNoZones": "未找到匹配的时区",
+  "timePricingNextDay": "次日",
+  "timePricingNightHint": "按开始那天选择星期，结束时间在次日。",
+  "timePricingWeekdays": "周一至周五",
+  "timePricingWeekend": "周末",
+  "timePricingFactor": "计费倍率",
+  "timePricingFactorHint": "填 2 表示按原价的两倍计费，填 0.5 表示半价。",
+  "timePricingInvalidFactor": "请输入不小于 0 的倍率。",
+  "timePricingSelectDay": "请至少选择一天。",
+  "timePricingEqualTimes": "开始和结束时间不能相同。",
+  "timePricingOverlap": "与 {period} 重叠，请调整时间或星期。",
+  "timePricingPreview": "费用试算",
+  "timePricingTime": "请求时间",
+  "timePricingRegular": "原价",
+  "timePricingMissing": "设置模型单价后即可试算费用。",
+  "timePricingSample": "输入 {input} · 输出 {output}",
+  "timePricingInvalidTokens": "用量须为非负整数，缓存命中不能超过输入量。",
+  "timePricingSampleHint": "按模型标价试算，不会发送请求或计入用量统计。",
   "tokenUsagePriceTier": "价格档位",
   "tokenUsageBaseTier": "基础档",
   "modelSpecFormCurrency": "货币",
@@ -1640,6 +1682,125 @@
   "providerDetailChangeAvatar": "更换头像",
   "providerDetailEnabled": "已启用",
   "providerDetailDisabled": "已停用",
+  "providerQuotaTitle": "额度与余额",
+  "providerQuotaSubscription": "订阅额度",
+  "providerQuotaEnable": "查询额度与余额",
+  "providerQuotaEnableHint": "显示在模型选择器，快用完时在对话里提醒。",
+  "providerQuotaMethod": "查询方式",
+  "providerQuotaAutomatic": "自动 · {provider}",
+  "@providerQuotaAutomatic": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaCustom": "自定义查询",
+  "providerQuotaHost": "根据 API Base URL 自动识别。查询时 API Key 只发给 {host}。",
+  "@providerQuotaHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaSameHost": "请使用 HTTPS，域名需与 API Base URL 一致。",
+  "providerQuotaDetect": "检测一次",
+  "providerQuotaUnknown": "还不知道这个中转站能不能查",
+  "providerQuotaRelay": "数字由中转站提供，以它的后台为准。",
+  "providerQuotaNoApi": "未找到支持的查询接口",
+  "providerQuotaVisit": "打开控制台",
+  "providerQuotaInvalidKey": "API Key 无效，请检查密钥。",
+  "providerQuotaNoSubscription": "这个 Key 没有 OpenCode Go 订阅。",
+  "providerQuotaOffline": "没连上网络，联网后自动更新。",
+  "providerQuotaInvalidResponse": "无法读取额度或余额，接口返回格式可能已变更。",
+  "providerQuotaAt": "{time} 的数据",
+  "@providerQuotaAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaJustNow": "刚刚更新",
+  "providerQuotaUsed": "已用",
+  "providerQuotaRemaining": "剩余",
+  "providerQuotaWeek": "本周",
+  "providerQuotaMonth": "本月",
+  "providerQuotaHours": "{count} 小时",
+  "@providerQuotaHours": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaNotStarted": "还没开始计时",
+  "providerQuotaResets": "{time} 恢复",
+  "@providerQuotaResets": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInMinutes": "{minutes} 分钟后恢复",
+  "@providerQuotaInMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInHours": "{hours} 小时 {minutes} 分后恢复",
+  "@providerQuotaInHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaDue": "等待更新",
+  "providerQuotaExhausted": "已用完",
+  "providerQuotaTopUp": "充值 {amount}",
+  "@providerQuotaTopUp": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaGift": "赠送 {amount}",
+  "@providerQuotaGift": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaSwitch": "换模型",
+  "providerQuotaContinue": "换个模型继续",
+  "providerQuotaEmpty": "{provider} 额度已用完",
+  "@providerQuotaEmpty": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaInsufficient": "{provider} 余额不足",
+  "@providerQuotaInsufficient": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerQuotaTryLater": "请稍后重试，或换个模型继续。",
+  "providerQuotaRaw": "报错原文",
   "providerDetailBalanceOff": "未开启",
   "providerDetailBalanceFailed": "查询失败",
   "providerDetailConnection": "连接",
@@ -1684,6 +1845,8 @@
   "providerSponsorXinyunDescription": "机房自部署模型，致力AI情感陪伴，最强共情能力的模型deepseek v3.2-wj超越gemini",
   "providerDetailPageHideTooltip": "隐藏",
   "providerDetailPageShowTooltip": "显示",
+  "providerDetailPageCopyApiKey": "复制 API Key",
+  "providerDetailPageCopyApiKeyFailed": "无法复制 API Key，请重试。",
   "providerDetailPageApiPathLabel": "API 路径",
   "providerDetailPageResponseApiTitle": "Response API (/responses)",
   "providerDetailPagePromptCacheKeyTitle": "发送会话缓存键",
@@ -2135,6 +2298,12 @@
   "displaySettingsPageShowTokenStatsSubtitle": "显示 token 用量与消息数量",
   "displaySettingsPageShowThinkingCardsTitle": "显示思考卡片",
   "displaySettingsPageShowThinkingCardsSubtitle": "关闭后，聊天中不再显示思考过程卡片",
+  "displaySettingsShowThinkingTranslation": "显示思考翻译按钮",
+  "displaySettingsThinkingTranslationHint": "思考结束后，在卡片上显示翻译按钮。点击时才会将这一段思考内容发送给翻译模型。",
+  "reasoningTranslationStart": "翻译这段思考",
+  "reasoningTranslationCollapse": "收起译文",
+  "reasoningTranslationExpand": "展开译文",
+  "reasoningTranslationRetry": "重新翻译",
   "displaySettingsPageShowToolCardsTitle": "显示工具卡片",
   "displaySettingsPageShowToolCardsSubtitle": "关闭后，聊天中不再显示工具调用卡片",
   "displaySettingsShowReasoningLevelBadge": "在推理按钮上显示档位",
@@ -2418,6 +2587,8 @@
   "ttsSettingsAutoPlayDescription": "助手回复生成完成后自动开始 TTS 播放。",
   "ttsSettingsCacheReplayTitle": "使用缓存复播",
   "ttsSettingsCacheReplayDescription": "重新播放网络语音时使用已生成的音频，不再请求语音服务。",
+  "ttsSettingsRegenerateSpeechTitle": "显示「重新生成语音」",
+  "ttsSettingsRegenerateSpeechDescription": "在助手回复的菜单中添加此操作。重新生成会再次请求语音服务，可能产生费用。",
   "ttsSettingsTextSelectionSection": "文本选择",
   "ttsSettingsTextSelectionFallbackDescription": "没有匹配内容时将播放完整回复。",
   "ttsSettingsTextSelectionFullTextTitle": "全文",
@@ -2434,6 +2605,7 @@
   "ttsFloatingPauseTooltip": "暂停",
   "ttsFloatingResumeTooltip": "继续播放",
   "ttsFloatingReplayTooltip": "重新播放",
+  "ttsFloatingInterrupted": "朗读已中断，点击重试可从当前段继续。",
   "ttsFloatingRewind15Tooltip": "后退 15 秒",
   "ttsFloatingForward15Tooltip": "前进 15 秒",
   "ttsFloatingSpeedTooltip": "播放倍速",
@@ -2679,6 +2851,19 @@
   "assistantEditLocalToolCalendarQuerySubtitle": "读取本设备上的日历日程，需要授予日历权限。",
   "assistantEditLocalToolCalendarCreateTitle": "创建日程",
   "assistantEditLocalToolCalendarCreateSubtitle": "在你确认后于本设备创建日历日程，需要授予日历权限。",
+  "assistantEditLocalToolCalendarUpdateTitle": "修改日程",
+  "assistantEditLocalToolCalendarUpdateSubtitle": "修改非重复日程，需要日历权限。开启完全访问后可自动修改。",
+  "assistantEditLocalToolCalendarDeleteTitle": "删除日程",
+  "assistantEditLocalToolCalendarDeleteSubtitle": "删除非重复日程，需要日历权限。每次删除都要由你确认。",
+  "calendarApprovalTitle": "标题",
+  "calendarApprovalDescription": "备注",
+  "calendarApprovalLocation": "地点",
+  "calendarApprovalStart": "开始时间",
+  "calendarApprovalEnd": "结束时间",
+  "calendarApprovalAllDay": "全天",
+  "calendarApprovalTimed": "指定时间",
+  "calendarApprovalReminders": "提醒（提前分钟数）",
+  "calendarApprovalEndExclusive": "不含结束日",
   "assistantEditLocalToolLocationTitle": "当前位置",
   "assistantEditLocalToolLocationSubtitle": "读取本设备的一次性位置，需要授予定位权限。",
   "assistantEditLocalToolWeatherTitle": "天气",
@@ -3495,7 +3680,8 @@
   "worldBookEntryEnabledLabel": "启用条目",
   "worldBookEntryPriorityLabel": "优先级",
   "worldBookEntryKeywordsLabel": "关键词",
-  "worldBookEntryKeywordsHint": "输入关键词后点 + 添加。",
+  "worldBookEntryKeywordsHint": "多个关键词可用中英文逗号分隔，点 + 或按回车添加。",
+  "worldBookEntryRegexHint": "点 + 或按回车添加整条正则表达式，保留其中的逗号。",
   "worldBookEntryKeywordInputHint": "输入关键词",
   "worldBookEntryKeywordAddTooltip": "添加关键词",
   "worldBookEntryUseRegexLabel": "使用正则",
@@ -4768,6 +4954,8 @@
   "backgroundAndroidEnabledDetail": "在锁屏、切到后台或划掉最近任务后继续当前生成。任务运行期间会显示系统常驻通知。",
   "backgroundIosEnabled": "增强后台运行",
   "backgroundIosEnabledDetail": "为当前任务申请后台执行时间。可另外开启定位或静音音频辅助保活。",
+  "backgroundContinuedProcessing": "持续后台处理",
+  "backgroundContinuedProcessingDetail": "让前台发起的对话和工具调用在后台继续运行。可在系统进度卡片上停止任务，运行时长由 iOS 决定。",
   "backgroundNotifications": "任务通知",
   "backgroundNotificationsDetail": "在当前查看的会话之外完成或失败时通知。此开关不控制 Android 必需的常驻通知。",
   "backgroundPrivacy": "任务状态隐私",
@@ -6616,13 +6804,17 @@
   "storageAttachmentRetentionInvalidDays": "请输入 1–3650 天。",
   "storageAttachmentDeleteLocalImage": "删除本地图片",
   "storageAttachmentDeleteLocalImageConfirm": "从此设备删除这张图片？下列对话会保留聊天记录，图片将无法再查看或发送。",
-  "storageAttachmentImageRetained": "已保留图片。它的使用情况已变化，或仍有其他功能需要它。",
+  "storageAttachmentRetained": "已保留附件。它的使用情况已变化，或仍有其他功能需要它。",
   "storageAttachmentImageDeleted": "图片已删除",
+  "storageAttachmentFileDeleted": "文件已删除",
+  "storageAttachmentDeleting": "正在删除附件…",
+  "storageAttachmentFilesCleanupHint": "勾选文件可批量删除，包括对话中的附件。仅清理未使用的文件可点“清理未使用”。",
   "storageAttachmentImagesCleanupHint": "勾选图片可批量删除。点图片下方的对话名可查看原消息。",
-  "storageImagesShowUsage": "使用情况",
+  "storageAttachmentShowUsage": "使用情况",
   "storageImagesConfirmRemoval": "删除 {count} 张本地图片？{chats, plural, =0{这些图片未被对话使用。} other{涉及 {chats} 个对话，原图位置将显示“图片已删除”，聊天文字会保留。}}",
-  "storageImagesKeptCount": "选中的图片中有 {count} 张会保留。",
-  "storageAttachmentImageCopiesPending": "图片已删除，Kelivo 稍后会重试清理会话副本。",
+  "storageFilesConfirmRemoval": "删除 {count} 个本地文件？{chats, plural, =0{这些文件未被对话使用。} other{涉及 {chats} 个对话，原文件位置将显示“文件已删除”，文件名和聊天文字会保留。}}",
+  "storageAttachmentKeptCount": "选中的附件中有 {count} 个会保留。",
+  "storageAttachmentCopiesPending": "附件已删除，Kelivo 稍后会重试清理会话副本。",
   "storageAttachmentImageFrozen": "压缩后的对话可能继续发送已保存的图片副本，因此这张图片受到保护。",
   "storageImageShowSource": "查看原消息",
   "storageImageSourceNotFound": "在此对话的当前版本中找不到使用这张图片的消息。",
@@ -6824,6 +7016,27 @@
   "creationNoModelBody": "创作使用「供应商」里图片或视频类型的模型。登录一个订阅就能出图，也可以在 fal 或其他供应商填入 API Key。",
   "creationEmptyTitle": "从你的创意开始",
   "creationEmptyBody": "描述想要的作品，发送第一条提示词后会新建一个话题，之后的修改也会留在这里。",
+  "creationReferenceMedia": "参考素材",
+  "creationAddMedia": "添加参考素材",
+  "creationReferenceVideo": "参考视频",
+  "creationPickVideo": "选择视频",
+  "creationUseVideo": "用作参考视频",
+  "creationVideoLink": "视频链接",
+  "creationVideoLinkOrAsset": "视频链接或素材 ID",
+  "creationVideoLinkHint": "仅发送给当前供应商，重试时需重新填写。",
+  "creationVideoReenter": "重新填写视频 {index} 的链接",
+  "creationVideoLimit": "最多 {count} 段视频，共 {seconds} 秒",
+  "creationVideoLocalLimit": "请选择 MP4 或 MOV 视频，每段 {min}～{max} 秒，最大 {size} MB。",
+  "creationVideoUnsupported": "请移除视频或切换到支持该视频的模型。",
+  "creationVideoDurationLimit": "输入和输出视频时长合计不能超过 {seconds} 秒。",
+  "creationReferenceMediaDrop": "松开以添加参考素材",
+  "creationKeptMedia": "已保留 {count} 份素材",
+  "creationRecentVideos": "最近的视频",
+  "creationMediaUse": "素材用途",
+  "creationVideoLinkRequired": "此模型需要通过链接添加参考视频。",
+  "creationVideoLinkMissing": "未保存视频链接",
+  "creationRecentVideosEmpty": "暂无最近的视频",
+  "creationVideoDifferentProvider": "请移除视频链接，或切回添加链接时使用的供应商。",
   "creationAddReference": "添加参考图",
   "creationReferenceTooLarge": "每张参考图最大为 {limit} MiB。",
   "creationImageUse": "图片用途",
@@ -6834,7 +7047,7 @@
   "creationArkRelayHint": "已改用 Ark / Seedance，中转需支持方舟接口",
   "creationArkEndpointNameHint": "接入点 ID 看不出是哪个模型，在这里写上名称，如 Seedance 2.5",
   "creationArkEndpointRecognized": "已按名称识别为 {model}",
-  "creationVideoReferenceLimitHelp": "设为 0 时，创作页将隐藏参考图模式。",
+  "creationVideoReferenceLimitHelp": "设为 0 时，此视频模型将禁用参考图。",
   "creationKeptImageCount": "已保留 {count} 张图片",
   "creationApiProtocol": "创作接口协议",
   "creationApiProtocolHelp": "自动使用供应商的接口。使用自定义中转时，可按中转文档选择协议。",
@@ -7422,7 +7635,7 @@
   "appControlKeyState": "{state, select, set{已设置} other{未设置}}",
   "appControlEditConflict": "编辑期间设置已变更，请重新打开查看最新内容。",
   "appControlUndoHistoryFailed": "改动已撤销，聊天记录未能保存这一步的最新状态。",
-  "toolApprovalFullAccessScope": "主对话和所有子任务的待审批请求都会通过。",
+  "toolApprovalFullAccessScope": "除删除日程外，主对话和所有子任务的待审批请求都会通过。",
   "appControlSubagentLimit": "提高上限会影响所有助手，可能增加模型费用。",
   "subagentDelegation": "委派",
   "subagentEnable": "允许委派子任务",
@@ -7474,5 +7687,143 @@
   "subagentContinuePrompt": "请从已有进度继续完成子任务，并交回结论。",
   "subagentUsagePurpose": "子任务",
   "subagentQueueAhead": "排队中 · 前面还有 {count} 个",
-  "subagentSend": "发送要求"
+  "subagentSend": "发送要求",
+  "chatArchiveTitle": "已归档对话",
+  "chatArchiveAction": "归档",
+  "chatArchiveSuccess": "已归档 {count} 个对话",
+  "chatArchiveAutoDelete": "自动删除",
+  "chatArchiveForever": "永久保留",
+  "chatArchivePeriod": "{days} 天",
+  "chatArchiveAutoDeleteConfirm": "这台设备会在对话归档 {days} 天后永久删除它，包括从备份恢复的归档对话。已超过期限的对话将立即删除。",
+  "chatArchiveArchivedOn": "归档于 {date}",
+  "chatArchiveDeletesOn": "将于 {date} 删除",
+  "chatArchiveRestore": "恢复",
+  "chatArchiveRestored": "已恢复对话",
+  "chatArchiveDelete": "永久删除",
+  "chatArchiveDeleteConfirm": "确定永久删除“{title}”及其全部消息吗？此操作无法撤销。",
+  "chatArchiveEmpty": "暂无已归档对话",
+  "chatArchiveFailed": "无法更新归档，请重试。",
+  "chatArchiveBusy": "请等对话回复完成后再归档。",
+  "chatArchiveOpenHint": "此对话已归档，请先在设置里的「已归档对话」中恢复。",
+  "modelApiProtocol": "接口协议",
+  "modelProtocolAuto": "自动 · 跟随供应商",
+  "modelProtocolHint": "默认跟随供应商。同一个地址还提供别的接口时，可以只给这个模型换一种。",
+  "modelProtocolSupported": "中转站支持",
+  "modelProtocolSupportHint": "中转站声明的接口不一定适用于当前 Key 分组，请以连接测试为准。",
+  "modelProtocolFromRelay": "按中转站声明设置",
+  "modelProtocolApplied": "{count} 个模型已按中转站声明设置接口",
+  "@modelProtocolApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolUpdated": "已修改 {count} 个模型的接口",
+  "@modelProtocolUpdated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolDefaultHint": "这是默认接口。个别模型需要别的接口时，可以在模型设置里单独指定。",
+  "modelProtocolDifferent": "这是默认接口，已有 {count} 个模型使用其他接口。",
+  "@modelProtocolDifferent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "modelProtocolFailure": "这个模型单独指定了 {protocol} 接口，请确认当前地址支持该接口。",
+  "@modelProtocolFailure": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "modelProtocolReset": "改回自动",
+  "modelProtocolUrl": "请求地址",
+  "keyGroupTitle": "Key 分组",
+  "keyGroupDefault": "默认分组",
+  "keyGroupNew": "新建分组",
+  "keyGroupSettings": "分组设置",
+  "keyGroupName": "分组名称",
+  "keyGroupRateHint": "只影响费用统计。不填就用供应商的倍率。",
+  "keyGroupEnabled": "启用此分组",
+  "keyGroupEnabledHint": "关掉后，它的模型不出现在选模型的列表里。",
+  "keyGroupHint": "同一分组的 Key 轮换使用。价格不同的 Key 请放进不同分组，不会混用。",
+  "keyGroupSummary": "{models} 个模型 · {keys} 个 Key",
+  "@keyGroupSummary": {
+    "placeholders": {
+      "models": {
+        "type": "int"
+      },
+      "keys": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupInUse": "删除分组前请先移走或删除组里的 Key 和模型。当前有 {count} 个模型在用它。",
+  "@keyGroupInUse": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupNoModel": "请先给「{group}」添加模型，再检测这个分组的 Key。",
+  "@keyGroupNoModel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupUnavailable": "「{group}」没有可用的 Key，请检查分组和 Key 状态。",
+  "@keyGroupUnavailable": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupAll": "全部分组",
+  "keyGroupSearch": "搜索模型、供应商或分组",
+  "keyGroupFetchFailed": "没获取到「{group}」的模型列表，所以下面没有它。",
+  "@keyGroupFetchFailed": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupKept": "你之前添加的 {count} 个还在，可以照常使用。",
+  "@keyGroupKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupSplitTitle": "这些 Key 要分成 {count} 组吗？",
+  "@keyGroupSplitTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keyGroupSplitHint": "「{group}」里的 Key 能用的模型不一样，混在一起轮换可能时好时坏。分开后，已添加的模型会归到第一个匹配的分组。",
+  "@keyGroupSplitHint": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "keyGroupSplit": "分开",
+  "keyGroupKeep": "先不分"
 }

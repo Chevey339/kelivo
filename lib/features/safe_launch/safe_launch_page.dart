@@ -170,12 +170,11 @@ class _SafeLaunchHostState extends State<SafeLaunchHost> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Offstage(
-          offstage: page != null && !_showingTask,
-          child: ExcludeFocus(
-            excluding: page != null && !_showingTask,
-            child: widget.child,
-          ),
+        Visibility(
+          visible: page == null || _showingTask,
+          maintainState: true,
+          maintainAnimation: true,
+          child: widget.child,
         ),
         if (page != null)
           Offstage(

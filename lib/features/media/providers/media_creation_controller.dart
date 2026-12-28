@@ -69,11 +69,7 @@ class CreationDraft {
           if (!changedPaths.containsKey(ref.path))
             ref
           else if (changedPaths[ref.path] case final newPath?)
-            MediaReference(
-              newPath,
-              role: ref.role,
-              parameterKey: ref.parameterKey,
-            ),
+            ref.atPath(newPath),
       ],
       platformImages: {
         for (final entry in platformImages.entries)
@@ -748,6 +744,98 @@ class MediaCreationController extends ChangeNotifier {
     topicId,
   ).references.where((ref) => ref.role == MediaReferenceRole.image).toList();
 
+  List<MediaReference> videoReferences(String? topicId) =>
+      draftFor(topicId).references.where((ref) => ref.isVideo).toList();
+
+  VideoReferenceError? videoReferenceError(String? topicId) {
+    if (mode != MediaMode.video || showsFrames(topicId)) return null;
+    final videos = videoReferences(topicId);
+    if (videos.isEmpty) return null;
+    final selected = model;
+    final limits = selected?.capabilities.videoReferences;
+    if (selected == null || limits == null) {
+      return VideoReferenceError.unsupported;
+    }
+    final target = (selected.provider.id, selected.provider.baseUrl);
+    if (videos.any(
+      (video) => video.isVideoLink && video.linkTarget != target,
+    )) {
+      return VideoReferenceError.differentProvider;
+    }
+    return limits.validate(videos, outputSeconds: durationFor(topicId));
+  }
+
+  void removeReference(String? topicId, MediaReference reference) {
+    final draft = draftFor(topicId);
+    _drafts[topicId] = draft.copyWith(
+      references: [...draft.references]..remove(reference),
+    );
+    notifyListeners();
+  }
+
+  /// Commit the selection as a group after probing local files. The user
+  /// can still switch models or change the draft while a picker is open.
+  Future<VideoReferenceError?> addReferenceVideos(
+    String? topicId,
+    List<String> paths,
+  ) async {
+    final selected = model;
+    final limits = selected?.capabilities.videoReferences;
+    if (mode != MediaMode.video ||
+        selected == null ||
+        limits == null ||
+        _deletingTopics.contains(topicId) ||
+        !_work.add(topicId)) {
+      return VideoReferenceError.unsupported;
+    }
+    notifyListeners();
+    try {
+      final draft = draftFor(topicId);
+      final existing = videoReferences(topicId);
+      final seen = existing.map((r) => r.path).toSet();
+      final added = <MediaReference>[];
+      for (final path in paths.where(seen.add)) {
+        if (existing.length + added.length >= limits.count) {
+          return VideoReferenceError.countOrDuration;
+        }
+        if (limits.acceptsLink(path)) {
+          added.add(
+            MediaReference(
+              path,
+              role: MediaReferenceRole.video,
+              linkTarget: (selected.provider.id, selected.provider.baseUrl),
+            ),
+          );
+        } else {
+          if (limits.localMaxMb == null) return VideoReferenceError.unsupported;
+          try {
+            added.add(await localVideoReference(path));
+          } catch (_) {
+            return VideoReferenceError.file;
+          }
+        }
+      }
+      if (_disposed ||
+          _deletingTopics.contains(topicId) ||
+          model?.key != selected.key ||
+          model?.provider.baseUrl != selected.provider.baseUrl ||
+          draftFor(topicId).videoFrames != draft.videoFrames ||
+          !listEquals(draftFor(topicId).references, draft.references)) {
+        return VideoReferenceError.unsupported;
+      }
+      final error = limits.validate([...existing, ...added]);
+      if (error != null) return error;
+      _drafts[topicId] = draftFor(topicId).copyWith(
+        videoFrames: false,
+        references: [...draft.references, ...added],
+      );
+      return null;
+    } finally {
+      _work.remove(topicId);
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   bool showsFrames(String? topicId) {
     final caps = model?.capabilities;
     return mode == MediaMode.video &&
@@ -758,13 +846,13 @@ class MediaCreationController extends ChangeNotifier {
 
   bool addsImagesAsFrames(String? topicId) =>
       mode == MediaMode.video &&
-      (model?.capabilities.usesReferenceImages != true || showsFrames(topicId));
+      (model?.capabilities.usesReferences != true || showsFrames(topicId));
 
   MediaReferenceRole? nextImageFrame(String? topicId) {
     if (!addsImagesAsFrames(topicId)) return null;
     final caps = model?.capabilities;
     if (caps != null &&
-        caps.usesReferenceImages &&
+        caps.usesReferences &&
         caps.frameRoles.contains(MediaReferenceRole.lastFrame) &&
         frame(topicId, MediaReferenceRole.firstFrame) != null &&
         frame(topicId, MediaReferenceRole.lastFrame) == null) {
@@ -800,6 +888,10 @@ class MediaCreationController extends ChangeNotifier {
   ) => [
     if (caps.usesReferenceImages && !showsFrames(topicId))
       ...imageReferences(topicId),
+    if (mode == MediaMode.video &&
+        caps.videoReferences != null &&
+        !showsFrames(topicId))
+      ...videoReferences(topicId),
     if (mode == MediaMode.video && showsFrames(topicId))
       for (final role in caps.frameRoles)
         if (frame(topicId, role) case final value?) value,
@@ -821,6 +913,7 @@ class MediaCreationController extends ChangeNotifier {
     if (selected == null ||
         caps == null ||
         submitting(topicId) ||
+        videoReferenceError(topicId) != null ||
         _deletingTopics.contains(topicId) ||
         ratiosFor(topicId).isEmpty ||
         extra == null ||
@@ -863,7 +956,7 @@ class MediaCreationController extends ChangeNotifier {
     final refs = _effectiveReferences(
       topicId,
       caps,
-    ).where((ref) => ref.role != MediaReferenceRole.platform);
+    ).where((ref) => ref.role != MediaReferenceRole.platform && !ref.isVideo);
     final inputs = _currentFalInputs(selected);
     if (inputs != null) {
       final n = inputs['num_images'];
@@ -1159,7 +1252,7 @@ class MediaCreationController extends ChangeNotifier {
     if (caps == null) return const [];
     return {
       for (final reference in _effectiveReferences(topicId, caps))
-        reference.path,
+        if (!reference.isVideo) reference.path,
     }.toList();
   }
 
@@ -1406,7 +1499,10 @@ class MediaCreationController extends ChangeNotifier {
     }
   }
 
-  Future<MediaGenerationTicket?> repeat(GenerationBatchRow row) async {
+  Future<MediaGenerationTicket?> repeat(
+    GenerationBatchRow row, {
+    List<String> videoLinks = const [],
+  }) async {
     final topicId = row.topicId;
     if (topicId == null ||
         row.status.isActive ||
@@ -1424,7 +1520,7 @@ class MediaCreationController extends ChangeNotifier {
       }
       final ticket = await runner.enqueue(
         provider: settings.getProviderConfig(row.providerId),
-        request: MediaRequest.fromBatch(current),
+        request: MediaRequest.fromBatch(current, videoLinks: videoLinks),
         topicId: topicId,
         source: current.source == GenerationSource.edit
             ? GenerationSource.edit
@@ -1497,7 +1593,10 @@ class MediaCreationController extends ChangeNotifier {
     return ticket;
   }
 
-  Future<void> retry(GenerationBatchRow batch) async {
+  Future<void> retry(
+    GenerationBatchRow batch, {
+    List<String> videoLinks = const [],
+  }) async {
     if (_deletingTopics.contains(batch.topicId) ||
         _deletingBatches.contains(batch.id)) {
       return;
@@ -1505,6 +1604,7 @@ class MediaCreationController extends ChangeNotifier {
     await runner.retry(
       batch.id,
       settings.getProviderConfig(batch.providerId),
+      videoLinks: videoLinks,
       canRetry: () =>
           !_deletingTopics.contains(batch.topicId) &&
           !_deletingBatches.contains(batch.id),

@@ -264,7 +264,7 @@ class _ValueRow extends StatelessWidget {
                   constraints: BoxConstraints(
                     maxWidth: (constraints.maxWidth - 24) * .56,
                   ),
-                  child: DefaultTextStyle(
+                  child: DefaultTextStyle.merge(
                     style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

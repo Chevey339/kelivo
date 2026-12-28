@@ -137,33 +137,35 @@ class ReasoningSection extends StatelessWidget {
                   },
                 ),
             ],
-            if (dialect == ReasoningDialect.custom)
-              for (final level in spec.reasoning.levels) ...[
-                IosFormTextField(
-                  label: l10n.modelSpecFormCustomPatch(
-                    reasoningLevelLabel(l10n, level),
-                  ),
-                  controller: controller.customPatchControllers[level]!,
-                  hintText: l10n.modelSpecFormCustomPatchHint,
-                  maxLines: 6,
-                  minLines: 3,
-                  inlineLabel: false,
-                  keyboardType: TextInputType.multiline,
-                  onChanged: (text) =>
-                      controller.setCustomPatchText(level, text),
+            for (final level in controller.customPatchLevels) ...[
+              IosFormTextField(
+                key: ValueKey('model-spec-patch-${level.name}'),
+                label: l10n.modelSpecFormCustomPatch(
+                  reasoningLevelLabel(l10n, level),
                 ),
-                if (controller.customPatchError(level) != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: Text(
-                      l10n.modelSpecFormInvalidJson,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                controller: controller.customPatchController(level),
+                hintText: level == ReasoningLevel.off
+                    ? '{"reasoning_effort": "off"}'
+                    : l10n.modelSpecFormCustomPatchHint,
+                autocorrect: false,
+                maxLines: 6,
+                minLines: 3,
+                inlineLabel: false,
+                keyboardType: TextInputType.multiline,
+                onChanged: (text) => controller.setCustomPatchText(level, text),
+              ),
+              if (controller.hasCustomPatchError(level))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Text(
+                    l10n.modelSpecFormInvalidJson,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-              ],
+                ),
+            ],
           ],
         );
       },

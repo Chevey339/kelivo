@@ -567,92 +567,111 @@ void main() {
     approvals.deny('write-1', conversationId: 'conversation-2');
   });
 
-  testWidgets('OAuth 失效保留部分回复并持久化恢复入口，不触发普通错误提示', (tester) async {
-    final service = _ThrowingFinalizeChatService(failCompletion: false);
-    final settings = SettingsProvider(createBusinessTestPreferences());
-    final background = MobileBackgroundCoordinator(
-      platform: TargetPlatform.linux,
-    );
-    addTearDown(background.dispose);
-    addTearDown(settings.dispose);
-    final errors = <String>[];
-    late ChatActions actions;
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<SettingsProvider>.value(value: settings),
-          ChangeNotifierProvider<ChatService>.value(value: service),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) {
-              actions = _actionsFor(
-                context,
-                service,
-                settings,
-                background,
-              ).actions;
-              actions.onStreamError = errors.add;
-              return const SizedBox.shrink();
-            },
+  for (final exhausted in [true, false]) {
+    testWidgets(
+      'OAuth 失效或额度耗尽保留部分回复并持久化恢复入口，不触发普通错误提示 (exhausted=$exhausted)',
+      (tester) async {
+        final service = _ThrowingFinalizeChatService(failCompletion: false);
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        final background = MobileBackgroundCoordinator(
+          platform: TargetPlatform.linux,
+        );
+        addTearDown(background.dispose);
+        addTearDown(settings.dispose);
+        final errors = <String>[];
+        late ChatActions actions;
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+              ChangeNotifierProvider<ChatService>.value(value: service),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Builder(
+                builder: (context) {
+                  actions = _actionsFor(
+                    context,
+                    service,
+                    settings,
+                    background,
+                  ).actions;
+                  actions.onStreamError = errors.add;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+        final state = StreamingState(
+          GenerationContext(
+            assistantMessage: ChatMessage(
+              id: 'assistant-1',
+              role: 'assistant',
+              content: '',
+              providerId: 'account',
+              conversationId: 'conversation-1',
+              isStreaming: true,
+            ),
+            apiMessages: const [],
+            userImagePaths: const [],
+            providerKey: 'account',
+            modelId: 'test',
+            assistant: null,
+            settings: settings,
+            config: ProviderConfig(
+              id: 'account',
+              enabled: true,
+              name: 'ChatGPT',
+              apiKey: '',
+              baseUrl: '',
+            ),
+            toolDefs: const [],
+            supportsReasoning: false,
+            enableReasoning: false,
+            streamOutput: true,
+          ),
+        );
+        state.fullContentRaw = 'Partial reply';
+        await actions.debugHandleStreamError(
+          ProviderOAuthException(
+            exhausted
+                ? ProviderOAuthFailure.quotaExceeded
+                : ProviderOAuthFailure.loginRequired,
+            providerId: 'account',
+          ),
+          state,
+        );
+        expect(state.terminalPersisted, true);
+        expect(
+          service.lastErrorCode,
+          exhausted ? 'provider_quota_exhausted' : 'oauth_login_required',
+        );
+        expect(service.terminalStates, [GenerationRunState.failed]);
+        expect(service.lastMessage!.content, 'Partial reply');
+        if (exhausted) {
+          expect(
+            service.lastMessage!.parts
+                .whereType<ProviderQuotaErrorPart>()
+                .single
+                .providerName,
+            'ChatGPT',
+          );
+        } else {
+          expect(
+            service.lastMessage!.parts
+                .whereType<ProviderAuthErrorPart>()
+                .single
+                .providerId,
+            'account',
+          );
+        }
+        expect(service.lastMessage!.isStreaming, false);
+        expect(errors, isEmpty);
+      },
     );
-    final state = StreamingState(
-      GenerationContext(
-        assistantMessage: ChatMessage(
-          id: 'assistant-1',
-          role: 'assistant',
-          content: '',
-          providerId: 'account',
-          conversationId: 'conversation-1',
-          isStreaming: true,
-        ),
-        apiMessages: const [],
-        userImagePaths: const [],
-        providerKey: 'account',
-        modelId: 'test',
-        assistant: null,
-        settings: settings,
-        config: ProviderConfig(
-          id: 'account',
-          enabled: true,
-          name: 'ChatGPT',
-          apiKey: '',
-          baseUrl: '',
-        ),
-        toolDefs: const [],
-        supportsReasoning: false,
-        enableReasoning: false,
-        streamOutput: true,
-      ),
-    );
-    state.fullContentRaw = 'Partial reply';
-    await actions.debugHandleStreamError(
-      const ProviderOAuthException(
-        ProviderOAuthFailure.loginRequired,
-        providerId: 'account',
-      ),
-      state,
-    );
-    expect(state.terminalPersisted, true);
-    expect(service.lastErrorCode, 'oauth_login_required');
-    expect(service.terminalStates, [GenerationRunState.failed]);
-    expect(service.lastMessage!.content, 'Partial reply');
-    expect(
-      service.lastMessage!.parts
-          .whereType<ProviderAuthErrorPart>()
-          .single
-          .providerId,
-      'account',
-    );
-    expect(service.lastMessage!.isStreaming, false);
-    expect(errors, isEmpty);
-  });
-
+  }
   testWidgets('输出截断保留正文、推理、最终用量及持久恢复入口', (tester) async {
     final service = _ThrowingFinalizeChatService(failCompletion: false);
     final settings = SettingsProvider(createBusinessTestPreferences());

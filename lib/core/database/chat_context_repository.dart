@@ -751,7 +751,8 @@ WHERE e.kind=? AND e.id=? AND json_extract(j.value,'$.id')=? LIMIT 1''',
         chatModelProvider: source.chatModelProvider,
         chatModelId: source.chatModelId,
         mcpServerIds: source.mcpServerIds,
-        extras: ToolPermissionMode.withoutGrant(source.extras),
+        extras: ToolPermissionMode.withoutGrant(source.extras)
+          ..remove(Conversation.archiveKey),
       );
       final summary = ChatMessage(
         role: 'user',

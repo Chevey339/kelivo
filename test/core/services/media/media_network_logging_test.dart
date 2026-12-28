@@ -403,6 +403,7 @@ void main() {
           'data:image/png;base64,${'A' * (MediaHttpLog.maxBodyBytes * 2)}';
       final body = {
         'image': inline,
+        'image_tail': 'AQIDBA==',
         'model': 'example',
         'resolution': '1080p',
         'watermark': false,
@@ -419,6 +420,7 @@ void main() {
       expect(description['model'], 'example');
       expect(description['watermark'], false);
       expect(description['image'], isNot(contains('AAAA')));
+      expect(description['image_tail'], isNot(contains('AQIDBA')));
       final capture = MediaResponseLog('application/json', null);
       for (final chunk in [
         utf8.encode('{"b64_json":"'),
