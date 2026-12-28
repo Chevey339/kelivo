@@ -2368,6 +2368,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupPageBackupNow => 'Backup Now';
 
   @override
+  String get lanTitle => 'LAN sync';
+
+  @override
+  String get lanHint =>
+      'Use the same trusted network. Both devices merge encrypted backups using their own scopes, which may include keys. Only pair your own devices. Codes expire after 2 minutes.';
+
+  @override
+  String get lanHost => 'Create code';
+
+  @override
+  String get lanJoin => 'Join and sync';
+
+  @override
+  String get lanCode => 'Pairing code';
+
+  @override
+  String get lanPack => 'Preparing encrypted backup…';
+
+  @override
+  String get lanSend => 'Exchanging backups…';
+
+  @override
+  String get lanMerge => 'Merging and waiting for the other device…';
+
+  @override
+  String get lanError =>
+      'Sync not confirmed. Check the network, firewall and code. If merging started, check both devices before retrying.';
+
+  @override
   String get backupPageLocalBackup => 'Local Backup';
 
   @override

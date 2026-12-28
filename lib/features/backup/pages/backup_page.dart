@@ -1,11 +1,16 @@
 import 'dart:io';
+
+import '../lan_sync_dialog.dart';
+
 import 'package:Kelivo/shared/widgets/ios_time_picker.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../../icons/lucide_adapter.dart';
@@ -38,8 +43,10 @@ import '../widgets/backup_reminder_helpers.dart';
 import '../widgets/backup_scope_tile.dart';
 import '../widgets/backup_encryption_tile.dart';
 import '../widgets/storage_migration_notice_button.dart';
+
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import 'package:Kelivo/shared/widgets/section_card.dart';
+
 import '../../../core/database/startup_failure_report.dart' show formatBytes;
 
 // File size formatter (B, KB, MB, GB)
@@ -1121,6 +1128,7 @@ class _BackupPageState extends State<BackupPage> {
     final busy = context.watch<ExternalBackupAutoProvider>().busy;
     return [
       header(l10n.backupPageLocalBackup),
+      if (Platform.isAndroid) const LanSyncButton(),
       SectionCard(
         children: [
           _iosNavRow(

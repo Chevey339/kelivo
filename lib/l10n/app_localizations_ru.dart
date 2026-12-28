@@ -2411,6 +2411,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backupPageBackupNow => 'Создать резервную копию';
 
   @override
+  String get lanTitle => 'Синхронизация по локальной сети';
+
+  @override
+  String get lanHint =>
+      'Используйте одну и ту же доверенную сеть. Оба устройства объединяют зашифрованные резервные копии в соответствии с их собственными областями резервного копирования; в них могут быть ключи. Подключайте только собственные устройства. Коды действуют 2 минуты.';
+
+  @override
+  String get lanHost => 'Создать код';
+
+  @override
+  String get lanJoin => 'Подключиться и синхронизировать';
+
+  @override
+  String get lanCode => 'Код сопряжения';
+
+  @override
+  String get lanPack => 'Подготовка зашифрованной резервной копии…';
+
+  @override
+  String get lanSend => 'Обмен резервными копиями…';
+
+  @override
+  String get lanMerge =>
+      'Объединение и ожидание подтверждения от другого устройства…';
+
+  @override
+  String get lanError =>
+      'Синхронизация не подтверждена. Проверьте сеть, брандмауэр и код. Если объединение уже началось, проверьте данные на обоих устройствах перед повторной попыткой.';
+
+  @override
   String get backupPageLocalBackup => 'Локальная резервная копия';
 
   @override

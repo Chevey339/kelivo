@@ -2390,6 +2390,35 @@ class AppLocalizationsTr extends AppLocalizations {
   String get backupPageBackupNow => 'Şimdi Yedekle';
 
   @override
+  String get lanTitle => 'LAN eşitleme';
+
+  @override
+  String get lanHint =>
+      'Aynı güvenilir ağı kullanın. Her iki cihaz da anahtarlar içerebilen şifreli yedeklerini kendi yedekleme kapsamlarına göre birleştirir. Yalnızca kendi cihazlarınızla eşleştirin. Kodlar 2 dakika sonra geçersiz olur.';
+
+  @override
+  String get lanHost => 'Kod oluştur';
+
+  @override
+  String get lanJoin => 'Katıl ve eşitle';
+
+  @override
+  String get lanCode => 'Eşleştirme kodu';
+
+  @override
+  String get lanPack => 'Şifreli yedek hazırlanıyor…';
+
+  @override
+  String get lanSend => 'Yedekler karşılıklı aktarılıyor…';
+
+  @override
+  String get lanMerge => 'Birleştiriliyor ve diğer cihaz bekleniyor…';
+
+  @override
+  String get lanError =>
+      'Eşitleme doğrulanamadı. Ağı, güvenlik duvarını ve kodu kontrol edin. Birleştirme zaten başladıysa yeniden denemeden önce her iki cihazın verilerini de kontrol edin.';
+
+  @override
   String get backupPageLocalBackup => 'Yerel Yedek';
 
   @override

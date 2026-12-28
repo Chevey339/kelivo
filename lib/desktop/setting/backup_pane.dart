@@ -1,11 +1,15 @@
 import '../widgets/desktop_labeled_control.dart';
+
 import 'dart:io';
+
+import '../../features/backup/lan_sync_dialog.dart';
 
 import 'package:Kelivo/shared/widgets/ios_time_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/backup/forward_compat_consent_dialog.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../icons/lucide_adapter.dart' as lucide;
@@ -38,6 +42,7 @@ import '../../features/backup/pages/local_snapshots_page.dart';
 import '../../core/database/startup_failure_report.dart' show formatBytes;
 import '../widgets/desktop_select_dropdown.dart';
 import '../../theme/app_font_weights.dart';
+
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import 'package:Kelivo/shared/widgets/section_card.dart';
 
@@ -217,6 +222,8 @@ class _DesktopBackupPaneState extends State<DesktopBackupPane> {
 
               const SliverToBoxAdapter(child: SizedBox(height: 10)),
 
+              if (Platform.isWindows)
+                const SliverToBoxAdapter(child: LanSyncButton()),
               _buildLocalBackupSliver(context, l10n, cs),
               const SliverToBoxAdapter(child: SizedBox(height: 10)),
 
