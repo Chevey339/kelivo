@@ -19,6 +19,7 @@ import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/features/workspace/workspace_layout.dart';
 import 'package:Kelivo/shared/utils/format_bytes.dart';
 import 'package:Kelivo/shared/utils/save_file_picker.dart';
+import 'package:Kelivo/shared/utils/share.dart';
 import 'package:Kelivo/shared/widgets/action_sheet.dart';
 import 'package:Kelivo/shared/widgets/custom_bottom_sheet.dart';
 import 'package:Kelivo/shared/widgets/ios_settings_rows.dart';
@@ -34,7 +35,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 enum _FileItemAction { preview, rename, move, share, copyPath, export, delete }
 
@@ -617,11 +617,10 @@ class FileBrowserState extends State<FileBrowser> {
 
   Future<void> _shareFile(File file, {required String fileName}) async {
     if (!mounted) return;
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(file.path, name: fileName)],
-        sharePositionOrigin: _shareAnchor(context),
-      ),
+    await shareHostFile(
+      file.path,
+      fileName: fileName,
+      sharePositionOrigin: _shareAnchor(context),
     );
   }
 

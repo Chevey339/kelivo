@@ -16,7 +16,6 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
-import 'package:share_plus/share_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
@@ -26,6 +25,7 @@ import '../../../icons/lucide_adapter.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../utils/safe_resize_image.dart';
 import '../../../utils/clipboard_images.dart';
+import '../../../shared/utils/share.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../l10n/app_localizations.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
@@ -1111,9 +1111,7 @@ class _ImageViewerPageState extends State<ImageViewerPage>
         } else {
           if (!mounted) return;
           // fallback to sharing url as text
-          await SharePlus.instance.share(
-            ShareParams(text: src, sharePositionOrigin: anchor),
-          );
+          await sharePlainText(src, sharePositionOrigin: anchor);
           return;
         }
       } else {
@@ -1132,9 +1130,7 @@ class _ImageViewerPageState extends State<ImageViewerPage>
         return;
       }
       try {
-        await SharePlus.instance.share(
-          ShareParams(files: [XFile(pathToSave)], sharePositionOrigin: anchor),
-        );
+        await shareHostFile(pathToSave, sharePositionOrigin: anchor);
       } on MissingPluginException catch (_) {
         // Fallback: open system chooser by opening file
         final res = await OpenFilex.open(pathToSave);

@@ -11,12 +11,12 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/model_catalog/model_catalog_service.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/share.dart';
 import '../../../shared/widgets/snackbar.dart';
 import 'model_catalog_page.dart';
 import '../../../core/services/haptics.dart';
 import '../widgets/share_provider_sheet.dart';
 import '../../../core/providers/assistant_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'dart:ui' as ui show ImageFilter;
@@ -1719,14 +1719,12 @@ Future<void> _showMultiExportSheet(
                       label: l10n.providersPageExportShareButton,
                       onTap: () async {
                         final rect = shareAnchorRect(ctx);
-                        await SharePlus.instance.share(
-                          ShareParams(
-                            text: text,
-                            subject: l10n.providersPageExportSelectedTitle(
-                              keys.length,
-                            ),
-                            sharePositionOrigin: rect,
+                        await sharePlainText(
+                          text,
+                          subject: l10n.providersPageExportSelectedTitle(
+                            keys.length,
                           ),
+                          sharePositionOrigin: rect,
                         );
                       },
                     ),

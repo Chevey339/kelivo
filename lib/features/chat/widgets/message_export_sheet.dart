@@ -1356,7 +1356,10 @@ Future<_ExportedImageResult> _renderWidgetDirectly(
   progress.value = const ExportImageProgress(ExportImageStage.saving);
   final dir = await getTemporaryDirectory();
   final file = File(
-    '${dir.path}/chat-export-${DateTime.now().microsecondsSinceEpoch}.png',
+    p.join(
+      dir.path,
+      'chat-export-${DateTime.now().microsecondsSinceEpoch}.png',
+    ),
   );
   await file.writeAsBytes(result.pngBytes);
   return _ExportedImageResult(file, result.preview);
