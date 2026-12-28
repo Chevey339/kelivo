@@ -13,6 +13,8 @@ import 'package:Kelivo/core/services/media/fal_batch_state.dart';
 import 'package:Kelivo/core/services/media/media_request.dart';
 import 'package:Kelivo/core/services/media/media_file_store.dart';
 import 'package:Kelivo/core/services/media/media_generation_runner.dart';
+import 'package:Kelivo/core/services/model_catalog/catalog_entry.dart';
+import 'package:Kelivo/core/services/model_catalog/model_catalog_service.dart';
 import 'package:Kelivo/core/services/usage/usage_recorder.dart';
 import 'package:Kelivo/features/media/providers/media_creation_controller.dart';
 import 'package:Kelivo/features/media/widgets/creation_advanced_options.dart';
@@ -198,6 +200,18 @@ Future<MediaCreationController> _controller(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() {
+    // The fixtures supply their own prices. Keep the shared catalog load out
+    // of the widget test's FakeAsync zone so later usage recording can finish.
+    ModelCatalogService.instance.debugSetData(
+      ModelCatalogData(
+        schemaVersion: kModelCatalogSchemaVersion,
+        generatedAt: DateTime.utc(2026),
+        providers: const {},
+      ),
+    );
+  });
 
   test(
     'catalog and built-in models expose typed, ordered controls alongside common controls',
