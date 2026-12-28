@@ -1953,7 +1953,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
 
   Widget _modelHeader(int count) {
     final hideActions = _isSelectionMode || _searching;
-    return DefaultTextStyle(
+    return DefaultTextStyle.merge(
       style: TextStyle(
         fontSize: 13,
         height: 18 / 13,
