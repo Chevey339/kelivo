@@ -1,12 +1,36 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:Kelivo/core/providers/model_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/core/services/provider_key_testing.dart';
 
 void main() {
+  test('connection tests track changes to the conversation header', () {
+    final config = ProviderConfig(
+      id: 'relay',
+      enabled: true,
+      name: 'Relay',
+      apiKey: 'test-key',
+      baseUrl: 'https://example.test',
+      conversationIdHeader: 'session_id',
+    );
+    const equality = DeepCollectionEquality();
+    final original = connectionTestSettings(config, 'model');
+    for (final header in ['session_id', 'other_id', '']) {
+      final updated = connectionTestSettings(
+        config.copyWith(conversationIdHeader: header),
+        'model',
+      );
+      final unchanged = header == 'session_id';
+      expect(equality.equals(original, updated), unchanged);
+      expect(equality.hash(original) == equality.hash(updated), unchanged);
+    }
+  });
+
   for (final (kind, vertexAI, authHeader) in [
     (ProviderKind.openai, false, 'authorization'),
     (ProviderKind.claude, false, 'x-api-key'),
