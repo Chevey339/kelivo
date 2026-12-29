@@ -691,13 +691,15 @@ jobs:
           EOF
 
           # 创建 desktop 文件
-          cat > deb/usr/share/applications/kelivo.desktop << EOF
+          cat > deb/usr/share/applications/com.psyche.kelivo.desktop << EOF
           [Desktop Entry]
           Name=Kelivo
           Exec=/opt/kelivo/kelivo
           Icon=kelivo
           Type=Application
           Categories=Utility;
+          Terminal=false
+          StartupWMClass=com.psyche.kelivo
           EOF
 
           ICON_SOURCE="linux/kelivo.png"
@@ -788,13 +790,15 @@ jobs:
           ln -s /opt/kelivo/kelivo %{buildroot}/usr/bin/kelivo
 
           mkdir -p %{buildroot}/usr/share/applications
-          cat > %{buildroot}/usr/share/applications/kelivo.desktop << 'DESKTOPEOF'
+          cat > %{buildroot}/usr/share/applications/com.psyche.kelivo.desktop << 'DESKTOPEOF'
           [Desktop Entry]
           Name=Kelivo
           Exec=/opt/kelivo/kelivo
           Icon=kelivo
           Type=Application
           Categories=Utility;
+          Terminal=false
+          StartupWMClass=com.psyche.kelivo
           DESKTOPEOF
 
           mkdir -p %{buildroot}/usr/share/icons/hicolor/256x256/apps
@@ -803,7 +807,7 @@ jobs:
           %files
           /opt/kelivo/*
           /usr/bin/kelivo
-          /usr/share/applications/kelivo.desktop
+          /usr/share/applications/com.psyche.kelivo.desktop
           /usr/share/icons/hicolor/256x256/apps/kelivo.png
 
           %changelog

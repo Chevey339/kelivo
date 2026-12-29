@@ -1500,6 +1500,8 @@
   "providerSponsorXinyunDescription": "c1f191a4cf738efdbf9d567c6ce6eb73d48f572487e020a4be46bd155e3d5fb3",
   "providerDetailPageHideTooltip": "0b9a16aa003f209d0642d7b0645e0d825a2ff4d5f277245632a6fe500128d3b8",
   "providerDetailPageShowTooltip": "8f50f5979034e5a9e5905fe92f3d15707d637d8ee2d125f170ac4c3b6f651586",
+  "providerDetailPageCopyApiKey": "08762fbaa0b1db0c28702f283bd92de9d860f37876ad7da76199ca36c2956662",
+  "providerDetailPageCopyApiKeyFailed": "e6f5828ef50451a7e04b3de1c5b3f241cade8e564ccec2a62fcb2dd89919ac16",
   "providerDetailPageApiPathLabel": "fba61d02753086d8e70a662e4cd08c3fc1a59449f665dc8bc393533616436d29",
   "providerDetailPageResponseApiTitle": "300b88a34b852b418e61a4f1d776c98a2ee348350a05539eb9866af305d5fbd1",
   "providerDetailPagePromptCacheKeyTitle": "1a12ac26eddd06f8c03813e72303bad1e827f9a884b8766d2d8b26bfb1c67ea8",

@@ -22,6 +22,7 @@ import '../../../core/services/model_spec/provider_model_catalog.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/configurable_avatar.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/model_tag_wrap.dart';
 import '../../../shared/widgets/optional_shader_mask.dart';
 import '../../../shared/widgets/plain_text_input.dart';
@@ -114,13 +115,15 @@ class _FetchMatches {
     Map<String, ModelListOutputs> catalogOutputs,
     String query,
     _FetchFilter filter,
+    String? Function(String) groupName,
   ) {
     for (final entry in catalog.entries) {
       for (final model in entry.value) {
         if (query.isNotEmpty &&
             !model.displayName.toLowerCase().contains(query) &&
             !model.id.toLowerCase().contains(query) &&
-            !model.upstreamId.toLowerCase().contains(query)) {
+            !model.upstreamId.toLowerCase().contains(query) &&
+            !(groupName(model.id)?.toLowerCase().contains(query) ?? false)) {
           continue;
         }
         final included = added.contains(model.id);
@@ -178,7 +181,8 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
 
   ProviderConfig _config(SettingsProvider settings) =>
       settings.providerConfigs[widget.providerKey] ?? _defaults;
-  Set<String> _failedGroups = {};
+  Map<String, _GroupIssue> _failedGroups = {};
+  final _groupCounts = <String, int>{};
   String? _groupFilter;
   List<ModelSpec> _items = const [];
   List<ModelSpec>? _groupedItems;
@@ -300,29 +304,21 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
                   ).protocol ==
                   protocol);
       final spec = scope ? mediaCapsuleModel(cfg, model) : model;
-      final group = cfg.hasKeyGroups
-          ? cfg.groupsById[entry.route.groupId]
-          : null;
-      final label = group == null
-          ? null
-          : keyGroupLabel(AppLocalizations.of(context)!, group);
       items.add(
-        id == spec.id && group == null
+        id == spec.id &&
+                (!cfg.hasKeyGroups || spec.upstreamId == entry.route.upstream)
             ? spec
-            : spec.copyWith(
-                id: id,
-                apiModelId: entry.route.upstream,
-                displayName: label == null
-                    ? spec.displayName
-                    : '${spec.displayName} | $label',
-              ),
+            : spec.copyWith(id: id, apiModelId: entry.route.upstream),
       );
     }
     setState(() {
       _items = items;
       _boundConfig = cfg;
       _routes = routes;
-      _failedGroups = catalog.failedGroups.toSet();
+      _failedGroups = {
+        for (final id in catalog.failedGroups)
+          id: catalog.isMissingKey(id) ? _GroupIssue.noKey : _GroupIssue.fetch,
+      };
     });
   }
 
@@ -522,13 +518,28 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
     final locale = Localizations.localeOf(context);
     final cfg = context.select<SettingsProvider, ProviderConfig>(_config);
     _rebind(cfg);
+    // App control can disable or remove the selected group while the picker is open.
+    if (_groupFilter != null &&
+        (!cfg.hasKeyGroups || cfg.groupsById[_groupFilter]?.enabled != true)) {
+      _groupFilter = null;
+      _filteredFolds = {};
+      _groupedItems = null;
+    }
     if (!identical(_groupedItems, _items) || _groupLocale != locale) {
       final grouped = <String, List<ModelSpec>>{};
       _catalogOutputs.clear();
+      _groupCounts.clear();
       for (final m in _items) {
-        if (_groupFilter != null && _routes[m.id]?.groupId != _groupFilter) {
+        final groupId = _routes[m.id]!.groupId;
+        if (cfg.multiKeyEnabled == true) {
+          if (cfg.groupsById[groupId]?.enabled != true) continue;
+          if (cfg.hasKeyGroups) {
+            _groupCounts[groupId] = (_groupCounts[groupId] ?? 0) + 1;
+          }
+        } else if (groupId.isNotEmpty) {
           continue;
         }
+        if (_groupFilter != null && groupId != _groupFilter) continue;
         if (ModelListMetadataCache.instance
                 .lookup(cfg, m.upstreamId)
                 ?.catalogOutputs
@@ -548,6 +559,13 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
       _groupedItems = _items;
       _groupLocale = locale;
     }
+    String? groupName(String id, {bool includeDefault = false}) {
+      if (!cfg.hasKeyGroups) return null;
+      final group = cfg.groupsById[_routes[id]?.groupId];
+      if (group == null || !includeDefault && group.name.isEmpty) return null;
+      return keyGroupLabel(l, group);
+    }
+
     final query = _search.text.trim();
     final normalizedQuery = query.toLowerCase();
     final inputs = (_catalog, cfg.models, normalizedQuery, _filter);
@@ -558,6 +576,7 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
         _catalogOutputs,
         normalizedQuery,
         _filter,
+        (id) => groupName(id, includeDefault: true),
       );
       _matchInputs = inputs;
     }
@@ -615,89 +634,26 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
                           ? () => _fold(matches.groups.keys.toSet())
                           : null,
                       onRefresh: _load,
+                      keyGroups:
+                          cfg.hasKeyGroups &&
+                              _error == null &&
+                              (!_loading || _items.isNotEmpty)
+                          ? _KeyGroupFilters(
+                              desktop: desktop,
+                              config: cfg,
+                              counts: _groupCounts,
+                              issues: _failedGroups,
+                              selected: _groupFilter,
+                              onRetry: _loading ? null : _load,
+                              onSelected: (id) {
+                                if (_groupFilter == id) return;
+                                _groupedItems = null;
+                                _groupFilter = id;
+                                _changeFilter(_filter);
+                              },
+                            )
+                          : null,
                     ),
-                    if (cfg.hasKeyGroups)
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        child: Row(
-                          spacing: 6,
-                          children: [
-                            for (final id in <String?>[
-                              null,
-                              ...cfg.groupsById.values
-                                  .where((g) => g.enabled)
-                                  .map((g) => g.id),
-                            ])
-                              IosCardPress(
-                                onTap: () {
-                                  _groupedItems = null;
-                                  _groupFilter = id;
-                                  _changeFilter(_filter);
-                                },
-                                baseColor: id == _groupFilter
-                                    ? context._accentFill
-                                    : context._fill,
-                                borderRadius: BorderRadius.circular(8),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                                child: Text(
-                                  id == null
-                                      ? l.keyGroupAll
-                                      : keyGroupLabel(l, cfg.groupsById[id]!),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: id == _groupFilter
-                                        ? context._accent
-                                        : context._muted,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    for (final id in _failedGroups)
-                      if (cfg.groupsById[id] case final group?)
-                        Builder(
-                          builder: (_) {
-                            final count = cfg.models
-                                .where((m) => cfg.modelGroupId(m) == id)
-                                .length;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 4,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      [
-                                        l.keyGroupFetchFailed(
-                                          keyGroupLabel(l, group),
-                                        ),
-                                        if (count > 0) l.keyGroupKept(count),
-                                      ].join(' '),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: context._muted,
-                                      ),
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: _load,
-                                    child: Text(l.modelFetchRefresh),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
                     if (_loading && _items.isNotEmpty)
                       const LinearProgressIndicator(minHeight: 2),
                   ],
@@ -725,6 +681,9 @@ class _ModelFetchPickerState extends State<ModelFetchPicker> {
                   added: matches.added,
                   folded: _folds,
                   config: cfg,
+                  groupName: _groupFilter == null && cfg.hasKeyGroups
+                      ? groupName
+                      : null,
                   query: query,
                   onFold: (g) => _fold({g}),
                   onToggle: _toggle,

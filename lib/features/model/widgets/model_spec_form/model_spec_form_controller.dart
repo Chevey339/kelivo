@@ -105,12 +105,6 @@ class ModelSpecFormController extends ChangeNotifier {
       budgetControllers[level] = TextEditingController(
         text: _formatInt(draft.reasoning?.budgets?[level]),
       );
-      customPatchControllers[level] = TextEditingController(
-        text: _encodePatch(
-          draft.reasoning?.customPatches?[level] ??
-              resolved.spec.reasoning.customPatches[level],
-        ),
-      );
     }
   }
 
@@ -325,8 +319,8 @@ class ModelSpecFormController extends ChangeNotifier {
   bool get pricePerRequest => _pricePerRequest;
   final currencyController = TextEditingController();
   final Map<ReasoningLevel, TextEditingController> budgetControllers = {};
-  final Map<ReasoningLevel, TextEditingController> customPatchControllers = {};
-  final Map<ReasoningLevel, String?> _customPatchErrors = {};
+  final _customPatchControllers = <ReasoningLevel, TextEditingController>{};
+  final _invalidCustomPatches = <ReasoningLevel>{};
 
   String get providerId => _config.id;
   String get modelKey => _modelKey;
@@ -597,45 +591,55 @@ class ModelSpecFormController extends ChangeNotifier {
     _changed();
   }
 
-  void setCustomPatch(ReasoningLevel level, Map<String, dynamic>? patch) {
-    final next = <ReasoningLevel, Map<String, dynamic>>{
-      ...(draft.reasoning?.customPatches ?? spec.reasoning.customPatches),
-    };
+  List<ReasoningLevel> get customPatchLevels {
+    final reasoning = spec.reasoning;
+    if (reasoning.dialect != ReasoningDialect.custom ||
+        !spec.supportsReasoning ||
+        spec.type.isMedia) {
+      return const [];
+    }
+    return reasoning.canDisable
+        ? [...reasoning.levels, ReasoningLevel.off]
+        : reasoning.levels;
+  }
+
+  // Keep each field's draft across temporary switches until the form closes.
+  TextEditingController customPatchController(ReasoningLevel level) =>
+      _customPatchControllers.putIfAbsent(
+        level,
+        () => TextEditingController(
+          text: _encodePatch(spec.reasoning.customPatches[level]),
+        ),
+      );
+
+  String customPatchText(ReasoningLevel level) =>
+      customPatchController(level).text;
+
+  bool hasCustomPatchError(ReasoningLevel level) =>
+      _invalidCustomPatches.contains(level);
+
+  bool get _validCustomPatches =>
+      _invalidCustomPatches.isEmpty ||
+      !customPatchLevels.any(hasCustomPatchError);
+
+  void setCustomPatchText(ReasoningLevel level, String text) {
+    _setControllerText(customPatchController(level), text);
+    final raw = text.trim();
+    final patch = raw.isEmpty ? null : _tryParseJsonObject(raw);
+    if (raw.isNotEmpty && patch == null) {
+      if (_invalidCustomPatches.add(level)) notifyListeners();
+      return;
+    }
+    _invalidCustomPatches.remove(level);
+    final next = {...spec.reasoning.customPatches};
     if (patch == null) {
       next.remove(level);
     } else {
       next[level] = patch;
     }
     _patchReasoning((current) => current.copyWith(customPatches: next));
-    _customPatchErrors.remove(level);
     _changed();
   }
-
-  void setCustomPatchText(ReasoningLevel level, String text) {
-    final controller = customPatchControllers[level]!;
-    if (controller.text != text) {
-      _setControllerText(controller, text);
-    }
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) {
-      _customPatchErrors.remove(level);
-      setCustomPatch(level, null);
-      return;
-    }
-    final parsed = _tryParseJsonObject(trimmed);
-    if (parsed == null) {
-      _customPatchErrors[level] = '';
-      notifyListeners();
-      return;
-    }
-    _customPatchErrors.remove(level);
-    setCustomPatch(level, parsed);
-  }
-
-  String customPatchText(ReasoningLevel level) =>
-      customPatchControllers[level]?.text ?? '';
-
-  String? customPatchError(ReasoningLevel level) => _customPatchErrors[level];
 
   void setReplay(ReasoningReplayPolicy replay) {
     _patchReasoning((current) => current.copyWith(replay: replay));
@@ -877,21 +881,7 @@ class ModelSpecFormController extends ChangeNotifier {
         return l10n.modelSpecFormInvalidNumber;
       }
     }
-    if (spec.reasoning.dialect == ReasoningDialect.custom) {
-      for (final level in spec.reasoning.levels) {
-        final raw = customPatchControllers[level]?.text.trim() ?? '';
-        if (raw.isEmpty) {
-          _customPatchErrors.remove(level);
-          continue;
-        }
-        if (_tryParseJsonObject(raw) == null) {
-          _customPatchErrors[level] = l10n.modelSpecFormInvalidJson;
-          notifyListeners();
-          return l10n.modelSpecFormInvalidJson;
-        }
-        _customPatchErrors.remove(level);
-      }
-    }
+    if (!_validCustomPatches) return l10n.modelSpecFormInvalidJson;
     return null;
   }
 
@@ -1054,7 +1044,7 @@ class ModelSpecFormController extends ChangeNotifier {
     for (final controller in budgetControllers.values) {
       controller.dispose();
     }
-    for (final controller in customPatchControllers.values) {
+    for (final controller in _customPatchControllers.values) {
       controller.dispose();
     }
     super.dispose();
@@ -1175,14 +1165,7 @@ class ModelSpecFormController extends ChangeNotifier {
     for (final controller in budgetControllers.values) {
       if (_invalidNumber(controller.text)) return false;
     }
-    if (spec.reasoning.dialect == ReasoningDialect.custom) {
-      for (final level in spec.reasoning.levels) {
-        final raw = customPatchControllers[level]?.text.trim() ?? '';
-        if (raw.isEmpty) continue;
-        if (_tryParseJsonObject(raw) == null) return false;
-      }
-    }
-    return true;
+    return _validCustomPatches;
   }
 
   Map<String, dynamic> _payloadForSave({
@@ -1190,6 +1173,10 @@ class ModelSpecFormController extends ChangeNotifier {
     required Object? previous,
   }) {
     final json = Map<String, dynamic>.from(draft.toJson());
+    if (_reasoningTouched && !spec.reasoning.canDisable) {
+      final patches = json['reasoning']?['customPatches'] as Map?;
+      patches?.remove(ReasoningLevel.off.name);
+    }
     if (draft.headers != null) {
       json['headers'] = [
         for (final row in draft.headers!)

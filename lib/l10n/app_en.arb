@@ -2890,6 +2890,14 @@
   "providerSponsorXinyunDescription": "芯云 self-hosts models for AI emotional companionship. Its most empathetic model, deepseek v3.2-wj, outperforms Gemini at emotional companionship.",
   "providerDetailPageHideTooltip": "Hide",
   "providerDetailPageShowTooltip": "Show",
+  "providerDetailPageCopyApiKey": "Copy API key",
+  "@providerDetailPageCopyApiKey": {
+    "description": "Tooltip and accessibility label for the copy button beside the eye on the mobile provider details page. Copies the entire API key to the clipboard even when it is hidden."
+  },
+  "providerDetailPageCopyApiKeyFailed": "Could not copy the API key. Please try again.",
+  "@providerDetailPageCopyApiKeyFailed": {
+    "description": "Error notification on the mobile provider details page when the clipboard cannot accept the API key. Never display the key itself."
+  },
   "providerDetailPageApiPathLabel": "API Path",
   "providerDetailPageResponseApiTitle": "Response API (/responses)",
   "providerDetailPagePromptCacheKeyTitle": "Send Conversation Cache Key",

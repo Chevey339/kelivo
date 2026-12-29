@@ -601,15 +601,14 @@ class ChatApiService {
           ),
         ),
       );
-      yield* (meter == null ? rounds : rounds.map(meter.add)).handleError((
-        Object error,
-        StackTrace stack,
-      ) {
-        streamFailed = true;
-        // Errors forwarded by yield* do not enter the surrounding catch.
-        checkRequestTimeout(sessionToken);
-        Error.throwWithStackTrace(error, stack);
-      });
+      yield* (meter == null ? rounds : rounds.map(meter.add))
+          .where((chunk) => chunk is! AssistantRoundEnd || chunk.hasClientTools)
+          .handleError((Object error, StackTrace stack) {
+            streamFailed = true;
+            // Errors forwarded by yield* do not enter the surrounding catch.
+            checkRequestTimeout(sessionToken);
+            Error.throwWithStackTrace(error, stack);
+          });
       checkRequestTimeout(sessionToken);
       if (!streamFailed) usageStatus = UsageStatus.ok;
     } catch (_) {

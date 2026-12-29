@@ -44,6 +44,7 @@ Widget _buildHarness({
   required SettingsProvider settings,
   required Widget child,
   Locale? locale,
+  ThemeData? theme,
   TextScaler? textScaler,
 }) {
   return MultiProvider(
@@ -59,6 +60,7 @@ Widget _buildHarness({
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: locale,
+      theme: theme,
       builder: (context, child) {
         final scaler = textScaler;
         if (scaler == null || child == null) return child ?? const SizedBox();
@@ -104,6 +106,61 @@ Future<void> _pumpSelectedToolbar(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'mobile provider values and model actions inherit the app font',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final settings = await _createSettings(tester);
+      addTearDown(settings.dispose);
+      const family = 'ProviderTestFont';
+      const fallback = ['ProviderFallback'];
+      await tester.pumpWidget(
+        _buildHarness(
+          settings: settings,
+          locale: const Locale.fromSubtags(
+            languageCode: 'zh',
+            scriptCode: 'Hans',
+          ),
+          theme: ThemeData(fontFamily: family, fontFamilyFallback: fallback),
+          child: const ProviderDetailPage(
+            keyName: 'TestProvider',
+            displayName: 'Test Provider',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      void expectFont(String label) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(paragraph.text.style?.fontFamily, family, reason: label);
+        expect(
+          paragraph.text.style?.fontFamilyFallback,
+          fallback,
+          reason: label,
+        );
+      }
+
+      expectFont('其他');
+      await tester.tap(find.text('模型'));
+      await tester.pumpAndSettle();
+      expectFont('2 个模型');
+      expectFont('多选');
+      expectFont('获取');
+      await tester.tap(find.text('多选'));
+      await tester.pumpAndSettle();
+      expectFont('0');
+      expectFont('检测');
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 1.8)]) {
     testWidgets(

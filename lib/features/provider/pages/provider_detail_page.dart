@@ -6,6 +6,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -118,6 +119,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   final _configScroll = ScrollController();
   final _modelsScroll = ScrollController();
   final _nameFocus = FocusNode();
+  final _keyFocus = FocusNode();
   final _searchFocus = FocusNode();
   final _search = TextEditingController();
   bool _editingName = false;
@@ -241,6 +243,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     _configScroll.dispose();
     _modelsScroll.dispose();
     _nameFocus.dispose();
+    _keyFocus.dispose();
     _searchFocus.dispose();
     _search.dispose();
     _pc.dispose();
@@ -282,6 +285,16 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
   Widget build(BuildContext context) {
     final sp = context.watch<SettingsProvider>();
     final selecting = _index == 1 && _isSelectionMode;
+    final tabs = [
+      Stack(
+        children: [
+          _buildConfigTab(sp),
+          if (MediaQuery.viewInsetsOf(context).bottom == 0)
+            const _BottomFade(height: 72),
+        ],
+      ),
+      _buildModelsTab(sp),
+    ];
     return SelectionBackScope(
       selecting: _isSelectionMode,
       onCancel: _exitSelectionMode,
@@ -300,19 +313,16 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                 onTap: () => FocusScope.of(context).unfocus(),
                 child: Stack(
                   children: [
-                    PageView(
-                      controller: _pc,
-                      onPageChanged: _changeTab,
-                      children: [
-                        Stack(
-                          children: [
-                            _buildConfigTab(sp),
-                            if (MediaQuery.viewInsetsOf(context).bottom == 0)
-                              const _BottomFade(height: 72),
-                          ],
-                        ),
-                        _buildModelsTab(sp),
-                      ],
+                    ListenableBuilder(
+                      listenable: _keyFocus,
+                      builder: (context, _) => PageView(
+                        controller: _pc,
+                        onPageChanged: _changeTab,
+                        physics: _keyFocus.hasFocus
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
+                        children: tabs,
+                      ),
                     ),
                     _TopFade(
                       controller: _index == 0 ? _configScroll : _modelsScroll,
@@ -632,6 +642,28 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
     }
   }
 
+  Future<void> _copyApiKey() async {
+    final key = _keyCtrl.text.trim();
+    if (key.isEmpty) return;
+    try {
+      await Clipboard.setData(ClipboardData(text: key));
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        message: _l.providerDetailPageCopyApiKeyFailed,
+        type: NotificationType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      message: _l.chatMessageWidgetCopiedToClipboard,
+      type: NotificationType.success,
+    );
+  }
+
   Widget _buildConfigTab(SettingsProvider settings) {
     final gid = settings.groupIdForProvider(widget.keyName);
     final groupName = gid == null
@@ -682,12 +714,14 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                   inCard: true,
                   label: _l.multiKeyPageKey,
                   controller: _keyCtrl,
+                  focusNode: _keyFocus,
                   hint: _cfg.isFal
                       ? _l.creationFalKeyHint
                       : _l.providerDetailPageApiKeyExample,
                   obscure: !_showApiKey,
                   enableSuggestions: false,
                   trailing: TrailingKind.eye,
+                  onCopyApiKey: _copyApiKey,
                   onTrailingTap: () =>
                       setState(() => _showApiKey = !_showApiKey),
                   onChanged: (_) => _save(),
@@ -1919,7 +1953,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
 
   Widget _modelHeader(int count) {
     final hideActions = _isSelectionMode || _searching;
-    return DefaultTextStyle(
+    return DefaultTextStyle.merge(
       style: TextStyle(
         fontSize: 13,
         height: 18 / 13,

@@ -1500,6 +1500,8 @@
   "providerSponsorXinyunDescription": "芯云, yapay zeka duygusal arkadaşlık için modelleri kendi sunucularında barındırır. En empatik modeli deepseek v3.2-wj, duygusal arkadaşlıkta Gemini'den daha iyi performans gösterir.",
   "providerDetailPageHideTooltip": "Gizle",
   "providerDetailPageShowTooltip": "Göster",
+  "providerDetailPageCopyApiKey": "API anahtarını kopyala",
+  "providerDetailPageCopyApiKeyFailed": "API anahtarı kopyalanamadı. Lütfen tekrar deneyin.",
   "providerDetailPageApiPathLabel": "API Yolu",
   "providerDetailPageResponseApiTitle": "Response API (/responses)",
   "providerDetailPagePromptCacheKeyTitle": "Sohbet Önbellek Anahtarı Gönder",

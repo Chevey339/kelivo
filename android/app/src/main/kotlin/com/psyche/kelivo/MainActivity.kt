@@ -118,6 +118,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var openFileChannel: MethodChannel
     private var fileSaveChannel: MethodChannel? = null
     private var deviceStorageChannel: MethodChannel? = null
+    private var systemBarsChannel: MethodChannel? = null
     private var pendingProcessText: String? = null
      private var pendingSaveResult: MethodChannel.Result? = null
      private var pendingSaveSourcePath: String? = null
@@ -221,6 +222,15 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        systemBarsChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.system_bars")
+        systemBarsChannel?.setMethodCallHandler { call, result ->
+            if (call.method == "setImmersive") {
+                if (systemBarsChannel != null) setImmersiveSystemBars(window, call.arguments == true)
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
     }
 
     /**
@@ -277,6 +287,8 @@ class MainActivity : FlutterActivity() {
         fileSaveChannel = null
         deviceStorageChannel?.setMethodCallHandler(null)
         deviceStorageChannel = null
+        systemBarsChannel?.setMethodCallHandler(null)
+        systemBarsChannel = null
         if (backupCopy?.cancel() != false) {
             finishPendingSave(pendingSaveResult) {
                 it.error("cancelled", "The file picker was closed.", null)

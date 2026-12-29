@@ -28,8 +28,10 @@ void main() {
       'set',
       'fetch',
       'add',
+      'set',
     ]);
-    expect(commands.last.options['key-group'], 'Economy');
+    expect(commands.last.options, {'model': 'writer', 'key-group': 'Economy'});
+    expect(commands.elementAt(7).options['key-group'], 'Economy');
     const parser = MarkdownParser();
     final limits = RegExp(r'`(kelivo settings set subagent [^`]+)`')
         .allMatches(pages['subagent']!)

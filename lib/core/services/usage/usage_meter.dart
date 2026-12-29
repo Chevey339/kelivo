@@ -43,7 +43,7 @@ final class UsageMeter {
   bool _usageEstimated = false;
   bool _roundEnded = false;
   bool _finished = false;
-  int _written = 0;
+  bool _isToolRound = false;
   late final UsagePrice? _price = price();
 
   /// What earlier requests produced and their tools returned. Every later
@@ -56,8 +56,8 @@ final class UsageMeter {
   /// An HTTP request left. Before any output it is the truest start time.
   void dispatched() {
     final at = _clock.elapsedMicroseconds;
-    // A provider can resume a paused turn without a tool call (and thus
-    // without AssistantRoundEnd). The previous usage is already complete.
+    // A provider can retry after reporting usage without a tool round.
+    // The previous request's usage is already complete.
     if (!_roundEnded && _usage != null) {
       _write(UsageStatus.ok);
       _advance(_Round(at));
@@ -134,6 +134,7 @@ final class UsageMeter {
 
   /// Moves on to the request after the one just written.
   void _advance(_Round? next) {
+    if (_roundEnded) _isToolRound = true;
     _carriedBytes += _round.output.bytes + _resultBytes;
     _resultBytes = 0;
     // Without a round end the next request is already under way.
@@ -205,10 +206,9 @@ final class UsageMeter {
     );
     final first = round.firstAt;
     final end = round.lastAt ?? _clock.elapsedMicroseconds;
-    final purpose = _written > 0 && attribution.purpose == UsagePurpose.chat
+    final purpose = _isToolRound && attribution.purpose == UsagePurpose.chat
         ? UsagePurpose.toolRound
         : attribution.purpose;
-    _written++;
     final sent = _price?.schedule == null ? null : round.dispatchedAt;
     final timestamp = sent ?? round.endedAt ?? _now();
     emit(

@@ -6,13 +6,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:image/image.dart' as image_lib;
-import 'package:share_plus/share_plus.dart';
+import 'package:share_plus/share_plus.dart' show ShareResultStatus;
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
 import '../utils/export_image_processor.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/share.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../utils/clipboard_images.dart';
@@ -118,16 +119,12 @@ class _ImagePreviewDesktopDialogState
 
   Future<void> _onShare(BuildContext anchorContext) async {
     final l10n = AppLocalizations.of(context)!;
-    final filename = widget.file.uri.pathSegments.isNotEmpty
-        ? widget.file.uri.pathSegments.last
-        : 'image.png';
     try {
-      final result = await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(widget.file.path, mimeType: 'image/png')],
-          fileNameOverrides: [filename],
-          sharePositionOrigin: _shareAnchorRect(anchorContext),
-        ),
+      final result = await shareHostFile(
+        widget.file.path,
+        fileName: p.basename(widget.file.path),
+        mimeType: 'image/png',
+        sharePositionOrigin: _shareAnchorRect(anchorContext),
       );
       if (!mounted) return;
       if (result.status == ShareResultStatus.success) {
@@ -1042,16 +1039,12 @@ class _ImagePreviewSheetState extends State<_ImagePreviewSheet> {
 
   Future<void> _onShare(BuildContext anchorContext) async {
     final l10n = AppLocalizations.of(context)!;
-    final filename = widget.file.uri.pathSegments.isNotEmpty
-        ? widget.file.uri.pathSegments.last
-        : 'image.png';
     try {
-      final result = await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(widget.file.path, mimeType: 'image/png')],
-          fileNameOverrides: [filename],
-          sharePositionOrigin: _shareAnchorRect(anchorContext),
-        ),
+      final result = await shareHostFile(
+        widget.file.path,
+        fileName: p.basename(widget.file.path),
+        mimeType: 'image/png',
+        sharePositionOrigin: _shareAnchorRect(anchorContext),
       );
       if (!mounted) return;
       // Close only if sharing succeeds (when the platform reports it)

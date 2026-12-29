@@ -38,7 +38,7 @@ Future<void> _openReader(
   return Navigator.of(
     context,
     rootNavigator: true,
-  ).push<void>(MaterialPageRoute(builder: (_) => page));
+  ).push<void>(MaterialPageRoute(builder: (_) => ImmersiveMode(child: page)));
 }
 
 class _MarkdownReader extends StatefulWidget {
@@ -110,6 +110,8 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    final media = MediaQuery.of(context);
+    final safe = _safePadding(media);
     return PopScope<void>(
       canPop: !_menu,
       onPopInvokedWithResult: (popped, _) {
@@ -117,6 +119,7 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
       },
       child: Scaffold(
         body: SafeArea(
+          minimum: safe,
           child: RotatedBox(
             quarterTurns: _rotated ? 1 : 0,
             child: Stack(
@@ -126,9 +129,9 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
                     _toolbar(context),
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+                        padding: _contentPadding(safe),
                         child: ChatTextScale(
-                          media: MediaQuery.of(context),
+                          media: media,
                           chatFontScale: settings.chatFontScale,
                           codeFontSize: settings.codeFontSize,
                           child: LayoutBuilder(
@@ -177,6 +180,44 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
         ),
       ),
     );
+  }
+
+  // Android 9 and 10 report cutouts separately when the bars are hidden.
+  // For an uncovered cutout, inset only the nearest edge of the window.
+  EdgeInsets _safePadding(MediaQueryData media) {
+    var safe = media.padding;
+    final screen = Offset.zero & media.size;
+    for (final feature in media.displayFeatures) {
+      if (feature.type != DisplayFeatureType.cutout) continue;
+      final rect = feature.bounds;
+      if (!rect.overlaps(safe.deflateRect(screen))) continue;
+      final right = screen.right - rect.left;
+      final bottom = screen.bottom - rect.top;
+      final depth = math.min(
+        math.min(rect.right, right),
+        math.min(rect.bottom, bottom),
+      );
+      if (depth == rect.bottom) {
+        safe = safe.copyWith(top: depth);
+      } else if (depth == rect.right) {
+        safe = safe.copyWith(left: depth);
+      } else if (depth == right) {
+        safe = safe.copyWith(right: depth);
+      } else {
+        safe = safe.copyWith(bottom: depth);
+      }
+    }
+    return safe;
+  }
+
+  // SafeArea already protects the toolbar and block from display cutouts.
+  // Count that space toward the usual margins, including after a manual turn.
+  EdgeInsetsGeometry _contentPadding(EdgeInsets safe) {
+    const margins = EdgeInsets.fromLTRB(14, 4, 14, 12);
+    final occupied = _rotated
+        ? EdgeInsets.fromLTRB(safe.top, 0, safe.bottom, safe.left)
+        : safe.copyWith(top: 0);
+    return (margins - occupied).clamp(EdgeInsets.zero, margins);
   }
 
   Widget _content(BuildContext context, Size size, SettingsProvider settings) {
@@ -231,6 +272,7 @@ class _MarkdownReaderState extends State<_MarkdownReader> {
     }
     return MarkdownReaderViewport(
       controller: _transform,
+      windowSize: MediaQuery.sizeOf(context),
       size: size,
       fontSize: fontSize * settings.chatFontScale,
       wrap: _wrap,

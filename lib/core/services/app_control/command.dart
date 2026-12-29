@@ -605,7 +605,8 @@ Iterable<CommandSpec> _resource(
 }
 
 const keyGroupOption = ControlOption(
-  'Existing key group name or id. Use default for the implicit group.',
+  'Existing group ID or unique name (case-insensitive). Use default for the implicit group. '
+  'Get IDs from kelivo provider key-group list --provider <name-or-id>.',
   key: 'groupId',
 );
 
@@ -1070,6 +1071,15 @@ class AppCommand {
     return AppCommand(spec, target, options);
   }
 
+  static CommandSpec? _commandSpec(List<String> words) {
+    if (words.firstOrNull != 'kelivo') return null;
+    for (final n in [3, 2]) {
+      final spec = _byPath[words.skip(1).take(n).join(' ')];
+      if (spec != null) return spec;
+    }
+    return null;
+  }
+
   /// Scheduling looks only at the bounded command line. Large JSON input is
   /// decoded exactly once by the executing handler.
   static List<AppResourceAccess> access(
@@ -1085,11 +1095,7 @@ class AppCommand {
           words.last == '--help') {
         return [AppResourceAccess('help')];
       }
-      CommandSpec? spec;
-      for (final n in [3, 2]) {
-        spec = _byPath[words.skip(1).take(n).join(' ')];
-        if (spec != null) break;
-      }
+      final spec = _commandSpec(words);
       if (spec == null) return [];
       final options = <String, String>{};
       String? target;
@@ -1336,6 +1342,11 @@ class AppCommand {
     },
   };
 
+  static final _sensitiveOption = RegExp(
+    'key|secret|password|token|credential|header',
+    caseSensitive: false,
+  );
+
   /// Only this projection may reach tool parts, previews, history and approvals.
   static Fields publicArguments(Object? raw) {
     if (raw is! Map) return {};
@@ -1349,42 +1360,52 @@ class AppCommand {
     }
     try {
       final tokens = StdioArguments.parse(command);
-      bool sensitive = false;
+      late final spec = _commandSpec(tokens);
+      // Never expand an input shared with another flag, such as --api-key -.
+      late final soleInput = tokens.indexOf('-') == tokens.lastIndexOf('-');
       final rendered = <String>[];
       final secrets = <String>[];
-      for (final t in tokens) {
-        if (sensitive) {
-          final value = t == '-' ? raw['input'] : t;
-          if (value is String && value.isNotEmpty) {
-            secrets.add(value);
-            if (value.startsWith('{')) {
-              try {
-                final decoded = jsonDecode(value);
-                if (decoded is Map) {
-                  secrets.addAll(
-                    decoded.values.whereType<String>().where(
-                      (s) => s.isNotEmpty,
-                    ),
-                  );
-                }
-              } on FormatException {
-                /* Invalid input is still hidden. */
-              }
-            }
-          }
-          rendered.add('[redacted]');
-          sensitive = false;
+      for (var i = 0; i < tokens.length; i++) {
+        final t = tokens[i];
+        if (t.contains('=') && t.startsWith('--')) return {'command': 'kelivo'};
+        rendered.add(t);
+        if (!t.startsWith('--') || i + 1 == tokens.length) continue;
+        final option = t.substring(2);
+        if (!writeOnlyOptions.contains(option) &&
+            !_sensitiveOption.hasMatch(t)) {
           continue;
         }
-        if (t.contains('=') && t.startsWith('--')) return {'command': 'kelivo'};
-        sensitive =
-            t.startsWith('--') &&
-            (writeOnlyOptions.contains(t.substring(2)) ||
-                RegExp(
-                  'key|secret|password|token|credential|header',
-                  caseSensitive: false,
-                ).hasMatch(t));
-        rendered.add(t);
+
+        final argument = tokens[++i];
+        final value = argument == '-' ? raw['input'] : argument;
+        // These two provider settings are public even though their names
+        // contain "key". Only preserve them on commands that declare them.
+        if ((option == 'key-group' || option == 'multi-key') &&
+            spec?.options[option]?.secret == false) {
+          if (argument.startsWith('--')) return {'command': 'kelivo'};
+          if (value is String &&
+              (argument != '-' || soleInput) &&
+              (option == 'key-group' || bool.tryParse(value) != null)) {
+            rendered.add(value);
+            continue;
+          }
+        }
+        if (value is String && value.isNotEmpty) {
+          secrets.add(value);
+          if (value.startsWith('{')) {
+            try {
+              final decoded = jsonDecode(value);
+              if (decoded is Map) {
+                secrets.addAll(
+                  decoded.values.whereType<String>().where((s) => s.isNotEmpty),
+                );
+              }
+            } on FormatException {
+              /* Invalid input is still hidden. */
+            }
+          }
+        }
+        rendered.add('[redacted]');
       }
       String clean(String s) {
         for (final secret in secrets.where((s) => s.isNotEmpty && s != '-')) {

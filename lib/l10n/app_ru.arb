@@ -1500,6 +1500,8 @@
   "providerSponsorXinyunDescription": "芯云 самостоятельно размещает модели для эмоционального общения с ИИ. Её самая эмпатичная модель deepseek v3.2-wj превосходит Gemini в эмоциональном общении.",
   "providerDetailPageHideTooltip": "Скрыть",
   "providerDetailPageShowTooltip": "Показать",
+  "providerDetailPageCopyApiKey": "Копировать API-ключ",
+  "providerDetailPageCopyApiKeyFailed": "Не удалось скопировать API-ключ. Попробуйте ещё раз.",
   "providerDetailPageApiPathLabel": "Путь API",
   "providerDetailPageResponseApiTitle": "Response API (/responses)",
   "providerDetailPagePromptCacheKeyTitle": "Отправлять ключ кэша чата",

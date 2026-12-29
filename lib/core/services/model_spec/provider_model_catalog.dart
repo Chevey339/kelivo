@@ -24,6 +24,9 @@ class ProviderModelCatalog {
   Iterable<String> get failedGroups =>
       _failures.keys.where((id) => !_groups.containsKey(id));
 
+  bool isMissingKey(String groupId) =>
+      _failures[groupId] is KeyGroupUnavailable;
+
   Iterable<({CatalogRoute route, ModelSpec spec})> get entries sync* {
     for (final group in _groups.entries) {
       for (final id in group.value) {
@@ -77,7 +80,14 @@ class ProviderModelCatalog {
         result._failures[g.id] = KeyGroupUnavailable(g.name);
       }
     }
-    if (keys.isEmpty) throw KeyGroupUnavailable(cfg.groupsById['']!.name);
+    if (keys.isEmpty) {
+      // Prefer a group with saved models over an unused or disabled default.
+      final first = cfg.groupsById.values
+          .where((group) => group.enabled)
+          .firstOrNull;
+      throw result._failures.values.firstOrNull ??
+          KeyGroupUnavailable(first?.name ?? '');
+    }
 
     // Commit one union to the metadata cache, never one competing replacement
     // per key. Only the first copy of each upstream row is retained.

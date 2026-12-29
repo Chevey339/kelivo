@@ -8,7 +8,7 @@ class _SelectedCount extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!.storageSpaceSelectedCount(count);
     final start = text.indexOf('$count');
-    return DefaultTextStyle(
+    return DefaultTextStyle.merge(
       style: TextStyle(
         fontSize: 16,
         height: 22 / 16,
@@ -779,7 +779,7 @@ class _Pill extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: inset),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: DefaultTextStyle(
+            child: DefaultTextStyle.merge(
               style: TextStyle(
                 color: foreground,
                 fontSize: height == 44 ? 15 : 14,
