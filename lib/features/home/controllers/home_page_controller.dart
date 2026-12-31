@@ -4554,6 +4554,7 @@ class HomePageController extends ChangeNotifier {
       getToolEventsFromDb: (id) =>
           _chatService.getToolEventsForMessage(message),
     );
+    _viewModel.restorePendingApprovals(message);
   }
 
   void _scheduleInlineImageSanitize(

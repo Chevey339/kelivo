@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,6 +13,79 @@ Future<void> expectStillPending(Future<dynamic> future) async {
 }
 
 void main() {
+  group('restored request', () {
+    late ToolApprovalService service;
+    late ToolApprovalRequest restored;
+    setUp(() {
+      service = ToolApprovalService();
+      service.requestApproval(
+        toolCallId: 'round-0:tool-1',
+        toolName: 'write_file',
+        arguments: const {
+          'path': 'notes.txt',
+          'lines': [1, 2],
+        },
+        conversationId: 'a',
+        realTarget: '/notes.txt',
+      );
+      final saved = service.pendingRequests.single.toJson();
+      service.cancelAll();
+      restored = service.restore(
+        (jsonDecode(jsonEncode(saved)) as Map).cast<String, dynamic>(),
+        toolCallId: 'round-0:tool-1',
+        toolName: 'write_file',
+        conversationId: 'a',
+      )!;
+    });
+    tearDown(() => service.dispose());
+
+    Future<ToolApprovalResult> ask({String path = 'notes.txt'}) =>
+        service.requestApproval(
+          toolCallId: 'round-0:tool-1',
+          toolName: 'write_file',
+          arguments: {
+            'path': path,
+            'lines': [1, 2],
+          },
+          conversationId: 'a',
+          realTarget: '/notes.txt',
+        );
+
+    test('its answer serves one identical request', () async {
+      service.approve('round-0:tool-1', conversationId: 'a');
+      final answer = await restored.future;
+      await service.withAnswer(restored, answer, () async {
+        expect((await ask()).approved, isTrue);
+        await expectStillPending(ask());
+      });
+    });
+
+    test('its answer is not used for a changed request', () async {
+      service.approve('round-0:tool-1', conversationId: 'a');
+      final answer = await restored.future;
+      await service.withAnswer(
+        restored,
+        answer,
+        () => expectStillPending(ask(path: 'other.txt')),
+      );
+      service.cancelAll();
+      await expectStillPending(ask());
+    });
+
+    test('a new call that reuses its ID replaces it', () async {
+      final live = ask(path: 'other.txt');
+      expect((await restored.future).denyReason, 'cancelled');
+      service.approve('round-0:tool-1', conversationId: 'a');
+      expect((await live).approved, isTrue);
+    });
+
+    test('stopping another reply keeps it', () async {
+      service.cancelForConversation('a');
+      expect(service.pendingRequests, [restored]);
+      await expectStillPending(restored.future);
+    });
+  });
+
   test(
     'full access releases matching conversation tools and rejects stale workspaces',
     () async {

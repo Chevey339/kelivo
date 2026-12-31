@@ -1949,6 +1949,56 @@ void main() {
       expect(approval.isPending('call-a'), isTrue);
     });
 
+    for (final (toolName, arguments) in [
+      ('get_time_info', const <String, dynamic>{}),
+      ('kelivo', const {'command': 'kelivo provider remove "Old"'}),
+    ]) {
+      testWidgets('restored $toolName approval can be answered after restart', (
+        tester,
+      ) async {
+        final settings = await _createSettings(
+          ChatMessageBackgroundStyle.defaultStyle,
+        );
+        final approval = ToolApprovalService();
+        final request = approval.restore(
+          {'arguments': arguments},
+          toolCallId: 'call-a',
+          toolName: toolName,
+          conversationId: 'conversation-a',
+        );
+
+        await tester.pumpWidget(
+          _buildHarness(
+            settings: settings,
+            approvalService: approval,
+            locale: const Locale('en'),
+            child: ChatMessageWidget(
+              message: ChatMessage(
+                role: 'assistant',
+                content: '',
+                conversationId: 'conversation-a',
+              ),
+              showModelIcon: false,
+              toolParts: [
+                ToolUIPart(
+                  id: 'call-a',
+                  toolName: toolName,
+                  arguments: arguments,
+                  loading: true,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.tap(find.bySemanticsLabel('Allow'));
+        await tester.pump();
+        expect((await request!.future).approved, isTrue);
+      });
+    }
+
     testWidgets(
       'same-name sibling in one conversation does not share approval UI',
       (tester) async {

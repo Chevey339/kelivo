@@ -1628,6 +1628,236 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  // Removing a provider always asks. The call carries what a checkpoint stores.
+  const removeCall = {
+    'id': 'remove-1',
+    'name': 'kelivo',
+    'arguments': {'command': 'kelivo provider remove obsolete'},
+  };
+
+  Future<Conversation> openWithRemoveCall(
+    HomePageController controller,
+    Map<String, dynamic>? metadata, {
+    List<Map<String, dynamic>> otherCalls = const [],
+  }) async {
+    await configureNative(claude: false, stream: false);
+    await settings.setCurrentModel('SiliconFlow', 'test-model');
+    await settings.setProviderConfig(
+      'SiliconFlow',
+      settings.getProviderConfig('SiliconFlow').copyWith(useResponseApi: false),
+    );
+    await assistantProvider.updateAssistant(
+      assistantProvider.currentAssistant!.copyWith(
+        localToolIds: ['kelivo'],
+        streamOutput: true,
+      ),
+    );
+    await settings.setProviderConfig(
+      'obsolete',
+      ProviderConfig(
+        id: 'obsolete',
+        name: 'Obsolete',
+        enabled: true,
+        apiKey: '',
+        baseUrl: 'https://example.test',
+      ),
+    );
+    final chat = await service.createConversation(title: 'Interrupted');
+    await service.addMessage(
+      conversationId: chat.id,
+      role: 'user',
+      content: 'Remove the old provider',
+    );
+    await service.addMessage(
+      conversationId: chat.id,
+      role: 'assistant',
+      providerId: 'SiliconFlow',
+      modelId: 'test-model',
+      parts: [
+        for (final call in [
+          {...removeCall, 'metadata': ?metadata},
+          ...otherCalls,
+        ])
+          ToolCallPart(jsonEncode({...call, 'content': null})),
+      ],
+    );
+    final viewModel = controller.debugViewModel;
+    final opening = await viewModel.prepareConversationSwitch(chat.id);
+    await viewModel.commitConversationSwitch(opening, isCurrent: () => true);
+    return chat;
+  }
+
+  /// What the live call saves while it waits for the user.
+  Future<Map<String, dynamic>> savedApproval(
+    HomePageController controller,
+    ToolApprovalService approvals,
+  ) async {
+    final chat = await openWithRemoveCall(controller, null);
+    expect(approvals.hasPending, isFalse);
+    apiOverride = (request, body) => _writeResponses(request, body, [
+      {
+        'type': 'function_call',
+        'call_id': 'remove-1',
+        'name': 'kelivo',
+        'arguments': jsonEncode(removeCall['arguments']),
+      },
+    ]);
+    await configureNative(claude: false, stream: false);
+    await assistantProvider.updateAssistant(
+      assistantProvider.currentAssistant!.copyWith(localToolIds: ['kelivo']),
+    );
+    final sending = controller.sendMessage(
+      const ChatInputData(text: 'Remove it'),
+    );
+    Future<Map?> stored() async {
+      final reply = (await service.loadMessages(chat.id)).last;
+      final message = await service.chatRepositoryOrNull!.getMessage(reply.id);
+      final call = message!.parts.whereType<ToolCallPart>().firstOrNull;
+      return call == null
+          ? null
+          : (jsonDecode(call.payloadJson) as Map)['metadata'] as Map?;
+    }
+
+    Map<String, dynamic>? saved;
+    for (var i = 0; i < 100 && saved == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final metadata = await stored();
+      if (metadata?.containsKey(ToolApprovalRequest.metadataKey) == true) {
+        saved = metadata!.cast<String, dynamic>();
+      }
+    }
+    // Stopping withdraws the request, so a restart must not bring it back.
+    await controller.cancelStreaming();
+    await sending;
+    expect(
+      (await stored())?.containsKey(ToolApprovalRequest.metadataKey) ?? false,
+      isFalse,
+    );
+    apiOverride = null;
+    return saved!;
+  }
+
+  for (final approve in [true, false]) {
+    testWidgets(
+      'an approval left open when the app closed can still be answered: approve=$approve',
+      (tester) async {
+        final approvals = ToolApprovalService();
+        addTearDown(approvals.dispose);
+        final controller = await pumpHarness(tester, approvals: approvals);
+        await tester.runAsync(() async {
+          final saved = await savedApproval(controller, approvals);
+          final chat = await openWithRemoveCall(
+            controller,
+            saved,
+            otherCalls: const [
+              {
+                'id': 'cut-off',
+                'name': 'calculate',
+                'arguments': {'expression': '1+1'},
+              },
+            ],
+          );
+          final request = approvals.pendingRequests.single;
+          expect(request.toolCallId, 'remove-1');
+          expect(request.arguments['target'], 'Obsolete');
+          expect(settings.providerConfigs, contains('obsolete'));
+          expect(streamRequestCount, 0);
+
+          if (approve) {
+            approvals.approve('remove-1', conversationId: chat.id);
+          } else {
+            approvals.deny('remove-1', conversationId: chat.id, reason: 'No');
+          }
+          await waitFor(() => streamRequestCount == 1, 'continued request');
+          await waitFor(
+            () => !controller.chatController.isConversationLoading(chat.id),
+            'continued reply to finish',
+          );
+          expect(settings.providerConfigs.containsKey('obsolete'), !approve);
+          expect(approvals.hasPending, isFalse);
+          final results = {
+            for (final m in streamRequests.single['messages'] as List)
+              if (m['role'] == 'tool') m['tool_call_id']: m['content'],
+          };
+          expect(
+            results['remove-1'],
+            approve ? isNot(contains('denied')) : contains('approval_denied'),
+          );
+          expect(results['cut-off'], contains('app was closed'));
+          final reply = (await service.loadMessages(chat.id)).last;
+          expect(reply.content, 'ok');
+          expect(
+            service
+                .getToolEvents(reply.id)
+                .map((e) => e['metadata']?[ToolApprovalRequest.metadataKey]),
+            everyElement(isNull),
+          );
+        });
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('Stop before an approved restored call starts drops it', (
+    tester,
+  ) async {
+    final approvals = ToolApprovalService();
+    addTearDown(approvals.dispose);
+    final controller = await pumpHarness(tester, approvals: approvals);
+    await tester.runAsync(() async {
+      final saved = await savedApproval(controller, approvals);
+      final chat = await openWithRemoveCall(controller, saved);
+      final reply = controller.messages.last;
+      repository.holdResumeWriteFor = reply.id;
+      approvals.approve('remove-1', conversationId: chat.id);
+      await repository.resumeWriteStarted.future.timeout(
+        const Duration(seconds: 5),
+      );
+      final stopping = controller.cancelStreaming();
+      repository.releaseResumeWrite.complete();
+      await stopping;
+      await waitFor(
+        () => !controller.chatController.isConversationLoading(chat.id),
+        'the reply to stop',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(settings.providerConfigs, contains('obsolete'));
+      expect(streamRequestCount, 0);
+      expect(controller.messages.last.isStreaming, isFalse);
+      expect(
+        service.getToolEvents(reply.id).single,
+        isNot(contains('metadata')),
+      );
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a restored approval waits while another reply is running', (
+    tester,
+  ) async {
+    final approvals = ToolApprovalService();
+    addTearDown(approvals.dispose);
+    final controller = await pumpHarness(tester, approvals: approvals);
+    await tester.runAsync(() async {
+      final saved = await savedApproval(controller, approvals);
+      final chat = await openWithRemoveCall(controller, saved);
+      final hold = streamHold = Completer<void>();
+      final sending = controller.sendMessage(
+        const ChatInputData(text: 'Something else'),
+      );
+      await waitFor(() => streamRequestCount == 1, 'other reply');
+      approvals.approve('remove-1', conversationId: chat.id);
+      await waitFor(() => approvals.hasPending, 'the buttons to come back');
+      expect(settings.providerConfigs, contains('obsolete'));
+      hold.complete();
+      await sending;
+      await ChatActions.cancelActiveGenerationFor(chat.id);
+      expect(approvals.hasPending, isTrue);
+    });
+    expect(tester.takeException(), isNull);
+  });
+
   for (final claude in [false, true]) {
     testWidgets(
       'nonstream cancel during checkpoint never starts the pending tool: claude=$claude',

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:uuid/uuid.dart';
 import '../../../core/services/subagent/subagent_runtime.dart';
 import '../../../core/services/subagent/delegation.dart';
@@ -72,6 +73,7 @@ import '../services/context_usage_service.dart';
 import '../services/context_assembly.dart';
 import '../services/message_generation_service.dart';
 import '../services/tool_approval_service.dart';
+import '../services/tool_handler_service.dart';
 import 'active_streaming_message_store.dart';
 import 'chat_controller.dart';
 import 'generation_controller.dart';
@@ -197,6 +199,9 @@ class ChatActionResult {
       ChatActionResult(success: false, errorMessage: 'in_flight');
 }
 
+/// The user's answers to the restored approvals of one interrupted reply.
+typedef ToolApprovalAnswers = List<(ToolApprovalRequest, ToolApprovalResult)>;
+
 /// Actions class for chat operations (send, regenerate, cancel, streaming).
 ///
 /// This class contains ONLY business logic, NO UI operations.
@@ -246,6 +251,7 @@ class ChatActions {
        _approvals = contextProvider.read<ToolApprovalService?>(),
        _questions = contextProvider.read<AskUserInteractionService?>() {
     _current = this;
+    _approvals?.addListener(_syncPendingApprovals);
     chatService.beforeRemovingSubtask = (id, {messages, group}) => id == null
         ? _stopGenerations()
         : subagents.removing(id, messages: messages, group: group);
@@ -255,6 +261,8 @@ class ChatActions {
   bool _detached = false;
   final ToolApprovalService? _approvals;
   final AskUserInteractionService? _questions;
+  final _restoredApprovals = <String>{};
+  final _interruptedCallTokens = <String, CancelToken>{};
   final _subtaskWaiters = <String, Completer<void>>{};
   late final SubagentRuntime subagents = SubagentRuntime(
     chat: chatService,
@@ -324,6 +332,7 @@ class ChatActions {
   /// until their final checkpoints and any subtask waiters have settled.
   Future<void>? detach() {
     _detached = true;
+    _approvals?.removeListener(_syncPendingApprovals);
     if (identical(_current, this)) {
       _current = null;
       chatService.beforeRemovingSubtask = null;
@@ -930,6 +939,23 @@ class ChatActions {
 
   StreamingToolEvents _eventsFor(String messageId) =>
       _streamingToolEvents.putIfAbsent(messageId, StreamingToolEvents.new);
+
+  /// Checkpoints which calls wait for the user, in case the app is killed.
+  void _syncPendingApprovals() {
+    for (final state in _streamingStates.values) {
+      final changed = _streamingToolEvents[state.messageId]
+          ?.syncPendingApprovals(
+            (id, name) => _approvals?.pendingForRunningCall(
+              toolCallId: id,
+              toolName: name,
+              conversationId: state.conversationId,
+              loading: true,
+              messageStreaming: true,
+            ),
+          );
+      if (changed == true) _scheduleStreamingCheckpoint(state);
+    }
+  }
 
   ChatMessage _messageWithCurrentReasoning(ChatMessage message) {
     final messageId = message.id;
@@ -2382,10 +2408,169 @@ class ChatActions {
     return generate();
   }
 
+  /// Asks again for the approvals that [message] still waited for when the app
+  /// closed. Returns null when there is nothing to ask, otherwise completes
+  /// with the answers once the user has decided on every call.
+  Future<ToolApprovalAnswers?>? restorePendingApprovals(ChatMessage message) {
+    final approvals = _approvals;
+    if (approvals == null ||
+        _activeAssistantMessages.isActive(message) ||
+        _restoredApprovals.contains(message.id) ||
+        chatService.getConversation(message.conversationId)?.subagent != null) {
+      return null;
+    }
+    final requests = <ToolApprovalRequest>[];
+    for (final event in chatService.getToolEventsForMessage(message)) {
+      final id = event['id']?.toString() ?? '';
+      final saved =
+          (event['metadata'] as Map?)?[ToolApprovalRequest.metadataKey];
+      if (saved is! Map || id.isEmpty || _hasToolResult(event)) continue;
+      final request = approvals.restore(
+        saved.cast<String, dynamic>(),
+        toolCallId: id,
+        toolName: event['name'].toString(),
+        conversationId: message.conversationId,
+      );
+      if (request != null) requests.add(request);
+    }
+    if (requests.isEmpty) return null;
+    _restoredApprovals.add(message.id);
+    return Future.wait([
+      for (final request in requests)
+        request.future.then((result) => (request, result)),
+    ]).then((answers) {
+      _restoredApprovals.remove(message.id);
+      final withdrawn = answers.any((a) => a.$2.denyReason == 'cancelled');
+      return withdrawn ? null : answers;
+    });
+  }
+
+  static bool _hasToolResult(Map<String, dynamic> event) =>
+      event['content']?.toString().isNotEmpty == true;
+
+  /// Runs the calls the user has just decided on, as the interrupted reply
+  /// would have, and stores their results on [message]. Returns false if the
+  /// reply was stopped meanwhile.
+  Future<bool> _finishInterruptedCalls({
+    required ChatMessage message,
+    required Conversation conversation,
+    required Assistant? assistant,
+    required SettingsProvider settings,
+    required String providerKey,
+    required String modelId,
+    required ToolApprovalAnswers answers,
+  }) async {
+    final cid = conversation.id;
+    final running = message.copyWith(isStreaming: true);
+    final token = _interruptedCallTokens[cid] = CancelToken();
+    bool stopped() =>
+        token.isCancelled || !_activeAssistantMessages.isActive(running);
+    // Settled: neither Stop nor a restart may offer a started call again.
+    final events = [
+      for (final event in chatService.getToolEventsForMessage(message))
+        StreamingToolEvents.withoutPendingApproval(event),
+    ];
+    Future<void> save() async {
+      _streamingToolEvents[message.id] = StreamingToolEvents(events);
+      await chatService.setToolEvents(message.id, events);
+      if (stopped()) return;
+      streamController.restoreToolParts(message.id, (_) => events);
+      streamController.streamingContentNotifier.notifyToolHeightChanged(
+        message.id,
+      );
+      onMessagesChanged?.call();
+    }
+
+    var started = false;
+    _activeAssistantMessages.put(running);
+    _streamingToolEvents[message.id] = StreamingToolEvents(events);
+    try {
+      await chatService.updateMessage(message.id, isStreaming: true);
+      if (stopped()) return false;
+      chatController.publishGenerationStarted(running);
+      _setConversationLoading(cid, true);
+      final handler = await messageGenerationService
+          .buildInterruptedToolHandler(
+            conversation: conversation,
+            settings: settings,
+            assistant: assistant,
+            providerKey: providerKey,
+            modelId: modelId,
+            approvalService: _approvals!,
+          );
+      if (stopped()) return false;
+      await save();
+      started = true;
+      final cancellation = ToolCallCancellation(
+        isCancelled: stopped,
+        cancelled: token.whenCancel,
+      );
+      for (var i = 0; i < events.length; i++) {
+        final event = events[i];
+        if (_hasToolResult(event) || event['server'] == true) continue;
+        final id = event['id']?.toString() ?? '';
+        final name = event['name'].toString();
+        final answer = answers.where((a) => a.$1.toolCallId == id).firstOrNull;
+        if (stopped()) return false;
+        final result = switch (answer) {
+          // Never started, or cut off half way. Either way it must not rerun.
+          null => const ClientToolResult(
+            'No result: the app was closed before this call finished.',
+          ),
+          (
+            final request,
+            ToolApprovalResult(approved: false, :final denyReason),
+          ) =>
+            ToolHandlerService.deniedResult(request, denyReason),
+          (final request, final result) => ClientToolResult.fromHandler(
+            await _approvals.withAnswer(
+              request,
+              result,
+              () => cancellation.run(
+                () => handler!(
+                  name,
+                  (event['arguments'] as Map).cast<String, dynamic>(),
+                  toolCallId: id,
+                ),
+              ),
+            ),
+          ),
+        };
+        if (stopped()) return false;
+        events[i] = {
+          ...event,
+          'content': result.content,
+          if (result.metadata case final metadata?)
+            'metadata': {...?event['metadata'] as Map?, ...metadata},
+        };
+        await save();
+      }
+      if (stopped()) return false;
+      await _finishPreparingMessage(
+        cid,
+        running,
+        terminalState: GenerationRunState.completed,
+        errorCode: null,
+      );
+      return true;
+    } catch (_) {
+      if (stopped()) return false;
+      // Nothing ran, so the user can still be asked again.
+      if (!started) _streamingToolEvents.remove(message.id);
+      await _finishPreparingMessage(cid, running);
+      rethrow;
+    } finally {
+      if (identical(_interruptedCallTokens[cid], token)) {
+        _interruptedCallTokens.remove(cid);
+      }
+    }
+  }
+
   Future<ChatActionResult> continueAssistantMessageAfterToolAnswer({
     required ChatMessage message,
     required Conversation conversation,
     List<MessagePart>? overflowParts,
+    ToolApprovalAnswers? approvals,
   }) async {
     if (_generationBlocked) return ChatActionResult.inFlight();
     final preparation = Completer<void>();
@@ -2395,6 +2580,7 @@ class ChatActions {
         message: message,
         conversation: conversation,
         overflowParts: overflowParts,
+        approvals: approvals,
       );
     } finally {
       _generationPreparations.remove(preparation);
@@ -2406,6 +2592,7 @@ class ChatActions {
     required ChatMessage message,
     required Conversation conversation,
     List<MessagePart>? overflowParts,
+    ToolApprovalAnswers? approvals,
   }) async {
     // A continuation reuses the revision ID, including for preparation
     // failures. Wait for the previous owner before it can share that ID.
@@ -2441,6 +2628,36 @@ class ChatActions {
         message.role != 'assistant') {
       return ChatActionResult.error('message_not_found');
     }
+    final modelConfig = messageGenerationService.getModelConfig(
+      settings,
+      assistant,
+      conversation: conversation,
+    );
+    if (modelConfig.providerKey == null || modelConfig.modelId == null) {
+      return ChatActionResult.noModel();
+    }
+    final providerKey = modelConfig.providerKey!;
+    final modelId = modelConfig.modelId!;
+    if (approvals != null) {
+      // Another reply may have started while the assistants were loading.
+      if (_hasActiveGeneration(conversation.id)) {
+        return ChatActionResult.inFlight();
+      }
+      try {
+        final finished = await _finishInterruptedCalls(
+          message: _messages[visibleIndex],
+          conversation: conversation,
+          assistant: assistant,
+          settings: settings,
+          providerKey: providerKey,
+          modelId: modelId,
+          answers: approvals,
+        );
+        if (!finished) return ChatActionResult.success(message);
+      } catch (error) {
+        return ChatActionResult.error(error.toString());
+      }
+    }
     final completeMessages = await chatController.messagesForGenerationContext(
       conversation,
       maxMessages: await _contextReadLimit(assistant, conversation),
@@ -2457,16 +2674,6 @@ class ChatActions {
         !listEquals(completeMessages[contextIndex].parts, message.parts)) {
       return ChatActionResult.error('context_changed');
     }
-    final modelConfig = messageGenerationService.getModelConfig(
-      settings,
-      assistant,
-      conversation: conversation,
-    );
-    if (modelConfig.providerKey == null || modelConfig.modelId == null) {
-      return ChatActionResult.noModel();
-    }
-    final providerKey = modelConfig.providerKey!;
-    final modelId = modelConfig.modelId!;
 
     // The visible bubble predates the recovered answer. Use the refreshed
     // context and merge cached results too (temporary chats have no DB rows).
@@ -2658,6 +2865,7 @@ class ChatActions {
   void _withdrawPendingInteractions(String cid) {
     _approvals?.cancelForConversation(cid);
     _questions?.cancelForConversation(cid);
+    _syncPendingApprovals();
   }
 
   Future<void> _cancelStreamingByIdOnce(
@@ -2684,6 +2892,7 @@ class ChatActions {
     // cancel only completes once the generator leaves its network await,
     // which a stalled connection would otherwise block indefinitely.
     ChatApiService.cancelRequest(cid);
+    _interruptedCallTokens[cid]?.cancel();
 
     // Cancel active stream for current conversation only
     final sub = _conversationStreams.remove(cid);
@@ -3811,6 +4020,8 @@ class ChatActions {
         }
       },
     );
+    // A tool can ask before its call reaches the event overlay.
+    _syncPendingApprovals();
     _publishAssistantParts(state);
   }
 

@@ -1,5 +1,6 @@
 import '../../../core/models/tool_event_snapshot.dart';
 import '../../chat/utils/tool_event_deduplication.dart';
+import '../services/tool_approval_service.dart';
 
 /// Owns the event overlay for one generation. Checkpoints freeze it on demand.
 class StreamingToolEvents {
@@ -76,6 +77,45 @@ class StreamingToolEvents {
       }
     }
     _snapshot = null;
+  }
+
+  /// Keeps the approval that each unanswered call waits for in its metadata, so
+  /// the user can be asked again after a restart. Returns whether any changed.
+  bool syncPendingApprovals(
+    ToolApprovalRequest? Function(String id, String name) pendingFor,
+  ) {
+    const key = ToolApprovalRequest.metadataKey;
+    var changed = false;
+    for (var index = 0; index < _events.length; index++) {
+      final event = _events[index];
+      final metadata = event['metadata'] as Map?;
+      final pending = pendingFor(
+        event['id']?.toString() ?? '',
+        event['name']?.toString() ?? '',
+      );
+      if ((pending != null) == (metadata?.containsKey(key) ?? false)) continue;
+      _events[index] = pending == null
+          ? withoutPendingApproval(event)
+          : {
+              ...event,
+              'metadata': {...?metadata, key: pending.toJson()},
+            };
+      changed = true;
+    }
+    if (changed) _snapshot = null;
+    return changed;
+  }
+
+  static Map<String, dynamic> withoutPendingApproval(
+    Map<String, dynamic> event,
+  ) {
+    final metadata = {...?event['metadata'] as Map?}
+      ..remove(ToolApprovalRequest.metadataKey);
+    return {
+      for (final entry in event.entries)
+        if (entry.key != 'metadata') entry.key: entry.value,
+      if (metadata.isNotEmpty) 'metadata': metadata,
+    };
   }
 
   static Map<String, dynamic> _mergeRecord(
