@@ -155,6 +155,7 @@ class MediaCapabilities {
     this.videoReferences,
     int? configurableReferences,
     this.nativeProgress = false,
+    this.allowCustomVideoOptions = true,
     this.durations = const [],
     this.durationsWithLastFrame,
     this.resolutions = const [],
@@ -213,6 +214,7 @@ class MediaCapabilities {
        videoReferences = base.videoReferences,
        configurableReferences = base.configurableReferences,
        nativeProgress = base.nativeProgress,
+       allowCustomVideoOptions = base.allowCustomVideoOptions,
        durations = base.durations,
        durationsWithLastFrame = base.durationsWithLastFrame,
        resolutions = base.resolutions,
@@ -272,6 +274,10 @@ class MediaCapabilities {
   bool get usesReferences => usesReferenceImages || videoReferences != null;
   int get maxReferences => math.max(maxReferenceImages, frameRoles.length);
   final bool nativeProgress;
+
+  /// Whether model overrides can add ratios, durations or resolutions beyond
+  /// the choices supplied by the video adapter.
+  final bool allowCustomVideoOptions;
   final List<int> durations;
   final List<int>? durationsWithLastFrame;
   final List<String> resolutions;

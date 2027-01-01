@@ -24,9 +24,19 @@ enum MediaApiProtocol {
   final String label;
   final MediaMode? mode;
 
+  static const _klingV45Preview = 'kling-video-v4.5-preview';
+
+  static String _relayModelId(String id) =>
+      id.substring(id.lastIndexOf('/') + 1).toLowerCase();
+
+  static bool isKlingV45Preview(String id) =>
+      _relayModelId(id) == _klingV45Preview;
+
   static MediaApiProtocol? knownRelayVideo(String id) =>
-      switch (id.substring(id.lastIndexOf('/') + 1).toLowerCase()) {
-        'kling-video-v4' || 'kling-video-v4-flash' => klingVideo,
+      switch (_relayModelId(id)) {
+        'kling-video-v4' ||
+        'kling-video-v4-flash' ||
+        _klingV45Preview => klingVideo,
         'minimax-h3' => miniMaxVideo,
         _ => null,
       };
@@ -129,6 +139,14 @@ class MediaModelOverrides {
   };
 
   MediaCapabilities apply(MediaCapabilities base, {required bool video}) {
+    List<T> choices<T>(List<T> defaults, List<T>? selected) {
+      if (selected == null) return defaults;
+      if (base.allowCustomVideoOptions) return selected;
+      // A saved selection can belong to a different model or protocol.
+      final valid = defaults.where(selected.contains).toList();
+      return valid.isEmpty ? defaults : valid;
+    }
+
     final first =
         base.requiresFirstFrame ||
         (firstFrame != false &&
@@ -144,7 +162,9 @@ class MediaModelOverrides {
                     .contains(MediaReferenceRole.lastFrame));
     final ratios = base.fixedAspectRatio
         ? base.aspectRatios
-        : aspectRatios ?? base.aspectRatios;
+        : choices(base.aspectRatios, aspectRatios);
+    final selectedDurations = choices(base.durations, durations);
+    final selectedResolutions = choices(base.resolutions, resolutions);
     return MediaCapabilities(
       aspectRatios: ratios,
       customImageEndpoint: base.customImageEndpoint,
@@ -169,13 +189,14 @@ class MediaModelOverrides {
         base.configurableReferences,
       ),
       nativeProgress: base.nativeProgress,
-      durations: durations ?? base.durations,
+      allowCustomVideoOptions: base.allowCustomVideoOptions,
+      durations: selectedDurations,
       durationsWithLastFrame: base.durationsWithLastFrame
-          ?.where((durations ?? base.durations).contains)
+          ?.where(selectedDurations.contains)
           .toList(),
-      resolutions: resolutions ?? base.resolutions,
+      resolutions: selectedResolutions,
       resolutionsWithLastFrame: base.resolutionsWithLastFrame
-          ?.where((resolutions ?? base.resolutions).contains)
+          ?.where(selectedResolutions.contains)
           .toList(),
       frameRoles: [
         if (first) MediaReferenceRole.firstFrame,

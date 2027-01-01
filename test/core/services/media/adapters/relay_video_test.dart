@@ -20,6 +20,7 @@ void main() {
   const base = 'https://relay.example/proxy/v1/?tenant=test';
   const kling = 'kling-video-v4',
       flash = 'kling-video-v4-flash',
+      preview = 'kling-video-v4.5-preview',
       h3 = 'MiniMax-H3';
   const resolver = MediaAdapterResolver();
   const video = MediaMode.video;
@@ -116,12 +117,95 @@ void main() {
   test('manual protocol selection does not declare an unknown model known', () {
     for (final (id, protocol) in [
       ('minimax-h3-z', MediaApiProtocol.miniMaxVideo),
+      ('$preview-extra', MediaApiProtocol.klingVideo),
       (kling, MediaApiProtocol.miniMaxVideo),
       (h3, MediaApiProtocol.klingVideo),
     ]) {
       expect(resolver.hasModelData(manual(id, protocol), video, id), isFalse);
     }
   });
+
+  test(
+    'Kling 4.5 Preview discovery uses the exact upstream model and endpoints',
+    () async {
+      const upstream = 'relay/KLING-VIDEO-V4.5-PREVIEW';
+      const endpoints = ['Image to video', 'Text to video'];
+      final cfg = videoProvider(base, 'alias').copyWith(
+        modelOverrides: const {
+          'alias': {'apiModelId': upstream},
+        },
+      );
+      addTearDown(() => cache.clearProvider(cfg.id));
+      await (await cache.startRefresh(cfg))(const [
+        (id: upstream, json: {'supported_endpoint_types': endpoints}),
+      ]);
+      expect(resolver.hasModelData(cfg, video, 'alias'), isTrue);
+      final caps = resolver.capabilities(cfg, video, 'alias')!;
+      expect(caps.resolutions, ['1080p', '480p']);
+      expect(caps.durations, [for (var s = 3; s <= 45; s++) s]);
+      expect(
+        caps.aspectRatios,
+        unorderedEquals(['16:9', '9:16', '1:1', '21:9', '4:3', '3:4', 'auto']),
+      );
+      expect(caps.frameRoles, [
+        MediaReferenceRole.firstFrame,
+        MediaReferenceRole.lastFrame,
+      ]);
+      expect(caps.framesUseAutomaticRatio, isTrue);
+      expect(
+        MediaApiProtocol.advertisedRelayVideo(preview, [
+          ...endpoints,
+          'OpenAI video format',
+        ]),
+        isNull,
+      );
+      expect(
+        MediaApiProtocol.advertisedRelayVideo('$preview-extra', endpoints),
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'Kling 4.5 Preview uses resolution and adaptive framing while older models keep mode',
+    () async {
+      for (final (id, resolution, ratio, expected) in [
+        (
+          preview,
+          null,
+          'auto',
+          {'resolution': '1080p', 'aspect_ratio': 'adaptive'},
+        ),
+        (preview, '480p', '4:3', {'resolution': '480p', 'aspect_ratio': '4:3'}),
+        ('kling-v3', '1080p', 'auto', {'mode': 'pro'}),
+      ]) {
+        final cfg = manual(id, MediaApiProtocol.klingVideo);
+        final request = MediaRequest(
+          mode: video,
+          modelId: id,
+          prompt: 'drifting clouds',
+          durationSec: 10,
+          resolution: resolution,
+          aspectRatio: ratio,
+        );
+        final bodies = <Object?>[];
+        await expectLater(
+          generate(cfg, request, (r) async {
+            expect(r.url.path, '/proxy/kling/v1/videos/text2video');
+            bodies.add(jsonDecode(r.body));
+            return videoJson({'code': 1001}, 400);
+          }),
+          throwsA(isA<MediaFailure>()),
+        );
+        expect(bodies.single, {
+          'model_name': id,
+          'prompt': request.prompt,
+          'duration': '10',
+          ...expected,
+        });
+      }
+    },
+  );
 
   test(
     'TokenDance and native MiniMax keep their own labels and paths',
@@ -151,10 +235,13 @@ void main() {
     },
   );
 
-  for (final withFrames in [false, true]) {
+  for (final (id, withFrames, resolution) in [
+    (flash, false, '720p'),
+    (kling, true, '4k'),
+    (preview, true, '1080p'),
+  ]) {
     final route = withFrames ? 'image2video' : 'text2video';
-    test('Kling $route submits once and polls the matching task', () async {
-      final id = withFrames ? kling : flash;
+    test('$id $route submits once and polls the matching task', () async {
       final cfg = manual(id, MediaApiProtocol.klingVideo);
       final frames = <MediaReference>[];
       if (withFrames) {
@@ -176,7 +263,7 @@ void main() {
         prompt: 'drifting clouds',
         negativePrompt: 'blur',
         durationSec: 8,
-        resolution: withFrames ? '4k' : '720p',
+        resolution: resolution,
         aspectRatio: '21:9',
         references: frames,
         parameters: const {
