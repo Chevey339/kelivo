@@ -12,6 +12,96 @@ import '../../../support/home_page_test_app.dart';
 
 void main() {
   testWidgets(
+    'topic reading positions are independent of streaming auto-follow',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late String other;
+      late String earlyMessage;
+      late String lastMessage;
+      final settings = await pumpHomePage(
+        tester,
+        home: const HomePage(),
+        seed: (chat, assistantId) async {
+          other = (await chat.createConversation(
+            title: 'Other',
+            assistantId: assistantId,
+          )).id;
+          final topic = await chat.createConversation(
+            title: 'Reading',
+            assistantId: assistantId,
+          );
+          for (var i = 0; i < 90; i++) {
+            final message = await chat.addMessage(
+              conversationId: topic.id,
+              role: 'user',
+              content: 'Message $i ${'line ' * (i % 9)}',
+            );
+            if (i == 12) earlyMessage = message.id;
+            lastMessage = message.id;
+          }
+        },
+      );
+      HomeMobileScaffold home() =>
+          tester.widget<HomeMobileScaffold>(find.byType(HomeMobileScaffold));
+      MessageListView timeline() =>
+          tester.widget<MessageListView>(find.byType(MessageListView));
+      Future<void> open(String id) async {
+        home().onSelectConversation(id);
+        await pumpHomeUntil(tester, () => home().conversationId == id);
+        await tester.pumpAndSettle();
+      }
+
+      final id = home().conversationId!;
+      await finishHomeIo(tester, settings.setAutoScrollEnabled(false));
+      await finishHomeIo(
+        tester,
+        home().onOpenSearchResult(id, earlyMessage, null),
+      );
+      await tester.pumpAndSettle();
+      expect(timeline().hasMoreAfter, isTrue);
+      final scroll = timeline().scrollController;
+      scroll.jumpTo(scroll.position.maxScrollExtent * 0.45);
+      await tester.pumpAndSettle();
+      final index = timeline().listController.visibleRange!.$1;
+      final row = find.byKey(
+        ValueKey('timeline-slot:${timeline().messages[index].id}'),
+      );
+      final y = tester.getTopLeft(row).dy;
+      await open(other);
+      await open(id);
+      expect(tester.getTopLeft(row).dy, closeTo(y, 1));
+      await finishHomeIo(tester, home().onCreateNewConversation());
+      await tester.pumpAndSettle();
+      expect(home().conversationId, isNot(id));
+      await open(id);
+      expect(tester.getTopLeft(row).dy, closeTo(y, 1));
+
+      await finishHomeIo(tester, settings.setAutoScrollEnabled(true));
+      await open(other);
+      await open(id);
+      expect(tester.getTopLeft(row).dy, closeTo(y, 1));
+
+      await finishHomeIo(
+        tester,
+        home().onOpenSearchResult(id, lastMessage, null),
+      );
+      await tester.pumpAndSettle();
+      final tail = timeline().scrollController;
+      tail.jumpTo(tail.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      await open(other);
+      await open(id);
+      expect(timeline().scrollController.position.extentAfter, lessThan(1));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
     'creation returns to the reading position and honors message links',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
