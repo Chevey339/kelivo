@@ -15,13 +15,13 @@ import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart' as drag;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/native_file_save.dart';
 import '../../../shared/utils/save_file_picker.dart';
+import '../../../shared/utils/share.dart';
 import '../../../utils/svg_image_provider.dart';
 import '../../../core/models/media_creation.dart';
 import '../../../core/services/media/media_models.dart';
@@ -601,7 +601,17 @@ class _CreationLightboxState extends State<_CreationLightbox> {
               canReuseSettings:
                   widget.draftTopicId != null || widget.canOpenTopic,
               onSettingsReused: () => Navigator.of(context).pop(),
-              onUseAsReference: () {
+              onUseAsReference: () async {
+                if (item.mode == MediaMode.video) {
+                  final added = await addCreationVideos(
+                    context,
+                    _media,
+                    widget.draftTopicId,
+                    [item.path],
+                  );
+                  if (added && context.mounted) Navigator.of(context).pop();
+                  return;
+                }
                 if (widget.fromChat) {
                   Navigator.of(context).pop();
                   _sendArtworkToChat(context, item);
@@ -1526,6 +1536,14 @@ List<ActionSheetItem> _artworkActions(
           }
         },
       ),
+    if (!image && media.model?.capabilities.videoReferences?.localMaxMb != null)
+      ActionSheetItem(
+        icon: LucideIcons.video,
+        label: l10n.creationUseVideo,
+        onTap:
+            onUseAsReference ??
+            () => addCreationVideos(context, media, draftTopicId, [item.path]),
+      ),
     if (image)
       ActionSheetItem(
         icon: LucideIcons.imagePlus,
@@ -1695,13 +1713,12 @@ Future<void> shareCreationArtwork(
   GenerationItemRow item,
 ) => _runArtworkAction(context, () async {
   final box = context.findRenderObject() as RenderBox?;
-  await SharePlus.instance.share(
-    ShareParams(
-      files: [XFile(_filePath(item), mimeType: item.mime)],
-      sharePositionOrigin: box == null
-          ? null
-          : box.localToGlobal(Offset.zero) & box.size,
-    ),
+  await shareHostFile(
+    _filePath(item),
+    mimeType: item.mime,
+    sharePositionOrigin: box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size,
   );
 });
 

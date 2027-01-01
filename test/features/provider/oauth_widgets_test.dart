@@ -294,12 +294,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('Used 62%'), findsOneWidget);
+        expect(find.text('62%'), findsOneWidget);
         expect(find.text('Available usage resets: 2'), findsOneWidget);
         expect(find.text('—'), findsOneWidget);
         await tester.tap(find.text('Usage details'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Resets'), findsOneWidget);
+        expect(find.textContaining('Reset'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await snapshot(tester, key, 'oauth-account-${brightness.name}');
       },
@@ -678,7 +678,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('account@example.com'), findsOneWidget);
-      expect(find.text('Used 62%'), findsOneWidget);
+      expect(find.text('62%'), findsOneWidget);
       expect(find.text('API Key'), findsNothing);
       expect(tester.takeException(), isNull);
       await snapshot(
@@ -703,7 +703,7 @@ void main() {
       models: ['grok-4.20-0309-reasoning', 'grok-4.20-0309-non-reasoning'],
       modelOverrides: {
         'grok-4.20-0309-reasoning': {
-          'oauthProtocol': 'openai',
+          'apiProtocol': 'openai',
           'abilities': ['tool', 'reasoning'],
           'reasoning': {
             'dialect': 'openaiResponsesReasoning',
@@ -1155,7 +1155,7 @@ void main() {
   }
 
   const anthropicMetadata = <String, dynamic>{
-    'oauthProtocol': 'anthropic',
+    'apiProtocol': 'anthropic',
     'reasoning': {
       'dialect': 'anthropicBudget',
       'levels': ['low', 'medium', 'high'],
@@ -1163,7 +1163,7 @@ void main() {
     },
   };
   const openaiMetadata = <String, dynamic>{
-    'oauthProtocol': 'openai',
+    'apiProtocol': 'openai',
     'reasoning': {
       'dialect': 'kimiThinking',
       'levels': ['low', 'high'],
@@ -1181,7 +1181,7 @@ void main() {
   for (final desktop in [false, true]) {
     for (final metadata in [anthropicMetadata, openaiMetadata]) {
       testWidgets(
-        'model Confirm preserves ${metadata['oauthProtocol']} OAuth metadata desktop=$desktop',
+        'model Confirm preserves ${metadata['apiProtocol']} OAuth metadata desktop=$desktop',
         (tester) async {
           await openModelEditor(tester, desktop: desktop, metadata: metadata);
           await confirmModelEditor(tester, desktop: desktop);

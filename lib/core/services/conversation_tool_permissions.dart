@@ -218,6 +218,7 @@ class ToolCallPermission {
 
   Future<void> authorize({
     required bool needed,
+    bool allowFullAccess = true,
     required Map<String, dynamic> arguments,
     String? requestedPath,
     String? realTarget,
@@ -226,7 +227,7 @@ class ToolCallPermission {
     var state = check();
     validateScope?.call();
     if (!needed || _approvedOnce) return;
-    if (state.mode == ToolPermissionMode.fullAccess) {
+    if (allowFullAccess && state.mode == ToolPermissionMode.fullAccess) {
       byFullAccess = true;
       return;
     }
@@ -260,6 +261,7 @@ class ToolCallPermission {
     try {
       final pending = approvals!.requestApproval(
         toolCallId: requestId,
+        allowFullAccess: allowFullAccess,
         toolName: toolName,
         arguments: arguments,
         conversationId: conversationId,
@@ -287,7 +289,7 @@ class ToolCallPermission {
     }
     state = check();
     validateScope?.call();
-    if (!result.approved) {
+    if (!result.approved || (!allowFullAccess && result.byFullAccess)) {
       throw ToolPermissionException(
         result.denyReason == 'context_changed'
             ? 'context_changed'

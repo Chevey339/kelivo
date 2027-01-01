@@ -42,27 +42,20 @@ class MediaOptionsSection extends StatelessWidget {
     final statusColor = known ? colors.primary : context.appColors.warning;
     final first = caps.frameRoles.isNotEmpty;
     final last = caps.frameRoles.length > 1;
+    final custom = defaults.allowCustomVideoOptions;
     final ratios = {
-      ...standardImageRatios,
+      if (custom) ...standardImageRatios,
       ...defaults.aspectRatios,
       ...caps.aspectRatios,
     };
     final durations = {
       ...defaults.durations,
-      4,
-      5,
-      6,
-      8,
-      10,
-      12,
-      15,
+      if (custom) ...const [4, 5, 6, 8, 10, 12, 15],
       ...caps.durations,
     }.toList()..sort();
     final resolutions = {
       ...defaults.resolutions,
-      '480p',
-      '720p',
-      '1080p',
+      if (custom) ...const ['480p', '720p', '1080p'],
       ...caps.resolutions,
     };
     return Padding(
@@ -135,6 +128,7 @@ class MediaOptionsSection extends StatelessWidget {
               child: _Choices(
                 values: durations,
                 active: caps.durations,
+                allowEmpty: custom,
                 label: l10n.creationDurationSeconds,
                 onChange: (values) =>
                     controller.setMediaValue('durations', values),
@@ -145,6 +139,7 @@ class MediaOptionsSection extends StatelessWidget {
               child: _Choices(
                 values: resolutions,
                 active: caps.resolutions,
+                allowEmpty: custom,
                 label: (value) => value,
                 onChange: (values) =>
                     controller.setMediaValue('resolutions', values),

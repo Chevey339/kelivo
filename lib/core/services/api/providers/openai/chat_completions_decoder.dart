@@ -1,9 +1,13 @@
-import 'dart:io';
-import '../../../../../utils/inline_image_file.dart';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:collection/collection.dart';
+
+import '../../../../../utils/inline_image_file.dart';
 import '../../../../models/token_usage.dart';
 import '../../../../utils/token_estimator.dart';
+import '../../generation/client_tool_guard.dart';
+import '../../response_incomplete_exception.dart';
 import '../../stream/sse_event.dart';
 import '../../stream/stream_chunk.dart';
 import '../../stream/stream_chunk_decoder.dart';
@@ -38,6 +42,7 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
   final _reasoningEcho = StringBuffer();
   String get reasoningEcho => _reasoningEcho.toString();
   final _assistantContent = StringBuffer();
+  final _guard = StreamedToolGuard();
   String get assistantContent => _assistantContent.toString();
 
   /// The wire needs the unmodified assistant text only if tools actually ran.
@@ -72,7 +77,12 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
             }
           }
         }
+        if (chunk is ToolCallStart || chunk is ToolCallDelta) _guard.check();
         yield chunk;
+      }
+      _guard.check();
+      if (_conflictingToolSnapshot) {
+        throw ToolCallInterruption.invalidArguments();
       }
       if (toolCalls.isNotEmpty) {
         if (file == null) {
@@ -102,7 +112,10 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
   final List<dynamic> _details = <dynamic>[];
   List<Map<String, dynamic>>? _reasoningBlocks;
   final Map<String, Map<String, dynamic>> _citationItems = {};
-  final Map<int, String> _toolIdsByIndex = <int, String>{};
+  late final _slotByWireIndex = <int, _ToolSlot>{};
+  late final _slotByVendorId = <String, _ToolSlot>{};
+  int _nextToolSlot = 0;
+  bool _conflictingToolSnapshot = false;
   final Set<String> _openToolIds = <String>{};
   final Set<String> _endedToolIds = <String>{};
   bool _snapshotMode = false;
@@ -230,35 +243,10 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
     if (rootToolCalls is List) {
       for (final t in rootToolCalls) {
         if (t is! Map) continue;
-        final id = (t['id'] ?? '').toString();
         final type = (t['type'] ?? 'function').toString();
         if (type != 'function') continue;
-        final func = t['function'];
-        if (func is! Map) continue;
-        final name = (func['name'] ?? '').toString();
-        final argsStr = (func['arguments'] ?? '').toString();
-        if (name.isEmpty) continue;
-        final idx = toolCalls.length;
-        final eventId = _toolSeriesId(idx, vendorId: id);
-        final extraContent = _extraContentOf(t);
-        final entry = toolCalls.putIfAbsent(
-          idx,
-          () => <String, dynamic>{'id': '', 'name': '', 'args': ''},
-        );
-        _assignToolIds(entry, eventId: eventId, vendorId: id);
-        entry['name'] = name;
-        entry['args'] = argsStr;
-        if (extraContent != null) {
-          entry['extra_content'] = extraContent;
-        }
-        toolChunks.addAll(
-          _emitCompleteToolCall(
-            eventId,
-            name: name,
-            args: argsStr,
-            metadata: _metadataForExtraContent(extraContent),
-          ),
-        );
+        _ingestCompleteToolCall(t, toolChunks);
+        if (_guard.repeated) break;
       }
       if (rootToolCalls.isNotEmpty) {
         finishReason = 'tool_calls';
@@ -342,34 +330,43 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
     if (raw is! List) return;
     for (final t in raw) {
       if (t is! Map) continue;
-      final idx = _resolveToolCallIndex(t, fallback: 0);
-      if (idx == null) continue;
+      final wireIndex = _resolveToolCallIndex(t, fallback: 0);
+      if (wireIndex == null) continue;
       final rawVendorId = t['id'];
       final vendorId = rawVendorId is String ? rawVendorId.trim() : '';
       final func = t['function'];
       final rawName = func is Map ? func['name'] : null;
       final name = rawName is String ? rawName : null;
       final rawArgs = func is Map ? func['arguments'] : null;
-      final argsDelta = rawArgs is String ? rawArgs : null;
+      final argsDelta = rawArgs is Map
+          ? jsonEncode(rawArgs)
+          : rawArgs is String
+          ? rawArgs
+          : null;
       final extraContent = _extraContentOf(t);
-      if (vendorId.isEmpty &&
-          (name == null || name.isEmpty) &&
-          (argsDelta == null || argsDelta.isEmpty) &&
-          extraContent == null) {
+      final hasName = name != null && name.isNotEmpty;
+      final hasArgs = argsDelta != null && argsDelta.isNotEmpty;
+      if (vendorId.isEmpty && !hasName && !hasArgs && extraContent == null) {
         continue;
       }
-      final firstSeen = !toolCalls.containsKey(idx);
-      final entry = toolCalls.putIfAbsent(
-        idx,
-        () => <String, dynamic>{'id': '', 'name': '', 'args': ''},
+      final slot = _toolSlot(
+        wireIndex,
+        vendorId,
+        hasName: hasName,
+        hasArgs: hasArgs,
       );
-      final eventId = _toolSeriesId(idx, vendorId: vendorId);
-      _assignToolIds(entry, eventId: eventId, vendorId: vendorId);
-      final hadName = (entry['name'] ?? '').toString().isNotEmpty;
-      if (name != null && name.isNotEmpty) entry['name'] = name;
-      if (argsDelta != null && argsDelta.isNotEmpty) {
+      final entry = slot.entry;
+      final eventId = slot.seriesId;
+      final hadName = entry['name'] != '';
+      if (hasName) entry['name'] = name;
+      if (hasArgs) {
         entry['args'] = '${entry['args'] ?? ''}$argsDelta';
       }
+      _guard.observe(
+        slot.index,
+        entry['name'] as String,
+        entry['args'] as String,
+      );
       final firstExtra = extraContent != null && entry['extra_content'] == null;
       if (firstExtra) {
         entry['extra_content'] = extraContent;
@@ -381,20 +378,21 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
         chunks.add(
           ToolCallStart(
             id: eventId,
-            toolName: (entry['name'] ?? name ?? '').toString(),
+            toolName: entry['name'] as String,
             metadata: metadata,
           ),
         );
-      } else if (!firstSeen && !hadName && name != null && name.isNotEmpty) {
+      } else if (!hadName && hasName) {
         chunks.add(
           ToolCallDelta(id: eventId, toolNameDelta: name, metadata: metadata),
         );
       } else if (metadata != null) {
         chunks.add(ToolCallDelta(id: eventId, metadata: metadata));
       }
-      if (argsDelta != null && argsDelta.isNotEmpty) {
+      if (hasArgs) {
         chunks.add(ToolCallDelta(id: eventId, inputDelta: argsDelta));
       }
+      if (_guard.repeated) return;
     }
   }
 
@@ -410,92 +408,123 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
     }
     for (final t in raw) {
       if (t is! Map) continue;
-      var fallbackIndex = toolCalls.length;
-      while (toolCalls.containsKey(fallbackIndex) ||
-          reservedExplicitIndexes.contains(fallbackIndex)) {
-        fallbackIndex++;
+      if (t['index'] == null) {
+        var fallback = toolCalls.length;
+        while (toolCalls.containsKey(fallback) ||
+            reservedExplicitIndexes.contains(fallback)) {
+          fallback++;
+        }
+        _ingestCompleteToolCall(t, chunks, fallback: fallback);
+      } else {
+        final index = _resolveToolCallIndex(t, fallback: 0);
+        if (index == null) continue;
+        _ingestCompleteToolCall(t, chunks, wireIndex: index);
       }
-      final idx = _resolveToolCallIndex(t, fallback: fallbackIndex);
-      if (idx == null) continue;
-      final id = (t['id'] ?? '').toString();
-      final func = t['function'];
-      if (func is! Map) continue;
-      final name = (func['name'] ?? '').toString();
-      final argsStr = (func['arguments'] ?? '').toString();
-      if (name.isEmpty) continue;
-      final eventId = _toolSeriesId(idx, vendorId: id);
-      final extraContent = _extraContentOf(t);
-      final entry = toolCalls.putIfAbsent(
-        idx,
-        () => <String, dynamic>{'id': '', 'name': '', 'args': ''},
-      );
-      _assignToolIds(entry, eventId: eventId, vendorId: id);
-      entry['name'] = name;
-      entry['args'] = argsStr;
-      if (extraContent != null) {
-        entry['extra_content'] = extraContent;
-      }
-      chunks.addAll(
-        _emitCompleteToolCall(
-          eventId,
-          name: name,
-          args: argsStr,
-          metadata: _metadataForExtraContent(extraContent),
-        ),
-      );
+      if (_guard.repeated) break;
     }
     if (raw.isNotEmpty) {
       finishReason ??= 'tool_calls';
     }
   }
 
-  String _toolSeriesId(int index, {String vendorId = ''}) {
-    final existing = _toolIdsByIndex[index];
-    if (existing != null) return existing;
-    final id = vendorId.isNotEmpty ? vendorId : _ids.next('tool');
-    _toolIdsByIndex[index] = id;
-    return id;
+  /// A gateway can reuse an index for parallel calls. A known id resumes its
+  /// own call, including for subsequent fragments that carry only the index.
+  _ToolSlot _toolSlot(
+    int? wireIndex,
+    String vendorId, {
+    required bool hasName,
+    bool hasArgs = false,
+    int? fallback,
+  }) {
+    final active = wireIndex == null ? null : _slotByWireIndex[wireIndex];
+    if (active != null && (vendorId.isEmpty || vendorId == active.vendorId)) {
+      return active;
+    }
+
+    var slot = _slotByVendorId[vendorId];
+    if (slot == null && active != null) {
+      // Ids can arrive late or rotate on argument fragments. A new call
+      // carries a name, or announces its id after the last complete object.
+      if (active.firstVendorId == null ||
+          (!hasName && (hasArgs || !active.argumentsComplete))) {
+        slot = active;
+      }
+    }
+    if (slot == null) {
+      // A local slot is never a wire binding, even if the numbers coincide.
+      final preferred = wireIndex ?? fallback;
+      final index = preferred != null && !toolCalls.containsKey(preferred)
+          ? preferred
+          : _nextToolSlot;
+      if (index >= _nextToolSlot) _nextToolSlot = index + 1;
+      slot = _ToolSlot(index, vendorId.isEmpty ? _ids.next('tool') : vendorId);
+      toolCalls[index] = slot.entry;
+    }
+    if (wireIndex != null && active != slot) _slotByWireIndex[wireIndex] = slot;
+    if (vendorId.isNotEmpty && slot.vendorId != vendorId) {
+      // Keep the first id for snapshots, but only one rotating id per call.
+      final previous = slot.vendorId;
+      if (previous != null && previous != slot.firstVendorId) {
+        _slotByVendorId.remove(previous);
+      }
+      slot.firstVendorId ??= vendorId;
+      slot.entry['id'] = vendorId;
+      _slotByVendorId[vendorId] = slot;
+    }
+    return slot;
   }
 
-  /// Persist the first-seen stream id as [series_id] and the vendor id as [id].
-  ///
-  /// OpenAI-compatible streams may emit a tool fragment before the vendor
-  /// `call_*` id arrives. UI chunks already use the first-seen series id; the
-  /// handler must use that same id so approval matching cannot desync. The
-  /// vendor id is still stored for the API transcript.
-  void _assignToolIds(
-    Map<String, dynamic> entry, {
-    required String eventId,
-    required String vendorId,
+  void _ingestCompleteToolCall(
+    Map call,
+    List<StreamChunk> chunks, {
+    int? wireIndex,
+    int? fallback,
   }) {
-    if ((entry['series_id'] ?? '').toString().isEmpty) {
-      entry['series_id'] = eventId;
+    final func = call['function'];
+    if (func is! Map) return;
+    final name = (func['name'] ?? '').toString();
+    if (name.isEmpty) return;
+    final vendorId = (call['id'] ?? '').toString().trim();
+    final slot = _toolSlot(
+      wireIndex,
+      vendorId,
+      hasName: true,
+      fallback: fallback,
+    );
+    final entry = slot.entry;
+    final id = slot.seriesId;
+    final args = func['arguments'] is Map
+        ? jsonEncode(func['arguments'])
+        : (func['arguments'] ?? '').toString();
+    final hadName = entry['name'] != '';
+    final suffix = slot.snapshotSuffix(args);
+    if (suffix == null || (hadName && entry['name'] != name)) {
+      // Never dispatch a different call from the one already shown.
+      _conflictingToolSnapshot = true;
+      return;
     }
-    if (vendorId.isNotEmpty) {
-      entry['id'] = vendorId;
-    } else if ((entry['id'] ?? '').toString().isEmpty) {
-      entry['id'] = eventId;
-    }
-  }
-
-  List<StreamChunk> _emitCompleteToolCall(
-    String id, {
-    required String name,
-    required String args,
-    Map<String, dynamic>? metadata,
-  }) {
-    if (_endedToolIds.contains(id)) return const <StreamChunk>[];
-    final chunks = <StreamChunk>[];
+    entry['name'] = name;
+    entry['args'] = args;
+    _guard.observe(slot.index, name, args);
+    final extra = _extraContentOf(call);
+    if (extra != null) entry['extra_content'] = extra;
+    if (_endedToolIds.contains(id)) return;
+    final metadata = _metadataForExtraContent(extra);
     if (_openToolIds.add(id)) {
       chunks.add(ToolCallStart(id: id, toolName: name, metadata: metadata));
-    } else if (metadata != null && metadata.isNotEmpty) {
-      chunks.add(ToolCallDelta(id: id, metadata: metadata));
+    } else if (!hadName || metadata != null) {
+      chunks.add(
+        ToolCallDelta(
+          id: id,
+          toolNameDelta: hadName ? '' : name,
+          metadata: metadata,
+        ),
+      );
     }
-    if (args.isNotEmpty) {
-      chunks.add(ToolCallDelta(id: id, inputDelta: args));
+    if (suffix.isNotEmpty) {
+      chunks.add(ToolCallDelta(id: id, inputDelta: suffix));
     }
     chunks.addAll(_endTool(id));
-    return chunks;
   }
 
   List<StreamChunk> _endTool(String id) {
@@ -562,6 +591,44 @@ class ChatCompletionsStreamDecoder implements StreamChunkDecoder {
       if (jsonEncode(_details[i]) != jsonEncode(incoming[i])) return false;
     }
     return true;
+  }
+}
+
+/// The UI and approval id stays fixed even if the transcript id changes.
+final class _ToolSlot {
+  _ToolSlot(this.index, this.seriesId)
+    : entry = {'series_id': seriesId, 'id': seriesId, 'name': '', 'args': ''};
+
+  final int index;
+  final String seriesId;
+  final Map<String, dynamic> entry;
+  String? firstVendorId;
+  String? get vendorId => firstVendorId == null ? null : entry['id'] as String;
+
+  bool get argumentsComplete {
+    final raw = entry['args'] as String;
+    return raw.trimRight().endsWith('}') && parseToolArguments(raw) != null;
+  }
+
+  // A final snapshot may repeat or finish streamed input. Equivalent JSON
+  // with different whitespace or key order needs no additional UI delta.
+  String? snapshotSuffix(String args) {
+    final previous = entry['args'] as String;
+    if (previous.isEmpty) return args;
+    if (args.startsWith(previous)) return args.substring(previous.length);
+    // A relay can trim whitespace at the fragment boundary. Validate the
+    // joined input before accepting it, since spaces in strings matter.
+    final prefix = previous.trimRight();
+    final suffix = args.startsWith(prefix) ? args.substring(prefix.length) : '';
+    final parsed = parseToolArguments(previous + suffix);
+    if (parsed != null &&
+        const DeepCollectionEquality().equals(
+          parsed,
+          parseToolArguments(args),
+        )) {
+      return suffix;
+    }
+    return null;
   }
 }
 

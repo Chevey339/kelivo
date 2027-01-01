@@ -29,14 +29,16 @@ import '../../desktop/widgets/desktop_pane_surface.dart';
 import '../../shared/widgets/scroll_layout_anchor.dart';
 import '../../shared/widgets/app_selection_area.dart';
 import '../../core/providers/settings_provider.dart';
-import '../../core/utils/token_format.dart';
 import '../../utils/utf16_safe_cut.dart';
 import '../../theme/app_font_weights.dart';
 import '../../theme/app_semantic_colors.dart';
 import '../../shared/widgets/snackbar.dart';
 import '../../shared/widgets/ios_tactile.dart';
+import '../chat/models/message_token_usage.dart';
 import '../chat/widgets/chat_message_widget.dart';
 import '../chat/widgets/chat_surface.dart';
+import '../chat/widgets/message_token_footer.dart';
+import '../chat/widgets/token_display_widget.dart';
 import '../intelligent_ui/host/ui_copy_actions.dart';
 import '../home/controllers/chat_actions.dart';
 import '../home/controllers/scroll_controller.dart';
@@ -266,7 +268,7 @@ class _SubagentDetailState extends State<SubagentDetail>
       key: ValueKey(id),
       child: c,
       scroll: _scroll,
-      padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, bottomInset + 14),
+      padding: EdgeInsets.only(top: topInset + 8, bottom: bottomInset + 14),
       onScroll: _trackScroll,
       onReadBrief: () => _followTail = false,
     );

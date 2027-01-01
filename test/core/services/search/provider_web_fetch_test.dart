@@ -8,6 +8,7 @@ import 'package:Kelivo/core/services/search/providers/linkup_search_service.dart
 import 'package:Kelivo/core/services/search/providers/metaso_search_service.dart';
 import 'package:Kelivo/core/services/search/providers/ollama_search_service.dart';
 import 'package:Kelivo/core/services/search/providers/parallel_search_service.dart';
+import 'package:Kelivo/core/services/search/providers/perplexity_search_service.dart';
 import 'package:Kelivo/core/services/search/providers/querit_search_service.dart';
 import 'package:Kelivo/core/services/search/providers/tavily_search_service.dart';
 import 'package:Kelivo/core/services/search/providers/tinyfish_search_service.dart';
@@ -297,6 +298,76 @@ void main() {
       'advanced_settings': {'full_content': true},
     });
     expect(page.content, 'Body');
+  });
+
+  test('Perplexity fetches live Markdown with the next search key', () async {
+    final options = PerplexityOptions(
+      id: 'perplexity',
+      apiKey: 'first',
+      extraApiKeys: const ['second'],
+      maxTokensPerPage: 512,
+    );
+    final search = _respond({'results': []});
+    await PerplexitySearchService(
+      client: search.client,
+    ).search(query: 'example', commonOptions: _common, serviceOptions: options);
+    expect(search.requests.single.headers['Authorization'], 'Bearer first');
+
+    final mock = _respond({
+      'results': [
+        {
+          'url': _url,
+          'status': {'type': 'ok', 'status_code': 200},
+          'metadata': {
+            'source_url': 'https://example.com/final',
+            'title': '文章',
+          },
+          'markdown': '# 标题\n\n正文',
+        },
+      ],
+    });
+    final page = await PerplexitySearchService(
+      client: mock.client,
+    ).fetch(url: _url, commonOptions: _common, serviceOptions: options);
+    final request = mock.requests.single;
+    expect(request.method, 'POST');
+    expect(request.url.toString(), 'https://api.perplexity.ai/v1/context');
+    expect(request.headers['Authorization'], 'Bearer second');
+    expect(_json(request), {
+      'urls': [_url],
+      'formats': ['markdown'],
+      'max_age_seconds': 0,
+      'timeout_ms': _common.timeout,
+    });
+    expect(page.url, 'https://example.com/final');
+    expect(page.title, '文章');
+    expect(page.content, '# 标题\n\n正文');
+  });
+
+  test('Perplexity reports a failed URL even on HTTP 200', () async {
+    final mock = _respond({
+      'results': [
+        {
+          'url': _url,
+          'status': {
+            'type': 'crawl_failed',
+            'status_code': 404,
+            'message': 'Page not found',
+          },
+        },
+      ],
+    });
+    await expectLater(
+      PerplexitySearchService(client: mock.client).fetch(
+        url: _url,
+        commonOptions: const SearchCommonOptions(timeout: 300000),
+        serviceOptions: PerplexityOptions(id: 'p', apiKey: 'key'),
+      ),
+      throwsA(
+        predicate((e) => e.toString().contains('HTTP 404: Page not found')),
+      ),
+    );
+    expect(_json(mock.requests.single)['timeout_ms'], 120000);
   });
 
   test('Keenable fetches public content with the title header', () async {

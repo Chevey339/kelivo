@@ -1,8 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:Kelivo/core/models/image_context.dart';
+import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/instruction_injection_provider.dart';
@@ -10,11 +14,14 @@ import 'package:Kelivo/core/providers/world_book_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/features/home/services/context_usage_service.dart';
+import 'package:Kelivo/features/chat/pages/image_viewer_page.dart';
 import 'package:Kelivo/features/chat/widgets/image_context_panel.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/section_card.dart';
+import 'package:Kelivo/utils/mcp_structured_image.dart';
+import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 import '../support/business_test_harness.dart';
 
 class _TemporaryChat extends ChatService {
@@ -49,6 +56,10 @@ class _Usage extends ContextUsageService {
 }
 
 void main() {
+  const pixels =
+      'data:image/png;base64,'
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwAD'
+      'hgGAWjR9awAAAABJRU5ErkJggg==';
   late Directory dir;
   late File file;
   late _TemporaryChat chat;
@@ -57,7 +68,9 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('image_panel_');
     addTearDown(() => dir.delete(recursive: true));
-    file = await File('${dir.path}/image.png').writeAsString('pixels');
+    file = await File(
+      '${dir.path}/image.png',
+    ).writeAsBytes(Uri.parse(pixels).data!.contentAsBytes());
     chat = _TemporaryChat();
     final settings = SettingsProvider(createBusinessTestPreferences());
     final assistants = AssistantProvider(
@@ -100,9 +113,17 @@ void main() {
 
   Future<void> settlePanel(WidgetTester tester) async {
     await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 40)),
-    );
+    // Each local file stat may require another real I/O turn.
+    for (var i = 0; i < 100; i++) {
+      if (find.byType(CupertinoActivityIndicator).evaluate().isEmpty &&
+          find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 
@@ -205,14 +226,127 @@ void main() {
     usage.images = [
       ChatContextImage(
         identity: const ContextImageIdentity('remote', 'tool:1'),
-        uri: 'https://example.test/image.png',
+        uri: 'https://example.test/private%2FPlan%20%231.png?token=secret',
         source: ContextImageSource.tool,
         label: 'remote',
       ),
     ];
     await openPanel(tester);
+    expect(find.text('Plan #1.png'), findsOneWidget);
     expect(find.text('Size checked when sending'), findsOneWidget);
     expect(find.textContaining('5.00 MiB'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('workspace names identify snapshots without exposing paths', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    ToolCallPart view(String id, String path) => ToolCallPart(
+      jsonEncode({
+        'id': id,
+        'name': 'view_image',
+        'metadata': {
+          'workspace': {'tool': 'view_image', 'status': 'ok', 'path': path},
+          kMcpResultMetadataKey: mcpResultMetadata([file.path]),
+        },
+      }),
+    );
+    usage.images = RequestImageContext.collect([
+      ChatMessage(
+        role: 'assistant',
+        conversationId: 'chat',
+        parts: [
+          view('one', r'C:\work\图表.png'),
+          view(
+            'two',
+            'https://example.org/proxy/'
+                'https%3A%2F%2Fcdn.test%2Fmy%20plot.png%3Ftoken%3Dsecret?size=large',
+          ),
+        ],
+      ),
+    ]);
+    await openPanel(tester);
+    expect(find.text('图表.png'), findsOneWidget);
+    expect(find.text('my plot.png'), findsOneWidget);
+    expect(find.textContaining('secret'), findsNothing);
+    expect(find.byTooltip('my plot.png'), findsOneWidget);
+    final row = find.widgetWithText(SectionCard, 'my plot.png');
+    final thumbnail = find.descendant(
+      of: row,
+      matching: find.byType(IosCardPress),
+    );
+    await tester.ensureVisible(thumbnail);
+    await tester.pumpAndSettle();
+    await tester.tap(thumbnail);
+    await settlePanel(tester);
+    final viewer = tester.widget<ImageViewerPage>(find.byType(ImageViewerPage));
+    expect(viewer.images, [file.path]);
+    expect(viewer.resolveLocalPath, SandboxPathResolver.resolveForIo);
+  });
+
+  testWidgets('previews one image at a time without changing the panel', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 920));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    usage.images = [
+      image,
+      ChatContextImage(
+        identity: const ContextImageIdentity('assistant', 'tool:screenshot'),
+        uri: pixels,
+        source: ContextImageSource.tool,
+        label: 'browser · 1',
+      ),
+      ChatContextImage(
+        identity: const ContextImageIdentity('assistant', 'part:2'),
+        uri: pixels,
+        source: ContextImageSource.assistant,
+        label: 'Generated image',
+      ),
+    ];
+    await chat.updateImageContextSettings(
+      'chat',
+      (s) => s.exclude({image.key}, true),
+    );
+    await openPanel(
+      tester,
+      onAttach: (_) => fail('Preview reattached an image'),
+    );
+    for (final item in usage.images) {
+      final row = find.byKey(ValueKey(item.key)).first;
+      final thumbnail = find
+          .descendant(of: row, matching: find.byType(IosCardPress))
+          .hitTestable();
+      await tester.scrollUntilVisible(
+        thumbnail,
+        150,
+        scrollable: find.descendant(
+          of: find.byType(ImageContextPanel),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      if (item != image) {
+        expect(
+          find.descendant(of: row, matching: find.text('Image 1')),
+          findsOneWidget,
+        );
+      }
+      await tester.pumpAndSettle();
+      final position = tester.getCenter(thumbnail);
+      await tester.tap(thumbnail);
+      await settlePanel(tester);
+      final viewer = tester.widget<ImageViewerPage>(
+        find.byType(ImageViewerPage),
+      );
+      expect(viewer.images, [item.uri]);
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      Navigator.of(tester.element(find.byType(ImageViewerPage))).pop();
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(thumbnail), position);
+    }
+    expect((await chat.imageContextSettings('chat')).excluded, {image.key});
     expect(tester.takeException(), isNull);
   });
 
@@ -221,10 +355,6 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(400, 950));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    const pixels =
-        'data:image/png;base64,'
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwAD'
-        'hgGAWjR9awAAAABJRU5ErkJggg==';
     usage.images = [
       ChatContextImage(
         identity: image.identity,

@@ -13,6 +13,7 @@ import '../../../core/services/haptics.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tile_button.dart';
+import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../utils/brand_assets.dart';
@@ -179,7 +180,7 @@ class _AsrServicesSectionState extends State<AsrServicesSection> {
             },
           )
         else
-          VoiceServiceCardSliver(
+          SliverSectionCard(
             sliver: SliverReorderableList(
               itemCount: services.length,
               onReorderItem: _reorderServices,

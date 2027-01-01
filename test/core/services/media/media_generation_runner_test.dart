@@ -17,9 +17,13 @@ import 'package:Kelivo/core/utils/model_cost.dart' show ModelCost;
 import 'package:Kelivo/core/services/media/media_adapter_resolver.dart';
 import 'package:Kelivo/core/services/media/adapters/veo_video.dart';
 import 'package:Kelivo/core/services/media/media_request.dart';
+import 'package:Kelivo/core/services/network/dio_http_client.dart';
+import 'package:Kelivo/core/services/network/provider_http_exception.dart';
 import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
 import 'package:Kelivo/utils/kelivo_file_uri.dart';
 import 'package:Kelivo/utils/sandbox_path_resolver.dart';
+import 'package:dio/dio.dart'
+    show CancelToken, DioException, DioExceptionType, RequestOptions;
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
@@ -129,6 +133,139 @@ void main() {
     addTearDown(UsageRecorder.instance.detach);
     return ledger;
   }
+
+  test(
+    'video retry reuses the managed clip and requests fresh links without storing credentials',
+    () async {
+      const model = 'MiniMax-H3';
+      final config = provider(
+        'mini',
+      ).copyWith(baseUrl: 'https://api.minimax.io/v1', models: [model]);
+      final original = SandboxPathResolver.docsDir;
+      final support = SandboxPathResolver.supportDir;
+      SandboxPathResolver.debugSetDirs(docsDir: root.path);
+      addTearDown(
+        () => SandboxPathResolver.debugSetDirs(
+          docsDir: original,
+          supportDir: support,
+        ),
+      );
+      final clip = await File(p.join(root.path, 'clip.mp4')).writeAsBytes([
+        0,
+        0,
+        0,
+        12,
+        ...ascii.encode('ftypisom'),
+        0,
+        0,
+        0,
+        36,
+        ...ascii.encode('moov'),
+        0,
+        0,
+        0,
+        28,
+        ...ascii.encode('mvhd'),
+        ...List.filled(12, 0),
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        4,
+      ]);
+      var uploads = 0;
+      final payloads = <List>[];
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        delay: (_) async {},
+        clientFactory: (_, _) => MockClient((req) async {
+          if (req.url.path == '/v1/files/upload') {
+            uploads++;
+            return http.Response(
+              jsonEncode({
+                'file': {'file_id': uploads},
+              }),
+              200,
+            );
+          }
+          payloads.add(jsonDecode(req.body)['content'] as List);
+          if (payloads.length == 1) return http.Response('{}', 429);
+          return http.Response('{"error":{"message":"fixture"}}', 400);
+        }),
+      );
+      addTearDown(runner.shutdown);
+      final local = await localVideoReference(clip.path);
+      const signed = 'https://example.test/motion.mp4?signature=secret';
+      const remote = MediaReference(signed, role: MediaReferenceRole.video);
+      MediaRequest request(List<MediaReference> refs) => MediaRequest(
+        mode: MediaMode.video,
+        modelId: model,
+        prompt: 'Pan',
+        aspectRatio: '16:9',
+        references: refs,
+      );
+      for (final invalid in [
+        [local, MediaReference(clip.path, role: MediaReferenceRole.firstFrame)],
+        List.filled(4, remote),
+        [
+          const MediaReference(
+            'asset://asset-1',
+            role: MediaReferenceRole.video,
+          ),
+        ],
+      ]) {
+        await expectLater(
+          runner.enqueue(provider: config, request: request(invalid)),
+          throwsA(isA<MediaFailure>()),
+        );
+      }
+      final ticket = await runner.enqueue(
+        provider: config,
+        request: request([remote, local]),
+      );
+      expect(await ticket.completed, GenerationStatus.failed);
+      await clip.delete();
+      final batch = (await repository.batch(ticket.batchId))!;
+      expect(batch.referencesJson, isNot(contains('secret')));
+      expect(batch.referencesJson, isNot(contains('mm_file')));
+      final saved = MediaRequest.fromBatch(batch);
+      expect(saved.inputImages, isEmpty);
+      expect(saved.inputVideos.first.unavailable, isTrue);
+      final stored = saved.inputVideos.last;
+      expect(stored.durationMs, 4000);
+      expect(MediaRepository.referencePaths(batch.id, batch.referencesJson), {
+        stored.path,
+      });
+      expect(
+        await File(SandboxPathResolver.resolveForIo(stored.path)!).exists(),
+        true,
+      );
+      await expectLater(
+        runner.retry(batch.id, config),
+        throwsA(isA<MediaFailure>()),
+      );
+      expect(uploads, 1);
+      expect(payloads, hasLength(2));
+      expect(payloads.first, payloads.last);
+      final retry = await runner.retry(
+        batch.id,
+        config,
+        videoLinks: const ['https://example.test/new.mp4'],
+      );
+      expect(await retry!.completed, GenerationStatus.failed);
+      expect(uploads, 2);
+      expect(payloads.first[1]['video_url']['url'], signed);
+      expect(
+        payloads.last[1]['video_url']['url'],
+        'https://example.test/new.mp4',
+      );
+      expect(payloads.last[2]['video_url']['url'], 'mm_file://2');
+    },
+  );
 
   test(
     'Ark video references keep their roles and ratio on retry and cannot mix with frames',
@@ -1083,6 +1220,108 @@ void main() {
         )).map((item) => item.ordinal),
         [2, 3],
       );
+    },
+  );
+
+  for (final (type, status) in [
+    (DioExceptionType.connectionTimeout, null),
+    (DioExceptionType.sendTimeout, null),
+    (DioExceptionType.receiveTimeout, null),
+    (DioExceptionType.receiveTimeout, 200),
+    (DioExceptionType.receiveTimeout, 504),
+  ]) {
+    test(
+      '${type.name} (HTTP $status) never repeats a generation POST',
+      () async {
+        var calls = 0;
+        final runner = MediaGenerationRunner(
+          repository: repository,
+          files: files,
+          delay: (_) async {},
+          clientFactory: (_, _) => MockClient.streaming((req, body) async {
+            await body.drain<void>();
+            calls++;
+            final error = DioException(
+              type: type,
+              requestOptions: RequestOptions(
+                receiveTimeout: const Duration(minutes: 10),
+              ),
+              message: 'private transport detail',
+            );
+            if (status == null) throw TransportClientException(error, req.url);
+            final cause = status == 200
+                ? error
+                : ProviderHttpException.bodyReadFailure(
+                    status,
+                    const {},
+                    error,
+                  );
+            return http.StreamedResponse(Stream.error(cause), status);
+          }),
+        );
+        addTearDown(runner.shutdown);
+        final ticket = await runner.enqueue(
+          provider: provider('image-timeout'),
+          request: request.copyWith(count: 1),
+        );
+        expect(await ticket.completed, GenerationStatus.failed);
+        expect(calls, 1);
+        final details = (await repository.batch(ticket.batchId))!.errorJson!;
+        expect(details, isNot(contains('private transport detail')));
+        final failure = jsonDecode(details);
+        expect(failure['automaticRetry'], isFalse);
+        expect(failure['response']?['status'], status);
+        final receive = type == DioExceptionType.receiveTimeout;
+        expect(failure['kind'], receive ? 'receiveTimeout' : 'network');
+        expect(failure['timeoutMinutes'], receive ? 10 : null);
+      },
+    );
+  }
+
+  test(
+    'failed polling stops local I/O without cancelling the provider task',
+    () async {
+      const id = 'doubao-seedance-1-0-pro';
+      final calls = <String>[];
+      late CancelToken local;
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        delay: (_) async {},
+        clientFactory: (_, token) {
+          local = token;
+          return MockClient((req) async {
+            calls.add(req.method);
+            if (req.method == 'POST') {
+              return http.Response('{"id":"pending"}', 200);
+            }
+            throw TimeoutException('Poll timed out');
+          });
+        },
+      );
+      addTearDown(runner.shutdown);
+      final ticket = await runner.enqueue(
+        provider: provider('relay').copyWith(
+          models: [id],
+          modelOverrides: const {
+            id: {
+              'media': {'protocol': 'arkVideo'},
+            },
+          },
+        ),
+        request: const MediaRequest(
+          modelId: id,
+          mode: MediaMode.video,
+          prompt: 'Lake',
+          durationSec: 5,
+          resolution: '720p',
+        ),
+      );
+      expect(await ticket.completed, GenerationStatus.failed);
+      await local.whenCancel.timeout(const Duration(seconds: 2));
+      expect(calls, ['POST', 'GET', 'GET', 'GET', 'GET']);
+      final details = (await repository.batch(ticket.batchId))!.errorJson!;
+      expect(jsonDecode(details)['kind'], 'network');
     },
   );
 

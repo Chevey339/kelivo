@@ -29,9 +29,7 @@ import 'assistant_tool_history.dart';
 ) {
   final usesClaudeHistory =
       kind == ProviderKind.claude ||
-      (kind == ProviderKind.google &&
-          config.vertexAI == true &&
-          modelId.toLowerCase().startsWith('claude-'));
+      (kind == ProviderKind.google && config.isVertexClaude(modelId));
   final builtInToolsOnly =
       kind == ProviderKind.google &&
       !usesClaudeHistory &&

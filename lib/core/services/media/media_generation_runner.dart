@@ -143,16 +143,12 @@ class MediaGenerationRunner extends ChangeNotifier {
     return index < 0 ? 0 : index + _active.length;
   }
 
-  http.Client _client(
-    ProviderConfig provider,
-    CancelToken token, {
-    Duration? timeout,
-  }) =>
+  http.Client _client(ProviderConfig provider, CancelToken token) =>
       _clientFactory?.call(provider, token) ??
       providerHttpClient(
         provider,
         cancelToken: token,
-        timeout: timeout ?? const Duration(minutes: 3),
+        timeout: MediaRequest.timeout,
         logMode: HttpLogMode.media,
       );
 
@@ -173,6 +169,16 @@ class MediaGenerationRunner extends ChangeNotifier {
     if (caps == null ||
         !provider.enabled ||
         !provider.enabledModels.contains(request.modelId) ||
+        (request.inputVideos.isNotEmpty &&
+            (request.mode != MediaMode.video ||
+                hasFrames ||
+                caps.requiresFirstFrame ||
+                caps.videoReferences == null ||
+                caps.videoReferences!.validate(
+                      request.inputVideos,
+                      outputSeconds: request.durationSec,
+                    ) !=
+                    null)) ||
         request.count < 1 ||
         request.count > maxCount ||
         (layers != null &&
@@ -401,6 +407,7 @@ class MediaGenerationRunner extends ChangeNotifier {
   Future<MediaGenerationTicket?> retry(
     String id,
     ProviderConfig provider, {
+    List<String> videoLinks = const [],
     bool Function()? canRetry,
   }) async {
     await initialized;
@@ -425,7 +432,7 @@ class MediaGenerationRunner extends ChangeNotifier {
           return null;
         }
         final existing = await repository.itemsForBatch(id);
-        final saved = MediaRequest.fromBatch(batch);
+        final saved = MediaRequest.fromBatch(batch, videoLinks: videoLinks);
         final falState = FalBatchState.fromParameters(batch.paramsJson);
         var request = saved;
         if (existing.isEmpty &&
@@ -575,11 +582,7 @@ class MediaGenerationRunner extends ChangeNotifier {
           phase: BackgroundTaskPhase.generating,
         );
       }
-      final raw = _client(
-        job.provider,
-        job.token,
-        timeout: job.capabilities.requestTimeout,
-      );
+      final raw = _client(job.provider, job.token);
       try {
         final auth = ProviderOAuthService.instance.authenticatedClient(
           raw,
@@ -949,11 +952,8 @@ class MediaGenerationRunner extends ChangeNotifier {
           : saved > 0
           ? GenerationStatus.partial
           : GenerationStatus.failed;
-      await _finish(
-        job,
-        status,
-        job.token.isCancelled ? null : classifyMediaFailure(error),
-      );
+      failure = job.token.isCancelled ? null : classifyMediaFailure(error);
+      await _finish(job, status, failure);
     } finally {
       if (job.remoteTask case MediaTaskAccepted(
         cancelUrl: final url?,
@@ -963,6 +963,11 @@ class MediaGenerationRunner extends ChangeNotifier {
         unawaited(
           _cancelRemote(job.provider, url, cancelMethod, cancelHeaders),
         );
+      }
+      // A polling deadline can leave a local request in flight. Abort it only
+      // after deciding whether the user asked to cancel the provider task.
+      if (job.remoteTask != null && failure?.kind == MediaFailureKind.network) {
+        job.token.cancel();
       }
       _active.remove(job.id);
       _progress.remove(job.id);
@@ -1106,13 +1111,16 @@ class MediaGenerationRunner extends ChangeNotifier {
         return output;
       } catch (error) {
         _checkCancelled(job);
-        final failure = classifyMediaFailure(error);
+        final failure = classifyMediaFailure(
+          error,
+          isSubmission: !accepted && job.log.isSubmission,
+        );
         job.log.recordProviderFailure(failure);
+        if (accepted || !failure.retryable) throw failure;
         if ((failure.kind == MediaFailureKind.network ||
                 failure.statusCode == 502 ||
                 failure.statusCode == 504 ||
                 (failure.statusCode == 524 && job.log.isSubmission)) &&
-            !accepted &&
             job.log.startedPost) {
           // A lost response does not tell us whether the provider has already
           // accepted (and billed) this submission.
@@ -1123,7 +1131,7 @@ class MediaGenerationRunner extends ChangeNotifier {
             automaticRetry: false,
           );
         }
-        if (accepted || !failure.retryable || retry == 3) throw failure;
+        if (retry == 3) throw failure;
         final interval = Duration(seconds: 1 << retry);
         final retryAfter = failure.retryAfter;
         final wait = retryAfter != null && retryAfter > interval

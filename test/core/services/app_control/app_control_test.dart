@@ -679,8 +679,10 @@ void main() {
       );
       const key = 'plain-credential-value';
       final args = {
-        'description': 'Configure relay',
-        'command': 'kelivo provider add --name Relay --api-key "$key"',
+        'description': 'Configure Claude Team',
+        'command':
+            'kelivo provider key add --provider Relay --name Primary '
+            '--key-group "Claude Team" --api-key "$key"',
         'input': key,
       };
       final h = StreamChunkHandler()
@@ -694,6 +696,10 @@ void main() {
           ),
         );
       expect(h.parts.single.encodePayload(), isNot(contains(key)));
+      expect(
+        h.parts.single.encodePayload(),
+        contains("--key-group 'Claude Team'"),
+      );
       h.handle(const ToolCallDelta(id: 'c', inputDelta: '}'));
       h.handle(const ToolCallEnd('c'));
       expect(h.parts.single.encodePayload(), isNot(contains(key)));
@@ -742,14 +748,37 @@ void main() {
           ],
         },
       ]) {
-        expect(
-          jsonEncode(AppControlTranscript.request(wire)),
-          isNot(contains(key)),
-        );
+        final replay = jsonEncode(AppControlTranscript.request(wire));
+        expect(replay, isNot(contains(key)));
+        expect(replay, contains("--key-group 'Claude Team'"));
       }
       expect(args['input'], key);
     },
   );
+
+  test('group references do not unmask credentials or unknown key flags', () {
+    const secret = 'fake-credential-value';
+    for (final command in [
+      'provider key add --provider Relay --name Main --api-key - --key-group Claude',
+      'provider key set Main --provider Relay --key-group Claude --api-key $secret',
+      'provider key set Main --provider Relay --key-group - --api-key -',
+      'provider key set Main --provider Relay --api-key - --key-group -',
+      'provider set Relay --multi-key $secret',
+      'provider models add Relay --model writer --key-group Claude --other-key $secret',
+      'provider add --name Relay --key-group $secret',
+    ]) {
+      final args = AppCommand.publicArguments({
+        'command': 'kelivo $command',
+        'input': secret,
+        'description': 'Configure $secret',
+      });
+      expect(jsonEncode(args), isNot(contains(secret)));
+      expect(args, isNot(contains('input')));
+      if (command.contains('--key-group Claude')) {
+        expect(args['command'], contains('--key-group Claude'));
+      }
+    }
+  });
 
   test(
     'undo updates the finished tool step in SQLite and invalidates the cached event',
@@ -832,6 +861,116 @@ void main() {
         (await run('provider key list --provider Relay')).content,
         startsWith('0'),
       );
+    },
+  );
+
+  test('model routing keeps group names and IDs across tool turns', () async {
+    await run(
+      'provider add --name Relay --base-url https://example.test/v1 --multi-key true',
+    );
+    final first = await run(
+      'provider key-group add --provider Relay --name GPT',
+    );
+    final second = await run(
+      'provider key-group add --provider Relay --name Claude',
+    );
+    final claudeId = data(second)['id'] as String;
+    ProviderConfig config() =>
+        settings.providerConfigs.values.singleWhere((c) => c.name == 'Relay');
+
+    Future<void> replay(String command, {String? input}) async {
+      final block = AppControlTranscript.block({
+        'name': 'kelivo',
+        'arguments': jsonEncode({
+          'command': 'kelivo $command',
+          if (input != null) 'input': input,
+        }),
+      });
+      final result = await service.run(jsonDecode(block['arguments']), grant());
+      expect(data(result)['status'], 'done', reason: result.content);
+    }
+
+    await replay('provider set Relay --multi-key false');
+    expect(config().multiKeyEnabled, isFalse);
+    await replay('provider set Relay --multi-key true');
+    expect(config().multiKeyEnabled, isTrue);
+    await replay('provider models add Relay --model writer --key-group GPT');
+    expect(config().modelGroupId('writer'), data(first)['id']);
+    await replay(
+      'provider models set Relay --model writer --key-group $claudeId',
+    );
+    expect(config().modelGroupId('writer'), claudeId);
+    await replay(
+      'provider models set Relay --model writer --key-group default',
+    );
+    expect(config().modelGroupId('writer'), isEmpty);
+    await replay(
+      'provider models set Relay --model writer --key-group -',
+      input: 'claude',
+    );
+    expect(config().modelGroupId('writer'), claudeId);
+
+    final masked = await run(
+      'provider models set Relay --model writer --key-group "[redacted]"',
+    );
+    expect(data(masked)['status'], 'error');
+    expect(masked.content, contains('kelivo provider key-group list'));
+    expect(config().modelGroupId('writer'), claudeId);
+  });
+
+  test(
+    'model protocol and key groups round trip without exposing credentials',
+    () async {
+      await run(
+        'provider add --name Relay --base-url https://example.test/v1 --multi-key true',
+      );
+      final group = await run(
+        'provider key-group add --name Economy --provider Relay --price-rate 0.5',
+      );
+      expect(data(group)['status'], 'done', reason: group.content);
+      final key = await run(
+        'provider key add --provider Relay --name Second --api-key test-secret --key-group Economy',
+      );
+      expect(data(key)['status'], 'done');
+      final add = await run(
+        'provider models add Relay --model alias --upstream writer --key-group Economy',
+      );
+      expect(data(add)['status'], 'done', reason: add.content);
+      final update = await run(
+        'provider models set Relay --model alias --protocol anthropic',
+      );
+      expect(data(update)['status'], 'done', reason: update.content);
+      ProviderConfig config() =>
+          settings.providerConfigs.values.firstWhere((c) => c.name == 'Relay');
+      expect(config().forModelProtocol('alias').kind, ProviderKind.claude);
+      expect(config().priceRateForModel('alias'), 0.5);
+      expect(config().modelGroupId('alias'), config().apiKeys!.single.groupId);
+      expect(
+        (await run('provider models show Relay --model alias')).content,
+        contains('anthropic'),
+      );
+      expect(
+        (await run('provider key show Second --provider Relay')).content,
+        isNot(contains('test-secret')),
+      );
+      await undo(update);
+      expect(config().modelProtocol('alias'), isNull);
+      expect(config().upstreamId('alias'), 'writer');
+      for (final command in [
+        'provider key-group remove Economy --provider Relay',
+        'provider key-group set Economy --provider Relay --price-rate -1',
+        'provider models set Relay --model alias --key-group unknown',
+        'provider models set Relay --model alias --protocol invalid',
+      ]) {
+        expect(
+          data(await run(command, full: true))['status'],
+          'error',
+          reason: command,
+        );
+      }
+      await run('provider key-group disable Economy --provider Relay');
+      expect(config().enabledModels, isEmpty);
+      expect(config().models, contains('alias'));
     },
   );
 

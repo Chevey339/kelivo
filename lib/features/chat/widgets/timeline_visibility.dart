@@ -3,11 +3,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/painting.dart';
 
+import '../../../core/models/chat_message.dart';
+import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/subagent/delegation.dart';
 import '../../../shared/markdown/tool_result_images.dart';
 import '../../../core/services/tools/view_image_tool.dart';
 import '../../../utils/mcp_structured_image.dart';
 import '../../home/services/ask_user_interaction_service.dart';
 import '../../home/services/local_tools_service.dart';
+import '../../home/services/tool_approval_service.dart';
 import 'screen_time_tool_ui.dart';
 import 'weather_tool_ui.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
@@ -15,31 +19,53 @@ import 'package:Kelivo/theme/app_font_weights.dart';
 /// Built-in search is cited elsewhere and must not create a timeline card.
 const String kBuiltinSearchToolName = 'builtin_search';
 
-/// Scoped pending-approval identity. An empty [conversationId] is unscoped
-/// and matches any conversation (same fail-safe as [ToolApprovalService]).
-class PendingApprovalKey {
-  const PendingApprovalKey({
-    required this.conversationId,
-    required this.toolCallId,
-  });
+/// The request stays scoped to its conversation. A subtask also presents
+/// its controls on the latest parent assignment, including background resumes.
+typedef PendingApprovalKey = ({
+  String conversationId,
+  String toolCallId,
+  ({String parent, String message, String call})? delegate,
+});
 
-  final String conversationId;
-  final String toolCallId;
-
-  bool matches({required String conversationId, required String toolCallId}) {
-    if (this.toolCallId != toolCallId) return false;
-    if (this.conversationId.isEmpty) return true;
-    return this.conversationId == conversationId;
+List<PendingApprovalKey> timelineApprovalKeys(
+  ToolApprovalService? approvals,
+  ChatService? chat,
+) {
+  if (approvals == null || !approvals.hasPending) return const [];
+  final keys = <PendingApprovalKey>[];
+  for (final request in approvals.pendingRequests) {
+    final id = request.conversationId ?? '';
+    final child = chat?.getConversation(id);
+    final assignment = child?.subagent == null ? null : child!.latestAssignment;
+    keys.add((
+      conversationId: id,
+      toolCallId: request.toolCallId,
+      delegate: switch (assignment) {
+        {
+          'parent': final String parent,
+          'message': final String message,
+          'call': final String call,
+        } =>
+          (parent: parent, message: message, call: call),
+        _ => null,
+      },
+    ));
   }
+  return keys;
+}
 
-  @override
-  bool operator ==(Object other) =>
-      other is PendingApprovalKey &&
-      other.conversationId == conversationId &&
-      other.toolCallId == toolCallId;
-
-  @override
-  int get hashCode => Object.hash(conversationId, toolCallId);
+int delegateApprovalCount(
+  List<PendingApprovalKey> pending,
+  ChatMessage message,
+  String callId,
+) {
+  if (pending.isEmpty) return 0;
+  final owner = (
+    parent: message.conversationId,
+    message: message.id,
+    call: callId,
+  );
+  return pending.where((key) => key.delegate == owner).length;
 }
 
 /// Whether [toolName] is allowed to occupy a chain-of-thought step.
@@ -65,7 +91,7 @@ bool isTimelineToolVisible({
   return loading && pendingApproval;
 }
 
-/// Collapse a timeline block to the last two steps plus an expand row.
+/// Visible rows and the number of steps behind the expand row.
 class CollapsedTimelineBlock<T> {
   const CollapsedTimelineBlock({
     required this.visibleSteps,
@@ -78,20 +104,25 @@ class CollapsedTimelineBlock<T> {
   bool get hasExpandRow => hiddenCount > 0;
 }
 
+/// Keep the last two rows and any earlier steps requiring attention, in order.
 CollapsedTimelineBlock<T> collapseTimelineSteps<T>(
   List<T> steps, {
   required bool collapseThinkingSteps,
+  bool Function(T step)? keepVisible,
 }) {
   if (!collapseThinkingSteps || steps.length <= 2) {
-    return CollapsedTimelineBlock<T>(
-      visibleSteps: List<T>.of(steps),
-      hiddenCount: 0,
-    );
+    return CollapsedTimelineBlock<T>(visibleSteps: steps, hiddenCount: 0);
   }
-  final hiddenCount = steps.length - 2;
+  final tail = steps.length - 2;
+  final visible = keepVisible == null
+      ? steps.sublist(tail)
+      : <T>[
+          for (var i = 0; i < steps.length; i++)
+            if (i >= tail || keepVisible(steps[i])) steps[i],
+        ];
   return CollapsedTimelineBlock<T>(
-    visibleSteps: steps.sublist(hiddenCount),
-    hiddenCount: hiddenCount,
+    visibleSteps: visible,
+    hiddenCount: steps.length - visible.length,
   );
 }
 
@@ -172,6 +203,22 @@ const double kEstimateWorkspaceEnvNotice = 42.0;
 
 /// Gap plus the Deny / Allow row under a step waiting for approval.
 const double kEstimateApprovalActions = 42.0;
+
+/// One approval expands the entire group. Each child has a 48px row and
+/// each pending call has its own actions, even when several belong to one child.
+double estimateDelegateApprovalExtra(
+  ChatService chat,
+  ChatMessage message,
+  String callId,
+  int approvals,
+) {
+  final children = chat.subtasksFor(
+    message.conversationId,
+    messageId: message.id,
+    callId: callId,
+  );
+  return children.length * 48 + approvals * kEstimateApprovalActions;
+}
 
 /// Extra height under a collapsed tool header. Not gated on the normal
 /// four-line summary flag — ask-user, TTS, Screen Time, images, pending

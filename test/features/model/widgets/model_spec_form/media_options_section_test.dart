@@ -167,6 +167,52 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Kling 4.5 Preview keeps only supported choices after a model change',
+    (tester) async {
+      const id = 'kling-video-v4.5-preview';
+      final config = ProviderConfig.defaultsFor('OpenAI').copyWith(
+        baseUrl: 'https://relay.example/v1',
+        models: [id],
+        modelOverrides: {
+          id: {
+            'media': {
+              'protocol': MediaApiProtocol.klingVideo.name,
+              'aspectRatios': ['3:2', '3:4'],
+              'durations': [-1, 2, 15],
+              'resolutions': ['720p', '4k'],
+            },
+          },
+        },
+      );
+      final form = await _showMediaOptions(tester, config, id);
+      expect(form.mediaCapabilities.aspectRatios, ['3:4']);
+      expect(form.mediaCapabilities.durations, [15]);
+      expect(form.mediaCapabilities.resolutions, ['1080p', '480p']);
+      expect(find.text('3:2'), findsNothing);
+      expect(find.text('2:3'), findsNothing);
+      expect(find.text('4:3'), findsOneWidget);
+      expect(find.text('720p'), findsNothing);
+      expect(find.text('4k'), findsNothing);
+      expect(find.text('480p'), findsOneWidget);
+      await tester.ensureVisible(find.text('1080p'));
+      await tester.tap(find.text('1080p'));
+      await tester.pump();
+      expect(form.mediaCapabilities.resolutions, ['480p']);
+      await tester.tap(find.text('480p'));
+      await tester.pump();
+      expect(form.media.resolutions, ['480p']);
+      form.setMediaValue('protocol', MediaApiProtocol.openAiVideo.name);
+      await tester.pump();
+      expect(find.text('3:2'), findsOneWidget);
+      expect(find.text('720p'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.iOS,
+    }),
+  );
+
   for (final desktop in [true, false]) {
     testWidgets(
       'the video protocol picker saves a relay choice on ${desktop ? "desktop" : "mobile"}',

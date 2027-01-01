@@ -278,6 +278,7 @@ void main() {
         key: switch (key) {
           BusinessKeyRegistry.balanceRefreshIntervalKey => 10,
           BusinessKeyRegistry.balanceRefreshOnReplyKey => true,
+          BusinessKeyRegistry.quotaRemainingKey => true,
           _ => 'value:$key',
         },
       for (final kind in BusinessEntityKind.values)

@@ -13,6 +13,7 @@ enum NativeInputProtocol { chatCompletions, responses, claude, gemini }
 
 /// Whether a user audio attachment reaches [modelId] as audio.
 bool acceptsNativeAudioInput(ProviderConfig config, String modelId) {
+  config = config.forModelProtocol(modelId);
   final spec = ModelSpecResolver.instance.spec(config, modelId);
   if (!spec.supportsAudioInput) return false;
   return switch (ProviderConfig.classify(
@@ -23,8 +24,7 @@ bool acceptsNativeAudioInput(ProviderConfig config, String modelId) {
       config.useResponseApi != true ||
           ResponsesMediaSupport.resolve(config, spec.upstreamId) !=
               ResponsesMediaSupport.none,
-    ProviderKind.google =>
-      !(config.vertexAI == true && modelId.toLowerCase().startsWith('claude-')),
+    ProviderKind.google => !config.isVertexClaude(modelId),
     ProviderKind.claude => false,
   };
 }

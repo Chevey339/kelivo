@@ -217,7 +217,7 @@ void main() {
 
   test('model fetching and credit balance use the active multi-key', () async {
     final cfg = _config(search: false).copyWith(
-      balanceEnabled: true,
+      balanceMode: BalanceMode.custom,
       multiKeyEnabled: true,
       apiKeys: const [
         ApiKeyConfig(
@@ -245,7 +245,12 @@ void main() {
           'openai/gpt-4o',
           'anthropic/claude-sonnet-4',
         ]);
-        expect(await ProviderBalanceService.fetchBalance(cfg), '95.50');
+        expect(
+          await ProviderBalanceService.fetchBalance(
+            cfg.copyWith(baseUrl: 'http://127.0.0.1/v1'),
+          ),
+          '95.50',
+        );
         expect(paths, ['/v1/models', '/v1/credits']);
         expect(auth, ['Bearer active-key', 'Bearer active-key']);
         expect(bodies, [{}, {}]);

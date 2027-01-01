@@ -24,6 +24,7 @@ import '../../response_speed.dart';
 import '../../builtin_tools.dart';
 import '../../native_input_attachments.dart';
 import '../../tool_result_content.dart';
+import '../../generation/client_tool_guard.dart';
 import '../../generation/tool_loop_runner.dart';
 import '../../reasoning/reasoning_dialects.dart';
 import '../../stream/sse_decode_loop.dart';
@@ -206,18 +207,11 @@ List<EmitToolCall> openaiCallsFromCompletionMessage(Map<String, dynamic>? msg) {
         (t['function'] as Map?)?.cast<String, dynamic>() ??
         const <String, dynamic>{};
     final name = (f['name'] ?? '').toString();
-    Map<String, dynamic> args;
-    try {
-      args = (jsonDecode((f['arguments'] ?? '{}').toString()) as Map)
-          .cast<String, dynamic>();
-    } catch (_) {
-      args = <String, dynamic>{};
-    }
     calls.add(
       emitToolCall(
         id: id,
         name: name,
-        arguments: args,
+        arguments: requireToolArguments(f['arguments']),
         metadata: openaiMetadataForExtraContent(t['extra_content']),
       ),
     );
@@ -1003,12 +997,14 @@ Stream<StreamChunk> runOpenAIChatCompletionsToolFollowUps({
         initialUsage: usage,
         sourceId: 'round-${round++}',
       );
-      yield* roundDecoder.captureToolReplay(
+      await for (final chunk in roundDecoder.captureToolReplay(
         decodeSseEvents(
           parseSseEventStrings(s2, recoverAdjacentJsonDataRecords: true),
           roundDecoder,
         ),
-      );
+      )) {
+        yield chunk;
+      }
       usage = roundDecoder.usage ?? usage;
       completionBytes = roundDecoder.completionSize.bytes;
       lastRound = roundDecoder;
@@ -1055,7 +1051,6 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
   required Map<String, dynamic> requestBody,
   required http.Request initialRequest,
   required Map<String, dynamic> firstObj,
-  required List<EmitToolCall> initialCalls,
   required ToolCallHandler onToolCall,
   required List<String>? userImagePaths,
   required bool canImageInput,
@@ -1096,7 +1091,9 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
     reasoningDetailsOf: () => mergeReasoningDetails(
       openaiFirstChoiceMessage(lastObj)?['reasoning_details'],
     ),
-    initialCalls: initialCalls,
+    initialCalls: openaiCallsFromCompletionMessage(
+      openaiFirstChoiceMessage(firstObj),
+    ),
     onToolCall: onToolCall,
     emitCalls: true,
     append: (executed) {
@@ -1158,9 +1155,8 @@ Stream<StreamChunk> runOpenAIChatCompletionsNonStreamToolFollowUps({
       }
       lastObj =
           await decodeInlineResponseJson(resp2.stream) as Map<String, dynamic>;
-      if (openaiCallsFromCompletionMessage(
-        openaiFirstChoiceMessage(lastObj),
-      ).isNotEmpty) {
+      if (openaiFirstChoiceMessage(lastObj)?['tool_calls'] case final List calls
+          when calls.isNotEmpty) {
         yield* emitToolRoundOutput();
       }
       final roundUsage = openaiUsageFromObj(lastObj);

@@ -48,7 +48,7 @@ Set<String>? _conversationIdsOrNull(BuildContext context) {
   try {
     return context
         .read<ChatService>()
-        .getAllConversations()
+        .getAllCompleteConversations()
         .map((conversation) => conversation.id)
         .toSet();
   } catch (_) {

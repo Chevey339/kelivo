@@ -44,14 +44,12 @@ void main() {
       expect(caps.supportsTransparent, isTrue);
       expect(caps.maxReferenceImages, 14);
       expect(caps.maxPerRequest, 1);
-      expect(caps.requestTimeout, const Duration(minutes: 5));
     }
     for (final id in ['gemini-nano-banana-2.1', 'nano-banana-30']) {
       final caps = resolver.capabilities(provider, MediaMode.image, id)!;
       expect(caps.sizes, isNot(contains('8K')));
       expect(caps.formats, isEmpty);
       expect(caps.supportsTransparent, isFalse);
-      expect(caps.requestTimeout, isNull);
     }
   });
 

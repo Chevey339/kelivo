@@ -7,63 +7,15 @@ import 'package:json_schema/json_schema.dart';
 import '../../models/media_creation.dart';
 import '../../models/creation_response_note.dart';
 import '../../database/app_database.dart';
-import '../../../utils/kelivo_file_uri.dart';
 import 'fal_batch_state.dart';
+import 'media_reference.dart';
 
-enum MediaReferenceRole { image, firstFrame, lastFrame, platform }
-
-class MediaReference {
-  const MediaReference(
-    this.path, {
-    this.role = MediaReferenceRole.image,
-    this.parameterKey,
-    this.unavailable = false,
-  });
-
-  final String path;
-  final MediaReferenceRole role;
-  final String? parameterKey;
-  final bool unavailable;
-
-  Map<String, Object?> toJson() => {
-    'path': path,
-    'role': role.name,
-    if (unavailable) 'unavailable': true,
-    if (parameterKey != null) 'parameterKey': parameterKey,
-  };
-
-  factory MediaReference.fromJson(Map<String, dynamic> json) {
-    final role = MediaReferenceRole.values
-        .where((value) => value.name == json['role'])
-        .firstOrNull;
-    if (role == null) {
-      throw const FormatException('Invalid stored creation reference role');
-    }
-    return MediaReference(
-      json['path'] as String,
-      role: role,
-      parameterKey: json['parameterKey'] as String?,
-      unavailable: json['unavailable'] == true,
-    );
-  }
-  static List<MediaReference> forBatch(GenerationBatchRow batch) {
-    final values = jsonDecode(batch.referencesJson);
-    if (values is! List) {
-      throw const FormatException('Invalid creation references');
-    }
-    return [
-      for (final v in values)
-        if (v is Map &&
-            v['path'] is String &&
-            KelivoFileUri.isGenerationReference(v['path'] as String, batch.id))
-          MediaReference.fromJson(Map<String, dynamic>.from(v))
-        else
-          throw const FormatException('Invalid stored creation reference'),
-    ];
-  }
-}
+export 'media_reference.dart';
 
 class MediaRequest {
+  /// Generation can take several minutes before the first response data.
+  static const timeout = Duration(minutes: 10);
+
   const MediaRequest({
     required this.modelId,
     required this.mode,
@@ -77,12 +29,15 @@ class MediaRequest {
     this.parameters = const {},
   });
 
-  factory MediaRequest.fromBatch(GenerationBatchRow batch) {
+  factory MediaRequest.fromBatch(
+    GenerationBatchRow batch, {
+    List<String> videoLinks = const [],
+  }) {
     try {
       final params = jsonDecode(batch.paramsJson) as Map<String, dynamic>;
       params.remove(FalBatchState.key);
       params.remove(CreationResponseNote.storageKey);
-      final refs = MediaReference.forBatch(batch);
+      final refs = MediaReference.forBatch(batch, videoLinks: videoLinks);
       return MediaRequest(
         modelId: batch.modelId,
         mode: batch.mode,
@@ -178,8 +133,12 @@ class MediaRequest {
   MediaReference? frame(MediaReferenceRole role) =>
       references.where((reference) => reference.role == role).firstOrNull;
 
+  Iterable<MediaReference> get inputVideos =>
+      references.where((r) => r.isVideo);
+
   Iterable<MediaReference> get inputImages => references.where(
-    (reference) => reference.role != MediaReferenceRole.platform,
+    (reference) =>
+        reference.role != MediaReferenceRole.platform && !reference.isVideo,
   );
 }
 
@@ -189,13 +148,14 @@ class MediaCapabilities {
     this.maxPerRequest = 1,
     this.variableImageCount = false,
     this.layerCounts = const [],
-    this.requestTimeout,
     this.customImageEndpoint = false,
     this.protocolFrameRoles,
     this.fixedAspectRatio = false,
     this.maxReferenceImages = 0,
+    this.videoReferences,
     int? configurableReferences,
     this.nativeProgress = false,
+    this.allowCustomVideoOptions = true,
     this.durations = const [],
     this.durationsWithLastFrame,
     this.resolutions = const [],
@@ -247,13 +207,14 @@ class MediaCapabilities {
        maxPerRequest = base.maxPerRequest,
        variableImageCount = base.variableImageCount,
        layerCounts = base.layerCounts,
-       requestTimeout = base.requestTimeout,
        customImageEndpoint = base.customImageEndpoint,
        protocolFrameRoles = base.protocolFrameRoles,
        fixedAspectRatio = base.fixedAspectRatio,
        maxReferenceImages = base.maxReferenceImages,
+       videoReferences = base.videoReferences,
        configurableReferences = base.configurableReferences,
        nativeProgress = base.nativeProgress,
+       allowCustomVideoOptions = base.allowCustomVideoOptions,
        durations = base.durations,
        durationsWithLastFrame = base.durationsWithLastFrame,
        resolutions = base.resolutions,
@@ -296,7 +257,6 @@ class MediaCapabilities {
       layerCounts.isNotEmpty &&
       maxReferenceImages > 0 &&
       formats.contains('png');
-  final Duration? requestTimeout;
   // OpenAI-compatible relays can accept additional images, n, and optional
   // JSON parameters even when an unlisted model has conservative defaults.
   final bool customImageEndpoint;
@@ -310,8 +270,14 @@ class MediaCapabilities {
   /// Upper bound for the model editor, independent of the active reference count.
   final int configurableReferences;
   final int maxReferenceImages;
+  final VideoReferenceLimits? videoReferences;
+  bool get usesReferences => usesReferenceImages || videoReferences != null;
   int get maxReferences => math.max(maxReferenceImages, frameRoles.length);
   final bool nativeProgress;
+
+  /// Whether model overrides can add ratios, durations or resolutions beyond
+  /// the choices supplied by the video adapter.
+  final bool allowCustomVideoOptions;
   final List<int> durations;
   final List<int>? durationsWithLastFrame;
   final List<String> resolutions;
@@ -592,6 +558,7 @@ class MediaTaskAccepted extends MediaEvent {
 
 enum MediaFailureKind {
   network,
+  receiveTimeout,
   rateLimited,
   server,
   rejected,
@@ -609,6 +576,7 @@ class MediaFailure implements Exception {
     this.kind,
     this.message, {
     this.retryAfter,
+    this.timeoutMinutes,
     this.statusCode,
     this.automaticRetry = true,
     this.logDetail,
@@ -617,6 +585,7 @@ class MediaFailure implements Exception {
   final MediaFailureKind kind;
   final String message;
   final Duration? retryAfter;
+  final int? timeoutMinutes;
   final int? statusCode;
   final bool automaticRetry;
   // Only for the optional network log, never persisted with the batch.
@@ -634,6 +603,7 @@ class MediaFailure implements Exception {
   Map<String, Object?> toJson() => {
     'kind': kind.name,
     'message': message,
+    if (timeoutMinutes != null) 'timeoutMinutes': timeoutMinutes,
     if (statusCode != null) 'statusCode': statusCode,
     if (!automaticRetry) 'automaticRetry': false,
   };

@@ -99,3 +99,28 @@ class SectionCard extends StatelessWidget {
     );
   }
 }
+
+/// A [SectionCard] surface for lazy lists inside a [CustomScrollView].
+class SliverSectionCard extends StatelessWidget {
+  const SliverSectionCard({
+    super.key,
+    required this.sliver,
+    this.padding = const EdgeInsets.symmetric(vertical: 4),
+  });
+
+  final Widget sliver;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return DecoratedSliver(
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.hairline, width: 0.6),
+      ),
+      sliver: SliverPadding(padding: padding, sliver: sliver),
+    );
+  }
+}

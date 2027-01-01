@@ -32,6 +32,7 @@
 		A2DT00000000000000000004 /* HealthToolHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DT00000000000000000014 /* HealthToolHandler.swift */; };
 		A2DT00000000000000000005 /* RemindersToolHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DT00000000000000000015 /* RemindersToolHandler.swift */; };
 		A2DT00000000000000000006 /* DeviceToolsSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DT00000000000000000016 /* DeviceToolsSupport.swift */; };
+		A2DT00000000000000000007 /* CalendarEventEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DT00000000000000000017 /* CalendarEventEditor.swift */; };
 		A2DT00000000000000000031 /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2DT00000000000000000032 /* HealthKit.framework */; };
 		A4542529DC8187D43E5FB488 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 7CDA787C43D9F507E7690744 /* Localizable.strings */; };
 		B610A5500000000000000001 /* BrowserGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B610A5500000000000000002 /* BrowserGlassView.swift */; };
@@ -153,6 +154,7 @@
 		A2DT00000000000000000014 /* HealthToolHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthToolHandler.swift; sourceTree = "<group>"; };
 		A2DT00000000000000000015 /* RemindersToolHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersToolHandler.swift; sourceTree = "<group>"; };
 		A2DT00000000000000000016 /* DeviceToolsSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceToolsSupport.swift; sourceTree = "<group>"; };
+		A2DT00000000000000000017 /* CalendarEventEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEventEditor.swift; sourceTree = "<group>"; };
 		A2DT00000000000000000021 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		A2DT00000000000000000032 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		B610A5500000000000000002 /* BrowserGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserGlassView.swift; sourceTree = "<group>"; };
@@ -356,6 +358,7 @@
 			children = (
 				A2DT00000000000000000011 /* DeviceLocalToolsHandler.swift */,
 				A2DT00000000000000000016 /* DeviceToolsSupport.swift */,
+				A2DT00000000000000000017 /* CalendarEventEditor.swift */,
 				A2DT00000000000000000012 /* LocationToolHandler.swift */,
 				A2DT00000000000000000013 /* WeatherToolHandler.swift */,
 				A2DT00000000000000000014 /* HealthToolHandler.swift */,
@@ -776,6 +779,7 @@
 				CBCC0F40B115447D832DF102 /* ScheduledTaskNotifications.swift in Sources */,
 				A2DT00000000000000000001 /* DeviceLocalToolsHandler.swift in Sources */,
 				A2DT00000000000000000006 /* DeviceToolsSupport.swift in Sources */,
+				A2DT00000000000000000007 /* CalendarEventEditor.swift in Sources */,
 				A2DT00000000000000000002 /* LocationToolHandler.swift in Sources */,
 				A2DT00000000000000000003 /* WeatherToolHandler.swift in Sources */,
 				A2DT00000000000000000004 /* HealthToolHandler.swift in Sources */,

@@ -266,8 +266,10 @@ class MediaUsageMeter {
       attributes: {
         if (request.resolution != null) 'resolution': request.resolution!,
         'input_images': request.inputImages.length,
-        'input_video': false,
-        'mode': request.inputImages.isEmpty
+        'input_video': request.inputVideos.isNotEmpty,
+        'mode': request.inputVideos.isNotEmpty
+            ? 'video-to-video'
+            : request.inputImages.isEmpty
             ? 'text-to-${request.mode.name}'
             : 'image-to-${request.mode.name}',
         if (megapixels != null) 'megapixels': megapixels / count,

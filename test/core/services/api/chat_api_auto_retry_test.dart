@@ -62,6 +62,34 @@ Future<HttpServer> _dropConnectionServer(void Function() onRequest) async {
 }
 
 void main() {
+  test(
+    'an exhausted quota skips automatic retries even for HTTP 429',
+    () async {
+      var requests = 0;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        requests++;
+        await request.drain<void>();
+        request.response.statusCode = 429;
+        request.response.write('{"error":{"code":"insufficient_quota"}}');
+        await request.response.close();
+      });
+      await expectLater(
+        ChatApiService.sendMessageStream(
+          config: _openAIConfig('http://127.0.0.1:${server.port}/v1'),
+          modelId: 'gpt-4o-mini',
+          messages: const [
+            {'role': 'user', 'content': 'Hi'},
+          ],
+          retryOverride: _retryTwice(),
+        ).toList(),
+        throwsA(isA<ProviderHttpException>()),
+      );
+      expect(requests, 1);
+    },
+  );
+
   for (final noRetry in [false, true]) {
     test('truncated HTTP error retains no-retry verdict: $noRetry', () async {
       var requests = 0;

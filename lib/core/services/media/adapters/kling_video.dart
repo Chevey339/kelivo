@@ -11,12 +11,26 @@ class KlingVideoAdapter implements MediaAdapter {
 
   static const _frameLimit = 10 * 1024 * 1024;
 
+  static final _v45Preview = MediaCapabilities(
+    aspectRatios: const ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto'],
+    durations: List<int>.unmodifiable([for (var s = 3; s <= 45; s++) s]),
+    resolutions: const ['1080p', '480p'],
+    allowCustomVideoOptions: false,
+    frameRoles: const [
+      MediaReferenceRole.firstFrame,
+      MediaReferenceRole.lastFrame,
+    ],
+    framesUseAutomaticRatio: true,
+    supportsNegativePrompt: true,
+  );
+
   static bool _isV4(String id) =>
       MediaApiProtocol.knownRelayVideo(id) == MediaApiProtocol.klingVideo;
 
   @override
   MediaCapabilities capabilities(ProviderConfig provider, String modelId) {
     final model = apiModelId(provider, modelId).toLowerCase();
+    if (MediaApiProtocol.isKlingV45Preview(model)) return _v45Preview;
     final v4 = _isV4(model);
     final flash = model.endsWith('-flash');
     return MediaCapabilities(
@@ -40,6 +54,7 @@ class KlingVideoAdapter implements MediaAdapter {
     MediaRequest request,
   ) async* {
     final model = apiModelId(context.provider, request.modelId);
+    final preview = MediaApiProtocol.isKlingV45Preview(model);
     final headers = context.headers(request.modelId);
     final first = request.frame(MediaReferenceRole.firstFrame);
     final last = request.frame(MediaReferenceRole.lastFrame);
@@ -56,11 +71,15 @@ class KlingVideoAdapter implements MediaAdapter {
         if (request.negativePrompt case final value?) 'negative_prompt': value,
         'duration': seconds.toString(),
         if (_isV4(model))
-          'resolution': request.resolution ?? '720p'
+          'resolution':
+              request.resolution ??
+              (preview ? _v45Preview.resolutions.first : '720p')
         else
           'mode': request.resolution == '1080p' ? 'pro' : 'std',
-        if (first == null && request.aspectRatio != 'auto')
-          'aspect_ratio': request.aspectRatio,
+        if (first == null && (preview || request.aspectRatio != 'auto'))
+          'aspect_ratio': request.aspectRatio == 'auto'
+              ? 'adaptive'
+              : request.aspectRatio,
         if (first != null)
           'image': await mediaReferenceBase64(first, maxBytes: _frameLimit),
         if (last != null)

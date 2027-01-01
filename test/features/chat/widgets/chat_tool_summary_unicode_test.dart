@@ -3,6 +3,7 @@ import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/tts_provider.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
+import 'package:Kelivo/features/chat/widgets/workspace_tool_ui.dart';
 import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
 import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -186,6 +187,104 @@ void main() {
     expect((await decision).approved, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for (final deleting in [false, true]) {
+    testWidgets(
+      'calendar approval shows device details with summaries off, delete=$deleting',
+      (tester) async {
+        final settings = await _settings();
+        await settings.setShowToolResultSummary(false);
+        final approval = ToolApprovalService();
+        addTearDown(approval.dispose);
+        final name = deleting ? 'calendar_delete' : 'calendar_update';
+        const early = '2027-11-07T01:30:00-07:00';
+        const late = '2027-11-07T01:30:00-08:00';
+        final decision = approval.requestApproval(
+          toolCallId: 'event',
+          toolName: name,
+          allowFullAccess: !deleting,
+          arguments: {
+            'event': {
+              'title': 'Trip\uD800 🏔',
+              'calendar': 'Work',
+              'start': deleting ? '2026-12-23' : early,
+              'end': deleting ? '2026-12-25' : '2027-11-07T01:45:00-08:00',
+              'all_day': deleting,
+              'reminders': [10],
+            },
+            'changes': deleting
+                ? {}
+                : {
+                    'title': 'Vacation',
+                    'start': late,
+                    'reminders': [30, 5],
+                  },
+          },
+          conversationId: 'unicode-conversation',
+        );
+        await tester.pumpWidget(
+          _harness(
+            settings: settings,
+            approval: approval,
+            child: ChatMessageWidget(
+              message: _message(),
+              showModelIcon: false,
+              showToolCards: false,
+              toolParts: [
+                ToolUIPart(
+                  id: 'event',
+                  toolName: name,
+                  arguments: const {'event_id': 7},
+                  loading: true,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('Trip� 🏔 · Work'), findsOneWidget);
+        if (deleting) {
+          expect(
+            find.textContaining('2026-12-23 – 2026-12-25'),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(ToolApprovalActions.moreKey));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(ToolApprovalActions.denyWithReasonKey),
+            findsOneWidget,
+          );
+          expect(find.byKey(ToolApprovalActions.fullAccessKey), findsNothing);
+          Navigator.of(tester.element(find.byType(ToolApprovalActions))).pop();
+          await tester.pumpAndSettle();
+        } else {
+          expect(find.textContaining('Trip� 🏔 → Vacation'), findsOneWidget);
+          expect(find.textContaining('10 → 30, 5'), findsOneWidget);
+          // Verify the two distinct instants even where the clock repeats 01:30.
+          final before = DateTime.parse(early).toLocal();
+          final after = DateTime.parse(late).toLocal();
+          if (before.timeZoneOffset != after.timeZoneOffset) {
+            expect(
+              find.textContaining('UTC-07:00 → 2027-11-07 01:30 UTC-08:00'),
+              findsOneWidget,
+            );
+          } else {
+            expect(
+              find.textContaining(
+                '${before.toString().substring(0, 16)} → ${after.toString().substring(0, 16)}',
+              ),
+              findsOneWidget,
+            );
+          }
+        }
+        await tester.tap(find.byKey(ToolApprovalActions.allowKey));
+        await tester.pump();
+        expect((await decision).approved, isTrue);
+        expect(approval.hasPending, isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
   for (final standalone in [false, true]) {
     testWidgets('speech summary is safe for standalone=$standalone', (

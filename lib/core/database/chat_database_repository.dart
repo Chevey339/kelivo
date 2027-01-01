@@ -253,6 +253,14 @@ class SandboxPathMigrationResult {
   final int skippedParts;
 }
 
+/// An archive cleanup can wait behind other writes. Match the same archive
+/// and recheck the device's retention policy inside the delete transaction.
+typedef ArchiveDeletion = ({
+  int timestamp,
+  List<String> childIds,
+  void Function() checkBeforeCommit,
+});
+
 typedef SafeLaunchEntry = ({String id, String title, DateTime? updatedAt});
 
 /// JsonUtf8Encoder closes its output after one value. The surrounding hash
@@ -2530,7 +2538,8 @@ class ChatDatabaseRepository {
       await putConversation(conversation);
       current = conversation;
     }
-    if (current.assistantId != conversation.assistantId) {
+    if (current.archivedAtMillis != null ||
+        current.assistantId != conversation.assistantId) {
       throw StateError('conversation_missing');
     }
     if (expectedContextRevision != null &&
@@ -4279,13 +4288,13 @@ ORDER BY message_order
     await _genUiSearch.ensure();
     Future<List<ConversationSearchMatch>> read() => _db.transaction(() async {
       final scopeArgs = <Variable>[];
-      var scopeSql = '';
+      var scopeSql = 'AND ${MessageSearchIndex.unarchivedSql}';
       if (conversationId != null && conversationId.isNotEmpty) {
-        scopeSql = 'AND c.id = ?';
+        scopeSql += ' AND c.id = ?';
         scopeArgs.add(Variable<String>(conversationId));
       } else if (excludeConversationId != null &&
           excludeConversationId.isNotEmpty) {
-        scopeSql = 'AND c.id <> ?';
+        scopeSql += ' AND c.id <> ?';
         scopeArgs.add(Variable<String>(excludeConversationId));
       }
       if (conversationId == null || conversationId.isEmpty) {
@@ -5219,6 +5228,47 @@ ORDER BY message_order
     return changed != 0;
   }
 
+  /// One statement for a multi-selection. Don't rewrite summaries, messages,
+  /// updated_at or any unrelated extras from the sidebar's cached snapshot.
+  Future<bool> setConversationArchive(Set<String> ids, int? archivedAt) =>
+      _db.transaction(() async {
+        final selection = Variable.withString(jsonEncode(ids.toList()));
+        if (archivedAt != null) {
+          // A menu can predate a background reply. Probe the partial streaming
+          // index and include replies running on behalf of these parents.
+          final busy = await _db
+              .customSelect(
+                r'''
+            SELECT 1 FROM message_rows m CROSS JOIN conversation_rows c
+            WHERE m.is_streaming = 1 AND c.id = m.conversation_id
+              AND COALESCE(CASE WHEN json_valid(c.extras_json)
+                THEN json_extract(c.extras_json, '$.subagent.parent') END, c.id)
+                  IN (SELECT value FROM json_each(?))
+            LIMIT 1
+          ''',
+                variables: [selection],
+              )
+              .getSingleOrNull();
+          if (busy != null) return false;
+        }
+        final expression = archivedAt == null
+            ? r"json_remove(extras_json, '$.archivedAt')"
+            : r"json_set(extras_json, '$.archivedAt', ?)";
+        final count = await _db.customUpdate(
+          'UPDATE conversation_rows SET extras_json = $expression '
+          'WHERE id IN (SELECT value FROM json_each(?)) '
+          "AND json_type(extras_json) = 'object'",
+          variables: [
+            if (archivedAt != null) Variable.withInt(archivedAt),
+            selection,
+          ],
+          updates: {_db.conversationRows},
+        );
+        // json_set silently ignores non-object roots from malformed imports.
+        if (count != ids.length) throw StateError('archive_changed');
+        return true;
+      });
+
   /// Reads [conversationId]'s extras, applies [update], and writes the result
   /// in one transaction. [updatedAt] is bumped only when the map changes.
   Future<void> updateConversationExtras(
@@ -5390,7 +5440,8 @@ ORDER BY message_order
       final duplicate = source.copyWith(
         title: await _nextForkTitle(source.title),
         extras: ToolPermissionMode.withoutGrant(source.extras)
-          ..remove('subagent'),
+          ..remove('subagent')
+          ..remove(Conversation.archiveKey),
         id: targetId,
         createdAt: duplicatedAt,
         updatedAt: duplicatedAt,
@@ -5676,7 +5727,8 @@ ORDER BY message_order
                   for (final message in kept) messageIdMap[message.id]!,
                 ],
                 extras: ToolPermissionMode.withoutGrant(source.extras)
-                  ..remove('subagent'),
+                  ..remove('subagent')
+                  ..remove(Conversation.archiveKey),
               ),
             ),
           );
@@ -8340,27 +8392,50 @@ WHERE g.conversation_id=? AND g.anchor_order>?
   /// replacing the whole local state is not a cross-device deletion intent.
   /// Draft conversations never reach this method (they are not persisted), so
   /// no tombstone is written for them.
-  Future<void> deleteConversation(String id) => composerDrafts.delete(
+  Future<void> deleteConversation(
+    String id, {
+    ArchiveDeletion? archive,
+  }) => composerDrafts.delete(
     id,
     deleteConversation: () async {
+      if (archive != null) {
+        // The composer queue may have waited behind a restore. Validate in
+        // the delete transaction, before touching the draft or any messages.
+        final row =
+            await (_db.selectOnly(_db.conversationRows)
+                  ..addColumns([_db.conversationRows.extrasJson])
+                  ..where(_db.conversationRows.id.equals(id)))
+                .getSingleOrNull();
+        final extras = row?.read(_db.conversationRows.extrasJson);
+        if (extras == null ||
+            _decodeExtrasJson(extras)[Conversation.archiveKey] !=
+                archive.timestamp) {
+          throw StateError('archive_changed');
+        }
+      }
       if (!await _deleteConversationRows(id)) return;
-      await _deleteSubagents(id);
+      await _deleteSubagents(id, childIds: archive?.childIds);
       await _acknowledgeIntentionalEmptyState();
+      archive?.checkBeforeCommit();
     },
   );
 
   Future<void> _deleteSubagents(
     String parentId, {
+    List<String>? childIds,
     Iterable<String>? messageIds,
     String? groupId,
   }) async {
+    if (childIds != null && childIds.isEmpty) return;
     final children = await _db
         .customSelect(
           "SELECT id FROM conversation_rows WHERE (CASE WHEN json_valid(extras_json) THEN json_extract(extras_json, '\$.subagent.parent') END) = ?"
+          "${childIds == null ? '' : ' AND id IN (SELECT value FROM json_each(?))'}"
           "${messageIds == null ? '' : " AND json_extract(extras_json, '\$.subagent.message') IN (SELECT value FROM json_each(?))"}"
           "${groupId == null ? '' : " AND json_extract(extras_json, '\$.subagent.group') = ?"}",
           variables: [
             Variable<String>(parentId),
+            if (childIds != null) Variable<String>(jsonEncode(childIds)),
             if (messageIds != null)
               Variable<String>(jsonEncode(messageIds.toList())),
             if (groupId != null) Variable<String>(groupId),

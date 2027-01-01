@@ -117,6 +117,49 @@ void main() {
     fail('No media request log containing $marker');
   }
 
+  for (final (model, kind) in [
+    ('gemini-nano-banana-3', ProviderKind.google),
+    ('gpt-image-2', ProviderKind.openai),
+    ('sora-2', ProviderKind.openai),
+  ]) {
+    test('$model uses the shared ten-minute generation timeout', () async {
+      late HttpClient transport;
+      final video = model == 'sora-2';
+      server.listen((req) async {
+        await req.drain<void>();
+        req.response.statusCode = 400;
+        await req.response.close();
+      });
+      await HttpOverrides.runZoned(
+        () async {
+          final ticket = await runner.enqueue(
+            provider: ProviderConfig(
+              id: 'local',
+              name: 'local',
+              baseUrl: '$base/v1',
+              apiKey: 'fixture',
+              enabled: true,
+              providerType: kind,
+              models: [model],
+            ),
+            request: MediaRequest(
+              modelId: model,
+              mode: video ? MediaMode.video : MediaMode.image,
+              aspectRatio: video ? '16:9' : 'auto',
+              durationSec: video ? 4 : null,
+              resolution: video ? '720p' : null,
+              prompt: 'A paper boat',
+            ),
+          );
+          await ticket.completed;
+        },
+        createHttpClient: (context) =>
+            transport = _DirectHttp().createHttpClient(context),
+      );
+      expect(transport.connectionTimeout, const Duration(minutes: 10));
+    });
+  }
+
   test(
     'the request viewer shows upload, poll, redirect, video and cover, with bounded payloads',
     () async {

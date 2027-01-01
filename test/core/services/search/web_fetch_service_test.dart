@@ -117,6 +117,7 @@ void main() {
       expect(WebFetchService.supports(tavily), isTrue);
       expect(WebFetchService.supports(bing), isFalse);
       expect(WebFetchService.supportsType('exa_mcp'), isTrue);
+      expect(WebFetchService.supportsType('perplexity'), isTrue);
       expect(WebFetchService.supportsType('querit'), isTrue);
       expect(WebFetchService.supportsType('searxng'), isFalse);
       expect(WebFetchService.supportsType('bing_local'), isFalse);

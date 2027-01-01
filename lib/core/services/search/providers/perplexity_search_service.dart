@@ -2,8 +2,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../search_service.dart';
+import '../web_fetch.dart';
 
-class PerplexitySearchService extends SearchService<PerplexityOptions> {
+class PerplexitySearchService extends SearchService<PerplexityOptions>
+    implements WebFetchCapable<PerplexityOptions> {
+  PerplexitySearchService({super.client});
+
   @override
   String get name => 'Perplexity';
 
@@ -83,6 +87,54 @@ class PerplexitySearchService extends SearchService<PerplexityOptions> {
       return SearchResult(items: items);
     } catch (e) {
       throw Exception('Perplexity search failed: $e');
+    }
+  }
+
+  @override
+  Future<WebFetchPage> fetch({
+    required String url,
+    required SearchCommonOptions commonOptions,
+    required PerplexityOptions serviceOptions,
+  }) async {
+    try {
+      final apiKey = serviceOptions.effectiveApiKey(serviceOptions.apiKey);
+      final data = await postFetchJson(
+        Uri.parse('https://api.perplexity.ai/v1/context'),
+        headers: {'Authorization': 'Bearer $apiKey'},
+        body: {
+          'urls': [url],
+          'formats': ['markdown'],
+          // Kelivo caches pages for continuation. Avoid a two-day-old snapshot.
+          'max_age_seconds': 0,
+          'timeout_ms': commonOptions.timeout.clamp(1000, 120000),
+        },
+        commonOptions: commonOptions,
+      );
+      final results = (data['results'] as List?) ?? const [];
+      if (results.isEmpty) throw Exception('no content returned');
+      final page = results.first as Map;
+      // The Context API also returns HTTP 200 for failed URLs.
+      final status = page['status'] as Map?;
+      if (status?['type'] != 'ok') {
+        final code = status?['status_code'];
+        final message = status?['message'];
+        throw Exception(
+          [
+            status?['type'] ?? 'missing fetch status',
+            if (code != null) 'HTTP $code',
+            if (message != null) message,
+          ].join(': '),
+        );
+      }
+      final metadata = page['metadata'] as Map?;
+      final content = page['markdown'] as String? ?? '';
+      return WebFetchPage(
+        url: metadata?['source_url'] ?? page['url'] ?? url,
+        title: metadata?['title'] ?? firstMarkdownHeading(content),
+        content: content,
+      );
+    } catch (e) {
+      throw Exception('Perplexity fetch failed: $e');
     }
   }
 }

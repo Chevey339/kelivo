@@ -22,7 +22,7 @@ class _TaskBrief extends StatelessWidget {
       letterSpacing: 0,
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      padding: _transcriptPadding.copyWith(top: 4, bottom: 8),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: wallpaper?.fill ?? context.appColors.surfaceFill,
@@ -195,90 +195,78 @@ class SubagentReplyComposer extends StatelessWidget {
 }
 
 class _TranscriptMessageFooter extends StatelessWidget {
-  const _TranscriptMessageFooter({
-    required this.message,
-    required this.duration,
-    required this.tokens,
-  });
+  const _TranscriptMessageFooter({required this.message});
+
   final ChatMessage message;
-  final int duration, tokens;
+
   @override
   Widget build(BuildContext context) {
     final user = message.role == 'user';
-    final display = context.select<SettingsProvider, ({bool time, bool copy})>(
-      (s) => (
-        time: user ? s.showUserTimestamp : s.showModelTimestamp,
-        copy: !user || s.showUserMessageActions,
-      ),
-    );
+    final hasUsage = message.role == 'assistant' && message.totalTokens != null;
+    final (showTime, showCopy, placement) = context
+        .select<SettingsProvider, (bool, bool, TokenFooterPlacement?)>(
+          (s) => (
+            user ? s.showUserTimestamp : s.showModelTimestamp,
+            !user || s.showUserMessageActions,
+            hasUsage && s.showTokenStats ? s.tokenFooterPlacement : null,
+          ),
+        );
+    if (!showTime && !showCopy) return const SizedBox.shrink();
+
     final local = MaterialLocalizations.of(context);
-    final when = message.timestamp.toLocal();
-    final time = local.formatTimeOfDay(
-      TimeOfDay.fromDateTime(when),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-    );
-    final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    if (!display.time && !display.copy && duration == 0 && tokens == 0) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        mainAxisAlignment: user
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
-        children: [
+    final when = message.timestamp.toLocal();
+    final time = showTime
+        ? local.formatTimeOfDay(
+            TimeOfDay.fromDateTime(when),
+            alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+          )
+        : null;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: user ? MainAxisAlignment.end : MainAxisAlignment.start,
+      spacing: 4,
+      children: [
+        if (time != null)
           Flexible(
-            child: DefaultTextStyle(
-              style: TextStyle(
-                color: cs.onSurfaceVariant,
-                fontSize: 11.5,
-                height: 1.4,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 2,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (display.time)
-                    Tooltip(
-                      message: '${local.formatFullDate(when)} $time',
-                      child: Text(time),
-                    ),
-                  if (duration > 0)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          LucideIcons.clock3,
-                          size: 12,
-                          color: cs.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(subagentElapsed(duration)),
-                      ],
-                    ),
-                  if (tokens > 0)
-                    Text(l.tokenDetailTotalTokens(formatTokenCount(tokens))),
-                ],
+            child: Tooltip(
+              message: '${local.formatFullDate(when)} $time',
+              child: Text(
+                time,
+                style: TextStyle(
+                  color: cs.onSurfaceVariant,
+                  fontSize: 11.5,
+                  height: 1.4,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),
-          if (display.copy) ...[
-            const SizedBox(width: 4),
-            IosIconButton(
-              icon: LucideIcons.copy,
-              size: 14,
-              minSize: 30,
-              visualSize: 25,
-              color: cs.onSurfaceVariant,
-              tooltip: local.copyButtonLabel,
-              onTap: () => copyUiMessage(context, message),
-            ),
-          ],
-        ],
+        if (showCopy)
+          IosIconButton(
+            icon: LucideIcons.copy,
+            size: 14,
+            minSize: 30,
+            visualSize: 25,
+            color: cs.onSurfaceVariant,
+            tooltip: local.copyButtonLabel,
+            onTap: () => copyUiMessage(context, message),
+          ),
+      ],
+    );
+    if (placement == null) {
+      return Padding(
+        padding: _transcriptPadding.copyWith(bottom: 6),
+        child: actions,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: MessageTokenFooter(
+        horizontalInset: _transcriptPadding.left,
+        placement: placement,
+        actions: actions,
+        usage: TokenDisplayWidget(data: MessageTokenUsage.fromMessage(message)),
       ),
     );
   }

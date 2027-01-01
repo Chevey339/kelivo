@@ -31,6 +31,7 @@ import 'adapters/openai_videos.dart';
 import 'adapters/openrouter_media.dart';
 import 'adapters/siliconflow_images.dart';
 import 'adapters/siliconflow_video.dart';
+import 'adapters/tenstorrent_images.dart';
 import 'adapters/veo_video.dart';
 import 'adapters/xai_media.dart';
 import 'adapters/zai_media.dart';
@@ -38,6 +39,7 @@ import 'media_adapter.dart';
 import 'media_model_overrides.dart';
 import 'media_request.dart';
 import 'openrouter_media_catalog.dart';
+import 'tenstorrent_models.dart';
 import 'tokendance_media_protocol.dart';
 
 class MediaAdapterResolver {
@@ -66,6 +68,7 @@ class MediaAdapterResolver {
     DashScopeImagesAdapter() || DashScopeVideoAdapter() => 'DashScope',
     ModelScopeImagesAdapter() || ModelScopeVideoAdapter() => 'ModelScope',
     SiliconFlowImagesAdapter() || SiliconFlowVideoAdapter() => 'SiliconFlow',
+    TenstorrentImagesAdapter() => 'Tenstorrent',
     NewApiVideoAdapter() => MediaApiProtocol.newApiVideo.label,
     OpenRouterMediaAdapter() => 'OpenRouter',
     ReplicateMediaAdapter() => 'Replicate',
@@ -310,6 +313,7 @@ class MediaAdapterResolver {
         return const ChatCompletionImagesAdapter();
       }
     }
+    if (host == tenstorrentConsoleHost) return const TenstorrentImagesAdapter();
     return const OpenAiImagesAdapter();
   }
 
@@ -374,6 +378,7 @@ class MediaAdapterResolver {
       FalMediaAdapter() =>
         FalMediaAdapter.knownModel(provider, modelId) != null,
       OpenAiImagesAdapter() => OpenAiImagesAdapter.hasModelData(id),
+      TenstorrentImagesAdapter() => tenstorrentImageCapabilities(id) != null,
       OpenAiVideosAdapter() => id.startsWith('sora-'),
       KlingGatewayAdapter() || MiniMaxVideoAdapter() => true,
       OpenRouterMediaAdapter(:final model) => model != null,

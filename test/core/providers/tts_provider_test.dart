@@ -1103,6 +1103,322 @@ void main() {
     );
   }
 
+  Future<void> selectNetworkService(OpenAiTtsOptions service) async {
+    await session.preferences.setString(
+      'tts_services_v1',
+      jsonEncode([service.toJson()]),
+    );
+    await session.preferences.setString(
+      'tts_selected_service_id_v1',
+      service.id,
+    );
+  }
+
+  Future<void> finishNetworkChunk(TtsProvider provider, int index) async {
+    await _waitUntil(
+      () =>
+          provider.playbackState.status == TtsPlaybackStatus.playing &&
+          provider.playbackState.currentChunkIndex == index,
+    );
+    await _emitAudioEvent(audioPlayerEventChannel!, {
+      'event': 'audio.onComplete',
+    });
+  }
+
+  test(
+    'regenerated speech is opt-in and private to the selected reply',
+    () async {
+      var requests = 0;
+      final (provider, service) = await networkPlayer((request) async {
+        await request.drain<void>();
+        request.response.add([++requests]);
+        await request.response.close();
+      });
+      await selectNetworkService(service);
+
+      Future<void> play(
+        TtsProvider player,
+        Future<void> speech,
+        int audio,
+      ) async {
+        await finishNetworkChunk(player, 0);
+        await speech;
+        expect(player.playbackState.status, TtsPlaybackStatus.ended);
+        expect((await player.synthesizeAllAndCollect())?.$1, [audio]);
+      }
+
+      expect(provider.showRegenerateSpeech, isFalse);
+      await provider.speak('hello', messageId: 'a', regenerate: true);
+      expect(requests, 0);
+      await provider.setShowRegenerateSpeech(true);
+      await play(provider, provider.speak('hello', messageId: 'a'), 1);
+      await play(provider, provider.speak('hello', messageId: 'b'), 1);
+      await play(
+        provider,
+        provider.speak('hello', messageId: 'a', regenerate: true),
+        2,
+      );
+      await play(provider, provider.replay(), 2);
+      await play(provider, provider.speak('hello', messageId: 'b'), 1);
+      await play(provider, provider.speak('hello'), 1);
+      await provider.stop();
+
+      final fresh = TtsProvider(preferences: session.preferences);
+      addTearDown(fresh.dispose);
+      await _waitUntil(() => fresh.isAvailable);
+      expect(fresh.showRegenerateSpeech, isTrue);
+      await play(fresh, fresh.speak('hello', messageId: 'a'), 2);
+      await play(fresh, fresh.speak('edited', messageId: 'a'), 3);
+      await play(
+        fresh,
+        fresh.speak('hello', messageId: 'a', regenerate: true),
+        4,
+      );
+      await fresh.setShowRegenerateSpeech(false);
+      await play(fresh, fresh.speak('hello', messageId: 'a'), 4);
+      await play(fresh, fresh.speak('hello', messageId: 'b'), 1);
+      expect(requests, 4);
+      await fresh.setShowRegenerateSpeech(true);
+      await fresh.setCacheNetworkAudioForReplay(false);
+      expect(fresh.showRegenerateSpeech, isFalse);
+      await fresh.speak('hello', messageId: 'a', regenerate: true);
+      expect(requests, 4);
+      await play(fresh, fresh.speak('hello', messageId: 'a'), 5);
+      await fresh.setCacheNetworkAudioForReplay(true);
+      expect(fresh.showRegenerateSpeech, isTrue);
+      await play(fresh, fresh.speak('hello', messageId: 'a'), 4);
+      await session.preferences.remove('tts_selected_service_id_v1');
+      await fresh.speak('hello', messageId: 'a', regenerate: true);
+      expect(spokenTexts, isEmpty);
+      expect(requests, 5);
+    },
+  );
+
+  test(
+    'a missing message cache directory interrupts speech and can be retried',
+    () async {
+      var requests = 0;
+      final (provider, service) = await networkPlayer((request) async {
+        await request.drain<void>();
+        request.response.add([++requests]);
+        await request.response.close();
+      });
+      await selectNetworkService(service);
+      await provider.setShowRegenerateSpeech(true);
+      final paths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _FakePathProviderPlatform(null);
+      await provider.speak('hello', messageId: 'a', regenerate: true);
+      expect(provider.playbackState.canRetry, isTrue);
+      expect(requests, 0);
+      PathProviderPlatform.instance = paths;
+      await provider.resume();
+      await finishNetworkChunk(provider, 0);
+      await _waitUntil(
+        () => provider.playbackState.status == TtsPlaybackStatus.ended,
+      );
+      final replay = provider.replay();
+      await finishNetworkChunk(provider, 0);
+      await replay;
+      expect(requests, 1);
+    },
+  );
+
+  for (final (failSkipped, seekBack) in [
+    (false, false),
+    (true, false),
+    (false, true),
+  ]) {
+    test(
+      'seeking past a slow prefetch keeps the complete regenerated reply (failure=$failSkipped, seekBack=$seekBack)',
+      () async {
+        final text = 'a' * 220 + 'b' * 220 + 'c' * 220;
+        final requests = <String, int>{};
+        final first = Completer<void>();
+        final middle = Completer<void>();
+        final (provider, service) = await networkPlayer((request) async {
+          final body =
+              jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+          final letter = (body['input'] as String)[0];
+          final attempt = requests.update(
+            letter,
+            (n) => n + 1,
+            ifAbsent: () => 1,
+          );
+          if (attempt == 2 && letter == 'a') await first.future;
+          if (attempt == 2 && letter == 'b') {
+            await middle.future;
+            if (failSkipped) {
+              request.response.statusCode = HttpStatus.badRequest;
+              await request.response.close();
+              return;
+            }
+          }
+          request.response.add([attempt]);
+          await request.response.close();
+        });
+        await selectNetworkService(service);
+        await provider.setShowRegenerateSpeech(true);
+        Future<void> playAll(List<int> audio) async {
+          final speech = provider.speak(text, messageId: 'a');
+          for (var i = 0; i < 3; i++) {
+            await finishNetworkChunk(provider, i);
+          }
+          await speech;
+          expect((await provider.synthesizeAllAndCollect())?.$1, audio);
+        }
+
+        await playAll([1, 1, 1]);
+        final replacement = provider.speak(
+          text,
+          messageId: 'a',
+          regenerate: true,
+        );
+        await _waitUntil(() => requests.values.every((n) => n == 2));
+        await provider.seekTo(const Duration(seconds: 90));
+        first.complete();
+        await finishNetworkChunk(provider, 2);
+        if (seekBack) {
+          await _waitUntil(
+            () => provider.playbackState.status == TtsPlaybackStatus.buffering,
+          );
+          await provider.seekTo(const Duration(seconds: 100));
+        }
+        middle.complete();
+        if (seekBack) {
+          await _waitUntil(
+            () =>
+                networkSeeks == 2 ||
+                provider.playbackState.status == TtsPlaybackStatus.ended,
+          );
+          expect(networkSeeks, 2);
+          await finishNetworkChunk(provider, 2);
+        }
+        await replacement;
+        if (failSkipped) {
+          expect(provider.playbackState.canRetry, isTrue);
+          expect(provider.playbackState.currentChunkIndex, 1);
+          await provider.resume();
+          await finishNetworkChunk(provider, 1);
+          await finishNetworkChunk(provider, 2);
+          await _waitUntil(
+            () => provider.playbackState.status == TtsPlaybackStatus.ended,
+          );
+        }
+        final expectedMiddle = failSkipped ? 3 : 2;
+        await playAll([2, expectedMiddle, 2]);
+        expect(requests, {'a': 2, 'b': expectedMiddle, 'c': 2});
+      },
+    );
+  }
+
+  test(
+    'regeneration bypasses an in-flight request and rejects unplayable replacements',
+    () async {
+      var requests = 0;
+      final firstRequest = Completer<void>();
+      final (provider, service) = await networkPlayer((request) async {
+        await request.drain<void>();
+        if (++requests == 1) {
+          firstRequest.complete();
+          return;
+        }
+        request.response.add([requests]);
+        await request.response.close();
+      });
+      await selectNetworkService(service);
+      await provider.setShowRegenerateSpeech(true);
+      Future<void> speak({bool regenerate = false}) =>
+          provider.speak('hello', messageId: 'a', regenerate: regenerate);
+
+      final pending = speak();
+      await firstRequest.future;
+      final replacement = speak(regenerate: true);
+      await pending;
+      await finishNetworkChunk(provider, 0);
+      await replacement;
+      expect((await provider.synthesizeAllAndCollect())?.$1, [2]);
+
+      rejectNextSource = true;
+      await speak(regenerate: true);
+      expect(provider.playbackState.canRetry, isTrue);
+      final replay = speak();
+      await finishNetworkChunk(provider, 0);
+      await replay;
+      expect((await provider.synthesizeAllAndCollect())?.$1, [2]);
+      expect(requests, 3);
+    },
+  );
+
+  test(
+    'failed or stopped regeneration keeps the last complete reply; retry reuses new chunks',
+    () async {
+      final text = 'a' * 220 + 'b' * 220;
+      final attempts = <String, int>{};
+      var failSecond = false;
+      final (provider, service) = await networkPlayer((request) async {
+        final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+        final letter = (body['input'] as String)[0];
+        final count = attempts.update(letter, (n) => n + 1, ifAbsent: () => 1);
+        if (failSecond && letter == 'b') {
+          request.response.statusCode = HttpStatus.badRequest;
+        } else {
+          request.response.add([count]);
+        }
+        await request.response.close();
+      });
+      await selectNetworkService(service);
+      await provider.setShowRegenerateSpeech(true);
+
+      Future<void> speak({bool regenerate = false}) =>
+          provider.speak(text, messageId: 'a', regenerate: regenerate);
+      Future<void> play(List<int> audio, {bool regenerate = false}) async {
+        final speech = speak(regenerate: regenerate);
+        await finishNetworkChunk(provider, 0);
+        await finishNetworkChunk(provider, 1);
+        await speech;
+        expect((await provider.synthesizeAllAndCollect())?.$1, audio);
+      }
+
+      await play([1, 1]);
+      await play([2, 2], regenerate: true);
+      failSecond = true;
+      final failed = speak(regenerate: true);
+      await finishNetworkChunk(provider, 0);
+      await failed;
+      expect(provider.playbackState.canRetry, isTrue);
+      await play([2, 2]);
+      failSecond = false;
+      final stopped = speak(regenerate: true);
+      await finishNetworkChunk(provider, 0);
+      await _waitUntil(
+        () =>
+            provider.playbackState.currentChunkIndex == 1 &&
+            provider.playbackState.status == TtsPlaybackStatus.playing,
+      );
+      await provider.stop();
+      await stopped;
+      await play([2, 2]);
+      failSecond = true;
+      final interrupted = speak(regenerate: true);
+      await finishNetworkChunk(provider, 0);
+      await interrupted;
+      failSecond = false;
+      await provider.resume();
+      await finishNetworkChunk(provider, 1);
+      await _waitUntil(
+        () => provider.playbackState.status == TtsPlaybackStatus.ended,
+      );
+      await play([5, 6]);
+      expect(attempts, {'a': 5, 'b': 6});
+      final audio = await Directory('${harness.directory.path}/tts_replay')
+          .list(recursive: true)
+          .where((entry) => entry.path.endsWith('.mp3'))
+          .toList();
+      // Two shared chunks and two for this message.
+      expect(audio, hasLength(4));
+    },
+  );
+
   for (final cache in [false, true]) {
     test(
       'retries the failed chunk and resumes there without regenerating other audio (cache=$cache)',
@@ -1131,19 +1447,8 @@ void main() {
           service,
           ['a', 'b', 'c', 'd'].map((ch) => ch * 220).join(),
         );
-        Future<void> finishChunk(int index) async {
-          await _waitUntil(
-            () =>
-                provider.playbackState.status == TtsPlaybackStatus.playing &&
-                provider.playbackState.currentChunkIndex == index,
-          );
-          await _emitAudioEvent(audioPlayerEventChannel!, {
-            'event': 'audio.onComplete',
-          });
-        }
-
-        await finishChunk(0);
-        await finishChunk(1);
+        await finishNetworkChunk(provider, 0);
+        await finishNetworkChunk(provider, 1);
         await speech;
         await background.flush();
         expect(audioOwners, isEmpty);
@@ -1156,8 +1461,8 @@ void main() {
         await provider.togglePause();
         expect(provider.playbackState.errorMessage, isNull);
         expect(provider.error, isNull);
-        await finishChunk(2);
-        await finishChunk(3);
+        await finishNetworkChunk(provider, 2);
+        await finishNetworkChunk(provider, 3);
         await _waitUntil(
           () => provider.playbackState.status == TtsPlaybackStatus.ended,
         );
@@ -1723,7 +2028,7 @@ void _mockAudioEventStream(String channel) {
 class _FakePathProviderPlatform extends PathProviderPlatform {
   _FakePathProviderPlatform(this.path);
 
-  final String path;
+  final String? path;
 
   @override
   Future<String?> getTemporaryPath() async => path;

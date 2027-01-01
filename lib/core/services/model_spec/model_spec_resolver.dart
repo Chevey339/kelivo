@@ -1,13 +1,18 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/model_spec.dart';
 import '../../models/provider_oauth.dart';
 import '../../providers/settings_provider.dart';
+import '../../utils/provider_url.dart';
 import '../media/fal_model_catalog.dart';
 import '../media/gemini_media_models.dart';
 import '../media/ark_media_models.dart';
 import '../media/replicate_models.dart';
 import '../media/imagineart_models.dart';
+import '../media/tenstorrent_models.dart';
 import '../media/tokendance_media_protocol.dart';
 import '../media/openrouter_media_catalog.dart';
 import '../../models/media_creation.dart' show MediaMode;
@@ -22,6 +27,7 @@ import 'vendor_defaults.dart';
 /// connection. In particular, Codex accepts audio but rejects video_read.
 enum ResponsesMediaSupport {
   none,
+  manualAudio,
   audio,
   audioAndVideo;
 
@@ -33,23 +39,58 @@ enum ResponsesMediaSupport {
     ProviderConfig config,
     String upstreamId,
   ) {
-    if (config.useResponseApi != true || !isAstra(upstreamId)) {
+    if (config.useResponseApi != true ||
+        !isAstra(upstreamId) ||
+        config.kind != ProviderKind.openai) {
       return none;
     }
     if (config.oauthProvider == OAuthProvider.chatgpt) return audio;
+    if (config.isOAuth) return none;
     final uri = Uri.tryParse(config.baseUrl);
-    if (!config.isOAuth &&
-        uri != null &&
-        uri.scheme == 'https' &&
-        uri.host == 'api.openai.com' &&
-        uri.port == 443 &&
-        uri.userInfo.isEmpty &&
-        !uri.hasQuery &&
-        !uri.hasFragment &&
-        (uri.path == '/v1' || uri.path == '/v1/')) {
-      return audioAndVideo;
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return none;
     }
-    return none;
+    if (uri.host != 'api.openai.com') return manualAudio;
+    return uri.port == 443 && (uri.path == '/v1' || uri.path == '/v1/')
+        ? audioAndVideo
+        : none;
+  }
+
+  // An old audio checkbox or a change of endpoint must not authorize sending
+  // recordings from chat history. Keep the URL itself out of model overrides.
+  static const consentKey = 'responsesAudioConsent';
+
+  static String consentScope(ProviderConfig config, String upstreamId) {
+    final endpoint = Uri.parse(resolveRequestUrl(config)).toString();
+    return sha256
+        .convert(utf8.encode(jsonEncode([config.id, endpoint, upstreamId])))
+        .toString();
+  }
+
+  static ModelSpecOverride applyConsent(
+    ProviderConfig config,
+    String modelKey,
+    ModelSpecOverride override,
+  ) {
+    final upstream = override.apiModelId ?? modelKey;
+    final requiredScope =
+        override.input?.contains(Modality.audio) == true &&
+            resolve(config, upstream) == manualAudio
+        ? consentScope(config, upstream)
+        : null;
+    if (override.extra[consentKey] == requiredScope) return override;
+
+    // Drop both fields together. A relay grant cannot become an ordinary
+    // audio override when the provider switches protocols.
+    return override.copyWith(
+      input: override.input?.where((m) => m != Modality.audio).toList(),
+      extra: {...override.extra}..remove(consentKey),
+    );
   }
 }
 
@@ -272,7 +313,11 @@ class ModelSpecResolver {
         ? VendorDefaults.effectiveOverride(
             cfg,
             modelKey,
-            ModelSpecOverride.fromJson(rawOverride),
+            ResponsesMediaSupport.applyConsent(
+              cfg,
+              modelKey,
+              ModelSpecOverride.fromJson(rawOverride),
+            ),
           )
         : const ModelSpecOverride();
     final upstreamId = ov.apiModelId ?? modelKey;
@@ -285,9 +330,8 @@ class ModelSpecResolver {
     final keyMetadata = upstreamId != modelKey
         ? _modelLists.lookup(cfg, modelKey)
         : null;
-    final guessId =
-        isArkMediaHost(Uri.tryParse(cfg.baseUrl)?.host ?? '') ||
-            cfg.id.toLowerCase() == 'bytedance'
+    final host = Uri.tryParse(cfg.baseUrl)?.host ?? '';
+    final guessId = isArkMediaHost(host) || cfg.id.toLowerCase() == 'bytedance'
         ? arkMediaFamily(upstreamId, modelKey, ov.displayName ?? displayName)
         : upstreamId;
     final guess = ModelDefaultsGuesser.guess(guessId);
@@ -395,7 +439,17 @@ class ModelSpecResolver {
     sources[ModelSpecField.dynamicWebSearch] = SpecSource.guess;
     sources[ModelSpecField.remoteImageUrls] = SpecSource.guess;
     sources[ModelSpecField.promptCacheControl] = SpecSource.guess;
-    if (TokenDanceMediaProtocol.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+    if (host == tenstorrentConsoleHost &&
+        tenstorrentImageCapabilities(upstreamId) != null) {
+      base = base.copyWith(
+        type: ModelType.image,
+        input: const [Modality.text, Modality.image],
+        output: const [Modality.image],
+        abilities: const [],
+      );
+      sources[ModelSpecField.type] = SpecSource.vendor;
+    }
+    if (TokenDanceMediaProtocol.isHost(host)) {
       final protocol =
           upstreamMetadata?.mediaProtocol ??
           keyMetadata?.mediaProtocol ??
@@ -437,8 +491,7 @@ class ModelSpecResolver {
     }
     final media =
         upstreamMetadata?.openRouterMedia ?? keyMetadata?.openRouterMedia;
-    if (media != null &&
-        OpenRouterMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+    if (media != null && OpenRouterMediaModel.isHost(host)) {
       final video = media.mode == MediaMode.video;
       final chat = media.fields['chat'] == true;
       final chatInputs = media.fields['chatInputs'];
@@ -473,7 +526,7 @@ class ModelSpecResolver {
       );
       sources[ModelSpecField.type] = SpecSource.vendor;
     }
-    if (ReplicateMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+    if (ReplicateMediaModel.isHost(host)) {
       final model = ReplicateMediaModel.find(upstreamId);
       if (model != null) {
         final video = model.mode == MediaMode.video;
@@ -519,7 +572,11 @@ class ModelSpecResolver {
           ? SpecSource.guess
           : SpecSource.catalog;
     }
-    final discovered = _ollama.lookup(cfg, upstreamId);
+    final discovered = _ollama.lookup(
+      cfg,
+      upstreamId,
+      groupId: cfg.modelGroupId(modelKey),
+    );
     if (discovered != null) {
       base = discovered.applyTo(base);
       if (base.type == ModelType.chat) {
@@ -593,7 +650,9 @@ class ModelSpecResolver {
         for (final modality in input)
           if (modality != Modality.audio && modality != Modality.video)
             modality,
-        if (support != ResponsesMediaSupport.none) Modality.audio,
+        if (support == ResponsesMediaSupport.audio ||
+            support == ResponsesMediaSupport.audioAndVideo)
+          Modality.audio,
         if (support == ResponsesMediaSupport.audioAndVideo) Modality.video,
       ];
     }
@@ -617,6 +676,7 @@ class ModelSpecResolver {
   static int _fingerprint(ProviderConfig cfg, String? displayName) {
     return Object.hash(
       cfg.baseUrl,
+      cfg.modelListOrigin,
       cfg.defaultContextWindow,
       cfg.learnedContextWindows,
       cfg.providerType,

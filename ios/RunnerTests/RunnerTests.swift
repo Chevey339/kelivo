@@ -896,3 +896,72 @@ class RunnerTests: XCTestCase {
   }
 
 }
+
+final class CalendarEventEditorTests: XCTestCase {
+  private let calendar = DeviceToolsSupport.isoCalendar()
+  private let store = EKEventStore()
+
+  private func makeEvent() throws -> EKEvent {
+    let event = EKEvent(eventStore: store)
+    event.title = "Original"
+    event.startDate = try XCTUnwrap(DeviceToolsSupport.parseTime("2026-12-24T09:00", calendar: calendar))
+    event.endDate = event.startDate.addingTimeInterval(3600)
+    event.location = "Office"
+    event.notes = "Bring notes"
+    event.addAlarm(EKAlarm(relativeOffset: -600))
+    return event
+  }
+
+  func testPartialEditPreservesOmittedFieldsAndCanClearReminders() throws {
+    let event = try makeEvent()
+    let start = event.startDate
+    let end = event.endDate
+    XCTAssertTrue(CalendarEventEditor.apply(["title": "Edited", "location": ""], to: event, calendar: calendar))
+    XCTAssertEqual(event.title, "Edited")
+    XCTAssertNil(event.location)
+    XCTAssertEqual(event.notes, "Bring notes")
+    XCTAssertEqual(event.startDate, start)
+    XCTAssertEqual(event.endDate, end)
+    XCTAssertEqual(CalendarEventEditor.details(event, calendar: calendar)["reminders"] as? [Int], [10])
+    XCTAssertTrue(CalendarEventEditor.apply(["reminders": [30, 0]], to: event, calendar: calendar))
+    XCTAssertEqual(CalendarEventEditor.details(event, calendar: calendar)["reminders"] as? [Int], [0, 30])
+    XCTAssertTrue(CalendarEventEditor.apply(["reminders": []], to: event, calendar: calendar))
+    XCTAssertFalse(event.hasAlarms)
+  }
+
+  func testAllDayExclusiveEndAndBackToTimedEvent() throws {
+    let event = try makeEvent()
+    XCTAssertTrue(CalendarEventEditor.apply([
+      "all_day": true, "start": "2026-12-24", "end": "2026-12-26",
+    ], to: event, calendar: calendar))
+    let details = CalendarEventEditor.details(event, calendar: calendar)
+    XCTAssertEqual(details["start"] as? String, "2026-12-24")
+    XCTAssertEqual(details["end"] as? String, "2026-12-26")
+    XCTAssertEqual(details["all_day"] as? Bool, true)
+    XCTAssertTrue(CalendarEventEditor.apply([
+      "all_day": false, "start": "2026-12-24T11:00:00.000Z", "end": "2026-12-24T12:00:00.000Z",
+    ], to: event, calendar: calendar))
+    XCTAssertFalse(event.isAllDay)
+    XCTAssertEqual(event.endDate.timeIntervalSince(event.startDate), 3600)
+    XCTAssertFalse(CalendarEventEditor.apply(["start": "invalid"], to: event, calendar: calendar))
+  }
+
+  func testReminderResultReportsTruncationAndFailedVerification() {
+    let result = CalendarEventEditor.reminderResult(requested: [30, 10], saved: [EKAlarm(relativeOffset: -600)])
+    XCTAssertEqual(result["reminders"] as? [Int], [10])
+    XCTAssertEqual(result["reminders_requested"] as? [Int], [30, 10])
+    XCTAssertNotNil(result["warning"])
+    XCTAssertNotNil(CalendarEventEditor.reminderResult(requested: [], saved: nil)["warning"])
+    XCTAssertNil(CalendarEventEditor.reminderResult(requested: [], saved: [])["warning"])
+  }
+
+  func testRecurringEventsAndSpecialAlarmsAreMarked() throws {
+    let event = try makeEvent()
+    event.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: nil))
+    event.addAlarm(EKAlarm(absoluteDate: event.startDate))
+    let details = CalendarEventEditor.details(event, calendar: calendar)
+    XCTAssertEqual(details["recurring"] as? Bool, true)
+    XCTAssertEqual(details["has_other_reminders"] as? Bool, true)
+    XCTAssertEqual(details["reminders"] as? [Int], [10])
+  }
+}

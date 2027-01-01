@@ -18,6 +18,8 @@ import '../../../theme/app_font_weights.dart';
 import '../../../desktop/model_spec_edit_dialog.dart';
 import '../../model/pages/model_spec_edit_page.dart';
 import '../widgets/oauth_account_card.dart';
+import '../widgets/usage_visibility.dart';
+import 'provider_balance_page.dart';
 import '../widgets/oauth_login_panel.dart';
 import '../widgets/oauth_model_switch.dart';
 import '../widgets/provider_avatar.dart';
@@ -99,10 +101,8 @@ class _OAuthProviderDetailPageState extends State<OAuthProviderDetailPage> {
   bool _editingName = false;
   late final TextEditingController _name;
   bool _usageDetails = false;
-  bool _loadingUsage = false;
   bool _syncing = false;
   bool _connection = false;
-  Object? _usageError;
   Object? _modelError;
 
   @override
@@ -129,22 +129,12 @@ class _OAuthProviderDetailPageState extends State<OAuthProviderDetailPage> {
     final config = context
         .read<SettingsProvider>()
         .providerConfigs[widget.providerId];
-    if (config?.oauthCredentials == null ||
-        config!.oauthCredentials!.requiresLogin ||
-        _loadingUsage) {
-      return;
-    }
-    setState(() {
-      _loadingUsage = true;
-      _usageError = null;
-    });
-    try {
-      await _service.fetchUsage(config);
-    } catch (error) {
-      if (mounted) setState(() => _usageError = error);
-    } finally {
-      if (mounted) setState(() => _loadingUsage = false);
-    }
+    if (config == null || !config.balanceEnabled) return;
+    await context
+        .read<SettingsProvider>()
+        .balanceRefresh
+        .forProvider(config.id, oauthService: _service)
+        .refreshIfStale();
   }
 
   Future<void> _syncModels() async {
@@ -179,26 +169,41 @@ class _OAuthProviderDetailPageState extends State<OAuthProviderDetailPage> {
         },
       );
     }
-    return OAuthAccountCard(
-      avatar: ProviderAvatar(
-        providerKey: config.id,
-        displayName: config.name,
-        size: 42,
+    final entry = context.read<SettingsProvider>().balanceRefresh.forProvider(
+      config.id,
+      oauthService: _service,
+    );
+    return UsageVisibility(
+      entries: [entry],
+      child: ValueListenableBuilder(
+        valueListenable: entry,
+        builder: (context, state, _) => OAuthAccountCard(
+          avatar: ProviderAvatar(
+            providerKey: config.id,
+            displayName: config.name,
+            size: 42,
+          ),
+          name: config.name,
+          email: credentials.email,
+          plan: credentials.plan,
+          usage: state.usage,
+          refreshing: _service.isRefreshing(config.id),
+          expired: credentials.requiresLogin,
+          loadingUsage: state.loading,
+          usageError: !config.balanceEnabled
+              ? AppLocalizations.of(context)!.providerDetailBalanceOff
+              : state.error == null
+              ? null
+              : oauthErrorText(context, state.error!),
+          showDetails: _usageDetails,
+          onDetails: () => setState(() => _usageDetails = !_usageDetails),
+          onSettings: () => openBalanceSettings(context, config),
+          onRefresh: credentials.requiresLogin || !config.balanceEnabled
+              ? null
+              : entry.refresh,
+          onLogin: () => setState(() => _login = true),
+        ),
       ),
-      name: config.name,
-      email: credentials.email,
-      plan: credentials.plan,
-      usage: _service.cachedUsage(config),
-      refreshing: _service.isRefreshing(config.id),
-      expired: credentials.requiresLogin,
-      loadingUsage: _loadingUsage,
-      usageError: _usageError == null
-          ? null
-          : oauthErrorText(context, _usageError!),
-      showDetails: _usageDetails,
-      onDetails: () => setState(() => _usageDetails = !_usageDetails),
-      onRefresh: _refreshUsage,
-      onLogin: () => setState(() => _login = true),
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:Kelivo/core/models/scheduled_task.dart';
 import 'package:Kelivo/core/models/scheduled_task_payload.dart';
@@ -89,6 +90,9 @@ void main() {
   );
 
   group('iOS permission updates', () {
+    const localNotifications = MethodChannel(
+      'dexterous.com/flutter/local_notifications',
+    );
     const channel = MethodChannel('test.scheduled.permission');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -112,6 +116,13 @@ void main() {
 
     setUp(() async {
       final storage = await createBusinessTestHarness();
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      IOSFlutterLocalNotificationsPlugin.registerWith();
+      messenger.setMockMethodCallHandler(localNotifications, (call) async {
+        // iOS returns false when initialization requests no permissions.
+        if (call.method == 'initialize') return false;
+        return null;
+      });
       allowed = true;
       calls.clear();
       pending.clear();
@@ -151,8 +162,11 @@ void main() {
         }
         await pumpEventQueue();
         messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(localNotifications, null);
+        debugDefaultTargetPlatformOverride = null;
       });
-      await scheduler.start((_, _) => fail('must_not_execute_early'));
+      await service.attach((_, _, _) async => fail('must_not_execute_early'));
+      expect(service.error, isNull);
     });
 
     for (final permissionAllowed in [true, false]) {

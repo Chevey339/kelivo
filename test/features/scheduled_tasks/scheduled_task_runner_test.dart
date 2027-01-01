@@ -382,7 +382,7 @@ void main() {
     });
   });
 
-  testWidgets('missing or moved conversations fail before starting a request', (
+  testWidgets('missing, moved or archived chats fail before a request', (
     tester,
   ) async {
     final harness = await mount(tester);
@@ -393,7 +393,13 @@ void main() {
         title: 'Moved chat',
         assistantId: 'other',
       );
-      for (final id in ['missing', 'moved']) {
+      harness.chat.existing['archived'] = Conversation(
+        id: 'archived',
+        title: 'Archived chat',
+        assistantId: 'assistant',
+        extras: const {Conversation.archiveKey: 123},
+      );
+      for (final id in ['missing', 'moved', 'archived']) {
         final task = ScheduledTask(
           id: 'task',
           name: 'Task',

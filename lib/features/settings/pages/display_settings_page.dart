@@ -1281,7 +1281,7 @@ Widget _iosSwitchRow(
   String? subtitle,
   String? tip,
   required bool value,
-  required ValueChanged<bool> onChanged,
+  required ValueChanged<bool>? onChanged,
 }) {
   final cs = Theme.of(context).colorScheme;
   final row = Padding(
@@ -1293,9 +1293,11 @@ Widget _iosSwitchRow(
       children: [
         Expanded(
           child: _TactileRow(
-            onTap: () => onChanged(!value),
+            onTap: onChanged == null ? null : () => onChanged(!value),
             builder: (pressed) {
-              final baseColor = cs.onSurface.withValues(alpha: 0.9);
+              final baseColor = cs.onSurface.withValues(
+                alpha: onChanged == null ? 0.45 : 0.9,
+              );
               return _AnimatedPressColor(
                 pressed: pressed,
                 base: baseColor,
@@ -1656,6 +1658,17 @@ class ChatItemDisplaySettingsPage extends StatelessWidget {
                 value: sp.showThinkingCards,
                 onChanged: (v) =>
                     context.read<SettingsProvider>().setShowThinkingCards(v),
+              ),
+              _iosDivider(context),
+              _iosSwitchRow(
+                context,
+                icon: Lucide.Languages,
+                label: l10n.displaySettingsShowThinkingTranslation,
+                tip: l10n.displaySettingsThinkingTranslationHint,
+                value: sp.showThinkingTranslation,
+                onChanged: sp.showThinkingCards
+                    ? sp.setShowThinkingTranslation
+                    : null,
               ),
               _iosDivider(context),
               _iosSwitchRow(

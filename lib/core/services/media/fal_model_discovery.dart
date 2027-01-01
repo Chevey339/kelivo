@@ -68,14 +68,21 @@ class FalModelDiscovery {
 
   factory FalModelDiscovery.forProvider(
     http.Client client,
-    ProviderConfig config,
-  ) {
-    return FalModelDiscovery(
-      client,
-      apiKey: config.usesOfficialFalQueue
-          ? ApiKeyManager().effectiveKeyForProvider(config)
-          : '',
-    );
+    ProviderConfig config, {
+    String groupId = '',
+  }) {
+    // The public fal catalog also works anonymously. Do not borrow a key
+    // from another group when no default catalog key is available.
+    final key = !config.usesOfficialFalQueue
+        ? ''
+        : config.multiKeyEnabled == true
+        ? ApiKeyManager()
+                  .selectForProvider(config, groupId: groupId)
+                  .key
+                  ?.key ??
+              ''
+        : config.apiKey;
+    return FalModelDiscovery(client, apiKey: key);
   }
 
   static bool hasAdditionalSettings(String id, Object? overrides) {
@@ -104,8 +111,9 @@ class FalModelDiscovery {
   static Future<Map<String, dynamic>> fetchEndpoint(
     ProviderConfig config,
     String id,
-    CancelToken cancelToken,
-  ) async {
+    CancelToken cancelToken, {
+    String groupId = '',
+  }) async {
     final client = providerHttpClient(
       config,
       logMode: HttpLogMode.media,
@@ -113,7 +121,11 @@ class FalModelDiscovery {
       timeout: const Duration(seconds: 12),
     );
     try {
-      return await FalModelDiscovery.forProvider(client, config).endpoint(id);
+      return await FalModelDiscovery.forProvider(
+        client,
+        config,
+        groupId: groupId,
+      ).endpoint(id);
     } finally {
       client.close();
     }

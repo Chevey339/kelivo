@@ -22,9 +22,15 @@ class CreationVideoPlayer extends StatefulWidget {
     super.key,
     required this.item,
     required this.cover,
-  });
+  }) : _path = null;
 
-  final GenerationItemRow item;
+  const CreationVideoPlayer.reference(this._path, {super.key})
+    : item = null,
+      cover = const ColoredBox(color: Colors.black);
+
+  final GenerationItemRow? item;
+  final String? _path;
+  String get path => _path ?? item!.path;
   final Widget cover;
 
   @override
@@ -46,7 +52,7 @@ class _CreationVideoPlayerState extends State<CreationVideoPlayer> {
 
   Future<void> _openPlayer() async {
     if (Platform.isLinux) return;
-    final path = SandboxPathResolver.resolveForIo(widget.item.path);
+    final path = SandboxPathResolver.resolveForIo(widget.path);
     if (path == null) return;
     final player = VideoPlayerController.file(
       File(path),
@@ -89,10 +95,17 @@ class _CreationVideoPlayerState extends State<CreationVideoPlayer> {
   }
 
   Future<void> _openExternally() async {
-    final path = SandboxPathResolver.resolveForIo(widget.item.path);
+    final path = SandboxPathResolver.resolveForIo(widget.path);
     try {
       if (path != null &&
-          (await OpenFilex.open(path, type: widget.item.mime)).type ==
+          (await OpenFilex.open(
+                path,
+                type:
+                    widget.item?.mime ??
+                    (widget.path.toLowerCase().endsWith('.mov')
+                        ? 'video/quicktime'
+                        : 'video/mp4'),
+              )).type ==
               ResultType.done) {
         return;
       }
@@ -172,7 +185,7 @@ class _CreationVideoPlayerState extends State<CreationVideoPlayer> {
     final l10n = AppLocalizations.of(context)!;
     return Center(
       child: AspectRatio(
-        aspectRatio: (widget.item.width ?? 16) / (widget.item.height ?? 9),
+        aspectRatio: (widget.item?.width ?? 16) / (widget.item?.height ?? 9),
         child: Stack(
           fit: StackFit.expand,
           alignment: Alignment.center,

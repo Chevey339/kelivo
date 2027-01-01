@@ -818,7 +818,7 @@ class ProviderOAuthService extends ChangeNotifier {
             'oauthServiceTierSessionId': current.oauthCredentials!.sessionId,
           },
           if (provider == OAuthProvider.kimi)
-            'oauthProtocol': kimiOAuthProtocol(row),
+            'apiProtocol': kimiOAuthProtocol(row),
         },
       );
     }
@@ -1045,9 +1045,11 @@ Map<String, dynamic> mergeOAuthModelOverride({
       ? ModelSpecOverride.fromJson(existing)
       : const ModelSpecOverride();
   final nextExtra = <String, dynamic>{...current.extra, ...extra};
+  final protocol = ChatProtocol.parse(nextExtra.remove('apiProtocol'));
   nextExtra.removeWhere((key, _) => _deletedOAuthThinkingKeys.contains(key));
   return current
       .copyWith(
+        apiProtocol: protocol,
         displayName: current.displayName ?? model.displayName,
         type: current.type ?? model.type,
         input: refreshCapabilities ? model.input : current.input ?? model.input,

@@ -946,6 +946,69 @@ void main() {
       },
     );
 
+    testWidgets(
+      '$platform adds comma-separated keywords and keeps regex patterns intact',
+      (tester) async {
+        final provider = await mount(tester, desktop: desktop);
+        final l10n = AppLocalizations.of(
+          tester.element(find.text('Story world')),
+        )!;
+        await tester.tap(find.text('Alpha'));
+        await tester.pumpAndSettle();
+
+        final input = find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.decoration?.hintText == l10n.worldBookEntryKeywordInputHint,
+        );
+        final add = find.byTooltip(l10n.worldBookEntryKeywordAddTooltip);
+        expect(find.text(l10n.worldBookEntryKeywordsHint), findsOneWidget);
+        await tester.ensureVisible(input);
+        await tester.enterText(input, ' dragon, knight， 城堡,,knight ');
+        await tester.pumpAndSettle();
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(find.text('knight'), findsOneWidget);
+        expect(find.text('城堡'), findsOneWidget);
+        expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+
+        await tester.enterText(input, '城堡,forest，海');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.text('forest'), findsOneWidget);
+        expect(find.text('海'), findsOneWidget);
+
+        final regexSwitch = find.descendant(
+          of: find.widgetWithText(Row, l10n.worldBookEntryUseRegexLabel).first,
+          matching: find.byType(IosSwitch),
+        );
+        await tester.ensureVisible(regexSwitch);
+        await tester.tap(regexSwitch);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.worldBookEntryRegexHint), findsOneWidget);
+        const pattern = r'\d{1,3}，次';
+        await tester.ensureVisible(input);
+        await tester.enterText(input, pattern);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.text(pattern), findsOneWidget);
+
+        await tester.tap(find.text(l10n.worldBookSave).last);
+        await tester.pumpAndSettle();
+        await reloadBooks(tester, provider);
+        final entry = provider.books.single.entries.first;
+        expect(entry.useRegex, isTrue);
+        expect(entry.keywords, [
+          'dragon',
+          'knight',
+          '城堡',
+          'forest',
+          '海',
+          pattern,
+        ]);
+      },
+    );
+
     for (final brightness in Brightness.values) {
       testWidgets(
         '$platform ${brightness.name} editor saves timing values without layout errors',

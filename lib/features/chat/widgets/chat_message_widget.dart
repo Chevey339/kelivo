@@ -26,6 +26,7 @@ import 'package:markstream/markstream.dart' show SelectableSpanAdapter;
 import 'tool_permission_widgets.dart';
 import '../../provider/widgets/oauth_message_recovery.dart';
 import 'response_truncation_notice.dart';
+import 'quota_notice.dart';
 import 'dart:async';
 import '../../../core/models/chat_input_data.dart';
 import 'dart:collection';
@@ -91,6 +92,8 @@ import '../controllers/quote_editing_controller.dart' show buildQuoteTextSpan;
 import 'quote_chip.dart';
 import 'quote_source_highlight.dart';
 import 'plain_message_text.dart';
+import 'reasoning_translation.dart';
+import '../controllers/selection_translation_controller.dart';
 import 'quote_source_anchor.dart';
 import 'quote_interaction_scope.dart';
 import 'package:Kelivo/shared/widgets/app_selection_area.dart';
@@ -115,6 +118,7 @@ import '../../../desktop/menu_anchor.dart';
 import '../../../shared/widgets/emoji_text.dart';
 import '../../../utils/platform_utils.dart';
 import '../../home/services/ask_user_interaction_service.dart';
+import '../../home/services/local_tool_labels.dart';
 import '../../home/services/local_tools_service.dart';
 import '../../home/services/tool_approval_service.dart';
 import '../utils/assistant_paragraph_splitter.dart';
@@ -148,6 +152,7 @@ import '../../home/controllers/streaming_content_notifier.dart';
 
 part 'subagent_step.dart';
 part 'app_control_step.dart';
+part 'calendar_approval.dart';
 
 @visibleForTesting
 bool shouldInlineImagePart(ImagePart part) =>
@@ -628,8 +633,10 @@ IconData? _localToolIconFor(String name, Map<String, dynamic> args) {
     LocalToolNames.textToSpeech => Lucide.Volume2,
     LocalToolNames.calculate => Lucide.Calculator,
     LocalToolNames.screenTime => Lucide.Smartphone,
-    LocalToolNames.calendarQuery => Lucide.Calendar,
-    LocalToolNames.calendarCreate => Lucide.CalendarPlus,
+    LocalToolNames.calendarQuery ||
+    LocalToolNames.calendarCreate ||
+    LocalToolNames.calendarUpdate ||
+    LocalToolNames.calendarDelete => localToolIcon(name),
     LocalToolNames.currentLocation => Lucide.MapPin,
     LocalToolNames.phoneControl => Lucide.Smartphone,
     LocalToolNames.browser => LucideIcons.appWindow,
@@ -661,10 +668,10 @@ String? _localToolTitleFor(
     LocalToolNames.textToSpeech => l10n.chatMessageWidgetSpeakingTitle,
     LocalToolNames.calculate => l10n.assistantEditLocalToolCalculateTitle,
     LocalToolNames.screenTime => l10n.assistantEditLocalToolScreenTimeTitle,
-    LocalToolNames.calendarQuery =>
-      l10n.assistantEditLocalToolCalendarQueryTitle,
-    LocalToolNames.calendarCreate =>
-      l10n.assistantEditLocalToolCalendarCreateTitle,
+    LocalToolNames.calendarQuery ||
+    LocalToolNames.calendarCreate ||
+    LocalToolNames.calendarUpdate ||
+    LocalToolNames.calendarDelete => localToolTitle(l10n, name),
     LocalToolNames.currentLocation => l10n.assistantEditLocalToolLocationTitle,
     LocalToolNames.phoneControl => l10n.phoneControlTitle,
     LocalToolNames.browser => browserActionLabel(
@@ -1419,6 +1426,7 @@ class ChatMessageWidget extends StatefulWidget {
   /// Message content, tool interactions and copying use the normal renderer.
   final bool embeddedTranscript;
   final VoidCallback? onRegenerate;
+  final VoidCallback? onSwitchModelAndRetry;
   final VoidCallback? onRetryWithoutImages;
   final VoidCallback? onResend;
   final VoidCallback? onCopy;
@@ -1495,6 +1503,7 @@ class ChatMessageWidget extends StatefulWidget {
     this.showTokenStats = true,
     this.embeddedTranscript = false,
     this.onRegenerate,
+    this.onSwitchModelAndRetry,
     this.onRetryWithoutImages,
     this.onResend,
     this.onCopy,
@@ -3605,9 +3614,17 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
     final enableAssistantMarkdown = context.select<SettingsProvider, bool>(
       (s) => s.enableAssistantMarkdown,
     );
-    final showThinkingCardsSetting = context.select<SettingsProvider, bool>(
-      (s) => s.showThinkingCards,
-    );
+    final (showThinkingCardsSetting, showThinkingTranslation) = context
+        .select<SettingsProvider, (bool, bool)>(
+          (s) => (
+            s.showThinkingCards,
+            s.showThinkingCards && s.showThinkingTranslation,
+          ),
+        );
+    // Only interactive replies have translation actions. Export and embedded
+    // previews also use the timeline, but never send anything from it.
+    final translateThinking =
+        showThinkingTranslation && widget.onTranslate != null;
     final showToolCardsSetting = context.select<SettingsProvider, bool>(
       (s) => s.showToolCards,
     );
@@ -3797,7 +3814,21 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                     toolCallId: tool.providerId,
                     conversationId: widget.message.conversationId,
                   );
-              bool isPending(TimelineToolRef tool) => requestFor(tool) != null;
+              late final approvalKeys = timelineApprovalKeys(
+                approval,
+                context.read<ChatService?>(),
+              );
+              int delegated(TimelineToolRef tool) {
+                if (tool.toolName != Delegation.name) return 0;
+                return delegateApprovalCount(
+                  approvalKeys,
+                  widget.message,
+                  tool.id,
+                );
+              }
+
+              bool isPending(TimelineToolRef tool) =>
+                  requestFor(tool) != null || delegated(tool) > 0;
               final visibleBlocks = _timelineVisibility.project(
                 timelineProjection,
                 imageCallOrdinals: imageOrdinals,
@@ -3953,23 +3984,21 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                                   .ceil();
                     }
                     final steps = block.thinkingSteps;
-                    if (!steps.any(
-                      (step) =>
-                          step.tool?.toolName == LocalToolNames.appControl,
-                    )) {
+                    final collapse =
+                        widget.collapseThinkingSteps ??
+                        context.read<SettingsProvider>().collapseThinkingSteps;
+                    if ((!collapse || steps.length <= 2) &&
+                        approval?.hasPending != true &&
+                        !steps.any(
+                          (step) =>
+                              step.tool?.toolName == LocalToolNames.appControl,
+                        )) {
                       return 8 + 36.0 * steps.length;
                     }
-                    final visible = collapseTimelineSteps(
-                      groupTimelineSteps(steps, isPendingApproval: isPending),
-                      collapseThinkingSteps:
-                          (widget.collapseThinkingSteps ??
-                              context
-                                  .read<SettingsProvider>()
-                                  .collapseThinkingSteps) &&
-                          !steps.any(
-                            (step) =>
-                                step.tool != null && isPending(step.tool!),
-                          ),
+                    final visible = collapseProjectedSteps(
+                      steps,
+                      collapseThinkingSteps: collapse,
+                      isPendingApproval: isPending,
                     );
                     var height = 8.0 + (visible.hasExpandRow ? 36 : 0);
                     for (final step in visible.visibleSteps) {
@@ -3989,6 +4018,18 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                         );
                       } else {
                         height += 36;
+                        if (tool == null) continue;
+                        final count = delegated(tool);
+                        if (count > 0) {
+                          height += estimateDelegateApprovalExtra(
+                            context.read<ChatService>(),
+                            widget.message,
+                            tool.id,
+                            count,
+                          );
+                        } else if (requestFor(tool) != null) {
+                          height += kEstimateApprovalActions;
+                        }
                       }
                     }
                     return height;
@@ -4037,6 +4078,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                     final signature = (
                       streaming,
                       showThinkingCards,
+                      translateThinking,
                       showToolCards,
                       widget.collapseThinkingSteps,
                       blockKey(index),
@@ -4056,6 +4098,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                         effectiveReasoningSegments,
                       ),
                       showThinkingCards: showThinkingCards,
+                      translateThinking: translateThinking,
                       showToolCards: showToolCards,
                       collapseThinkingSteps: widget.collapseThinkingSteps,
                       streaming: streaming,
@@ -4306,6 +4349,20 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
             for (final error
                 in widget.message.parts.whereType<ProviderAuthErrorPart>())
               OAuthMessageRecovery(error: error),
+            for (final failure
+                in widget.message.parts.whereType<ProviderQuotaErrorPart>())
+              QuotaErrorCard(
+                failure: failure,
+                onSwitch:
+                    widget.onSwitchModelAndRetry == null ||
+                        widget.message.isStreaming
+                    ? null
+                    : () => _confirmRegeneration(widget.onSwitchModelAndRetry!),
+                onRetry:
+                    widget.onRegenerate == null || widget.message.isStreaming
+                    ? null
+                    : () => _confirmRegeneration(widget.onRegenerate!),
+              ),
             for (final truncation
                 in widget.message.parts.whereType<ResponseTruncationPart>())
               ResponseTruncationNotice(
@@ -5496,6 +5553,7 @@ class _ChainOfThoughtCard extends StatefulWidget {
     required this.steps,
     required this.message,
     required this.showThinkingCards,
+    required this.translateThinking,
     required this.showToolCards,
     required this.collapseThinkingSteps,
     required this.streaming,
@@ -5506,6 +5564,7 @@ class _ChainOfThoughtCard extends StatefulWidget {
   final ChatMessage message;
   String get conversationId => message.conversationId;
   final bool showThinkingCards;
+  final bool translateThinking;
   final bool showToolCards;
   final bool? collapseThinkingSteps;
   final bool streaming;
@@ -5521,16 +5580,20 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
   @override
   Object get storageId => ('chain', widget.key);
   @override
-  Object saveViewState() => _showAllSteps;
+  Object saveViewState() => (_showAllSteps, _lastFindHit);
   @override
   void restoreViewState(Object value) {
-    _showAllSteps = value as bool;
+    final state = value as (bool, ConversationFindHit?);
+    _showAllSteps = state.$1;
+    _lastFindHit = state.$2;
   }
 
   bool _showAllSteps = false;
+  ConversationFindHit? _lastFindHit;
 
   Object _reasoningStepSignature({
     required ReasoningSegment step,
+    required bool translateThinking,
     required int sourceIndex,
     required bool isFirst,
     required bool isLast,
@@ -5542,6 +5605,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
   }) {
     return (
       'reasoning',
+      translateThinking,
       widget.message.id,
       widget.message.modelId,
       widget.message.timestamp,
@@ -5631,36 +5695,27 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
     final pendingApprovalIds = context.select<ToolApprovalService, _IdSet>((
       approval,
     ) {
-      return _IdSet({
-        if (subtaskChat != null && approval.hasPending)
-          for (final request in approval.pendingRequests)
-            if (subtaskChat
-                    .getConversation(request.conversationId ?? '')
-                    ?.subagent
-                case {
-                  'parent': final String parent,
-                  'message': final String origin,
-                  'call': final String call,
-                }
-                when parent == widget.conversationId &&
-                    origin == widget.message.id &&
-                    ungroupedSteps.any(
-                      (s) =>
-                          s.tool?.toolName == Delegation.name &&
-                          s.tool?.id == call,
-                    ))
-              call,
-        for (final step in ungroupedSteps)
-          if (step.tool != null &&
-              _matchingApprovalRequest(
-                    approval: approval,
-                    conversationId: widget.conversationId,
-                    part: step.tool!,
-                    messageStreaming: widget.message.isStreaming,
-                  ) !=
-                  null)
-            step.tool!.id,
-      });
+      if (!approval.hasPending) return const _IdSet({});
+      final pending = subtaskChat == null
+          ? const <PendingApprovalKey>[]
+          : timelineApprovalKeys(approval, subtaskChat);
+      final ids = <String>{};
+      for (final step in ungroupedSteps) {
+        final part = step.tool;
+        if (part == null) continue;
+        final request = _matchingApprovalRequest(
+          approval: approval,
+          conversationId: widget.conversationId,
+          part: part,
+          messageStreaming: widget.message.isStreaming,
+        );
+        if (request != null ||
+            (part.toolName == Delegation.name &&
+                delegateApprovalCount(pending, widget.message, part.id) > 0)) {
+          ids.add(part.id);
+        }
+      }
+      return _IdSet(ids);
     });
     final filteredSteps = _groupTimelineSteps(
       ungroupedSteps,
@@ -5668,28 +5723,35 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
     );
     final l10n = AppLocalizations.of(context)!;
     final enableAdaptiveWidth =
+        !widget.translateThinking &&
         filteredSteps.isNotEmpty &&
         filteredSteps.every((step) => step.isReasoning) &&
         !filteredSteps.any((step) => step.isReasoning && step.loading);
-    final canCollapse =
-        collapseThinkingSteps &&
-        filteredSteps.length > 2 &&
-        pendingApprovalIds.ids.isEmpty;
     final target = ConversationFindHighlights.of(context)?.current;
     final findStep = target?.part == FindPart.reasoning
         ? filteredSteps.indexWhere(
             (s) => s.isReasoning && s.sourceOrdinal == target!.block,
           )
         : -1;
-    if (findStep >= 0 && findStep < filteredSteps.length - 2) {
+    // Reveal a new match once. A manual collapse keeps the match visible
+    // without forcing the whole chain open again on each rebuild.
+    if (target != _lastFindHit &&
+        findStep >= 0 &&
+        findStep < filteredSteps.length - 2) {
       _showAllSteps = true;
     }
-    final hiddenCount = canCollapse && !_showAllSteps
-        ? filteredSteps.length - 2
-        : 0;
-    final visibleSteps = hiddenCount > 0
-        ? filteredSteps.sublist(hiddenCount)
-        : filteredSteps;
+    _lastFindHit = findStep < 0 ? null : target;
+    final match = findStep >= 0 ? filteredSteps[findStep] : null;
+    final collapsed = collapseTimelineSteps<_TimelineStepData>(
+      filteredSteps,
+      collapseThinkingSteps: collapseThinkingSteps,
+      keepVisible: pendingApprovalIds.ids.isEmpty && match == null
+          ? null
+          : (step) =>
+                step == match || pendingApprovalIds.contains(step.tool?.id),
+    );
+    final hiddenCount = _showAllSteps ? 0 : collapsed.hiddenCount;
+    final visibleSteps = _showAllSteps ? filteredSteps : collapsed.visibleSteps;
     final fillWidth =
         !enableAdaptiveWidth ||
         visibleSteps.any(
@@ -5716,13 +5778,13 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
           onRecoveredAnswer: widget.onRecoveredAnswer,
           child: _ChainOfThoughtActions(
             toggles: [
-              for (final step in filteredSteps) step.reasoning?.onToggle,
+              for (final step in visibleSteps) step.reasoning?.onToggle,
             ],
             child: Column(
               mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (canCollapse)
+                if (collapsed.hasExpandRow)
                   IosCardPress(
                     onTap: () => setState(() => _showAllSteps = !_showAllSteps),
                     borderRadius: BorderRadius.circular(12),
@@ -5770,7 +5832,9 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                     showBrowserPageCards,
                     showToolResultSummary,
                   ),
-                  revealIndex: findStep >= 0 ? findStep - hiddenCount : null,
+                  revealIndex: match == null
+                      ? null
+                      : visibleSteps.indexOf(match),
                   itemCount: visibleSteps.length,
                   structureToken: (visibleSteps.length, hiddenCount),
                   itemKey: (i) {
@@ -5823,19 +5887,27 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                           (visibleSteps[i].tool!.content?.isEmpty ?? true)),
                   itemBuilder: (context, i) {
                     final step = visibleSteps[i];
-                    final sourceIndex = hiddenCount + i;
                     final isFirst = i == 0;
                     final isLast = i == visibleSteps.length - 1;
                     if (step.isReasoning) {
                       final reasoning = step.reasoning!;
                       final hasToggle = reasoning.onToggle != null;
+                      // Inline think tags may remain open at the streaming
+                      // tail without a loading overlay or a finish time.
+                      final canTranslate =
+                          widget.translateThinking &&
+                          !reasoning.loading &&
+                          (!widget.streaming ||
+                              !isLast ||
+                              reasoning.finishedAt != null);
                       return _CachedTimelineStep(
                         key: ValueKey<String>(
                           'reasoning-${step.sourceOrdinal}',
                         ),
                         signature: _reasoningStepSignature(
                           step: reasoning,
-                          sourceIndex: sourceIndex,
+                          translateThinking: canTranslate,
+                          sourceIndex: i,
                           isFirst: isFirst,
                           isLast: isLast,
                           fg: fg,
@@ -5847,7 +5919,8 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                         builder: () => _ChainOfThoughtReasoningStep(
                           message: widget.message,
                           step: reasoning,
-                          sourceIndex: sourceIndex,
+                          translateThinking: canTranslate,
+                          sourceIndex: i,
                           sourceOrdinal: step.sourceOrdinal,
                           isFirst: isFirst,
                           isLast: isLast,
@@ -6038,10 +6111,9 @@ class _TimelineStepShell extends StatelessWidget {
     final headerContent = Row(
       children: [
         const SizedBox(
-          width: _timelineIconColumnWidth,
+          width: timelineStepContentInset,
           height: _timelineIconSize + _timelineStepPaddingV * 2,
         ),
-        const SizedBox(width: _timelineGap),
         Expanded(
           child: Padding(padding: inset, child: label),
         ),
@@ -6312,6 +6384,7 @@ class _TimelineLinePainter extends CustomPainter {
 class _ChainOfThoughtReasoningStep extends StatefulWidget {
   const _ChainOfThoughtReasoningStep({
     required this.message,
+    required this.translateThinking,
     required this.step,
     required this.sourceIndex,
     required this.sourceOrdinal,
@@ -6320,6 +6393,7 @@ class _ChainOfThoughtReasoningStep extends StatefulWidget {
   });
 
   final ChatMessage message;
+  final bool translateThinking;
   final ReasoningSegment step;
   final int sourceIndex;
   final int sourceOrdinal;
@@ -6466,27 +6540,30 @@ class _ChainOfThoughtReasoningStepState
         const <SourceSpan>[];
     final label = ThinkingSheen(
       enabled: widget.step.loading,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        spacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
             l10n.chatMessageWidgetDeepThinking,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
               fontWeight: AppFontWeights.semibold,
               color: fg.strong,
             ),
           ),
-          if (widget.step.startAt != null) ...[
-            const SizedBox(width: 6),
+          if (widget.step.startAt != null)
             ValueListenableBuilder<int>(
               valueListenable: _elapsedTick,
               builder: (context, _, __) => Text(
                 _elapsed(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: fg.medium),
               ),
             ),
-          ],
         ],
       ),
     );
@@ -6576,8 +6653,9 @@ class _ChainOfThoughtReasoningStepState
       content = reasoningContent(display);
     }
 
-    return _TimelineStepShell(
+    Widget step(Widget? action, Widget? translation) => _TimelineStepShell(
       icon: icon,
+      trailingAction: action,
       label: label,
       isFirst: widget.isFirst,
       isLast: widget.isLast,
@@ -6601,9 +6679,33 @@ class _ChainOfThoughtReasoningStepState
         size: 16,
         color: fg.muted,
       ),
-      content: content,
-      contentVisible: state != _ReasoningStepState.collapsed,
+      content: action == null
+          ? content
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ?content,
+                if (content != null && translation != null)
+                  const SizedBox(height: 10),
+                ?translation,
+              ],
+            ),
+      contentVisible: content != null || translation != null,
       expectContent: true,
+    );
+    if (!widget.translateThinking || display.isEmpty) {
+      return step(null, null);
+    }
+    return ReasoningTranslation(
+      stepId: (widget.message.id, widget.sourceOrdinal),
+      source: display,
+      createController: () => SelectionTranslationController.forMessage(
+        context,
+        conversationId: widget.message.conversationId,
+        messageId: widget.message.id,
+        text: display,
+      ),
+      builder: step,
     );
   }
 }
@@ -7668,7 +7770,14 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     final weatherResult = widget.part.toolName == LocalToolNames.weather
         ? WeatherToolResult.tryParse(cleanText)
         : null;
-    final String summaryText = approvalRequest != null
+    final calendarApproval =
+        approvalRequest != null &&
+            CalendarEventChange.handles(approvalRequest.toolName)
+        ? _calendarApproval(context, approvalRequest)
+        : null;
+    final String summaryText = calendarApproval != null
+        ? ''
+        : approvalRequest != null
         ? UnicodeSanitizer.sanitize(_argsSummary(approvalRequest.arguments))
         : cleanText.isNotEmpty
         ? cleanText
@@ -7708,7 +7817,7 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
         : weatherResult != null && !weatherResult.isError
         ? WeatherToolSummary(result: weatherResult, textColor: fg.body)
         : !shouldShowSummary || summaryText.trim().isEmpty
-        ? null
+        ? calendarApproval
         : Text(
             summaryText.trim(),
             maxLines: isPendingApproval ? 2 : 4,

@@ -371,6 +371,7 @@ Future<String?> showCreationTextDialog(
   required String title,
   required TextEditingValue initialValue,
   String? hint,
+  String? helper,
   TextInputType? keyboardType,
   bool Function(String)? isValid,
   String? clearLabel,
@@ -381,6 +382,7 @@ Future<String?> showCreationTextDialog(
     title: title,
     initialValue: initialValue,
     hint: hint,
+    helper: helper,
     keyboardType: keyboardType,
     isValid: isValid,
     clearLabel: clearLabel,
@@ -392,13 +394,14 @@ class _CreationTextForm extends StatefulWidget {
     required this.title,
     required this.initialValue,
     this.hint,
+    this.helper,
     this.keyboardType,
     this.isValid,
     this.clearLabel,
   });
   final String title;
   final TextEditingValue initialValue;
-  final String? hint, clearLabel;
+  final String? hint, helper, clearLabel;
   final TextInputType? keyboardType;
   final bool Function(String)? isValid;
   @override
@@ -445,6 +448,10 @@ class _CreationTextFormState extends State<_CreationTextForm> {
               borderRadius: BorderRadius.circular(10),
             ),
           ),
+          if (widget.helper case final helper?) ...[
+            const SizedBox(height: 8),
+            Text(helper, style: Theme.of(context).textTheme.bodySmall),
+          ],
           const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.end,

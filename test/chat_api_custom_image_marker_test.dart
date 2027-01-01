@@ -1053,7 +1053,10 @@ void main() {
   });
 
   group('ChatApiService Responses API structured media paths', () {
-    for (final uri in ['/tmp/clip.mp4', 'https://example.com/clip.mp4']) {
+    for (final (uri, reason) in const [
+      ('/tmp/clip.mp4', 'does not support video_read'),
+      ('https://example.com/clip.mp4', 'requires a local audio or video file'),
+    ]) {
       test('Responses rejects unsupported video input: $uri', () async {
         await expectLater(
           ChatApiService.sendMessageStream(
@@ -1077,7 +1080,7 @@ void main() {
             isA<UnsupportedError>().having(
               (error) => error.message,
               'message',
-              contains('Responses API does not support video input'),
+              contains(reason),
             ),
           ),
         );
