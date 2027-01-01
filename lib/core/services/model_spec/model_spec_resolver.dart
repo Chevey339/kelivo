@@ -11,6 +11,7 @@ import '../media/fal_model_catalog.dart';
 import '../media/gemini_media_models.dart';
 import '../media/ark_media_models.dart';
 import '../media/replicate_models.dart';
+import '../media/tenstorrent_models.dart';
 import '../media/tokendance_media_protocol.dart';
 import '../media/openrouter_media_catalog.dart';
 import '../../models/media_creation.dart' show MediaMode;
@@ -328,9 +329,8 @@ class ModelSpecResolver {
     final keyMetadata = upstreamId != modelKey
         ? _modelLists.lookup(cfg, modelKey)
         : null;
-    final guessId =
-        isArkMediaHost(Uri.tryParse(cfg.baseUrl)?.host ?? '') ||
-            cfg.id.toLowerCase() == 'bytedance'
+    final host = Uri.tryParse(cfg.baseUrl)?.host ?? '';
+    final guessId = isArkMediaHost(host) || cfg.id.toLowerCase() == 'bytedance'
         ? arkMediaFamily(upstreamId, modelKey, ov.displayName ?? displayName)
         : upstreamId;
     final guess = ModelDefaultsGuesser.guess(guessId);
@@ -438,7 +438,17 @@ class ModelSpecResolver {
     sources[ModelSpecField.dynamicWebSearch] = SpecSource.guess;
     sources[ModelSpecField.remoteImageUrls] = SpecSource.guess;
     sources[ModelSpecField.promptCacheControl] = SpecSource.guess;
-    if (TokenDanceMediaProtocol.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+    if (host == tenstorrentConsoleHost &&
+        tenstorrentImageCapabilities(upstreamId) != null) {
+      base = base.copyWith(
+        type: ModelType.image,
+        input: const [Modality.text, Modality.image],
+        output: const [Modality.image],
+        abilities: const [],
+      );
+      sources[ModelSpecField.type] = SpecSource.vendor;
+    }
+    if (TokenDanceMediaProtocol.isHost(host)) {
       final protocol =
           upstreamMetadata?.mediaProtocol ??
           keyMetadata?.mediaProtocol ??
@@ -480,8 +490,7 @@ class ModelSpecResolver {
     }
     final media =
         upstreamMetadata?.openRouterMedia ?? keyMetadata?.openRouterMedia;
-    if (media != null &&
-        OpenRouterMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+    if (media != null && OpenRouterMediaModel.isHost(host)) {
       final video = media.mode == MediaMode.video;
       final chat = media.fields['chat'] == true;
       final chatInputs = media.fields['chatInputs'];
@@ -516,7 +525,7 @@ class ModelSpecResolver {
       );
       sources[ModelSpecField.type] = SpecSource.vendor;
     }
-    if (ReplicateMediaModel.isHost(Uri.tryParse(cfg.baseUrl)?.host)) {
+    if (ReplicateMediaModel.isHost(host)) {
       final model = ReplicateMediaModel.find(upstreamId);
       if (model != null) {
         final video = model.mode == MediaMode.video;
