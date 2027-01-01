@@ -8671,11 +8671,35 @@ abstract class AppLocalizations {
   /// **'Recognized by API Base URL. The query sends the API key only to {host}.'**
   String providerQuotaHost(String host);
 
-  /// Validation message when a balance request would send credentials outside the configured provider.
+  /// Error in provider quota or balance settings when the API base or query address is invalid or unsafe.
   ///
   /// In en, this message translates to:
-  /// **'Use HTTPS and the same host as the API Base URL.'**
-  String get providerQuotaSameHost;
+  /// **'Check the API Base URL and use a valid HTTPS address for balance queries.'**
+  String get providerQuotaInvalidAddress;
+
+  /// Short status in provider details and next to Check Balance while an external balance gateway awaits approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm external address'**
+  String get providerBalanceGatewayPending;
+
+  /// Confirmation dialog title in custom balance settings before querying an address outside the provider's API origin.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow external balance queries?'**
+  String get providerBalanceGatewayTitle;
+
+  /// Warning in the provider balance confirmation dialog. The origin is the external HTTPS scheme, hostname and optional port that will receive balance requests. Keep it on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'By default, balance checks and automatic refreshes send this provider’s API key to the address below. Only allow this if you trust it.\n\n{origin}'**
+  String providerBalanceGatewayMessage(String origin);
+
+  /// Confirmation button in provider balance settings. Trusts the external address for this provider on this device and checks the balance immediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow and check'**
+  String get providerBalanceGatewayAllow;
 
   /// Action in relay settings to try known usage endpoints once.
   ///

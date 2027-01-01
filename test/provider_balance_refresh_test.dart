@@ -42,6 +42,51 @@ ProviderUsageSnapshot _result(String text) => ProviderUsageSnapshot(
 );
 
 void main() {
+  testWidgets('no automatic balance probes until the gateway is approved', (
+    tester,
+  ) async {
+    final settings = await _settings(tester);
+    final config = settings
+        .getProviderConfig(_provider)
+        .copyWith(balanceApiPath: 'https://gateway.test/balance');
+    await tester.runAsync(() => settings.setProviderConfig(_provider, config));
+    var probes = 0;
+    var queries = 0;
+    final refresh = ProviderBalanceRefresh(
+      settings,
+      hasNetwork: (_) async {
+        probes++;
+        return true;
+      },
+      fetch: (_, {cancelToken}) async {
+        queries++;
+        return _result('8');
+      },
+    );
+    addTearDown(refresh.dispose);
+    final entry = refresh.forProvider(_provider);
+    final detach = entry.attachVisibleBadge();
+    refresh.replyFinished(_provider);
+    await entry.refreshIfStale();
+    await tester.pump(const Duration(minutes: 3));
+    expect((probes, queries), (0, 0));
+    await settings.approveBalanceGateway(config);
+    await entry.query();
+    refresh.replyFinished(_provider);
+    await tester.pump(const Duration(seconds: 1));
+    expect((probes, queries), (1, 2));
+    await tester.runAsync(
+      () => settings.setProviderConfig(
+        _provider,
+        config.copyWith(balanceApiPath: 'https://another.test/balance'),
+      ),
+    );
+    expect(entry.value.usage, isNull);
+    await tester.pump(const Duration(minutes: 3));
+    expect((probes, queries), (1, 2));
+    detach();
+  });
+
   testWidgets(
     'a page of providers bounds concurrent lookups and skips queued hidden entries',
     (tester) async {

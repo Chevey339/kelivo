@@ -8,6 +8,24 @@ enum BalanceMode {
   bool get relay => this == sub2api || this == newApi || this == openAiBilling;
 }
 
+/// Compare the origin shown in the confirmation with the actual HTTP target.
+/// HttpClient treats port zero as the default port, unlike Uri.origin.
+String? balanceOrigin(Uri? uri) {
+  if (uri == null ||
+      (uri.scheme != 'https' && uri.scheme != 'http') ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty) {
+    return null;
+  }
+  try {
+    final port = uri.port;
+    return port > 0 && port <= 65535 ? uri.origin : null;
+  } on FormatException {
+    // Uri.tryParse can defer parsing an overlong port until the first read.
+    return null;
+  }
+}
+
 enum QuotaVendor {
   openCode(
     'OpenCode Go',

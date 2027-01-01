@@ -22,7 +22,9 @@ class StatsQuotaCard extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
     final accounts = {
       for (final cfg in settings.providerConfigs.values)
-        if (cfg.enabled && canQueryUsage(cfg))
+        if (cfg.enabled &&
+            canQueryUsage(cfg) &&
+            !settings.needsBalanceApproval(cfg))
           cfg: settings.balanceRefresh.forProvider(cfg.id),
     };
     if (accounts.isEmpty) return const SizedBox.shrink();

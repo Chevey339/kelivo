@@ -24,6 +24,7 @@ final class BusinessKeyRegistry {
   static const quotaRemainingKey = 'provider_quota_remaining_v1';
   static const balanceRefreshIntervalKey = 'balance_refresh_interval_v1';
   static const balanceRefreshOnReplyKey = 'balance_refresh_on_reply_v1';
+  static const balanceGatewayPrefix = 'balance_gateway_approval_v1_';
   static const appControlReceiptKey = 'app_control_receipt_key_v1';
   static const appControlExplainedPrefix = 'app_control_explained_';
   static const codexClientVersionCacheKey = 'codex_client_version_v1';
@@ -295,6 +296,7 @@ final class BusinessKeyRegistry {
       return BusinessKeyDisposition.providerOrder;
     }
     if (localOnlyKeys.contains(key) ||
+        key.startsWith(balanceGatewayPrefix) ||
         key.startsWith(appControlExplainedPrefix) ||
         key.startsWith('kelivo_update_') ||
         key.startsWith('restore_')) {

@@ -220,6 +220,77 @@ void main() {
   );
 
   test(
+    'only the approved custom HTTPS gateway receives the balance key',
+    () async {
+      final config = _config('https://api.deepseek.com/v1').copyWith(
+        balanceMode: BalanceMode.custom,
+        balanceApiPath: 'https://gateway.test:9443/balance?account=one',
+        balanceResultPath: 'balance',
+        balanceHeaders: const [
+          {'name': 'X-Token', 'value': '{{apiKey}}'},
+          {'name': 'Host', 'value': 'different.test'},
+        ],
+      );
+      final scope = config.balanceGateway!.scope;
+      final sent = <http.Request>[];
+      Future<ProviderUsageSnapshot> query(
+        ProviderConfig c, {
+        String? approval,
+      }) => fetchProviderUsage(
+        c,
+        approvedBalanceScope: approval,
+        clientOverride: MockClient((request) async {
+          sent.add(request);
+          return http.Response('{"balance":10}', 200);
+        }),
+      );
+      final blocked = throwsA(
+        isA<QuotaException>().having(
+          (e) => e.reason,
+          'reason',
+          QuotaFailure.unsafeAddress,
+        ),
+      );
+      await expectLater(query(config), blocked);
+      for (final port in [
+        '0',
+        '-1',
+        '65536',
+        '8O80',
+        '99999999999999999999999999999',
+      ]) {
+        final invalid = config.copyWith(
+          balanceApiPath: 'https://gateway.test:$port/balance',
+        );
+        expect(invalid.balanceGateway, isNull);
+        await expectLater(query(invalid), blocked);
+      }
+      for (final changed in [
+        config.copyWith(id: 'another'),
+        config.copyWith(baseUrl: 'https://other.test'),
+        config.copyWith(balanceApiPath: 'https://other.test:9443/balance'),
+        config.copyWith(balanceApiPath: 'https://gateway.test/balance'),
+        config.copyWith(balanceApiPath: '//gateway.test/balance'),
+        config.copyWith(balanceApiPath: 'http://gateway.test:9443/balance'),
+        config.copyWith(balanceApiPath: 'http://127.0.0.1:9443/balance'),
+        config.copyWith(
+          balanceApiPath: 'https://user@gateway.test:9443/balance',
+        ),
+      ]) {
+        await expectLater(query(changed, approval: scope), blocked);
+      }
+      expect(sent, isEmpty);
+      final result = await query(config, approval: scope);
+      expect(result.balance!.text, '10.00');
+      expect(sent.single.url.toString(), config.balanceApiPath);
+      expect(sent.single.headers['Authorization'], 'Bearer fixture-token');
+      expect(sent.single.headers['X-Token'], 'fixture-token');
+      expect(sent.single.headers['Host'], isNull);
+      expect(sent.single.followRedirects, isFalse);
+    },
+  );
+
+  test(
     'Old custom queries survive, old defaults become automatic and explicit off sticks',
     () {
       final legacy = _config(_go).toJson()..remove('balanceMode');

@@ -4835,8 +4835,23 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get providerQuotaSameHost =>
-      'HTTPS kullanın ve alan adı API Base URL ile aynı olsun.';
+  String get providerQuotaInvalidAddress =>
+      'API Temel URL\'sini kontrol edin ve bakiye sorguları için geçerli bir HTTPS adresi kullanın.';
+
+  @override
+  String get providerBalanceGatewayPending => 'Harici adresi onaylayın';
+
+  @override
+  String get providerBalanceGatewayTitle =>
+      'Harici bakiye sorgularına izin verilsin mi?';
+
+  @override
+  String providerBalanceGatewayMessage(String origin) {
+    return 'Varsayılan olarak, bakiye kontrolleri ve otomatik yenilemeler bu sağlayıcının API anahtarını aşağıdaki adrese gönderir. Yalnızca bu adrese güveniyorsanız izin verin.\n\n$origin';
+  }
+
+  @override
+  String get providerBalanceGatewayAllow => 'İzin ver ve sorgula';
 
   @override
   String get providerQuotaDetect => 'Bir kez algıla';

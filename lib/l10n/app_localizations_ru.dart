@@ -4864,8 +4864,23 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get providerQuotaSameHost =>
-      'Используйте HTTPS и тот же хост, что и в API Base URL.';
+  String get providerQuotaInvalidAddress =>
+      'Проверьте API Base URL и используйте действительный HTTPS-адрес для запросов баланса.';
+
+  @override
+  String get providerBalanceGatewayPending => 'Подтвердите внешний адрес';
+
+  @override
+  String get providerBalanceGatewayTitle =>
+      'Разрешить запросы баланса по внешнему адресу?';
+
+  @override
+  String providerBalanceGatewayMessage(String origin) {
+    return 'По умолчанию при проверке баланса и автоматическом обновлении API-ключ этого провайдера отправляется на указанный ниже адрес. Разрешайте это, только если доверяете ему.\n\n$origin';
+  }
+
+  @override
+  String get providerBalanceGatewayAllow => 'Разрешить и проверить';
 
   @override
   String get providerQuotaDetect => 'Проверить один раз';

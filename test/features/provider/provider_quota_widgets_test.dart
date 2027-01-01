@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:clock/clock.dart';
 import 'package:Kelivo/core/models/message_part.dart';
 import 'package:Kelivo/core/models/provider_usage.dart';
@@ -17,6 +19,16 @@ import 'package:provider/provider.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../support/business_test_harness.dart';
+
+class _BalanceRequests extends HttpOverrides {
+  int count = 0;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    count++;
+    throw const HttpException('Intercepted balance query');
+  }
+}
 
 const _badge = ProviderBalanceBadge(
   providerKey: 'go',
@@ -106,6 +118,80 @@ Future<SettingsProvider> _mount(
 }
 
 void main() {
+  testWidgets(
+    'external balance queries require confirmation of the current origin',
+    (tester) async {
+      final requests = _BalanceRequests();
+      final old = HttpOverrides.current;
+      HttpOverrides.global = requests;
+      addTearDown(() => HttpOverrides.global = old);
+      final settings = await _mount(
+        tester,
+        const ProviderBalanceForm(
+          providerKey: 'go',
+          providerDisplayName: 'OpenCode Go',
+        ),
+        width: 340,
+      );
+      ProviderConfig current() => settings.getProviderConfig('go');
+      await settings.setProviderConfig(
+        'go',
+        current().copyWith(balanceMode: BalanceMode.custom),
+      );
+      await tester.pump();
+      final path = find.byKey(const ValueKey('provider-balance-api-path'));
+      Future<void> tap(String label) async {
+        final target = find.text(label);
+        await tester.ensureVisible(target);
+        await tester.pump();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.enterText(
+        path,
+        'https://gateway.test:9443/account?private=value',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('需确认外部地址'), findsOneWidget);
+      expect(find.text('允许并查询'), findsNothing);
+      await tap('查询余额');
+      final warning = tester.widget<Text>(find.textContaining('以下地址')).data!;
+      expect(warning, endsWith('https://gateway.test:9443'));
+      expect(warning, isNot(contains('private')));
+      expect(warning, isNot(contains('fixture-token')));
+      await tap('取消');
+      expect(settings.needsBalanceApproval(current()), isTrue);
+      expect(requests.count, 0);
+      expect(settings.balanceRefresh.forProvider('go').value.error, isNull);
+      await tap('查询余额');
+      await tap('允许并查询');
+      expect(requests.count, 1);
+      expect(settings.needsBalanceApproval(current()), isFalse);
+      expect(find.text('需确认外部地址'), findsNothing);
+      await tap('查询余额');
+      expect(find.text('允许并查询'), findsNothing);
+      expect(requests.count, 2);
+
+      await tester.enterText(path, 'https://other.test/balance');
+      await tester.pumpAndSettle();
+      await tap('查询余额');
+      expect(find.textContaining('以下地址'), findsOneWidget);
+      await settings.setProviderConfig(
+        'go',
+        current().copyWith(balanceApiPath: 'https://changed.test/balance'),
+      );
+      await tap('允许并查询');
+      expect(requests.count, 2);
+      expect(settings.needsBalanceApproval(current()), isTrue);
+      expect(settings.balanceRefresh.forProvider('go').value.error, isNull);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets(
     'stats place a low balance before a healthy subscription and keep the Grok advisory',
     (tester) async {

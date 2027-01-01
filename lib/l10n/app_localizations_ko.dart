@@ -4677,8 +4677,22 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get providerQuotaSameHost =>
-      'HTTPS를 사용하고, 도메인은 API Base URL과 같아야 합니다.';
+  String get providerQuotaInvalidAddress =>
+      'API Base URL을 확인하고 잔액 조회에는 유효한 HTTPS 주소를 사용하세요.';
+
+  @override
+  String get providerBalanceGatewayPending => '외부 주소 확인 필요';
+
+  @override
+  String get providerBalanceGatewayTitle => '외부 잔액 조회를 허용하시겠습니까?';
+
+  @override
+  String providerBalanceGatewayMessage(String origin) {
+    return '기본적으로 잔액 조회 및 자동 새로 고침 시 이 공급자의 API 키가 아래 주소로 전송됩니다. 신뢰하는 경우에만 허용하세요.\n\n$origin';
+  }
+
+  @override
+  String get providerBalanceGatewayAllow => '허용하고 조회';
 
   @override
   String get providerQuotaDetect => '한 번 감지';

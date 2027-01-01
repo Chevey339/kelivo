@@ -4800,8 +4800,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get providerQuotaSameHost =>
-      'Use HTTPS and the same host as the API Base URL.';
+  String get providerQuotaInvalidAddress =>
+      'Check the API Base URL and use a valid HTTPS address for balance queries.';
+
+  @override
+  String get providerBalanceGatewayPending => 'Confirm external address';
+
+  @override
+  String get providerBalanceGatewayTitle => 'Allow external balance queries?';
+
+  @override
+  String providerBalanceGatewayMessage(String origin) {
+    return 'By default, balance checks and automatic refreshes send this provider’s API key to the address below. Only allow this if you trust it.\n\n$origin';
+  }
+
+  @override
+  String get providerBalanceGatewayAllow => 'Allow and check';
 
   @override
   String get providerQuotaDetect => 'Detect once';

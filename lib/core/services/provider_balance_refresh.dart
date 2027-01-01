@@ -31,7 +31,13 @@ class ProviderBalanceRefresh {
     fetch,
     @visibleForTesting
     Future<bool> Function(ProviderConfig) hasNetwork = _hasNetwork,
-  }) : _fetch = fetch ?? fetchProviderUsage,
+  }) : _fetch =
+           fetch ??
+           ((config, {cancelToken}) => fetchProviderUsage(
+             config,
+             cancelToken: cancelToken,
+             approvedBalanceScope: _settings.approvedBalanceScope(config),
+           )),
        _networkAvailable = hasNetwork {
     _settings.addListener(_syncSettings);
     _lifecycle = AppLifecycleListener(
@@ -124,6 +130,8 @@ class ProviderBalanceRefresh {
     } on FormatException {
       return true;
     } on ProviderBalanceException {
+      return true;
+    } on QuotaException {
       return true;
     }
     final connectivity = await Connectivity().checkConnectivity();
@@ -275,6 +283,7 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
         !_config.enabled ||
         !canQueryUsage(_config) ||
         _visibleBadges == 0 ||
+        _owner._settings.needsBalanceApproval(_config) ||
         !_owner._appVisible ||
         _inFlight != null ||
         _checkingNetwork) {
@@ -378,6 +387,7 @@ class ProviderBalanceEntry extends ValueNotifier<ProviderBalanceSnapshot> {
     if (!_owner._appVisible ||
         _disposed ||
         !canQueryUsage(_config) ||
+        _owner._settings.needsBalanceApproval(_config) ||
         (_retryAt?.isAfter(clock.now()) ?? false) ||
         at != null && clock.now().difference(at) < const Duration(minutes: 1)) {
       return;

@@ -18,9 +18,9 @@ import '../../../shared/widgets/snackbar.dart';
 import '../../../utils/platform_utils.dart';
 import '../../settings/widgets/custom_theme_widgets.dart';
 import '../widgets/provider_balance_badge.dart';
+import '../widgets/provider_balance_confirmation.dart';
 import '../widgets/provider_balance_refresh_settings.dart';
 import '../widgets/provider_balance_request_editor.dart';
-import '../widgets/provider_balance_reset_button.dart';
 
 Future<void> openBalanceSettings(
   BuildContext context,
@@ -449,30 +449,24 @@ class _ProviderBalanceFormState extends State<ProviderBalanceForm> {
     );
   }
 
-  Future<void> _saveBalance({bool resetRefresh = false}) async {
+  Future<ProviderConfig> _saveBalance({bool resetRefresh = false}) async {
     final settings = context.read<SettingsProvider>();
-    final old = settings.getProviderConfig(
-      widget.providerKey,
-      defaultName: widget.providerDisplayName,
+    final old = _current(settings);
+    final saved = old.copyWith(
+      balanceDisabled: false,
+      balanceMode: resetRefresh
+          ? ProviderConfig.defaultsFor(widget.providerKey).balanceMode
+          : BalanceMode.custom,
+      balanceApiPath: _balanceApiPathCtrl.text.trim(),
+      balanceResultPath: _balanceResultPathCtrl.text.trim(),
+      balanceMethod: _balanceMethod,
+      balanceHeaders: _balanceHeaders,
+      balanceBody: _balanceBodyCtrl.text,
+      balanceRefreshInterval: resetRefresh ? null : old.balanceRefreshInterval,
+      balanceRefreshOnReply: resetRefresh ? null : old.balanceRefreshOnReply,
     );
-    await settings.setProviderConfig(
-      widget.providerKey,
-      old.copyWith(
-        balanceDisabled: false,
-        balanceMode: resetRefresh
-            ? ProviderConfig.defaultsFor(widget.providerKey).balanceMode
-            : BalanceMode.custom,
-        balanceApiPath: _balanceApiPathCtrl.text.trim(),
-        balanceResultPath: _balanceResultPathCtrl.text.trim(),
-        balanceMethod: _balanceMethod,
-        balanceHeaders: _balanceHeaders,
-        balanceBody: _balanceBodyCtrl.text,
-        balanceRefreshInterval: resetRefresh
-            ? null
-            : old.balanceRefreshInterval,
-        balanceRefreshOnReply: resetRefresh ? null : old.balanceRefreshOnReply,
-      ),
-    );
+    await settings.setProviderConfig(widget.providerKey, saved);
+    return saved;
   }
 
   Future<void> _queryBalance() async {
@@ -481,8 +475,24 @@ class _ProviderBalanceFormState extends State<ProviderBalanceForm> {
     final settings = context.read<SettingsProvider>();
     setState(() => _balanceLoading = true);
     try {
-      await _saveBalance();
-      if (!pageContext.mounted) return;
+      final config = await _saveBalance();
+      if (!pageContext.mounted || !identical(config, _current(settings))) {
+        return;
+      }
+      if (settings.needsBalanceApproval(config)) {
+        final l = AppLocalizations.of(pageContext)!;
+        final confirmed = await showBalanceConfirmation(
+          pageContext,
+          title: l.providerBalanceGatewayTitle,
+          message: l.providerBalanceGatewayMessage(
+            config.balanceGateway!.origin,
+          ),
+          confirmLabel: l.providerBalanceGatewayAllow,
+        );
+        if (!confirmed || !pageContext.mounted) return;
+        final approved = await settings.approveBalanceGateway(config);
+        if (!approved || !pageContext.mounted) return;
+      }
       final value = await settings.balanceRefresh
           .forProvider(widget.providerKey)
           .query();

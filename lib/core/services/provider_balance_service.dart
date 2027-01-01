@@ -173,25 +173,28 @@ class ProviderBalanceService {
   static Future<String> fetchBalance(
     ProviderConfig config, {
     CancelToken? cancelToken,
+    String? approvedBalanceScope,
+    http.Client? clientOverride,
   }) async {
     if (!config.balanceEnabled || config.balanceMode != BalanceMode.custom) {
       throw const ProviderBalanceException('Balance query is disabled');
     }
 
     final uri = balanceUri(config);
-    final base = Uri.tryParse(config.baseUrl);
+    final base = balanceOrigin(Uri.tryParse(config.baseUrl));
+    final origin = balanceOrigin(uri);
+    final gateway = config.balanceGateway;
+    final approved =
+        gateway != null &&
+        gateway.scope == approvedBalanceScope &&
+        origin == gateway.origin;
     final local =
         uri.host == 'localhost' ||
         InternetAddress.tryParse(uri.host)?.isLoopback == true;
     if (base == null ||
-        !base.hasAuthority ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        !(uri.scheme == 'https' || local && uri.scheme == 'http') ||
-        (!config.usesOfficialFalQueue &&
-            (base.scheme != uri.scheme ||
-                base.host != uri.host ||
-                base.port != uri.port))) {
+        origin == null ||
+        (uri.scheme != 'https' && !local) ||
+        (base != origin && !config.usesOfficialFalQueue && !approved)) {
       throw const QuotaException(QuotaFailure.unsafeAddress);
     }
     final method = config.isFal ? 'GET' : config.balanceMethod;
@@ -201,11 +204,13 @@ class ProviderBalanceService {
       );
     }
     // Custom balance payloads can contain credentials under arbitrary names.
-    final client = providerHttpClient(
-      config,
-      cancelToken: cancelToken,
-      logMode: HttpLogMode.disabled,
-    );
+    final client =
+        clientOverride ??
+        providerHttpClient(
+          config,
+          cancelToken: cancelToken,
+          logMode: HttpLogMode.disabled,
+        );
     try {
       final apiKey = effectiveApiKey(config);
       final request = http.Request(method, uri)..followRedirects = false;
@@ -274,8 +279,12 @@ class ProviderBalanceService {
     if (apiPath.isEmpty) {
       throw const ProviderBalanceException('Balance API path is empty');
     }
-    final absolute = Uri.tryParse(apiPath);
-    if (absolute != null && absolute.hasScheme) return absolute;
+    final address = Uri.tryParse(apiPath);
+    // Never turn a malformed gateway URL into a path on the provider.
+    if (address == null || (address.hasAuthority && !address.hasScheme)) {
+      throw const QuotaException(QuotaFailure.unsafeAddress);
+    }
+    if (address.hasScheme) return address;
 
     final base = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)

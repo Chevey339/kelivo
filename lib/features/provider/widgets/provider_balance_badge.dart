@@ -34,7 +34,7 @@ String quotaError(BuildContext context, Object error) {
     QuotaFailure.forbidden => l.oauthPermissionDenied,
     QuotaFailure.offline => l.providerQuotaOffline,
     QuotaFailure.invalidResponse => l.providerQuotaInvalidResponse,
-    QuotaFailure.unsafeAddress => l.providerQuotaSameHost,
+    QuotaFailure.unsafeAddress => l.providerQuotaInvalidAddress,
     QuotaFailure.noApi => l.providerQuotaNoApi,
   };
 }
@@ -314,6 +314,14 @@ class ProviderBalanceBadge extends StatelessWidget {
       ),
       onTap: edit,
     );
+    if (config.balanceEnabled && settings.needsBalanceApproval(config)) {
+      final pending = Text(
+        l.providerBalanceGatewayPending,
+        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+      );
+      if (layout == ProviderBalanceLayout.detail) return line(pending);
+      return showManualResultWhenDisabled ? pending : const SizedBox.shrink();
+    }
     if (!canQueryUsage(config) ||
         (!config.enabled && !showManualResultWhenDisabled)) {
       if (layout != ProviderBalanceLayout.detail) {

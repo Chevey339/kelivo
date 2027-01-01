@@ -1704,7 +1704,18 @@
       }
     }
   },
-  "providerQuotaSameHost": "请使用 HTTPS，域名需与 API Base URL 一致。",
+  "providerQuotaInvalidAddress": "请检查 API Base URL，并使用有效的 HTTPS 地址查询余额。",
+  "providerBalanceGatewayPending": "需确认外部地址",
+  "providerBalanceGatewayTitle": "允许向外部地址查询余额？",
+  "providerBalanceGatewayMessage": "查询余额和自动刷新时，默认会将此供应商的 API Key 发给以下地址。请仅在信任该地址时允许。\n\n{origin}",
+  "@providerBalanceGatewayMessage": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "providerBalanceGatewayAllow": "允许并查询",
   "providerQuotaDetect": "检测一次",
   "providerQuotaUnknown": "还不知道这个中转站能不能查",
   "providerQuotaRelay": "数字由中转站提供，以它的后台为准。",

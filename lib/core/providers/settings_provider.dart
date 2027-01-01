@@ -703,6 +703,49 @@ class SettingsProvider extends ChangeNotifier {
   bool balanceRefreshOnReplyFor(ProviderConfig config) =>
       config.balanceRefreshOnReply ?? _balanceRefreshOnReply;
 
+  // A provider import or restored backup must never grant permission to
+  // forward its credentials. Keep one approved origin pair per device/provider.
+  SharedPreferences? _devicePreferences;
+
+  String _balanceApprovalKey(String id) =>
+      '${BusinessKeyRegistry.balanceGatewayPrefix}$id';
+
+  String? approvedBalanceScope(ProviderConfig config) {
+    final gateway = config.balanceGateway;
+    if (gateway == null || !identical(_providerConfigs[config.id], config)) {
+      return null;
+    }
+    final saved = _devicePreferences?.get(_balanceApprovalKey(config.id));
+    return saved == gateway.scope ? gateway.scope : null;
+  }
+
+  bool needsBalanceApproval(ProviderConfig config) =>
+      config.balanceGateway != null && approvedBalanceScope(config) == null;
+
+  Future<bool> approveBalanceGateway(ProviderConfig config) async {
+    final gateway = config.balanceGateway;
+    final prefs = _devicePreferences;
+    if (gateway == null ||
+        prefs == null ||
+        !identical(_providerConfigs[config.id], config)) {
+      return false;
+    }
+    await prefs.setString(_balanceApprovalKey(config.id), gateway.scope);
+    if (!identical(_providerConfigs[config.id], config)) return false;
+    if (hasListeners) notifyListeners();
+    return true;
+  }
+
+  Future<bool>? _revokeBalanceApproval(String id) {
+    final prefs = _devicePreferences;
+    final key = _balanceApprovalKey(id);
+    final saved = prefs?.get(key);
+    if (saved == null || saved == _providerConfigs[id]?.balanceGateway?.scope) {
+      return null;
+    }
+    return prefs!.remove(key);
+  }
+
   void refreshBalanceAfterReply(String providerKey) {
     final config = getProviderConfig(providerKey);
     if (config.enabled &&
@@ -853,6 +896,7 @@ class SettingsProvider extends ChangeNotifier {
     final prefs = _preferences;
     await prefs.load();
     final localPreferences = await SharedPreferences.getInstance();
+    _devicePreferences = localPreferences;
     await OllamaModelService.instance.ensureLoaded();
     await ModelListMetadataCache.instance.ensureLoaded();
     _providersOrder = prefs.getStringList(_providersOrderKey) ?? [];
@@ -882,8 +926,8 @@ class SettingsProvider extends ChangeNotifier {
       try {
         final raw = jsonDecode(cfgStr) as Map<String, dynamic>;
         _providerConfigs = raw.map(
-          (k, v) =>
-              MapEntry(k, ProviderConfig.fromJson(v as Map<String, dynamic>)),
+          (key, data) =>
+              MapEntry(key, _storedProvider(key, data as Map<String, dynamic>)),
         );
       } catch (e, st) {
         assert(() {
@@ -891,6 +935,14 @@ class SettingsProvider extends ChangeNotifier {
           debugPrint('$st');
           return true;
         }());
+      }
+    }
+
+    // Restoring a backup can replace or delete providers outside the setters.
+    const prefix = BusinessKeyRegistry.balanceGatewayPrefix;
+    for (final key in localPreferences.getKeys()) {
+      if (key.startsWith(prefix)) {
+        await _revokeBalanceApproval(key.substring(prefix.length));
       }
     }
 
@@ -3981,13 +4033,27 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
+  // The storage key owns the provider and its device permissions. An imported
+  // payload can omit its own id or contain a different provider's id.
+  static ProviderConfig _storedProvider(String key, Map<String, dynamic> data) {
+    data['id'] = key;
+    return ProviderConfig.fromJson(data);
+  }
+
   Future<void> setProviderConfig(String key, ProviderConfig config) async {
+    if (config.id != key) config = config.copyWith(id: key);
     _pendingProviderSaves++;
     _providerConfigs[key] = config;
+    final removal = _revokeBalanceApproval(key);
     notifyListeners();
     try {
       final map = _providerConfigs.map((k, v) => MapEntry(k, v.toJson()));
-      await _preferences.setString(_providerConfigsKey, jsonEncode(map));
+      final save = _preferences.setString(_providerConfigsKey, jsonEncode(map));
+      if (removal == null) {
+        await save;
+      } else {
+        await Future.wait([removal, save]);
+      }
     } catch (_) {
       if (identical(_providerConfigs[key], config)) {
         _failedProviderSaves[key] = config;
@@ -4005,7 +4071,7 @@ class SettingsProvider extends ChangeNotifier {
           if (!identical(_providerConfigs[failed.key], failed.value)) continue;
           final entry = saved[failed.key];
           if (entry is Map<String, dynamic>) {
-            _providerConfigs[failed.key] = ProviderConfig.fromJson(entry);
+            _providerConfigs[failed.key] = _storedProvider(failed.key, entry);
           } else {
             _providerConfigs.remove(failed.key);
           }
@@ -4389,6 +4455,8 @@ class SettingsProvider extends ChangeNotifier {
     final removed = _providerConfigs.remove(key);
     _balanceRefresh?.remove(key);
     if (removed == null) return;
+    final removal = _revokeBalanceApproval(key);
+    if (removal != null) await removal;
     final clearMetadata = ModelListMetadataCache.instance.clearProvider(
       removed.id,
     );
@@ -8273,6 +8341,19 @@ class ProviderConfig {
       !balanceDisabled &&
       (balanceMode != BalanceMode.automatic || isOAuth || quotaVendor != null);
   final String? balanceApiPath;
+  late final ({String origin, String scope})? balanceGateway =
+      _balanceGateway();
+
+  ({String origin, String scope})? _balanceGateway() {
+    if (balanceMode != BalanceMode.custom || isOAuth || isFal) return null;
+    final target = Uri.tryParse(balanceApiPath?.trim() ?? '');
+    if (target?.scheme != 'https') return null;
+    final origin = balanceOrigin(target);
+    final source = balanceOrigin(Uri.tryParse(baseUrl));
+    if (origin == null || source == null || source == origin) return null;
+    return (origin: origin, scope: jsonEncode([id, source, origin]));
+  }
+
   final String? balanceResultPath;
   final String balanceMethod;
   final List<Map<String, String>> balanceHeaders;

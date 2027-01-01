@@ -79,6 +79,7 @@ ProviderUsageSnapshot parseVendorUsage(
 Future<ProviderUsageSnapshot> fetchProviderUsage(
   ProviderConfig config, {
   CancelToken? cancelToken,
+  String? approvedBalanceScope,
   @visibleForTesting http.Client? clientOverride,
 }) async {
   if (!canQueryUsage(config)) {
@@ -89,6 +90,8 @@ Future<ProviderUsageSnapshot> fetchProviderUsage(
     final text = await ProviderBalanceService.fetchBalance(
       config,
       cancelToken: cancelToken,
+      approvedBalanceScope: approvedBalanceScope,
+      clientOverride: clientOverride,
     );
     return ProviderUsageSnapshot(
       balance: ProviderBalance.custom(text),

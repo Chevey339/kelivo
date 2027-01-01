@@ -2567,9 +2567,30 @@
     },
     "description": "Provider settings privacy hint. host is the fixed HTTPS host receiving the query."
   },
-  "providerQuotaSameHost": "Use HTTPS and the same host as the API Base URL.",
-  "@providerQuotaSameHost": {
-    "description": "Validation message when a balance request would send credentials outside the configured provider."
+  "providerQuotaInvalidAddress": "Check the API Base URL and use a valid HTTPS address for balance queries.",
+  "@providerQuotaInvalidAddress": {
+    "description": "Error in provider quota or balance settings when the API base or query address is invalid or unsafe."
+  },
+  "providerBalanceGatewayPending": "Confirm external address",
+  "@providerBalanceGatewayPending": {
+    "description": "Short status in provider details and next to Check Balance while an external balance gateway awaits approval."
+  },
+  "providerBalanceGatewayTitle": "Allow external balance queries?",
+  "@providerBalanceGatewayTitle": {
+    "description": "Confirmation dialog title in custom balance settings before querying an address outside the provider's API origin."
+  },
+  "providerBalanceGatewayMessage": "By default, balance checks and automatic refreshes send this provider’s API key to the address below. Only allow this if you trust it.\n\n{origin}",
+  "@providerBalanceGatewayMessage": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    },
+    "description": "Warning in the provider balance confirmation dialog. The origin is the external HTTPS scheme, hostname and optional port that will receive balance requests. Keep it on its own line."
+  },
+  "providerBalanceGatewayAllow": "Allow and check",
+  "@providerBalanceGatewayAllow": {
+    "description": "Confirmation button in provider balance settings. Trusts the external address for this provider on this device and checks the balance immediately."
   },
   "providerQuotaDetect": "Detect once",
   "@providerQuotaDetect": {

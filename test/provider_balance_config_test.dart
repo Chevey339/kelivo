@@ -10,6 +10,105 @@ import 'support/business_test_harness.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
+    'gateway approval is local, per provider and cleared on origin change',
+    () async {
+      final harness = await createBusinessTestHarness();
+      final settings = SettingsProvider(harness.preferences);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      final config = ProviderConfig.defaultsFor('DeepSeek').copyWith(
+        balanceMode: BalanceMode.custom,
+        balanceApiPath: 'https://Gateway.test:443/balance?private=value',
+      );
+      await settings.setProviderConfig(config.id, config);
+      expect(settings.needsBalanceApproval(config), isTrue);
+      final gateway = config.balanceGateway!;
+      expect(gateway.origin, 'https://gateway.test');
+      expect(gateway.scope, isNot(contains('private')));
+      expect(await settings.approveBalanceGateway(config), isTrue);
+      expect(settings.needsBalanceApproval(config), isFalse);
+      expect(
+        settings.needsBalanceApproval(config.copyWith(id: 'another')),
+        isTrue,
+      );
+      final reloaded = SettingsProvider(
+        BusinessPreferences(harness.repository),
+      );
+      addTearDown(reloaded.dispose);
+      await reloaded.loaded;
+      final saved = reloaded.getProviderConfig(config.id);
+      expect(reloaded.needsBalanceApproval(saved), isFalse);
+      final key = '${BusinessKeyRegistry.balanceGatewayPrefix}${config.id}';
+      final snapshot = BusinessSettingsRouter.normalizeAndRoute({
+        key: gateway.scope,
+        'provider_configs_v1': jsonEncode({config.id: config.toJson()}),
+      });
+      expect(
+        BusinessSettingsRouter.exportSnapshot(snapshot),
+        isNot(contains(key)),
+      );
+      final pathOnly = saved.copyWith(
+        balanceApiPath: 'https://gateway.test/v2',
+      );
+      await reloaded.setProviderConfig(config.id, pathOnly);
+      expect(reloaded.needsBalanceApproval(pathOnly), isFalse);
+      final changed = pathOnly.copyWith(
+        balanceApiPath: 'https://gateway.test:8443/v2',
+      );
+      await reloaded.setProviderConfig(config.id, changed);
+      expect(reloaded.needsBalanceApproval(changed), isTrue);
+      expect(await reloaded.approveBalanceGateway(pathOnly), isFalse);
+      await reloaded.setProviderConfig(config.id, pathOnly);
+      expect(reloaded.needsBalanceApproval(pathOnly), isTrue);
+      await reloaded.approveBalanceGateway(pathOnly);
+      await reloaded.removeProviderConfig(config.id);
+      expect(reloaded.needsBalanceApproval(pathOnly), isTrue);
+    },
+  );
+
+  test(
+    'restoring providers cannot borrow another provider’s approval or revive an old one',
+    () async {
+      final a = ProviderConfig.defaultsFor('A').copyWith(
+        balanceMode: BalanceMode.custom,
+        balanceApiPath: 'https://gateway.test/account',
+      );
+      final b = a.copyWith(id: 'B', balanceApiPath: 'https://previous.test');
+      final harness = await createBusinessTestHarness(
+        initial: {
+          'provider_configs_v1': jsonEncode({
+            'A': a.toJson(),
+            'B': a.toJson(),
+            'C': a.toJson()..remove('id'),
+          }),
+        },
+        localInitial: {
+          '${BusinessKeyRegistry.balanceGatewayPrefix}A':
+              a.balanceGateway!.scope,
+          '${BusinessKeyRegistry.balanceGatewayPrefix}B':
+              b.balanceGateway!.scope,
+        },
+      );
+      final settings = SettingsProvider(harness.preferences);
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      expect(
+        settings.needsBalanceApproval(settings.getProviderConfig('A')),
+        isFalse,
+      );
+      expect(
+        settings.needsBalanceApproval(settings.getProviderConfig('B')),
+        isTrue,
+      );
+      final c = settings.getProviderConfig('C');
+      expect(settings.needsBalanceApproval(c), isTrue);
+      expect(await settings.approveBalanceGateway(c), isTrue);
+      await settings.setProviderConfig('B', b);
+      expect(settings.needsBalanceApproval(b), isTrue);
+    },
+  );
+
+  test(
     'the shared display preference persists and is validated in backups',
     () async {
       final harness = await createBusinessTestHarness();
