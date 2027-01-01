@@ -3753,6 +3753,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                                       ? widget.assistantName!.trim()
                                       : _assistantNameFallback())
                                 : modelDisplayName,
+                            maxLines: widget.useAssistantName ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
