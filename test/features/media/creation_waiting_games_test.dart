@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:clock/clock.dart';
 import 'package:Kelivo/core/database/app_database.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/features/media/models/creation_waiting_games.dart';
@@ -14,19 +15,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
-GenerationBatchRow _batch(String id, {DateTime? createdAt}) =>
-    GenerationBatchRow(
-      id: id,
-      providerId: 'provider',
-      modelId: 'model',
-      mode: MediaMode.image,
-      prompt: 'A landscape',
-      paramsJson: '{}',
-      referencesJson: '[]',
-      status: GenerationStatus.running,
-      source: GenerationSource.workbench,
-      createdAt: createdAt ?? DateTime(2026),
-    );
+GenerationBatchRow _batch(
+  String id, {
+  DateTime? createdAt,
+  DateTime? startedAt,
+}) => GenerationBatchRow(
+  id: id,
+  providerId: 'provider',
+  modelId: 'model',
+  mode: MediaMode.image,
+  prompt: 'A landscape',
+  paramsJson: '{}',
+  referencesJson: '[]',
+  status: GenerationStatus.running,
+  source: GenerationSource.workbench,
+  createdAt: createdAt ?? DateTime(2026),
+  startedAt: startedAt,
+);
 
 void _step(CreationSnakeGame game) =>
     game.advance((game.stepMilliseconds + 1) / 1000);
@@ -47,6 +52,7 @@ Widget _card(
   int ordinal, {
   Widget? result,
   String? preview,
+  double? progress,
 }) => SizedBox(
   width: 250,
   height: 225,
@@ -56,6 +62,7 @@ Widget _card(
     ordinal: ordinal,
     result: result,
     preview: preview,
+    progress: progress,
   ),
 );
 
@@ -180,6 +187,67 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the dot field batches round points and updates its grid on resize',
+    (tester) async {
+      const board = Size(460, 220);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox.fromSize(
+              size: board,
+              child: const CreationDotField(progress: .99),
+            ),
+          ),
+        ),
+      );
+      final field = find.byType(CreationDotField);
+      final painter = tester
+          .widget<CustomPaint>(
+            find.descendant(of: field, matching: find.byType(CustomPaint)),
+          )
+          .painter!;
+      List<RecordedInvocation> paint(Size size) {
+        final canvas = TestRecordingCanvas();
+        painter.paint(canvas, size);
+        return canvas.invocations;
+      }
+
+      final calls = paint(board);
+      expect(calls.length, inInclusiveRange(2, 33));
+      final base = calls.first.invocation;
+      expect(base.memberName, #drawRawPoints);
+      // 34 columns by 16 rows, excluding the four corners.
+      expect(base.positionalArguments[1], hasLength(540 * 2));
+      final centers = <Offset>{};
+      final lit = <Offset>{};
+      for (final call in calls) {
+        final points = call.invocation.positionalArguments[1] as List<double>;
+        final target = call == calls.first ? centers : lit;
+        for (var i = 0; i < points.length; i += 2) {
+          expect(target.add(Offset(points[i], points[i + 1])), isTrue);
+        }
+        final brush = call.invocation.positionalArguments.last as Paint;
+        expect(brush.strokeCap, StrokeCap.round);
+        expect(brush.strokeWidth, greaterThan(0));
+      }
+      expect(lit.length, greaterThan(450));
+      expect(centers.containsAll(lit), isTrue);
+      await tester.pump(const Duration(milliseconds: 34));
+      await tester.pump(const Duration(milliseconds: 400));
+      final next = paint(board).first.invocation;
+      expect(next.positionalArguments[1], same(base.positionalArguments[1]));
+      expect(
+        (next.positionalArguments.last as Paint).color,
+        isNot((base.positionalArguments.last as Paint).color),
+      );
+      final narrow = paint(const Size(14, 54)).first.invocation;
+      expect(narrow.positionalArguments[1], hasLength(2 * 2));
+      expect(paint(Size.zero), isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   group('Waiting card interaction', () {
     late Duration visibilityInterval;
     setUp(() {
@@ -192,9 +260,56 @@ void main() {
     });
 
     testWidgets(
+      'estimated progress paints 99% once and still accepts updates',
+      (tester) async {
+        final batch = _batch(
+          'long',
+          startedAt: clock.now().subtract(const Duration(seconds: 114)),
+        );
+        await tester.pumpWidget(_host(_card(batch, 0)));
+        expect(find.text('98%'), findsOneWidget);
+        expect(
+          tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled,
+          isFalse,
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('99%'), findsOneWidget);
+        final field = find.byType(CreationDotField);
+        final last = tester.widget<CreationDotField>(field);
+        await tester.pump(const Duration(seconds: 5));
+        expect(tester.widget<CreationDotField>(field), same(last));
+        await tester.pumpWidget(_host(_card(batch, 0, progress: .76)));
+        expect(find.text('76%'), findsOneWidget);
+        await tester.pumpWidget(
+          _host(_card(batch, 0, result: const Text('Done'))),
+        );
+        expect(find.text('Done'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'reported progress still advances the status to its last label',
+      (tester) async {
+        final batch = _batch(
+          'reported',
+          startedAt: clock.now().subtract(const Duration(seconds: 49)),
+        );
+        await tester.pumpWidget(_host(_card(batch, 0, progress: .99)));
+        expect(find.text('Finishing the image'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Taking a little longer'), findsOneWidget);
+        final field = find.byType(CreationDotField);
+        final last = tester.widget<CreationDotField>(field);
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.widget<CreationDotField>(field), same(last));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
       'streamed preview cache entries are released on replacement and exit',
       (tester) async {
-        final batch = _batch('preview');
+        final batch = _batch('preview', startedAt: clock.now());
         final cache = PaintingBinding.instance.imageCache;
         final previews = find.byWidgetPredicate(
           (widget) =>
@@ -222,6 +337,10 @@ void main() {
         }
 
         final first = await showPreview(2);
+        expect(
+          tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled,
+          isTrue,
+        );
         final second = await showPreview(3, previous: first);
         expect(cache.statusForKey(first).untracked, isTrue);
         await tester.pumpWidget(const SizedBox());

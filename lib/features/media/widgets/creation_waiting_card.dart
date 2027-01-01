@@ -1,38 +1,42 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' show ImageFilter, PointMode;
 
-import 'package:flutter/material.dart';
-import '../../../utils/safe_resize_image.dart';
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart' show ValueListenable, compute;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:visibility_detector/visibility_detector.dart';
-import 'package:flutter/foundation.dart'
-    show ValueListenable, compute, Uint8List;
-import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/models/media_creation.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/animations/status_animation.dart';
 import '../../../shared/responsive/screen_type_helper.dart';
+import '../../../shared/widgets/sliding_segmented_tabs.dart';
 import '../../../shared/widgets/thinking_sheen.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
+import '../../../utils/safe_resize_image.dart';
 import '../models/creation_waiting_games.dart';
 import '../providers/media_creation_controller.dart';
 import 'creation_game_painter.dart';
-import '../../../shared/widgets/sliding_segmented_tabs.dart';
+
+const _maxFakeProgress = 99;
+const _longWaitSeconds = 50;
 
 int creationFakeProgress(Duration elapsed) {
   final fraction = elapsed.inMilliseconds.clamp(0, 1 << 32) / 45000;
   if (fraction >= 1) {
     return math.min(
-      99,
+      _maxFakeProgress,
       (90 + 10 * (1 - math.exp(-1.5 * (fraction - 1)))).floor(),
     );
   }
@@ -183,24 +187,27 @@ class _CreationWaitingCardState extends State<CreationWaitingCard>
     _syncTicker();
   }
 
+  Duration get _elapsed {
+    final started = widget.batch.startedAt;
+    return started == null ? Duration.zero : clock.now().difference(started);
+  }
+
   void _syncTimer() {
+    final elapsed = _elapsed;
     final needsTick =
         widget.result == null &&
         _foreground &&
         _visible &&
         widget.batch.startedAt != null &&
         widget.batch.status == GenerationStatus.running &&
-        (widget.progress == null ||
-            DateTime.now().difference(widget.batch.startedAt!).inSeconds < 50);
+        ((widget.showStatusLabel && elapsed.inSeconds < _longWaitSeconds) ||
+            (widget.progress == null &&
+                creationFakeProgress(elapsed) < _maxFakeProgress));
     if (needsTick) {
       _timer ??= Timer.periodic(const Duration(milliseconds: 500), (_) {
         if (!mounted) return;
         setState(() {});
-        if (widget.progress != null &&
-            DateTime.now().difference(widget.batch.startedAt!).inSeconds >=
-                50) {
-          _syncTimer();
-        }
+        _syncTimer();
       });
     } else {
       _timer?.cancel();
@@ -526,9 +533,7 @@ class _CreationWaitingCardState extends State<CreationWaitingCard>
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final started = widget.batch.startedAt;
-    final elapsed = started == null
-        ? Duration.zero
-        : DateTime.now().difference(started);
+    final elapsed = _elapsed;
     final percent = widget.result != null
         ? 1.0
         : (widget.progress ?? creationFakeProgress(elapsed) / 100).clamp(
@@ -619,6 +624,7 @@ class _CreationWaitingCardState extends State<CreationWaitingCard>
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(13),
                     child: BackdropFilter(
+                      enabled: _preview != null,
                       filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                       child: Container(
                         height: 26,
@@ -627,7 +633,7 @@ class _CreationWaitingCardState extends State<CreationWaitingCard>
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: context.appColors.surfaceCard.withValues(
-                            alpha: .8,
+                            alpha: _preview == null ? .96 : .8,
                           ),
                           borderRadius: BorderRadius.circular(13),
                           border: Border.all(
@@ -977,7 +983,7 @@ String creationWaitingText(
         : l10n.creationWaitingDetails;
   }
   if (seconds < 40) return l10n.creationWaitingNearlyDone;
-  if (seconds < 50) {
+  if (seconds < _longWaitSeconds) {
     return video ? l10n.creationWaitingVideoFinish : l10n.creationWaitingFinish;
   }
   return l10n.creationWaitingLong;
@@ -1037,7 +1043,7 @@ class _BlurredPreviewState extends State<_BlurredPreview> {
   );
 }
 
-class CreationDotField extends StatelessWidget {
+class CreationDotField extends StatefulWidget {
   const CreationDotField({
     super.key,
     required this.progress,
@@ -1051,19 +1057,27 @@ class CreationDotField extends StatelessWidget {
   final Color? color;
 
   @override
+  State<CreationDotField> createState() => _CreationDotFieldState();
+}
+
+class _CreationDotFieldState extends State<CreationDotField> {
+  final _grid = _DotGrid();
+
+  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final reduced = MediaQuery.disableAnimationsOf(context);
+    final reduced = MediaQuery.disableAnimationsOf(context) || widget.thumbnail;
     return RepaintBoundary(
       child: StatusAnimation.elapsed(
-        paused: paused || thumbnail || reduced,
+        paused: widget.paused || reduced,
         builder: (context, animation) => CustomPaint(
           painter: _Dots(
-            color: color ?? cs.primary,
-            progress: progress,
-            spacing: thumbnail ? 6 : 40 / 3,
+            grid: _grid,
+            color: widget.color ?? cs.primary,
+            progress: widget.progress,
+            spacing: widget.thumbnail ? 6 : 40 / 3,
             animation: animation,
-            reduced: reduced || thumbnail,
+            reduced: reduced,
           ),
           child: const SizedBox.expand(),
         ),
@@ -1072,8 +1086,69 @@ class CreationDotField extends StatelessWidget {
   }
 }
 
+// Keep one layout per field across progress updates and painter replacements.
+class _DotGrid {
+  static const levels = 32;
+  final groups = List.generate(levels + 1, (_) => _DotBatch());
+  final relative = <Offset>[];
+  late Float32List centers;
+  Size? _size;
+  double? _spacing;
+
+  void layout(Size size, double spacing) {
+    if (size == _size && spacing == _spacing) return;
+    _size = size;
+    _spacing = spacing;
+    relative.clear();
+    final columns = (size.width / spacing).floor();
+    final rows = (size.height / spacing).floor();
+    final left = (size.width - (columns - 1) * spacing) / 2;
+    final top = (size.height - (rows - 1) * spacing) / 2;
+    final points = Float32List(columns * rows * 2);
+    for (var x = 0; x < columns; x++) {
+      for (var y = 0; y < rows; y++) {
+        if ((x == 0 || x == columns - 1) && (y == 0 || y == rows - 1)) {
+          continue;
+        }
+        points[2 * relative.length] = left + x * spacing;
+        points[2 * relative.length + 1] = top + y * spacing;
+        relative.add(
+          Offset(
+            columns == 1 ? .5 : x / (columns - 1),
+            rows == 1 ? .5 : y / (rows - 1),
+          ),
+        );
+      }
+    }
+    centers = Float32List.sublistView(points, 0, relative.length * 2);
+  }
+}
+
+// Reuse the packed coordinates instead of growing and encoding a list per frame.
+class _DotBatch {
+  Float32List _points = Float32List(16);
+  int _used = 0;
+
+  bool get isEmpty => _used == 0;
+
+  void add(double x, double y) {
+    if (_used == _points.length) {
+      _points = Float32List(_used * 2)..setAll(0, _points);
+    }
+    _points[_used++] = x;
+    _points[_used++] = y;
+  }
+
+  void draw(Canvas canvas, Paint paint) {
+    final points = Float32List.sublistView(_points, 0, _used);
+    canvas.drawRawPoints(PointMode.points, points, paint);
+    _used = 0;
+  }
+}
+
 class _Dots extends CustomPainter {
   _Dots({
+    required this.grid,
     required this.color,
     required this.progress,
     required this.spacing,
@@ -1081,6 +1156,7 @@ class _Dots extends CustomPainter {
     required this.reduced,
   }) : super(repaint: animation);
 
+  final _DotGrid grid;
   final Color color;
   final double progress, spacing;
   final ValueListenable<double> animation;
@@ -1107,10 +1183,8 @@ class _Dots extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final columns = (size.width / spacing).floor();
-    final rows = (size.height / spacing).floor();
-    final left = (size.width - (columns - 1) * spacing) / 2;
-    final top = (size.height - (rows - 1) * spacing) / 2;
+    grid.layout(size, spacing);
+    if (grid.relative.isEmpty) return;
     final maturity = math.pow((progress / .82).clamp(0.0, 1.0), 1.28);
     final first = Offset(_sweep(3.46, .18, .82), _sweep(4.87, .18, .82));
     final second = Offset(_sweep(4.31, .82, .18), _sweep(4.42, .82, .18));
@@ -1125,32 +1199,37 @@ class _Dots extends CustomPainter {
         ? .47
         : .38 + .18 * (1 - math.cos(animation.value / 1.75 * math.pi * 2)) / 2;
     final faint = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.2
       ..color = color.withValues(alpha: color.a * .2 * breath);
-    final glow = Paint();
-    for (var x = 0; x < columns; x++) {
-      for (var y = 0; y < rows; y++) {
-        if ((x == 0 || x == columns - 1) && (y == 0 || y == rows - 1)) {
-          continue;
-        }
-        final center = Offset(left + x * spacing, top + y * spacing);
-        canvas.drawCircle(center, 1.1, faint);
-        final relative = Offset(
-          columns == 1 ? .5 : x / (columns - 1),
-          rows == 1 ? .5 : y / (rows - 1),
-        );
-        final light = math.max(
-          _blob(spread1, (relative - first).distance),
-          _blob(spread2, (relative - second).distance),
-        );
-        final dotRadius = radius * math.pow(light, 1.15);
-        if (dotRadius <= .2) continue;
-        final glowStrength = maturity * math.pow(light, .85 + maturity * 1.1);
-        glow.color = color.withValues(
-          alpha:
-              color.a * (opacity + (1 - opacity) * glowStrength * .64) * breath,
-        );
-        canvas.drawCircle(center, dotRadius, glow);
-      }
+    canvas.drawRawPoints(PointMode.points, grid.centers, faint);
+
+    // Apply the original 0.2 radius cutoff before grouping dots by light.
+    const radiusPower = 1.15;
+    final cutoff = math.pow(.2 / radius, 1 / radiusPower);
+    for (var i = 0; i < grid.relative.length; i++) {
+      final relative = grid.relative[i];
+      final light = math.max(
+        _blob(spread1, (relative - first).distance),
+        _blob(spread2, (relative - second).distance),
+      );
+      if (light <= cutoff) continue;
+      final level = (light * _DotGrid.levels).round();
+      grid.groups[level].add(grid.centers[2 * i], grid.centers[2 * i + 1]);
+    }
+
+    final glow = Paint()..strokeCap = StrokeCap.round;
+    for (var level = 0; level < grid.groups.length; level++) {
+      final group = grid.groups[level];
+      if (group.isEmpty) continue;
+      final light = level / _DotGrid.levels;
+      final glowStrength = maturity * math.pow(light, .85 + maturity * 1.1);
+      glow.strokeWidth = 2 * radius * math.pow(light, radiusPower);
+      glow.color = color.withValues(
+        alpha:
+            color.a * (opacity + (1 - opacity) * glowStrength * .64) * breath,
+      );
+      group.draw(canvas, glow);
     }
   }
 
