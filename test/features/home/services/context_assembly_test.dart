@@ -13,6 +13,7 @@ import 'package:Kelivo/core/models/token_usage.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/logging/context_log_models.dart';
 import 'package:Kelivo/core/utils/token_estimator.dart';
+import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
 import 'package:Kelivo/features/home/services/context_assembly.dart';
 import 'package:Kelivo/features/home/services/context_usage_service.dart';
 
@@ -29,6 +30,125 @@ Map<String, dynamic> tagged(
 };
 
 void main() {
+  test(
+    'Gemini counts only the last user’s enabled YouTube attachments',
+    () async {
+      const kind = ProviderKind.google;
+      const url = 'https://youtu.be/abcd1234XYZ?t=12345';
+      final messages = <Map<String, dynamic>>[
+        {
+          'role': 'user',
+          'content': 'old https://youtu.be/older',
+          imageContextOwnerKey: 'old',
+        },
+        {
+          'role': 'user',
+          'content': 'Watch $url and $url',
+          imageContextOwnerKey: 'u',
+        },
+        {'role': 'assistant', 'content': 'reply', imageContextOwnerKey: 'a'},
+      ];
+      ContextEstimateJob job({
+        bool youtube = true,
+        bool video = true,
+        ProviderKind provider = kind,
+        ContextEstimateBoundary? previous,
+      }) => ContextEstimateJob(
+        preview: ContextAssemblyPreview.fromApiMessages(
+          apiMessages: messages,
+          tools: const [],
+          mcpToolNames: const {},
+          images: const [],
+          youtubeEnabled: youtube,
+        ),
+        kind: provider,
+        supportsVideoInput: video,
+        previousBoundary: previous,
+        measuredReply: (id: 'a', text: 'reply'),
+        sentInput: ContextSentInput(
+          messages: messages.take(2).toList(),
+          tools: const [],
+          imageCount: 0,
+        ),
+      );
+      final allowance = estimateImageTokens(kind);
+      expect(job().call().attachments, allowance);
+      expect(job(youtube: false).call().attachments, 0);
+      expect(job(video: false).call().attachments, 0);
+      expect(job(provider: ProviderKind.openai).call().attachments, 0);
+      final receipt = job().measure();
+      expect(receipt.measuredPrefix?.attachments, allowance);
+      messages.add({
+        'role': 'user',
+        'content': 'next',
+        imageContextOwnerKey: 'next',
+      });
+      final next = job(previous: receipt.boundary).measure();
+      expect(next.boundary, isNull);
+      expect(next.counts.attachments, 0);
+      messages.add({'role': 'tool', 'content': url});
+      expect(job().call().attachments, 0);
+    },
+  );
+
+  test(
+    'video allowance is counted once and only new clips extend a measured prefix',
+    () {
+      const kind = ProviderKind.openai;
+      final user = <String, dynamic>{
+        'role': 'user',
+        'content': 'video',
+        imageContextOwnerKey: 'u',
+        multimodalInternalMediaPathsKey: ['clip.mp4'],
+      };
+      final messages = <Map<String, dynamic>>[
+        user,
+        {'role': 'assistant', 'content': 'reply', imageContextOwnerKey: 'a'},
+        {
+          'role': 'user',
+          'content': 'next',
+          imageContextOwnerKey: 'next',
+          multimodalInternalMediaPathsKey: [
+            {'uri': 'another', 'mime': 'video/mp4'},
+            {'uri': 'deleted.mp4', 'unavailable': true},
+          ],
+        },
+      ];
+      final preview = ContextAssemblyPreview.fromApiMessages(
+        apiMessages: messages,
+        tools: const [],
+        mcpToolNames: const {},
+        images: imageRefsFromApiMessages(messages),
+      );
+      expect(preview.images, isEmpty);
+      ContextEstimateJob estimate(bool video) => ContextEstimateJob(
+        preview: preview,
+        supportsVideoInput: video,
+        kind: kind,
+        measuredReply: (id: 'a', text: 'reply'),
+        sentInput: ContextSentInput(
+          messages: [user],
+          tools: const [],
+          imageCount: 0,
+        ),
+      );
+      final job = estimate(true);
+      expect(job.call().attachments, 2 * estimateImageTokens(kind));
+      final textOnly = estimate(false);
+      expect(textOnly.call().attachments, 0);
+      final filtered = textOnly.measure();
+      expect(filtered.boundary?.length, 2);
+      expect(filtered.counts.attachments, 0);
+      expect(filtered.measuredPrefix?.attachments, 0);
+      expect(filtered.counts.history, greaterThan(0));
+      expect(messages.last[multimodalInternalMediaPathsKey], isNotEmpty);
+      final result = job.measure();
+      expect(result.boundary?.length, 2);
+      expect(result.counts.attachments, estimateImageTokens(kind));
+      expect(result.measuredPrefix?.attachments, estimateImageTokens(kind));
+    },
+  );
+
   test('input-only tool receipt adds just the final response output', () {
     final reply = ChatMessage(
       id: 'reply',

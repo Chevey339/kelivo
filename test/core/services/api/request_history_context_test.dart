@@ -1,3 +1,5 @@
+import 'package:Kelivo/core/models/compression_config.dart';
+import 'package:Kelivo/core/services/api/request_token_estimate.dart';
 import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/models/carried_original.dart';
 import 'dart:convert';
@@ -206,6 +208,81 @@ String wireResponse(
 }
 
 void main() {
+  for (final stream in [false, true]) {
+    test(
+      'Gemini counts the transcript in structured tool data (stream=$stream)',
+      () async {
+        const kind = ProviderKind.google;
+        const budget = CompressionInputBudget(window: 8192, output: 1024);
+        final estimates = <int>[];
+        for (final size in [0, 32000]) {
+          final transcript = 'x' * size;
+          final requests = <Map<String, dynamic>>[];
+          final client = MockClient((req) async {
+            requests.add(jsonDecode(req.body) as Map<String, dynamic>);
+            return http.Response(
+              wireResponse('google', requests.length == 1, stream),
+              200,
+            );
+          });
+          addTearDown(client.close);
+          await sendGoogleGeminiStream(
+            client,
+            ProviderConfig(
+              id: 'google',
+              enabled: true,
+              name: 'google',
+              apiKey: 'test',
+              baseUrl: 'https://example.test',
+              providerType: kind,
+            ),
+            'gemini-2.5-flash',
+            const [
+              {'role': 'user', 'content': 'Transcribe'},
+            ],
+            stream: stream,
+            maxTokens: 1024,
+            tools: const [
+              {
+                'type': 'function',
+                'function': {
+                  'name': 'write',
+                  'parameters': {'type': 'object'},
+                },
+              },
+            ],
+            onToolCall: (name, args, {toolCallId}) async => jsonEncode({
+              'type': 'video_url',
+              'url': 'https://example.org/v',
+              'transcript': transcript,
+            }),
+          ).drain<void>();
+          expect(requests, hasLength(2));
+          final body = requests.last;
+          final result = body['contents']
+              .last['parts']
+              .first['functionResponse']['response'];
+          expect(result['transcript'], transcript);
+          final tokens = estimateRequestInput(body, kind);
+          expect(
+            await estimateSentRequestTotal(
+              utf8.encode(jsonEncode(body)),
+              kind,
+              0,
+            ),
+            tokens,
+          );
+          estimates.add(tokens);
+          expect(
+            budget.shouldTrigger(tokens, const CompressionConfig()),
+            size > 0,
+          );
+        }
+        expect(estimates.last - estimates.first, 8000);
+      },
+    );
+  }
+
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'nested summary detaches history and image scopes, then restores the caller',

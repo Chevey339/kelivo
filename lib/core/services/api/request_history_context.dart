@@ -2,6 +2,7 @@ import '../../models/carried_original.dart';
 import '../../models/native_compaction.dart';
 import 'dart:async';
 import 'request_image_context.dart';
+import 'request_token_estimate.dart';
 import '../../models/compress_context_options.dart';
 import '../../models/token_usage.dart';
 
@@ -40,8 +41,42 @@ class RequestHistoryContext {
   Future<Map<String, String>> Function(Set<String>)? referenceResults;
   Map<String, String> _toolReferences = {};
   void Function()? onDispose;
-  int lastEstimatedTokens = 0;
+  RequestInputEstimate? _lastEstimate;
+  int _videoPrompt = 0;
   double calibration = 1;
+
+  int calibratedTokens(RequestInputEstimate current) {
+    if (!current.hasVideo) return (current.tokens * calibration).ceil();
+    final previous = _lastEstimate;
+    if (_videoPrompt > 0 &&
+        previous != null &&
+        current.extendsVideo(previous)) {
+      return _videoPrompt + current.tokens - previous.tokens;
+    }
+    return current.tokens;
+  }
+
+  void setEstimate(RequestInputEstimate? estimate) {
+    _lastEstimate = estimate;
+    _videoPrompt = 0;
+    if (estimate?.hasVideo == true) calibration = 1;
+  }
+
+  // Tool policy, image planning or compression can change the request after
+  // preflight. Never attach a measurement to a different projection.
+  void verifyDispatch(Map<String, dynamic> wire) {
+    final estimate = _lastEstimate;
+    if (estimate != null && estimate.hasVideo && !estimate.matches(wire)) {
+      setEstimate(null);
+    }
+  }
+
+  // The provider can start its next round before the UI drains Usage.
+  // Read the completed request's own prompt count before executing tools.
+  void recordToolRoundUsage(TokenUsage? usage) {
+    _videoPrompt = usage?.promptTokens ?? 0;
+  }
+
   void recordUsage(TokenUsage usage) {
     final body = _lastBody;
     if (body != null) {
@@ -50,8 +85,12 @@ class RequestHistoryContext {
         usage,
       );
     }
-    if (usage.promptTokens > 0 && lastEstimatedTokens > 0) {
-      calibration = usage.promptTokens / lastEstimatedTokens;
+    final estimate = _lastEstimate;
+    if (usage.promptTokens > 0 &&
+        estimate != null &&
+        !estimate.hasVideo &&
+        estimate.tokens > 0) {
+      calibration = usage.promptTokens / estimate.tokens;
     }
   }
 

@@ -28,6 +28,7 @@ import '../../../core/providers/instruction_injection_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/services/api/builtin_tools.dart';
+import '../../../core/services/api/chat_api_helpers.dart' show builtInTools;
 import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/api/response_speed.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
@@ -91,6 +92,7 @@ Map<String, String>? buildConversationRequestHeaders({
 class UnprocessedRequestContext {
   UnprocessedRequestContext({
     required this.selectedMessages,
+    this.youtubeEnabled = false,
     required this.apiMessages,
     required this.toolDefs,
     this.delegationModels = const {},
@@ -102,6 +104,7 @@ class UnprocessedRequestContext {
   });
 
   final List<ChatMessage> selectedMessages;
+  final bool youtubeEnabled;
   final List<Map<String, dynamic>> apiMessages;
   final List<Map<String, dynamic>> toolDefs;
   final Map<String, SubagentModel> delegationModels;
@@ -458,6 +461,10 @@ class MessageGenerationService {
     }
     return UnprocessedRequestContext(
       selectedMessages: selectedMessages,
+      youtubeEnabled:
+          kind == ProviderKind.google &&
+          !usesClaudeHistory &&
+          builtInTools(cfg, modelId).contains(BuiltInToolNames.youtube),
       apiMessages: apiMessages,
       toolDefs: toolDefs,
       delegationModels: delegationModels,
@@ -690,6 +697,7 @@ class MessageGenerationService {
     }
     final imagePreview = await imageContext?.preview();
     return ContextAssemblyPreview.fromApiMessages(
+      youtubeEnabled: packed.youtubeEnabled,
       imageContext: imageContext,
       apiMessages: packed.apiMessages,
       mcpToolNames: {
