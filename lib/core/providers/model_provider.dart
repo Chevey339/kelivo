@@ -46,6 +46,16 @@ class _Http {
     return HttpException('HTTP $status$detail · GET ${uri.origin}${uri.path}');
   }
 
+  static Map<String, dynamic> modelListBody(String body) {
+    final json = jsonDecode(body);
+    if (json is! Map<String, dynamic> || json['error'] != null) {
+      throw const FormatException(
+        'The provider did not return a valid model list.',
+      );
+    }
+    return json;
+  }
+
   static Iterable<ModelListRow> modelRows(List data) sync* {
     for (final row in data.whereType<Map>()) {
       if (row['id'] case final String id) yield (id: id, json: row);
@@ -149,7 +159,7 @@ class OpenAIProvider extends BaseProvider {
       final res = await client.get(listUri, headers: mergedHeaders);
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final catalogRows = _Http.compatibleModelRows(
-          jsonDecode(utf8.decode(res.bodyBytes)),
+          _Http.modelListBody(utf8.decode(res.bodyBytes)),
           uri.host,
         );
         final keyed = {for (final row in catalogRows) row.id: row.json};
@@ -215,7 +225,7 @@ class ClaudeProvider extends BaseProvider {
         headers: _Http.modelListHeaders(cfg, headers),
       );
       if (res.statusCode >= 200 && res.statusCode < 300) {
-        final obj = jsonDecode(res.body) as Map<String, dynamic>;
+        final obj = _Http.modelListBody(res.body);
         final data = obj['data'] as List?;
         if (data == null) {
           throw const FormatException(
@@ -315,7 +325,7 @@ class GoogleProvider extends BaseProvider {
             if (res.statusCode < 200 || res.statusCode >= 300) {
               throw _Http.listFailure(res.statusCode, res.reasonPhrase, page);
             }
-            data = jsonDecode(res.body) as Map<String, dynamic>;
+            data = _Http.modelListBody(res.body);
           } catch (error) {
             failure = error;
             break;
