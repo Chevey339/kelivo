@@ -43,6 +43,7 @@ void main() {
           AppLanguage.russian,
           AppLanguage.korean,
           AppLanguage.turkish,
+          AppLanguage.arabic,
         ]) {
           final current = await AppLocalizations.delegate.load(
             settings.appLocale,
@@ -74,11 +75,12 @@ void main() {
     );
   }
 
-  testWidgets('follow system resolves the three new locales', (tester) async {
+  testWidgets('follow system resolves the new locales', (tester) async {
     for (final language in [
       AppLanguage.russian,
       AppLanguage.korean,
       AppLanguage.turkish,
+      AppLanguage.arabic,
     ]) {
       tester.platformDispatcher.localesTestValue = [language.locale];
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
@@ -99,6 +101,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(resolved.languageCode, language.locale.languageCode);
     }
+  });
+
+  test('Arabic plural output uses its CLDR categories', () async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('ar'));
+    for (final n in [3, 11, 100, 103]) {
+      expect(l10n.settingsSearchResultCount(n), contains('$n'));
+    }
+    final one = l10n.settingsSearchResultCount(1);
+    final two = l10n.settingsSearchResultCount(2);
+    final few = l10n.settingsSearchResultCount(3).replaceAll('3', '');
+    final many = l10n.settingsSearchResultCount(11).replaceAll('11', '');
+    expect({one, two, few, many}, hasLength(4));
+    expect(l10n.settingsSearchResultCount(103).replaceAll('103', ''), few);
   });
 
   test(
