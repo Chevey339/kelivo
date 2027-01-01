@@ -536,6 +536,7 @@ void main() {
         'MaruCode',
         '砂糖酒馆',
         'Vercel',
+        'xindu',
         'fal',
       ];
       await repository.replaceSnapshot(
@@ -556,6 +557,12 @@ void main() {
       expect(vercel.balanceEnabled, isFalse);
       expect(vercel.balanceApiPath, '/credits');
       expect(vercel.balanceResultPath, 'balance');
+
+      final xindu = settings.getProviderConfig('xindu');
+      expect(xindu.enabled, isFalse);
+      expect(xindu.apiKey, isEmpty);
+      expect(xindu.providerType, ProviderKind.openai);
+      expect(xindu.baseUrl, 'https://xindu.xyz/v1');
 
       final layso = settings.getProviderConfig('LAYSO AI');
       expect(layso.enabled, isFalse);

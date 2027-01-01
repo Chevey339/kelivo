@@ -135,6 +135,9 @@ class OpenAIProvider extends BaseProvider {
       ];
     }
     final key = ProviderManager._effectiveApiKey(cfg);
+    if (cfg.id == 'xindu' && key.trim().isEmpty) {
+      throw const HttpException('Xindu requires an API key.');
+    }
     final client = providerHttpClient(cfg, cancelToken: cancelToken);
     try {
       final uri = Uri.parse(_Http.modelsUrl(cfg));

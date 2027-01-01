@@ -51,6 +51,7 @@ import '../widgets/provider_base_url_field.dart';
 import '../widgets/provider_group_picker_sheet.dart';
 import '../widgets/provider_icon_picker.dart';
 import '../widgets/provider_input_row.dart';
+import '../widgets/provider_key_link.dart';
 import '../widgets/provider_sponsor_card.dart';
 import '../widgets/provider_test_details.dart';
 import '../widgets/model_protocol.dart';
@@ -726,6 +727,9 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
                       setState(() => _showApiKey = !_showApiKey),
                   onChanged: (_) => _save(),
                 ),
+              if (providerKeyLink(context, config) case final link?
+                  when !_multiKeyEnabled)
+                link,
               ProviderBaseUrlField(
                 key: _baseFieldKey,
                 hintKey: _urlHintKey,

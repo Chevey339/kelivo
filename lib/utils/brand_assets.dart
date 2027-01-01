@@ -128,6 +128,7 @@ class BrandAssets {
         MapEntry(RegExp(r'opencode'), 'opencode.svg'),
         MapEntry(RegExp(r'openrouter'), 'openrouter.svg'),
         MapEntry(RegExp(r'vercel'), 'vercel.svg'),
+        MapEntry(RegExp(r'^xindu$'), 'xindu.svg'),
         MapEntry(RegExp(r'metaso|秘塔'), 'metaso-color.svg'),
         MapEntry(RegExp(r'meta'), 'meta-color.svg'),
         MapEntry(RegExp(r'tencent'), 'hunyuan-color.svg'),
@@ -216,6 +217,11 @@ class BrandAssets {
       id: 'openrouter',
       label: 'OpenRouter',
       asset: 'assets/icons/openrouter.svg',
+    ),
+    BrandIconOption(
+      id: 'xindu',
+      label: 'Xindu',
+      asset: 'assets/icons/xindu.svg',
     ),
     BrandIconOption(
       id: 'vercel',
@@ -576,6 +582,7 @@ class BrandAssets {
     'openrouter.svg',
     'layso-ai.png',
     'vercel.svg',
+    'xindu.svg',
     'ollama.svg',
     'github.svg',
     'linkup.svg',
