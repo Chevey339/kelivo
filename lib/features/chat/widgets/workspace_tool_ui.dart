@@ -172,15 +172,27 @@ final _whitespaceRun = RegExp(r'\s+');
 String _singleLine(String text) => text.trim().replaceAll(_whitespaceRun, ' ');
 
 /// The last segment of a file path or image URL.
-String _targetName(String target) {
+String workspaceTargetName(String target, {bool fileNameOnly = false}) {
   final trimmed = target.trim();
   if (trimmed.isEmpty) return '';
   final uri = Uri.tryParse(trimmed);
   if (uri != null &&
       uri.hasAuthority &&
       (uri.isScheme('http') || uri.isScheme('https'))) {
-    return uri.pathSegments.where((part) => part.isNotEmpty).lastOrNull ??
-        uri.host;
+    final fallback = fileNameOnly ? '' : uri.host;
+    try {
+      final last = uri.pathSegments.where((part) => part.isNotEmpty).lastOrNull;
+      if (last == null) return fallback;
+      if (!fileNameOnly) return last;
+      // A proxy may embed another URL. Only that URL has its own query and
+      // fragment; a literal '#' in an ordinary filename belongs to the name.
+      final path = last.contains('://') || last.startsWith('//')
+          ? Uri.tryParse(last)?.pathSegments.lastOrNull
+          : last;
+      return path == null ? '' : p.windows.basename(path);
+    } on FormatException {
+      return fallback;
+    }
   }
   // Stored tool paths may come from a different operating system.
   final style =
@@ -200,7 +212,7 @@ String workspaceStepTitle(
   Map<String, dynamic> arguments,
 ) {
   String argument(String key) => (arguments[key] ?? '').toString();
-  final name = _targetName(argument('path'));
+  final name = workspaceTargetName(argument('path'));
   final pattern = _singleLine(argument('pattern'));
   switch (toolName) {
     case 'shell':

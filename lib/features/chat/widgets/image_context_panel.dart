@@ -19,13 +19,17 @@ import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../../shared/widgets/ios_text_button.dart';
 import '../../../shared/widgets/section_card.dart';
+import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../../../utils/platform_utils.dart';
+import '../../../utils/sandbox_path_resolver.dart';
 import '../../home/services/context_usage_service.dart';
 import '../../workspace/widgets/files/file_browser_ops.dart';
 import '../../workspace/widgets/files/workspace_file_thumbnail.dart';
+import '../pages/image_viewer_page.dart';
 import 'context_number_setting.dart';
+import 'workspace_tool_ui.dart' show workspaceTargetName;
 
 Future<void> showImageContextPanel(
   BuildContext context,
@@ -159,6 +163,34 @@ class _ImageContextPanelState extends State<ImageContextPanel> {
         _busy = false;
       });
     }
+  }
+
+  Future<void> _preview(ChatContextImage image) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    String? source;
+    try {
+      source = await _request!.previewSource(image.handle);
+    } on Exception {
+      // A snapshot may have disappeared or the inline data may be invalid.
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+    if (source == null) {
+      showAppSnackBar(
+        context,
+        message: AppLocalizations.of(context)!.imageContextUnavailable,
+        type: NotificationType.warning,
+      );
+      return;
+    }
+    // The viewer builds a filmstrip for every source it receives. Keep other
+    // rows lazy even when the conversation contains many tool screenshots.
+    await ImageViewerPage(
+      images: [source],
+      resolveLocalPath: SandboxPathResolver.resolveForIo,
+    ).open(context);
   }
 
   Future<void> _attach(ChatContextImage image) async {
@@ -469,6 +501,7 @@ class _ImageContextPanelState extends State<ImageContextPanel> {
             final originalIndex = items.length - index - 1;
             final item = items[originalIndex];
             final image = item.image;
+            final title = _imageTitle(image, originalIndex + 1, l10n);
             final excludedWithOriginal = item.inheritedExclusion;
             final pinned = item.pinned && !item.excluded;
             final available = !image.unavailable && item.bytes != null;
@@ -491,23 +524,40 @@ class _ImageContextPanelState extends State<ImageContextPanel> {
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    _ImageContextThumbnail(
-                      key: ValueKey(image.key),
-                      request: _request!,
-                      image: image,
+                    Semantics(
+                      label: '${l10n.workspaceToolTitleViewImage} · $title',
+                      button: true,
+                      enabled: available && !_busy,
+                      child: IosCardPress(
+                        onTap: available && !_busy
+                            ? () => _preview(image)
+                            : null,
+                        focusable: true,
+                        borderRadius: BorderRadius.circular(9),
+                        pressedScale: .96,
+                        child: _ImageContextThumbnail(
+                          key: ValueKey(image.key),
+                          request: _request!,
+                          image: image,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            _imageTitle(image, originalIndex + 1, l10n),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: AppFontWeights.medium,
+                          Tooltip(
+                            message: title,
+                            excludeFromSemantics: true,
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: AppFontWeights.medium,
+                              ),
                             ),
                           ),
                           if ((item.bytes ?? 0) > 0 || pinned) ...[
@@ -625,12 +675,18 @@ final _generatedImageName = RegExp(
 );
 
 String _imageTitle(ChatContextImage image, int index, AppLocalizations l10n) {
-  final label = p.basename(image.label);
-  if (image.source == ContextImageSource.user &&
-      label.isNotEmpty &&
-      label != 'Image' &&
-      !_generatedImageName.hasMatch(label)) {
-    return label;
+  if (image.source == ContextImageSource.tool) {
+    // Never use the generated snapshot name as the original file name.
+    final target = image.workspacePath ?? (image.isRemote ? image.uri : '');
+    final name = workspaceTargetName(target, fileNameOnly: true);
+    if (name.isNotEmpty) return name;
+  } else if (image.source == ContextImageSource.user) {
+    final label = p.basename(image.label);
+    if (label.isNotEmpty &&
+        label != 'Image' &&
+        !_generatedImageName.hasMatch(label)) {
+      return label;
+    }
   }
   return l10n.imageContextImageNumber(index);
 }

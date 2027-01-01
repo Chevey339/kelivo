@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:Kelivo/core/models/request_budget.dart';
 import 'package:Kelivo/core/models/carried_original.dart';
 import 'package:Kelivo/core/utils/multimodal_input_utils.dart';
@@ -20,6 +22,7 @@ import 'package:Kelivo/core/models/model_spec.dart';
 import 'package:Kelivo/utils/mcp_structured_image.dart';
 import 'package:Kelivo/utils/sandbox_path_resolver.dart';
 import 'package:Kelivo/features/home/services/context_assembly.dart';
+import '../../../support/claude_test_api.dart' show FakePathProviderPlatform;
 
 const pixels = 'data:image/png;base64,YWJj';
 ChatContextImage image(
@@ -67,6 +70,111 @@ void main() {
       'one.png',
       'two.png',
     ]);
+  });
+
+  test('workspace file names stay out of model image listings', () {
+    const target = '/workspace/plots/revenue.png';
+    const uri = 'kelivo-file:///images/view_image_a3.png';
+    final message = ChatMessage(
+      id: 'reply',
+      role: 'assistant',
+      conversationId: 'chat',
+      parts: [
+        ToolCallPart(
+          jsonEncode({
+            'id': 'one',
+            'name': 'view_image',
+            'metadata': {
+              'workspace': {
+                'tool': 'view_image',
+                'status': 'ok',
+                'path': target,
+              },
+              kMcpResultMetadataKey: mcpResultMetadata([uri]),
+            },
+          }),
+        ),
+      ],
+    );
+    final images = RequestImageContext.collect([message]);
+    final request = RequestImageContext(
+      settings: const ImageContextSettings(allowRecall: true),
+      images: images,
+    );
+    expect(images.single.workspacePath, target);
+    expect(images.single.uri, uri);
+    final listing = request.readImage('').content;
+    expect(listing, contains('view_image · 1'));
+    expect(listing, isNot(contains('revenue.png')));
+  });
+
+  test(
+    'preview rechecks file access without attaching or loading other images',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'image_context_preview_',
+      );
+      addTearDown(() => dir.delete(recursive: true));
+      final file = await File('${dir.path}/local.png').writeAsString('local');
+      final local = image(0, uri: file.path, source: ContextImageSource.user);
+      final foreign = image(1, uri: file.path);
+      final inline = image(2, uri: pixels);
+      final request = RequestImageContext(
+        settings: ImageContextSettings(excluded: {local.exclusionKey}),
+        images: [local, foreign, inline],
+        loader: (_) => fail('Preview loaded model pixels'),
+      );
+      expect(await request.previewSource(local.handle), file.path);
+      expect(await request.previewSource(foreign.handle), isNull);
+      expect(await request.previewSource(inline.handle), same(pixels));
+      expect(await request.previewSource('missing'), isNull);
+      await file.delete();
+      expect(await request.previewSource(local.handle), isNull);
+    },
+  );
+
+  test(
+    'large inline previews use the disposable chat cache only on tap',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('image_preview_cache_');
+      final original = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = FakePathProviderPlatform(dir.path);
+      addTearDown(() async {
+        PathProviderPlatform.instance = original;
+        await dir.delete(recursive: true);
+      });
+      final inline = image(
+        0,
+        uri: 'data:image/png;base64,${'A' * RequestBudget.mib}',
+      );
+      final request = RequestImageContext(
+        settings: const ImageContextSettings(),
+        images: [inline],
+      );
+      await request.preview();
+      expect(await request.localAttachmentPath(inline.handle), isNull);
+      expect(await dir.list().isEmpty, isTrue);
+      final path = await request.previewSource(inline.handle);
+      expect(path, startsWith('${dir.path}/cache'));
+      expect(await File(path!).length(), 3 * RequestBudget.mib ~/ 4);
+      expect(await Directory('${dir.path}/images').exists(), isFalse);
+    },
+  );
+
+  test('remote and percent-encoded SVGs use the viewer SVG provider', () async {
+    const url = 'https://example.org/plot.SVG?version=2';
+    final svg = Uri.dataFromString(
+      '<svg xmlns="http://www.w3.org/2000/svg">${' ' * 70000}</svg>',
+      mimeType: 'image/svg+xml',
+    ).toString();
+    final remote = image(0, uri: url, source: ContextImageSource.user);
+    final inline = image(1, uri: svg, source: ContextImageSource.assistant);
+    final request = RequestImageContext(
+      settings: const ImageContextSettings(),
+      images: [remote, inline],
+    );
+    expect(await request.previewSource(remote.handle), url);
+    expect(await request.previewSource(inline.handle), svg);
   });
 
   test('manual exclusion overrides pins, replay and history recall', () async {

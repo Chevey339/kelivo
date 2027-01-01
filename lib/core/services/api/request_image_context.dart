@@ -20,6 +20,8 @@ import '../../models/request_budget.dart';
 import '../../models/message_part.dart';
 import '../../utils/multimodal_input_utils.dart';
 import '../../utils/chat_image_result.dart';
+import '../../../utils/app_directories.dart';
+import '../../../utils/inline_image_file.dart' show inlineImageBlockSize;
 import '../../../utils/mcp_structured_image.dart';
 import '../../../utils/sandbox_path_resolver.dart';
 import '../../../utils/svg_image_provider.dart';
@@ -72,6 +74,7 @@ class ChatContextImage {
     this.mime = '',
     this.toolCallId,
     this.workspaceSnapshot = false,
+    this.workspacePath,
     this.unavailable = false,
     this.materializationKey,
     this.sourceContextKey,
@@ -85,10 +88,18 @@ class ChatContextImage {
   final String mime;
   final String? toolCallId;
   final bool workspaceSnapshot;
+
+  /// Display only. The snapshot URI identifies the pixels and [label] is
+  /// returned to the model when it lists images.
+  final String? workspacePath;
+
   final bool unavailable;
   final String? materializationKey;
   final String? sourceContextKey;
   final int? partOrdinal;
+  late final bool isRemote =
+      !uri.startsWith('data:') && RequestImageContext.isRemoteHttpUrl(uri);
+
   bool get isViewImageSnapshot =>
       workspaceSnapshot &&
       materializationKey == null &&
@@ -115,8 +126,10 @@ class ChatContextImage {
   late final bool invalidCreationOrigin = creationItemId != _pathItemId;
   String? get creationUri =>
       creationItemId == null || invalidCreationOrigin ? null : _canonicalUri;
-  String get key => identity.key;
-  String get handle => identity.handle;
+  // Markdown identities can contain a whole data URI. Reuse the key and
+  // handle computed when indexing the image instead of rehashing it on tap.
+  late final String key = identity.key;
+  late final String handle = identity.handle;
   late final String exclusionKey = chatImageExclusionKey(key, uri);
   late final String? storedExclusionSourceKey =
       sourceContextKey ??
@@ -323,6 +336,13 @@ class RequestImageContext {
     r'"imageUris"\s*:\s*\[\s*[^\s\]]',
   );
 
+  static String? _workspaceImagePath(Map<String, dynamic>? metadata) =>
+      switch (metadata?['workspace']) {
+        {'tool': 'view_image', 'status': 'ok', 'path': final String path} =>
+          path,
+        _ => null,
+      };
+
   static List<ChatContextImage> collect(List<ChatMessage> messages) {
     final out = <ChatContextImage>[];
     for (final message in messages) {
@@ -403,6 +423,7 @@ class RequestImageContext {
                   unavailable: uris[i] == ImagePart.deleted.uri,
                   source: ContextImageSource.tool,
                   label: '$name · ${i + 1}',
+                  workspacePath: _workspaceImagePath(metadata),
                   toolCallId: call,
                   materializationKey: restored?.sourceKey,
                   sourceContextKey: restored?.contextKey,
@@ -1041,6 +1062,7 @@ class RequestImageContext {
             uri: uris[i],
             source: ContextImageSource.tool,
             label: '$name · ${i + 1}',
+            workspacePath: _workspaceImagePath(metadata),
             toolCallId: call,
             materializationKey: restored?.sourceKey,
             sourceContextKey: restored?.contextKey,
@@ -1182,6 +1204,12 @@ class RequestImageContext {
     });
   }
 
+  Future<String?> _snapshotDataUrl(ChatContextImage image) =>
+      McpImageSnapshot.readDataUrl(
+        image.uri,
+        cacheKey: image.materializationKey ?? image.key,
+      );
+
   Future<String?> _readPixels(ChatContextImage source, File? original) async {
     if (loader != null) return loader!(source);
     if (original != null) {
@@ -1201,27 +1229,16 @@ class RequestImageContext {
     if (source.source == ContextImageSource.tool) {
       if (source.workspaceSnapshot) {
         if (source.uri.startsWith('data:')) return source.uri;
-        if (isRemoteHttpUrl(source.uri)) {
-          return McpImageSnapshot.readDataUrl(
-            source.uri,
-            cacheKey: source.materializationKey ?? source.key,
-          );
-        }
+        if (isRemoteHttpUrl(source.uri)) return _snapshotDataUrl(source);
         return tryEncodeBase64DataUrl(
           source.uri,
           explicitMime: source.mediaType,
         );
       }
-      return McpImageSnapshot.readDataUrl(
-        source.uri,
-        cacheKey: source.materializationKey ?? source.key,
-      );
+      return _snapshotDataUrl(source);
     }
     if (isRemoteHttpUrl(source.uri) && inlineRemoteUsers) {
-      return McpImageSnapshot.readDataUrl(
-        source.uri,
-        cacheKey: source.materializationKey ?? source.key,
-      );
+      return _snapshotDataUrl(source);
     }
     if (source.uri.startsWith('data:') || isRemoteHttpUrl(source.uri)) {
       return source.uri;
@@ -1272,7 +1289,7 @@ class RequestImageContext {
   Future<int?> _estimateBytes(ChatContextImage image) async {
     if (_isUnavailable(image)) return null;
     if (image.uri.startsWith('data:')) return wireImageBytes(image.uri);
-    if (isRemoteHttpUrl(image.uri)) {
+    if (image.isRemote) {
       // Remote snapshots are resized before inlining. Cold previews need no fetch.
       return image.source == ContextImageSource.tool || inlineRemoteUsers
           ? math.min(
@@ -2291,7 +2308,7 @@ class RequestImageContext {
           inheritedExclusion: _inheritsExclusion(image, settings.excluded),
           bytes: bytes,
           sizeIsEstimate:
-              isRemoteHttpUrl(image.uri) &&
+              image.isRemote &&
               (image.source == ContextImageSource.tool || inlineRemoteUsers),
         ),
       );
@@ -2305,8 +2322,36 @@ class RequestImageContext {
   Future<String?> localAttachmentPath(String handle) async {
     final image = _byHandle[handle];
     if (image == null || _isUnavailable(image)) return null;
+    if (image.uri.startsWith('data:') || image.isRemote) return null;
     final file = await _localAssetFile(image);
     return file != null && await file.exists() ? file.path : null;
+  }
+
+  /// Resolve just the tapped image. Unlike reattachment, viewing an inline or
+  /// remote image must not create a permanent copy in the images directory.
+  Future<String?> previewSource(String handle) async {
+    final image = _byHandle[handle];
+    if (image == null || _isUnavailable(image)) return null;
+    final String? data;
+    if (image.uri.startsWith('data:')) {
+      data = image.uri;
+    } else if (image.isRemote) {
+      // The viewer has a bounded, sanitizing SVG provider. The snapshot
+      // decoder accepts raster formats only.
+      if (image.source != ContextImageSource.tool &&
+          isSvgImageSource(image.uri)) {
+        return image.uri;
+      }
+      data = await _snapshotDataUrl(image);
+    } else {
+      return localAttachmentPath(handle);
+    }
+    if (data == null || !data.startsWith('data:')) return null;
+    // As in the chat timeline, decode large data URIs in bounded blocks.
+    if (data.length <= inlineImageBlockSize) return data;
+    final cached = await AppDirectories.cacheChatImageUri(data);
+    // A percent-encoded SVG is not a base64 stream.
+    return cached ?? (data.startsWith('data:image/svg+xml') ? data : null);
   }
 
   Future<String?> attachmentPath(String handle) async {
@@ -2314,11 +2359,8 @@ class RequestImageContext {
     if (image == null || _isUnavailable(image)) return null;
     final local = await localAttachmentPath(handle);
     if (local != null) return local;
-    final data = isRemoteHttpUrl(image.uri)
-        ? await McpImageSnapshot.readDataUrl(
-            image.uri,
-            cacheKey: image.materializationKey ?? image.key,
-          )
+    final data = image.isRemote
+        ? await _snapshotDataUrl(image)
         : await _load(image);
     if (data == null || !data.startsWith('data:')) return null;
     final saved = await McpImageSnapshot.save(
