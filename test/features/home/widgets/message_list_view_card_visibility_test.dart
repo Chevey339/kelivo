@@ -7,9 +7,13 @@ import 'dart:convert';
 import 'package:Kelivo/core/models/assistant.dart';
 import 'package:Kelivo/core/models/assistant_regex.dart';
 import 'package:Kelivo/core/models/chat_message.dart';
+import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/message_part.dart';
+import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Kelivo/core/services/subagent/delegation.dart';
 import 'package:Kelivo/features/chat/widgets/timeline_projection.dart';
 import 'package:Kelivo/features/chat/widgets/timeline_visibility.dart';
+import 'package:Kelivo/features/chat/widgets/viewport_block_list.dart';
 import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/tts_provider.dart';
@@ -1140,6 +1144,175 @@ void main() {
   );
 
   testWidgets(
+    'collapse stays actionable while earlier and latest tools await approval',
+    (tester) async {
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(settings.dispose);
+      await settings.loaded;
+      await settings.setCollapseThinkingSteps(true);
+      final approval = ToolApprovalService();
+      addTearDown(approval.dispose);
+      final message = ChatMessage(
+        id: 'approvals',
+        role: 'assistant',
+        conversationId: 'conversation-a',
+        isStreaming: true,
+      );
+      final tools = [
+        for (var i = 0; i < 6; i++)
+          ToolUIPart(
+            id: 'call-$i',
+            toolName: 'get_time_info',
+            arguments: const {},
+            loading: i == 1 || i == 5,
+          ),
+      ];
+      Future<ToolApprovalResult> request(int i) => approval.requestApproval(
+        toolCallId: tools[i].id,
+        toolName: tools[i].toolName,
+        arguments: tools[i].arguments,
+        conversationId: message.conversationId,
+      );
+      Future<void> update() async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await tester.pumpWidget(
+        _CardVisibilityHarness(
+          settings: settings,
+          messages: [message],
+          toolParts: {message.id: tools},
+          collapseThinkingSteps: true,
+          approval: approval,
+        ),
+      );
+      await update();
+      await tester.tap(find.text('Show 4 more steps'));
+      await update();
+      expect(find.text('Collapse'), findsOneWidget);
+
+      final latest = request(5);
+      await update();
+      expect(find.text('Collapse'), findsOneWidget);
+      expect(find.text('Time Info'), findsNWidgets(6));
+      await tester.tap(find.text('Collapse'));
+      await update();
+      expect(find.text('Show 4 more steps'), findsOneWidget);
+      expect(find.bySemanticsLabel('Allow'), findsOneWidget);
+
+      final earlier = request(1);
+      await update();
+      expect(find.text('Show 3 more steps'), findsOneWidget);
+      expect(find.bySemanticsLabel('Allow'), findsNWidgets(2));
+      expect(
+        _timelineStepKeys(tester).where((key) => key.startsWith('tool-id:')),
+        ['tool-id:call-1', 'tool-id:call-4', 'tool-id:call-5'],
+      );
+      final list = tester.widget<SuperListView>(find.byType(SuperListView));
+      expect(
+        list.extentEstimation!(0, 400),
+        closeTo(96 + 36 + 3 * 44 + 2 * kEstimateApprovalActions, 0.1),
+      );
+
+      final body = tester
+          .widgetList<ViewportBlockList>(find.byType(ViewportBlockList))
+          .first;
+      expect(
+        body.estimateExtent(0, 400),
+        8 + 36 * 4 + 2 * kEstimateApprovalActions,
+      );
+
+      await tester.tap(find.bySemanticsLabel('Allow').first);
+      await update();
+      expect(approval.isPending('call-1'), isFalse);
+      expect((await earlier).approved, isTrue);
+      expect(find.text('Show 4 more steps'), findsOneWidget);
+      expect(find.bySemanticsLabel('Deny'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Deny'));
+      await update();
+      expect(approval.hasPending, isFalse);
+      expect((await latest).approved, isFalse);
+      expect(find.text('Show 4 more steps'), findsOneWidget);
+      expect(find.bySemanticsLabel('Allow'), findsNothing);
+    },
+  );
+
+  for (final resumed in [false, true]) {
+    testWidgets(
+      'a background approval keeps the current delegate and its height (resumed=$resumed)',
+      (tester) async {
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        addTearDown(settings.dispose);
+        await settings.loaded;
+        await settings.setCollapseThinkingSteps(true);
+        final approval = ToolApprovalService();
+        addTearDown(approval.dispose);
+        final message = ChatMessage(
+          id: 'parent-message',
+          role: 'assistant',
+          conversationId: 'parent',
+        );
+        final owner = resumed ? 'resume' : 'batch';
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ChatService>(
+            create: (_) => _TaskChat(resumed: resumed),
+            child: _CardVisibilityHarness(
+              settings: settings,
+              messages: [message],
+              toolParts: {
+                message.id: [
+                  for (final id in ['original', owner])
+                    ToolUIPart(
+                      id: id,
+                      toolName: Delegation.name,
+                      arguments: const {'background': true},
+                      content: '{"status":"started"}',
+                    ),
+                  for (final id in ['a', 'b'])
+                    ToolUIPart(
+                      id: id,
+                      toolName: 'get_time_info',
+                      arguments: const {},
+                    ),
+                ],
+              },
+              collapseThinkingSteps: true,
+              approval: approval,
+            ),
+          ),
+        );
+        await tester.pump();
+        double estimate() => tester
+            .widget<SuperListView>(find.byType(SuperListView))
+            .extentEstimation!(0, 400);
+        final before = estimate();
+        final request = approval.requestApproval(
+          toolCallId: 'child-call',
+          toolName: 'get_time_info',
+          arguments: const {},
+          conversationId: 'child-0',
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(ValueKey('tool-id:$owner')), findsOneWidget);
+        expect(find.byKey(const ValueKey('tool-id:original')), findsNothing);
+        expect(find.bySemanticsLabel('Allow'), findsOneWidget);
+        expect(
+          estimate() - before,
+          44 + (resumed ? 1 : 3) * 48 + kEstimateApprovalActions,
+        );
+        await tester.tap(find.bySemanticsLabel('Allow'));
+        await tester.pump();
+        expect(approval.hasPending, isFalse);
+        expect((await request).approved, isTrue);
+        expect(find.text('Show 2 more steps'), findsOneWidget);
+        expect(estimate(), before);
+      },
+    );
+  }
+
+  testWidgets(
     'pending approval is conversation-scoped and reserves the approval card',
     (tester) async {
       final approval = ToolApprovalService();
@@ -1496,6 +1669,45 @@ void main() {
       expect(withShownThinking, greaterThan(withHiddenThinking + 20));
     },
   );
+}
+
+class _TaskChat extends ChatService {
+  _TaskChat({required bool resumed})
+    : children = {
+        for (var i = 0; i < (resumed ? 1 : 3); i++)
+          'child-$i': Conversation(
+            id: 'child-$i',
+            title: 'Research $i',
+            extras: {
+              'subagent': {
+                'parent': 'parent',
+                'agent': 'general',
+                'message': 'parent-message',
+                'call': resumed ? 'original' : 'batch',
+                if (resumed) ...{
+                  'originalReport': {'status': 'limited'},
+                  'resume': {'message': 'parent-message', 'call': 'resume'},
+                },
+                'status': 'running',
+              },
+            },
+          ),
+      };
+
+  final Map<String, Conversation> children;
+  @override
+  Conversation? getConversation(String id) => children[id];
+
+  @override
+  List<Conversation> subtasksFor(
+    String parentId, {
+    String? messageId,
+    String? callId,
+  }) => [
+    for (final child in children.values)
+      if (child.subagent?['parent'] == parentId)
+        if (child.forSubagentCall(messageId, callId) case final task?) task,
+  ];
 }
 
 List<String> _timelineStepKeys(WidgetTester tester) {

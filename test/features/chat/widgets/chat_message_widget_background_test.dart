@@ -18,7 +18,10 @@ import 'package:Kelivo/core/services/api/providers/openai/responses_api.dart';
 import 'package:Kelivo/core/services/api/providers/openai/responses_decoder.dart';
 import 'package:Kelivo/core/services/api/stream/sse_event.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
+import 'package:Kelivo/features/chat/services/conversation_find_service.dart';
 import 'package:Kelivo/features/chat/widgets/chat_message_widget.dart';
+import 'package:Kelivo/features/chat/widgets/conversation_find_highlights.dart';
+import 'package:markstream/markstream_core.dart' show SourceSpan;
 import 'package:Kelivo/features/chat/widgets/frosted/frosted_surface.dart';
 import 'package:Kelivo/features/home/controllers/stream_controller.dart'
     as home_stream;
@@ -1547,6 +1550,82 @@ void main() {
         hasLength(1),
       );
     });
+
+    testWidgets(
+      'collapsing during search keeps the current hit and the approval visible',
+      (tester) async {
+        final settings = await _createSettings(
+          ChatMessageBackgroundStyle.defaultStyle,
+        );
+        final approval = ToolApprovalService();
+        addTearDown(approval.dispose);
+        final request = approval.requestApproval(
+          toolCallId: 'pending',
+          toolName: 'get_time_info',
+          arguments: const {},
+          conversationId: 'chat',
+        );
+        const ConversationFindHit hit = (
+          messageId: 'reply',
+          part: FindPart.reasoning,
+          block: 1,
+          segment: 1,
+          range: SourceSpan(0, 4),
+          surfaceKey: null,
+        );
+        final message = _buildHarness(
+          settings: settings,
+          approvalService: approval,
+          child: ConversationFindHighlights(
+            current: hit,
+            hits: const [hit],
+            child: ChatMessageWidget(
+              message: ChatMessage(
+                id: 'reply',
+                role: 'assistant',
+                conversationId: 'chat',
+              ),
+              timelineStorage: PageStorageBucket(),
+              showModelIcon: false,
+              collapseThinkingSteps: true,
+              reasoningSegments: [
+                for (var i = 0; i < 4; i++)
+                  ReasoningSegment(
+                    text: 'plan $i',
+                    expanded: false,
+                    loading: false,
+                  ),
+              ],
+              toolParts: const [
+                ToolUIPart(
+                  id: 'pending',
+                  toolName: 'get_time_info',
+                  arguments: {},
+                  loading: true,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpWidget(message);
+        await tester.pump();
+        await tester.tap(find.text('Collapse'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Show 2 more steps'), findsOneWidget);
+        expect(find.byKey(const ValueKey('reasoning-1')), findsOneWidget);
+        expect(find.bySemanticsLabel('Allow'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(message);
+        await tester.pump();
+        expect(find.text('Show 2 more steps'), findsOneWidget);
+        expect(find.byKey(const ValueKey('reasoning-1')), findsOneWidget);
+        approval.cancelAll();
+        await request;
+        await tester.pump();
+        expect(find.text('Show 2 more steps'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'hiding tool cards keeps pending approval only in that conversation',

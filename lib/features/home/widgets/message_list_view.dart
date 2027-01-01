@@ -23,6 +23,8 @@ import '../../../core/providers/tts_provider.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../core/models/chat_message.dart';
+import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/subagent/delegation.dart';
 import '../../../core/providers/settings_provider.dart'
     show SettingsProvider, TokenFooterPlacement, TokenFooterItem;
 import '../../../core/models/message_part.dart';
@@ -662,16 +664,23 @@ class _MessageListViewState extends State<MessageListView> {
       changed.addAll(nextSet);
     }
     if (changed.isEmpty) return;
+    final delegates = {
+      for (final key in changed)
+        if (key.delegate case final owner?) owner.message,
+    };
     for (final model in _effectiveRenderModels) {
+      if (delegates.contains(model.message.id)) {
+        _invalidateToolExtentForMessage(model.message.id);
+        continue;
+      }
       final parts = widget.toolParts[model.message.id];
       if (parts == null || parts.isEmpty) continue;
       final conversationId = model.message.conversationId;
       final affected = parts.any((part) {
         for (final key in changed) {
-          if (key.matches(
-            conversationId: conversationId,
-            toolCallId: part.id,
-          )) {
+          if (key.toolCallId == part.id &&
+              (key.conversationId.isEmpty ||
+                  key.conversationId == conversationId)) {
             return true;
           }
         }
@@ -1115,7 +1124,10 @@ class _MessageListViewState extends State<MessageListView> {
       inlineThinkingExpanded: !settings.collapseThinking,
     );
     bool isPending(TimelineToolRef tool) =>
-        _pendingApproval(message, tool) != null;
+        _pendingApproval(message, tool) != null ||
+        (tool.toolName == Delegation.name &&
+            delegateApprovalCount(settings.pendingApprovals, message, tool.id) >
+                0);
     var extent = 0.0;
     var visibleBlockCount = 0;
     void addVisible(double height) {
@@ -1175,19 +1187,12 @@ class _MessageListViewState extends State<MessageListView> {
         continue;
       }
       if (!block.isThinking) continue;
-      final collapsed = collapseTimelineSteps(
-        groupTimelineSteps(block.thinkingSteps, isPendingApproval: isPending),
-        collapseThinkingSteps:
-            settings.collapseThinkingSteps &&
-            !block.thinkingSteps.any(
-              (step) => step.tool != null && isPending(step.tool!),
-            ),
-      );
       addVisible(
         _estimateVisibleThinkingHeight(
-          VisibleTimelineBlock(
-            visibleSteps: collapsed.visibleSteps,
-            hiddenCount: collapsed.hiddenCount,
+          collapseProjectedSteps(
+            block.thinkingSteps,
+            collapseThinkingSteps: settings.collapseThinkingSteps,
+            isPendingApproval: isPending,
           ),
           message: message,
           textWidth: textWidth,
@@ -1233,6 +1238,20 @@ class _MessageListViewState extends State<MessageListView> {
         extent += _estimateCollapsedCard;
       } else {
         final tool = step.tool!;
+        final delegated = tool.toolName == Delegation.name
+            ? delegateApprovalCount(settings.pendingApprovals, message, tool.id)
+            : 0;
+        if (delegated > 0) {
+          extent +=
+              _estimateCollapsedCard +
+              estimateDelegateApprovalExtra(
+                context.read<ChatService>(),
+                message,
+                tool.id,
+                delegated,
+              );
+          continue;
+        }
         final approval = _pendingApproval(message, tool);
         if (tool.toolName == LocalToolNames.appControl) {
           extent += estimateAppControlStepExtent(
@@ -1939,17 +1958,11 @@ class _MessageListViewState extends State<MessageListView> {
     var pendingApprovals = const <PendingApprovalKey>[];
     try {
       _approvalForEstimate = context.read<ToolApprovalService>();
-      pendingApprovals = context.select<ToolApprovalService, _EstimateIdSet>((
-        approval,
-      ) {
-        return _EstimateIdSet([
-          for (final req in approval.pendingRequests)
-            PendingApprovalKey(
-              conversationId: req.conversationId ?? '',
-              toolCallId: req.toolCallId,
-            ),
-        ]);
-      }).ids;
+      final chat = context.read<ChatService?>();
+      pendingApprovals = context
+          .select<ToolApprovalService, List<PendingApprovalKey>>(
+            (approval) => timelineApprovalKeys(approval, chat),
+          );
     } catch (_) {
       _approvalForEstimate = null;
     }
@@ -3015,18 +3028,6 @@ class _MessageListViewState extends State<MessageListView> {
         ),
     ]);
   }
-}
-
-final class _EstimateIdSet {
-  const _EstimateIdSet(this.ids);
-  final List<PendingApprovalKey> ids;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _EstimateIdSet && listEquals(other.ids, ids);
-
-  @override
-  int get hashCode => Object.hashAll(ids);
 }
 
 /// Display settings that change how tall a message renders.

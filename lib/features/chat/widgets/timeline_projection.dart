@@ -334,17 +334,17 @@ bool timelineReasoningLoading({
   return isStreaming;
 }
 
-class VisibleTimelineBlock {
-  const VisibleTimelineBlock({
-    required this.visibleSteps,
-    required this.hiddenCount,
-  });
+typedef VisibleTimelineBlock = CollapsedTimelineBlock<TimelineProjectedStep>;
 
-  final List<TimelineProjectedStep> visibleSteps;
-  final int hiddenCount;
-
-  bool get hasExpandRow => hiddenCount > 0;
-}
+VisibleTimelineBlock collapseProjectedSteps(
+  List<TimelineProjectedStep> steps, {
+  required bool collapseThinkingSteps,
+  required bool Function(TimelineToolRef tool) isPendingApproval,
+}) => collapseTimelineSteps(
+  groupTimelineSteps(steps, isPendingApproval: isPendingApproval),
+  collapseThinkingSteps: collapseThinkingSteps,
+  keepVisible: (step) => step.tool != null && isPendingApproval(step.tool!),
+);
 
 /// Shared [fromParts] decision plus the blocks the renderer and estimator walk.
 class TimelineProjection {
@@ -1329,13 +1329,10 @@ VisibleTimelineBlock? _visibleThinkingFromProjected(
     isPendingApproval: isPendingApproval,
   );
   if (filtered.isEmpty) return null;
-  final collapsed = collapseTimelineSteps(
-    groupTimelineSteps(filtered, isPendingApproval: isPendingApproval),
+  return collapseProjectedSteps(
+    filtered,
     collapseThinkingSteps: collapseThinkingSteps,
-  );
-  return VisibleTimelineBlock(
-    visibleSteps: collapsed.visibleSteps,
-    hiddenCount: collapsed.hiddenCount,
+    isPendingApproval: isPendingApproval,
   );
 }
 

@@ -74,6 +74,29 @@ void main() {
     },
   );
   test(
+    'collapse keeps every pending browser call outside the last two rows',
+    () {
+      VisibleTimelineBlock collapse(List<TimelineProjectedStep> steps) =>
+          collapseProjectedTimeline(
+            [TimelineProjectedBlock.thinking(steps)],
+            showThinkingCards: true,
+            showToolCards: true,
+            collapseThinkingSteps: true,
+            isPendingApproval: (tool) => tool.id.startsWith('pending'),
+          ).single;
+      final steps = [tool('pending-1'), tool('pending-2'), think, tool('last')];
+      final visible = collapse([tool('a'), tool('b'), ...steps]);
+      expect(visible.hiddenCount, 1);
+      expect(visible.visibleSteps.map((step) => step.tool?.id), [
+        'pending-1',
+        'pending-2',
+        null,
+        'last',
+      ]);
+      expect(collapse(steps).hasExpandRow, isFalse);
+    },
+  );
+  test(
     'height projection collapses groups as one step and keeps filtered boundaries',
     () {
       final blocks = [

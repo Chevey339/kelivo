@@ -3814,7 +3814,21 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                     toolCallId: tool.providerId,
                     conversationId: widget.message.conversationId,
                   );
-              bool isPending(TimelineToolRef tool) => requestFor(tool) != null;
+              late final approvalKeys = timelineApprovalKeys(
+                approval,
+                context.read<ChatService?>(),
+              );
+              int delegated(TimelineToolRef tool) {
+                if (tool.toolName != Delegation.name) return 0;
+                return delegateApprovalCount(
+                  approvalKeys,
+                  widget.message,
+                  tool.id,
+                );
+              }
+
+              bool isPending(TimelineToolRef tool) =>
+                  requestFor(tool) != null || delegated(tool) > 0;
               final visibleBlocks = _timelineVisibility.project(
                 timelineProjection,
                 imageCallOrdinals: imageOrdinals,
@@ -3970,23 +3984,21 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                                   .ceil();
                     }
                     final steps = block.thinkingSteps;
-                    if (!steps.any(
-                      (step) =>
-                          step.tool?.toolName == LocalToolNames.appControl,
-                    )) {
+                    final collapse =
+                        widget.collapseThinkingSteps ??
+                        context.read<SettingsProvider>().collapseThinkingSteps;
+                    if ((!collapse || steps.length <= 2) &&
+                        approval?.hasPending != true &&
+                        !steps.any(
+                          (step) =>
+                              step.tool?.toolName == LocalToolNames.appControl,
+                        )) {
                       return 8 + 36.0 * steps.length;
                     }
-                    final visible = collapseTimelineSteps(
-                      groupTimelineSteps(steps, isPendingApproval: isPending),
-                      collapseThinkingSteps:
-                          (widget.collapseThinkingSteps ??
-                              context
-                                  .read<SettingsProvider>()
-                                  .collapseThinkingSteps) &&
-                          !steps.any(
-                            (step) =>
-                                step.tool != null && isPending(step.tool!),
-                          ),
+                    final visible = collapseProjectedSteps(
+                      steps,
+                      collapseThinkingSteps: collapse,
+                      isPendingApproval: isPending,
                     );
                     var height = 8.0 + (visible.hasExpandRow ? 36 : 0);
                     for (final step in visible.visibleSteps) {
@@ -4006,6 +4018,18 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                         );
                       } else {
                         height += 36;
+                        if (tool == null) continue;
+                        final count = delegated(tool);
+                        if (count > 0) {
+                          height += estimateDelegateApprovalExtra(
+                            context.read<ChatService>(),
+                            widget.message,
+                            tool.id,
+                            count,
+                          );
+                        } else if (requestFor(tool) != null) {
+                          height += kEstimateApprovalActions;
+                        }
                       }
                     }
                     return height;
@@ -5556,13 +5580,16 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
   @override
   Object get storageId => ('chain', widget.key);
   @override
-  Object saveViewState() => _showAllSteps;
+  Object saveViewState() => (_showAllSteps, _lastFindHit);
   @override
   void restoreViewState(Object value) {
-    _showAllSteps = value as bool;
+    final state = value as (bool, ConversationFindHit?);
+    _showAllSteps = state.$1;
+    _lastFindHit = state.$2;
   }
 
   bool _showAllSteps = false;
+  ConversationFindHit? _lastFindHit;
 
   Object _reasoningStepSignature({
     required ReasoningSegment step,
@@ -5668,36 +5695,27 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
     final pendingApprovalIds = context.select<ToolApprovalService, _IdSet>((
       approval,
     ) {
-      return _IdSet({
-        if (subtaskChat != null && approval.hasPending)
-          for (final request in approval.pendingRequests)
-            if (subtaskChat
-                    .getConversation(request.conversationId ?? '')
-                    ?.subagent
-                case {
-                  'parent': final String parent,
-                  'message': final String origin,
-                  'call': final String call,
-                }
-                when parent == widget.conversationId &&
-                    origin == widget.message.id &&
-                    ungroupedSteps.any(
-                      (s) =>
-                          s.tool?.toolName == Delegation.name &&
-                          s.tool?.id == call,
-                    ))
-              call,
-        for (final step in ungroupedSteps)
-          if (step.tool != null &&
-              _matchingApprovalRequest(
-                    approval: approval,
-                    conversationId: widget.conversationId,
-                    part: step.tool!,
-                    messageStreaming: widget.message.isStreaming,
-                  ) !=
-                  null)
-            step.tool!.id,
-      });
+      if (!approval.hasPending) return const _IdSet({});
+      final pending = subtaskChat == null
+          ? const <PendingApprovalKey>[]
+          : timelineApprovalKeys(approval, subtaskChat);
+      final ids = <String>{};
+      for (final step in ungroupedSteps) {
+        final part = step.tool;
+        if (part == null) continue;
+        final request = _matchingApprovalRequest(
+          approval: approval,
+          conversationId: widget.conversationId,
+          part: part,
+          messageStreaming: widget.message.isStreaming,
+        );
+        if (request != null ||
+            (part.toolName == Delegation.name &&
+                delegateApprovalCount(pending, widget.message, part.id) > 0)) {
+          ids.add(part.id);
+        }
+      }
+      return _IdSet(ids);
     });
     final filteredSteps = _groupTimelineSteps(
       ungroupedSteps,
@@ -5709,25 +5727,31 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
         filteredSteps.isNotEmpty &&
         filteredSteps.every((step) => step.isReasoning) &&
         !filteredSteps.any((step) => step.isReasoning && step.loading);
-    final canCollapse =
-        collapseThinkingSteps &&
-        filteredSteps.length > 2 &&
-        pendingApprovalIds.ids.isEmpty;
     final target = ConversationFindHighlights.of(context)?.current;
     final findStep = target?.part == FindPart.reasoning
         ? filteredSteps.indexWhere(
             (s) => s.isReasoning && s.sourceOrdinal == target!.block,
           )
         : -1;
-    if (findStep >= 0 && findStep < filteredSteps.length - 2) {
+    // Reveal a new match once. A manual collapse keeps the match visible
+    // without forcing the whole chain open again on each rebuild.
+    if (target != _lastFindHit &&
+        findStep >= 0 &&
+        findStep < filteredSteps.length - 2) {
       _showAllSteps = true;
     }
-    final hiddenCount = canCollapse && !_showAllSteps
-        ? filteredSteps.length - 2
-        : 0;
-    final visibleSteps = hiddenCount > 0
-        ? filteredSteps.sublist(hiddenCount)
-        : filteredSteps;
+    _lastFindHit = findStep < 0 ? null : target;
+    final match = findStep >= 0 ? filteredSteps[findStep] : null;
+    final collapsed = collapseTimelineSteps<_TimelineStepData>(
+      filteredSteps,
+      collapseThinkingSteps: collapseThinkingSteps,
+      keepVisible: pendingApprovalIds.ids.isEmpty && match == null
+          ? null
+          : (step) =>
+                step == match || pendingApprovalIds.contains(step.tool?.id),
+    );
+    final hiddenCount = _showAllSteps ? 0 : collapsed.hiddenCount;
+    final visibleSteps = _showAllSteps ? filteredSteps : collapsed.visibleSteps;
     final fillWidth =
         !enableAdaptiveWidth ||
         visibleSteps.any(
@@ -5754,13 +5778,13 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
           onRecoveredAnswer: widget.onRecoveredAnswer,
           child: _ChainOfThoughtActions(
             toggles: [
-              for (final step in filteredSteps) step.reasoning?.onToggle,
+              for (final step in visibleSteps) step.reasoning?.onToggle,
             ],
             child: Column(
               mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (canCollapse)
+                if (collapsed.hasExpandRow)
                   IosCardPress(
                     onTap: () => setState(() => _showAllSteps = !_showAllSteps),
                     borderRadius: BorderRadius.circular(12),
@@ -5808,7 +5832,9 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                     showBrowserPageCards,
                     showToolResultSummary,
                   ),
-                  revealIndex: findStep >= 0 ? findStep - hiddenCount : null,
+                  revealIndex: match == null
+                      ? null
+                      : visibleSteps.indexOf(match),
                   itemCount: visibleSteps.length,
                   structureToken: (visibleSteps.length, hiddenCount),
                   itemKey: (i) {
@@ -5861,7 +5887,6 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                           (visibleSteps[i].tool!.content?.isEmpty ?? true)),
                   itemBuilder: (context, i) {
                     final step = visibleSteps[i];
-                    final sourceIndex = hiddenCount + i;
                     final isFirst = i == 0;
                     final isLast = i == visibleSteps.length - 1;
                     if (step.isReasoning) {
@@ -5882,7 +5907,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                         signature: _reasoningStepSignature(
                           step: reasoning,
                           translateThinking: canTranslate,
-                          sourceIndex: sourceIndex,
+                          sourceIndex: i,
                           isFirst: isFirst,
                           isLast: isLast,
                           fg: fg,
@@ -5895,7 +5920,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                           message: widget.message,
                           step: reasoning,
                           translateThinking: canTranslate,
-                          sourceIndex: sourceIndex,
+                          sourceIndex: i,
                           sourceOrdinal: step.sourceOrdinal,
                           isFirst: isFirst,
                           isLast: isLast,
